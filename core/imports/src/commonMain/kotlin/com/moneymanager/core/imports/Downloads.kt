@@ -11,6 +11,7 @@ import com.moneymanager.core.strategy.PreparedDownload
 import com.moneymanager.core.strategy.ServerNotAllowedException
 import com.moneymanager.core.strategy.StoredStrategy
 import com.moneymanager.core.strategy.StrategyFiles
+import com.moneymanager.core.strategy.serverOf
 import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.credentialvault.CredentialVaultLockedException
@@ -70,7 +71,7 @@ suspend fun ImportRun.prepareDownloads(
     return adding
 }
 
-private suspend fun ImportRun.prepareOne(
+internal suspend fun ImportRun.prepareOne(
     scope: TaskScope,
     connections: Connections,
     connection: Connection,
@@ -132,10 +133,25 @@ private suspend fun ImportRun.prepareOne(
     }.onFailure { failed ->
         adding =
             when (failed) {
-                is MissingSecretException -> held(clean(failed.message ?: "A secret is missing"))
-                is ServerNotAllowedException -> held(clean(failed.message ?: "Its secrets weren't given for that server"))
-                is CredentialVaultLockedException -> held("The credentials file is locked")
-                else -> outcome(RunStatus.FAILED, AttentionKind.FAILED, clean(failed.message ?: "The download failed"))
+                is MissingSecretException -> {
+                    held(clean(failed.message ?: "A secret is missing"))
+                }
+
+                is ServerNotAllowedException -> {
+                    // All that would need agreeing to, not only the first; one that can't be read for sure never can be.
+                    val servers =
+                        (connections.serversToAgree(connection) + failed.server).filter { serverOf(it) == it }.toSet()
+                    val asked = listOfNotNull(ServerAgreement(name, strategy, servers, full).takeIf { servers.isNotEmpty() })
+                    held(clean(failed.message ?: "Its secrets weren't given for that server")).asking(asked)
+                }
+
+                is CredentialVaultLockedException -> {
+                    held("The credentials file is locked")
+                }
+
+                else -> {
+                    outcome(RunStatus.FAILED, AttentionKind.FAILED, clean(failed.message ?: "The download failed"))
+                }
             }
     }
     return adding

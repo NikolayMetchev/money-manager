@@ -182,12 +182,16 @@ What would do more than add waits too: transactions that would disappear otherwi
 lose its record. It is `held`, listed under `needsAttention` as `waits`, and the rest is added. Add it in the app, which
 shows first what it does. `import apis` and `import all` do the same.
 
-### `import apis [--strategy NAME]… [--force-full]`
+### `import apis [--strategy NAME]… [--force-full] [--allow-server URL]…`
 
 Downloads each connection, one after the other, and reads what came. Connections that the credentials file has and the
 database hasn't are made first.
 
-### `import all [--replaced keep|remove] [--force-full]`
+**Secrets only go to the servers that they were given for.** A connection whose strategy now names another one is `held`,
+and nothing is sent to it. In a terminal it asks whether to agree; otherwise `--allow-server` agrees to the server that
+the message names, such as `https://api.example.com`. The agreement is kept in the credentials file.
+
+### `import all [--replaced keep|remove] [--force-full] [--allow-server URL]…`
 
 Both of the above.
 
