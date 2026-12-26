@@ -9,6 +9,7 @@ import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.todo.QuestionPageRef
 import com.moneymanager.pages.todo.ToDoPages
+import com.moneymanager.pages.todo.ToDoSaves
 import com.moneymanager.screens.frame.PageRead
 import com.moneymanager.screens.frame.PaneContent
 import com.moneymanager.screens.frame.PaneScope
@@ -19,14 +20,15 @@ import com.moneymanager.screens.why.TransactionExtras
 /** The To do place: the list of questions and the page of each. */
 class ToDoScreens(
     private val pages: ToDoPages,
+    private val saves: ToDoSaves,
 ) : Screens {
-    override fun list(place: Place): PaneContent? = if (place == Place.TO_DO) ({ ToDoListPane(pages, account = null) }) else null
+    override fun list(place: Place): PaneContent? = if (place == Place.TO_DO) ({ ToDoListPane(pages, saves, account = null) }) else null
 
     override fun page(ref: PageRef): PaneContent? =
         when (ref) {
-            is AccountQuestionsRef -> ({ ToDoListPane(pages, ref.account) })
-            is QuestionPageRef -> ({ QuestionPane(pages, ref) })
-            is NotCountedRef -> ({ NotCountedPane(pages, ref) })
+            is AccountQuestionsRef -> ({ ToDoListPane(pages, saves, ref.account) })
+            is QuestionPageRef -> ({ QuestionPane(pages, saves, ref) })
+            is NotCountedRef -> ({ NotCountedPane(pages, saves, ref) })
             else -> null
         }
 

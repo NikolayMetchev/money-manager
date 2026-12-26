@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -175,14 +176,7 @@ private fun PaneScope.Compared(
                 item { TextAction(cancel) }
                 return@DetailPage
             }
-            val all = facts(comparison)
-            val shown = if (small && !everything) all.filter { it.differs } else all
-            val columns = columns(comparison)
-            item { TableHeading(columns) }
-            items(shown.size) { TableRow(columns, shown[it]) }
-            if (small && shown.size < all.size) {
-                item { TextAction(PageAction("Show what agrees") { everything = true }) }
-            }
+            comparisonTable(comparison, small, everything) { everything = true }
             item { Others(comparison.first) }
             item { Others(comparison.second) }
             item { Answers(comparison, answer) { answer = it } }
@@ -201,6 +195,25 @@ private fun PaneScope.Compared(
                 }
             }
         }
+    }
+}
+
+/**
+ * Two payments side by side, with what differs marked. A small screen shows what differs, and the rest once [onEverything]
+ * was asked for. "Are these one?" of To do shows it too.
+ */
+fun LazyListScope.comparisonTable(
+    comparison: JoinComparison,
+    small: Boolean,
+    everything: Boolean,
+    onEverything: () -> Unit,
+) {
+    val all = facts(comparison)
+    val shown = if (small && !everything) all.filter { it.differs } else all
+    item("compared heading") { TableHeading(columns(comparison)) }
+    items(shown.size) { TableRow(columns(comparison), shown[it]) }
+    if (small && shown.size < all.size) {
+        item("compared rest") { TextAction(PageAction("Show what agrees", run = onEverything)) }
     }
 }
 

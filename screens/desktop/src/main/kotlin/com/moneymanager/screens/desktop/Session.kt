@@ -32,6 +32,7 @@ import com.moneymanager.pages.setup.SetupPages
 import com.moneymanager.pages.spending.SpendingPages
 import com.moneymanager.pages.strategy.EditorPages
 import com.moneymanager.pages.todo.ToDoPages
+import com.moneymanager.pages.todo.ToDoSaves
 import com.moneymanager.pages.transactions.TransactionPages
 import com.moneymanager.pages.why.WhyPages
 import com.moneymanager.pages.wizard.WizardPages
@@ -112,7 +113,8 @@ internal class Session(
 
     /** The places, as the frame shows them. [runWizard] starts the wizard again. */
     fun screens(runWizard: () -> Unit): List<Screens> {
-        val toDo = ToDoScreens(ToDoPages(database, today, stamp))
+        val toDoPages = ToDoPages(database, today, stamp)
+        val toDo = ToDoScreens(toDoPages, ToDoSaves(toDoPages, app.scope))
         val transactions = TransactionScreens(TransactionPages(database, stamp, app.scope))
         val history =
             HistoryScreens(HistoryPages(database), ChangePages(database, stamp), app.scope, remembered[HISTORY_FILTER]) {

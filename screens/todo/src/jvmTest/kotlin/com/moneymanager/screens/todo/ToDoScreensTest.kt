@@ -17,8 +17,13 @@ import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.todo.ToDoPages
+import com.moneymanager.pages.todo.ToDoSaves
 import com.moneymanager.screens.frame.AppFrame
 import com.moneymanager.test.core.db.onTestDevice
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -39,11 +44,13 @@ class ToDoScreensTest {
                     ToDoPages(database, { LocalDate(2026, 12, 20) }) {
                         Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice()
                     }
+                val scope = CoroutineScope(Dispatchers.Default)
                 runComposeUiTest {
-                    setContent { AppFrame(listOf(ToDoScreens(pages)), Place.TO_DO) }
+                    setContent { AppFrame(listOf(ToDoScreens(pages, ToDoSaves(pages, scope))), Place.TO_DO) }
                     waitForText("Not settled yet")
                     test()
                 }
+                scope.coroutineContext.job.cancelAndJoin()
             }
         }
     }

@@ -12,14 +12,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.moneymanager.core.engine.QuestionRef
 import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.pages.todo.Answer
+import com.moneymanager.pages.todo.GapDraft
 import com.moneymanager.pages.todo.GapForm
-import com.moneymanager.pages.todo.Pick
 import com.moneymanager.pages.todo.ToDoPages
+import com.moneymanager.pages.todo.ToDoSaves
 import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.parts.AmountInput
-import com.moneymanager.screens.parts.Asking
 import com.moneymanager.screens.parts.ListRow
 import com.moneymanager.screens.parts.Picker
 import com.moneymanager.screens.parts.PickerRow
@@ -27,20 +29,27 @@ import com.moneymanager.screens.parts.PickerRows
 import com.moneymanager.screens.parts.PrimaryButton
 import com.moneymanager.screens.parts.TextAction
 
-/** What was typed into the form of a gap. */
+/** How many lines of a form are shown at first, and how many more each time. */
+private const val LINES = 50
+
+/** What was typed into the form of a gap. It is kept, so a form that couldn't be saved comes back as it was. */
 internal class GapEntry(
+    private val saves: ToDoSaves,
+    private val ref: QuestionRef,
     private val form: GapForm,
 ) {
-    private val typed = mutableStateMapOf<Long, String>()
-    private var account by mutableStateOf<Pick?>(null)
-    private var asset by mutableStateOf<Pick?>(null)
+    private val typed = mutableStateMapOf<Long, String>().apply { saves.draft(ref)?.let { putAll(it.amounts) } }
+    private var account by mutableStateOf(saves.draft(ref).let { if (it == null) form.last else it.account })
+    private var asset by mutableStateOf(saves.draft(ref)?.asset)
+    private var shownLines by mutableStateOf(LINES)
+
+    private fun keep() = saves.keep(ref, GapDraft(typed.toMap(), account, asset))
 
     @Composable
     fun Content(
         scope: PaneScope,
         pages: ToDoPages,
-        asking: Asking,
-        next: () -> Unit,
+        save: (Answer, List<Long?>) -> Unit,
     ) {
         val shown = form.lines.map { it.transaction }
         Column(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
@@ -49,17 +58,24 @@ internal class GapEntry(
                     .firstOrNull { it.id == form.sentAsset }
                     ?.name
                     .orEmpty()
-            for (line in form.lines) {
+            for (line in form.lines.take(shownLines)) {
                 val open: (() -> Unit)? = line.transaction?.let { { scope.open(TransactionRef(it)) } }
                 ListRow(line.date, about = "Sent", amounts = listOf(line.sent), onClick = open)
-                AmountInput(typed[line.record].orEmpty(), { typed[line.record] = it }, symbol, label = "The ${form.name.lowercase()}")
+                AmountInput(
+                    typed[line.record].orEmpty(),
+                    {
+                        typed[line.record] = it
+                        keep()
+                    },
+                    symbol,
+                    label = "The ${form.name.lowercase()}",
+                )
                 line.suggestion?.let { suggestion ->
-                    TextAction(
-                        PageAction(suggestion.label, !asking.busy) {
-                            asking.ask(onSaved = next) { pages.answer(suggestion, shown) }
-                        },
-                    )
+                    TextAction(PageAction(suggestion.label) { save(suggestion, shown) })
                 }
+            }
+            if (form.lines.size > shownLines) {
+                TextAction(PageAction("Show more of ${form.lines.size - shownLines}") { shownLines += LINES })
             }
             if (!form.part) AssetPicker()
             AccountPicker()
@@ -68,17 +84,12 @@ internal class GapEntry(
                 PrimaryButton(
                     PageAction(
                         if (answer == null) "Save" else "Save ${answer.decisions.size}",
-                        answer != null && !asking.busy,
+                        answer != null,
                     ) {
-                        val filled = answer ?: return@PageAction
-                        asking.ask(onSaved = next) { pages.answer(filled, shown) }
+                        answer?.let { save(it, shown) }
                     },
                 )
-                TextAction(
-                    PageAction("None had one", !asking.busy) {
-                        asking.ask(onSaved = next) { pages.answer(pages.nothingMissing(form), shown) }
-                    },
-                )
+                TextAction(PageAction("None had one") { save(pages.nothingMissing(form), shown) })
             }
         }
     }
@@ -92,7 +103,12 @@ internal class GapEntry(
                 PickerRows(
                     form.assets
                         .filter { it.id != form.sentAsset && it.name.contains(query, ignoreCase = true) }
-                        .map { pick -> PickerRow(pick.name) { asset = pick } },
+                        .map { pick ->
+                            PickerRow(pick.name) {
+                                asset = pick
+                                keep()
+                            }
+                        },
                 )
             },
         )
@@ -107,9 +123,17 @@ internal class GapEntry(
             { query ->
                 PickerRows(
                     form.accounts.filter { it.name.contains(query, ignoreCase = true) }.map { pick ->
-                        PickerRow(pick.name) { account = pick }
+                        PickerRow(pick.name) {
+                            account = pick
+                            keep()
+                        }
                     },
-                    listOf(PickerRow(none) { account = null }),
+                    listOf(
+                        PickerRow(none) {
+                            account = null
+                            keep()
+                        },
+                    ),
                 )
             },
         )
@@ -117,4 +141,8 @@ internal class GapEntry(
 }
 
 @Composable
-internal fun rememberGapEntry(form: GapForm): GapEntry = remember(form) { GapEntry(form) }
+internal fun rememberGapEntry(
+    saves: ToDoSaves,
+    ref: QuestionRef,
+    form: GapForm,
+): GapEntry = remember(ref, form) { GapEntry(saves, ref, form) }

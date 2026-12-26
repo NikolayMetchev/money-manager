@@ -5,6 +5,7 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 # gazelle:kmp_export //core/db
 # gazelle:kmp_export //core/engine
 # gazelle:kmp_export //core/queries
+# gazelle:kmp_export //pages/transactions
 
 kmp_library(
     name = "todo",
@@ -25,11 +26,13 @@ kmp_library(
         "//core/db",
         "//core/engine",
         "//core/queries",
+        "//pages/transactions",
     ],
     deps = [
         "//core/model",
         "//pages/frame",
         "//pages/parts",
+        "//pages/sources",
         "//pages/why",
         "//utils/bigdecimal",
         "//utils/coroutines",
@@ -56,6 +59,7 @@ kmp_test(
         "@maven_kmp//:kotlinx_coroutines_test",
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:sqldelight_async_extensions",
+        "//pages/frame",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
 )

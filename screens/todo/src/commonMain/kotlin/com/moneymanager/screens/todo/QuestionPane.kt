@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,27 +18,35 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.pages.frame.NotCountedRef
-import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.parts.dateText
+import com.moneymanager.pages.todo.Answer
 import com.moneymanager.pages.todo.PutOff
 import com.moneymanager.pages.todo.QuestionPage
 import com.moneymanager.pages.todo.QuestionPageRef
 import com.moneymanager.pages.todo.ToDoPages
+import com.moneymanager.pages.todo.ToDoSaves
 import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.frame.ReadContent
 import com.moneymanager.screens.parts.Asking
 import com.moneymanager.screens.parts.Choices
 import com.moneymanager.screens.parts.DetailPage
 import com.moneymanager.screens.parts.ListRow
+import com.moneymanager.screens.parts.Notice
 import com.moneymanager.screens.parts.PrimaryButton
 import com.moneymanager.screens.parts.Remark
 import com.moneymanager.screens.parts.Section
 import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.TextInput
+import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.Words
 import com.moneymanager.screens.parts.rememberAsking
+import com.moneymanager.screens.transactions.comparisonTable
 import kotlinx.coroutines.launch
+
+/** How many payments of a question are shown at first, and how many more each time. */
+private const val PAYMENTS = 3
+private const val MORE = 50
 
 /** With more answers than this there is a box to find one in. */
 private const val FIND_FROM = 8
@@ -49,6 +58,7 @@ private const val MOST_ANSWERS = 8
 @Composable
 internal fun PaneScope.NotCountedPane(
     pages: ToDoPages,
+    saves: ToDoSaves,
     ref: NotCountedRef,
 ) {
     val result by read(pages, ref) { pages.aboutEvent(ref.record) }
@@ -57,7 +67,7 @@ internal fun PaneScope.NotCountedPane(
     ReadContent(result) { question ->
         LaunchedEffect(question) { if (question != null) found = question }
         val shown = question ?: found
-        if (shown == null) DetailPage("This is counted now", back = back) else QuestionPane(pages, shown)
+        if (shown == null) DetailPage("This is counted now", back = back) else QuestionPane(pages, saves, shown)
     }
 }
 
@@ -65,15 +75,20 @@ internal fun PaneScope.NotCountedPane(
 @Composable
 internal fun PaneScope.QuestionPane(
     pages: ToDoPages,
+    saves: ToDoSaves,
     ref: QuestionPageRef,
 ) {
-    val result by read(pages, ref) { pages.question(ref.question) }
+    var payments by rememberSaveable(ref.toString()) { mutableStateOf(PAYMENTS) }
+    val saving by saves.queue.state.collectAsState()
+    val skip = saving.saving.toSet()
+    val result by read(pages, ref, payments, skip) { pages.question(ref.question, payments, skip) }
     val asking = rememberAsking(ref)
+    if (Theme.smallScreen) SaveAsking(saves)
     ReadContent(result) { page ->
         if (page == null) {
             DetailPage("This has been answered", back = back)
         } else {
-            Question(pages, page, asking)
+            Question(pages, saves, page, asking) { payments += MORE }
         }
     }
 }
@@ -81,19 +96,41 @@ internal fun PaneScope.QuestionPane(
 @Composable
 private fun PaneScope.Question(
     pages: ToDoPages,
+    saves: ToDoSaves,
     page: QuestionPage,
     asking: Asking,
+    morePayments: () -> Unit,
 ) {
     val next = { page.next?.let { replace(it) } ?: close() }
-    val gap = page.gap?.let { rememberGapEntry(it) }
+    val gap = page.gap?.let { rememberGapEntry(saves, page.ref, it) }
+    val state by saves.queue.state.collectAsState()
+    var everything by rememberSaveable(page.ref.toString()) { mutableStateOf(false) }
+    var name by rememberSaveable(page.ref.toString()) { mutableStateOf("") }
+    val small = Theme.smallScreen
+    val shown = page.said.map { it.transaction }
+    // What needs no preview is saved while the next question is already there.
+    val save = { answer: Answer, transactions: List<Long?> ->
+        if (answer.showFirst) {
+            asking.ask(onSaved = next) { pages.answer(answer, transactions) }
+        } else {
+            saves.save(page.ref, answer, transactions)
+            next()
+        }
+    }
     var chosen by rememberSaveable(page.ref.toString()) { mutableStateOf(-1) }
     var find by rememberSaveable(page.ref.toString()) { mutableStateOf("") }
     DetailPage(page.title, back = back) {
+        state.refused[page.ref]?.let { reason ->
+            item("refused") {
+                Notice("Couldn't save: $reason", action = PageAction("Dismiss") { saves.queue.reopened(page.ref) })
+            }
+        }
         if (page.intro.isNotEmpty()) item("intro") { Words(page.intro) }
         if (page.meanwhile.isNotEmpty()) item("meanwhile") { Remark(page.meanwhile, Modifier.padding(vertical = 6.dp)) }
-        saidPart(this@Question, page)
+        page.comparison?.let { comparisonTable(it, small, everything) { everything = true } }
+        saidPart(this@Question, page, morePayments)
         if (gap != null) {
-            item("gap") { gap.Content(this@Question, pages, asking, next) }
+            item("gap") { gap.Content(this@Question, pages, save) }
         } else {
             item("answers") {
                 Answers(page, chosen, { chosen = it }, find, { find = it })
@@ -103,11 +140,23 @@ private fun PaneScope.Question(
                 PrimaryButton(
                     PageAction(if (answer?.showFirst == true) "Continue" else "Save", answer != null && !asking.busy) {
                         val picked = answer ?: return@PageAction
-                        asking.ask(onSaved = next) { pages.answer(picked, page.said.map { it.transaction }) }
+                        save(picked, shown)
                     },
                     Modifier.padding(top = 10.dp),
                 )
             }
+        }
+        page.new?.let { new ->
+            item("new") {
+                Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(12.dp), Alignment.Bottom) {
+                    TextInput(name, { name = it }, new.label, Modifier.weight(1f))
+                    val made = pages.newAnswer(new, name)
+                    TextAction(PageAction("Add it", made != null && !asking.busy) { made?.let { save(it, shown) } })
+                }
+            }
+        }
+        for (lead in page.leads) {
+            item("lead ${lead.label}") { TextAction(PageAction(lead.label) { goTo(lead.place) }) }
         }
         item("put off") { PutOffPart(pages, page) { next() } }
     }
@@ -116,20 +165,21 @@ private fun PaneScope.Question(
 private fun LazyListScope.saidPart(
     scope: PaneScope,
     page: QuestionPage,
+    more: () -> Unit,
 ) {
     if (page.said.isEmpty()) return
     item("said title") { Section("What each source says", Modifier.padding(top = 8.dp)) {} }
     items(page.said.size) { index ->
         val said = page.said[index]
-        val transaction = said.transaction
+        val opens = said.opens
         ListRow(
             said.source,
             about = listOf(said.date, said.words).filter(String::isNotEmpty).joinToString(", "),
             amounts = said.amounts,
-            onClick = transaction?.let { { scope.open(TransactionRef(it)) } },
+            onClick = opens?.let { { scope.open(it) } },
         )
     }
-    if (page.more > 0) item("said more") { Remark("${page.more} more") }
+    if (page.more > 0) item("said more") { TextAction(PageAction("Show more of ${page.more}", run = more)) }
 }
 
 @Composable
