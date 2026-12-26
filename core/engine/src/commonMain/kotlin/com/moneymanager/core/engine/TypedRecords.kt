@@ -121,6 +121,25 @@ private suspend fun MoneyManagerDatabase.addTypedRecord(
     return SavedTyped(SourceKey(sourceLifecycleQueries.sourceKey(source).awaitAsOne()), record)
 }
 
+/**
+ * The fee that makes up what was sent and didn't arrive: a typed record of the account that paid, to its fee account. It
+ * is said to be the same event as what was sent.
+ */
+fun feeRecord(
+    date: LocalDate,
+    account: Long,
+    asset: Long,
+    fee: BigDecimal,
+): TypedRecord =
+    TypedRecord(
+        EventTime.DateOnly(date),
+        "",
+        listOf(
+            TypedLine(AnswerAccount.Known(account), asset, -fee),
+            TypedLine(AnswerAccount.Fees(account), asset, fee, feeOf = 0),
+        ),
+    )
+
 /** A new record of the typed [source]. */
 internal suspend fun MoneyManagerDatabase.insertTypedRecord(
     source: Long,

@@ -1,33 +1,50 @@
 package com.moneymanager.screens.todo
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.pages.todo.QuestionPageRef
 import com.moneymanager.pages.todo.ToDoLine
 import com.moneymanager.pages.todo.ToDoPages
+import com.moneymanager.pages.todo.ToDoPart
+import com.moneymanager.pages.todo.ToDoSaves
 import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.frame.ReadContent
+import com.moneymanager.screens.parts.AskDialog
 import com.moneymanager.screens.parts.Empty
 import com.moneymanager.screens.parts.Folded
 import com.moneymanager.screens.parts.ListRow
+import com.moneymanager.screens.parts.Notice
 import com.moneymanager.screens.parts.PageHeading
 import com.moneymanager.screens.parts.Section
+import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.Words
+
+/** How many more lines of a part are shown each time. */
+private const val MORE = 50
 
 /** Every question in its parts, or with [account] those about one account. */
 @Composable
 internal fun PaneScope.ToDoListPane(
     pages: ToDoPages,
+    saves: ToDoSaves,
     account: Long?,
 ) {
-    val result by read(pages, people, account) { pages.list(people, account) }
+    var more by remember { mutableStateOf(emptyMap<ToDoPart, Int>()) }
+    val result by read(pages, people, account, more) { pages.list(people, account, more) }
+    val state by saves.queue.state.collectAsState()
+    SaveAsking(saves)
     var putOffOpen by rememberSaveable { mutableStateOf(false) }
     ReadContent(result) { list ->
         LazyColumn(Modifier.padding(horizontal = if (Theme.smallScreen) 20.dp else 24.dp)) {
@@ -36,16 +53,19 @@ internal fun PaneScope.ToDoListPane(
                 val facts = if (list.number > 0) listOf("${list.number} waiting") else emptyList()
                 PageHeading(title, facts = facts, back = back)
             }
+            item("saves") { Saving(saves) { open(it) } }
             if (list.isEmpty) item("nothing") { Empty("Everything has been understood") }
             for (group in list.groups) {
                 item("part ${group.part}") { Section(group.part.title, Modifier.padding(top = 14.dp), "${group.total}") {} }
-                items(group.lines.size, { group.lines[it].ref.toString() }) { Line(group.lines[it]) }
+                // What is being saved is answered, as far as the person is concerned.
+                val waiting = group.lines.filter { it.ref.question !in state.saving }
+                items(waiting.size, { waiting[it].ref.toString() }) { Line(waiting[it]) }
                 if (group.total > group.lines.size) {
                     item("more ${group.part}") {
-                        Words(
-                            "${group.total - group.lines.size} more follow as these are answered",
-                            style = Theme.type.small,
-                            color = Theme.colours.quiet,
+                        TextAction(
+                            PageAction("Show more of ${group.total - group.lines.size}") {
+                                more = more + (group.part to (more[group.part] ?: 0) + MORE)
+                            },
                         )
                     }
                 }
@@ -65,6 +85,42 @@ internal fun PaneScope.ToDoListPane(
             }
         }
     }
+}
+
+/** What is being saved, what couldn't be, and the undo of the last. */
+@Composable
+private fun Saving(
+    saves: ToDoSaves,
+    open: (QuestionPageRef) -> Unit,
+) {
+    val state by saves.queue.state.collectAsState()
+    Column(Modifier.padding(top = 8.dp)) {
+        if (state.saving.isNotEmpty()) Words("Saving", style = Theme.type.small, color = Theme.colours.quiet)
+        for ([question, reason] in state.refused) {
+            Notice(
+                "Couldn't save an answer: $reason",
+                action =
+                    PageAction("Open it") {
+                        saves.queue.reopened(question)
+                        open(QuestionPageRef(question))
+                    },
+            )
+        }
+        if (state.saved?.undo != null) Notice("Saved", action = PageAction("Undo") { saves.queue.undo() })
+    }
+}
+
+/** An answer that changes more than the question showed is agreed to before it is saved. */
+@Composable
+internal fun SaveAsking(saves: ToDoSaves) {
+    val state by saves.queue.state.collectAsState()
+    val asking = state.asking ?: return
+    AskDialog(
+        "Save this answer",
+        asking.preview,
+        PageAction("Save") { saves.queue.answer(true) },
+        PageAction("Don't save") { saves.queue.answer(false) },
+    )
 }
 
 @Composable

@@ -1,20 +1,25 @@
 package com.moneymanager.pages.todo
 
+import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.engine.AnswerAccount
 import com.moneymanager.core.engine.AnswerLine
+import com.moneymanager.core.engine.Edit
 import com.moneymanager.core.engine.ImportPreview
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.QuestionKind
 import com.moneymanager.core.engine.QuestionRef
 import com.moneymanager.core.engine.RequestDecision
 import com.moneymanager.core.engine.RequestStatus
+import com.moneymanager.core.engine.SourceChange
+import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.applyUnlessMore
 import com.moneymanager.core.engine.askQuestionAgain
 import com.moneymanager.core.engine.previewRequest
 import com.moneymanager.core.engine.putOffQuestion
 import com.moneymanager.core.engine.suggestedAnswers
+import com.moneymanager.core.engine.undoRequest
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.queries.Question
 import com.moneymanager.core.queries.QuestionRecord
@@ -24,8 +29,10 @@ import com.moneymanager.core.queries.ToDoQueries
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.pages.parts.Outcome
 import com.moneymanager.pages.parts.Preview
+import com.moneymanager.pages.parts.SaveOutcome
 import com.moneymanager.pages.parts.TypedAmount
 import com.moneymanager.pages.parts.typedAmount
+import com.moneymanager.pages.transactions.Joining
 import com.moneymanager.pages.why.consequences
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.DatePeriod
@@ -59,10 +66,16 @@ class ToDoPages(
     private val queries = ToDoQueries(database)
     private val setup = SetupQueries(database)
 
-    /** The questions about [account], or all of them, for the things of [people]. */
+    private val joining = Joining(database, stamp, ioDispatcher)
+
+    /**
+     * The questions about [account], or all of them, for the things of [people]. Of each part the first 50, and as many
+     * more as [more] asks of it.
+     */
     suspend fun list(
         people: Set<Long>,
         account: Long? = null,
+        more: Map<ToDoPart, Int> = emptyMap(),
     ): ToDoList {
         val all = queries.questions(today()).filter { account == null || account in it.accounts }
         val shown = shownTo(all, people)
@@ -70,7 +83,7 @@ class ToDoPages(
         val groups =
             ToDoPart.entries.mapNotNull { part ->
                 val of = open.filter { it.part == part }.sortedWith(ORDER)
-                if (of.isEmpty()) null else ToDoGroup(part, lines(of.take(SHOWN)), of.size)
+                if (of.isEmpty()) null else ToDoGroup(part, lines(of.take(SHOWN + (more[part] ?: 0))), of.size)
             }
         return ToDoList(
             open.count { it.part != ToDoPart.WORTH_A_LOOK },
@@ -105,11 +118,21 @@ class ToDoPages(
     /** The question about an event that isn't counted, or null if it is counted by now. */
     suspend fun aboutEvent(record: Long): QuestionPageRef? = queries.aboutEvent(record)?.let { QuestionPageRef(it) }
 
-    /** Null if the question has been answered, or is gone. */
-    suspend fun question(ref: QuestionRef): QuestionPage? {
+    /**
+     * Null if the question has been answered, or is gone. [payments] of what it is about are shown, and the one after it
+     * is none of [skip], which are being saved.
+     */
+    suspend fun question(
+        ref: QuestionRef,
+        payments: Int = PAYMENTS_SHOWN,
+        skip: Set<QuestionRef> = emptySet(),
+    ): QuestionPage? {
         val all = queries.questions(today())
         val question = all.firstOrNull { it.ref == ref } ?: return null
-        val open = all.filter { it.putOffUntil == null }.sortedWith(compareBy<Question> { it.part }.then(ORDER))
+        val open =
+            all
+                .filter { it.putOffUntil == null && (it.ref == ref || it.ref !in skip) }
+                .sortedWith(compareBy<Question> { it.part }.then(ORDER))
         val at = open.indexOfFirst { it.ref == ref }
         val next = (open.drop(at + 1) + open.take(maxOf(at, 0))).firstOrNull { it.ref != ref }
         val records = queries.records(question.records)
@@ -119,10 +142,10 @@ class ToDoPages(
         val suggested = if (question.subject is QuestionSubject.Gap) database.suggestedAnswers() else emptyList()
         // The accounts that are ours are the likely answers, so they come first.
         val accounts = accountPicks(database.queriesQueries.allAccountNames()).sortedBy { it.id !in owned }
-        val context = PageContext(records, decimals, assets.map { Pick(it.id, it.symbol) }, accounts, suggested, database)
+        val context = PageContext(records, decimals, assets.map { Pick(it.id, it.symbol) }, accounts, suggested, database, joining)
         return context
-            .page(question, records.take(PAYMENTS_SHOWN))
-            .copy(more = records.size - PAYMENTS_SHOWN, next = next?.let { QuestionPageRef(it.ref) })
+            .page(question, records.take(payments))
+            .copy(more = records.size - payments, next = next?.let { QuestionPageRef(it.ref) })
     }
 
     /** Saves [answer]. What it changes beyond the payments of [shown], which are on the page, is shown first. */
@@ -131,19 +154,76 @@ class ToDoPages(
         shown: Collection<Long?>,
     ): Outcome =
         withContext(ioDispatcher) {
-            val request = ImportRequest(time = stamp(), edits = answer.edits, decisions = answer.decisions)
             val preview =
                 try {
                     if (answer.showFirst) {
-                        database.previewRequest(request)
+                        database.previewRequest(request(answer))
                     } else {
-                        database.applyUnlessMore(request, shown.filterNotNullTo(mutableSetOf()))
+                        database.applyUnlessMore(request(answer), shown.filterNotNullTo(mutableSetOf()))
                     }
                 } catch (refused: IllegalArgumentException) {
                     return@withContext Outcome.Refused(refused.message.orEmpty())
                 }
             outcome(preview)
         }
+
+    /** As [answer], for a save that nobody waits for: it can be undone, and one that goes further asks. */
+    suspend fun saveLater(
+        answer: Answer,
+        shown: Collection<Long?>,
+    ): SaveOutcome<List<String>> =
+        withContext(ioDispatcher) {
+            val preview = database.applyUnlessMore(request(answer), shown.filterNotNullTo(mutableSetOf()))
+            val report = preview.report
+            when (report.status) {
+                RequestStatus.SAVED -> saved()
+                RequestStatus.READY -> SaveOutcome.Asks(consequences(report)) { confirmed(preview) }
+                else -> refused(report.problems)
+            }
+        }
+
+    /** An answer that names an account or an asset that isn't in the app, which makes it. */
+    fun newAnswer(
+        new: NewThing,
+        name: String,
+    ): Answer? =
+        name.trim().takeIf { it.isNotEmpty() }?.let {
+            Answer(it, edits = listOf(Edit.Create(new.kind, it, new.facts)), showFirst = true)
+        }
+
+    private fun request(answer: Answer): ImportRequest =
+        ImportRequest(
+            time = stamp(),
+            edits = answer.edits,
+            decisions = answer.decisions,
+            typed = answer.typed,
+            sourceChanges = answer.removes.associateWith { SourceChange.REMOVE },
+        )
+
+    private suspend fun confirmed(preview: ImportPreview): SaveOutcome<List<String>> =
+        withContext(ioDispatcher) {
+            val report = preview.confirm()
+            if (report.status == RequestStatus.SAVED) {
+                saved()
+            } else {
+                refused(report.problems.ifEmpty { listOf("Something was saved meanwhile. Try again") })
+            }
+        }
+
+    private fun refused(problems: List<String>) = SaveOutcome.Refused(problems.joinToString(" ").ifEmpty { "It could not be done" })
+
+    /** With the undo of the change that was just saved. */
+    private suspend fun saved(): SaveOutcome<List<String>> {
+        val change = database.ledgerQueries.lastChange().awaitAsOne()
+        return SaveOutcome.Saved(
+            undo = {
+                withContext(ioDispatcher) {
+                    val report = database.applyRequest(database.undoRequest(change, stamp()))
+                    if (report.status == RequestStatus.SAVED) SaveOutcome.Saved() else refused(report.problems)
+                }
+            },
+        )
+    }
 
     /**
      * What the amounts that were typed into [form] answer, or null while none is filled in or one of them is wrong. A
@@ -240,6 +320,7 @@ class ToDoPages(
 
 private val Question.part: ToDoPart
     get() {
+        if (kind == QuestionKind.SOURCE) return ToDoPart.NOT_ADDED
         val names = kind == QuestionKind.SAME_ACCOUNT && (subject as QuestionSubject.SameAccount).suggestion.records.isEmpty()
         return if (names) ToDoPart.WORTH_A_LOOK else ToDoPart.NOT_SETTLED
     }

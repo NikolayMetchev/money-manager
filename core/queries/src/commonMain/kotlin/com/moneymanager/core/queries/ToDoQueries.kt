@@ -9,11 +9,13 @@ import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.db.unpairedDecisions
 import com.moneymanager.core.engine.AccountSuggestion
 import com.moneymanager.core.engine.MatchSuggestion
+import com.moneymanager.core.engine.NotListed
 import com.moneymanager.core.engine.OpenGap
 import com.moneymanager.core.engine.QuestionKind
 import com.moneymanager.core.engine.QuestionRef
 import com.moneymanager.core.engine.Suggestions
 import com.moneymanager.core.engine.closedQuestions
+import com.moneymanager.core.engine.notListed
 import com.moneymanager.core.engine.openGaps
 import com.moneymanager.core.engine.putOffQuestions
 import com.moneymanager.core.engine.suggestions
@@ -37,6 +39,8 @@ data class QuestionLine(
     val asset: Long?,
     val symbol: String?,
     val amount: BigDecimal,
+    /** The amount of a payment that it is counted in, or null while it isn't. */
+    val leg: Long?,
 ) {
     val own: Boolean get() = standing == "OWN"
 }
@@ -98,7 +102,34 @@ sealed interface QuestionSubject {
         val card: String?,
         val lines: List<Long>,
     ) : QuestionSubject
+
+    /** A code, or a name, that could be several assets, or none that is known. */
+    data class WhichAsset(
+        val institution: String?,
+        val code: String,
+        /** The provider's code that the lines carry, which then says which asset it is. */
+        val providerCode: ProviderCodeRef?,
+        val lines: List<Long>,
+    ) : QuestionSubject
+
+    /** A payment that a person typed and a statement of its account doesn't list. */
+    data class NotListedPayment(
+        val missing: NotListed,
+        val account: String,
+    ) : QuestionSubject
+
+    /** Files of a folder that wait for one reason, so are no sources yet. */
+    data class NotAdded(
+        val reason: String,
+        val files: List<String>,
+    ) : QuestionSubject
 }
+
+data class ProviderCodeRef(
+    val type: String,
+    val code: String,
+    val shareable: Boolean,
+)
 
 data class Question(
     val ref: QuestionRef,
@@ -115,7 +146,13 @@ data class Question(
     val kind: QuestionKind get() = ref.kind
 
     /** How many payments one answer settles. */
-    val settles: Int get() = maxOf(records.size, (subject as? QuestionSubject.Unreadable)?.places?.size ?: 0)
+    val settles: Int
+        get() =
+            maxOf(
+                records.size,
+                (subject as? QuestionSubject.Unreadable)?.places?.size ?: 0,
+                (subject as? QuestionSubject.NotAdded)?.files?.size ?: 0,
+            )
 }
 
 /** The To do place: what does the app need from me? */
@@ -129,6 +166,7 @@ class ToDoQueries(
         val gaps = database.openGaps()
         val suggestions = database.suggestions()
         val lost = database.unpairedDecisions()
+        val unlisted = database.notListed()
         return database.transactionWithResult {
             val drafts =
                 gapQuestions(gaps) +
@@ -137,7 +175,10 @@ class ToDoQueries(
                     accountQuestions(suggestions.accounts) +
                     unreadableQuestions() +
                     lost.map { Draft(QuestionSubject.Lost(it.decision, it.content), listOf(it.content.record.recordId)) } +
-                    whoseQuestions()
+                    whoseQuestions() +
+                    assetQuestions() +
+                    notListedQuestions(unlisted) +
+                    notAddedQuestions()
             finished(drafts, database.putOffQuestions(today))
         }
     }
@@ -164,11 +205,15 @@ class ToDoQueries(
             }
         val gaps = if (hasGap) database.openGaps() else emptyList()
         val matches = database.suggestions().matches.filter { suggestion -> suggestion.records.any { it in records } }
+        val unlisted = database.notListed(transaction)
         return database.transactionWithResult {
             val whose =
-                whoseQuestions().filter { draft -> draft.records.any { it in records } }
+                (whoseQuestions() + assetQuestions()).filter { draft -> draft.records.any { it in records } }
             val drafts =
-                gapQuestions(gaps).filter { draft -> draft.records.any { it in records } } + matchQuestions(matches) + whose
+                notListedQuestions(unlisted) +
+                    gapQuestions(gaps).filter { draft -> draft.records.any { it in records } } +
+                    matchQuestions(matches) +
+                    whose
             finished(drafts, database.putOffQuestions(today))
         }
     }
@@ -180,6 +225,9 @@ class ToDoQueries(
                 .eventRecords(record)
                 .awaitAsList()
         if (event.isEmpty()) return null
+        // One that waits for its asset is asked about by the code, which may hold other events too.
+        val asset = database.transactionWithResult { assetQuestions() }.firstOrNull { draft -> draft.records.any { it in event } }
+        if (asset != null) return ref(asset.subject, emptyList())
         return ref(QuestionSubject.SetAside(""), records(event))
     }
 
@@ -210,6 +258,7 @@ class ToDoQueries(
                                 it.asset_id,
                                 it.symbol,
                                 BigDecimal(it.amount),
+                                it.leg_id,
                             )
                         },
                         database.ledgerQueries.recordTransaction(record.id).awaitAsOneOrNull(),
@@ -298,6 +347,20 @@ class ToDoQueries(
                     subject.card?.let { "card\n$it" } ?: "${subject.institution.orEmpty()}\n${subject.name}",
                 )
             }
+
+            is QuestionSubject.WhichAsset -> {
+                val code = subject.providerCode?.let { "${it.type}\n${it.code}" }
+                QuestionRef(QuestionKind.WHICH_ASSET, code ?: "${subject.institution.orEmpty()}\n${subject.code}")
+            }
+
+            is QuestionSubject.NotListedPayment -> {
+                val amounts = records.flatMap { it.lines }.map { "${it.written} ${it.amount}" }.sorted()
+                QuestionRef(QuestionKind.NOT_LISTED, (listOf(said()) + amounts).joinToString("\n"))
+            }
+
+            is QuestionSubject.NotAdded -> {
+                QuestionRef(QuestionKind.SOURCE, subject.reason)
+            }
         }
     }
 
@@ -317,6 +380,8 @@ class ToDoQueries(
         database.queriesQueries
             .setAsideList(Long.MAX_VALUE)
             .awaitAsList()
+            // Which asset it is, is asked once for each code.
+            .filter { it.reason != UNRESOLVED_ASSET }
             .groupBy { it.event_record_id to it.reason }
             .map { [key, records] ->
                 Draft(QuestionSubject.SetAside(key.second), records.map { it.record_id })
@@ -370,6 +435,55 @@ class ToDoQueries(
                 Draft(QuestionSubject.Unreadable(name, reason, places), emptyList(), question).takeIf { question !in closed }
             }
     }
+
+    private suspend fun assetQuestions(): List<Draft> {
+        val lines = database.queriesQueries.unrecognisedAssets().awaitAsList()
+        if (lines.isEmpty()) return emptyList()
+        val codes =
+            lines
+                .asSequence()
+                .map { it.asset_record_id }
+                .distinct()
+                .chunked(CHUNK)
+                .toList()
+                .flatMap { database.queriesQueries.recordIdentifiers(it).awaitAsList() }
+                .filter { it.provider_code }
+                .associate { it.entity_record_id to ProviderCodeRef(it.type_name, it.identifier_value, it.shareable == 1L) }
+        return lines
+            .groupBy { line ->
+                val code = codes[line.asset_record_id]
+                if (code != null) Triple(null, code.code, code) else Triple(line.institution, line.asset, null)
+            }.map { [key, grouped] ->
+                val [institution, name, code] = key
+                Draft(
+                    QuestionSubject.WhichAsset(institution, name, code, grouped.map { it.id }),
+                    grouped.map { it.record_id }.distinct(),
+                )
+            }
+    }
+
+    private suspend fun notListedQuestions(missing: List<NotListed>): List<Draft> {
+        if (missing.isEmpty()) return emptyList()
+        val closed = database.closedQuestions()
+        val names =
+            database.queriesQueries
+                .allAccountNames()
+                .awaitAsList()
+                .associate { it.id to it.name }
+        val records = records(missing.map { it.record }).associateBy { it.id }
+        return missing.mapNotNull { one ->
+            val subject = QuestionSubject.NotListedPayment(one, names[one.account].orEmpty())
+            val ref = ref(subject, listOfNotNull(records[one.record]))
+            Draft(subject, listOf(one.record), ref).takeIf { ref !in closed }
+        }
+    }
+
+    private suspend fun notAddedQuestions(): List<Draft> =
+        database.queriesQueries
+            .waitingFolderFiles()
+            .awaitAsList()
+            .groupBy({ it.reason }, { "${it.folder_name}/${it.path}" })
+            .map { [reason, files] -> Draft(QuestionSubject.NotAdded(reason, files), emptyList()) }
 
     private suspend fun whoseQuestions(): List<Draft> {
         val cards =

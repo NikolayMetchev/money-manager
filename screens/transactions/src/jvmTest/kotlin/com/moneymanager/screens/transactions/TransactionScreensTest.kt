@@ -22,6 +22,7 @@ import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.todo.ToDoPages
+import com.moneymanager.pages.todo.ToDoSaves
 import com.moneymanager.pages.transactions.FormAccount
 import com.moneymanager.pages.transactions.TransactionPages
 import com.moneymanager.pages.transactions.counted
@@ -205,7 +206,8 @@ class TransactionScreensTest {
                 val stamp = { Instant.fromEpochMilliseconds(++later).onTestDevice() }
                 val pages = TransactionPages(database, stamp, scope, dispatcher = Dispatchers.Unconfined)
                 val transactions = TransactionScreens(pages) { LocalDate(2026, 12, 20) }
-                val questions = ToDoScreens(ToDoPages(database, { LocalDate(2026, 12, 20) }, stamp))
+                val toDo = ToDoPages(database, { LocalDate(2026, 12, 20) }, stamp)
+                val questions = ToDoScreens(toDo, ToDoSaves(toDo, scope))
                 runComposeUiTest {
                     setContent { AppFrame(listOf(transactions, questions), opensWith = Place.TRANSACTIONS) }
                     waitForText("Not counted yet")
