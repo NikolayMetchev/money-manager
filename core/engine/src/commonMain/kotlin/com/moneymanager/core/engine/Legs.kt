@@ -73,8 +73,10 @@ private fun <T> Record.chosen(
     value: (Record) -> T,
 ): List<Decided<T>> = lines.mapNotNull { line -> line.chosen[fact]?.let { Decided(value(this), it) } }
 
+/** Where the fees of an account go. */
 internal class FeeAccount(
-    val accountId: Long,
+    /** Null if nobody knows which account was charged. Below zero if the fee account still has to be opened: see [feesOf]. */
+    val accountId: Long?,
     val name: String,
 )
 
@@ -398,9 +400,9 @@ private fun unstatedFee(
     val arrived = assetLegs.filter { it.own && it.movement.amount > BigDecimal.ZERO }.map { it.movement.amount }
     if (arrived.isEmpty()) return null
     val from = sender.movement
-    val account = from.accountId?.let(feeAccounts::get)
+    val fees = feeAccounts.feesOf(from)
     return ConcludedLeg(
-        Movement(account?.name ?: feeAccountName(from.account), from.asset, -total, accountId = account?.accountId, assetId = from.assetId),
+        Movement(fees.name, from.asset, -total, accountId = fees.accountId, assetId = from.assetId),
         workedOut = "Worked out: ${(-from.amount).plain()} was sent, and ${arrived.total().plain()} arrived",
     )
 }

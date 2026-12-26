@@ -12,7 +12,7 @@ one works in the new design is in the [differences](../differences/).
 - [ ] Owners, and filtering accounts by owner, name and asset: U3, U10
 - [ ] Other names, patterns and bank details of an account, card numbers included: E2, U10
 - [ ] An account with several identities, such as one whose sort code changed: E2
-- [ ] Fee accounts: D3, U10
+- [ ] Fee accounts: D3, E18, U10
 - [ ] A location for an account, and one for the database, with their holidays: D11, U22
 - [ ] People, with other names and details: U22
 - [ ] Currencies and coins, with aliases: U22

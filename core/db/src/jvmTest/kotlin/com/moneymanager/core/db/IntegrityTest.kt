@@ -41,4 +41,29 @@ class IntegrityTest {
                 assertTrue(database.integrityProblems().any { "Suggestion has the wrong parts" in it })
             }
         }
+
+    @Test
+    fun `a fee account set or taken away without its history is a problem`() =
+        runTest {
+            withInMemoryLedger { database ->
+                val entities = database.entitiesQueries
+                val [bank, fees] =
+                    listOf("Bank", "Bank Fees").map { name ->
+                        entities.insertEntity("ACCOUNT", name)
+                        database.ledgerQueries
+                            .lastId()
+                            .awaitAsOne()
+                            .also { entities.insertAccount(it) }
+                    }
+                val problem = "Account $bank has a fee account that does not match its history"
+                entities.insertFeeAccountLink(bank, fees)
+                assertTrue(problem in database.integrityProblems())
+                database.ledgerQueries.insertChange("2026-12-01T00:00:00Z")
+                val change = database.ledgerQueries.lastId().awaitAsOne()
+                entities.addEntityHistory(change, bank, "ADDED", "FEE_ACCOUNT", "Fee account", fees.toString())
+                assertNoProblems(database.integrityProblems())
+                entities.deleteFeeAccountLink(bank)
+                assertTrue(problem in database.integrityProblems())
+            }
+        }
 }
