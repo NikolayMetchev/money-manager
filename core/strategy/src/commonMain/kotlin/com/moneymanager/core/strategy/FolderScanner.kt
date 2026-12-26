@@ -350,12 +350,20 @@ class FolderScanner(
                 database
                     .folderAccountForPath(folder, path)
                     ?.let { database.entitiesQueries.entityName(it).awaitAsOne() }
-            val readers = fileChecksum("$strategiesRead\n$account".encodeToByteArray())
+            // The name counts too, as a strategy may recognise a file by it.
+            val readers = fileChecksum("$strategiesRead\n$account\n${entry.name}".encodeToByteArray())
             val unreadable =
                 folders
                     .notAddedFile(folder, key)
                     .awaitAsOneOrNull()
                     ?.takeIf { it.readers == readers && path !in again }
+                    // Added by hand since, with a strategy picked: it has a reading, so it is looked at again.
+                    ?.takeUnless {
+                        database.filesQueries
+                            .fileByChecksum(it.checksum)
+                            .awaitAsOneOrNull()
+                            ?.let { s -> hasReading(s) } == true
+                    }
             if (unreadable != null && remoteVersion == unreadable.version) {
                 problems += ScanProblem(path, unreadable.reason)
                 return
@@ -385,7 +393,7 @@ class FolderScanner(
                         files[identity] = reading.file
                     } else {
                         val link = FolderLink(folder, key, path, version, identity, old?.version, previous)
-                        remember(key, path, version, readers, reading.whyNot())
+                        remember(key, path, version, checksum, readers, reading.whyNot())
                         problems += ScanProblem(path, reading.whyNot(), WaitingFile(sourceFile, link, reading))
                         return
                     }
@@ -400,15 +408,16 @@ class FolderScanner(
             key: String,
             path: String,
             version: String,
+            checksum: String,
             readers: String,
             reason: String,
         ) {
             val folders = database.importFoldersQueries
             database.transaction {
                 val old = folders.notAddedFile(folder, key).awaitAsOneOrNull()
-                val now = listOf(path, version, readers, reason)
-                if (old?.let { listOf(it.path, it.version, it.readers, it.reason) } != now) {
-                    folders.rememberNotAdded(folder, key, path, version, readers, reason)
+                val now = listOf(path, version, checksum, readers, reason)
+                if (old?.let { listOf(it.path, it.version, it.checksum, it.readers, it.reason) } != now) {
+                    folders.rememberNotAdded(folder, key, path, version, checksum, readers, reason)
                     database.ledgerQueries.renewMark()
                 }
             }

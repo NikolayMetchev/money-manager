@@ -28,10 +28,21 @@ internal class ApiChecker(
         if (api.auth.secrets.isNotEmpty()) checkServers(api)
         if (api.pace.every < 0 || api.pace.wait < 0) fail("api.pace", "a time can't be below zero")
         if (api.pace.tries < 1) fail("api.pace.tries", "at least one")
+        checkKept()
         val names = mutableSetOf<String>()
         strategy.requests.forEachIndexed { index, request ->
             checkRequest("requests[$index]", request, names)
             if (!names.add(request.name)) fail("requests[$index].name", "\"${request.name}\" is the name of another request")
+        }
+    }
+
+    /** What a rule reads from every item of a request is read again from what was kept, so it has to be kept. */
+    private fun checkKept() {
+        val written = StrategyJson.write(strategy)
+        strategy.requests.forEachIndexed { index, request ->
+            if (!request.keep && "{@${request.name}[*]" in written) {
+                fail("requests[$index].keep", "what a rule reads from every item of \"${request.name}\" has to be kept")
+            }
         }
     }
 

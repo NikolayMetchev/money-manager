@@ -678,7 +678,7 @@ exclude:
       - core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/SpendingQueriesTest.kt
       # [2] - temporary: addFolder: used only higher in the stack. This line goes with the first use.
       - core/sampledata/src/commonMain/kotlin/com/moneymanager/core/sampledata/SampleFolders.kt
-      # [2] - temporary: drive, hasReading, localFolder, visit, visited: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: drive, localFolder, visit, visited: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FolderScanner.kt
       # [2] - temporary: tryServer: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/ServerTry.kt

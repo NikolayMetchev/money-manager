@@ -2,6 +2,7 @@
 
 package com.moneymanager.core.db
 
+import app.cash.sqldelight.SuspendingTransacter
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.use
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
@@ -31,7 +32,13 @@ class WebLedgerStore(
                 val _ = channel.send(sqliteRequest("delete", location))
             },
             onCreate = onCreate,
-            image = { checkNotNull(channel.send(sqliteRequest("snapshot", location)).bytes).toByteArray() },
+            // Takes a turn as a write does: the worker has one connection, so a snapshot taken during a transaction
+            // would hold what may yet be rolled back.
+            image = { driver ->
+                (driver as SuspendingTransacter.TransactionDispatcher).dispatch {
+                    checkNotNull(channel.send(sqliteRequest("snapshot", location)).bytes).toByteArray()
+                }
+            },
         )
 
     override suspend fun replace(

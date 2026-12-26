@@ -189,12 +189,17 @@ class Connections(
     }
 }
 
-suspend fun MoneyManagerDatabase.connections(): List<Connection> {
+/** The connections, or only the one with [id], so that another whose strategy can't be read doesn't matter. */
+suspend fun MoneyManagerDatabase.connections(id: Long? = null): List<Connection> {
     val unasked = strategiesQueries.unaskedConnections().awaitAsList().toSet()
-    return strategiesQueries.connections().awaitAsList().map { row ->
-        val stored = strategiesQueries.strategyByName(row.strategy_name).awaitAsOne()
-        Connection(row.id, row.name, readStrategy(stored.name, stored.definition), row.id in unasked)
-    }
+    return strategiesQueries
+        .connections()
+        .awaitAsList()
+        .filter { id == null || it.id == id }
+        .map { row ->
+            val stored = strategiesQueries.strategyByName(row.strategy_name).awaitAsOne()
+            Connection(row.id, row.name, readStrategy(stored.name, stored.definition), row.id in unasked)
+        }
 }
 
 /**

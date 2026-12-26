@@ -78,7 +78,9 @@ CREATE TABLE import_folder_not_added (
     file_key TEXT NOT NULL CHECK (length(file_key) > 0),
     path TEXT NOT NULL CHECK (length(path) > 0 AND instr(path, char(92)) = 0),
     version TEXT NOT NULL CHECK (length(version) > 0),
-    -- A checksum of the strategies and the account that it was read with.
+    -- Of the file's bytes, by which it is known when it has been added some other way since.
+    checksum TEXT NOT NULL CHECK (length(checksum) = 64),
+    -- A checksum of the strategies, the account and the name that it was read with.
     readers TEXT NOT NULL CHECK (length(readers) = 64),
     reason TEXT NOT NULL CHECK (length(reason) > 0),
     PRIMARY KEY (folder_id, file_key),
@@ -178,9 +180,10 @@ JOIN import_folder_file ON import_folder_file.id = import_folder_file_source.fil
 WHERE import_folder_file_source.source_id = ? ORDER BY import_folder_file.id;
 
 rememberNotAdded:
-INSERT INTO import_folder_not_added (folder_id, file_key, path, version, readers, reason) VALUES (?, ?, ?, ?, ?, ?)
+INSERT INTO import_folder_not_added (folder_id, file_key, path, version, checksum, readers, reason) VALUES (?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (folder_id, file_key) DO UPDATE SET
-    path = excluded.path, version = excluded.version, readers = excluded.readers, reason = excluded.reason;
+    path = excluded.path, version = excluded.version, checksum = excluded.checksum,
+    readers = excluded.readers, reason = excluded.reason;
 
 notAdded:
 SELECT * FROM import_folder_not_added WHERE folder_id = ? ORDER BY path;
