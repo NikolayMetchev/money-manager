@@ -1,6 +1,7 @@
 package com.moneymanager.screens.sources
 
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -8,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.moneymanager.core.queries.SourceKind
+import com.moneymanager.core.queries.SourceSpot
 import com.moneymanager.core.queries.SourceState
 import com.moneymanager.pages.accounts.AccountRef
 import com.moneymanager.pages.accounts.UnidentifiedRef
@@ -38,9 +40,12 @@ internal fun PaneScope.SourcePageContent(
     pages: SourcePages,
     runs: Runs,
     ref: SourceRef,
+    /** The row or item to open the source at, with the filters off. */
+    at: SourceSpot? = null,
 ) {
     val run by runs.state.collectAsState()
-    var picked by rememberSaveable(ref.source) { mutableStateOf(ContentView.ROWS) }
+    var picked by rememberSaveable(ref.source, at) { mutableStateOf(ContentView.ROWS) }
+    val list = rememberLazyListState()
     val result by read(pages, ref.source, run) {
         val page = pages.source(ref.source)
         val kind = page?.overview?.source?.kind
@@ -70,12 +75,12 @@ internal fun PaneScope.SourcePageContent(
         val view = picked.takeIf { it in views } ?: views.firstOrNull() ?: ContentView.ROWS
         val content =
             when {
-                view == ContentView.ITEMS -> itemsContent(pages, ref.source, source.unread, run)
+                view == ContentView.ITEMS -> itemsContent(pages, ref.source, source.unread, run, at, list)
                 view == ContentView.REQUESTS -> requestsContent(pages, ref.source, run)
                 source.kind != SourceKind.FILE -> null
                 view == ContentView.PAGES -> pagesContent(pages, ref.source, run)
                 view == ContentView.TABLES -> tablesContent(pages, ref.source)
-                else -> rowsContent(pages, ref.source, source.unread, run)
+                else -> rowsContent(pages, ref.source, source.unread, run, (at as? SourceSpot.Row)?.position, list)
             }
         DetailPage(
             source.name,
@@ -96,6 +101,7 @@ internal fun PaneScope.SourcePageContent(
                             .takeIf { page.errors.isNotEmpty() },
                     ),
             back = back,
+            state = list,
             answer = { Words(page.answer) },
             verdict = page.verdict,
             history =

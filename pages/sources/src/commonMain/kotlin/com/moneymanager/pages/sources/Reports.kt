@@ -14,6 +14,7 @@ import com.moneymanager.core.imports.ServerAgreement
 import com.moneymanager.core.imports.reason
 import com.moneymanager.core.model.ACCOUNT_NOT_CHOSEN
 import com.moneymanager.core.model.SourceKey
+import com.moneymanager.core.queries.RowPosition
 import com.moneymanager.core.strategy.FileReading
 import com.moneymanager.pages.parts.Figure
 import com.moneymanager.pages.parts.PageAction
@@ -287,9 +288,10 @@ private class Words(
             report?.sources.orEmpty().flatMap { source ->
                 source.unread.map {
                     ReportRow(
-                        "Row ${it.row} of ${source.name}",
+                        "Row ${it.row.row + 1} of ${source.name}",
                         about = it.reason,
                         source = context.sourceIds[source.source],
+                        at = RowPosition(it.row.sheet.toLong(), it.row.row.toLong()),
                     )
                 }
             }

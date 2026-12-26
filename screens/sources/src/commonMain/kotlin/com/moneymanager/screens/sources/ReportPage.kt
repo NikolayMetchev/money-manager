@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.moneymanager.core.queries.SourceSpot
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.parts.PageAction
@@ -23,6 +24,7 @@ import com.moneymanager.pages.sources.ReportView
 import com.moneymanager.pages.sources.RunState
 import com.moneymanager.pages.sources.Runs
 import com.moneymanager.pages.sources.SourceRef
+import com.moneymanager.pages.sources.SourceRowRef
 import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.parts.CredentialsPrompt
 import com.moneymanager.screens.parts.Empty
@@ -148,7 +150,8 @@ private fun PaneScope.Rows(part: ReportSection) {
 }
 
 private fun PaneScope.leadsTo(row: ReportRow): (() -> Unit)? {
-    val ref = row.transaction?.let { TransactionRef(it) } ?: row.source?.let { SourceRef(it) } ?: return null
+    val source = row.source?.let { source -> row.at?.let { SourceRowRef(source, SourceSpot.Row(it)) } ?: SourceRef(source) }
+    val ref = row.transaction?.let { TransactionRef(it) } ?: source ?: return null
     return { open(ref) }
 }
 

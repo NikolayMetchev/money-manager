@@ -3,6 +3,7 @@ package com.moneymanager.pages.sources
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.queries.RowFilter
+import com.moneymanager.core.queries.SourceSpot
 import com.moneymanager.core.strategy.DownloadedItem
 import com.moneymanager.core.strategy.downloadedItems
 import kotlinx.serialization.json.JsonArray
@@ -16,6 +17,7 @@ data class ItemLine(
     val number: Int,
     /** The request that it was answered to. */
     val request: String,
+    val requestId: Long,
     val path: String,
     /** What it says, as names with their values. */
     val says: String,
@@ -61,6 +63,28 @@ private fun <T> Map<Pair<Long, String>, T>.byItem(items: Map<Long, Set<String>>)
             (request to holder) to value
         }.toMap()
 
+/** Where [spot] is among all the items of the download [source], counted from 0, or null if it isn't one of them. */
+internal suspend fun MoneyManagerDatabase.itemIndex(
+    source: Long,
+    spot: SourceSpot,
+): Int? {
+    val items = downloadedItems(source)
+    val index =
+        when (spot) {
+            is SourceSpot.Item -> {
+                items.indexOfFirst { it.requestId == spot.request && it.path == spot.path }
+            }
+
+            is SourceSpot.Row -> {
+                val request = downloadsQueries.requestIds(source).awaitAsList().getOrNull(spot.position.sheet.toInt())
+                val first = items.indexOfFirst { it.requestId == request }
+                val at = first + spot.position.row.toInt()
+                if (first >= 0 && items.getOrNull(at)?.requestId == request) at else -1
+            }
+        }
+    return index.takeIf { it >= 0 }
+}
+
 /**
  * The items of the download [source] that are [filter] and hold [words], in the order that they came, up to [limit] of
  * them.
@@ -70,6 +94,7 @@ internal suspend fun MoneyManagerDatabase.itemLines(
     limit: Int,
     filter: RowFilter,
     words: String,
+    skip: Int = 0,
 ): List<ItemLine> {
     val items = downloadedItems(source)
     if (items.isEmpty()) return emptyList()
@@ -107,7 +132,7 @@ internal suspend fun MoneyManagerDatabase.itemLines(
                 item.leftOut != null -> RowFilter.NOTHING to "Left out: ${item.leftOut}"
                 else -> RowFilter.NOTHING to "Nothing was made of it"
             }
-        return what to ItemLine(number, item.request, item.path, says(item.json), became, transaction, error != null)
+        return what to ItemLine(number, item.request, item.requestId, item.path, says(item.json), became, transaction, error != null)
     }
     val needle = words.trim()
     return items
@@ -117,6 +142,7 @@ internal suspend fun MoneyManagerDatabase.itemLines(
         .map { [number, item] -> line(number, item) }
         .filter { [what, _] -> filter == RowFilter.ALL || what == filter }
         .map { it.second }
+        .drop(skip)
         .take(limit)
         .toList()
 }

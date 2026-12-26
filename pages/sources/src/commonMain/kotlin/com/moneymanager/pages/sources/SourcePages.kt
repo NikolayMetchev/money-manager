@@ -18,6 +18,7 @@ import com.moneymanager.core.queries.SourceList
 import com.moneymanager.core.queries.SourceOverview
 import com.moneymanager.core.queries.SourceQueries
 import com.moneymanager.core.queries.SourceRowEntry
+import com.moneymanager.core.queries.SourceSpot
 import com.moneymanager.core.queries.SourceState
 import com.moneymanager.core.strategy.platformSqliteFiles
 import com.moneymanager.pages.frame.ComparedEventRef
@@ -183,14 +184,17 @@ class SourcePages(
         words: String = "",
         sheet: Long = ANY_SHEET,
         values: Map<Long, Set<String>> = emptyMap(),
+        after: Long = -1,
     ): List<RowLine> {
-        val rows = sources.rowsShown(source, limit, filter, words, sheet, values)
+        // A row is after another of the same sheet only when one sheet is asked for.
+        val from = if (sheet == ANY_SHEET) RowPosition(-1, -1) else RowPosition(sheet, after)
+        val rows = sources.rowsShown(source, limit, filter, words, sheet, values, from)
         if (rows.isEmpty() && sources.rows(source, 1).isEmpty()) {
             if (filter != RowFilter.ALL) return emptyList()
             return unreadSheets(source)
                 .filter { sheet == ANY_SHEET || it.first.sheet == sheet }
                 .flatMap { it.second }
-                .filter { it.holds(words, values) }
+                .filter { it.holds(words, values) && it.position.row > from.row }
                 .take(limit)
         }
         val columns = rows.map { it.sheet }.distinct().associateWith { sources.columns(source, it) }
@@ -210,7 +214,7 @@ class SourcePages(
 
     /**
      * The rows of one sheet of a file under its columns, narrowed as [rows] is. With no [sheet] it is the one that holds
-     * the first row like these, so that what can't be read is seen at once.
+     * the first row like these, so that what can't be read is seen at once. Only the rows [after] one are listed.
      */
     suspend fun fileRows(
         source: Long,
@@ -219,6 +223,7 @@ class SourcePages(
         words: String = "",
         sheet: Long? = null,
         values: Map<Long, Set<String>> = emptyMap(),
+        after: Long = -1,
     ): FileRows {
         val read = sources.sheets(source).map { SheetTab(it.first, it.second) }
         val sheets = read.ifEmpty { unreadSheets(source).map { it.first } }
@@ -227,7 +232,7 @@ class SourcePages(
                 ?: rows(source, 1, filter, words).firstOrNull()?.position?.sheet
                 ?: sheets.firstOrNull()?.sheet
                 ?: 0
-        val rows = rows(source, limit + 1, filter, words, shownSheet, values)
+        val rows = rows(source, limit + 1, filter, words, shownSheet, values, after)
         val names = if (read.isEmpty()) emptyMap() else sources.columns(source, shownSheet)
         return FileRows(sheets, shownSheet, gridColumns(names, rows.take(limit)), rows.take(limit), rows.size > limit)
     }
@@ -259,7 +264,14 @@ class SourcePages(
         limit: Int,
         filter: RowFilter = RowFilter.ALL,
         words: String = "",
-    ): List<ItemLine> = database.itemLines(source, limit, filter, words)
+        skip: Int = 0,
+    ): List<ItemLine> = database.itemLines(source, limit, filter, words, skip)
+
+    /** Where [spot] is among all the items of a download, counted from 0. */
+    suspend fun itemIndex(
+        source: Long,
+        spot: SourceSpot,
+    ): Int? = database.itemIndex(source, spot)
 
     /** The sources of [ids] as files, to save: a file as it came, a download as its requests and responses. */
     suspend fun exported(ids: List<Long>): List<ExportedSource> = database.exportedSources(ids)

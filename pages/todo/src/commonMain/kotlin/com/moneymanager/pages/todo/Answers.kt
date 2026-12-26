@@ -37,6 +37,7 @@ import com.moneymanager.pages.parts.figure
 import com.moneymanager.pages.pay.MissingPayRef
 import com.moneymanager.pages.pay.PaidWithoutRef
 import com.moneymanager.pages.sources.SourceRef
+import com.moneymanager.pages.sources.SourceRowRef
 import com.moneymanager.pages.transactions.AddPaymentRef
 import com.moneymanager.pages.transactions.FormAccount
 import com.moneymanager.pages.transactions.FormLine
@@ -450,17 +451,6 @@ internal class PageContext(
         )
     }
 
-    private fun unreadable(
-        page: QuestionPage,
-        question: Question,
-        subject: QuestionSubject.Unreadable,
-    ): QuestionPage =
-        page.copy(
-            intro = "${subject.reason}. ${subject.places.take(CANDIDATES).joinToString("; ")}",
-            meanwhile = "They aren't counted.",
-            answers = listOf(Answer("Leave them out", decisions = listOf(RequestDecision.CloseQuestion(question.ref)))),
-        )
-
     private suspend fun lost(
         page: QuestionPage,
         subject: QuestionSubject.Lost,
@@ -718,3 +708,22 @@ private fun decided(
         DecisionKind.CATEGORY, DecisionKind.NO_CATEGORY -> "chose a category"
         else -> "changed it"
     }
+
+/** The rows that can't be read, each of which opens its source there. */
+private fun unreadable(
+    page: QuestionPage,
+    question: Question,
+    subject: QuestionSubject.Unreadable,
+): QuestionPage =
+    page.copy(
+        intro =
+            subject.reason +
+                if (subject.places.size > CANDIDATES) ". The first $CANDIDATES of ${subject.places.size} are listed" else "",
+        said =
+            subject.places.take(CANDIDATES).map {
+                Said(subject.source, "", it.label, emptyList(), null, SourceRowRef(subject.sourceId, it.spot))
+            },
+        saidTitle = "What can't be read",
+        meanwhile = "They aren't counted.",
+        answers = listOf(Answer("Leave them out", decisions = listOf(RequestDecision.CloseQuestion(question.ref)))),
+    )
