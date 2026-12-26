@@ -575,15 +575,3 @@ SELECT record_line_id, asset_id FROM record_line_asset;
 
 matchingAssetSymbols:
 SELECT id, symbol FROM asset;
-
--- Changes when a line or a record is added or goes, or a source is removed, or a record is set aside for good.
-matchingShape:
-SELECT
-    (SELECT count(*) FROM record_line) AS line_count,
-    (SELECT coalesce(max(id), 0) FROM record_line) AS last_line,
-    (SELECT total(id) FROM record_line) AS line_sum,
-    (SELECT count(*) FROM transaction_record) AS record_count,
-    (SELECT total(id) FROM transaction_record) AS record_sum,
-    (SELECT total(source_id) FROM source_removed) AS removed,
-    (SELECT total(record_id) FROM record_set_aside WHERE reason NOT IN :workedOut) AS aside,
-    (SELECT count(*) FROM record_set_aside WHERE reason NOT IN :workedOut) AS aside_count;

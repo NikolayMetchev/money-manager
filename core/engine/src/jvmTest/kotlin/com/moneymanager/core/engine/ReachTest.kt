@@ -37,6 +37,25 @@ class ReachTest {
     }
 
     @Test
+    fun `an index built before many changes reaches what one built anew reaches`() {
+        for (seed in 0 until GENERATED) {
+            val random = Random(seed)
+            val world = World(random, days = 1 + random.nextInt(40))
+            var records = List(random.nextInt(2, 30)) { world.record() }
+            val kept = RecordIndex(records)
+            var baseline = baselineOf(records, matchAll(records))
+            repeat(CHANGES) { step ->
+                records = world.changed(records)
+                val message = "seed $seed step $step"
+                assertEquals(reach(baseline, records, Int.MAX_VALUE, null), reach(baseline, records, Int.MAX_VALUE, kept), message)
+                val reached = assertNotNull(matchReached(baseline, records, Int.MAX_VALUE, kept), message)
+                assertSame(matchAll(records), reached, message)
+                baseline = baselineOf(records, reached)
+            }
+        }
+    }
+
+    @Test
     fun `a change reaches only what it can affect`() {
         val records =
             (1..100L).flatMap { day ->
