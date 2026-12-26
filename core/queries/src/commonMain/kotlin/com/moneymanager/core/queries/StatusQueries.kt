@@ -33,6 +33,11 @@ class StatusQueries(
                     .activeMerges()
                     .awaitAsList()
                     .mapTo(mutableSetOf()) { it.entity_id }
+            val removedOnly =
+                database.entitiesQueries
+                    .removedOnlyAccounts()
+                    .awaitAsList()
+                    .toSet()
             val counts = queries.ledgerCounts().awaitAsOne()
             LedgerStatus(
                 database.settingsQueries.setupWizardCompleted().awaitAsOne(),
@@ -41,7 +46,7 @@ class StatusQueries(
                         queries
                             .allAccountNames()
                             .awaitAsList()
-                            .count { it.id !in merged }
+                            .count { it.id !in merged && it.id !in removedOnly }
                             .toLong(),
                     people =
                         queries

@@ -128,10 +128,15 @@ suspend fun MoneyManagerDatabase.entities(kind: EntityKind): List<EntityDetails>
             .idleFeeAccounts()
             .awaitAsList()
             .toSet()
+    val removedOnly =
+        this.entitiesQueries
+            .removedOnlyAccounts()
+            .awaitAsList()
+            .toSet()
     return this.entitiesQueries
         .entitiesOfKind(kind.name)
         .awaitAsList()
-        .filter { it.id !in merges && it.id !in idle }
+        .filter { it.id !in merges && it.id !in idle && it.id !in removedOnly }
         .map { entityDetails(it.id) }
 }
 
