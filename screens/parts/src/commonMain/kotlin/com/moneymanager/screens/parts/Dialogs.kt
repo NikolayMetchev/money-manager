@@ -3,12 +3,14 @@ package com.moneymanager.screens.parts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -42,7 +44,10 @@ fun AppDialog(
     buttons: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) { DialogSheet(title, buttons, content) }
+    Dialog(onDismissRequest = onDismiss, properties = dialogProperties) {
+        // Clear of the keyboard, so that the buttons stay in sight while something is typed.
+        Box(Modifier.safeDrawingPadding()) { DialogSheet(title, buttons, content) }
+    }
 }
 
 /** The dialog itself, apart from the window it is in. */

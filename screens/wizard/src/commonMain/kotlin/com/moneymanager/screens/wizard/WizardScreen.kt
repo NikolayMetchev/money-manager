@@ -201,7 +201,7 @@ private fun FoldersStep(
         rememberFolderPicker { picked ->
             if (picked != null) {
                 scope.launch {
-                    sources.folders.addLocal(picked.ref)
+                    sources.folders.addLocal(picked.ref, picked.displayName)
                     revision++
                 }
             }

@@ -13,6 +13,7 @@ kmp_library(
         "@maven_kmp//:androidx_activity",
         "@maven_kmp//:androidx_activity_compose",
         "@maven_kmp//:compose_ui",
+        "@maven_kmp//:kotlinx_coroutines_core",
     ],
     android_srcs = glob(["src/androidMain/kotlin/**/*.kt"]),
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),

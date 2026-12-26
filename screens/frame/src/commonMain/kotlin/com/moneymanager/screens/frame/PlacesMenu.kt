@@ -27,6 +27,7 @@ import com.moneymanager.screens.parts.Symbol
 import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.Words
 import com.moneymanager.screens.parts.icon
+import com.moneymanager.screens.parts.touchable
 
 private const val PLACES_WIDTH = 170
 
@@ -63,7 +64,7 @@ private fun PlaceRow(
             .width(with(LocalDensity.current) { PLACES_WIDTH.sp.toDp() })
             .background(if (chosen) Theme.colours.chosen else Color.Transparent)
             .selectable(selected = chosen, role = role, onClick = onClick)
-            .heightIn(min = if (Theme.smallScreen) 48.dp else 36.dp)
+            .touchable(36.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -2,13 +2,21 @@
 
 package com.moneymanager.screens.parts
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
@@ -19,10 +27,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.parts.matchesQuery
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 private const val CREATE = "+ Create a new one"
 private val FRUIT = listOf("Apple", "Banana", "Cherry")
@@ -70,6 +81,29 @@ private fun ComposeUiTest.press(key: Key) {
 }
 
 class PickerTest {
+    @Test
+    fun in_a_short_window_the_menu_leaves_the_field_in_sight() =
+        runComposeUiTest {
+            setContent {
+                CompositionLocalProvider(LocalDensity provides Density(2f)) {
+                    MoneyTheme {
+                        Column {
+                            Spacer(Modifier.height(170.dp))
+                            Fruit(Events(), items = List(MAX_PICKER_OPTIONS) { "Item $it" })
+                        }
+                    }
+                }
+            }
+
+            field().performClick()
+            waitForIdle()
+
+            val menu =
+                onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNode().boundsInWindow
+            val field = field().fetchSemanticsNode().boundsInWindow
+            assertTrue(!menu.overlaps(field), "the menu at $menu covers the field at $field")
+        }
+
     @Test
     fun it_shows_its_rows_when_opened() =
         runComposeUiTest {

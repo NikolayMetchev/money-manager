@@ -125,6 +125,9 @@ A connection is one login. Its secrets are in the [credentials file](setup-datab
 A folder's page is [the one in Sources](sources.md#folders): what is new, in use and left out, which account its files are
 for, and where it is now. "Remove" is here too. It stops the app looking there, and keeps the sources that came from it.
 
+A folder chosen on a phone is called by its own name. The address that the phone gives for it means nothing to a person, and
+isn't shown.
+
 ### Locations
 
 A location is a place with its holidays, for counting [business days](../import-engine/matching.md).

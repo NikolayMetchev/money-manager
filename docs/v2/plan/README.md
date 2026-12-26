@@ -711,10 +711,13 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   it and warns before a tab with changes is closed. `EveryPageTest` opens the places at a phone's width. The Android app asks for the large heap, as
   a preview of [a large database](../design/import-engine/README.md#what-still-grows-with-the-database) needs it. What
   could not be tried is in U31a.
-- [ ] **U31a. What U31 could not try.** On a real phone: opening a file, saving a copy and choosing a folder through the
-  system's dialogs (the emulator has none), and signing in to Google, which needs an OAuth client for
-  `com.moneymanager.v2`. In a browser: Google sign-in with a web client, and a browser without WasmGC. A tablet and a
-  phone held sideways.
+- [x] **U31a. What U31 could not try.** Files were opened, added and saved and a folder chosen through the system's own
+  dialogs, on an emulator image that has them, and in a browser through its own. A folder added on a phone is now called by
+  its name, and a tablet and a phone held sideways got [what a short or wide screen needs](../design/ui/look.md). The
+  browser build without WasmGC starts, tried by saying that the browser has none. Google was never signed in to: the browser's
+  sign-in and copy in the cloud ran against a made-up Google. **Only the owner can check:** signing in on a real phone, which
+  needs an Android OAuth client for `com.moneymanager.v2` and the certificate that signs the app, signing in in a browser
+  with a real web client, the dialogs of a real phone and its cloud providers, and a real browser without WasmGC.
 - [x] **U32. Everything by keyboard,** readable by a screen reader, and with large type. What has the focus has a ring, Tab
   leaves a field of several lines, a day of a coverage bar is chosen with the arrow keys, every control has a name, and
   words wrap rather than being cut in large type. Set-up has a text size, as a computer's Java has none. `EveryPageTest`

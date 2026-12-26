@@ -26,6 +26,7 @@ import com.moneymanager.remotestorage.googledrive.webClientId
 import com.moneymanager.screens.database.DatabaseOutside
 import com.moneymanager.screens.parts.Loading
 import com.moneymanager.screens.parts.LocalDownloadNotice
+import com.moneymanager.screens.parts.LocalFingers
 import com.moneymanager.screens.parts.LocalSystemBack
 import com.moneymanager.screens.shell.App
 import com.moneymanager.screens.shell.AppContent
@@ -50,10 +51,12 @@ private const val DOWNLOAD_NOTICE =
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     val app = browserApp()
+    val fingers = touchedByFingers()
     ComposeViewport(checkNotNull(document.body)) {
         CompositionLocalProvider(
             LocalSystemBack provides { enabled, back -> BrowserBack(enabled, back) },
             LocalDownloadNotice provides DOWNLOAD_NOTICE,
+            LocalFingers provides fingers,
         ) {
             val start by produceState<StartPages?>(null) { value = app.open() }
             val started = start

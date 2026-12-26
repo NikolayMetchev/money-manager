@@ -271,9 +271,10 @@ fun Picker(
         }
         if (open) {
             val menuWidth = with(LocalDensity.current) { width.toDp() }
+            val place = remember { BelowAnchor() }
             // It mustn't take the focus: the keys are typed into the field above it.
-            Popup(BelowAnchor, onDismissRequest = { state.show(false) }, properties = PopupProperties(focusable = false)) {
-                PickerMenu(content, state.highlighted(content, maxOptions), maxOptions, menuWidth) {
+            Popup(place, onDismissRequest = { state.show(false) }, properties = PopupProperties(focusable = false)) {
+                PickerMenu(content, state.highlighted(content, maxOptions), maxOptions, menuWidth, place.tallest) {
                     state.pick(it)
                     focus.requestFocus()
                 }
@@ -312,8 +313,9 @@ fun PickerButton(
             val content = rows(state.query)
             val focus = remember { FocusRequester() }
             val focusManager = LocalFocusManager.current
-            Popup(BelowAnchor, onDismissRequest = { state.show(false) }, properties = PopupProperties(focusable = true)) {
-                PickerMenu(content, state.highlighted(content, maxOptions), maxOptions, NARROWEST_MENU, search = {
+            val place = remember { BelowAnchor() }
+            Popup(place, onDismissRequest = { state.show(false) }, properties = PopupProperties(focusable = true)) {
+                PickerMenu(content, state.highlighted(content, maxOptions), maxOptions, NARROWEST_MENU, place.tallest, search = {
                     InputLine(wrong = false, modifier = Modifier.padding(horizontal = 12.dp)) {
                         BasicTextField(
                             textState(state.query, state::type),
@@ -335,8 +337,18 @@ fun PickerButton(
     }
 }
 
-/** Under what opened it, or over it where there is no room under it. */
-private object BelowAnchor : PopupPositionProvider {
+private const val NOT_YET_KNOWN = -1
+
+/**
+ * Under what opened it, or over it where there is no room under it. [room] is the larger of the two, which the menu is
+ * kept within, so that it never covers what opened it in a short window such as a phone's held sideways.
+ */
+private class BelowAnchor : PopupPositionProvider {
+    private var room by mutableIntStateOf(NOT_YET_KNOWN)
+
+    val tallest: Dp
+        @Composable get() = if (room == NOT_YET_KNOWN) Dp.Infinity else with(LocalDensity.current) { room.toDp() }
+
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
@@ -345,6 +357,7 @@ private object BelowAnchor : PopupPositionProvider {
     ): IntOffset {
         val x = anchorBounds.left.coerceAtMost(windowSize.width - popupContentSize.width).coerceAtLeast(0)
         val below = anchorBounds.bottom
+        room = maxOf(anchorBounds.top, windowSize.height - below)
         val fits = below + popupContentSize.height <= windowSize.height
         val y = if (fits) below else (anchorBounds.top - popupContentSize.height).coerceAtLeast(0)
         return IntOffset(x, y)
@@ -357,6 +370,7 @@ internal fun PickerMenu(
     highlighted: Int?,
     maxOptions: Int,
     width: Dp,
+    tallest: Dp = Dp.Infinity,
     search: (@Composable () -> Unit)? = null,
     onPick: (PickerRow) -> Unit,
 ) {
@@ -364,6 +378,7 @@ internal fun PickerMenu(
     Column(
         Modifier
             .width(maxOf(width, NARROWEST_MENU))
+            .heightIn(max = tallest)
             .background(Theme.colours.sheet)
             .border(1.dp, Theme.colours.ink)
             .padding(vertical = 4.dp),
@@ -374,7 +389,7 @@ internal fun PickerMenu(
         }
         if (content.pinned.isNotEmpty() && options.isNotEmpty()) Rule()
         if (options.isNotEmpty()) {
-            Column(Modifier.heightIn(max = OPTIONS_HEIGHT).verticalScroll(rememberScrollState())) {
+            Column(Modifier.weight(1f, fill = false).heightIn(max = OPTIONS_HEIGHT).verticalScroll(rememberScrollState())) {
                 options.forEachIndexed { index, row ->
                     PickerRowLine(row, highlighted == content.pinned.size + index) { onPick(row) }
                 }

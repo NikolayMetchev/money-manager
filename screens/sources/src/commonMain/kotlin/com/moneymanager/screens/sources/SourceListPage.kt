@@ -75,7 +75,7 @@ internal fun PaneScope.SourceListPage(
         rememberFolderPicker { picked ->
             if (picked != null) {
                 scope.launch {
-                    pages.folders.addLocal(picked.ref)
+                    pages.folders.addLocal(picked.ref, picked.displayName)
                     changed++
                 }
             }

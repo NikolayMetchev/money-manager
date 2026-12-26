@@ -9,9 +9,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.IOException
 
 private const val ANY_TYPE = "application/octet-stream"
@@ -19,18 +23,25 @@ private const val ANY_TYPE = "application/octet-stream"
 @Composable
 actual fun rememberFilesSaver(onResult: (saved: Boolean) -> Unit): FilesSaverLauncher {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val result = rememberUpdatedState(onResult)
     var waiting by remember { mutableStateOf(emptyList<SavedFile>()) }
     val one =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ANY_TYPE)) { uri: Uri? ->
             val file = waiting.singleOrNull()
-            result.value(uri != null && file != null && write(context, uri, file.bytes))
             waiting = emptyList()
+            // Written away from the main thread: a database is large, and may be sent to a cloud provider.
+            scope.launch {
+                result.value(withContext(Dispatchers.IO) { uri != null && file != null && write(context, uri, file.bytes) })
+            }
         }
     val folder =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree: Uri? ->
-            result.value(tree != null && waiting.map { create(context, tree, it) }.all { it })
+            val files = waiting
             waiting = emptyList()
+            scope.launch {
+                result.value(withContext(Dispatchers.IO) { tree != null && files.map { create(context, tree, it) }.all { it } })
+            }
         }
     return remember(one, folder) {
         FilesSaverLauncher { files ->

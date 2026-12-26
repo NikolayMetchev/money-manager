@@ -41,7 +41,10 @@ statement.
 **For everyone**
 
 - **Text has a contrast of 4.5 to 1 or more** with everything it is put on, in light and dark (WCAG AA). `PaletteTest` checks it.
-- **On a phone, what a finger touches is at least 48 high.** What is drawn may be smaller.
+- **On a phone, what a finger touches is at least 48 high.** What is drawn may be smaller. The same goes for a wider screen
+  that a finger touches, such as a tablet or a phone held sideways, which is otherwise laid out as a window.
+- **A short window still works,** such as a phone held sideways. A menu stays over or under its field, a dialog stays above
+  the keyboard, and the strategy editor's heading scrolls away to leave room for the rows.
 - **Large type works.** From 1.3 times the normal size, a phone puts amounts under names, and words go on to the next line
   rather than being cut. What stands over a list scrolls, so that the list keeps room. Only the names in the bar at the bottom
   stay small, as there are five of them. Set-up has a [text size](setup.md#what-a-device-remembers) for a computer, which has none
