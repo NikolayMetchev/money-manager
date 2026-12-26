@@ -546,7 +546,21 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [ ] **U23b. Agreeing to a new server.** A download that names a server the secrets weren't given for is held, and says
   which. Sources and `mm` need a way to agree, with `Connections.serversToAgree` and `allowServers`, or to type the
   secrets again. Done before the first front end that downloads replaces the old one.
-- [ ] **U24. Build:** The strategy editor
+- [x] **U24. Build:** The strategy editor. It opens from a source's page, on a file that was read with the strategy or one from
+  the computer. It has the rows, the rules and what a row becomes side by side, what differs from the saved strategy, which
+  files, the query, the order of lines, about, the file as text, undo, saving and saving a copy. It takes the whole width.
+  What it can't yet do is in U24a to U24d.
+- [ ] **U24a. The rest of the rules' forms.** The parts of "Then" that are only changed as text (identifiers of an account,
+  bank, owner, through, asset ids, exchanged, figure, orders and the rest), what each value gives on the chosen row, names
+  offered while typing, formats of dates suggested, patterns made from examples, and a condition made from a cell.
+- [ ] **U24b. APIs in the editor.** Server, Requests with paging and dates, [trying the
+  server](../design/ui/strategy-editor.md#trying-the-server) and a download as the sample. The rules of a request can be
+  edited, and nothing tries them. The editor's old tests of APIs go with it.
+- [ ] **U24c. Making a strategy from a file,** from a file that nothing recognises and from Set-up, with the columns found.
+- [ ] **U24d. The rest of the editor.** Checking all its files and seeing what would be added, a draft that is kept on the
+  device and asked about on leaving, the page of a PDF and a rule made from a line, the tables of a SQLite file and
+  `rowsFrom`, renaming, going back to the built-in one, a strategy changed elsewhere, a locked database, and stopping a
+  large file.
 - [x] **U25. Design:** [Spending](../design/ui/spending.md), with charts. A month or a year by category and currency, payments
   without a category given by who was paid, and bars and columns drawn by the app.
 - [x] **U25a. What Spending needs from the engine.** `Categorise` can name a category that is typed, which is made with the

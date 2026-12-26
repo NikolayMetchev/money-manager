@@ -365,3 +365,31 @@ fun TickBox(
         Words(label)
     }
 }
+
+/** A text of many lines that is written by hand, such as a query or a file's source. */
+@Composable
+fun TextArea(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    error: String? = null,
+    hint: String = "",
+    enabled: Boolean = true,
+) {
+    val state = textState(value, onValueChange)
+    Field(label, modifier, error = error, hint = hint) {
+        BasicTextField(
+            state,
+            Modifier.fillMaxWidth().semantics {
+                contentDescription = label
+                if (error != null) error(error)
+            },
+            enabled = enabled,
+            textStyle = Theme.type.body.copy(color = Theme.colours.ink),
+            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3),
+            cursorBrush = SolidColor(Theme.colours.accent),
+        )
+        Rule(color = if (error != null) Theme.colours.wrong else Theme.colours.quiet)
+    }
+}

@@ -3,6 +3,7 @@ package com.moneymanager.core.imports
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.engine.FileBatch
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.ChangeStamp
@@ -118,7 +119,7 @@ private suspend fun ImportRun.reread(
         accountOf(file.source)
             ?.let { AccountRecord(listOf(Fact(database.entitiesQueries.entityName(it).awaitAsOne())), emptyList()) }
     val bytes = database.filesQueries.originalFile(file.source).awaitAsOne()
-    val source = SourceFile(file.name, bytes, account, typedPages(file.source))
+    val source = SourceFile(file.name, bytes, account, database.typedPages(file.source))
     val reading = readFile(source, file.producedAt, candidates)
     // One that was never read is asked about, as when it arrived.
     if (strategyName == null && reading !is FileReading.Read) {
@@ -159,20 +160,21 @@ private suspend fun ImportRun.keptBack(
     return Reread.Left(leftAs(file, RunStatus.HELD, AttentionKind.UNREAD, reason, read.batch.unread.size))
 }
 
-private suspend fun ImportRun.typedPages(source: Long): Map<Int, List<String>> {
+/** What a person typed of the pages of a PDF, as its latest reading has them. */
+suspend fun MoneyManagerDatabase.typedPages(source: Long): Map<Int, List<String>> {
     val latest =
-        database.filesQueries
+        filesQueries
             .readings(source)
             .awaitAsList()
             .lastOrNull() ?: return emptyMap()
     val typed =
-        database.filesQueries
+        filesQueries
             .pdfPages(latest)
             .awaitAsList()
             .filter { it.method == "TYPED" }
             .map { it.page }
             .toSet()
-    return database.filesQueries
+    return filesQueries
         .pdfLines(latest)
         .awaitAsList()
         .filter { it.page in typed }

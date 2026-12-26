@@ -37,6 +37,7 @@ import com.moneymanager.pages.history.HISTORY_FILTER
 import com.moneymanager.pages.history.HistoryPages
 import com.moneymanager.pages.ledger.LedgerPages
 import com.moneymanager.pages.pay.PayPages
+import com.moneymanager.pages.strategy.EditorPages
 import com.moneymanager.pages.todo.ToDoPages
 import com.moneymanager.pages.transactions.TransactionPages
 import com.moneymanager.pages.why.WhyPages
@@ -46,6 +47,7 @@ import com.moneymanager.screens.frame.AppFrame
 import com.moneymanager.screens.frame.ErrorScreen
 import com.moneymanager.screens.history.HistoryScreens
 import com.moneymanager.screens.pay.PayScreens
+import com.moneymanager.screens.strategy.StrategyScreens
 import com.moneymanager.screens.todo.ToDoScreens
 import com.moneymanager.screens.transactions.TransactionScreens
 import com.moneymanager.screens.why.WhyScreens
@@ -114,6 +116,7 @@ fun main(args: Array<String>) {
                         this,
                         historyMemory[HISTORY_FILTER],
                     ) { historyMemory[HISTORY_FILTER] = it }
+                val strategies = StrategyScreens(EditorPages(ledger.database), this)
                 val opensWith = memory.device[LAST_PLACE]
                 application(exitProcessOnExit = false) {
                     Window(
@@ -129,6 +132,7 @@ fun main(args: Array<String>) {
                                 AccountsScreens(accounts),
                                 checks,
                                 PayScreens(pay),
+                                strategies,
                                 sources,
                                 toDo,
                                 history,
