@@ -78,7 +78,7 @@ class ToDoPages(
         account: Long? = null,
         more: Map<ToDoPart, Int> = emptyMap(),
     ): ToDoList {
-        val all = queries.questions(today()).filter { account == null || account in it.accounts }
+        val all = queries.questions(today(), pay = true).filter { account == null || account in it.accounts }
         val shown = shownTo(all, people)
         val [putOff, open] = shown.partition { it.putOffUntil != null }
         val groups =
@@ -128,7 +128,7 @@ class ToDoPages(
         payments: Int = PAYMENTS_SHOWN,
         skip: Set<QuestionRef> = emptySet(),
     ): QuestionPage? {
-        val all = queries.questions(today())
+        val all = queries.questions(today(), pay = true)
         val question = all.firstOrNull { it.ref == ref } ?: return null
         val open =
             all
@@ -323,6 +323,7 @@ private val Question.part: ToDoPart
     get() {
         if (kind == QuestionKind.SOURCE) return ToDoPart.NOT_ADDED
         val names = kind == QuestionKind.SAME_ACCOUNT && (subject as QuestionSubject.SameAccount).suggestion.records.isEmpty()
+        if (kind == QuestionKind.PAY) return ToDoPart.WORTH_A_LOOK
         return if (names) ToDoPart.WORTH_A_LOOK else ToDoPart.NOT_SETTLED
     }
 

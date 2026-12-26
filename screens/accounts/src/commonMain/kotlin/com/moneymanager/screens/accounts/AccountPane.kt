@@ -81,8 +81,10 @@ internal fun PaneScope.AccountPane(
     pages: AccountsPages,
     evidence: EntityEvidence,
     ref: AccountRef,
+    extras: AccountExtras?,
 ) {
     val result by read(pages, ref) { pages.account(ref.account) }
+    val more = extras?.run { actionsOf(ref.account) }.orEmpty()
     val asking = rememberAsking(ref)
     var dialog by remember(ref) { mutableStateOf<Dialog?>(null) }
     var moving by remember(ref) { mutableStateOf<AboutLine?>(null) }
@@ -90,7 +92,7 @@ internal fun PaneScope.AccountPane(
         if (page == null) {
             DetailPage("This account is gone", back = back, history = with(evidence) { historyOf(ref.account) })
         } else {
-            AccountDetail(pages, evidence, ref, page, asking, { moving = it }) { dialog = it }
+            AccountDetail(pages, evidence, ref, page, asking, more, { moving = it }) { dialog = it }
             moving?.let { line -> MoveDialog(pages, page, line, asking) { moving = null } }
             dialog?.let { AccountDialog(pages, page, it, asking) { dialog = null } }
         }
@@ -104,6 +106,7 @@ private fun PaneScope.AccountDetail(
     ref: AccountRef,
     page: AccountPage,
     asking: Asking,
+    more: List<PageAction>,
     moving: (AboutLine) -> Unit,
     show: (Dialog) -> Unit,
 ) {
@@ -142,7 +145,7 @@ private fun PaneScope.AccountDetail(
                 page.deletable
             },
             PageAction("Say what it is worth", writes = true) { show(Dialog.WORTH) }.takeIf { page.ours && page.assets.isNotEmpty() },
-        )
+        ) + more
     // Fast scrolling goes past too many payments to read their dates.
     DateWhileScrolling(scrolling, { dates[it] }) {
         DetailPage(

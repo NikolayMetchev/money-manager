@@ -21,7 +21,7 @@ class TextLine(
 fun Strategy.rowsFromText(
     lines: List<TextLine>,
     context: Context = Context(),
-): List<Row> = madeFromText(lines, context).let { made -> made.rows.map { MadeRow(made.every + it.values, it.rows, context) } }
+): List<Row> = madeFromText(lines, context).let { made -> made.rows.map { MadeRow(it.every + it.values, it.rows, context) } }
 
 /** What the text rules captured from [lines]: what every row has, and each row's own values. */
 internal class MadeText(
@@ -31,6 +31,8 @@ internal class MadeText(
 
 internal class MadeValues(
     val values: Map<String, Fact<String>>,
+    /** What every row of its document has. */
+    val every: Map<String, Fact<String>>,
     val rows: Set<SourceRow>,
 )
 
@@ -51,7 +53,7 @@ internal fun Strategy.madeFromText(
         }
         traced?.add(LineTrace(line, applied, captured))
     }
-    return MadeText(rows.every, rows.made.map { [values, sourceRows] -> MadeValues(values, sourceRows) })
+    return MadeText(rows.every, rows.documented())
 }
 
 /**
@@ -70,6 +72,24 @@ private class TextRows(
     val every = LinkedHashMap<String, Fact<String>>()
     val made = mutableListOf<Pair<LinkedHashMap<String, Fact<String>>, MutableSet<SourceRow>>>()
 
+    /** The rows of the documents before this one, each with what every row of its document has. */
+    private val ended = mutableListOf<MadeValues>()
+
+    /** Where the rows of the current document begin. */
+    private var begins = 0
+
+    fun documented(): List<MadeValues> = ended + current()
+
+    private fun current() = made.drop(begins).map { [values, sourceRows] -> MadeValues(values, every, sourceRows) }
+
+    private val above get() = made.takeIf { it.size > begins }?.last()
+
+    private fun nextDocument() {
+        ended += current().map { MadeValues(it.values, every.toMap(), it.rows) }
+        begins = made.size
+        every.clear()
+    }
+
     /** Null if [rule] doesn't fit [line]; else what it gave, with where in the line it captured it. */
     fun apply(
         rule: Rule,
@@ -84,7 +104,7 @@ private class TextRows(
                     "@line" to Fact(line.line.toString(), place),
                 )
         // What has been captured so far: the row above, then what every row has.
-        val current = made.lastOrNull()?.first.orEmpty()
+        val current = above?.first.orEmpty()
         val before = Evaluation(MadeRow(every + current, setOf(line.row), lineContext), emptyMap(), compiled)
         if (!rule.conditions.all { before.holds(it) }) return null
         val spans = mutableMapOf<String, IntRange>()
@@ -97,12 +117,17 @@ private class TextRows(
             }
 
             TextRow.SAME -> {
-                val row = made.lastOrNull() ?: return emptyMap()
+                val row = above ?: return emptyMap()
                 captured.forEach { [name, value] -> row.first.keepFirst(name, value) }
                 row.second += line.row
             }
 
             TextRow.EVERY -> {
+                captured.forEach { [name, value] -> every.keepFirst(name, value) }
+            }
+
+            TextRow.DOCUMENT -> {
+                nextDocument()
                 captured.forEach { [name, value] -> every.keepFirst(name, value) }
             }
         }

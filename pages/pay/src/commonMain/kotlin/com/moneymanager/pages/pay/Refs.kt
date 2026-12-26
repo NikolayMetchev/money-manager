@@ -1,6 +1,7 @@
 package com.moneymanager.pages.pay
 
 import com.moneymanager.pages.frame.PageRef
+import com.moneymanager.pages.frame.WholeWidth
 import kotlinx.datetime.LocalDate
 
 /** The page of a payslip. */
@@ -45,4 +46,13 @@ data class FillYearRef(
 /** The form that corrects what was misread of a payslip's file. */
 data class CorrectPayslipRef(
     val transaction: Long,
-) : PageRef
+) : WholeWidth
+
+/** The form that corrects what was misread of the document of a year. */
+data class CorrectYearRef(
+    val subject: String,
+    val start: LocalDate,
+) : WholeWidth
+
+/** The form for a payslip of a job that has none yet. */
+data object NewPayslipRef : PageRef

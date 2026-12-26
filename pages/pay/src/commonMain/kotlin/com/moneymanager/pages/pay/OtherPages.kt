@@ -100,6 +100,7 @@ data class YearPage(
     val facts: List<String>,
     val verdict: String,
     val standing: Standing,
+    val payslips: Int,
     val payslipsHeading: String,
     val documentName: String,
     val figures: List<YearFigureRow>,
@@ -109,9 +110,17 @@ data class YearPage(
     val monthsOpen: Boolean,
     val fill: FillYearRef?,
     val documentRecord: Long?,
+    /** The document can be corrected: beside its PDF, or what was typed of it. */
+    val correctable: Boolean,
+    /** It was typed on a page of its PDF. */
+    val typedOnPage: Boolean,
 )
 
-internal fun yearPage(detail: PayYearDetail): YearPage {
+internal fun yearPage(
+    detail: PayYearDetail,
+    correctable: Boolean,
+    typedOnPage: Boolean,
+): YearPage {
     val asset = detail.asset
     val name = detail.documentName ?: "P60"
 
@@ -131,10 +140,25 @@ internal fun yearPage(detail: PayYearDetail): YearPage {
     val wrong = detail.figures.filterNot { it.agrees }
     val verdict =
         when {
-            detail.payslips == 0 -> "There are no payslips to check this against"
-            wrong.isNotEmpty() -> "${listed(wrong.map { it.figure })} ${differs(wrong.size)}. Everything else agrees."
-            detail.document == null -> "The payslips agree with their running totals. There is no $name."
-            else -> "Everything agrees."
+            detail.payslips == 0 -> {
+                "There are no payslips to check this against"
+            }
+
+            wrong.isNotEmpty() -> {
+                "${listed(wrong.map { it.figure })} ${differs(wrong.size)}. Everything else agrees."
+            }
+
+            detail.document == null && detail.figures.all { it.last == null } -> {
+                "The payslips print no totals so far. There is no $name."
+            }
+
+            detail.document == null -> {
+                "The payslips agree with their running totals. There is no $name."
+            }
+
+            else -> {
+                "Everything agrees."
+            }
         }
     val monthFigures =
         detail.months
@@ -201,6 +225,7 @@ internal fun yearPage(detail: PayYearDetail): YearPage {
             detail.payslips == 0 -> Standing.NOT_CHECKED
             else -> Standing.AGREES
         },
+        detail.payslips,
         if (detail.payslips == 1) "1 payslip" else "${detail.payslips} payslips",
         name,
         rows,
@@ -209,7 +234,19 @@ internal fun yearPage(detail: PayYearDetail): YearPage {
         lines.any { line -> line.fill != null || line.cells.any { it.marked } },
         if (detail.document == null) FillYearRef(detail.subject, detail.start) else null,
         detail.document,
+        correctable,
+        typedOnPage,
     )
+}
+
+/** What the payslips that are missing would add to [figure], which explains that much of a difference. */
+private fun explained(
+    figure: String,
+    detail: PayYearDetail,
+): Pair<List<String>, BigDecimal>? {
+    val holes = detail.months.filterIsInstance<MonthRow.Missing>().filter { figure in it.adds }
+    if (holes.isEmpty()) return null
+    return holes.map { it.label } to holes.fold(BigDecimal.ZERO) { sum, hole -> sum + hole.adds.getValue(figure) }
 }
 
 private fun listed(names: List<String>): String =
@@ -233,7 +270,14 @@ private fun figureSays(
 
         more != null -> {
             val amount = number(if (more > BigDecimal.ZERO) more else -more, detail.asset)
-            "$name has $amount ${if (more > BigDecimal.ZERO) "more" else "less"}"
+            val says = "$name has $amount ${if (more > BigDecimal.ZERO) "more" else "less"}"
+            val missing = explained(figure.figure, detail)
+            if (missing == null || more <= BigDecimal.ZERO) {
+                says
+            } else {
+                val [labels, adds] = missing
+                "$says. The missing ${listed(labels)} would explain ${number(adds, detail.asset)} of it"
+            }
         }
 
         else -> {

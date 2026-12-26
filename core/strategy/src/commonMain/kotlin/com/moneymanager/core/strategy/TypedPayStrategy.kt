@@ -42,7 +42,8 @@ internal val TYPED_PAY: Strategy
                 ),
             text =
                 listOf(
-                    Rule(then = Then(capture = """^(?<mark>$TYPED_PAY_MARK)\s*$""", row = TextRow.EVERY)),
+                    // A page can hold several documents, one after another.
+                    Rule(then = Then(capture = """^(?<mark>$TYPED_PAY_MARK)\s*$""", row = TextRow.DOCUMENT)),
                     headerCapture("document", "document"),
                     headerCapture("employer", "employer"),
                     headerCapture("employee", "employee"),

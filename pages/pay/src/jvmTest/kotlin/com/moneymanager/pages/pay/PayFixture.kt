@@ -132,6 +132,7 @@ internal fun received(
     date: LocalDate,
     amount: Int,
     account: String = "Current",
+    currency: String = "GBP",
 ): FileBatch {
     val row = SourceRow(0, 1)
 
@@ -142,7 +143,7 @@ internal fun received(
     ) = ImportLine(
         standing,
         LineAccount.Reported(AccountRecord(listOf(Fact(name)), emptyList())),
-        AssetRecord(identifiers = listOf(Fact<AssetIdentifier>(AssetIdentifier.CurrencyCode("GBP")))),
+        AssetRecord(identifiers = listOf(Fact<AssetIdentifier>(AssetIdentifier.CurrencyCode(currency)))),
         BigDecimal(value.toString()),
         setOf(row),
         listOf(Place.Cell(0, 1, 0)),

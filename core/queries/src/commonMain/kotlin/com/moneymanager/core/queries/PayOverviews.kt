@@ -1,6 +1,5 @@
 package com.moneymanager.core.queries
 
-import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.engine.MissingPayslip
 import com.moneymanager.core.engine.TotalCheck
 import com.moneymanager.core.engine.UnexplainedPay
@@ -120,12 +119,11 @@ private fun PayData.payslipRows(
             row to hole.yearStart
         }
     val printed = printedFigures(own)
+    // A payment is that of the payslip nearest its day, so every payslip looks on its own day before any looks further.
+    val differing = paidDifferently(own, unexplained)
     val here =
         own.map { payslip ->
-            val problems =
-                problemsOf(payslip, own, printed, checks) { day, net, asset ->
-                    take(day) { it.asset == asset && it.amount.compareTo(net) != 0 }
-                }
+            val problems = problemsOf(payslip, own, printed, checks, differing[payslip.record])
             PayRow.Payslip(payslip.summary(), problems) to yearStartOf(payslip)
         }
     val day = yearStartDay(subject)
@@ -137,17 +135,39 @@ private fun PayData.payslipRows(
     return here + missing + alone
 }
 
+/**
+ * The payment that each payslip whose net pay hasn't arrived is of another amount. A payment is that of the payslip
+ * nearest its day, so every payslip looks on its own day before any looks further.
+ */
+private fun paidDifferently(
+    payslips: List<Payslip>,
+    unexplained: Map<LocalDate, MutableList<UnexplainedPay>>,
+): Map<Long, UnexplainedPay> {
+    val found = mutableMapOf<Long, UnexplainedPay>()
+    val waiting = payslips.filter { it.netPay == NetPay.NotArrived && it.net != null }
+    for (offset in NEAR_OFFSETS) {
+        for (payslip in waiting.filter { it.record !in found }) {
+            val payments = unexplained[payslip.date.plus(offset, DateTimeUnit.DAY)].orEmpty()
+            val other = payments.firstOrNull { it.asset == payslip.asset.symbol && it.amount.compareTo(checkNotNull(payslip.net)) != 0 }
+            if (other != null) {
+                unexplained.getValue(other.date).remove(other)
+                found[payslip.record] = other
+            }
+        }
+    }
+    return found
+}
+
 private fun PayData.problemsOf(
     payslip: Payslip,
     job: List<Payslip>,
     printed: Set<String>,
     checks: PayChecks,
-    takePayment: (LocalDate, BigDecimal, String) -> UnexplainedPay?,
+    other: UnexplainedPay?,
 ): List<PayProblem> {
     val problems = mutableListOf<PayProblem>()
     val net = payslip.net
     if (net != null && payslip.netPay == NetPay.NotArrived) {
-        val other = takePayment(payslip.date, net, payslip.asset.symbol)
         problems +=
             if (other == null) {
                 PayProblem.NotAtBank

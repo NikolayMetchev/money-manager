@@ -29,9 +29,13 @@ import com.moneymanager.core.queries.QuestionLine
 import com.moneymanager.core.queries.QuestionRecord
 import com.moneymanager.core.queries.QuestionSubject
 import com.moneymanager.core.queries.ToDoQueries
+import com.moneymanager.core.queries.periodName
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.parts.Signs
+import com.moneymanager.pages.parts.dateText
 import com.moneymanager.pages.parts.figure
+import com.moneymanager.pages.pay.MissingPayRef
+import com.moneymanager.pages.pay.PaidWithoutRef
 import com.moneymanager.pages.sources.SourceRef
 import com.moneymanager.pages.transactions.Joining
 import com.moneymanager.pages.why.SourcePlaceRef
@@ -94,6 +98,7 @@ internal class PageContext(
             is QuestionSubject.Unreadable -> unreadable(page, question, subject)
             is QuestionSubject.Lost -> lost(page, subject)
             is QuestionSubject.Whose -> whose(page, subject)
+            is QuestionSubject.Pay -> pay(page, subject)
         }
     }
 
@@ -535,6 +540,37 @@ internal class PageContext(
                 joins +
                     Answer("It didn't happen", "Takes away what you typed", removes = listOf(key)) +
                     Answer("It is right", "The statement left it out", decisions = listOf(RequestDecision.CloseQuestion(question.ref))),
+        )
+    }
+
+    private fun pay(
+        page: QuestionPage,
+        subject: QuestionSubject.Pay,
+    ): QuestionPage {
+        val missing =
+            subject.missing.map { hole ->
+                val days = "${dateText(hole.firstDate)} to ${dateText(hole.lastDate)}"
+                Said(
+                    "Pay",
+                    dateText(hole.payDay),
+                    "${periodName(hole).replaceFirstChar { it.uppercase() }} is missing, $days",
+                    emptyList(),
+                    null,
+                    MissingPayRef(subject.job, hole.payDay),
+                )
+            }
+        val unexplained =
+            subject.unexplained.map { paid ->
+                val opens = PaidWithoutRef(subject.job, paid.transaction)
+                val decimals = assets.firstOrNull { it.name == paid.asset }?.let { decimals[it.id] } ?: 0
+                val amount = figure(paid.amount, paid.asset, decimals, Signs.NONE)
+                Said("Pay", dateText(paid.date), "Paid, and no payslip", listOf(amount), paid.transaction, opens)
+            }
+        return page.copy(
+            intro = "Open one to add its file, fill it in, or say that there was none.",
+            meanwhile = "Its year doesn't add up, and the totals can't be checked over it.",
+            said = missing + unexplained,
+            saidTitle = "What is missing",
         )
     }
 
