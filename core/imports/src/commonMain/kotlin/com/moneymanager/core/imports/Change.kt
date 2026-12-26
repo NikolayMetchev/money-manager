@@ -1,12 +1,15 @@
 package com.moneymanager.core.imports
 
 import com.moneymanager.core.db.Ledger
+import com.moneymanager.core.db.LedgerLockedException
 import com.moneymanager.core.db.onCopy
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.db.write
 import com.moneymanager.core.engine.ImportPreview
 import com.moneymanager.core.engine.ImportReport
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestStatus
+import com.moneymanager.core.engine.applyUnlessMore
 import com.moneymanager.core.engine.previewRequest
 import com.moneymanager.core.engine.staleReport
 import com.moneymanager.coroutines.runCatchingCancellable
@@ -22,20 +25,47 @@ class Change internal constructor(
 
 /** Works out [request] on a copy of the ledger, so that pages go on showing what is saved meanwhile. */
 suspend fun Ledger.previewOnCopy(request: ImportRequest): Change =
-    onCopy { copy ->
-        val recorded =
-            copy.recording { database ->
-                runCatchingCancellable { database.previewRequest(request) }.getOrElse {
-                    if (it !is IllegalArgumentException) throw it
-                    ImportPreview.refused(it)
-                }
-            }
+    onCopyOf {
+        runCatchingCancellable { it.previewRequest(request) }.getOrElse { failed ->
+            if (failed !is IllegalArgumentException) throw failed
+            ImportPreview.refused(failed)
+        }
+    }
+
+/**
+ * As [previewOnCopy], but what changes no transaction except those of [known] is saved at once, which the report then says.
+ * The work is done once either way.
+ */
+suspend fun Ledger.applyUnlessMoreOnCopy(
+    request: ImportRequest,
+    known: Set<Long>,
+): Change = onCopyOf { it.applyUnlessMore(request, known) }
+
+private suspend fun Ledger.onCopyOf(work: suspend (MoneyManagerDatabase) -> ImportPreview): Change {
+    // The copy has no lock, so it is asked here.
+    writeLock?.let {
+        val refused = ImportPreview.refused(LedgerLockedException(it)).report
+        return Change(refused) { refused }
+    }
+    return onCopy { copy ->
+        val recorded = copy.recording(work)
         val report = recorded.result.report
-        Change(report) {
-            when {
-                report.status != RequestStatus.READY -> report
-                write(recorded.writes) -> report.copy(status = RequestStatus.SAVED)
-                else -> staleReport()
+
+        suspend fun save(): ImportReport = if (write(recorded.writes)) report.copy(status = RequestStatus.SAVED) else staleReport()
+        when (report.status) {
+            RequestStatus.READY -> {
+                Change(report) { save() }
+            }
+
+            // Saved in the copy, so the ledger is still to be written.
+            RequestStatus.SAVED -> {
+                val saved = save()
+                Change(saved) { saved }
+            }
+
+            else -> {
+                Change(report) { report }
             }
         }
     }
+}

@@ -1,23 +1,23 @@
 package com.moneymanager.pages.why
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.ChosenFact
 import com.moneymanager.core.engine.Explanation
 import com.moneymanager.core.engine.FactReason
-import com.moneymanager.core.engine.ImportPreview
 import com.moneymanager.core.engine.ImportReport
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.Join
 import com.moneymanager.core.engine.RequestDecision
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.Rests
-import com.moneymanager.core.engine.applyUnlessMore
 import com.moneymanager.core.engine.explainTransaction
-import com.moneymanager.core.engine.previewRequest
 import com.moneymanager.core.engine.undoRequest
+import com.moneymanager.core.imports.Change
 import com.moneymanager.core.imports.LeftOutOf
+import com.moneymanager.core.imports.applyUnlessMoreOnCopy
 import com.moneymanager.core.imports.leftOutOf
+import com.moneymanager.core.imports.previewOnCopy
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.queries.ChangeCause
 import com.moneymanager.core.queries.Changed
@@ -65,9 +65,10 @@ data class SourcePlace(
 
 /** The pages of Why and History. They read through `core/queries`, and hand the engine one request for each action. */
 class WhyPages(
-    private val database: MoneyManagerDatabase,
+    private val ledger: Ledger,
     private val stamp: () -> ChangeStamp,
 ) {
+    private val database = ledger.database
     private val details = DetailQueries(database)
     private val queries = WhyQueries(database)
     private val pdfs = PdfQueries(database)
@@ -183,28 +184,28 @@ class WhyPages(
                 } catch (refused: IllegalArgumentException) {
                     return@withContext Outcome.Refused(refused.message.orEmpty())
                 }
-            val preview =
+            val change =
                 when (action) {
-                    is WhyAction.UseThis, is WhyAction.Withdraw -> database.applyUnlessMore(request, setOf(transaction))
-                    is WhyAction.NotTheSame, is WhyAction.Undo -> database.previewRequest(request)
+                    is WhyAction.UseThis, is WhyAction.Withdraw -> ledger.applyUnlessMoreOnCopy(request, setOf(transaction))
+                    is WhyAction.NotTheSame, is WhyAction.Undo -> ledger.previewOnCopy(request)
                 }
-            result(action, preview)
+            result(action, change)
         }
     }
 
     private fun result(
         action: WhyAction,
-        preview: ImportPreview,
+        change: Change,
     ): Outcome =
-        when (preview.report.status) {
+        when (change.report.status) {
             RequestStatus.SAVED -> {
                 Outcome.Saved
             }
 
             RequestStatus.READY -> {
                 Outcome.Ask(
-                    Preview(title(action), consequences(preview.report)) {
-                        val report = withContext(ioDispatcher) { preview.confirm() }
+                    Preview(title(action), consequences(change.report)) {
+                        val report = withContext(ioDispatcher) { change.confirm() }
                         if (report.status == RequestStatus.SAVED) {
                             null
                         } else {
@@ -216,7 +217,7 @@ class WhyPages(
 
             else -> {
                 Outcome.Refused(
-                    preview.report.problems
+                    change.report.problems
                         .joinToString(" ")
                         .ifEmpty { "It could not be done" },
                 )

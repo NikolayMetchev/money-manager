@@ -165,6 +165,10 @@ Adds what is new in the import folders: those on Google Drive, and those on this
 are `elsewhere`). The strategies are those of the database, and the built-in ones it has none of the same name of. A file that none fits is left and listed. When a newer file takes the place of
 one and transactions would disappear, it is held until `--replaced` says whether to keep both or remove the old one.
 
+What would do more than add waits too: transactions that would disappear otherwise, or a correction of yours that would
+lose its record. It is `held`, listed under `needsAttention` as `waits`, and the rest is added. Add it in the app, which
+shows first what it does. `import apis` and `import all` do the same.
+
 ### `import apis [--strategy NAME]… [--force-full]`
 
 Downloads each connection, one after the other, and reads what came. Connections that the credentials file has and the
@@ -184,6 +188,9 @@ A file with a row that was read before and can't be read now is `held`: nothing 
 it gave is removed. The same holds for a newer version of a file that `--replaced remove` would otherwise put in the place
 of the old one, when a row of it can't be read, unless the old one had that very row and couldn't read it either.
 
+A source that would take a correction's record away `waits`, as with `import dirs`. Transactions that only disappear
+because the strategies no longer give them are removed: that is what reading again is for.
+
 ### What `import` prints
 
 | Field | |
@@ -193,7 +200,7 @@ of the old one, when a row of it can't be read, unless the old one had that very
 | `downloads` | `[{ connection, strategy, status, records }]`: `records` are the new ones |
 | `transactions` | `{ made, changed, removed }` |
 | `suggestions` | `{ matches, accounts }`: questions that wait in the app |
-| `needsAttention` | `[{ kind, subject, reason }]`: `kind` is `file`, `replaces`, `unread`, `setAside`, `decision`, `connection` or `failed`. Any of them exits 3 |
+| `needsAttention` | `[{ kind, subject, reason }]`: `kind` is `file`, `replaces`, `waits`, `unread`, `setAside`, `decision`, `connection` or `failed`. Any of them exits 3 |
 
 `status` is `added`, `changed`, `removed`, `unchanged`, `held`, `failed`, `elsewhere` or `noStrategy`. One folder, file or
 connection that fails never stops the others.

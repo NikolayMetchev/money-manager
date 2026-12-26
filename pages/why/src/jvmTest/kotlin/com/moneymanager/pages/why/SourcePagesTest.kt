@@ -5,7 +5,6 @@ import com.moneymanager.core.db.integrityProblems
 import com.moneymanager.core.db.registerConnection
 import com.moneymanager.core.db.saveImportStrategy
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.Join
 import com.moneymanager.core.engine.JoinedBy
@@ -22,6 +21,7 @@ import com.moneymanager.core.strategy.read
 import com.moneymanager.core.strategy.readFile
 import com.moneymanager.core.strategy.replay
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -64,9 +64,10 @@ class SourcePagesTest {
 
     private fun files(test: suspend (MoneyManagerDatabase, WhyPages) -> Unit) =
         runTest {
-            withInMemoryLedger { database ->
+            withTestLedger { ledger ->
+                val database = ledger.database
                 database.saveImportStrategy("Bank file", STRATEGY)
-                test(database, WhyPages(database) { Instant.fromEpochMilliseconds(++later).onTestDevice() })
+                test(database, WhyPages(ledger) { Instant.fromEpochMilliseconds(++later).onTestDevice() })
                 assertEquals(emptyList(), database.integrityProblems())
             }
         }
@@ -151,7 +152,8 @@ class SourcePagesTest {
     @Test
     fun `an item is read among the others of its answer`() =
         runTest {
-            withInMemoryLedger { database ->
+            withTestLedger { ledger ->
+                val database = ledger.database
                 val strategy = builtInStrategies.single { it.name == "Monzo" }
                 val saved = StrategyFiles(database).add(StrategyJson.write(strategy))
                 val connection = database.registerConnection("Monzo", saved)
@@ -165,7 +167,7 @@ class SourcePagesTest {
                     )
                 val batch = Connection(connection, "Monzo", strategy).read(download, NOW)
                 database.applyRequest(ImportRequest(time = NOW.onTestDevice(), downloads = listOf(batch)))
-                val pages = WhyPages(database) { NOW.onTestDevice() }
+                val pages = WhyPages(ledger) { NOW.onTestDevice() }
                 val id =
                     database.ledgerQueries
                         .matchedRecords()
