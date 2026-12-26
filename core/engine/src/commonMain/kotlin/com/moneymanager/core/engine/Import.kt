@@ -315,6 +315,7 @@ private suspend fun MoneyManagerDatabase.write(
     replaceConclusions(worked.counted, change, existing, changedTransactions)
     this.cleanupUnusedAccountPeople(change)
     this.cleanupUnusedAssets()
+    this.keepFactHistory(change)
     this.keepSuggestions(worked)
     queries.renewMark()
     requestChange()?.waiting = false

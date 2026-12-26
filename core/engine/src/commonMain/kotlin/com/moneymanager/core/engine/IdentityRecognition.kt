@@ -33,15 +33,6 @@ internal suspend fun MoneyManagerDatabase.refreshAccountRecognition(change: Long
         }
     }
     nameFeeAccounts(change)
-    val reportsById = accounts.reports.associateBy { it.id }
-    for (owner in entitiesQueries.identityReportOwners().awaitAsList()) {
-        val account = accounts.entities[owner.entity_record_id]
-        val person = people.entities[owner.person_record_id]
-        val report = reportsById[owner.entity_record_id] ?: continue
-        if (account != null && person != null && report.previous != account) {
-            addIdentityHistory(change, account, report.source, "ADDED", "OWNER", "Owner", followEntityMerge(person, merges).toString())
-        }
-    }
 }
 
 private data class ResolvedIdentities(
@@ -228,14 +219,14 @@ private suspend fun MoneyManagerDatabase.resolveEntityKind(
             mapped[report.id] = entity
             queries.putRecordEntity(report.id, entity)
             if (report.previous != entity) {
-                report.previous?.let { this.recordFactHistory(report, it, "REMOVED", change) }
-                this.recordFactHistory(report, entity, "ADDED", change)
+                report.previous?.let { this.recordAssetHistory(report, it, "REMOVED", change) }
+                this.recordAssetHistory(report, entity, "ADDED", change)
             }
         }
     }
     for (report in raw.filter { it.id !in mapped }) {
         queries.clearRecordEntity(report.id)
-        report.previous?.let { this.recordFactHistory(report, it, "REMOVED", change) }
+        report.previous?.let { this.recordAssetHistory(report, it, "REMOVED", change) }
     }
     return ResolvedIdentities(raw, mapped)
 }
@@ -301,16 +292,24 @@ private suspend fun MoneyManagerDatabase.saveRecognisedEntity(
     }
 }
 
-private suspend fun MoneyManagerDatabase.recordFactHistory(
+/**
+ * Writes to the history of entities what became of their names, identifiers and owners, so that replaying it gives them as
+ * they are (entities.md, "Knowing that nothing is missed"). It compares rather than being told, so no way of changing them
+ * can forget: a file that is removed, a record read again or a name that is refused.
+ */
+internal suspend fun MoneyManagerDatabase.keepFactHistory(change: Long) {
+    for (fact in integrityChecksQueries.factHistoryDifferences().awaitAsList()) {
+        addIdentityHistory(change, fact.entity_id, fact.source_id, fact.action, fact.fact, fact.label, fact.fact_value)
+    }
+}
+
+/** The kind and decimals of an asset, as its records move from one entity to another. */
+private suspend fun MoneyManagerDatabase.recordAssetHistory(
     report: IdentityReport,
     entity: Long,
     action: String,
     change: Long,
 ) {
-    for (name in report.reportedNames) this.addIdentityHistory(change, entity, report.source, action, "NAME", "Name", name)
-    for (identifier in report.identifiers) {
-        this.addIdentityHistory(change, entity, report.source, action, "IDENTIFIER", identifier.type, identifier.value)
-    }
     report.assetKind?.let { this.addIdentityHistory(change, entity, report.source, action, "ASSET_KIND", "Kind", it) }
     report.decimals?.let { this.addIdentityHistory(change, entity, report.source, action, "DECIMALS", "Decimals", it.toString()) }
 }

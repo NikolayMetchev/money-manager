@@ -72,6 +72,18 @@ class CheckQueries(
         }
     }
 
+    /** [legs] without their descriptions: a break of thousands is added up before any of it is read out. */
+    suspend fun legAmounts(ids: List<Long>): List<CheckLeg> {
+        val found =
+            ids
+                .chunked(IN_LIMIT)
+                .flatMap { database.queriesQueries.checkLegAmounts(it).awaitAsList() }
+                .associateBy { it.id }
+        return ids.mapNotNull { found[it] }.map {
+            CheckLeg(it.id, it.transaction_id, it.asset, BigDecimal(it.amount), it.event_date, instantOf(it.timestamp, it.date_only), "")
+        }
+    }
+
     /** What [account] has that doesn't count yet. */
     suspend fun uncounted(account: Long): List<UncountedRecord> =
         database.accountPagesQueries

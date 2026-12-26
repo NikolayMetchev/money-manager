@@ -140,6 +140,7 @@ suspend fun MoneyManagerDatabase.eraseSourceWithHistory(
         decisionsQueries.withdrawSourceDecisions(change, source)
         historyQueries.countErasedSource(source)
         historyQueries.countErasure(change)
+        sourceLifecycleQueries.eraseSourceFactHistory(source)
         sourceLifecycleQueries.unlinkSourceHistory(source)
         sourceLifecycleQueries.eraseSource(source)
         ordersQueries.removeEmptyOrders()

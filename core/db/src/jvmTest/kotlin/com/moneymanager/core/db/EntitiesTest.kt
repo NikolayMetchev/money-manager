@@ -85,6 +85,16 @@ class EntitiesTest {
                 assertEquals(source, entities.sourcesForHistory(history).awaitAsOne())
                 assertEquals("Bank", entities.historyForEntity(account).awaitAsOne().value_)
 
+                // What a write of the engine would have kept: the other names, the identifier and the owner.
+                for ([entity, fact, label, value] in listOf(
+                    listOf(account.toString(), "IDENTIFIER", "IBAN", "GB123"),
+                    listOf(account.toString(), "OWNER", "Owner", person.toString()),
+                    listOf(person.toString(), "NAME", "Name", "Jo"),
+                )) {
+                    entities.addEntityHistory(change, entity.toLong(), "ADDED", fact, label, value)
+                    entities.linkEntityHistorySource(ledger.lastId().awaitAsOne(), source)
+                }
+
                 decisions.insertDecision(change)
                 val refuseName = ledger.lastId().awaitAsOne()
                 decisions.refuseEntityName(refuseName, account, "bank")

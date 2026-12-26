@@ -1,6 +1,7 @@
 package com.moneymanager.pages.checks
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.engine.BalanceBreak
 import com.moneymanager.core.engine.BalanceCheck
 import com.moneymanager.core.engine.BalancePoint
 import com.moneymanager.core.queries.CheckLeg
@@ -96,6 +97,7 @@ internal class BalanceRead(
     val unchecked: Int,
     val firstDate: String?,
     val decimals: Int,
+    val shown: BalanceShown,
 )
 
 internal fun balancePage(
@@ -118,6 +120,10 @@ internal fun balancePage(
         )
 
     val opening = check.points.first().difference
+    val agreeing =
+        check.points
+            .filter { it.difference.sameAs(opening) }
+            .asReversed()
     return BalancePage(
         check.title,
         check.accountId,
@@ -125,31 +131,49 @@ internal fun balancePage(
         check.breaks
             .mapIndexed { index, broken ->
                 // What we think it held: ours, and what it held before we know of anything.
-                var running = broken.after.ours + opening
-                val rows =
-                    broken.legs.mapNotNull(read.legs::get).map { leg ->
-                        running += leg.amount
+                val before = broken.after.ours + opening
+                // Every amount is added up, and only those shown are written out.
+                val legs = broken.legs.mapNotNull(read.legs::get)
+                val after = legs.runningFold(before) { sum, leg -> sum + leg.amount }.drop(1)
+                val parts = shownParts(legs.size, read.shown.between[broken.key] ?: 0)
+
+                fun rows(range: IntRange) =
+                    range.map { row ->
+                        val leg = legs[row]
                         BreakRow(
                             leg.transaction,
                             leg.id,
                             shortDay(leg.date),
                             leg.description,
                             written(leg.amount, Signs.CHANGE),
-                            written(running, Signs.BALANCE).number,
+                            written(after[row], Signs.BALANCE).number,
                         )
                     }
                 BreakView(
                     "${amount(broken.change.abs())} ${if (broken.change < BigDecimal.ZERO) "more" else "less"}",
+                    broken.key,
                     stated(broken.after),
                     stated(broken.at),
-                    rows,
+                    rows(parts.first),
+                    parts.second.first - parts.first.last - 1,
+                    rows(parts.second),
                     read.findings[index],
                     read.adds[index],
                 )
             }.asReversed(),
-        check.points
-            .filter { it.difference.sameAs(opening) }
-            .asReversed()
-            .map(::stated),
+        agreeing.take(read.shown.agreeing).map(::stated),
+        agreeing.size,
     )
+}
+
+internal val BalanceBreak.key: Long get() = at.time.toEpochMilliseconds()
+
+/** Which of [size] rows are shown at the start and which at the end, with [more] of those between asked for. */
+internal fun shownParts(
+    size: Int,
+    more: Int,
+): Pair<IntRange, IntRange> {
+    val head = AT_EACH_END + more
+    if (size <= head + AT_EACH_END) return (0 until size) to (size until size)
+    return (0 until head) to (size - AT_EACH_END until size)
 }

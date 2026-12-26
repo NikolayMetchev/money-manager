@@ -278,3 +278,44 @@ SELECT decision_id FROM decision_in_force WHERE (
     CASE WHEN EXISTS (SELECT 1 FROM decision_use_line WHERE decision_use_line.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END +
     CASE WHEN EXISTS (SELECT 1 FROM decision_void WHERE decision_void.decision_id = decision_in_force.decision_id) THEN 1 ELSE 0 END
 ) <> 1 ORDER BY decision_id;
+
+-- Where replaying the history of names, identifiers and owners doesn't give what an entity has now, one row for each source
+-- that says so. ADDED is what the history lacks, REMOVED what it still holds. Every change ends by writing these, so later
+-- ones can only come from a write that forgot.
+factHistoryDifferences:
+WITH said(entity_id, fact, label, fact_value, source_id) AS (
+    SELECT entity_name.entity_id, 'NAME', 'Name', entity_name.name, entity_record.source_id
+    FROM entity_name
+    JOIN entity_record_fact ON entity_record_fact.id = entity_name.fact_id
+    JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
+    UNION
+    SELECT entity_identifier.entity_id, 'IDENTIFIER', entity_identifier_type.name, entity_identifier.value, entity_record.source_id
+    FROM entity_identifier
+    JOIN entity_identifier_type ON entity_identifier_type.id = entity_identifier.type_id
+    JOIN entity_record_fact ON entity_record_fact.id = entity_identifier.fact_id
+    JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
+    UNION
+    SELECT account_owner.account_id, 'OWNER', 'Owner', CAST(account_owner.person_id AS TEXT), entity_record.source_id
+    FROM account_owner
+    JOIN entity_record_fact ON entity_record_fact.id = account_owner.fact_id
+    JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
+),
+latest AS (
+    -- With one MAX in the query, SQLite takes the other columns from the row that has it.
+    SELECT entity_history.entity_id, entity_history.fact, entity_history.label, entity_history.value AS fact_value,
+        entity_history_source.source_id, entity_history.action, MAX(entity_history.id) AS history_id
+    FROM entity_history
+    JOIN entity_history_source ON entity_history_source.entity_history_id = entity_history.id
+    WHERE entity_history.fact IN ('NAME', 'IDENTIFIER', 'OWNER')
+    GROUP BY entity_history.entity_id, entity_history.fact, entity_history.label, entity_history.value,
+        entity_history_source.source_id
+),
+logged(entity_id, fact, label, fact_value, source_id) AS (
+    SELECT entity_id, fact, label, fact_value, source_id FROM latest WHERE action = 'ADDED'
+)
+SELECT 'ADDED' AS action, entity_id, fact, label, fact_value, source_id
+FROM (SELECT * FROM said EXCEPT SELECT * FROM logged)
+UNION ALL
+SELECT 'REMOVED', entity_id, fact, label, fact_value, source_id
+FROM (SELECT * FROM logged EXCEPT SELECT * FROM said)
+ORDER BY 2, 3, 4, 5, 6, 1;
