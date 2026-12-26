@@ -4,6 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.sql.PayLegs
 import com.moneymanager.core.model.ChangeStamp
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.DateTimeUnit
@@ -96,19 +97,36 @@ suspend fun MoneyManagerDatabase.missingPayslips(): List<MissingPayslip> {
 
 /**
  * The payments from an employer's account that aren't on a payslip. An employer's account is the one that gives the most on
- * a payslip.
+ * a payslip. A page about one payslip asks for the days [near] it, as there are far fewer of those than of all.
  */
-suspend fun MoneyManagerDatabase.unexplainedPay(): List<UnexplainedPay> {
+suspend fun MoneyManagerDatabase.unexplainedPay(near: ClosedRange<LocalDate>? = null): List<UnexplainedPay> {
     val periods = payslipPeriods()
     if (periods.isEmpty()) return emptyList()
     val subjects = periods.associate { it.record to it.subject }
     val subjectOfTransaction =
-        ledgerQueries
-            .matchedRecords()
+        reconciliationQueries
+            .payslipMatches()
             .awaitAsList()
             .mapNotNull { match -> subjects[match.record_id]?.let { match.transaction_id to it } }
             .toMap()
-    val legs = reconciliationQueries.payLegs().awaitAsList()
+    val legs =
+        if (near == null) {
+            reconciliationQueries.payLegs().awaitAsList()
+        } else {
+            reconciliationQueries
+                .payLegsBetween(near.start.toString(), near.endInclusive.toString()) {
+                    id,
+                    transaction,
+                    account,
+                    amount,
+                    asset,
+                    accountId,
+                    date,
+                    payslip,
+                    ->
+                    PayLegs(id, transaction, account, amount, asset, accountId, date, payslip)
+                }.awaitAsList()
+        }
     val employers =
         legs
             .filter { it.payslip }

@@ -315,6 +315,8 @@ exclude:
       - screens/checks/src/commonMain/kotlin/com/moneymanager/screens/checks/ChecksListPane.kt
       - screens/checks/src/commonMain/kotlin/com/moneymanager/screens/checks/ComparisonPane.kt
       - screens/checks/src/commonMain/kotlin/com/moneymanager/screens/checks/EventPane.kt
+      - screens/pay/src/commonMain/kotlin/com/moneymanager/screens/pay/PayListPane.kt
+      - screens/pay/src/commonMain/kotlin/com/moneymanager/screens/pay/PayslipPane.kt
       - screens/todo/src/commonMain/kotlin/com/moneymanager/screens/todo/QuestionPane.kt
       - screens/why/src/commonMain/kotlin/com/moneymanager/screens/why/SourceScreen.kt
       # [5] — each receiver is the database, whose generated queries the check runs.
@@ -1002,6 +1004,10 @@ exclude:
       - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/SetupQueries.kt
       # [5] — JsonRow.key is nullable, so the safe call for @key is needed.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Rows.kt
+  - name: RemoveExplicitTypeArguments
+    paths:
+      # [5] — the type argument is required: the compiler can't infer it, the linter doesn't resolve the call.
+      - screens/pay/src/commonMain/kotlin/com/moneymanager/screens/pay/PayslipPane.kt
   - name: TestFunctionName
     paths:
       # These are @Composable functions that the tests show, named as composables are, not tests.

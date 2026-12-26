@@ -244,7 +244,7 @@ It is reached as a place, from the category of a [transaction](transactions.md),
 | The totals of a period by category and currency | `SpendingQueries.period`, with refunds taken off and fees of exchanges | 10 seconds |
 | The tree | `SpendingQueries.categories` | 1 second |
 | The default currency | `SetupQueries.defaults` | 1 second |
-| Which payments are payslips | `PayQueries.overview` | 10 seconds |
+| Which payments are payslips | `PayQueries.overview` | 3 seconds |
 | The payments of a category | `TransactionQueries.page`, with `TransactionFilter` | 1 second a part |
 | A payment | `DetailQueries.transaction` | 1 second |
 | Saving | `applyRequest` | Seconds for thousands. Nobody waits |

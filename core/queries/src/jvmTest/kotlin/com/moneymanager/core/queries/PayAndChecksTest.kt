@@ -1,14 +1,18 @@
 package com.moneymanager.core.queries
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.model.ImportLine
 import com.moneymanager.core.model.ImportRecord
 import com.moneymanager.core.model.ImportSubLine
 import com.moneymanager.core.model.LineFigure
+import com.moneymanager.core.model.PayPeriod
 import com.moneymanager.core.model.Standing
 import com.moneymanager.core.model.StatedFigure
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.time.Instant
 
 private const val JOB = "Acme #1"
@@ -55,33 +59,26 @@ class PayAndChecksTest {
     private val payslips = listOf(payslip("2026-04-30", "20"), payslip("2026-06-30", "40"))
 
     @Test
-    fun `pay shows each payslips figures and leaves a missing month out`() =
+    fun `pay shows each payslips figures and has a missing month in its place`() =
         engineLedger { database ->
-            database.import(statement("payslips", payslips))
-            val pay = PayQueries(database).overview()
-            assertEquals(listOf("2026-04-30", "2026-06-30"), pay.entries.map { it.date })
-            assertEquals(
-                listOf("Income tax 20", "Overtime 15", "Overtime 15"),
-                pay.entries
-                    .first()
-                    .figures
-                    .map { "${it.figure} ${it.amount.value}" }
-                    .sorted(),
-            )
-            assertEquals(listOf("20", "40"), pay.statedTotals.map { it.amount.value.toString() })
-            val figureAsset =
-                pay.entries
-                    .first()
-                    .figures
-                    .first()
-                    .amount.asset
-            assertEquals(
-                figureAsset,
-                pay.statedTotals
-                    .first()
-                    .amount.asset,
-            )
+            database.import(statement("payslips", payslips.map { it.paidFor((it.time as EventTime.DateOnly).date) }))
+            val job =
+                PayQueries(database)
+                    .overview(LocalDate(2027, 1, 1))
+                    .jobs
+                    .single()
+            assertEquals("Acme" to "1", job.employer to job.employee)
+            val rows = job.years.single().rows
+            assertEquals(listOf("Payslip", "Missing", "Payslip"), rows.map { it::class.simpleName })
+            val latest = assertIs<PayRow.Payslip>(rows.first()).payslip
+            assertEquals(LocalDate(2026, 6, 30), latest.date)
         }
+
+    private fun ImportRecord.paidFor(day: LocalDate) =
+        copy(
+            payPeriod =
+                PayPeriod(LocalDate(day.year, day.month, 1), LocalDate(day.year, day.month, 30), LocalDate(2026, 4, 1)),
+        )
 
     @Test
     fun `a P60 that agrees shows no problem and one that does not is shown`() {
