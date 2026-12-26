@@ -86,7 +86,7 @@ private suspend fun MoneyManagerDatabase.keepRecordDecisions(
         return this.sameTransaction(record).firstOrNull { this.live(it.source_id, source) }?.id
     }
     for (decided in decisions.timestampsInForce().awaitAsList()) {
-        moved(decided.record_id)?.let { decisions.correctTimestamp(newDecision(change, it), decided.timestamp) }
+        moved(decided.record_id)?.let { decisions.correctTimestamp(newDecision(change, it), decided.timestamp, decided.date_only) }
     }
     for (decided in decisions.descriptionsInForce().awaitAsList()) {
         moved(decided.record_id)?.let { decisions.correctDescription(newDecision(change, it), decided.description) }

@@ -111,6 +111,7 @@ private suspend fun MoneyManagerDatabase.transactionAsItIs(transaction: Long): T
     val workedOut = ledger.workedOutLegs(transaction).awaitAsList().associate { it.leg_id to it.explanation }
     return TransactionVersion(
         date = stored.event_date,
+        time = stored.timestamp.takeIf { stored.date_only == 0L },
         description = stored.description,
         void = stored.void_reason,
         category = categoryNames,
@@ -127,7 +128,11 @@ private suspend fun MoneyManagerDatabase.transactionAsItIs(transaction: Long): T
                     attributes.getValue(record.id).map { AttributeSnapshot(it.name, it.value_) },
                 )
             },
-        legs = legs.map { LegSnapshot(it.id, it.account, it.asset, it.amount, parts[it.id].orEmpty(), workedOut[it.id]) },
+        legs =
+            legs.map {
+                val time = it.timestamp.takeIf { _ -> it.date_only == 0L }
+                LegSnapshot(it.id, it.account, it.asset, it.amount, it.event_date, time, parts[it.id].orEmpty(), workedOut[it.id])
+            },
         lines = lines.map { LineSnapshot(it.id, it.record_id, it.standing, it.account, it.asset, it.amount, evidence[it.id]) },
     )
 }

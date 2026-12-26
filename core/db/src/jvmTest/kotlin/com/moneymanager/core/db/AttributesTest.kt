@@ -20,12 +20,12 @@ class AttributesTest {
                 attributes.insertAttributeName("Bank's category")
                 attributes.insertAttributeName("BANK'S CATEGORY")
                 val name = attributes.attributeNameId("Bank's category").awaitAsOne()
-                ledger.insertTransaction("2026-12-01", "")
+                ledger.insertTransaction("2026-12-01", 0, 1, "")
                 val transaction = ledger.lastId().awaitAsOne()
                 val made = database.insertTestChange("2026-12-01T00:00:00Z")
                 database.decisionsQueries.saveTransactionMade(transaction, made)
-                ledger.insertLeg(transaction, "Bank", "GBP", "-10")
-                ledger.insertLeg(transaction, "Shop", "GBP", "10")
+                ledger.insertLeg(transaction, "Bank", "GBP", "-10", "2026-12-01", 0, 1)
+                ledger.insertLeg(transaction, "Shop", "GBP", "10", "2026-12-01", 0, 1)
 
                 suspend fun report(
                     date: String,

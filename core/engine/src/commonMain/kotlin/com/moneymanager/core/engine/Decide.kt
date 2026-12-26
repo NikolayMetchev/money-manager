@@ -8,8 +8,8 @@ import com.moneymanager.core.db.preserveTransactionVersion
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.ChangeStamp
+import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.model.Fact
-import kotlinx.datetime.LocalDate
 
 /**
  * Corrects the amounts of lines, one decision for each, in one change. Both sides of a payment are one edit, so the
@@ -27,14 +27,19 @@ suspend fun MoneyManagerDatabase.correctAmounts(
     }
 }
 
-/** Corrects the date of a record's event. */
+/** Corrects the date, and perhaps the time, of a record's event. It dates the amounts that this record knows about. */
 suspend fun MoneyManagerDatabase.correctDate(
     record: Long,
-    date: LocalDate,
+    time: EventTime,
     at: ChangeStamp,
 ): Long =
     decide(at, listOf(record)) { change ->
-        newDecision(change, record).also { decisionsQueries.correctTimestamp(it, timestampOf(date)) }
+        val [timestamp, dateOnly] =
+            when (time) {
+                is EventTime.DateOnly -> timestampOf(time.date) to 1L
+                is EventTime.Exact -> time.instant.toEpochMilliseconds() to 0L
+            }
+        newDecision(change, record).also { decisionsQueries.correctTimestamp(it, timestamp, dateOnly) }
     }
 
 /** Corrects the description of a record's event. */

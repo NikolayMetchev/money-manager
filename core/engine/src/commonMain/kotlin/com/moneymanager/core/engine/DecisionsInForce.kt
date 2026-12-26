@@ -31,7 +31,11 @@ internal suspend fun MoneyManagerDatabase.decisionsInForce(): DecisionsInForce {
             .awaitAsList()
             .groupBy { it.record_line_id }
             .mapValues { [_, uses] -> uses.associate { ChosenFact.valueOf(it.fact) to it.decision_id } }
-    val dates = queries.timestampsInForce().awaitAsList().associate { it.record_id to Decided(dateOf(it.timestamp), it.decision_id) }
+    val times =
+        queries.timestampsInForce().awaitAsList().associate {
+            val instant = if (it.date_only == 1L) null else Instant.fromEpochMilliseconds(it.timestamp)
+            it.record_id to Decided(Moment(dateOf(it.timestamp), instant), it.decision_id)
+        }
     val descriptions = queries.descriptionsInForce().awaitAsList().associate { it.record_id to Decided(it.description, it.decision_id) }
     val same =
         queries
@@ -53,8 +57,8 @@ internal suspend fun MoneyManagerDatabase.decisionsInForce(): DecisionsInForce {
             .awaitAsList()
             .associate { it.record_line_id to Decided(followEntityMerge(it.asset_id, merges), it.decision_id) }
     val records =
-        (dates.keys + descriptions.keys + same.keys + voids.keys + happened.keys).associateWith {
-            RecordDecisions(dates[it], descriptions[it], same[it].orEmpty(), voids[it], happened[it])
+        (times.keys + descriptions.keys + same.keys + voids.keys + happened.keys).associateWith {
+            RecordDecisions(times[it], descriptions[it], same[it].orEmpty(), voids[it], happened[it])
         }
     val exchanged =
         queries
@@ -65,7 +69,7 @@ internal suspend fun MoneyManagerDatabase.decisionsInForce(): DecisionsInForce {
     return DecisionsInForce(amounts, accounts, assets, chosen, records, exchanged)
 }
 
-/** A typed date is kept as the start of that day in UTC, so it reads back as the same day everywhere. */
+/** A date with no time is kept as the start of that day in UTC, so it reads back as the same day everywhere. */
 internal fun timestampOf(date: LocalDate): Long = date.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
 
 internal fun dateOf(timestamp: Long): String =

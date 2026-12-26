@@ -5,6 +5,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.SourceKey
+import kotlin.time.Instant
 
 enum class RequestStatus {
     /** A preview that can be confirmed. */
@@ -66,6 +67,9 @@ data class ShownAmount(
     val account: String,
     val asset: String,
     val amount: BigDecimal,
+    val date: String,
+    /** Null if only the date is known. */
+    val time: Instant? = null,
 )
 
 /** A transaction as a report compares it. */
@@ -198,7 +202,11 @@ internal suspend fun MoneyManagerDatabase.snapshot(): Snapshot {
             SourceKey(source.checksum) to SourceState(source.name, fingerprints, source.unread.toInt())
         }
     val allLegs = queries.reportLegs().awaitAsList()
-    val legs = allLegs.groupBy({ it.transaction_id }, { ShownAmount(it.account, it.asset, BigDecimal(it.amount)) })
+    val legs =
+        allLegs.groupBy({ it.transaction_id }, {
+            val time = if (it.date_only == 1L) null else Instant.fromEpochMilliseconds(it.timestamp)
+            ShownAmount(it.account, it.asset, BigDecimal(it.amount), it.event_date, time)
+        })
     val transactionRows = queries.reportTransactions().awaitAsList()
     val voided = transactionRows.filter { it.voided }.map { it.id }.toSet()
     val balances =

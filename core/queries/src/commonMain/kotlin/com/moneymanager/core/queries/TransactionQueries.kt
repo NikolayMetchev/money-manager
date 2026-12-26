@@ -1,10 +1,12 @@
 package com.moneymanager.core.queries
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlin.time.Instant
 
 /** Which transactions a list holds. Dates include both ends. With an account, the asset is that of the account's amounts. */
 data class TransactionFilter(
@@ -14,20 +16,25 @@ data class TransactionFilter(
     val asset: AssetKey? = null,
 )
 
+private const val CURSOR_PARTS = 3
+
 /** A place in the list, newest first. Its [encode]d form means nothing to a caller. */
 data class TransactionPosition(
     val date: String,
+    /** Orders a day, in milliseconds. With one account listed, this and [date] are of its earliest amount. */
+    val time: Long,
     val id: Long,
 ) {
-    fun encode(): String = "$date.$id"
+    fun encode(): String = "$date.$time.$id"
 
     companion object {
         /** @throws IllegalArgumentException if [value] isn't what [encode] produced */
         fun decode(value: String): TransactionPosition {
             val parts = value.split('.')
-            val id = parts.getOrNull(1)?.toLongOrNull()
-            require(parts.size == 2 && id != null) { "Not a transactions cursor: '$value'" }
-            return TransactionPosition(parseDate(parts[0]).toString(), id)
+            val time = parts.getOrNull(1)?.toLongOrNull()
+            val id = parts.getOrNull(2)?.toLongOrNull()
+            require(parts.size == CURSOR_PARTS && time != null && id != null) { "Not a transactions cursor: '$value'" }
+            return TransactionPosition(parseDate(parts[0]).toString(), time, id)
         }
     }
 }
@@ -59,6 +66,8 @@ sealed interface PageAnchor {
 data class TransactionRow(
     val id: Long,
     val date: String,
+    /** Null if only the date is known. */
+    val time: Instant?,
     val description: String,
     /** Why it didn't happen. It is listed and never counted. */
     val voidReason: String?,
@@ -114,13 +123,32 @@ class TransactionQueries(
         transaction: Long,
         limit: Int,
     ): List<TransactionPosition> {
-        val date = database.queriesQueries.transactionDate(transaction).awaitAsOneOrNull()
-        val target = TransactionPosition(requireNotNull(date) { "No transaction $transaction" }, transaction)
+        val target = positionOf(filter, transaction)
         val olderOnes = older(filter, target.next(), limit)
         require(olderOnes.firstOrNull() == target) { "Transaction $transaction isn't in this list" }
         val newerOnes = newer(filter, target, limit)
         val above = minOf(newerOnes.size, maxOf(limit / 2, limit - olderOnes.size))
         return newerOnes.take(above).asReversed() + olderOnes.take(limit - above)
+    }
+
+    private suspend fun positionOf(
+        filter: TransactionFilter,
+        transaction: Long,
+    ): TransactionPosition {
+        val stored =
+            database.queriesQueries
+                .transactionsByIds(listOf(transaction))
+                .awaitAsList()
+                .singleOrNull()
+        requireNotNull(stored) { "No transaction $transaction" }
+        val account = filter.account ?: return TransactionPosition(stored.event_date, stored.timestamp, transaction)
+        val own =
+            legLines(database, listOf(transaction))[transaction]
+                .orEmpty()
+                .filter { it.account.key == account && (filter.asset == null || it.asset.key == filter.asset) }
+        require(own.isNotEmpty()) { "Transaction $transaction isn't in this list" }
+        val time = own.minOf { it.time?.toEpochMilliseconds() ?: startOfDay(it.date) }
+        return TransactionPosition(own.minOf { it.date }, time, transaction)
     }
 
     // Positions are exclusive, so these move one past a row to include it.
@@ -134,7 +162,7 @@ class TransactionQueries(
         limit: Int,
     ): List<TransactionPosition> {
         val to = filter.to?.toString()
-        val start = if (to != null && to < position.date) TransactionPosition(to, Long.MAX_VALUE) else position
+        val start = if (to != null && to < position.date) TransactionPosition(to, Long.MAX_VALUE, Long.MAX_VALUE) else position
         val from = filter.from?.toString().orEmpty()
         val asset = filter.asset.sqlKey()
         val size = limit.toLong()
@@ -142,20 +170,20 @@ class TransactionQueries(
         return when (val account = filter.account) {
             is AccountKey.Linked -> {
                 queries
-                    .accountPageOlder(account.id, from, start.date, start.id, asset, size)
+                    .accountPageOlder(account.id, asset, from, start.date, start.time, start.id, size)
                     .awaitAsList()
-                    .map { TransactionPosition(it.event_date, it.id) }
+                    .map { TransactionPosition(it.event_date, it.timestamp, it.id) }
             }
 
             is AccountKey.Named -> {
                 queries
-                    .unlinkedPageOlder(account.name, from, start.date, start.id, asset, size)
+                    .unlinkedPageOlder(account.name, asset, from, start.date, start.time, start.id, size)
                     .awaitAsList()
-                    .map { TransactionPosition(it.event_date, it.id) }
+                    .map { TransactionPosition(it.event_date, it.timestamp, it.id) }
             }
 
             else -> {
-                positions(queries.pageOlder(from, start.date, start.id, asset, size).awaitAsList())
+                positions(queries.pageOlder(from, start.date, start.time, start.id, asset, size).awaitAsList())
             }
         }
     }
@@ -167,7 +195,7 @@ class TransactionQueries(
         limit: Int,
     ): List<TransactionPosition> {
         val from = filter.from?.toString()
-        val start = if (from != null && from > position.date) TransactionPosition(from, Long.MIN_VALUE) else position
+        val start = if (from != null && from > position.date) TransactionPosition(from, Long.MIN_VALUE, Long.MIN_VALUE) else position
         val to = filter.to?.toString() ?: NEWEST.date
         val asset = filter.asset.sqlKey()
         val size = limit.toLong()
@@ -175,31 +203,31 @@ class TransactionQueries(
         return when (val account = filter.account) {
             is AccountKey.Linked -> {
                 queries
-                    .accountPageNewer(account.id, to, start.date, start.id, asset, size)
+                    .accountPageNewer(account.id, asset, to, start.date, start.time, start.id, size)
                     .awaitAsList()
-                    .map { TransactionPosition(it.event_date, it.id) }
+                    .map { TransactionPosition(it.event_date, it.timestamp, it.id) }
             }
 
             is AccountKey.Named -> {
                 queries
-                    .unlinkedPageNewer(account.name, to, start.date, start.id, asset, size)
+                    .unlinkedPageNewer(account.name, asset, to, start.date, start.time, start.id, size)
                     .awaitAsList()
-                    .map { TransactionPosition(it.event_date, it.id) }
+                    .map { TransactionPosition(it.event_date, it.timestamp, it.id) }
             }
 
             else -> {
-                positions(queries.pageNewer(to, start.date, start.id, asset, size).awaitAsList())
+                positions(queries.pageNewer(to, start.date, start.time, start.id, asset, size).awaitAsList())
             }
         }
     }
 
     private suspend fun positions(ids: List<Long>): List<TransactionPosition> {
-        val dates =
+        val stored =
             database.queriesQueries
                 .transactionsByIds(ids)
                 .awaitAsList()
-                .associate { it.id to it.event_date }
-        return ids.map { TransactionPosition(dates.getValue(it), it) }
+                .associateBy { it.id }
+        return ids.map { TransactionPosition(stored.getValue(it).event_date, stored.getValue(it).timestamp, it) }
     }
 
     /** The rows at [positions], which are newest first. */
@@ -219,7 +247,10 @@ class TransactionQueries(
         val balances = mutableMapOf<AssetKey, BigDecimal>()
         if (account != null) {
             val oldest = positions.last()
-            for ([asset, amount] in legsBefore(account, oldest)) balances[asset] = (balances[asset] ?: BigDecimal.ZERO) + amount
+            for ([asset, amount] in legsBefore(account, filter.asset, oldest)) {
+                balances[asset] =
+                    (balances[asset] ?: BigDecimal.ZERO) + amount
+            }
         }
         return positions
             .asReversed()
@@ -228,7 +259,7 @@ class TransactionQueries(
                 val void = transaction.void_reason.ifEmpty { null }
                 val [own, others] = legs[position.id].orEmpty().partition { it.account.key == account }
                 val running =
-                    own.map { leg ->
+                    own.sortedWith(compareBy({ it.date }, { it.time ?: Instant.DISTANT_PAST }, { it.id })).map { leg ->
                         // A list of one asset skips the rows that move the others, so it can't say what those hold.
                         if (filter.asset != null && leg.asset.key != filter.asset) {
                             leg
@@ -239,36 +270,54 @@ class TransactionQueries(
                             leg.copy(balanceAfter = after)
                         }
                     }
-                TransactionRow(position.id, transaction.event_date, transaction.description, void, running + others)
+                TransactionRow(
+                    position.id,
+                    transaction.event_date,
+                    instantOf(transaction.timestamp, transaction.date_only),
+                    transaction.description,
+                    void,
+                    running + others,
+                )
             }.asReversed()
     }
 
-    /** The account's counted amounts older than [position]. */
+    /**
+     * The account's counted amounts in the transactions older than [position], placed as the pages place them: by the
+     * earliest of their amounts, in [asset] if the list is of one.
+     */
     private suspend fun legsBefore(
         account: AccountKey,
+        asset: AssetKey?,
         position: TransactionPosition,
     ): List<Pair<AssetKey, BigDecimal>> {
         val queries = database.queriesQueries
-        val through = position.previous()
-        return when (account) {
-            is AccountKey.Linked -> {
-                queries
-                    .accountLegsThrough(account.id, through.date, through.id)
-                    .awaitAsList()
-                    .map { assetKey(it.asset_id, it.asset) to BigDecimal(it.amount) }
-            }
+        val legs =
+            when (account) {
+                is AccountKey.Linked -> {
+                    queries.accountCountedLegs(account.id).awaitAsList().map {
+                        CountedLeg(it.transaction_id, assetKey(it.asset_id, it.asset), it.amount, it.event_date, it.timestamp)
+                    }
+                }
 
-            is AccountKey.Named -> {
-                queries
-                    .unlinkedLegsThrough(account.name, through.date, through.id)
-                    .awaitAsList()
-                    .map { assetKey(it.asset_id, it.asset) to BigDecimal(it.amount) }
-            }
+                is AccountKey.Named -> {
+                    queries.unlinkedCountedLegs(account.name).awaitAsList().map {
+                        CountedLeg(it.transaction_id, assetKey(it.asset_id, it.asset), it.amount, it.event_date, it.timestamp)
+                    }
+                }
 
-            is AccountKey.Comparison -> {
-                emptyList()
+                is AccountKey.Comparison -> {
+                    emptyList()
+                }
             }
-        }
+        return legs
+            .filter { asset == null || it.asset == asset }
+            .groupBy { it.transaction }
+            .values
+            .filter { own ->
+                val at = TransactionPosition(own.minOf { it.date }, own.minOf { it.time }, own.first().transaction)
+                compareValuesBy(at, position, { it.date }, { it.time }, { it.id }) < 0
+            }.flatten()
+            .map { it.asset to BigDecimal(it.amount) }
     }
 
     /** The id of the newest transaction, for a list that starts there. */
@@ -276,9 +325,19 @@ class TransactionQueries(
         database.transactionWithResult { older(filter, NEWEST, 1).firstOrNull()?.id }
 
     private companion object {
-        val NEWEST = TransactionPosition("9999-99-99", Long.MAX_VALUE)
+        val NEWEST = TransactionPosition("9999-99-99", Long.MAX_VALUE, Long.MAX_VALUE)
     }
 }
+
+private class CountedLeg(
+    val transaction: Long,
+    val asset: AssetKey,
+    val amount: String,
+    val date: String,
+    val time: Long,
+)
+
+private fun startOfDay(date: String): Long = parseDate(date).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
 
 internal suspend fun legLines(
     database: MoneyManagerDatabase,
@@ -294,5 +353,7 @@ internal suspend fun legLines(
                 AccountName(accountKey(it.account_id, it.account), it.account_name ?: it.account),
                 AssetName(assetKey, it.symbol ?: it.asset),
                 BigDecimal(it.amount),
+                it.event_date,
+                instantOf(it.timestamp, it.date_only),
             )
         }
