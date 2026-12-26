@@ -46,6 +46,7 @@ import com.moneymanager.screens.parts.MoneyTheme
 import com.moneymanager.screens.parts.PageColumn
 import com.moneymanager.screens.parts.PageHeading
 import com.moneymanager.screens.parts.Rule
+import com.moneymanager.screens.parts.SystemBack
 import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.UprightRule
 import com.moneymanager.screens.parts.Words
@@ -109,6 +110,9 @@ fun AppFrame(
     }
 
     fun forward() = moveTo(navigation.forward())
+
+    // The device's own way back, such as a phone's button. With nowhere to go it is left to the device, which leaves the app.
+    SystemBack(enabled = more || navigation.canGoBack, back = ::back)
 
     fun goTo(place: Place) = moveTo(navigation.open(Location(place)))
 

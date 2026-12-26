@@ -2,6 +2,7 @@ package com.moneymanager.screens.todo
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -134,7 +135,7 @@ internal fun PutOffPart(
             Remark("Put off until ${dateText(until)}")
             TextAction(PageAction("Ask again now", !busy, writes = true) { change({ pages.askAgain(page.ref) }) {} })
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 Words("Put off:")
                 for (length in PutOff.entries) {
                     TextAction(PageAction(length.label, !busy, writes = true) { change({ pages.putOff(page.ref, length) }, done) })

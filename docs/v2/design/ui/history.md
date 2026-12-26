@@ -287,7 +287,7 @@ alters nothing is no change.
 
 | | Leaves out |
 |---|---|
-| **Phone** | Nothing. The list and a change are one after the other, and the filters are on a sheet |
+| **Phone** | Nothing. The list and a change are one after the other |
 | **Browser** | Nothing |
 | **Terminal** | Nothing. A change opens in place of the list, and Enter unfolds a count |
 | **Commands** | Undoing. `mm history` lists the changes, with the filters, and `mm history` with a change's number prints it. Both as text and JSON |

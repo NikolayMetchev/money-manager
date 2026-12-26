@@ -36,6 +36,7 @@ import com.moneymanager.screens.parts.PasswordInput
 import com.moneymanager.screens.parts.PrimaryButton
 import com.moneymanager.screens.parts.Problem
 import com.moneymanager.screens.parts.Rule
+import com.moneymanager.screens.parts.SystemBack
 import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.TextInput
 import com.moneymanager.screens.parts.Theme
@@ -89,6 +90,8 @@ fun WizardScreen(
         revision++
         at = index + by
     }
+
+    SystemBack(enabled = index > 0) { move(-1) }
 
     Column(Modifier.fillMaxSize()) {
         PageColumn(Modifier.weight(1f).fillMaxWidth()) {

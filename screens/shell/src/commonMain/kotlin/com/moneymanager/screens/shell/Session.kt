@@ -1,12 +1,13 @@
-package com.moneymanager.screens.desktop
+package com.moneymanager.screens.shell
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.moneymanager.computername.computersName
 import com.moneymanager.core.cloud.CloudAccount
 import com.moneymanager.core.cloud.CloudDatabases
+import com.moneymanager.core.cloud.CloudState
 import com.moneymanager.core.db.Ledger
+import com.moneymanager.core.db.LedgerStore
 import com.moneymanager.core.db.ownCheck
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.Device
@@ -16,6 +17,7 @@ import com.moneymanager.core.strategy.Catalogue
 import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.credentialvault.CredentialVault
+import com.moneymanager.localsettings.LocalSettings
 import com.moneymanager.pages.accounts.AccountsPages
 import com.moneymanager.pages.checks.ChecksPages
 import com.moneymanager.pages.checks.OwnCheck
@@ -51,12 +53,9 @@ import com.moneymanager.pages.todo.ToDoPages
 import com.moneymanager.pages.todo.ToDoSaves
 import com.moneymanager.pages.transactions.TransactionPages
 import com.moneymanager.pages.why.WhyPages
-import com.moneymanager.pages.wizard.AppFolderPlaces
 import com.moneymanager.pages.wizard.StartPages
 import com.moneymanager.pages.wizard.WizardPages
 import com.moneymanager.remotestorage.RemoteStorageProviderFactory
-import com.moneymanager.remotestorage.googledrive.GOOGLE_DRIVE_PROVIDER_ID
-import com.moneymanager.remotestorage.googledrive.GoogleDriveCredentials
 import com.moneymanager.screens.accounts.AccountsScreens
 import com.moneymanager.screens.checks.ChecksScreens
 import com.moneymanager.screens.database.DatabaseOutside
@@ -64,6 +63,7 @@ import com.moneymanager.screens.database.DatabaseScreens
 import com.moneymanager.screens.frame.Screens
 import com.moneymanager.screens.history.HistoryScreens
 import com.moneymanager.screens.overview.OverviewScreens
+import com.moneymanager.screens.parts.Leaving
 import com.moneymanager.screens.pay.PayScreens
 import com.moneymanager.screens.search.SearchScreens
 import com.moneymanager.screens.setup.SetupOutside
@@ -82,31 +82,43 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
-import java.awt.Toolkit
-import java.awt.datatransfer.StringSelection
-import java.util.Currency
-import java.util.Locale
 import kotlin.time.Clock
 
 /** What the app is, whichever database is open. */
-internal class App(
-    val memory: DeviceMemory,
-    val cloud: CloudDatabases,
-    val vault: CredentialVault,
-    val account: CloudAccount?,
-    val providers: RemoteStorageProviderFactory,
-    val scope: CoroutineScope,
-    val databases: Databases,
-    /** Waits for what is being saved. False when the person wants to stay. */
-    val settle: suspend () -> Boolean,
+class App(
+    internal val platform: Platform,
+    settings: LocalSettings,
+    store: LedgerStore,
+    internal val vault: CredentialVault,
+    internal val providers: RemoteStorageProviderFactory,
+    /** The account that the app's own client signs in with. Null where it has none. */
+    internal val account: CloudAccount?,
+    /** Outlives the pages. */
+    internal val scope: CoroutineScope,
 ) {
-    var appearance by mutableStateOf(memory.device[APPEARANCE])
+    internal val memory = DeviceMemory(settings)
+    internal val cloud = CloudDatabases(store, settings, providers, { memory.deviceName(platform.deviceName) })
+    val databases = Databases(store, settings, cloud)
 
-    val device: () -> Device = { Device(memory.installation(), memory.deviceName(computersName())) }
+    /** Waits for what is being saved, and asks what to do if that goes wrong. */
+    val leaving = Leaving()
+
+    val cloudPages = CloudPages(databases, cloud, memory, scope, leaving::settle)
+
+    /** Waits for what is being saved. False when the person wants to stay. */
+    internal val settle: suspend () -> Boolean = leaving::settle
+
+    var appearance by mutableStateOf(memory.device[APPEARANCE])
+        internal set
+
+    val device: () -> Device = { Device(memory.installation(), memory.deviceName(platform.deviceName)) }
+
+    /** How the open database and its copy in the cloud stand, again whenever that changes. */
+    fun status(): Flow<CloudState?> = cloud.status(databases)
 }
 
 /** The pages of one open database. */
-internal class Session(
+class Session internal constructor(
     val app: App,
     val ledger: Ledger,
     /** Whether the wizard has to come first. */
@@ -127,24 +139,26 @@ internal class Session(
     private val toDoSaves = ToDoSaves(toDoPages, saves)
     private val transactionPages = TransactionPages(ledger, stamp, saves)
     private val spendingPages = SpendingPages(database, today, stamp, saves)
-    private val sources = sources(ledger, app.vault, app.device, tasks)
+    private val sources = sources(ledger, app.vault, app.device, tasks, app.platform.folderSources(app.vault))
     private val why = WhyPages(ledger, stamp)
     private val evidence = EntityEvidence(why)
     private val catalogue = CataloguePages(ledger, app.device) { Catalogue() }
     private val sharing = SharingPages(database, remembered, app.account, app.providers)
     private val databasePages =
-        DatabasePages(ledger, remembered, ownCheck, CloudPages(app.databases, app.cloud, app.memory, app.scope, app.settle), app.account) {
-            id,
-            secret,
-            ->
-            CloudAccount(GOOGLE_DRIVE_PROVIDER_ID, GoogleDriveCredentials(id, secret).toConfig())
-        }
+        DatabasePages(
+            ledger,
+            remembered,
+            ownCheck,
+            CloudPages(app.databases, app.cloud, app.memory, app.scope, app.settle),
+            app.account,
+            app.platform.ownAccount,
+        )
     private val databasesPages =
         DatabasesPages(
             app.databases,
             app.cloud,
-            StartPages(app.databases, app.cloud, AppFolderPlaces, app.account),
-            AppFolderPlaces,
+            StartPages(app.databases, app.cloud, app.platform.places, app.account),
+            app.platform.places,
             app.scope,
             beforeLeaving = ::leaveProblem,
         )
@@ -154,21 +168,14 @@ internal class Session(
             ledger,
             stamp,
             app.memory,
-            computersName(),
+            app.platform.deviceName,
             catalogue,
             app.vault,
             sharing,
             deviceRows::row,
         ) { app.appearance = it }
 
-    private val setupOutside =
-        SetupOutside(
-            download = { sources.runs.download(connections = setOf(it)) },
-            review = sources.runs::review,
-            copy = { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(it), null) },
-        )
-
-    val people = LedgerPages(database)::people
+    internal val people = LedgerPages(database)::people
 
     private suspend fun leaveProblem(): String? =
         when {
@@ -177,37 +184,45 @@ internal class Session(
             else -> null
         }
 
-    /** Reads files that a person dropped on the window, for a report of what adding them would do. */
+    /** Reads files that a person dropped on the app, or shared with it, for a report of what adding them would do. */
     fun add(files: List<SourceFile>) = sources.runs.addFiles(files)
 
-    val changes: Flow<String> = ledger.marks()
-    val rememberedPeople get() = remembered[OWNER_FILTER]
+    internal val changes: Flow<String> = ledger.marks()
+    internal val rememberedPeople get() = remembered[OWNER_FILTER]
 
-    fun changeOf(task: Long): Long? = sources.runs.changeOf(task)
+    internal fun changeOf(task: Long): Long? = sources.runs.changeOf(task)
 
-    fun rememberPeople(chosen: Set<Long>) {
+    internal fun rememberPeople(chosen: Set<Long>) {
         remembered[OWNER_FILTER] = chosen
     }
 
-    fun opened(place: Place) {
+    internal fun opened(place: Place) {
         app.memory.device[LAST_PLACE] = place
     }
 
-    val wizard = WizardPages(ledger, app.cloud, app.account, app.memory, setup.places)
+    internal val wizard = WizardPages(ledger, app.cloud, app.account, app.memory, setup.places)
 
-    val wizardContent =
+    internal val wizardContent =
         WizardContent(
             catalogue,
             setup.places,
             sources.pages,
-            currency = runCatching { Currency.getInstance(Locale.getDefault()).currencyCode }.getOrNull(),
+            currency = app.platform.currency,
             timeZone = TimeZoneContext.System.currentTimeZone().id,
-            connections = setup.connections,
+            folders = app.platform.diskFolders,
+            connections = setup.connections.takeIf { app.platform.wizardConnections },
             sharing = sharing,
         )
 
-    /** The places, as the frame shows them. [runWizard] starts the wizard again. */
-    fun screens(runWizard: () -> Unit): List<Screens> {
+    /**
+     * The places, as the frame shows them. [runWizard] starts the wizard again, [copy] puts text on the clipboard and
+     * [files] are the device's file dialogs.
+     */
+    internal fun screens(
+        runWizard: () -> Unit,
+        copy: (String) -> Unit,
+        files: DatabaseOutside,
+    ): List<Screens> {
         val toDo = ToDoScreens(toDoPages, toDoSaves, sources.runs)
         val transactions = TransactionScreens(transactionPages)
         val why = WhyPages(ledger, stamp)
@@ -217,7 +232,7 @@ internal class Session(
                 remembered[HISTORY_FILTER] = it
             }
         return listOf(
-            OverviewScreens(OverviewPages(ledger, today, stamp), sources.runs),
+            OverviewScreens(OverviewPages(ledger, today, stamp), sources.runs, app.platform.diskFolders),
             transactions,
             WhyScreens(why, pay.extras(toDo.extras(transactions))),
             SearchScreens(SearchPages(database, AccountsPages(ledger, today, stamp))),
@@ -236,17 +251,28 @@ internal class Session(
                 replace(ReportRef)
             },
             SpendingScreens(spendingPages, transactionPages, remembered),
-            SourceScreens(sources.pages, sources.runs, app.vault, remembered = remembered[SOURCE_FILTER]) {
+            SourceScreens(sources.pages, sources.runs, app.vault, app.platform.diskFolders, remembered[SOURCE_FILTER]) {
                 remembered[SOURCE_FILTER] = it
             },
             toDo,
             history,
-            SetupScreens(setup, evidence, runWizard, setupOutside, app.vault.state),
+            SetupScreens(
+                setup,
+                evidence,
+                runWizard,
+                SetupOutside(
+                    download = { sources.runs.download(connections = setOf(it)) },
+                    review = sources.runs::review,
+                    copy = copy,
+                    diskFolders = app.platform.diskFolders,
+                ),
+                app.vault.state,
+            ),
             DatabaseScreens(
                 databasePages,
                 databasesPages,
                 CredentialsPages(app.vault),
-                DatabaseOutside({ chooseDatabase(save = false) }, { chooseDatabase(save = true, suggested = it) }),
+                files,
             ),
         )
     }

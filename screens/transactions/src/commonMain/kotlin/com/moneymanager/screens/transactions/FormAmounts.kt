@@ -231,7 +231,7 @@ private fun Line(
         )
         AssetPicker(line.asset, choices, problems.assets[at], Modifier.weight(1f)) { change(line.copy(asset = it)) }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         line.leg?.let { open.saidBy[it] }?.let { Words(it, style = Theme.type.small, color = Theme.colours.quiet) }
         // What a source says can only be changed; what a person added can go.
         if ((line.leg == null || line.leg in open.added) && form.lines(side).size > 1) {

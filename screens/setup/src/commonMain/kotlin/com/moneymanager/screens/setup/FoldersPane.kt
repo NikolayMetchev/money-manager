@@ -22,7 +22,10 @@ import kotlinx.coroutines.launch
 
 /** The folders that are looked through. A folder's page is the one in Sources. */
 @Composable
-internal fun PaneScope.FoldersPane(pages: SetupPages) {
+internal fun PaneScope.FoldersPane(
+    pages: SetupPages,
+    diskFolders: Boolean = true,
+) {
     var changed by rememberSaveable { mutableStateOf(0) }
     val result by read(pages, changed) { pages.folders() }
     val scope = rememberCoroutineScope()
@@ -48,7 +51,7 @@ internal fun PaneScope.FoldersPane(pages: SetupPages) {
                     onClick = { open(FolderRef(row.id)) },
                 )
             }
-            TextAction(PageAction("Add a folder on this computer", writes = true) { folder.launch() })
+            if (diskFolders) TextAction(PageAction("Add a folder on this device", writes = true) { folder.launch() })
             TextAction(PageAction("Add a Google Drive folder, in Sources", writes = true) { goTo(Place.SOURCES) })
         }
     }

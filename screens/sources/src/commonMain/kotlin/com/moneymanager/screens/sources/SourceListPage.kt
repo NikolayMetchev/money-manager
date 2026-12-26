@@ -33,6 +33,7 @@ import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.frame.ReadContent
 import com.moneymanager.screens.parts.AskDialog
 import com.moneymanager.screens.parts.CredentialsPrompt
+import com.moneymanager.screens.parts.DownloadNotice
 import com.moneymanager.screens.parts.Empty
 import com.moneymanager.screens.parts.Folded
 import com.moneymanager.screens.parts.LinkRow
@@ -125,6 +126,7 @@ internal fun PaneScope.SourceListPage(
             if (folders) TextAction(PageAction("Add a folder…", writes = true) { folder.launch() })
             if (pages.folders.drive) TextAction(PageAction("Add a Google Drive folder…", writes = true) { onDrive = true })
         }
+        DownloadNotice()
         RunLine(run) { open(ReportRef) }
         LinkRow("What is covered", { open(CoverageRef) })
         ReadContent(result) { [list, readable] ->

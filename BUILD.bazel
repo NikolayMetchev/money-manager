@@ -359,6 +359,10 @@ kmp_modules(
         "//screens/database:database_module",
         "//pages/database:test_module",
         "//screens/database:test_module",
+        "//screens/shell:shell_module",
+        "//screens/android:android_module",
+        "//screens/web:web_module",
+        "//screens/shell:test_module",
     ],
     visibility = ["//visibility:public"],
 )

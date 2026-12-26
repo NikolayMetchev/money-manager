@@ -44,8 +44,9 @@ fun Memory.rememberCheck(
 /** The open database's card. */
 data class DatabaseCard(
     val name: String,
-    /** Its size and where it is. */
-    val about: String,
+    val size: String,
+    /** Where it is. */
+    val location: String,
     /** What is in it. */
     val holds: String,
     /** What the app's own check last came to. */
@@ -84,7 +85,8 @@ class DatabasePages(
             val last = memory[LAST_CHECK]
             DatabaseCard(
                 cloud.suggestedName(),
-                "${sizeText(ledger.sizeBytes())}  ·  ${ledger.location}",
+                sizeText(ledger.sizeBytes()),
+                ledger.location,
                 listOf(
                     "${counted(ours.toLong(), "account")} of ours",
                     counted(counts.transactions, "transaction"),
@@ -112,6 +114,9 @@ class DatabasePages(
             val freed = before - ledger.sizeBytes()
             if (freed <= 0) "Tidied up. It was as small as it can be" else "Tidied up. ${sizeText(freed)} smaller"
         }
+
+    /** A copy of the whole database as a file's bytes, for a device that saves it with a dialog of its own. */
+    suspend fun copy(): ByteArray = withContext(ioDispatcher) { ledger.image() }
 
     /** Writes a copy of the whole database to [location], which a person chose. */
     suspend fun saveCopy(location: String): Outcome =

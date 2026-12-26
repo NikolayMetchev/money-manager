@@ -1,7 +1,7 @@
 package com.moneymanager.screens.database
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -52,10 +52,10 @@ internal fun PaneScope.CredentialsPane(
     PageColumn {
         PageHeading("Credentials", back = back)
         Words(card.stands)
-        card.file?.let { Remark(it) }
+        card.file?.takeIf { outside.showsPaths }?.let { Remark(it) }
         Remark("Keys and sign-ins are kept in a file of their own, encrypted with a password, so that a new database keeps them.")
         failed?.let { Problem(it) }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             when {
                 card.unlocked -> TextAction(PageAction("Lock now") { work { pages.lock() } })
                 card.exists -> TextAction(PageAction("Unlock") { work { pages.unlock() } })
@@ -68,7 +68,7 @@ internal fun PaneScope.CredentialsPane(
                     },
                 )
             }
-            outside.chooseFile?.let { choose ->
+            outside.chooseVault?.let { choose ->
                 TextAction(PageAction("Use another…") { scope.launch { another = choose() } })
             }
         }

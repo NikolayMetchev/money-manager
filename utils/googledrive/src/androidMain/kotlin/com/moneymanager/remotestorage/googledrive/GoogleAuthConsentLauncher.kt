@@ -1,4 +1,4 @@
-package com.moneymanager.android.auth
+package com.moneymanager.remotestorage.googledrive
 
 import android.app.PendingIntent
 import android.content.Intent
@@ -16,7 +16,7 @@ import kotlinx.coroutines.withContext
  * interaction — into a suspend call.
  *
  * The launcher must be registered before the Activity is STARTED, so [attach] is called from
- * `MainActivity.onCreate` and [detach] from `onDestroy`. The token source calls [launch] and awaits the
+ * the activity's `onCreate` and [detach] from its `onDestroy`. The token source calls [launch] and awaits the
  * result `Intent` (null = the user cancelled / no data returned).
  */
 class GoogleAuthConsentLauncher {

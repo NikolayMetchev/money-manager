@@ -10,4 +10,6 @@ class SetupOutside(
     val review: (make: suspend () -> Change) -> Unit,
     /** Puts text on the clipboard. */
     val copy: (String) -> Unit,
+    /** Whether this device has folders that can be looked through. */
+    val diskFolders: Boolean = true,
 )

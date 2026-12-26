@@ -1,7 +1,7 @@
 package com.moneymanager.screens.database
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -10,6 +10,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import com.moneymanager.core.cloud.CloudDatabase
+import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.pages.cloud.CloudDone
 import com.moneymanager.pages.cloud.CloudPages
@@ -84,7 +85,8 @@ internal fun PaneScope.DatabasesPane(
         busy = what
         failed = null
         scope.launch {
-            run()
+            // A file that was chosen may not be a database of this app.
+            runCatchingCancellable { run() }.onFailure { failed = it.message ?: "It couldn't be done" }
             busy = null
             again++
         }
@@ -136,7 +138,7 @@ internal fun PaneScope.DatabasesPane(
             rows.forEach { row ->
                 ListRow(
                     row.name,
-                    about = row.location,
+                    about = if (outside.showsPaths) row.location else "",
                     note = row.says,
                     chosen = row.isOpen,
                     onClick =
@@ -147,7 +149,7 @@ internal fun PaneScope.DatabasesPane(
                         },
                 )
                 if (!row.isOpen) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         if (row.missing && outside.chooseFile != null) {
                             TextAction(PageAction("Find it…", idle) { find(row) })
                         }
@@ -160,7 +162,7 @@ internal fun PaneScope.DatabasesPane(
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 TextAction(PageAction("New…", idle) { new() })
                 outside.chooseFile?.let { choose ->
                     TextAction(PageAction("Open a file…", idle) { work("Opening") { choose()?.let { leave { pages.switchTo(it) } } } })
