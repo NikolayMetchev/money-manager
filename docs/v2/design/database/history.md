@@ -248,6 +248,10 @@ both. So it is one edit, stored as a decision for each of the two legs, in one c
 changes each, and can only save when the transaction [adds up](transactions.md#rules). A side that is
 [worked out](records.md#2-work-out-the-legs), such as one on Unidentified, follows by itself.
 
+**An account and a currency are corrected the same way.** What a person says about one amount holds for every record's
+amount of the event that said the same account, currency and direction. So one decision is enough however many records
+report it. An account can't be corrected to "nobody knows".
+
 **Matching knows about it.** A corrected amount or date can show that two records are one event. How it is used is in
 [matching](../import-engine/matching.md#corrected-values).
 

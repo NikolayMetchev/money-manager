@@ -388,11 +388,13 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [ ] **U6. Build:** Why, and what changed
 - [x] **U7. Design:** [Transactions](../design/ui/transactions.md), with the form. The list, the page, one form for every
   transaction, joining two, finding a refund's purchase and changing many at once.
-- [ ] **U7a. What the form decides, in the engine.** Decisions about accounts, assets, attributes, categories and that it did
-  happen, all decisions of a request worked out once, and no matching when nothing can match differently. The list is in
-  [the design](../design/ui/transactions.md#what-has-to-be-added), as for U7b and U7c. Done before U8.
+- [x] **U7a. What the form decides, in the engine.** A request can say which account or asset a line is about, that a
+  payment did happen, and what details and category transactions have. It matches nothing again when nothing can match
+  differently, saves at once unless more would change, and reports what is different and by how much it does not add up.
+  [How it works](../design/import-engine/README.md#ways-in).
 - [ ] **U7b. What a person types, in the engine.** Add, change and remove a payment, an exchange, a fee, and what something
-  was made of, and join two that differ. Done before U8.
+  was made of, and join two that differ. The list is in [the
+  design](../design/ui/transactions.md#what-has-to-be-added), as for U7c. Done before U8.
 - [ ] **U7c. A date and a time for each amount.** Stored, and used by the lists and the balance after each. Done before U8.
 - [ ] **U8. Build:** Transactions, with the form
 - [x] **U9. Design:** [Accounts](../design/ui/accounts.md), with orders and merging. Ours by owner, a page for a shop or a

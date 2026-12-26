@@ -71,6 +71,39 @@ sealed interface RequestDecision {
         val amounts: Map<Long, BigDecimal>,
     ) : RequestDecision
 
+/** A line is really about another account, which may be one that is named for the first time. */
+    data class CorrectAccount(
+        val line: Long,
+        val account: AnswerAccount,
+    ) : RequestDecision
+
+    data class CorrectAsset(
+        val line: Long,
+        val asset: Long,
+    ) : RequestDecision
+
+    data class SetAttribute(
+        val records: List<Long>,
+        val name: String,
+        val value: String,
+    ) : RequestDecision
+
+    data class RemoveAttribute(
+        val records: List<Long>,
+        val name: String,
+    ) : RequestDecision
+
+    /** Gives the category, or with null none. */
+    data class Categorise(
+        val records: List<Long>,
+        val category: Long?,
+    ) : RequestDecision
+
+    /** The event did happen, though its source says declined. */
+    data class Happened(
+        val record: Long,
+    ) : RequestDecision
+
     data class CorrectDate(
         val record: Long,
         val date: LocalDate,
@@ -139,12 +172,6 @@ sealed interface RequestDecision {
         val record: Long,
     ) : RequestDecision
 
-    /** The adopted [line] is about our [account]. */
-    data class ChooseAccount(
-        val line: Long,
-        val account: Long,
-    ) : RequestDecision
-
     /** Our [account] is worth [amount] of [asset] at [worthAt]: a house, say, which no source values. */
     data class TypeWorth(
         val account: Long,
@@ -159,19 +186,51 @@ sealed interface RequestDecision {
  * is held while a person looks at it, except the database's mark.
  */
 suspend fun MoneyManagerDatabase.previewRequest(request: ImportRequest): ImportPreview {
-    val prepared =
-        request.copy(
-            files = checkBatches(request).map { it.copied() },
-            downloads = checkDownloads(request).map { it.copied() },
-            folderLinks = request.folderLinks.toList(),
-            keepReplacedSources = request.keepReplacedSources.toSet(),
-        )
+    val prepared = prepared(request)
     val identities = prepared.files.associateWith { it.readingIdentity() }
     return withContext(RequestChange()) {
         this@previewRequest.transactionWithResult {
             val mark = this@previewRequest.mark()
             val report = this@previewRequest.run(prepared, identities, RequestStatus.READY)
             rollback(ImportPreview(report, mark, this@previewRequest, prepared, identities))
+        }
+    }
+}
+
+/** What is kept of a request until it is confirmed, so that nothing a caller still holds can change it. */
+private fun prepared(request: ImportRequest): ImportRequest =
+    request.copy(
+        files = checkBatches(request).map { it.copied() },
+        downloads = checkDownloads(request).map { it.copied() },
+        folderLinks = request.folderLinks.toList(),
+        keepReplacedSources = request.keepReplacedSources.toSet(),
+    )
+
+/**
+ * Saves a request unless it changes more than a person knows about: it is saved if no transaction is made, changed or gone
+ * but those of [known]. Otherwise nothing is saved, and the preview says what would be different and can be confirmed. The
+ * work is done once either way. The report of one that was saved says so.
+ */
+suspend fun MoneyManagerDatabase.applyUnlessMore(
+    request: ImportRequest,
+    known: Set<Long>,
+): ImportPreview {
+    val prepared =
+        try {
+            prepared(request)
+        } catch (refused: IllegalArgumentException) {
+            return ImportPreview(refusedReport(refused), "", this, request, emptyMap())
+        }
+    val identities = prepared.files.associateWith { it.readingIdentity() }
+    return withContext(RequestChange()) {
+        this@applyUnlessMore.transactionWithResult {
+            val mark = this@applyUnlessMore.mark()
+            val report = this@applyUnlessMore.run(prepared, identities, RequestStatus.SAVED)
+            val altered = report.transactionsMade + report.transactionsChanged + report.transactionsRemoved
+            val saved = report.status == RequestStatus.SAVED && known.containsAll(altered)
+            val shown = if (saved || report.status == RequestStatus.REFUSED) report else report.copy(status = RequestStatus.READY)
+            val preview = ImportPreview(shown, mark, this@applyUnlessMore, prepared, identities)
+            if (saved) preview else rollback(preview)
         }
     }
 }
@@ -226,7 +285,9 @@ private suspend fun MoneyManagerDatabase.run(
     identities: Map<FileBatch, ReadingIdentity>,
     status: RequestStatus,
 ): ImportReport {
-    val before = this.snapshot()
+    val matching = this.canChangeMatches(request)
+    val before = if (matching) this.snapshot() else null
+    val mark = before?.mark ?: this.mark()
     try {
         require(
             (
@@ -251,8 +312,28 @@ private suspend fun MoneyManagerDatabase.run(
     } catch (refused: IllegalArgumentException) {
         return refusedReport(refused)
     }
+    // What only shows differently is not worth reading the whole ledger for.
+    if (before == null) return ImportReport(status, changed = this.mark() != mark)
     return this.report(status, before, this.snapshot(), request)
 }
+
+private suspend fun MoneyManagerDatabase.canChangeMatches(request: ImportRequest): Boolean =
+    request.files.isNotEmpty() || request.downloads.isNotEmpty() || request.sourceChanges.isNotEmpty() ||
+        request.folderLinks.isNotEmpty() || request.edits.isNotEmpty() ||
+        request.decisions.any { this.canChangeMatches(it) }
+
+private suspend fun MoneyManagerDatabase.canChangeMatches(decision: RequestDecision): Boolean =
+    when (decision) {
+        is RequestDecision.Categorise,
+        is RequestDecision.SetAttribute,
+        is RequestDecision.RemoveAttribute,
+        is RequestDecision.Refund,
+        -> false
+
+        is RequestDecision.Withdraw -> !this.decisionOnlyShows(decision.decision)
+
+        else -> true
+    }
 
 private suspend fun MoneyManagerDatabase.change(
     source: SourceKey,
@@ -326,7 +407,12 @@ private suspend fun MoneyManagerDatabase.decide(
         is RequestDecision.LinkComparisonAccount -> this.linkComparisonAccount(decision.comparison, decision.name, decision.account, at)
         is RequestDecision.NoComparisonAccount -> this.rejectComparisonAccount(decision.comparison, decision.name, at)
         is RequestDecision.Adopt -> this.adopt(decision.record, at)
-        is RequestDecision.ChooseAccount -> this.chooseAdoptedAccount(decision.line, decision.account, at)
+        is RequestDecision.CorrectAccount -> this.correctAccount(decision.line, decision.account, at)
+        is RequestDecision.CorrectAsset -> this.correctAsset(decision.line, decision.asset, at)
+        is RequestDecision.SetAttribute -> this.setAttribute(decision.records, decision.name, decision.value, at)
+        is RequestDecision.RemoveAttribute -> this.removeAttribute(decision.records, decision.name, at)
+        is RequestDecision.Categorise -> this.categorise(decision.records, decision.category, at)
+        is RequestDecision.Happened -> this.happened(decision.record, at)
         is RequestDecision.TypeWorth -> this.typeWorth(decision.account, decision.asset, decision.amount, decision.worthAt, at)
     }
 }

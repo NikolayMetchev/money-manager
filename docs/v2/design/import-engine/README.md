@@ -62,6 +62,8 @@ be.
 // Each is a function on the database. keep() comes with the sources (S items).
 suspend fun MoneyManagerDatabase.previewRequest(request: ImportRequest): ImportPreview // .report, and .confirm()
 suspend fun MoneyManagerDatabase.applyRequest(request: ImportRequest): ImportReport
+// Saves, unless a transaction that isn't in `known` would be made, changed or removed. Then it is a preview.
+suspend fun MoneyManagerDatabase.applyUnlessMore(request: ImportRequest, known: Set<Long>): ImportPreview
 
 data class ImportRequest(
     val files: List<FileBatch> = emptyList(),               // each reads one source
@@ -76,7 +78,9 @@ Decisions are withdrawn first. Then files are read and removed ones restored, so
 decisions follow. So one form can edit an account and decide about the records it was just given.
 
 **One request describes one save, and is one [change](../database/history.md#the-model).** The rules are checked at its end,
-so both sides of a payment can be corrected by two decisions of one request. A batch still describes just one source. A form can include both an edit
+so both sides of a payment can be corrected by two decisions of one request. A request that only says what a transaction
+is like (a category or a detail) or which refund belongs to it matches nothing again, and its report only says whether
+something changed. A batch still describes just one source. A form can include both an edit
 and a decision. A [folder replacement](../database/folders.md#when-a-file-is-replaced) can read a new file,
 remove the old one and update the folder's file link in one request. No caller has to order separate writes.
 
@@ -169,7 +173,8 @@ Every one of these can be tested for any strategy, without knowing what its file
   `STALE`), with the problems that refused it. Only a ready preview can be confirmed, and confirming it gives the report it
   showed.
 - For each source, how many records are new, changed, gone and the same, and which parts of it could not be read.
-- The transactions made, changed and removed.
+- The transactions made, changed and removed, and the date, description and amounts of each, before and after.
+- When a transaction would not add up, by how much and in which asset.
 - What needs a person: refused batches, events set aside, [suggestions](matching.md#suggestions), and decisions whose
   record or line is gone.
 - New accounts and assets, as an unexpected one is often a sign that a name or a code was not recognised.

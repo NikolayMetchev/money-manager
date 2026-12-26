@@ -255,7 +255,7 @@ It is reached as a place, from the category of a [transaction](transactions.md),
 
 - **`Categorise` can name a category that isn't there yet,** by its name and the one it is part of. It is made with the same
   save, and the change holds both. Two groups of one request with the same new name make one category.
-- **Thousands of payments at once stay quick.** `assignCategories` keeps an earlier version and writes a decision for each,
+- **Thousands of payments at once stay quick.** `Categorise` keeps an earlier version and writes a decision for each,
   one at a time. Giving 5,000 payments a category takes a few seconds at most, with a test.
 
 **The queries, with the page** (U26), each with a limit in `QuerySpeedTest`:

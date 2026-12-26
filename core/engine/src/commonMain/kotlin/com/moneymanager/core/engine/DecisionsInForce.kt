@@ -12,6 +12,9 @@ import kotlin.time.Instant
 /** Every decision about records and their lines still in force, the latest one for each fact. */
 internal class DecisionsInForce(
     val amounts: Map<Long, Decided<BigDecimal>>,
+    /** The account and the asset that a line is really about, by line. The account is as it is after merges. */
+    val accounts: Map<Long, Decided<Long>>,
+    val assets: Map<Long, Decided<Long>>,
     val chosen: Map<Long, Map<ChosenFact, Long>>,
     val records: Map<Long, RecordDecisions>,
 )
@@ -35,11 +38,23 @@ internal suspend fun MoneyManagerDatabase.decisionsInForce(): DecisionsInForce {
             .groupBy { it.record_id }
             .mapValues { [_, decided] -> decided.associate { it.other_record_id to Decided(it.same == 1L, it.decision_id) } }
     val voids = queries.voidsInForce().awaitAsList().associate { it.record_id to Decided(it.reason, it.decision_id) }
+    val happened = queries.happenedInForce().awaitAsList().associate { it.record_id to it.decision_id }
+    val merges = entitiesQueries.activeMerges().awaitAsList().associate { it.entity_id to it.into_entity_id }
+    val accounts =
+        reconciliationQueries
+            .lineAccountsInForce()
+            .awaitAsList()
+            .associate { it.record_line_id to Decided(followEntityMerge(it.account_id, merges), it.decision_id) }
+    val assets =
+        queries
+            .lineAssetsInForce()
+            .awaitAsList()
+            .associate { it.record_line_id to Decided(followEntityMerge(it.asset_id, merges), it.decision_id) }
     val records =
-        (dates.keys + descriptions.keys + same.keys + voids.keys).associateWith {
-            RecordDecisions(dates[it], descriptions[it], same[it].orEmpty(), voids[it])
+        (dates.keys + descriptions.keys + same.keys + voids.keys + happened.keys).associateWith {
+            RecordDecisions(dates[it], descriptions[it], same[it].orEmpty(), voids[it], happened[it])
         }
-    return DecisionsInForce(amounts, chosen, records)
+    return DecisionsInForce(amounts, accounts, assets, chosen, records)
 }
 
 /** A typed date is kept as the start of that day in UTC, so it reads back as the same day everywhere. */

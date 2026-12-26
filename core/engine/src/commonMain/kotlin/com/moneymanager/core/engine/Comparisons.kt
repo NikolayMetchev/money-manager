@@ -386,19 +386,3 @@ internal suspend fun MoneyManagerDatabase.adoptions(): Adoptions {
     }
     return Adoptions(records, accounts, carried)
 }
-
-/** Which of our accounts an adopted line is about, where its account of theirs has no single link. */
-suspend fun MoneyManagerDatabase.chooseAdoptedAccount(
-    line: Long,
-    account: Long,
-    at: ChangeStamp,
-): Long {
-    val record = this.decisionsQueries.lineRecord(line).awaitAsOne()
-    requireNotNull(reconciliationQueries.comparisonOfRecord(record).awaitAsOneOrNull()) {
-        "Only a line of a comparison is chosen an account"
-    }
-    require(entitiesQueries.entitiesOfKind("ACCOUNT").awaitAsList().any { it.id == account }) { "No account $account" }
-    return decide(at, listOf(record)) { change ->
-        newDecision(change, record).also { reconciliationQueries.chooseLineAccount(it, line, account) }
-    }
-}
