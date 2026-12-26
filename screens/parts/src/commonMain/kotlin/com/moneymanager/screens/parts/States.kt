@@ -79,6 +79,8 @@ fun Notice(
     text: String,
     modifier: Modifier = Modifier,
     action: PageAction? = null,
+    /** Stands before [action], such as where the news leads. */
+    leads: PageAction? = null,
 ) {
     Row(
         modifier
@@ -90,6 +92,7 @@ fun Notice(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Words(text, Modifier.weight(1f))
+        if (leads != null) TextAction(leads)
         if (action != null) TextAction(action)
     }
 }

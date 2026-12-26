@@ -11,7 +11,7 @@ class SetUpPlaceTest {
             terminal(ledgers) { host, _ ->
                 screen(::databaseOpen)
 
-                press("4")
+                press("5")
                 val setUp = screen { it.contains("Credentials file") }
                 assertContains(setUp, ledgers.location)
                 assertContains(setUp, "It has none.")

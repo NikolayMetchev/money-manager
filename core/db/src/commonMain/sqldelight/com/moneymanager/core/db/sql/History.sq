@@ -540,6 +540,21 @@ WHERE entity_history.change_id = :change ORDER BY entity_history.id LIMIT :size;
 entityNameWas:
 SELECT value FROM entity_history WHERE entity_id = :entity AND fact = 'SHOWN_NAME' ORDER BY id DESC LIMIT 1;
 
+-- What has a history and isn't listed any more: what was deleted, and what was merged into another.
+goneEntities:
+SELECT DISTINCT entity_history.entity_id,
+    coalesce(entity.name, (
+        SELECT was.value FROM entity_history AS was
+        WHERE was.entity_id = entity_history.entity_id AND was.fact = 'SHOWN_NAME' ORDER BY was.id DESC LIMIT 1
+    ), '') AS name
+FROM entity_history LEFT JOIN entity ON entity.id = entity_history.entity_id
+WHERE entity_history.fact = 'SHOWN_NAME'
+AND (entity.id IS NULL OR EXISTS (SELECT 1 FROM entity_merge WHERE entity_merge.entity_id = entity_history.entity_id));
+
+removedCategories:
+SELECT category.id, category.name FROM category_removed JOIN category ON category.id = category_removed.category_id
+ORDER BY category.name, category.id;
+
 lineCategories:
 SELECT change_id, category_id, content FROM category_version WHERE change_id IN ? ORDER BY change_id, category_id;
 

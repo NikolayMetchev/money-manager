@@ -60,7 +60,7 @@ import kotlinx.coroutines.flow.emptyFlow
  *
  * [people] reads who can be filtered by, [rememberedPeople] is what was chosen last time, and [onPeople] hears what is
  * chosen now. [changes] gives a new value after every save, and pages are then read again. [header] is drawn above every
- * page, such as the line that says why nothing can be changed.
+ * page, such as the line that says why nothing can be changed. [leadsTo] says where the end of a task of [tasks] leads.
  */
 @Composable
 fun AppFrame(
@@ -72,6 +72,8 @@ fun AppFrame(
     onPeople: (Set<Long>) -> Unit = {},
     changes: Flow<String> = emptyFlow(),
     tasks: TaskManager? = null,
+    /** The page that the message ending a task leads to, such as the change that it saved. */
+    leadsTo: (Long) -> PageRef? = { null },
     header: @Composable () -> Unit = {},
     onOpen: (Place) -> Unit = {},
     drops: @Composable (show: (PageRef) -> Unit) -> Modifier = { Modifier },
@@ -109,6 +111,9 @@ fun AppFrame(
     fun forward() = moveTo(navigation.forward())
 
     fun goTo(place: Place) = moveTo(navigation.open(Location(place)))
+
+    fun seeTask(task: Long): PageAction? =
+        leadsTo(task)?.let { ref -> PageAction("See what changed") { moveTo(navigation.open(Location(Place.HISTORY).opened(0, ref))) } }
 
     // From wherever one is, so that going back returns there. A search that is already open is returned to.
     fun search() {
@@ -192,7 +197,7 @@ fun AppFrame(
                             content(Modifier.fillMaxSize())
                         }
                     }
-                    if (tasks != null) TaskStrip(tasks)
+                    if (tasks != null) TaskStrip(tasks, leadsTo = ::seeTask)
                     Rule()
                     PlacesBar(location.place, more, counts, ::goTo) { more = !more }
                 }
@@ -204,7 +209,7 @@ fun AppFrame(
                         UprightRule()
                         content(Modifier.weight(1f))
                     }
-                    if (tasks != null) TaskStrip(tasks)
+                    if (tasks != null) TaskStrip(tasks, leadsTo = ::seeTask)
                 }
             }
         }

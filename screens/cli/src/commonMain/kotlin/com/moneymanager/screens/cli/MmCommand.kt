@@ -76,6 +76,7 @@ internal class MmCommand(
             AccountsCommand(),
             BalancesCommand(),
             ChecksCommand(),
+            HistoryCommand(),
             TransactionsCommand(),
             TransactionCommand(),
             PeopleCommand(),

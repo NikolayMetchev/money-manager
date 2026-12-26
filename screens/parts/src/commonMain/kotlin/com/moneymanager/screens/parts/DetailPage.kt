@@ -86,6 +86,6 @@ private fun Fold(
     part: FoldedPart,
     modifier: Modifier,
 ) {
-    var opened by rememberSaveable(thing) { mutableStateOf(false) }
+    var opened by rememberSaveable(thing) { mutableStateOf(part.open) }
     Folded(name, opened, { opened = it }, modifier, part.says, content = part.content)
 }

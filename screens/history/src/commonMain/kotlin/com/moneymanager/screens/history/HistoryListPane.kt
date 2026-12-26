@@ -147,7 +147,9 @@ private fun whatRows(
         rows(choices.accounts, "Account") { settings.copy(entity = it, category = 0) } +
             rows(choices.people, "Person") { settings.copy(entity = it, category = 0) } +
             rows(choices.assets, "Asset") { settings.copy(entity = it, category = 0) } +
-            rows(choices.categories, "Category") { settings.copy(category = it, entity = 0) },
+            rows(choices.categories, "Category") { settings.copy(category = it, entity = 0) } +
+            rows(choices.gone, "Gone") { settings.copy(entity = it, category = 0) } +
+            rows(choices.goneCategories, "Category, gone") { settings.copy(category = it, entity = 0) },
     )
 }
 
