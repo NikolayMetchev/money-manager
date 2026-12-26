@@ -91,7 +91,7 @@ A check compares the list with the code and with this page. It fails when
 - [x] Audit screens: **8**. U6, U20
 - [ ] Editors of strategies and rules: **92**. U24, U24a, U24b, U24d
 - [ ] Files, downloads and the timeline: **111**. U12, U12a, U12b, U12c, U12d, U12e
-- [ ] Payslips and P60s: **65**. U16, S3
+- [ ] Payslips and P60s: **65**. U16, U16b, S3
 - [ ] Reconciliation: **54**. U14, U18
 - [ ] Settings: **9**. U22a, U22b
 - [ ] Whole journeys through the app, the wizard, errors: **87**. The page where each journey ends
@@ -209,3 +209,13 @@ differently](../differences/import-engine/README.md#what-will-behave-differently
 | Accounts: reconciliationAccountsShowAnIndicatorWhenIncluded | A comparison's accounts can be listed with the others, marked | They are not listed; an account's About says what it is compared with | What a comparison says is never ours |
 | Orders: ordersList_showsEmptyState_whenAccountHasNoOrders | The orders of an account with none are an empty list | It has no Orders part | [The third part is there if there are any](../design/ui/accounts.md) |
 | aDeletedAccountShowsItsOpeningDate | The history of a deleted account shows its opening date | Its history says what it was called and when it went | An account has no opening date |
+| Pay: the most recent employment comes first and its years oldest first | Years are listed oldest first | Years are listed newest first | Every list of v2 starts with the newest |
+| Pay: a year nothing is known about starts blank but with the nearest P60 codes | A form can be opened for any year | Only a year that something is of can be filled in | A year is opened from the list, which has no empty ones |
+| Pay: net lines with no payslip beside them stay apart; a payslip with no net pay line takes the payment of its day; a payslip with no net pay line shares its row with the bank payment of its day | A payslip can lack its net pay line | A payslip is a balanced payment, so it always has a net pay | [A payslip is its transaction](../design/ui/pay.md) |
+| Pay: a payslip with no gross or net pay line finds its payroll from the way its earnings go; a tax and its refund take the payroll from the employment's other payslips; a tax and its refund alone name no payroll in either order | A payslip pays through a payroll account, found from its lines | The employer pays directly, and is the account of the gross pay, else the one that gives the most | There is no payroll account |
+| Pay: a duplicate of a saved line is added; one of two identical saved lines removed is shown | The form lists the lines added and removed | A changed field says what it was, and the preview says what a save changes | One preview for every change |
+| Pay: typing a running total in the manual entry dialog keeps its row still; typing a running total in the fill in dialog keeps its row still | A difference appears under a total while it is typed | What a total would be is beside its field from the start | Nothing moves while a person types |
+| Pay: tax years start folded and open one at a time | Every tax year starts folded | A year starts open where something is to be checked | The list starts with what is to be checked |
+| Pay: the mouse wheel scrolls a long year of running totals | The grid of a year scrolls by itself | It is part of the page, which scrolls | One page, one scroll |
+| Pay: focusing an amount selects it so typing replaces it | A focused amount is selected | It is typed in as any other field | One input for every amount |
+| Pay: payslips of one pay date in different periods have their own keys; selecting a payslip remembers it where the Payslips tab restores its selection from | A tab remembers the payslip chosen on it | Each payslip has a page of its own | Every thing has a page |

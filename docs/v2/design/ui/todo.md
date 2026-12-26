@@ -268,7 +268,8 @@ A person typed a payment, and later the account's own statement of that day came
 #### Pay isn't complete
 
 A payslip is missing between two others, or an employer paid and no payslip says what for. The form is that of
-[Pay](pay.md): add the file, fill it in, or "there was none". The missing ones of one job are one question.
+[Pay](pay.md): add the file, fill it in, or "there was none". The missing ones of one job are one question. The question lists them,
+and each opens its page of Pay, where it is answered.
 
 ### Where the same question is shown
 
@@ -404,8 +405,7 @@ event that isn't counted belong together (U7a).
 - **The questions about one account and about one transaction.** The second is part of every transaction's page, so it has 1
   second.
 
-**Sources** has to keep what a file or a connection waits for, as `ImportOutcome.attention` is gone when the app is closed
-(U11b). **Pay** has to find what is missing (U15a). Until then, To do is built without those questions.
+**Sources** keeps what a file or a connection waits for, as `ImportOutcome.attention` is gone when the app is closed.
 
 ## What smaller front ends leave out
 

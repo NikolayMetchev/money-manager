@@ -24,8 +24,10 @@ kmp_library(
         "//pages/parts",
         "//pages/pay",
         "//pages/why",
+        "//screens/accounts",
         "//screens/frame",
         "//screens/parts",
+        "//screens/why",
         "@maven_kmp//:androidx_compose_runtime",
         "@maven_kmp//:androidx_compose_runtime_runtime_saveable",
         "@maven_kmp//:compose_foundation",
@@ -49,6 +51,7 @@ kmp_test(
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_datetime",
         "//pages/frame",
+        "//pages/why",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

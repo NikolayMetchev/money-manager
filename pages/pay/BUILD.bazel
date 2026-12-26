@@ -36,6 +36,7 @@ kmp_library(
         "//utils/coroutines",
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:sqldelight_async_extensions",
     ],
 )
 
@@ -56,6 +57,7 @@ kmp_test(
         "@maven_kmp//:kotlinx_datetime",
         "//pages/frame",
         "//test/utils/parsers/pdf",
+        "@maven_kmp//:sqldelight_async_extensions",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     keep_deps = ["//pages/frame"],

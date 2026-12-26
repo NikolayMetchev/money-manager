@@ -68,7 +68,13 @@ private val STANDINGS =
         LineIs.TOTAL to "A total",
     )
 
-private val ROWS = mapOf(TextRow.NEW to "starts a row", TextRow.SAME to "continues the row above", TextRow.EVERY to "holds for every row")
+private val ROWS =
+    mapOf(
+        TextRow.NEW to "starts a row",
+        TextRow.SAME to "continues the row above",
+        TextRow.EVERY to "holds for every row",
+        TextRow.DOCUMENT to "begins another document",
+    )
 
 /** What a rule says, part by part, in the order a person reads a record. */
 fun Then.slots(): List<Slot> =

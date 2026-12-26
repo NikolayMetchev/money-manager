@@ -54,6 +54,13 @@ data class PayVerdict(
     val fix: PayFix = PayFix.NONE,
 )
 
+/** A share of where the pay went. [size] is its amount, which is what it is drawn by. */
+data class PayShare(
+    val name: String,
+    val amount: Figure,
+    val size: BigDecimal,
+)
+
 data class PayslipPage(
     val title: String,
     val facts: List<String>,
@@ -81,6 +88,9 @@ data class PayslipPage(
     /** A person typed the whole of it, and can change what was typed. */
     val changeable: Boolean,
     val missingBefore: MissingPayRef?,
+    /** Where the pay went, the net first; empty if it can't be told, and [sharesSay] then says why. */
+    val shares: List<PayShare>,
+    val sharesSay: String,
 )
 
 internal fun payslipPage(
@@ -145,6 +155,7 @@ internal fun payslipPage(
                 it.kind == PayLineKind.NOT_PAY
         }
     val unexplained = detail.soFar.firstOrNull { !it.agrees }
+    val [shares, sharesSay] = sharesOf(detail)
     return PayslipPage(
         detail.employer,
         listOfNotNull(
@@ -198,5 +209,36 @@ internal fun payslipPage(
         correctable,
         changeable,
         detail.missingBefore?.let { MissingPayRef(detail.subject, it.payDay) },
+        shares,
+        sharesSay,
     )
 }
+
+/** Where the gross pay went. Only what adds up is shown. */
+private fun sharesOf(detail: PayslipDetail): Pair<List<PayShare>, String> {
+    val summary = detail.summary
+    val gross = summary.gross
+    val net = summary.net
+    if (gross == null || net == null) {
+        val missing = if (gross == null) "gross" else "net"
+        return emptyList<PayShare>() to "It gives no $missing pay, so there is nothing to show of where it went"
+    }
+
+    fun total(vararg kinds: PayLineKind) = detail.lines.filter { it.kind in kinds }.fold(BigDecimal.ZERO) { sum, line -> sum + line.amount }
+    val extra = total(PayLineKind.REFUND, PayLineKind.NOT_PAY)
+    val deductions =
+        detail.lines
+            .filter { it.kind == PayLineKind.DEDUCTION }
+            .groupBy { SHORT_NAMES[it.figure] ?: it.figure ?: it.description }
+            .map { [name, lines] -> name to lines.fold(BigDecimal.ZERO) { sum, line -> sum + line.amount } }
+    val parts = listOf("Net" to net) + deductions
+    // A share of nothing, or less, can't be drawn, and shares that don't add up to the pay would mislead.
+    val adds = parts.fold(BigDecimal.ZERO) { sum, part -> sum + part.second }.compareTo(gross + extra) == 0
+    if (!adds || parts.any { it.second <= BigDecimal.ZERO }) {
+        return emptyList<PayShare>() to "Its lines don't add up to the net pay, so there is nothing to show of where it went"
+    }
+    val says = if (extra > BigDecimal.ZERO) "Of the gross pay and what was paid with it" else ""
+    return parts.map { [name, size] -> PayShare(name, money(size, summary.asset), size) } to says
+}
+
+private val SHORT_NAMES = mapOf("Income tax" to "Tax", "National Insurance" to "NI")

@@ -306,7 +306,8 @@ with two words of their own:
 |---|---|
 | `new` | A new row, which starts at this line |
 | `same` | The row above |
-| `every` | All rows of the file |
+| `every` | All rows of the file, or of the document that the line is in |
+| `document` | All rows of another document, which begins at this line. What `every` gave starts again |
 
 - **A rule applies if its capture fits the line.** Several can fit one line: a payslip prints an earning and a deduction side
   by side, which are two rows.
@@ -320,6 +321,8 @@ Text rules also work on lines above the heading of a CSV, where banks put the so
 (`ocr`, by Tesseract), and read again with another layout if no strategy fits what it gave. Each line keeps its box on the
 page, in hundredths of a point from the top left. A page a person typed (`typed`, no tool, no box) is read in its place, so a
 page nothing could read, or read wrongly, is still imported, and a PDF nothing can read at all is imported from what was typed.
+A page that was typed as pay (it begins with `Typed pay`) is read by the `Typed pay` strategy, whatever reads the other
+pages, and its rows are a second sheet. It can hold several documents, one after another.
 What was read, and the cell each value came from, are kept with the file ([PDF text](../database/content.md#pdf-text)).
 
 **The PDF's sheet.** The rows the text rules make are the PDF's one sheet: a column for each name captured or set, in the

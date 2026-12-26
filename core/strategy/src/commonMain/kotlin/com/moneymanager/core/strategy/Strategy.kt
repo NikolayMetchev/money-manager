@@ -125,9 +125,16 @@ enum class TextRow {
     @SerialName("same")
     SAME,
 
-    /** All rows of the file. */
+    /** All rows of the file, or of the document that the line is in. */
     @SerialName("every")
     EVERY,
+
+    /**
+     * All rows of another document, which begins at this line: what holds for every row starts again from here, so a file
+     * of several documents can be read.
+     */
+    @SerialName("document")
+    DOCUMENT,
 }
 
 @Serializable

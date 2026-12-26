@@ -15,6 +15,8 @@ import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.parts.VerdictLine
+import com.moneymanager.pages.pay.CorrectYearRef
+import com.moneymanager.pages.pay.FillPayslipRef
 import com.moneymanager.pages.pay.MissingPage
 import com.moneymanager.pages.pay.MonthLine
 import com.moneymanager.pages.pay.PayPages
@@ -25,6 +27,7 @@ import com.moneymanager.pages.pay.YearFigureRow
 import com.moneymanager.pages.pay.YearPage
 import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.frame.ReadContent
+import com.moneymanager.screens.parts.Asking
 import com.moneymanager.screens.parts.DetailPage
 import com.moneymanager.screens.parts.Folded
 import com.moneymanager.screens.parts.LinkRow
@@ -81,26 +84,39 @@ internal fun PaneScope.YearPane(
     ref: PayYearRef,
 ) {
     val result by read(pages, ref) { pages.year(ref.subject, ref.start) }
+    val asking = rememberAsking(ref)
     ReadContent(result) { page ->
         if (page == null) {
             DetailPage("There is no pay in this year", back = back)
         } else {
-            YearDetails(page, ref)
+            YearDetails(pages, page, ref, asking)
         }
     }
 }
 
 @Composable
 private fun PaneScope.YearDetails(
+    pages: PayPages,
     page: YearPage,
     ref: PayYearRef,
+    asking: Asking,
 ) {
     var toggled by rememberSaveable(ref.start.toString()) { mutableStateOf(false) }
     val fill = page.fill
     DetailPage(
         page.title,
         facts = page.facts,
-        actions = listOfNotNull(fill?.let { PageAction("Fill in the ${page.documentName}", writes = true) { open(it) } }),
+        actions =
+            listOfNotNull(
+                fill?.let { PageAction("Fill in the ${page.documentName}", writes = true) { open(it) } },
+                PageAction("Fill in a payslip", writes = true) { open(FillPayslipRef(ref.subject, ref.start)) }
+                    .takeIf { page.payslips == 0 },
+                PageAction("Correct the ${page.documentName}", writes = true) { open(CorrectYearRef(ref.subject, ref.start)) }
+                    .takeIf { page.correctable },
+                PageAction("Go back to what the PDF says", !asking.busy, writes = true) {
+                    asking.ask { pages.readYearAsPdfSays(ref.subject, ref.start) }
+                }.takeIf { page.typedOnPage },
+            ),
         back = back,
         verdict = listOf(VerdictLine(page.standing, page.verdict)),
     ) {

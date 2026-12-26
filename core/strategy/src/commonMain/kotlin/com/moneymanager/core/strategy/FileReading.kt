@@ -90,6 +90,9 @@ suspend fun readFile(
     )
 }
 
+/** Whether a person typed the page as pay, which its own strategy reads whatever reads the rest of the file. */
+private fun PdfPageContent.isTypedPay() = method == PdfMethod.TYPED && lines.firstOrNull()?.text?.trim() == TYPED_PAY_MARK
+
 private suspend fun readPdf(
     file: SourceFile,
     producedAt: Instant,
@@ -112,18 +115,46 @@ private suspend fun readPdf(
         } catch (refusal: UnsupportedOperationException) {
             return FileReading.CannotRead(refusal.message ?: "PDF files can't be read here")
         }
-    val sheets = candidates.associateWith { it.pdfSheet(pages, file.name) }
-    val strategy = chooseOne(candidates.filter { it.fits(sheets.getValue(it)) }) { return it }
-    val sheet = sheets.getValue(strategy)
-    val output = strategy.read(sheet.rows, file.account)
+
+    // The pages keep their places, so that a cell leads to the page that it was found on.
+    fun only(wanted: (PdfPageContent) -> Boolean) = pages.map { if (wanted(it)) it else PdfPageContent(it.method, it.tool, emptyList()) }
+    val typedPay = pages.any { it.isTypedPay() }
+    val others = only { !it.isTypedPay() }
+    val sheets = candidates.associateWith { it.pdfSheet(others, file.name) }
+    val fitting = if (typedPay && others.all { it.lines.isEmpty() }) emptyList() else candidates.filter { it.fits(sheets.getValue(it)) }
+    val read = mutableListOf<Pair<Strategy, PdfSheet>>()
+    if (!typedPay) {
+        val strategy = chooseOne(fitting) { return it }
+        read += strategy to sheets.getValue(strategy)
+    } else {
+        if (fitting.isNotEmpty()) {
+            val strategy = chooseOne(fitting) { return it }
+            read += strategy to sheets.getValue(strategy)
+        }
+        val typed = candidates.firstOrNull { it.name == TYPED_PAY.name } ?: TYPED_PAY
+        read += typed to typed.pdfSheet(only { it.isTypedPay() }, file.name, sheet = read.size)
+    }
+    val outputs = read.map { [strategy, sheet] -> strategy.read(sheet.rows, file.account) }
+    val output =
+        StrategyOutput(
+            outputs.flatMap { it.records },
+            outputs.flatMap { it.entities },
+            outputs.flatMap { it.orders },
+            outputs.flatMap { it.unread },
+            outputs.fold(emptyMap()) { all, one -> all + one.skipped },
+            outputs.flatMap { it.problems },
+        )
     return FileReading.Read(
         FileBatch(
             file.name,
-            sheet.cells.mapIndexed { index, values -> SourceRow(PDF_SHEET, index) to values }.toMap(),
-            batchOf(strategy, output, file, producedAt),
+            read
+                .flatMapIndexed { number, [_, sheet] ->
+                    sheet.cells.mapIndexed { index, values -> SourceRow(number, index) to values }
+                }.toMap(),
+            batchOf(read.first().first, output, file, producedAt),
             original = file.bytes,
-            sheets = mapOf(PDF_SHEET to SheetContent(file.name, sheet.columns)),
-            pdf = PdfContent(pages, sheet.origins),
+            sheets = read.mapIndexed { number, [_, sheet] -> number to SheetContent(file.name, sheet.columns) }.toMap(),
+            pdf = PdfContent(pages, read.fold(emptyMap()) { all, [_, sheet] -> all + sheet.origins }),
             skipped = output.skipped,
         ),
     )

@@ -42,6 +42,8 @@ import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.pages.parts.Outcome
 import com.moneymanager.pages.parts.SaveOutcome
+import com.moneymanager.pages.pay.MissingPayRef
+import com.moneymanager.pages.pay.PaidWithoutRef
 import com.moneymanager.test.core.db.TEST_DEVICE
 import com.moneymanager.test.core.db.onTestDevice
 import com.moneymanager.test.core.db.withTestLedger
@@ -227,7 +229,8 @@ class ToDoPagesTest {
             assertTrue(lines.isNotEmpty())
             for (line in lines) {
                 val page = assertIs<QuestionPage>(pages.question(line.ref.question))
-                assertTrue(page.gap != null || page.answers.isNotEmpty(), page.title)
+                val toPay = page.said.any { it.opens is MissingPayRef || it.opens is PaidWithoutRef }
+                assertTrue(page.gap != null || page.answers.isNotEmpty() || toPay, page.title)
             }
         }
 
@@ -492,6 +495,25 @@ class ToDoPagesTest {
         val amount: String,
         val asset: String = "GBP",
     )
+
+    @Test
+    fun `pay that is not complete is one line of a job that is worth a look and leads to each hole`() =
+        ledger { database, pages ->
+            generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
+            val group = pages.list(emptySet()).groups.single { it.part == ToDoPart.WORTH_A_LOOK }
+            val line = group.lines.single { it.title.endsWith("pay isn't complete") }
+            assertEquals(
+                1,
+                pages
+                    .list(emptySet())
+                    .groups
+                    .flatMap { it.lines }
+                    .count { it.title == line.title },
+            )
+            val page = assertNotNull(pages.question(line.ref.question))
+            assertTrue(page.said.isNotEmpty())
+            assertTrue(page.said.all { it.opens is MissingPayRef || it.opens is PaidWithoutRef })
+        }
 
     private fun own(
         account: String,
