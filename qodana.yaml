@@ -210,6 +210,8 @@ exclude:
   # linter fails to resolve this experimental serialization API and calls the import unused.
   - name: KotlinUnusedImport
     paths:
+      # [5] — the LazyListScope.items(List) extension, which the linter doesn't resolve; removing the import breaks the build.
+      - screens/sources/src/commonMain/kotlin/com/moneymanager/screens/sources/SourcePageContent.kt
       # Native interop requires this in Bazel, while Qodana analyses the JVM model.
       - utils/parsers/ocr/src/nativeMain/kotlin/com/moneymanager/ocr/Ocr.native.kt
       # [5] — the LazyListScope.items(List) extension, called by employmentBranch on a receiver the linter

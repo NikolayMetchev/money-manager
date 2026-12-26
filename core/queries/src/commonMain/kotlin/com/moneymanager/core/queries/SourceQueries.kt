@@ -23,6 +23,13 @@ data class SourceSummary(
     val lastDate: String?,
 )
 
+/** One request of a download. Its body is null if it wasn't kept, as that of a login never is. */
+data class SourceRequest(
+    val method: String,
+    val url: String,
+    val response: String?,
+)
+
 /** What one record of a row became. */
 data class RowOutcome(
     val line: Long,
@@ -38,6 +45,8 @@ data class SourceRowEntry(
     val error: String?,
     val cells: List<String>,
     val outcomes: List<RowOutcome>,
+    /** The column of each of [cells]: an empty cell isn't there. */
+    val cellColumns: List<Long> = emptyList(),
 )
 
 /** A row of a source, to read the following ones from. */
@@ -85,6 +94,36 @@ class SourceQueries(
             )
         }
 
+    /** Everything the app has been told, but the catalogue's lists. */
+    suspend fun listing(): SourceList =
+        database.transactionWithResult {
+            SourceList(
+                database.sourceItems(only = 0),
+                database.queriesQueries.waitingFolderFiles().awaitAsList().map {
+                    WaitingFolderFile(it.folder_name, it.path, it.reason)
+                },
+            )
+        }
+
+    /** Null if there is no such source. */
+    suspend fun overview(id: Long): SourceOverview? = database.transactionWithResult { database.sourceOverview(id) }
+
+    /** The names of a sheet's columns, by their number. */
+    suspend fun columns(
+        source: Long,
+        sheet: Long,
+    ): Map<Long, String> =
+        database.filesQueries
+            .columns(source, sheet)
+            .awaitAsList()
+            .associate { it.column_number to it.name }
+
+    /** What a download asked, in order, with the answer that was kept. */
+    suspend fun requests(source: Long): List<SourceRequest> =
+        database.downloadsQueries.storedDownloadRequests(source).awaitAsList().map {
+            SourceRequest(it.method, it.url, it.json)
+        }
+
     /** A file's rows in order, up to [limit] of them after [after], each with what became of it. */
     suspend fun rows(
         source: Long,
@@ -94,14 +133,16 @@ class SourceQueries(
         database.transactionWithResult {
             val queries = database.queriesQueries
             queries.sourceRows(source, after.sheet, after.row, limit.toLong()).awaitAsList().map { row ->
+                val cells = queries.rowCellsForLine(source, row.sheet, row.row_number).awaitAsList()
                 SourceRowEntry(
                     row.sheet,
                     row.row_number,
                     row.error.ifEmpty { null },
-                    queries.rowCellsForLine(source, row.sheet, row.row_number).awaitAsList().map { it.cell_text },
+                    cells.map { it.cell_text },
                     queries.rowOutcomes(source, row.sheet, row.row_number).awaitAsList().map {
                         RowOutcome(it.line_id, it.record_id, it.transaction_id.takeIf { id -> id != 0L }, it.set_aside.ifEmpty { null })
                     },
+                    cells.map { it.column_number },
                 )
             }
         }
