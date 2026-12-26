@@ -357,16 +357,16 @@ Each is part of one [`ImportRequest`](../import-engine/README.md#ways-in). **Eve
 
 | A person | It becomes | Undone by |
 |---|---|---|
-| Adds an account, with its owner, numbers and location | `Edit.Create`, with [its facts](#what-has-to-be-added) | `Edit.Delete`, while nothing uses it |
+| Adds an account, with its owner, numbers and location | `Edit.Create`, with its facts and settings. An owner can be a new person (`TypedFact.NewOwner`) | `Edit.Delete`, while nothing uses it |
 | Renames it | `Edit.Rename`. The old name still finds it | `Edit.Rename` to what it was |
 | Adds a name, a number, an owner, or how money goes through it | `Edit.AddFacts`, with `TypedFact.Name`, `AccountId`, `Owner` or `Through` | `Edit.RemoveFact` |
 | Removes one | `Edit.RemoveFact`. What a file says is refused | `Edit.AddFacts`, which withdraws the refusal |
 | Says "any name like this" | `Edit.Pattern` | `RequestDecision.Withdraw` |
 | Says what a name means in one institution's files | `Edit.InstitutionName` | `RequestDecision.Withdraw` |
 | Moves a name or a number to another account | `Edit.RemoveFact` here and `Edit.AddFacts` there, in one request | The change is undone as a whole |
-| Chooses another fee account, or a location | [Has to be added](#what-has-to-be-added) | Changing it back |
-| Adds a detail, such as the branch | Has to be added | Removing it |
-| Says what it is worth | `RequestDecision.TypeWorth` | Has to be added |
+| Chooses another fee account, or a location | `Edit.Set` | Changing it back |
+| Adds a detail, such as the branch | `Edit.Set`, with `Setting.Detail` | Setting it to nothing |
+| Says what it is worth | `RequestDecision.TypeWorth` | `SourceChange.REMOVE` of the source that the worth was typed in |
 | Merges two | `Edit.Merge` | `RequestDecision.Withdraw`: "Undo", beside "Merged into it" |
 | Says that two aren't one | `Edit.NotSame` | `RequestDecision.Withdraw`, or merging them |
 | Deletes it, or all that are unused | `Edit.Delete`, for each | Nothing. It says so, and it can be added again |
@@ -374,8 +374,11 @@ Each is part of one [`ImportRequest`](../import-engine/README.md#ways-in). **Eve
 - **"This payment was for another account" has two meanings, and both are offered.** If it was this payment only, the account is
   changed in the [form of the transaction](transactions.md). If it is every payment that says so, the name moves to the other
   account: "Always, when it says JO SAVINGS".
+- **All of it can be undone as one change,** with `undoRequest`.
 - **The preview comes first** whenever transactions, or other accounts, change: "14 payments move here from AMZN MKTP A1 and 6
-  others. Those 7 accounts are then gone". Adding an owner or a name that nothing uses is just saved.
+  others. Those 7 accounts are then gone". The report says which balances change (`balanceChanges`), which accounts go
+  (`accountsGone`) and, for a refused merge, the transactions that the two met in (`metIn`). Adding an owner or a name that
+  nothing uses is just saved.
 - **A number that another account already has** can't be added to a second. The form offers what is probably meant: "Savings has
   this number. Move it here, or merge the two?"
 - **A name that another account has can be used.** The form says so, and what will [tell them
@@ -462,7 +465,7 @@ names its order. It is what the [wizard](setup.md#the-wizard) ends in.
 |---|---|---|
 | All accounts, and their balances | `AccountQueries.snapshot`, and `AccountSnapshot.filter` as the filters change | 10 seconds. The filters don't read again |
 | Its transactions, with the balance after each | `TransactionQueries.page`, with `TransactionFilter.account`, and `PageAnchor.At` to open at one | 3 seconds a part |
-| Whether it agrees | `CheckQueries.statementBalances`, for all or for one | 10 seconds for all, 3 for one. It comes after the balances |
+| Whether it agrees | `CheckQueries.statementBalances`, for all or for one, by the account's id | 10 seconds for all, 3 for one. It comes after the balances |
 | What it is worth | `CheckQueries.worth` | 1 second |
 | About | `DetailQueries.entity`, which [U6 adds](evidence.md#what-has-to-be-added) | 1 second |
 | Could it be another? | `accountSuggestions` in the engine. It matches everything, so it has to be kept, as [the other suggestions](../../plan/README.md#u-pages) are by U13a | 1 second, once kept |
@@ -471,25 +474,6 @@ names its order. It is what the [wizard](setup.md#the-wizard) ends in.
 | A preview, or saving | `previewRequest`, `ImportPreview.confirm` | As for [Why](evidence.md#queries) |
 
 ### What has to be added
-
-**The engine, before the page can be built** (U9a):
-
-- **An account is created with all that the form has.** `Edit.Create` takes only a kind and a name, and nothing else in the
-  request can name what it makes. It takes `facts` too, and an `Owner` can be a new person.
-- **What an account has only one of is an edit:** its fee account and its location, set or cleared, and its details
-  (`entity_attribute`). `setAccountHolidayCalendar` writes a location outside any request, without history, although it moves
-  business days and so what matches. Nothing writes details at all. Each becomes a row of the
-  [history](../database/entities.md#history).
-- **After a merge, the location and the details of the other one are used where the one that stays has none,** as the [design
-  says](../database/entities.md#merging). `calendarForAccount` and `everyAccountLocation` only look at the one that stays.
-  E18 does this for fee accounts.
-- **A `Through` can be removed.** `removeEntityFact` refuses to, and adding one twice stores it twice.
-- **Statement balances and worth by account, not by name.** `checkBalances` and `accountWorth` take a text, so two accounts
-  called Savings are checked as one. They take the account's id.
-- **A typed worth can be removed.** `SourceChange` finds only files and downloads, by their `SourceKey`.
-- **A refused merge says which transactions they met in,** as ids. `MergeOutcome.Refused` has them, and the report only a text.
-- **The report says which balances change:** for each account and asset, before and after, and which accounts go. A
-  merge, a pattern and an added file all need it.
 
 **The queries, with the page** (U10), each with a limit in `QuerySpeedTest`:
 

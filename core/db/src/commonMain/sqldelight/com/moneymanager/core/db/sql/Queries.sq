@@ -121,10 +121,6 @@ SELECT DISTINCT record_line_account.account_id FROM record_line
 JOIN record_line_account ON record_line_account.record_line_id = record_line.id
 WHERE record_line.standing = 'OWN';
 
-everyAccountLocation:
-SELECT account_location.account_id, holiday_calendar.name AS location FROM account_location
-JOIN holiday_calendar ON holiday_calendar.id = account_location.holiday_calendar_id;
-
 everyComparisonAccount:
 SELECT comparison_account.id, comparison_account.name, comparison.name AS comparison
 FROM comparison_account JOIN comparison ON comparison.id = comparison_account.comparison_id

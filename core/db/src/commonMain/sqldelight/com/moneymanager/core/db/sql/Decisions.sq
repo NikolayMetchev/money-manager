@@ -194,6 +194,16 @@ CREATE INDEX idx_decision_account_not_owner ON decision_account_not_owner(accoun
 
 CREATE INDEX idx_decision_account_not_owner_person ON decision_account_not_owner(person_id);
 
+CREATE TABLE decision_account_not_through (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    account_id INTEGER NOT NULL,
+    pattern TEXT NOT NULL CHECK (length(trim(pattern)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_account_not_through ON decision_account_not_through(account_id, pattern);
+
 CREATE TABLE decision_asset (
     decision_id INTEGER PRIMARY KEY NOT NULL,
     record_line_id INTEGER NOT NULL,
@@ -260,6 +270,7 @@ BEGIN
     DELETE FROM decision_entity_merge WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_entity_not_same WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_account_not_owner WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_account_not_through WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_transaction_record WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM transaction_version WHERE (transaction_id, change_id) IN (
         SELECT transaction_id, change_id FROM transaction_version_source WHERE source_id = old.id
@@ -633,7 +644,9 @@ WHERE decision_entity_not_identifier.decision_id = :decision
 UNION ALL
 SELECT entity_id, 'MERGED_INTO', 'Merged into', CAST(into_entity_id AS TEXT) FROM decision_entity_merge WHERE decision_id = :decision
 UNION ALL
-SELECT account_id, 'NOT_OWNER', 'Owner', CAST(person_id AS TEXT) FROM decision_account_not_owner WHERE decision_id = :decision;
+SELECT account_id, 'NOT_OWNER', 'Owner', CAST(person_id AS TEXT) FROM decision_account_not_owner WHERE decision_id = :decision
+UNION ALL
+SELECT account_id, 'NOT_THROUGH', 'Goes through', pattern FROM decision_account_not_through WHERE decision_id = :decision;
 
 -- Every decision that names the entity, in force or not.
 decisionsAboutEntity:
@@ -645,6 +658,7 @@ UNION SELECT decision_id FROM decision_entity_institution_name WHERE entity_id =
 UNION SELECT decision_id FROM decision_entity_merge WHERE entity_id = :entity OR into_entity_id = :entity
 UNION SELECT decision_id FROM decision_entity_not_same WHERE entity_id = :entity OR other_entity_id = :entity
 UNION SELECT decision_id FROM decision_account_not_owner WHERE account_id = :entity OR person_id = :entity
+UNION SELECT decision_id FROM decision_account_not_through WHERE account_id = :entity
 UNION SELECT decision_id FROM decision_asset_symbol WHERE asset_id = :entity;
 
 deleteDecision:
@@ -659,6 +673,14 @@ refusedIdentifiers:
 SELECT decision_entity_not_identifier.decision_id FROM decision_entity_not_identifier
 JOIN decision_in_force ON decision_in_force.decision_id = decision_entity_not_identifier.decision_id
 WHERE decision_entity_not_identifier.entity_id = ? AND decision_entity_not_identifier.type_id = ? AND decision_entity_not_identifier.value = ?;
+
+refuseAccountThrough:
+INSERT INTO decision_account_not_through (decision_id, account_id, pattern) VALUES (?, ?, ?);
+
+refusedThroughs:
+SELECT decision_account_not_through.decision_id FROM decision_account_not_through
+JOIN decision_in_force ON decision_in_force.decision_id = decision_account_not_through.decision_id
+WHERE decision_account_not_through.account_id = ? AND decision_account_not_through.pattern = ?;
 
 refusedOwners:
 SELECT decision_account_not_owner.decision_id FROM decision_account_not_owner

@@ -5,7 +5,9 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.db.sql.StatedAccountFigures
+import com.moneymanager.core.db.survivorOf
 import com.moneymanager.core.model.ChangeStamp
+import com.moneymanager.core.model.SourceKey
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
@@ -31,6 +33,8 @@ data class BalanceBreak(
 )
 
 data class BalanceCheck(
+    /** Null for a balance of an account that isn't known. */
+    val accountId: Long?,
     val account: String,
     val asset: String,
     val points: List<BalancePoint>,
@@ -45,30 +49,38 @@ data class BalanceCheck(
  * at the time its record states the balance, else when it happened. One mistake is one break, not one for every balance
  * after it. A list that is all the account holds states every other asset it has to be zero.
  */
-suspend fun MoneyManagerDatabase.checkBalances(account: String): List<BalanceCheck> = balanceChecks { it == account }
+suspend fun MoneyManagerDatabase.checkBalances(account: Long): List<BalanceCheck> {
+    val target = survivorOf(account, activeMerges())
+    return balanceChecks { it == target }
+}
 
 /** [checkBalances] of every account that states a balance, reading what they share once. */
 suspend fun MoneyManagerDatabase.checkAllBalances(): List<BalanceCheck> = balanceChecks { true }
 
-private suspend fun MoneyManagerDatabase.balanceChecks(wanted: (String) -> Boolean): List<BalanceCheck> {
-    val all = statedFigures().mapNotNull { line -> line.balanceAt?.let { line to it } }.filter { wanted(it.first.account) }
+private suspend fun MoneyManagerDatabase.balanceChecks(wanted: (Long?) -> Boolean): List<BalanceCheck> {
+    val all = statedFigures().mapNotNull { line -> line.balanceAt?.let { line to it } }.filter { wanted(it.first.accountId) }
     if (all.isEmpty()) return emptyList()
     val recordsOf = ledgerQueries.matchedRecords().awaitAsList().groupBy({ it.transaction_id }, { it.record_id })
     val complete = reconciliationQueries.allBalancesRecords().awaitAsList().toSet()
     return all
-        .groupBy { it.first.account }
+        .groupBy { AccountOf(it.first.accountId, it.first.account) }
         .entries
-        .sortedBy { it.key }
+        .sortedWith(compareBy({ it.key.name }, { it.key.id }))
         .flatMap { [account, stated] -> checkAccount(account, stated, recordsOf, complete) }
 }
 
+private data class AccountOf(
+    val id: Long?,
+    val name: String,
+)
+
 private suspend fun MoneyManagerDatabase.checkAccount(
-    account: String,
+    account: AccountOf,
     stated: List<Pair<StatedFigureLine, Instant>>,
     recordsOf: Map<Long, List<Long>>,
     complete: Set<Long>,
 ): List<BalanceCheck> {
-    val legs = reconciliationQueries.countedLegs(account).awaitAsList()
+    val legs = reconciliationQueries.countedLegs(account.id, account.name).awaitAsList()
     val balanceTimes = stated.groupBy({ it.first.recordId }, { it.second }).mapValues { [_, times] -> times.min() }
     val counted =
         legs.map { leg ->
@@ -102,10 +114,13 @@ data class StatedWorth(
     val time: Instant,
     val worth: BigDecimal,
     val paidIn: BigDecimal,
+    /** If a person typed it, what [SourceChange.REMOVE] removes it by. */
+    val typed: SourceKey? = null,
 )
 
 /** The newest worth of an account in an asset is shown, and the older ones are its history. */
 data class AccountWorth(
+    val accountId: Long,
     val account: String,
     val asset: String,
     val newest: StatedWorth,
@@ -116,10 +131,12 @@ data class AccountWorth(
  * What each asset of [account] is said to be worth. It is never added to a balance or a total (reconciliation.md, "What an
  * account is worth").
  */
-suspend fun MoneyManagerDatabase.accountWorth(account: String): List<AccountWorth> {
-    val worths = statedFigures().filter { it.account == account }.mapNotNull { line -> line.worthAt?.let { line to it } }
+suspend fun MoneyManagerDatabase.accountWorth(account: Long): List<AccountWorth> {
+    val target = survivorOf(account, activeMerges())
+    val worths = statedFigures().filter { it.accountId == target }.mapNotNull { line -> line.worthAt?.let { line to it } }
     if (worths.isEmpty()) return emptyList()
-    val legs = reconciliationQueries.countedLegs(account).awaitAsList()
+    val name = worths.first().first.account
+    val legs = reconciliationQueries.countedLegs(target, name).awaitAsList()
     return worths.groupBy { it.first.asset }.entries.sortedBy { it.key }.map { [asset, lines] ->
         val ordered =
             lines
@@ -128,9 +145,9 @@ suspend fun MoneyManagerDatabase.accountWorth(account: String): List<AccountWort
                         legs
                             .filter { it.asset == asset && (it.instant?.let(Instant::parse) ?: endOfDay(it.event_date)) <= time }
                             .fold(BigDecimal.ZERO) { sum, leg -> sum + BigDecimal(leg.amount) }
-                    StatedWorth(line.id, time, line.decidedAmount, paidIn)
+                    StatedWorth(line.id, time, line.decidedAmount, paidIn, line.typed)
                 }.sortedWith(compareByDescending<StatedWorth> { it.time }.thenByDescending { it.line })
-        AccountWorth(account, asset, ordered.first(), ordered.drop(1))
+        AccountWorth(target, name, asset, ordered.first(), ordered.drop(1))
     }
 }
 
@@ -264,6 +281,8 @@ private data class StatedTotal(
 private data class StatedFigureLine(
     val id: Long,
     val recordId: Long,
+    val accountId: Long?,
+    val typed: SourceKey?,
     val account: String,
     val asset: String,
     val decidedAmount: BigDecimal,
@@ -273,23 +292,30 @@ private data class StatedFigureLine(
 
 private suspend fun MoneyManagerDatabase.statedFigures(): List<StatedFigureLine> {
     val amounts = decisionsInForce().amounts
-    return reconciliationQueries.statedAccountFigures().awaitAsList().map { it.withAmount(amounts[it.id]?.value) }
+    val merges = activeMerges()
+    return reconciliationQueries.statedAccountFigures().awaitAsList().map {
+        it.withAmount(amounts[it.id]?.value, it.account_id?.let { account -> survivorOf(account, merges) })
+    }
 }
 
-private fun StatedAccountFigures.withAmount(corrected: BigDecimal?) =
-    StatedFigureLine(
-        id,
-        record_id,
-        account,
-        asset,
-        corrected ?: BigDecimal(amount),
-        balance_at?.let(Instant::fromEpochSeconds),
-        worth_at?.let(Instant::fromEpochSeconds),
-    )
+private fun StatedAccountFigures.withAmount(
+    corrected: BigDecimal?,
+    accountId: Long?,
+) = StatedFigureLine(
+    id,
+    record_id,
+    accountId,
+    typed_source_id.takeIf { it != 0L }?.let(::typedSourceKey),
+    account,
+    asset,
+    corrected ?: BigDecimal(amount),
+    balance_at?.let(Instant::fromEpochSeconds),
+    worth_at?.let(Instant::fromEpochSeconds),
+)
 
 /** Main's walk: one point per moment, a break wherever the difference changes. */
 private fun checkAsset(
-    account: String,
+    account: AccountOf,
     asset: String,
     stated: List<StatedPoint>,
     legs: List<CountedLeg>,
@@ -316,7 +342,7 @@ private fun checkAsset(
         }
         points += point
     }
-    return BalanceCheck(account, asset, points, breaks)
+    return BalanceCheck(account.id, account.name, asset, points, breaks)
 }
 
 /** The figure's movements, each at the time it happened: its legs, and the parts of the lines that support a leg, once per leg. */

@@ -36,42 +36,81 @@ sealed interface TypedFact {
         val person: Long,
     ) : TypedFact
 
+    /** Somebody who isn't known yet owns the account: the person is created with it. */
+    data class NewOwner(
+        val name: String,
+    ) : TypedFact
+
     /** How the account's statements write a payment going through it, such as `PAYPAL \*(.+)`. */
     data class Through(
         val pattern: String,
     ) : TypedFact
 }
 
-/** Creates an entity that no source names yet. What the person typed says outright which entity it is. */
+/**
+ * Creates an entity that no source names yet, with what is known about it, as one change. What the person typed says
+ * outright which entity it is.
+ */
 suspend fun MoneyManagerDatabase.createEntity(
     kind: EntityKind,
     name: String,
     at: ChangeStamp,
+    facts: List<TypedFact> = emptyList(),
+    settings: List<Setting> = emptyList(),
+): Long =
+    entityEdit(at) { change ->
+        val id = insertTypedEntity(kind, name, change)
+        typeFacts(id, kind, listOf(TypedFact.Name(name.trim())) + withNewOwners(facts, change, at), change, at)
+        for (setting in settings) writeSetting(id, kind, setting, change, at)
+        id
+    }
+
+private suspend fun MoneyManagerDatabase.insertTypedEntity(
+    kind: EntityKind,
+    name: String,
+    change: Long,
 ): Long {
     val trimmed = name.trim()
     require(trimmed.isNotEmpty()) { "An entity name is required" }
-    return entityEdit(at) { change ->
-        this.entitiesQueries.insertEntity(kind.name, trimmed)
-        val id = this.ledgerQueries.lastId().awaitAsOne()
-        when (kind) {
-            EntityKind.ACCOUNT -> {
-                this.entitiesQueries.insertAccount(id)
-            }
-
-            EntityKind.PERSON -> {
-                this.entitiesQueries.insertPerson(id)
-            }
-
-            EntityKind.ASSET -> {
-                this.assetsQueries.insertAsset(id, trimmed)
-                this.entitiesQueries.addEntityHistory(change, id, "ADDED", "SHOWN_SYMBOL", "Symbol", trimmed)
-            }
+    this.entitiesQueries.insertEntity(kind.name, trimmed)
+    val id = this.ledgerQueries.lastId().awaitAsOne()
+    when (kind) {
+        EntityKind.ACCOUNT -> {
+            this.entitiesQueries.insertAccount(id)
         }
-        this.entitiesQueries.addNameHistory(change, id, "ADDED", trimmed)
-        typeFacts(id, kind, listOf(TypedFact.Name(trimmed)), change, at)
-        id
+
+        EntityKind.PERSON -> {
+            this.entitiesQueries.insertPerson(id)
+        }
+
+        EntityKind.ASSET -> {
+            this.assetsQueries.insertAsset(id, trimmed)
+            this.entitiesQueries.addEntityHistory(change, id, "ADDED", "SHOWN_SYMBOL", "Symbol", trimmed)
+        }
     }
+    this.entitiesQueries.addNameHistory(change, id, "ADDED", trimmed)
+    return id
 }
+
+/** Creates the people that the facts name as new owners, and says them as owners. */
+private suspend fun MoneyManagerDatabase.withNewOwners(
+    facts: List<TypedFact>,
+    change: Long,
+    at: ChangeStamp,
+): List<TypedFact> =
+    facts.map { fact ->
+        if (fact !is TypedFact.NewOwner) return@map fact
+        val person = insertTypedEntity(EntityKind.PERSON, fact.name, change)
+        typeFacts(person, EntityKind.PERSON, listOf(TypedFact.Name(fact.name.trim())), change, at)
+        TypedFact.Owner(person)
+    }
+
+/** Saves the names and identifiers that the entity has now as typed, as editing it confirms it. */
+internal suspend fun MoneyManagerDatabase.confirmEntity(
+    entity: Long,
+    change: Long,
+    at: ChangeStamp,
+) = typeFacts(entity, kindOf(entity), confirmed(entity), change, at)
 
 /**
  * Adds what a person typed about an entity. Editing an entity confirms it: the names and identifiers it has are saved as
@@ -86,8 +125,9 @@ suspend fun MoneyManagerDatabase.addEntityFacts(
     require(facts.isNotEmpty()) { "Nothing to add" }
     entityEdit(at) { change ->
         val kind = kindOf(entity)
-        for (fact in facts) withdrawRefusal(entity, kind, fact, change)
-        typeFacts(entity, kind, confirmed(entity) + facts, change, at)
+        val said = withNewOwners(facts, change, at)
+        for (fact in said) withdrawRefusal(entity, kind, fact, change)
+        typeFacts(entity, kind, confirmed(entity) + said, change, at)
     }
 }
 
@@ -127,7 +167,17 @@ suspend fun MoneyManagerDatabase.removeEntityFact(
             }
 
             is TypedFact.Through -> {
-                error("A way to write going through an account is taken away by deleting what was typed")
+                val typed = queries.typedThroughFacts(entity, fact.pattern).awaitAsList()
+                typed.forEach { queries.deleteEntityFact(it) }
+                if (queries.throughSaidBySources(entity, fact.pattern).awaitAsOne() > 0) {
+                    refuse(change) { this.decisionsQueries.refuseAccountThrough(it, entity, fact.pattern) }
+                } else if (typed.isNotEmpty()) {
+                    queries.addEntityHistory(change, entity, "REMOVED", "THROUGH", THROUGH_LABEL, fact.pattern)
+                }
+            }
+
+            is TypedFact.NewOwner -> {
+                error("A new owner can only be added")
             }
 
             else -> {
@@ -312,6 +362,12 @@ private suspend fun MoneyManagerDatabase.typeFacts(
                 require(kind == EntityKind.ACCOUNT && fact.pattern.isNotBlank()) { "Only an account has a way to go through it" }
                 compileRegex(fact.pattern)
                 queries.insertThrough(id, fact.pattern)
+                queries.addEntityHistory(change, entity, "ADDED", "THROUGH", THROUGH_LABEL, fact.pattern)
+                queries.linkEntityHistorySource(ledgerQueries.lastId().awaitAsOne(), source)
+            }
+
+            is TypedFact.NewOwner -> {
+                error("A new owner is made a person first")
             }
 
             is SavedIdentifier -> {
@@ -342,6 +398,10 @@ private suspend fun MoneyManagerDatabase.alreadyTyped(
         }
 
         is TypedFact.Through -> {
+            queries.typedThroughFacts(entity, fact.pattern).awaitAsList().isNotEmpty()
+        }
+
+        is TypedFact.NewOwner -> {
             false
         }
 
@@ -399,7 +459,11 @@ private suspend fun MoneyManagerDatabase.withdrawRefusal(
                 this.decisionsQueries.refusedOwners(entity, fact.person).awaitAsList()
             }
 
-            is TypedFact.Through, is SavedIdentifier -> {
+            is TypedFact.Through -> {
+                this.decisionsQueries.refusedThroughs(entity, fact.pattern).awaitAsList()
+            }
+
+            is TypedFact.NewOwner, is SavedIdentifier -> {
                 emptyList()
             }
 
@@ -433,6 +497,8 @@ private suspend fun MoneyManagerDatabase.identifierTypeId(
     if (identifier.providerCode) this.assetsQueries.markProviderCodeType(created)
     return created
 }
+
+private const val THROUGH_LABEL = "Goes through"
 
 /** An identifier the entity already has, by its stored type, which an edit saves as typed. */
 internal data class SavedIdentifier(

@@ -35,7 +35,9 @@ suspend fun MoneyManagerDatabase.undoRequest(
                             SourceKey(sourceLifecycleQueries.sourceKey(source.source_id).awaitAsOne()) to
                                 if (source.action == SourceAction.REMOVED.name) SourceChange.RESTORE else SourceChange.REMOVE
                         },
-                edits = this@undoRequest.factsTakenAway(change) + this@undoRequest.entitiesCreated(change),
+                edits =
+                    this@undoRequest.factsTakenAway(change) + this@undoRequest.settingsToRestore(change) +
+                        this@undoRequest.entitiesCreated(change),
                 decisions =
                     decisionsQueries.decisionsOfChangeInForce(change).awaitAsList().map { RequestDecision.Withdraw(it) },
             )
@@ -65,6 +67,10 @@ private suspend fun MoneyManagerDatabase.factsTakenAway(change: Long): List<Edit
                             TypedFact.Owner(fact.value_.toLong())
                         }
 
+                        "THROUGH" -> {
+                            TypedFact.Through(fact.value_)
+                        }
+
                         else -> {
                             entitiesQueries.identifierType(kind.name, fact.label).awaitAsOneOrNull()?.let {
                                 SavedIdentifier(it.id, fact.value_)
@@ -86,7 +92,9 @@ private suspend fun MoneyManagerDatabase.entitiesCreated(change: Long): List<Edi
         .entitiesOnlyTypedInChange(change)
         .awaitAsList()
         .filter { entity ->
-            this.entitiesQueries.entityUses(entity).awaitAsOne() == 0L &&
+            // Somebody it made may own an account only by what it typed, which goes with it.
+            this.entitiesQueries.entityUses(entity).awaitAsOne() ==
+                this.entitiesQueries.ownershipsTypedInChange(entity, change).awaitAsOne() &&
                 this.decisionsQueries
                     .decisionsAboutEntity(entity)
                     .awaitAsList()
