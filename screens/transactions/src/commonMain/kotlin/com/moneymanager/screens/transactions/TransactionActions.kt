@@ -47,6 +47,7 @@ internal fun PaneScope.transactionActions(
             } else {
                 PageAction("It didn't happen") { asked = Asked.DIDNT_HAPPEN }
             },
+            PageAction("Join with another") { open(JoinRef(transaction)) }.takeIf { !found.voided },
             PageAction("Find the refund") { asked = Asked.REFUND }.takeIf { found.mayRefund && found.refundOf == null },
             PageAction("Category") { asked = Asked.CATEGORY },
         )

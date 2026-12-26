@@ -27,7 +27,7 @@ one works in the new design is in the [differences](../differences/).
 - [x] Leave one out of the balances, with a reason, and put it back: E8, U8
 - [x] Refunds linked to their purchase: E11, U8
 - [ ] What a payment was made of, such as a payslip: E7, U8
-- [ ] Say that two records are one payment, or aren't: E8, U8
+- [x] Say that two records are one payment, or aren't: E8, U8
 - [x] Orders on an exchange, and the trades that filled them: E11, U10
 - [x] Payments through other accounts, such as Curve and PayPal: E7, S17, S18
 - [ ] Amounts in another currency on a card statement: E5, U8
