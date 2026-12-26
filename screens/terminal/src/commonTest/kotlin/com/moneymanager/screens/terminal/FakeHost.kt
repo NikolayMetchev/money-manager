@@ -5,6 +5,7 @@ import com.jakewharton.mosaic.terminal.KeyboardEvent
 import com.jakewharton.mosaic.terminal.Terminal
 import com.jakewharton.mosaic.testing.TestMosaic
 import com.jakewharton.mosaic.testing.runMosaicTest
+import com.moneymanager.core.cloud.CloudAccount
 import com.moneymanager.core.cloud.CloudDatabases
 import com.moneymanager.core.engine.finishSetup
 import com.moneymanager.core.session.Databases
@@ -12,6 +13,7 @@ import com.moneymanager.core.strategy.Catalogue
 import com.moneymanager.core.strategy.FolderScanner
 import com.moneymanager.core.strategy.HttpTransport
 import com.moneymanager.credentialvault.UnlockRequest
+import com.moneymanager.credentialvault.VaultState
 import com.moneymanager.credentialvault.testing.InMemoryLocalSettings
 import com.moneymanager.credentialvault.testing.inMemoryCredentialVault
 import com.moneymanager.importfilesource.localfolder.LocalFolderImportFileSource
@@ -19,7 +21,7 @@ import com.moneymanager.pages.frame.DeviceMemory
 import com.moneymanager.pages.frame.LAST_PLACE
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.sources.FolderSources
-import com.moneymanager.pages.wizard.AppFolderPlaces
+import com.moneymanager.pages.wizard.Places
 import com.moneymanager.test.core.cloud.InMemoryCloud
 import com.moneymanager.test.core.db.TEST_DEVICE
 import com.moneymanager.test.core.db.TestLedgers
@@ -29,6 +31,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemTemporaryDirectory
+import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -44,11 +49,19 @@ internal class FakeHost(
     private val setUp: Boolean = true,
     /** Where the person was last. */
     startsAt: Place = Place.ACCOUNTS,
+    /** The cloud that databases and strategies can be kept in. */
+    private val account: CloudAccount? = null,
+    /** What the catalogue is read from. */
+    private val published: HttpTransport = HttpTransport { error("No server in this test") },
 ) : TerminalHost {
     private val store = (startup ?: testLedgers()).store
     private val settings = InMemoryLocalSettings().also { DeviceMemory(it).device[LAST_PLACE] = startsAt }
     val vault = inMemoryCredentialVault()
     val closed = mutableListOf<String>()
+    val inCloud = InMemoryCloud()
+
+    /** Where databases that the app makes go, so that none is made in the app's own folder. */
+    val places = TemporaryPlaces()
 
     override suspend fun withDatabase(
         location: String?,
@@ -56,7 +69,7 @@ internal class FakeHost(
         use: suspend (OpenDatabase) -> Unit,
     ): String? =
         coroutineScope {
-            val cloud = CloudDatabases(store, settings, InMemoryCloud(), { TEST_DEVICE.name })
+            val cloud = CloudDatabases(store, settings, inCloud, { TEST_DEVICE.name })
             val databases = Databases(store, settings, cloud)
             val wanted = location ?: checkNotNull(startup) { "No database to open" }.location
             val opened = if (store.exists(wanted)) databases.open(wanted) else databases.create(wanted)
@@ -66,7 +79,12 @@ internal class FakeHost(
                 launch {
                     vault.unlockRequest.filterNotNull().collect { request: UnlockRequest ->
                         val password = prompter.secret(request.reason)
-                        if (password == null) vault.cancelUnlockRequest() else vault.unlock(password)
+                        val state = vault.state.value
+                        when {
+                            password == null -> vault.cancelUnlockRequest()
+                            state is VaultState.NoFile -> vault.create(state.path, password)
+                            else -> vault.unlock(password)
+                        }
                     }
                 }
             try {
@@ -83,10 +101,10 @@ internal class FakeHost(
                         },
                         FolderSources({ LocalFolderImportFileSource(it) }),
                         { },
-                        account = null,
-                        providers = InMemoryCloud(),
-                        catalogue = { Catalogue(HttpTransport { error("No server in this test") }) },
-                        places = AppFolderPlaces,
+                        account = account,
+                        providers = inCloud,
+                        catalogue = { Catalogue(published, "https://example.invalid") },
+                        places = places,
                         computersName = "This computer",
                     ),
                 )
@@ -101,15 +119,34 @@ internal class FakeHost(
     override fun suggested(): String? = null
 }
 
+/** Files that only the test sees, each name once. */
+internal fun temporaryFile(name: String): String =
+    Path(SystemTemporaryDirectory, "money-manager-${Random.nextLong().toULong()}-$name").toString()
+
+internal class TemporaryPlaces : Places {
+    val made = mutableListOf<String>()
+
+    override suspend fun newLocation(): String = locationFor("money")
+
+    override suspend fun locationFor(name: String): String = temporaryFile("$name.db").also(made::add)
+}
+
 /** Runs the terminal on [startup] in a screen wide enough for a whole test database path. */
 internal fun terminal(
     startup: TestLedgers?,
     setUp: Boolean = true,
     startsAt: Place = Place.ACCOUNTS,
+    account: CloudAccount? = null,
+    published: HttpTransport? = null,
     test: suspend TestMosaic<String>.(FakeHost, TerminalController) -> Unit,
 ) = runBlocking {
     val scope = this
-    val host = FakeHost(startup, setUp = setUp, startsAt = startsAt)
+    val host =
+        if (published == null) {
+            FakeHost(startup, setUp = setUp, startsAt = startsAt, account = account)
+        } else {
+            FakeHost(startup, setUp = setUp, startsAt = startsAt, account = account, published = published)
+        }
     val controller = TerminalController(host)
     runMosaicTest {
         state.size.value = Terminal.Size(columns = 240, rows = 24)

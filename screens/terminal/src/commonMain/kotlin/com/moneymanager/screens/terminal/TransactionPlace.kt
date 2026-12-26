@@ -219,5 +219,5 @@ private fun PlaceScope.findPurchase(refund: Long) =
 internal fun PlaceScope.pickCategory(apply: (Long?) -> Unit) =
     act {
         val categories = pages.payments.choices().categories
-        pickOne("Category", listOf<Pair<Long?, String>>(null to "No category") + categories.map { it.id to it.name }, null, apply)
+        pickOne("Category", listOf<Pair<Long?, String>>(null to "No category") + categories.map { it.id to it.name }, null, apply = apply)
     }

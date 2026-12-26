@@ -3,9 +3,11 @@ package com.moneymanager.screens.terminal
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import com.jakewharton.mosaic.layout.KeyEvent
 import com.moneymanager.terminal.Prompter
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -68,6 +70,15 @@ class DialogPrompter : Prompter {
         text: String,
     ) {
         info = Info(title, text)
+    }
+
+    /** As [inform], and waits until it is closed, for what has to be read before what is asked next. */
+    suspend fun read(
+        title: String,
+        text: String,
+    ) {
+        inform(title, text)
+        snapshotFlow { info }.first { it == null }
     }
 
     override fun error(message: String) {

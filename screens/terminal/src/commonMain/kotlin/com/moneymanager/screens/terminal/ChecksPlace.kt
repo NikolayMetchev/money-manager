@@ -389,7 +389,7 @@ private fun PlaceScope.comparisonLines(
             title: String,
             picks: List<AccountPick>,
             apply: (Long) -> Unit,
-        ) = add(Line("  $title …", key = "pick $title", open = { pickOne(title, picks.map { it.id to it.name }, null, apply) }))
+        ) = add(Line("  $title …", key = "pick $title", open = { pickOne(title, picks.map { it.id to it.name }, null, apply = apply) }))
         choose("Account", page.accounts) { state.filter = state.filter.copy(account = it) }
         choose("Asset", page.assets) { state.filter = state.filter.copy(asset = it) }
         add(

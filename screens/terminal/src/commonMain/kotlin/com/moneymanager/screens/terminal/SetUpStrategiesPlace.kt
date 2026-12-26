@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import com.moneymanager.core.model.CatalogueKind
+import com.moneymanager.core.strategy.CatalogueState
 import com.moneymanager.core.strategy.DifferingPart
 import com.moneymanager.core.strategy.KeepSide
 import com.moneymanager.files.expandTilde
@@ -200,21 +202,33 @@ internal fun CataloguePlace(
                     )
                     if (line.offers != null) {
                         offer(scope, line.offers.orEmpty(), "offer $index ${line.name}") {
-                            scope.act {
-                                val change = catalogue.review(line)
-                                scope.pages.runs.review { change }
-                                scope.session.goTo(Place.SOURCES)
+                            when {
+                                // Assets and aliases change what is matched, so what they would do is reported first.
+                                line.item.entry.kind == CatalogueKind.ASSETS -> {
+                                    scope.pages.runs.review { catalogue.review(line) }
+                                    scope.session.goTo(Place.SOURCES)
+                                }
+
+                                line.item.state == CatalogueState.NOT_ADDED -> {
+                                    add(listOf(line))
+                                }
+
+                                // What would be replaced is shown first.
+                                else -> {
+                                    scope.act { state.differences = line to catalogue.differences(line) }
+                                }
                             }
                         }
                     }
-                    if (line in page.updatable) {
-                        add(
-                            Line("      What differs", key = "differs $index", open = {
-                                scope.act { state.differences = line to catalogue.differences(line) }
-                            }),
-                        )
+                    state.differences?.takeIf { it.first == line }?.let {
+                        partLines(it.second)
+                        if (it.second.isEmpty()) add(note("      Nothing that shows differs"))
+                        val take = if (line.offers == "Compare") "Take the published one" else line.offers.orEmpty()
+                        offer(scope, take, "take $index") {
+                            state.differences = null
+                            add(listOf(line))
+                        }
                     }
-                    state.differences?.takeIf { it.first == line }?.let { partLines(it.second) }
                 }
             }
         }
@@ -276,7 +290,7 @@ private fun PlaceScope.addConnection(provider: ProviderChoice) =
     act {
         val connections = checkNotNull(pages.setupPages.connections)
         val steps = listOfNotNull(provider.page) + provider.steps
-        if (steps.isNotEmpty()) prompter.inform(provider.strategy, steps.joinToString("\n"))
+        if (steps.isNotEmpty()) prompter.read(provider.strategy, steps.joinToString("\n"))
         val name = prompter.text("Name", provider.strategy) ?: return@act
         val secrets = mutableMapOf<String, String>()
         for (secret in provider.secrets) secrets[secret] = prompter.secret(secret) ?: return@act
@@ -312,9 +326,11 @@ internal fun ConnectionPlace(
                     scope.session.goTo(Place.SOURCES)
                 }
                 add(
-                    tick("Download when nobody is asked", page.unasked, key = "unasked") {
-                        scope.act { scope.settle(connections.setUnasked(page.id, it)) }
-                    },
+                    scope.saves(
+                        tick("Download when nobody is asked", page.unasked, key = "unasked") {
+                            scope.act { scope.settle(connections.setUnasked(page.id, it)) }
+                        },
+                    ),
                 )
                 offer(scope, "Rename") { scope.ask("Name", page.name) { scope.settle(connections.rename(page.id, it)) } }
                 offer(scope, "Replace its secrets") {
