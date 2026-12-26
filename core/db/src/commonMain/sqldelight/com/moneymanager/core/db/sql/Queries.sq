@@ -539,6 +539,24 @@ FROM (
           WHERE transaction_record.source_id = :source) AS mine
 );
 
+-- For what is covered: the first and last day of each source that is a statement of an account.
+coverageStatements:
+SELECT leg_account.account_id, transaction_record.source_id,
+    coalesce(min(transaction_record.event_date), '') AS first_date,
+    coalesce(max(transaction_record.event_date), '') AS last_date
+FROM record_line
+JOIN record_line_match ON record_line_match.line_id = record_line.id
+JOIN leg_account ON leg_account.leg_id = record_line_match.leg_id
+JOIN transaction_record ON transaction_record.id = record_line.record_id
+WHERE record_line.standing = 'OWN'
+    AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
+GROUP BY leg_account.account_id, transaction_record.source_id;
+
+-- Up to when each download fetched everything it asked for.
+downloadReach:
+SELECT source_id, CAST(max(covers_until) AS INTEGER) AS covers_until
+FROM api_download_coverage GROUP BY source_id;
+
 sourceHistory:
 SELECT change.id, change.happened_at, device.name AS device, change_source.action
 FROM change_source

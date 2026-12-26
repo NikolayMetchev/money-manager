@@ -31,6 +31,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import com.moneymanager.compose.navigation.mouseButtonNavigation
 import com.moneymanager.pages.frame.Appearance
+import com.moneymanager.pages.frame.FilteredByPerson
 import com.moneymanager.pages.frame.Location
 import com.moneymanager.pages.frame.Navigation
 import com.moneymanager.pages.frame.PageRef
@@ -108,7 +109,8 @@ fun AppFrame(
     val location = navigation.current
     val content: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier) {
-            if (location.place.filteredByPerson && everyone.isNotEmpty()) {
+            val filtered = location.place.filteredByPerson || location.path.any { it is FilteredByPerson }
+            if (filtered && everyone.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.End) {
                     PeopleFilter(everyone, filter, onChoose = {
                         showOnly(it)

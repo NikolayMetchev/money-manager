@@ -1,0 +1,134 @@
+package com.moneymanager.screens.sources
+
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.v2.runComposeUiTest
+import com.moneymanager.core.strategy.FolderScanner
+import com.moneymanager.core.strategy.HttpTransport
+import com.moneymanager.core.strategy.SourceFile
+import com.moneymanager.credentialvault.testing.unlockedCredentialVault
+import com.moneymanager.importfilesource.source.ImportFileSource
+import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.pages.sources.Outside
+import com.moneymanager.pages.sources.RunState
+import com.moneymanager.pages.sources.Runs
+import com.moneymanager.pages.sources.SourcePages
+import com.moneymanager.screens.frame.AppFrame
+import com.moneymanager.tasks.TaskManager
+import com.moneymanager.test.core.db.TEST_DEVICE
+import com.moneymanager.test.core.db.testLedgers
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+
+private fun statement(
+    name: String,
+    vararg rows: String,
+) = SourceFile(
+    name,
+    (listOf("TransactionDate,Description,Value,AccountBalance,AccountName,AccountNumber") + rows)
+        .joinToString("\n")
+        .encodeToByteArray(),
+)
+
+private val JANUARY =
+    statement(
+        "january.csv",
+        "20260101,Opening deposit,1000.00,1000.00,Saver,10000001",
+        "20260131,Interest,3.00,1003.00,Saver,10000001",
+    )
+
+// February is missing, and its balance says that money went out.
+private val MARCH =
+    statement(
+        "march.csv",
+        "20260301,Interest,3.00,793.60,Saver,10000001",
+        "20260331,Interest,3.00,796.60,Saver,10000001",
+    )
+
+private val noFolders: suspend (String) -> ImportFileSource = { error("No folders") }
+
+private fun ComposeUiTest.waitForText(text: String) =
+    waitUntil(timeoutMillis = 30_000) { onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+private suspend fun Runs.add(file: SourceFile) {
+    addFiles(listOf(file))
+    val shown = state.first { it is RunState.Shown } as RunState.Shown
+    val confirm: PageAction = checkNotNull(shown.view.confirm)
+    confirm.run()
+    state.first { it is RunState.Shown && it.view.confirm == null }
+    dismiss()
+}
+
+private fun coverage(
+    vararg files: SourceFile,
+    test: suspend ComposeUiTest.() -> Unit,
+) = runBlocking {
+    val ledgers = testLedgers()
+    val ledger = ledgers.store.open(ledgers.location)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    try {
+        val vault = unlockedCredentialVault()
+        val runs =
+            Runs(
+                ledger,
+                { TEST_DEVICE },
+                TaskManager(scope),
+                Outside(vault, { HttpTransport { error("No server in this test") } }) { device ->
+                    FolderScanner(ledger.database, noFolders, noFolders, device)
+                },
+            )
+        files.forEach { runs.add(it) }
+        val screens = SourceScreens(SourcePages(ledger.database) { TEST_DEVICE }, runs, vault)
+        runComposeUiTest {
+            setContent { AppFrame(listOf(screens), changes = ledger.marks()) }
+            onAllNodesWithText("Sources").onFirst().performClick()
+            waitForText("What is covered")
+            onNodeWithText("What is covered").performClick()
+            test()
+        }
+    } finally {
+        scope.cancel()
+        ledger.close()
+        ledgers.delete()
+    }
+}
+
+class CoverageScreensTest {
+    @Test
+    fun `with nothing added it says so`() =
+        coverage {
+            waitForText("Nothing has been added yet")
+        }
+
+    @Test
+    fun `an account shows its bar and what is missing and a bar lists its sources`() =
+        coverage(JANUARY, MARCH) {
+            waitForText("Marcus")
+            waitForText("February 2026 is missing. The balance says that 212.4 GBP went out")
+
+            onNodeWithContentDescription("Bar of Marcus").performTouchInput { click(centerLeft) }
+            waitForText("Sources of 1 January 2026")
+            waitForText("january.csv")
+            onAllNodesWithContentDescription("Add for Marcus", substring = true).onFirst().assertIsDisplayed()
+
+            onNodeWithText("▸ Marcus").performClick()
+            waitForText("▾ Marcus")
+
+            onNodeWithText("By account").performClick()
+            onNodeWithText("By strategy").performClick()
+            waitForText("to 31 March")
+        }
+}

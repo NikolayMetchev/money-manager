@@ -462,8 +462,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U12. Build:** [Sources](../design/ui/sources.md), with adding and the report. The list, a source's page with its rows or
   what its download asked, adding files, looking through folders and downloading, the report before and after with Undo, and
   read again, remove, restore and erase. In `pages/sources` and `screens/sources`; the desktop app shows them.
-- [ ] **U12a. Build:** Sources, [what is covered](../design/ui/sources.md#what-is-covered): which days each account has a
-  statement or a download for, and the holes. It takes over the old tests of the import timeline.
+- [x] **U12a. Build:** Sources, [what is covered](../design/ui/sources.md#what-is-covered): which days each account has a
+  statement or a download for, and the holes. A bar for each account or strategy, a line for each kind of source, the
+  sources of a day, what a balance says is missing, and "Add" for it. It takes over the old tests of the import timeline.
 - [ ] **U12b. Build:** the rest of [Sources](../design/ui/sources.md). Filters and choosing several, the groups' counts, a PDF's
   pages and text, a SQLite file's tables, a whole answer of a download, choosing or making a strategy for a file nothing
   reads, typing what can't be read, a download saved as a file, a folder's page and settings, Google Drive folders, adding

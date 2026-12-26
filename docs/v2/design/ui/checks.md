@@ -325,7 +325,7 @@ when they are opened.
 **Still to be added** (U18a):
 
 - **Balance points and the amounts of a break in parts,** as a file can state a balance in every row.
-- **What is covered,** for "nothing covers these days" (with U12a).
+- **The finding "nothing covers these days",** from `SourceQueries.coverage`.
 - **What of ours is near an event beyond the days that the comparison covers.**
 - **`DetailQueries.evidence` for a record,** as an event of theirs has no amount of ours to ask by.
 - **`SourceQueries.rows`:** what became of a comparison's row: agrees, only theirs, ignored, counted, or not compared.
