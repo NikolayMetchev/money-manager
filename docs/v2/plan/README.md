@@ -545,13 +545,10 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   went, a job's first payslip, how much of a difference a missing payslip would explain, and the ways here from an account,
   To do and Checks. It takes over the old tests of payslips and P60s, but those about a PDF that nothing reads, which are
   U16b's.
-- [ ] **U16b. A payslip or P60 that nothing reads, [in the form](../design/ui/pay.md#correcting-what-was-misread).** The file's page
-  can only have its text typed line by line (U12c). Still to build: reading from its text the kind, the pay day or tax year
-  and the job; opening Pay's form from the file's page, started from the nearest payslip that adds up; choosing payslip or
-  P60 and the job there; and saving what was typed against that file. [Sources](../design/ui/sources.md#when-nothing-recognises-a-file)
-  offers the form only for a file that was read, so it changes with this. It takes over the old tests of `DocumentHints`,
-  `PdfManualEntryRecorder`, `PdfManualEntryScreens` and the rest of `ManualEntryDialog`, `ManualEntryPrefill` and
-  `PayslipEditE2E`.
+- [x] **U16b. A payslip or P60 that nothing reads, [in the form](../design/ui/pay.md#correcting-what-was-misread).** The
+  page of a PDF that gave no payment offers "Type it as a payslip or P60". The form starts from the kind, the day and the
+  job that can be made out of its text, and the rest from the job's payslips; the kind and the job can be chosen there, and
+  what is typed is saved against the file, as the page in view. The terminal has no Pay, so it isn't there.
 - [x] **U17. Design:** [Checks](../design/ui/checks.md). A balance that doesn't agree is shown with what could explain it, and
   a comparison starts with what doesn't agree and counts the rest.
 - [x] **U17a. What comparing needs from the engine.** One of their events agrees with several of ours, what only compares

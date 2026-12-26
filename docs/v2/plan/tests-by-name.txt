@@ -2859,31 +2859,31 @@ app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/paysli
   a duplicate of a saved line is added -> differs
   one of two identical saved lines removed is shown -> differs
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/DocumentHintsTest.kt
-  a clean payslip gives its kind and pay day and employment
-  an OCR pay day with stray spaces and separators is still read
-  the pay day line wins over an earlier date
-  a pay day label wins over an earlier bare date label
-  a payment advice with a two-digit year and leading zeros on its number is read
-  a date with a month name between digits is read
-  a date that is not a date is ignored
-  a P60 gives its tax year
-  a P60 tax year is read from its end date when the title is garbled
-  text that says nothing gives nothing
-  an employment is named only when the text points to one
+  a clean payslip gives its kind and pay day and employment -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/DocumentHintsTest.kt: a clean payslip gives its kind and pay day and job
+  an OCR pay day with stray spaces and separators is still read -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/DocumentHintsTest.kt: a pay day with stray spaces and other separators is still read
+  the pay day line wins over an earlier date -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/DocumentHintsTest.kt: the pay day line wins over an earlier date
+  a pay day label wins over an earlier bare date label -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/DocumentHintsTest.kt: a pay day label wins over an earlier bare date label
+  a payment advice with a two-digit year and leading zeros on its number is read -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/DocumentHintsTest.kt: a payment advice with a two digit year and leading zeros on its number is read
+  a date with a month name between digits is read -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/DocumentHintsTest.kt: a date with a month name between digits is read
+  a date that is not a date is ignored -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/DocumentHintsTest.kt: a date that is not a date is ignored
+  a P60 gives its tax year -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/DocumentHintsTest.kt: a P60 gives its tax year
+  a P60 tax year is read from its end date when the title is garbled -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/DocumentHintsTest.kt: a P60 tax year is read from its end date when the title is garbled
+  text that says nothing gives nothing -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/DocumentHintsTest.kt: text that says nothing gives nothing
+  an employment is named only when the text points to one -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/DocumentHintsTest.kt: a job is named only when the text points to one
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/ManualEntryDialogTest.kt
   the form starts from the draft and saving hands back the typed lines -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayCorrectionTest.kt: a misread payslip is corrected and can go back to what the PDF says
   an invalid form cannot be saved -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a form that does not add up cannot be saved and says why
-  a payslip read without earnings says why it cannot be saved until one is added
-  switching to P60 shows the P60 form
+  a payslip read without earnings says why it cannot be saved until one is added -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/FromFileTest.kt: a new job is named on the form and its employer pays what it earns
+  switching to P60 shows the P60 form -> screens/pay/src/jvmTest/kotlin/com/moneymanager/screens/pay/TypeFileScreensTest.kt: a file that nothing reads is typed in the form of pay and saved against it
   a P60 is saved as its typed lines -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: correcting a P60 starts from its own figures and not the sum of the payslips
-  prefill with nothing known says so
-  a save that fails shows why and can be tried again
-  picking a known employment prefills the form from its payslips
-  prefilling a P60 with nothing known says so
+  prefill with nothing known says so -> differs
+  a save that fails shows why and can be tried again -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/FromFileTest.kt: a file stays as it was until the change is confirmed and a refusal can be tried again
+  picking a known employment prefills the form from its payslips -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/FromFileTest.kt: choosing a job starts the form from its payslips
+  prefilling a P60 with nothing known says so -> differs
   an edit starts the form from the document it edits -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayCorrectionTest.kt: a misread payslip is corrected and can go back to what the PDF says
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/ManualEntryPrefillTest.kt
   a badly scanned payslip is prefilled from the nearest one that adds up -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a payslip is started from one that adds up and not from a badly read one
-  with no date the newest payslip that adds up is the start
+  with no date the newest payslip that adds up is the start -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/FromFileTest.kt: without a day the newest payslip is the start and no day is made up
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/P60ScreenTest.kt
   a P60 that differs from its payslips is flagged with its figures -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a P60 that differs from its payslips is flagged with its figures
   a year with payslips and no P60 is filled in from the payslips -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a year with payslips and no P60 is filled in from them with the tax code before
@@ -2911,17 +2911,17 @@ app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/paysli
   focusing an amount selects it so typing replaces it -> differs
   saving an edit shows its progress then closes the form while the payslips reload -> screens/pay/src/jvmTest/kotlin/com/moneymanager/screens/pay/PayScreensTest.kt: the missing month is filled in from the payslip before it and saved
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/PdfManualEntryRecorderTest.kt
-  typing a garbled PDF records it against the same file and imports it
-  a typed copy is replaced by the entry recorded against the PDF it came from
-  the PDF of a typed copy is found and a PDF its own file holds is used as it is
-  a payslip is described by a PDF named for its pay day and employment
-  an entry in place of a copy that holds more than the document is refused
-  a failed entry keeps an ignored copy ignored
-  a failed entry in place of a typed copy books the copy again
-  typing it again replaces what the file booked
-  typing it again matches the database once rather than on each side of the import
-  a restore that does not import again says the booking was lost
-  a document no strategy imports leaves the file as it was
+  typing a garbled PDF records it against the same file and imports it -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/FromFileTest.kt: what is typed is saved against the file and can be typed again
+  a typed copy is replaced by the entry recorded against the PDF it came from -> differs
+  the PDF of a typed copy is found and a PDF its own file holds is used as it is -> differs
+  a payslip is described by a PDF named for its pay day and employment -> differs
+  an entry in place of a copy that holds more than the document is refused -> differs
+  a failed entry keeps an ignored copy ignored -> differs
+  a failed entry in place of a typed copy books the copy again -> differs
+  typing it again replaces what the file booked -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/FromFileTest.kt: what is typed is saved against the file and can be typed again
+  typing it again matches the database once rather than on each side of the import -> differs
+  a restore that does not import again says the booking was lost -> differs
+  a document no strategy imports leaves the file as it was -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/FromFileTest.kt: a file stays as it was until the change is confirmed and a refusal can be tried again
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/RunningTotalsScreenTest.kt
   a gap the bank paid is shown as its salary payment -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a missing month that the bank paid is one row and is filled in from the payslip before it
   a year that prints no totals at all says so in its grid -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a year whose payslips print no totals says so
@@ -3099,14 +3099,14 @@ app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/ManualEntriesE2ETe
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/MonzoImportAuditE2ETest.kt
   imported account audit history shows API Import source and navigates to API traffic
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/PayslipEditE2ETest.kt
-  editingATypedCopyOpensTheStoredPdfBesideTheForm
+  editingATypedCopyOpensTheStoredPdfBesideTheForm -> differs
   clickingAPayslipInTheP60OpensItOnThePayslipsTab -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a month of a year leads to its payslip and a skipped one to filling it in
   savingAnEditedPayslipClosesTheForm -> screens/pay/src/jvmTest/kotlin/com/moneymanager/screens/pay/PayScreensTest.kt: the missing month is filled in from the payslip before it and saved
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/PdfManualEntryScreensTest.kt
-  the manual entry dialog reads the file then records what is typed
-  the manual entry dialog says when the file is gone
-  the file screen offers manual entry for a PDF and says when it was typed
-  the shared host records what is typed and imports the file
+  the manual entry dialog reads the file then records what is typed -> screens/pay/src/jvmTest/kotlin/com/moneymanager/screens/pay/TypeFileScreensTest.kt: a file that nothing reads is typed in the form of pay and saved against it
+  the manual entry dialog says when the file is gone -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/FromFileTest.kt: only a PDF that is kept can be typed
+  the file screen offers manual entry for a PDF and says when it was typed -> screens/pay/src/jvmTest/kotlin/com/moneymanager/screens/pay/TypeFileScreensTest.kt: a file that nothing reads is typed in the form of pay and saved against it
+  the shared host records what is typed and imports the file -> screens/pay/src/jvmTest/kotlin/com/moneymanager/screens/pay/TypeFileScreensTest.kt: a file that nothing reads is typed in the form of pay and saved against it
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/PeopleScreenTest.kt
   editPersonShowsProgressUntilSaveCompletes
   filtersByNameAndAccountAndOpensAnyOwnedAccount

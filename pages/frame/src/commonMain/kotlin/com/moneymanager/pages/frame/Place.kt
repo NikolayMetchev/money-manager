@@ -90,3 +90,8 @@ data class ComparedEventRef(
     val comparison: String,
     val record: Long,
 ) : PageRef
+
+/** Pay's form for the file [source] that nothing read, to type it as a payslip or P60. */
+data class TypePayRef(
+    val source: Long,
+) : WholeWidth

@@ -9,6 +9,7 @@ import com.moneymanager.core.engine.RequestDecision
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.typedRecordId
 import com.moneymanager.core.imports.Change
+import com.moneymanager.core.imports.pdfText
 import com.moneymanager.core.imports.previewOnCopy
 import com.moneymanager.core.imports.typedPages
 import com.moneymanager.core.model.ChangeStamp
@@ -19,7 +20,9 @@ import com.moneymanager.core.queries.CheckQueries
 import com.moneymanager.core.queries.DetailQueries
 import com.moneymanager.core.queries.NetPay
 import com.moneymanager.core.queries.PayAt
+import com.moneymanager.core.queries.PayFigures
 import com.moneymanager.core.queries.PayFile
+import com.moneymanager.core.queries.PayJob
 import com.moneymanager.core.queries.PayLineKind
 import com.moneymanager.core.queries.PayOfAccount
 import com.moneymanager.core.queries.PayQueries
@@ -36,7 +39,16 @@ import com.moneymanager.pages.parts.Signs
 import com.moneymanager.pages.parts.dateText
 import com.moneymanager.pages.parts.figure
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.Month
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+
+private const val FIRST_TAX_DAY = 6
+
+/** Who the tax is paid to, as the built-in strategies name it. */
+private const val TAX_OFFICE = "HMRC"
 
 /** The pages of Pay. They read through `core/queries`, and hand the engine one request for each action. */
 class PayPages(
@@ -240,6 +252,92 @@ class PayPages(
     }
 
     /**
+     * The form that types the file [sourceId], which nothing read, as a payslip or a P60 of one of its pages. It starts from
+     * what can be made out of the file's text, and the rest from the job's payslips. Null if it isn't a PDF that is kept.
+     */
+    suspend fun fromFile(
+        sourceId: Long,
+        choice: FileChoice = FileChoice(),
+    ): PayForm? {
+        val file =
+            pay.file(sourceId)?.takeIf { it.bytes.isNotEmpty() && it.name.endsWith(".pdf", ignoreCase = true) } ?: return null
+        val text = withContext(ioDispatcher) { database.pdfText(sourceId, file.name, file.bytes) }
+        val jobs = pay.overview(today()).jobs
+        val hints = documentHints(text.flatten(), jobs.map { it.subject })
+        val job = jobs.firstOrNull { it.subject == (choice.job ?: hints.job) }
+        val form =
+            if (choice.document ?: (hints.kind == DocumentKind.P60)) {
+                yearFromFile(job, hints.taxYear, choice.date ?: hints.payDay)
+            } else {
+                payslipFromFile(job, choice.date ?: hints.payDay)
+            }
+        val page = text.indexOfFirst { documentKind(it) != null }.coerceAtLeast(0)
+        return form.copy(
+            mode = FormMode.Correct(sourceId, listOf(page)),
+            title = if (form.document) "Type this ${form.title}" else "Type this payslip",
+            takeReceived = false,
+            fromFile = FromFile(file.name, jobs.map { JobName(it.subject, jobName(it.employer, it.employee)) }),
+        )
+    }
+
+    /** The payslip of [job] before [day], with what wasn't made out left empty. Without a job it is empty altogether. */
+    private suspend fun payslipFromFile(
+        job: PayJob?,
+        day: LocalDate?,
+    ): PayForm {
+        val start = job?.let { fillPayslip(it.subject, day ?: today()) } ?: blankPayslip(job?.subject.orEmpty(), day)
+        return if (day == null) start.copy(date = "", period = "", missing = null) else start
+    }
+
+    /** The document of a year, named by [PayForm.title], started from the sum of the payslips of [job] if it has any. */
+    private suspend fun yearFromFile(
+        job: PayJob?,
+        taxYear: Int?,
+        day: LocalDate?,
+    ): PayForm {
+        val starts = job?.years?.firstOrNull()?.start ?: LocalDate(today().year, Month.APRIL, FIRST_TAX_DAY)
+        val year =
+            when {
+                taxYear != null -> LocalDate(taxYear, starts.month, starts.day)
+
+                day != null -> yearOfDay(day, starts)
+
+                // A document is of a year that has ended.
+                else -> yearOfDay(today().minus(1, DateTimeUnit.YEAR), starts)
+            }
+        val found = job?.let { fillYear(it.subject, year) }
+        if (found != null) return found
+        val blank = pay.blank()
+        val subject = job?.subject.orEmpty()
+        return PayForm(
+            mode = FormMode.Fill,
+            document = true,
+            title = "P60",
+            subject = subject,
+            employer = subject.substringBeforeLast(" #"),
+            employee = subject.substringAfterLast(" #", ""),
+            from = "",
+            date = dateText(year.plus(1, DateTimeUnit.YEAR).minus(1, DateTimeUnit.DAY)),
+            period = "",
+            weekly = false,
+            yearStart = year,
+            asset = blank.asset ?: AssetName(AssetKey.Named(""), ""),
+            lines = emptyList(),
+            totals =
+                listOf(
+                    FormTotal(PayFigures.TAXABLE, "", ""),
+                    FormTotal("Income tax", TAX_OFFICE, ""),
+                    FormTotal("National Insurance", TAX_OFFICE, ""),
+                ),
+            taxCode = "",
+            received = null,
+            takeReceived = false,
+            accounts = blank.accounts,
+            job = NewJob("${starts.day} ${starts.month.name.lowercase().replaceFirstChar(Char::uppercase)}", blank.assets),
+        )
+    }
+
+    /**
      * The forms that start from what a payslip says now: they change what was typed, or type the page of a file that was
      * misread. A page is typed whole, so there is one form for each payslip on it. Empty if neither can be done.
      */
@@ -378,7 +476,7 @@ class PayPages(
             is FormMode.Correct -> {
                 val typed =
                     buildMap {
-                        put(mode.pages.first(), forms.flatMap { it.typedPage(day) })
+                        put(mode.pages.first(), forms.flatMap { it.named(day).typedPage(day) })
                         // What ran over more pages is all on the first now.
                         for (page in mode.pages.drop(1)) put(page, emptyList())
                     }
@@ -432,10 +530,21 @@ class PayPages(
             val now = stamp()
             val typed = change(database.typedPages(sourceId))
             when (val reading = readFile(SourceFile(file.name, file.bytes, typed = typed), now.time)) {
-                is FileReading.Read -> preview(title, ImportRequest(files = listOf(reading.file), time = now))
-                is FileReading.CannotRead -> Outcome.Refused(reading.reason)
-                is FileReading.NotRecognised -> Outcome.Refused("Nothing can read ${file.name}")
-                is FileReading.Several -> Outcome.Refused("More than one strategy fits ${file.name}")
+                is FileReading.Read -> {
+                    preview(title, ImportRequest(files = listOf(reading.file), time = now))
+                }
+
+                is FileReading.CannotRead -> {
+                    Outcome.Refused(reading.reason)
+                }
+
+                is FileReading.NotRecognised -> {
+                    Outcome.Refused("Nothing can read ${file.name} without what was typed. Remove the file to take it out.")
+                }
+
+                is FileReading.Several -> {
+                    Outcome.Refused("More than one strategy fits ${file.name}")
+                }
             }
         }
 

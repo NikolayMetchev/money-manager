@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.Place
+import com.moneymanager.pages.frame.TypePayRef
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.pay.CorrectPayslipRef
 import com.moneymanager.pages.pay.CorrectYearRef
@@ -45,6 +46,7 @@ class PayScreens(
             is FillYearRef -> ({ FormPane(pages, why, ref) { listOfNotNull(pages.fillYear(ref.subject, ref.start)) } })
             is CorrectPayslipRef -> ({ FormPane(pages, why, ref) { pages.correct(ref.transaction) } })
             is CorrectYearRef -> ({ FormPane(pages, why, ref) { pages.correctYear(ref.subject, ref.start) } })
+            is TypePayRef -> ({ TypeFilePane(pages, why, ref) })
             else -> null
         }
 

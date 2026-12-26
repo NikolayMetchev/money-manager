@@ -11,8 +11,10 @@ import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.queries.FolderEntry
+import com.moneymanager.core.queries.PdfQueries
 import com.moneymanager.core.strategy.FileReading
 import com.moneymanager.core.strategy.FolderScan
+import com.moneymanager.core.strategy.OpenedFile
 import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.core.strategy.Strategy
 import com.moneymanager.core.strategy.askingForAccount
@@ -188,6 +190,30 @@ suspend fun MoneyManagerDatabase.typedPages(source: Long): Map<Int, List<String>
             .groupBy({ it.page }, { it.text })
     // A typed page with no lines is one that was blanked, and it stays so.
     return typed.associate { it.toInt() to lines[it].orEmpty() }
+}
+
+/**
+ * The text of the PDF [source] line by line, a page at a time: as it was last read, or read now where nothing has. A page
+ * that nothing can read is empty, and so is a file that can't be opened.
+ */
+suspend fun MoneyManagerDatabase.pdfText(
+    source: Long,
+    name: String,
+    bytes: ByteArray,
+): List<List<String>> {
+    val pdfs = PdfQueries(this)
+    val count = pdfs.pageCount(source)
+    if (count > 0) {
+        return (0 until count).map { index ->
+            pdfs
+                .page(source, index)
+                ?.lines
+                ?.map { it.text }
+                .orEmpty()
+        }
+    }
+    return runCatchingCancellable { OpenedFile(SourceFile(name, bytes)).pages().map { page -> page.lines.map { it.text } } }
+        .getOrDefault(emptyList())
 }
 
 private suspend fun ImportRun.sourcesIn(folder: Long): List<Long> =

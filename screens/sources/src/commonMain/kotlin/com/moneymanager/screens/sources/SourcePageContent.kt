@@ -13,6 +13,7 @@ import com.moneymanager.pages.accounts.AccountRef
 import com.moneymanager.pages.accounts.UnidentifiedRef
 import com.moneymanager.pages.frame.ChangeRef
 import com.moneymanager.pages.frame.StrategyRef
+import com.moneymanager.pages.frame.TypePayRef
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.sources.ContentView
 import com.moneymanager.pages.sources.ReportRef
@@ -84,6 +85,8 @@ internal fun PaneScope.SourcePageContent(
                     listOfNotNull(
                         PageAction("Type what it says", writes = true) { open(TypingRef(ref.source)) }
                             .takeIf { page.pdf && source.state != SourceState.REMOVED },
+                        PageAction("Type it as a payslip or P60", writes = true) { open(TypePayRef(ref.source)) }
+                            .takeIf { page.typedAsPay },
                         source.strategy?.let { name ->
                             PageAction("How it is read") { open(StrategyRef(name, ref.source)) }
                         },

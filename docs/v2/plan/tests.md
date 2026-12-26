@@ -91,7 +91,7 @@ A check compares the list with the code and with this page. It fails when
 - [x] Audit screens: **8**. U6, U20
 - [ ] Editors of strategies and rules: **92**. U24, U24a, U24b, U24d
 - [ ] Files, downloads and the timeline: **111**. U12, U12a, U12b, U12c, U12d, U12e
-- [ ] Payslips and P60s: **65**. U16, U16b, S3
+- [x] Payslips and P60s: **65**. U16, U16b, S3
 - [ ] Reconciliation: **54**. U14, U18
 - [x] Settings: **9**. U22a, U22b
 - [ ] Whole journeys through the app, the wizard, errors: **87**. The page where each journey ends
@@ -236,3 +236,6 @@ differently](../differences/import-engine/README.md#what-will-behave-differently
 | Pay: the mouse wheel scrolls a long year of running totals | The grid of a year scrolls by itself | It is part of the page, which scrolls | One page, one scroll |
 | Pay: focusing an amount selects it so typing replaces it | A focused amount is selected | It is typed in as any other field | One input for every amount |
 | Pay: payslips of one pay date in different periods have their own keys; selecting a payslip remembers it where the Payslips tab restores its selection from | A tab remembers the payslip chosen on it | Each payslip has a page of its own | Every thing has a page |
+| Pay: prefill with nothing known says so; prefilling a P60 with nothing known says so | A button fills the form from other documents, and says when there are none | The form opens already filled with what there is, and empty where there is nothing | Nothing has to be asked for, so nothing has to be refused |
+| Pay: a typed copy is replaced by the entry recorded against the PDF it came from; the PDF of a typed copy is found and a PDF its own file holds is used as it is; a payslip is described by a PDF named for its pay day and employment; an entry in place of a copy that holds more than the document is refused; a failed entry keeps an ignored copy ignored; a failed entry in place of a typed copy books the copy again; editingATypedCopyOpensTheStoredPdfBesideTheForm | A payslip typed with no file is a file of its own, and typing its PDF later puts it in the place of that copy | What a person typed with no file is theirs, and typing a PDF is another reading of the same file; the two are one payslip by their identifier | [A payslip that was typed and its file](../design/ui/pay.md#when-things-arent-normal) need no tidying |
+| Pay: typing it again matches the database once rather than on each side of the import; a restore that does not import again says the booking was lost | A file is unimported, changed and imported again, and put back if that fails | What is typed is one change, previewed and saved whole or not at all | There is no half-way state to restore |
