@@ -2422,18 +2422,18 @@ app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactio
   theBreakdownPillOpensTheItemsUnderTheRow
   theDialogTotalsTheItemsAndAddsTheRemainder
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/ManualEntriesScreenTest.kt
-  taking the suggested other side of an unnamed exchange books it and stores the match
-  reopening Manual Entries shows the suggestions found before without looking again
-  a bar with the step shows while the suggestions are being found and goes when they are
-  taking the suggested fee of a withdrawal books it and stores the match
-  strategies asking for one entry the same way list its records once
-  rules disagreeing about one entry name show the conflict and take no amounts
+  taking the suggested other side of an unnamed exchange books it and stores the match -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/ToDoDecisionsTest.kt: the other half of an exchange is suggested
+  reopening Manual Entries shows the suggestions found before without looking again -> differs
+  a bar with the step shows while the suggestions are being found and goes when they are -> differs
+  taking the suggested fee of a withdrawal books it and stores the match -> pages/todo/src/jvmTest/kotlin/com/moneymanager/pages/todo/ToDoPagesTest.kt: what another source suggests for a fee can be taken
+  strategies asking for one entry the same way list its records once -> pages/todo/src/jvmTest/kotlin/com/moneymanager/pages/todo/ToDoPagesTest.kt: the gaps of one name on one account are one question
+  rules disagreeing about one entry name show the conflict and take no amounts -> differs
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/ManualEntriesTradesTest.kt
-  an exchange that named no currency is completed with a currency and an amount
-  the placeholder itself and the known currency are refused
+  an exchange that named no currency is completed with a currency and an amount -> pages/todo/src/jvmTest/kotlin/com/moneymanager/pages/todo/ToDoPagesTest.kt: the other half of an exchange is typed with its asset which is not the one that was sent
+  the placeholder itself and the known currency are refused -> pages/todo/src/jvmTest/kotlin/com/moneymanager/pages/todo/ToDoPagesTest.kt: the other half of an exchange is typed with its asset which is not the one that was sent
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/ManualEntrySuggestionCacheTest.kt
-  suggestions are reused for the same pending entries until the database is written to
-  the last suggestions are shown while fresh ones load only when nothing was written since
+  suggestions are reused for the same pending entries until the database is written to -> differs
+  the last suggestions are shown while fresh ones load only when nothing was written since -> differs
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/OrdersScreenTest.kt
   ordersList_rendersOrderRows_andClickReportsOrderId -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: an exchange lists its orders with the trades that filled them
   ordersList_showsEmptyState_whenAccountHasNoOrders -> differs
@@ -2940,11 +2940,11 @@ app/ui/imports/reconciliation/src/commonTest/kotlin/com/moneymanager/ui/screens/
   aFullyReconciledSeriesIsHiddenUntilAskedFor
   aStatementBalanceOpensTheRowThatReportedIt
 app/ui/imports/reconciliation/src/commonTest/kotlin/com/moneymanager/ui/screens/reconciliation/CardLast4ScreenTest.kt
-  listsEachUnassignedCardOnceWithItsTransactionCount
-  goToOpensTheFileFilteredToTheCardsRows
-  cardOwnedByAnAccountIsListedAsAssigned
-  cardMatchedOnlyByAPatternPointsToTheAccountEditor
-  explainsWhenNoStrategyReferencesCards
+  listsEachUnassignedCardOnceWithItsTransactionCount -> pages/todo/src/jvmTest/kotlin/com/moneymanager/pages/todo/ToDoPagesTest.kt: a card is asked about once with all of its payments
+  goToOpensTheFileFilteredToTheCardsRows -> differs
+  cardOwnedByAnAccountIsListedAsAssigned -> differs
+  cardMatchedOnlyByAPatternPointsToTheAccountEditor -> differs
+  explainsWhenNoStrategyReferencesCards -> differs
 app/ui/imports/reconciliation/src/commonTest/kotlin/com/moneymanager/ui/screens/reconciliation/ReconciliationBulkMatchTest.kt
   acceptingANearMatchStoresItAsAMatch
   aFocusRequestOpensTheWalletAndMonthItNamesAndIsConsumed

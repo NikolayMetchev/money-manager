@@ -20,6 +20,9 @@ interface Screens {
     /** The page of one thing, whichever place it was reached from. */
     fun page(ref: PageRef): PaneContent? = null
 
+    /** How many things wait in a place, for the number on its icon. */
+    suspend fun counts(people: Set<Long>): Map<Place, Int> = emptyMap()
+
     /** What stands over whichever page is shown, such as a question about a save that goes on. */
     fun overlay(): (@Composable () -> Unit)? = null
 }
@@ -34,11 +37,15 @@ class PaneScope internal constructor(
     val back: PageAction?,
     private val revision: String,
     private val opens: (PageRef) -> Unit,
+    private val replaces: (PageRef) -> Unit,
     private val goes: (Place) -> Unit,
     private val closes: () -> Unit,
 ) {
     /** Shows the page of [ref] after this one, in place of whatever was opened from here. */
     fun open(ref: PageRef) = opens(ref)
+
+    /** Shows the page of [ref] instead of this one, as the next question does after an answer. */
+    fun replace(ref: PageRef) = replaces(ref)
 
     fun goTo(place: Place) = goes(place)
 

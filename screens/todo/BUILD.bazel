@@ -1,0 +1,59 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android web
+# gazelle:kmp_web_tests false
+# gazelle:kmp_android_host_tests false
+# gazelle:kmp_keep_dep //bazel/kmp/deps:compose_desktop_current_os jvmTest
+# gazelle:kmp_test_jvm_flags -Djava.awt.headless=true -Dskiko.test.harness=true
+
+kmp_library(
+    name = "todo",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    plugins = ["compose"],
+    visibility = ["//visibility:public"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    deps = [
+        "//pages/frame",
+        "//pages/parts",
+        "//pages/todo",
+        "//screens/frame",
+        "//screens/parts",
+        "//screens/why",
+        "@maven_kmp//:androidx_compose_runtime",
+        "@maven_kmp//:androidx_compose_runtime_runtime_saveable",
+        "@maven_kmp//:compose_foundation",
+        "@maven_kmp//:compose_ui",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:org_jetbrains_compose_foundation_foundation_layout",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    associate = ":todo",
+    jvm_deps = [
+        "//bazel/kmp/deps:compose_desktop_current_os",
+        "//bazel/kmp/deps:kotlin_test",
+        "//core/db",
+        "//core/sampledata",
+        "//pages/frame",
+        "//pages/todo",
+        "//screens/frame",
+        "//test/core/db",
+        "@maven_kmp//:compose_ui_test_desktop",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_datetime",
+    ],
+    jvm_flags = [
+        "-Djava.awt.headless=true",
+        "-Dskiko.test.harness=true",
+    ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    keep_deps = ["//bazel/kmp/deps:compose_desktop_current_os"],
+    plugins = ["compose"],
+)
