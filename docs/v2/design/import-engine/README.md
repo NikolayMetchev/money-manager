@@ -59,7 +59,8 @@ be.
 ## Ways in
 
 ```kotlin
-// Each is a function on the database. keep() comes with the sources (S items).
+// Each is a function on the database.
+suspend fun MoneyManagerDatabase.keep(files: List<KeptFile>, downloads: List<DownloadBatch>)
 suspend fun MoneyManagerDatabase.previewRequest(request: ImportRequest): ImportPreview // .report, and .confirm()
 suspend fun MoneyManagerDatabase.applyRequest(request: ImportRequest): ImportReport
 // Saves, unless a transaction that isn't in `known` would be made, changed or removed. Then it is a preview.

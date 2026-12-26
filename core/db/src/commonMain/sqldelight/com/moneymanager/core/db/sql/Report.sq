@@ -14,9 +14,21 @@ JOIN api_connection ON api_connection.id = download_connection.connection_id
 WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = api_download_identity.source_id)
 ORDER BY source_id;
 
+-- What a person typed has neither a file nor a download. It is known by its id.
+reportTypedSources:
+SELECT source.id AS source_id
+FROM source
+WHERE NOT EXISTS (SELECT 1 FROM source_file WHERE source_file.source_id = source.id)
+AND NOT EXISTS (SELECT 1 FROM source_api_download WHERE source_api_download.source_id = source.id)
+AND EXISTS (SELECT 1 FROM transaction_record WHERE transaction_record.source_id = source.id)
+AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = source.id)
+ORDER BY source.id;
+
 reportRecords:
-SELECT transaction_record.id, transaction_record.source_id, transaction_record.event_date, transaction_record.description
+SELECT transaction_record.id, transaction_record.source_id, transaction_record.event_date, transaction_record.description,
+    CAST(coalesce(record_instant.instant, '') AS TEXT) AS instant
 FROM transaction_record
+LEFT JOIN record_instant ON record_instant.record_id = transaction_record.id
 WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
 ORDER BY transaction_record.id;
 

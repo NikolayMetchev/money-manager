@@ -2,6 +2,7 @@
 
 package com.moneymanager.core.db
 
+import app.cash.sqldelight.SuspendingTransacter
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.use
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
@@ -22,6 +23,7 @@ class WebLedgerStore(
 
     override suspend fun open(location: String): Ledger =
         openLedger(
+            store = this,
             location = location,
             exists = exists(location),
             format = { detectLedgerFormat(location) },
@@ -30,7 +32,13 @@ class WebLedgerStore(
                 val _ = channel.send(sqliteRequest("delete", location))
             },
             onCreate = onCreate,
-            image = { checkNotNull(channel.send(sqliteRequest("snapshot", location)).bytes).toByteArray() },
+            // Takes a turn as a write does: the worker has one connection, so a snapshot taken during a transaction
+            // would hold what may yet be rolled back.
+            image = { driver ->
+                (driver as SuspendingTransacter.TransactionDispatcher).dispatch {
+                    checkNotNull(channel.send(sqliteRequest("snapshot", location)).bytes).toByteArray()
+                }
+            },
         )
 
     override suspend fun replace(
@@ -65,7 +73,8 @@ class WebLedgerStore(
 
     override suspend fun stored(): List<String> {
         val names = checkNotNull(channel.send(sqliteRequest("list", null)).names)
-        return (0 until names.length).mapNotNull { names[it]?.toString() }
+        // A copy that a closed tab left behind isn't one of the person's databases.
+        return (0 until names.length).mapNotNull { names[it]?.toString() }.filterNot { COPY_MARKER in it }
     }
 
     private suspend fun connect(name: String): WebSqliteDriver {

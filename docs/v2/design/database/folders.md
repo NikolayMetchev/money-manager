@@ -30,6 +30,7 @@ erDiagram
     import_folder ||--o| import_folder_drive : "is"
     import_folder ||--o| import_folder_unasked : "is added without asking"
     import_folder ||--o{ import_folder_skipped : "leaves out"
+    import_folder ||--o{ import_folder_not_added : "could not add"
     import_folder ||--o{ import_folder_account : "is for"
     import_folder ||--o{ import_folder_file : "holds"
     import_folder_file ||--o| import_folder_file_source : "was added as"
@@ -79,6 +80,20 @@ CREATE TABLE import_folder_skipped (
     folder_id INTEGER NOT NULL,
     path TEXT NOT NULL CHECK (length(path) > 0),
     PRIMARY KEY (folder_id, path),
+    FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+-- A file that was fetched and couldn't be read, so that it isn't fetched and read at every look. It is looked at again
+-- when its version, or what reads it, is another. One that a person left out is in import_folder_skipped.
+CREATE TABLE import_folder_not_added (
+    folder_id INTEGER NOT NULL,
+    file_key TEXT NOT NULL CHECK (length(file_key) > 0),
+    path TEXT NOT NULL CHECK (length(path) > 0 AND instr(path, char(92)) = 0),
+    version TEXT NOT NULL CHECK (length(version) > 0),
+    -- A checksum of the strategies and the account that it was read with.
+    readers TEXT NOT NULL CHECK (length(readers) = 64),
+    reason TEXT NOT NULL CHECK (length(reason) > 0),
+    PRIMARY KEY (folder_id, file_key),
     FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE
 ) WITHOUT ROWID;
 

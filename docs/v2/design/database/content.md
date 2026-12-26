@@ -310,6 +310,21 @@ CREATE TABLE api_download_coverage (
     PRIMARY KEY (source_id, endpoint_key),
     FOREIGN KEY (source_id) REFERENCES source_api_download(source_id) ON DELETE CASCADE
 ) WITHOUT ROWID;
+
+-- What a download's responses were read as. One that is only kept, and was never read, has no row, and its coverage
+-- isn't counted.
+CREATE TABLE api_download_reading (
+    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source_api_download(source_id) ON DELETE CASCADE,
+    content TEXT NOT NULL CHECK (length(content) = 64)
+);
+
+-- What went wrong while downloading, in words that hold no secret.
+CREATE TABLE api_download_error (
+    source_id INTEGER NOT NULL REFERENCES source_api_download(source_id) ON DELETE CASCADE,
+    position INTEGER NOT NULL CHECK (position >= 0),
+    message TEXT NOT NULL CHECK (length(trim(message)) > 0),
+    PRIMARY KEY (source_id, position)
+) WITHOUT ROWID;
 ```
 
 An imported download has a stable key in `api_download_identity`. The name of the strategy request and the JSON items of

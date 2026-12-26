@@ -396,7 +396,7 @@ questions about a file. **A file can be dropped anywhere in the app,** and "Add 
 | Folders and connections | `SetupQueries.folders`, `connections` | 1 second |
 | Looking through folders | `FolderScanner.scanLocal`, `scanDrive`, through `ImportRun.prepareFolders` | As fast as the disk or Drive, showing how far it is |
 | Downloading, reading again | `ImportRun.prepareDownloads`, `prepareReadAgain` | The same |
-| The report | `previewRequest`, `ImportPreview.confirm` | On 70,000 records, about [6 seconds](../import-engine/README.md#full-pass-baseline) for a month's file, on a computer. Confirming takes as long again now |
+| The report | `ImportRun.preview`, `ImportRun.confirm` | On 70,000 records, about [6 seconds](../import-engine/README.md#full-pass-baseline) for a month's file, on a computer. Confirming only writes |
 | Whether balances agree | `checkBalances` | With the report |
 
 ### What has to be added
@@ -410,25 +410,19 @@ questions about a file. **A file can be dropped anywhere in the app,** and "Add 
   `preview` and then `confirm` save as one change. A file that is refused is left out of the report. `answer`, `leavingOut`
   and `changing` take what a person says, without fetching or reading the rest again.
 
-**The engine and `core/imports`, before the page can be built** (U11b):
+**What keeps what arrived** is there too:
 
-- **`keep()`,** as the [engine's design](../import-engine/README.md#ways-in) has it: the content of a dropped file that can't be
-  read, and of a download before its report. Now what arrived is lost if the request is refused or not confirmed. How far a
-  download got is only counted once it is added, or the next one would skip what wasn't.
-- **Why a download went wrong.** What the download says went wrong is shown once and stored nowhere, so a source can't say it
-  later. Each message belongs with its download, without secrets.
-- **Reading a download again.** `applyImport` drops a download whose key it knows, so one that is stored can't be read again,
-  though the [design](../import-engine/batch.md#which-source-is-it) says it can.
-- **Without asking.** `import_folder_unasked` is stored and nothing reads it. A connection has no such setting: it needs a
-  table `api_connection_unasked`, like that of folders.
-- **What is found in a folder and not added is remembered,** with its version and the reason, or that a person left it out.
-  Now it is fetched and read at every look, over the network for Drive. It is looked at again when the file or the strategies
-  change.
-- **Confirming doesn't work it all out twice.** `confirm` runs the whole request again, and the engine's design says that it
-  writes what was previewed.
-- **Reading while a preview runs.** It is one long transaction. In the browser, reads don't wait for it and see what is
-  rolled back later (`WebSqliteDriver`). Pages must show what is saved, and stay usable, on every platform. It needs a test
-  on each.
+- **`keep`** stores a file added by hand, and a download before its report. It says nothing until it is added: balances,
+  and how far a connection was downloaded, don't count it. A file that was never read is read again only when it is named,
+  and a download when its report wasn't confirmed likewise.
+- **Why a download went wrong** is stored with it, without secrets.
+- **A download is read again** from its stored responses, with the strategy as it is now. A payment that gave a record before
+  and can't be read now holds the whole download back.
+- **Without asking:** `ImportRun.addUnasked` adds what needn't wait, for folders and connections.
+- **A folder file that can't be read is remembered,** and is only fetched and read again when it or the strategies change, or
+  when a person asks. One that a person leaves out is in `import_folder_skipped`.
+- **A preview is worked out on a copy** of the database, so the pages show what is saved meanwhile. Confirming writes what
+  was previewed, without working it out again. If anything was saved in between, it says so and writes nothing.
 
 **The queries, with the page** (U12), each with a limit in `QuerySpeedTest`:
 

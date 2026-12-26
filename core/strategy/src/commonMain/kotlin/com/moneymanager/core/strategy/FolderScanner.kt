@@ -72,6 +72,19 @@ class FolderScan internal constructor(
                 files.isEmpty() && downloads.isEmpty() && folderLinks.isEmpty() && edits.isEmpty() && decisions.isEmpty()
             }
 
+    /** Only what brings these sources, without anything that a person changes. */
+    fun only(sources: Set<SourceKey>): FolderScan =
+        FolderScan(
+            database,
+            ImportRequest(
+                request.files.filter { it.batch.source in sources },
+                request.time,
+                downloads = request.downloads.filter { it.batch.source in sources },
+                folderLinks = request.folderLinks.filter { it.source in sources },
+            ),
+            emptyList(),
+        )
+
     /** The files and downloads that this would save. */
     val files: List<FileBatch> get() = request.files
     val downloads: List<DownloadBatch> get() = request.downloads
@@ -97,8 +110,11 @@ class FolderScan internal constructor(
     /** The files that are new or changed since the last scan. */
     val found: Set<SourceKey> get() = (request.files.map { it.batch.source } + request.folderLinks.map { it.source }).toSet()
 
-    suspend fun preview(keepReplaced: Set<SourceKey> = emptySet()): ImportPreview =
-        database.previewRequest(request.copy(keepReplacedSources = keepReplaced))
+    /** Previews it, [on] the database it was scanned from or on a copy of that one. */
+    suspend fun preview(
+        keepReplaced: Set<SourceKey> = emptySet(),
+        on: MoneyManagerDatabase = database,
+    ): ImportPreview = on.previewRequest(request.copy(keepReplacedSources = keepReplaced))
 
     /**
      * This scan without the files that would take the place of one of [replaced], so that the others can be saved while a
@@ -211,9 +227,14 @@ class FolderScanner(
         clock,
     )
 
+    /**
+     * A file that couldn't be read is remembered, and isn't fetched or read again until it or the strategies change.
+     * [again] looks at the files at those paths all the same.
+     */
     suspend fun scanLocal(
         folder: Long,
         strategies: List<Strategy> = builtInStrategies,
+        again: Set<String> = emptySet(),
     ): FolderScan {
         val root =
             requireNotNull(
@@ -222,12 +243,13 @@ class FolderScanner(
                     .awaitAsList()
                     .firstOrNull { it.id == folder },
             )
-        return scan(folder, root.path, strategies, clock(), true, local)
+        return scan(folder, root.path, strategies, clock(), true, local, again)
     }
 
     suspend fun scanDrive(
         folder: Long,
         strategies: List<Strategy> = builtInStrategies,
+        again: Set<String> = emptySet(),
     ): FolderScan {
         val root =
             requireNotNull(
@@ -236,7 +258,7 @@ class FolderScanner(
                     .awaitAsList()
                     .firstOrNull { it.id == folder },
             )
-        return scan(folder, root.drive_id, strategies, clock(), false, drive)
+        return scan(folder, root.drive_id, strategies, clock(), false, drive, again)
     }
 
     private suspend fun scan(
@@ -246,9 +268,11 @@ class FolderScanner(
         time: Instant,
         localFolder: Boolean,
         open: suspend (String) -> ImportFileSource,
+        again: Set<String>,
     ): FolderScan {
-        val walk = Walk(folder, localFolder, open, strategies, time)
+        val walk = Walk(folder, localFolder, open, strategies, time, again)
         walk.visit(root, "")
+        walk.forgetWhatIsGone()
         return FolderScan(
             database,
             ImportRequest(walk.files.values.toList(), ChangeStamp(time, device), folderLinks = walk.links),
@@ -262,7 +286,11 @@ class FolderScanner(
         val open: suspend (String) -> ImportFileSource,
         val strategies: List<Strategy>,
         val time: Instant,
+        val again: Set<String>,
     ) {
+        private val strategiesRead = strategies.map { StrategyJson.write(it) }.sorted().joinToString("\n")
+        private val seen = mutableSetOf<String>()
+        private var failed = false
         val files = linkedMapOf<SourceKey, FileBatch>()
         val links = mutableListOf<FolderLink>()
         val problems = mutableListOf<ScanProblem>()
@@ -293,6 +321,7 @@ class FolderScanner(
             block: suspend () -> Unit,
         ) {
             runCatchingCancellable { block() }.onFailure {
+                failed = true
                 problems += ScanProblem(path, it.message ?: "It can't be read")
             }
         }
@@ -304,6 +333,7 @@ class FolderScanner(
         ) {
             val key = if (localFolder) path else entry.ref
             val folders = database.importFoldersQueries
+            seen += key
             val old = folders.folderFile(folder, key).awaitAsOneOrNull()
             val previous = old?.let { folders.folderFileSource(it.id).awaitAsOneOrNull() }
             val remoteVersion = entry.remoteContentHash?.let { "remote:$it" }
@@ -316,6 +346,28 @@ class FolderScanner(
                     return
                 }
             }
+            val account =
+                database
+                    .folderAccountForPath(folder, path)
+                    ?.let { database.entitiesQueries.entityName(it).awaitAsOne() }
+            // The name counts too, as a strategy may recognise a file by it.
+            val readers = fileChecksum("$strategiesRead\n$account\n${entry.name}".encodeToByteArray())
+            val unreadable =
+                folders
+                    .notAddedFile(folder, key)
+                    .awaitAsOneOrNull()
+                    ?.takeIf { it.readers == readers && path !in again }
+                    // Added by hand since, with a strategy picked: it has a reading, so it is looked at again.
+                    ?.takeUnless {
+                        database.filesQueries
+                            .fileByChecksum(it.checksum)
+                            .awaitAsOneOrNull()
+                            ?.let { s -> hasReading(s) } == true
+                    }
+            if (unreadable != null && remoteVersion == unreadable.version) {
+                problems += ScanProblem(path, unreadable.reason)
+                return
+            }
             // Its source was erased, so this version of it stays away without even being fetched.
             val erased = old != null && previous == null
             if (erased && remoteVersion == old.version) return
@@ -326,19 +378,22 @@ class FolderScanner(
             val known = database.filesQueries.fileByChecksum(checksum).awaitAsOneOrNull()
             // The erased content may also be here under another name. Added again by hand, it is known and only linked.
             if (known == null && folders.erasedFolderVersion(version).awaitAsOne()) return
-            if (known == null || !hasReading(known)) {
+            val unread = known == null || !hasReading(known)
+            // A file on a disk has no version but its bytes, so it is opened and not read. Unless it was added since.
+            if (unread && version == unreadable?.version) {
+                problems += ScanProblem(path, unreadable.reason)
+                return
+            }
+            if (unread) {
                 if (identity !in files) {
-                    val account =
-                        database.folderAccountForPath(folder, path)?.let { id ->
-                            val name = database.entitiesQueries.entityName(id).awaitAsOne()
-                            AccountRecord(listOf(Fact(name)), emptyList())
-                        }
-                    val sourceFile = SourceFile(entry.name, bytes, account)
+                    val chosen = account?.let { AccountRecord(listOf(Fact(it)), emptyList()) }
+                    val sourceFile = SourceFile(entry.name, bytes, chosen)
                     val reading = readFile(sourceFile, time, strategies)
                     if (reading is FileReading.Read) {
                         files[identity] = reading.file
                     } else {
                         val link = FolderLink(folder, key, path, version, identity, old?.version, previous)
+                        remember(key, path, version, checksum, readers, reading.whyNot())
                         problems += ScanProblem(path, reading.whyNot(), WaitingFile(sourceFile, link, reading))
                         return
                     }
@@ -346,6 +401,37 @@ class FolderScanner(
             }
             if (old?.version != version || previous != known || old.path != path) {
                 links += FolderLink(folder, key, path, version, identity, old?.version, previous)
+            }
+        }
+
+        private suspend fun remember(
+            key: String,
+            path: String,
+            version: String,
+            checksum: String,
+            readers: String,
+            reason: String,
+        ) {
+            val folders = database.importFoldersQueries
+            database.transaction {
+                val old = folders.notAddedFile(folder, key).awaitAsOneOrNull()
+                val now = listOf(path, version, checksum, readers, reason)
+                if (old?.let { listOf(it.path, it.version, it.checksum, it.readers, it.reason) } != now) {
+                    folders.rememberNotAdded(folder, key, path, version, checksum, readers, reason)
+                    database.ledgerQueries.renewMark()
+                }
+            }
+        }
+
+        /** A file that was left out, or isn't there any more, is no longer one that waits. */
+        suspend fun forgetWhatIsGone() {
+            // Not after a failure: what couldn't be listed may well be there.
+            if (failed) return
+            database.transaction {
+                val folders = database.importFoldersQueries
+                val gone = folders.notAdded(folder).awaitAsList().filter { it.file_key !in seen }
+                gone.forEach { folders.forgetNotAdded(folder, it.file_key) }
+                if (gone.isNotEmpty()) database.ledgerQueries.renewMark()
             }
         }
 

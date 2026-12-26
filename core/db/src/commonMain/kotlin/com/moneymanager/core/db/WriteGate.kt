@@ -8,6 +8,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** One statement that wrote, as it can be run again, and how many rows it changed. */
+internal class Write(
+    val identifier: Int?,
+    val sql: String,
+    val parameters: Int,
+    val binders: (SqlPreparedStatement.() -> Unit)?,
+    val changed: Long,
+)
+
 class LedgerLockedException(
     message: String,
 ) : IllegalStateException(message)
@@ -29,6 +38,13 @@ internal class WriteGate(
             lock.value = value
         }
 
+    /** How many statements have written, by which a copy knows that it is out of date. */
+    var writes = 0L
+        private set
+
+    /** While set, is told of every statement that writes. */
+    var journal: ((Write) -> Unit)? = null
+
     val driver: SqlDriver =
         // The browser's driver also hands out turns to transactions, which SQLDelight asks the driver it was given for.
         if (real is SuspendingTransacter.TransactionDispatcher) Dispatching(real, real) else Gated(real)
@@ -43,7 +59,18 @@ internal class WriteGate(
             binders: (SqlPreparedStatement.() -> Unit)?,
         ): QueryResult<Long> {
             locked?.let { throw LedgerLockedException(it) }
-            return real.execute(identifier, sql, parameters, binders)
+            val result = real.execute(identifier, sql, parameters, binders)
+            val kept = journal
+            if (kept == null) {
+                writes++
+                return result
+            }
+            return QueryResult.AsyncValue {
+                result.await().also {
+                    writes++
+                    kept(Write(identifier, sql, parameters, binders, it))
+                }
+            }
         }
     }
 
