@@ -149,7 +149,7 @@ internal fun SourceReport.status(): RunStatus =
     }
 
 /** The strategies for files of this database. */
-internal suspend fun MoneyManagerDatabase.fileStrategies(): List<Strategy> {
+suspend fun MoneyManagerDatabase.fileStrategies(): List<Strategy> {
     val stored = StrategyFiles(this).stored()
     val own = stored.filterIsInstance<StoredStrategy.Readable>().map { it.strategy }
     // One that can't be read keeps its name: the built-in one would read the files differently without a word.

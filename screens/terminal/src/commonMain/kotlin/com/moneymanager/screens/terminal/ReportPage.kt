@@ -9,8 +9,10 @@ import androidx.compose.runtime.setValue
 import com.jakewharton.mosaic.layout.KeyEvent
 import com.jakewharton.mosaic.ui.Color
 import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.pages.sources.MERGE_LABEL
 import com.moneymanager.pages.sources.ReportSection
 import com.moneymanager.pages.sources.ReportView
+import com.moneymanager.pages.sources.SourceRef
 
 /** What writes can't be chosen while the database is locked, which the footer says. */
 private fun PageAction.choosable(locked: Boolean): Boolean = enabled && !(writes && locked)
@@ -58,11 +60,12 @@ internal fun ReportPage(
             section.rows.mapIndexed { index, row ->
                 val left = listOf(row.date, row.text, row.about).filter(String::isNotEmpty).joinToString(" · ")
                 val right = (row.amounts.map { it.toString() } + listOfNotNull(row.note.ifEmpty { null })).joinToString("  ")
-                val choices = row.actions.joinToString("") { " [${it.label}]" }
+                val offered = row.actions + row.choices.map { it.copy(label = "It is ${it.label}") }
+                val choices = row.actions.joinToString("") { " [${it.label}]" } + if (row.choices.isEmpty()) "" else " [$MERGE_LABEL]"
                 Line(
                     columns("  $left$choices", right, width),
                     key = "${section.key} $index",
-                    open = { scope.choose(row.text, row.actions, locked) },
+                    open = { scope.choose(row.text, offered, locked) },
                 )
             }
     }
@@ -71,13 +74,18 @@ internal fun ReportPage(
         buildList {
             addAll(wrap(view.verdict, width).map { Line(it, color = if (view.needs) Color.Yellow else Color.Unspecified) })
             view.questions.forEachIndexed { index, question ->
+                val answers =
+                    question.answers +
+                        listOfNotNull(
+                            question.source?.let { source -> PageAction("Its page") { scope.session.open(SourceRef(source)) } },
+                        )
                 add(heading(question.title))
                 if (question.about.isNotEmpty()) add(note("  ${question.about}"))
                 add(
                     Line(
-                        "  " + question.answers.joinToString("") { "[${it.label}] " },
+                        "  " + answers.joinToString("") { "[${it.label}] " },
                         key = "question $index",
-                        open = { scope.choose(question.title, question.answers, locked) },
+                        open = { scope.choose(question.title, answers, locked) },
                     ),
                 )
             }

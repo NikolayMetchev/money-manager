@@ -76,4 +76,7 @@ internal class SourcesState {
     val cursor = Cursor()
     val report = Cursor()
     var query by mutableStateOf("")
+
+    /** The source whose PDF text is being typed. */
+    var typing by mutableStateOf<Long?>(null)
 }

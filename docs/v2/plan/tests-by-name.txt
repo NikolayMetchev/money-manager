@@ -2769,7 +2769,7 @@ app/ui/components/imports/src/commonTest/kotlin/com/moneymanager/ui/components/i
   an export that fails says why
   an export file is named after the strategy with nothing a path would trip on
 app/ui/components/pdf/src/commonTest/kotlin/com/moneymanager/ui/components/pdf/PdfViewerTest.kt
-  drawsEachPageAndZooms
+  drawsEachPageAndZooms -> screens/sources/src/jvmTest/kotlin/com/moneymanager/screens/sources/SourceContentScreensTest.kt: the pages of a PDF show the page and the text of each line
   saysWhenTheBytesAreNotAPdf
 app/ui/imports/api/src/commonTest/kotlin/com/moneymanager/ui/screens/apistrategy/ApiConnectionsScreenLogicTest.kt
   masksShortTokensCompletelyAndKeepsOnlyTheEdgesOfLongOnes
@@ -2824,7 +2824,7 @@ app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csv/ImportF
   importedFile_offersUnimport -> screens/sources/src/jvmTest/kotlin/com/moneymanager/screens/sources/SourceContentScreensTest.kt: the pages of a PDF show the page and the text of each line
   unimportedFile_saysSoInsteadOfNotImportedYet
 app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csv/PdfLinesTableTest.kt
-  showsEachLineWithItsPageAndNumber
+  showsEachLineWithItsPageAndNumber -> screens/sources/src/jvmTest/kotlin/com/moneymanager/screens/sources/SourceContentScreensTest.kt: the pages of a PDF show the page and the text of each line
 app/ui/imports/timeline/src/commonTest/kotlin/com/moneymanager/ui/screens/timeline/ImportTimelineScreenTest.kt
   timelineScreen_displaysEmptyState_whenNoRanges -> screens/sources/src/jvmTest/kotlin/com/moneymanager/screens/sources/CoverageScreensTest.kt: with nothing added it says so
   timelineScreen_displaysStrategyRowsAndManualRow -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: what was typed is the last row

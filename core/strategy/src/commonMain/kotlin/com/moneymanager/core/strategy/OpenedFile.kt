@@ -42,6 +42,12 @@ class OpenedFile(
     private var pages: List<PdfPageContent>? = null
     private var result: Pair<String, QueryResult>? = null
 
+    /** The tables of a SQLite file. */
+    internal suspend fun sqliteTables(): Set<String> {
+        val files = sqlite ?: throw UnsupportedOperationException("SQLite files can't be read here")
+        return files.open(file.bytes) { it.tables().toSet() }
+    }
+
     /** The sheets of a CSV, Excel, QIF or OFX file. */
     fun sheets(): List<Table> = tables ?: sheetsOf(kind, file.name, file.bytes).also { tables = it }
 
@@ -133,14 +139,6 @@ class OpenedFile(
         val cells = sheet.cells.mapIndexed { index, values -> SourceRow(SQLITE_SHEET, index) to values }.toMap()
         return Sample(fits, listOf(SampleSheet(file.name, sheet.columns, cells)), output)
     }
-}
-
-/** The row that has most of the strategy's columns, for a file that lacks some or has others; else the first that says anything. */
-private fun Strategy.nearestHeading(table: Table): Int? {
-    val named = recognise?.let { (it.columns + it.optional).toSet() }.orEmpty()
-    val best = table.rows.indices.maxByOrNull { index -> table.rows[index].count { it.trim() in named } } ?: return null
-    return best.takeIf { table.rows[it].any { cell -> cell.trim() in named } }
-        ?: table.rows.indexOfFirst { row -> row.any { it.isNotBlank() } }.takeIf { it >= 0 }
 }
 
 private fun StrategyOutput.withLines(lines: List<LineTrace>) =

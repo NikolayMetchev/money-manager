@@ -16,6 +16,7 @@ import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.parts.Standing
+import com.moneymanager.pages.sources.MERGE_LABEL
 import com.moneymanager.pages.sources.ReportRow
 import com.moneymanager.pages.sources.ReportSection
 import com.moneymanager.pages.sources.ReportView
@@ -26,9 +27,13 @@ import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.parts.CredentialsPrompt
 import com.moneymanager.screens.parts.Empty
 import com.moneymanager.screens.parts.Folded
+import com.moneymanager.screens.parts.LinkRow
 import com.moneymanager.screens.parts.ListRow
 import com.moneymanager.screens.parts.PageColumn
 import com.moneymanager.screens.parts.PageHeading
+import com.moneymanager.screens.parts.PickerButton
+import com.moneymanager.screens.parts.PickerRow
+import com.moneymanager.screens.parts.PickerRows
 import com.moneymanager.screens.parts.PrimaryButton
 import com.moneymanager.screens.parts.Rule
 import com.moneymanager.screens.parts.Section
@@ -85,6 +90,7 @@ fun PaneScope.ReportContent(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 question.answers.forEach { TextAction(it) }
             }
+            question.source?.let { source -> LinkRow("Its page", { open(SourceRef(source)) }) }
         }
     }
     if (view.balances.isNotEmpty()) {
@@ -130,9 +136,10 @@ private fun PaneScope.Rows(part: ReportSection) {
             note = row.note,
             onClick = leadsTo(row),
         )
-        if (row.actions.isNotEmpty()) {
+        if (row.actions.isNotEmpty() || row.choices.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.actions.forEach { TextAction(it) }
+                if (row.choices.isNotEmpty()) ChoiceList(row.choices)
             }
         }
         Rule()
@@ -143,4 +150,20 @@ private fun PaneScope.Rows(part: ReportSection) {
 private fun PaneScope.leadsTo(row: ReportRow): (() -> Unit)? {
     val ref = row.transaction?.let { TransactionRef(it) } ?: row.source?.let { SourceRef(it) } ?: return null
     return { open(ref) }
+}
+
+/** One's own accounts, in a list that is searched. */
+@Composable
+private fun ChoiceList(choices: List<PageAction>) {
+    PickerButton(
+        MERGE_LABEL,
+        { query ->
+            PickerRows(
+                choices
+                    .filter { it.label.contains(query.trim(), ignoreCase = true) }
+                    .map { choice -> PickerRow(choice.label) { choice.run() } },
+            )
+        },
+        writes = true,
+    )
 }

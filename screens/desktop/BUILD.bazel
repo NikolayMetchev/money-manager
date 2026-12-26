@@ -76,6 +76,7 @@ kmp_library(
         "//utils/coroutines",
         "//pages/search",
         "//screens/search",
+        "@maven_kmp//:compose_foundation",
     ],
     jvm_srcs = glob(["src/main/kotlin/**/*.kt"]),
     plugins = ["compose"],
