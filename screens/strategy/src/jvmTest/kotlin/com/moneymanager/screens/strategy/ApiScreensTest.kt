@@ -1,0 +1,78 @@
+package com.moneymanager.screens.strategy
+
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.v2.runComposeUiTest
+import com.moneymanager.core.db.withInMemoryLedger
+import com.moneymanager.core.strategy.builtInStrategies
+import com.moneymanager.pages.frame.PageRef
+import com.moneymanager.pages.frame.Place
+import com.moneymanager.pages.frame.StrategyRef
+import com.moneymanager.pages.strategy.EditorPages
+import com.moneymanager.screens.frame.AppFrame
+import com.moneymanager.screens.frame.PaneContent
+import com.moneymanager.screens.frame.Screens
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+private fun ComposeUiTest.waitForText(text: String) =
+    waitUntil(timeoutMillis = 30_000) { onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+private fun ComposeUiTest.click(text: String) {
+    waitForText(text)
+    onAllNodes(hasText(text, substring = true) and hasClickAction()).onFirst().performClick()
+}
+
+/** The rule cards that are drawn. */
+private fun ComposeUiTest.ruleCards() = onAllNodes(hasContentDescription("Rule ", substring = true)).fetchSemanticsNodes().size
+
+class ApiScreensTest {
+    /** Every request of the built-in strategy shows its rules, one card each. */
+    private fun showsTheRulesOfEveryRequest(name: String) {
+        val strategy = builtInStrategies.single { it.name == name }
+        assertTrue(strategy.requests.any { it.rules.isNotEmpty() }, name)
+        runBlocking {
+            withInMemoryLedger { database ->
+                val editor = StrategyScreens(EditorPages(database), CoroutineScope(Dispatchers.Unconfined))
+                val screens =
+                    object : Screens {
+                        override fun list(place: Place): PaneContent? = editor.page(StrategyRef(name))
+
+                        override fun page(ref: PageRef) = editor.page(ref)
+                    }
+                runComposeUiTest {
+                    setContent { AppFrame(listOf(screens), Place.SET_UP) }
+                    waitForText("Add a request")
+                    for (request in strategy.requests) {
+                        click(request.name)
+                        waitForText("How it is asked")
+                        waitForText("${request.method} ${request.path}")
+                        waitUntil(timeoutMillis = 30_000) { ruleCards() == request.rules.size }
+                        if (request.rules.isNotEmpty()) {
+                            onAllNodes(hasContentDescription("Rule 1")).onFirst().performScrollTo().performClick()
+                            waitForText("Remove rule")
+                            onAllNodes(hasContentDescription("Rule 1")).onFirst().performScrollTo().performClick()
+                        }
+                        // On a narrow screen the requests are a part of their own.
+                        if (onAllNodesWithText("Add a request").fetchSemanticsNodes().isEmpty()) click("Requests")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a bank strategy shows the rules of its accounts and of its transactions`() = showsTheRulesOfEveryRequest("Monzo")
+
+    @Test
+    fun `an exchange shows the rules of each of its requests`() = showsTheRulesOfEveryRequest("Kraken")
+}

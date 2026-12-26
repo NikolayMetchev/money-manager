@@ -38,6 +38,8 @@ data class ServerTry(
     /** Each request that didn't work, with which of its `ok` didn't hold. */
     val failed: Map<String, List<Condition>>,
     val errors: List<String>,
+    /** What was answered, with each secret's name in place of its value: a sample to try the rules on. */
+    val exchanges: List<Exchange>,
 )
 
 /**
@@ -94,6 +96,20 @@ suspend fun tryServer(
         items = items,
         failed = trial.failed,
         errors = download.errors.map(hidden::of),
+        exchanges =
+            download.exchanges.map {
+                Exchange(
+                    it.request,
+                    it.method,
+                    hidden.of(it.url),
+                    it.headers,
+                    it.requestedAt,
+                    hidden.of(it.body),
+                    it.respondedAt,
+                    it.scopes,
+                    it.keep,
+                )
+            },
     )
 }
 

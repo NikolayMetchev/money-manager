@@ -8,17 +8,28 @@ import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.queries.SetupQueries
 import com.moneymanager.core.queries.SourceQueries
+import com.moneymanager.core.strategy.Connections
+import com.moneymanager.core.strategy.HttpTransport
+import com.moneymanager.core.strategy.OpenedDownload
 import com.moneymanager.core.strategy.OpenedFile
+import com.moneymanager.core.strategy.PlatformTransport
+import com.moneymanager.core.strategy.ServerTry
 import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.core.strategy.StoredStrategy
 import com.moneymanager.core.strategy.Strategy
 import com.moneymanager.core.strategy.StrategyFiles
 import com.moneymanager.core.strategy.StrategyJson
 import com.moneymanager.core.strategy.builtInStrategies
+import com.moneymanager.core.strategy.connections
 import com.moneymanager.core.strategy.firstStrategy
+import com.moneymanager.core.strategy.keptResponses
+import com.moneymanager.core.strategy.secretServers
+import com.moneymanager.core.strategy.tryServer
+import com.moneymanager.credentialvault.CredentialVault
 
 /** How many of the files that were read with a strategy are offered to try it on. */
 private const val OFFERED_FILES = 20
+private const val DAY_LENGTH = 10
 
 /** A file of the database that a strategy can be tried on. */
 data class SampleChoice(
@@ -40,9 +51,20 @@ data class OpenedStrategy(
     val new: Boolean = false,
 )
 
+/** A connection that uses a strategy, which the server can be tried with. */
+data class ConnectionChoice(
+    val id: Long,
+    val name: String,
+    /** When it was last downloaded. */
+    val says: String,
+)
+
 /** The reading and saving side of the strategy editor. */
 class EditorPages(
     private val database: MoneyManagerDatabase,
+    /** For the secrets of a connection. Without it a try is given typed ones alone. */
+    internal val vault: CredentialVault? = null,
+    private val transport: () -> HttpTransport = { PlatformTransport() },
 ) {
     private val files = StrategyFiles(database)
 
@@ -109,6 +131,63 @@ class EditorPages(
             new = true,
         )
     }
+
+    /** The responses of [sample], if it is a download. */
+    suspend fun download(sample: SampleChoice): OpenedDownload? {
+        val connection =
+            database.downloadsQueries
+                .downloadOfSource(sample.source)
+                .awaitAsOneOrNull()
+                ?.connection_id ?: return null
+        val before =
+            database.strategiesQueries
+                .downloadsForConnection(connection)
+                .awaitAsList()
+                .filter { it < sample.source }
+                .flatMap { database.keptResponses(it) }
+        return OpenedDownload(database.keptResponses(sample.source), before)
+    }
+
+    /** The connections that use the strategy [name]. */
+    suspend fun connections(name: String): List<ConnectionChoice> =
+        SetupQueries(database)
+            .connections()
+            .filter { it.strategy.equals(name, ignoreCase = true) }
+            .map { entry ->
+                ConnectionChoice(
+                    entry.id,
+                    entry.name,
+                    entry.lastDownload?.let { "Downloaded ${it.take(DAY_LENGTH)}" } ?: "Not downloaded yet",
+                )
+            }
+
+    /** Where the secrets of [connection] would be sent by [draft] that they weren't given for. Asks to unlock. */
+    suspend fun serversToAgree(
+        connection: Long,
+        draft: Strategy,
+    ): Set<String> = logins().serversToAgree(connection(connection), draft)
+
+    /**
+     * One page of each request of [draft]: with the secrets of [connection], having agreed to [agreed], or with [typed] ones,
+     * which are only kept in memory. Nothing is stored.
+     */
+    suspend fun tryServer(
+        draft: Strategy,
+        connection: Long?,
+        typed: Map<String, String>,
+        agreed: Set<String>,
+    ): ServerTry {
+        if (connection == null) return tryServer(draft, typed, draft.secretServers(), transport())
+        val logins = logins()
+        val chosen = connection(connection)
+        if (agreed.isNotEmpty()) logins.allowServers(chosen, agreed)
+        return logins.tryServer(chosen, draft, transport())
+    }
+
+    private fun logins() = Connections(database, checkNotNull(vault) { "There is no credentials file here" })
+
+    private suspend fun connection(id: Long) =
+        requireNotNull(database.connections().firstOrNull { it.id == id }) { "The connection is gone" }
 
     /** The file of [sample] as it was added, with the account that was chosen for it, or that all its own lines are on. */
     suspend fun file(sample: SampleChoice): OpenedFile? {

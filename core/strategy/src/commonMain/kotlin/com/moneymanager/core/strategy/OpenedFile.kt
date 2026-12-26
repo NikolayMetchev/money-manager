@@ -2,6 +2,7 @@ package com.moneymanager.core.strategy
 
 import com.moneymanager.core.engine.PdfPageContent
 import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.Place
 import com.moneymanager.core.model.SourceRow
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -12,6 +13,8 @@ class SampleSheet(
     val columns: List<String>,
     /** The cells of each row below the heading. */
     val cells: Map<SourceRow, List<String>>,
+    /** For an item of a response, what else a `{` can name. */
+    val names: List<String> = emptyList(),
 )
 
 /** What one strategy makes of a file, whether or not the file is one of its kind. */
@@ -23,6 +26,8 @@ class Sample(
     val output: StrategyOutput,
     /** What the rules read for each row, by where the row is shown. */
     internal val inputs: Map<SourceRow, Row> = emptyMap(),
+    /** Where each item of a response is. */
+    private val itemPaths: Map<SourceRow, Place.JsonPath> = emptyMap(),
 ) {
     internal val traced: Map<SourceRow, RowTrace> by lazy {
         output.trace
@@ -30,6 +35,25 @@ class Sample(
             .orEmpty()
             .flatMap { trace -> trace.rows.map { it to trace } }
             .toMap()
+    }
+
+    /** Which column of [row] holds what was read at [place]: a cell of the row, or a field of the item. */
+    fun columnOf(
+        row: SourceRow,
+        place: Place,
+    ): Int? {
+        val columns = sheets.firstOrNull { row in it.cells }?.columns ?: return null
+        return when (place) {
+            is Place.Cell -> {
+                place.column.takeIf { place.sheet == row.sheet && place.row == row.row && it < columns.size }
+            }
+
+            is Place.JsonPath -> {
+                val item = itemPaths[row] ?: return null
+                if (place.response != item.response) return null
+                columns.indexOf(place.path.removePrefix(item.path).removePrefix(".")).takeIf { it >= 0 }
+            }
+        }
     }
 }
 

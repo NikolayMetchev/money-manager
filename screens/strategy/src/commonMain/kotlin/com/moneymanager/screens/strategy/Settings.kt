@@ -60,8 +60,8 @@ internal fun Settings(
             About(strategy, state, session)
         }
 
-        // Drawn by the workbench.
-        EditorSection.RULES, EditorSection.TEXT -> {}
+        // Drawn by the workbench, the requests' pane and the server's page.
+        EditorSection.RULES, EditorSection.TEXT, EditorSection.REQUESTS, EditorSection.SERVER -> {}
     }
 }
 
@@ -131,7 +131,7 @@ private fun WhichFiles(
 
 /** A list of names, each of which can be taken away, and one added that is offered or typed. */
 @Composable
-private fun Names(
+internal fun Names(
     label: String,
     names: List<String>,
     offered: List<String>,

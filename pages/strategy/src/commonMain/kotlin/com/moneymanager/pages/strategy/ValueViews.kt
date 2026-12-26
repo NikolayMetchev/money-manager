@@ -20,8 +20,11 @@ data class GivenView(
     /** For an amount that moves: whether it is money in. */
     val moneyIn: Boolean?,
 ) {
-    fun inWords(row: Int): String {
-        val value = said ?: return "On row $row: blank"
+    fun inWords(
+        row: Int,
+        what: String = "row",
+    ): String {
+        val value = said ?: return "On $what $row: blank"
         val from = if (columns.isEmpty()) "" else ", from ${columns.joinToString(" and ")}"
         val direction =
             when (moneyIn) {
@@ -29,7 +32,7 @@ data class GivenView(
                 false -> ", money out"
                 null -> ""
             }
-        return "On row $row: \"$value\"$direction$from"
+        return "On $what $row: \"$value\"$direction$from"
     }
 }
 
@@ -63,7 +66,7 @@ fun ReadingView.givenView(
 fun ReadingView.holdsFor(
     conditions: List<Condition>,
     rule: Int,
-): String = "Holds for ${sample.holds(conditions, rule)} of ${count(rows.size, "row")}"
+): String = "Holds for ${sample.holds(conditions, rule)} of ${count(rows.size, what)}"
 
 /** What [value] reads on the row, to take a part of it. */
 fun ReadingView.textOn(
@@ -123,9 +126,21 @@ fun EditorState.names(list: RuleList): List<String> {
         (set + listOf("@text", "@page", "@line")).distinct()
     } else {
         val columns =
-            reading?.columns?.takeIf { it.isNotEmpty() }
+            shown?.columns?.takeIf { it.isNotEmpty() }
                 ?: draft.recognise?.let { it.columns + it.optional }.orEmpty()
-        (columns + set + listOfNotNull("@file".takeIf { list == RuleList.Records })).distinct()
+        val more =
+            if (list is RuleList.Request) {
+                val request = draft.requests.getOrNull(list.index)
+                reading
+                    ?.sample
+                    ?.sheets
+                    ?.firstOrNull { it.name == request?.name }
+                    ?.names
+                    .orEmpty()
+            } else {
+                listOfNotNull("@file".takeIf { list == RuleList.Records })
+            }
+        (columns + set + more).distinct()
     }
 }
 

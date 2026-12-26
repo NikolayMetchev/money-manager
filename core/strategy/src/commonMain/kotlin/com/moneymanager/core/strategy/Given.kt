@@ -84,11 +84,6 @@ private fun Sample.named(
     places: List<Place>,
 ): Given {
     val columns = sheets.firstOrNull { row in it.cells }?.columns.orEmpty()
-    val named =
-        places
-            .filterIsInstance<Place.Cell>()
-            .filter { it.sheet == row.sheet && it.row == row.row }
-            .mapNotNull { columns.getOrNull(it.column) }
-            .distinct()
+    val named = places.mapNotNull { place -> columnOf(row, place)?.let { columns[it] } }.distinct()
     return Given(text, time, amount, named)
 }

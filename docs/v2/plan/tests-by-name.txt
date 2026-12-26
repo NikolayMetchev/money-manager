@@ -2631,28 +2631,28 @@ app/ui/components/rules/src/commonTest/kotlin/com/moneymanager/ui/components/rul
   anExpandedRuleShowsAnEditorForEveryAction -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every part that can be added has words
   duplicatingAndRemovingKeepEachOpenedRuleOpen -> differs
 app/ui/imports/api/src/commonTest/kotlin/com/moneymanager/ui/screens/apistrategy/editor/ApiRuleListsTest.kt
-  the rules tab shows every rule of every built-in API strategy
-  a bank strategy lists its accounts and its transaction feed
-  an exchange numbers its data endpoints as the endpoints tab does
-  editing one list changes only its endpoint
-  an incomplete rule flags the rules tab and not the endpoints tab
+  the rules tab shows every rule of every built-in API strategy -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: every rule of every built in API strategy is in the list of its request
+  a bank strategy lists its accounts and its transaction feed -> screens/strategy/src/jvmTest/kotlin/com/moneymanager/screens/strategy/ApiScreensTest.kt: a bank strategy shows the rules of its accounts and of its transactions
+  an exchange numbers its data endpoints as the endpoints tab does -> differs
+  editing one list changes only its endpoint -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: changing the rules of one request leaves the others
+  an incomplete rule flags the rules tab and not the endpoints tab -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: an incomplete rule is a problem of its request alone
 app/ui/imports/api/src/commonTest/kotlin/com/moneymanager/ui/screens/apistrategy/editor/ApiStrategyEditorStateTest.kt
-  edit date ranges next-page parameters and saved response paths
-  author a Coinbase wallet fan-out and reopen its canonical export
-  author Bybit server time and static header then reopen the strategy
-  author Binance signed parameter while preserving nested fan-out and window settings
-  create the Binance public symbol endpoint without storing responses
-  edit and save a wallet balance snapshot mapping
-  round-trips every nested config field through editor state then build
-  create-mode state is valid with defaults plus name and base url
-  an incomplete bank feed rule blocks saving
-  people download forbids owns-all-accounts together with ancestor expression
+  edit date ranges next-page parameters and saved response paths -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: dates pages and earlier paths are changed and kept
+  author a Coinbase wallet fan-out and reopen its canonical export -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: a request for each item of another is made and reopened as Coinbase has it
+  author Bybit server time and static header then reopen the strategy -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: the servers clock and a header are made and reopened as Bybit has them
+  author Binance signed parameter while preserving nested fan-out and window settings -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: a parameter added before signing is made and reopened as Binance has it
+  create the Binance public symbol endpoint without storing responses -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: a request that is not kept or signed is made and reopened as Binance has its list of pairs
+  edit and save a wallet balance snapshot mapping -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: what the wallet holds is a balance line of a rule that is saved
+  round-trips every nested config field through editor state then build -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: every built in API strategy survives the editor unchanged
+  create-mode state is valid with defaults plus name and base url -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: an API strategy needs no more than a name an address and a request
+  an incomplete bank feed rule blocks saving -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: a request rule that is half typed blocks saving
+  people download forbids owns-all-accounts together with ancestor expression -> differs
 app/ui/imports/api/src/commonTest/kotlin/com/moneymanager/ui/screens/apistrategy/editor/DownloadMappingEditorTest.kt
-  build trading pairs from downloaded assets and fixed quote currencies
-  changing transaction timestamp format clears an obsolete custom pattern
+  build trading pairs from downloaded assets and fixed quote currencies -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: pairs to ask about are made of downloaded assets and fixed quotes
+  changing transaction timestamp format clears an obsolete custom pattern -> differs
 app/ui/imports/api/src/commonTest/kotlin/com/moneymanager/ui/screens/apistrategy/editor/RulesTabTest.kt
-  monzoShowsItsAccountAndTransactionRules
-  krakenShowsEachDataEndpointsRules
+  monzoShowsItsAccountAndTransactionRules -> screens/strategy/src/jvmTest/kotlin/com/moneymanager/screens/strategy/ApiScreensTest.kt: a bank strategy shows the rules of its accounts and of its transactions
+  krakenShowsEachDataEndpointsRules -> screens/strategy/src/jvmTest/kotlin/com/moneymanager/screens/strategy/ApiScreensTest.kt: an exchange shows the rules of each of its requests
 app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csvstrategy/ColumnDetectorTest.kt
   suggestFallbackColumns prefers Type column over others
   suggestFallbackColumns excludes ID columns

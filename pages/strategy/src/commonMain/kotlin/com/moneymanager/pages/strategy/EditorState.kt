@@ -57,6 +57,12 @@ data class EditorState(
     val canRedo: Boolean = false,
     /** What just happened, such as "Saved". */
     val notice: String? = null,
+    /** For an API, the request whose items and rules are shown. */
+    val request: Int = 0,
+    /** For an API, the connections that use it. */
+    val connections: List<ConnectionChoice> = emptyList(),
+    /** A try of the server, while its panel is open. */
+    val trying: TryState? = null,
 ) {
     val changed: Boolean get() = draft != saved
 
@@ -70,9 +76,18 @@ data class EditorState(
     /** The rows and records are those of the last version that could be tried. */
     val stale: Boolean get() = reading != null && toFix > 0
 
+    /** The list of rules whose sample is shown: a file's records, or the chosen request's. */
+    val records: RuleList get() = if (draft?.api != null) RuleList.Request(request) else RuleList.Records
+
+    /** The sample as it is listed: all of a file, or the items of the chosen request. */
+    val shown: ReadingView? by lazy {
+        val whole = reading
+        if (draft?.api == null) whole else draft.requests.getOrNull(request)?.let { whole?.ofRequest(it.name) }
+    }
+
     val rows: List<RowView>
         get() =
-            reading?.rows.orEmpty().filter { row ->
+            shown?.rows.orEmpty().filter { row ->
                 when (filter) {
                     RowFilter.ALL -> true
                     RowFilter.LEFT_OUT -> row.standing == RowStanding.LEFT_OUT
