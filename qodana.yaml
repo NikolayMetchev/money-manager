@@ -521,6 +521,8 @@ exclude:
   # the UI modules (and one Poi-typed test builder the linter can't resolve).
   - name: SameParameterValue
     paths:
+      # [5] - the full scan misses ImportEngineImpl's caller, which passes all three; only the test passes null.
+      - app/importer/src/commonMain/kotlin/com/moneymanager/importer/ObservationMaterializationPlanner.kt
       - app/csvimporter/src/commonMain/kotlin/com/moneymanager/csvimporter/CsvImportApplier.kt
       - app/csvimporter/src/commonMain/kotlin/com/moneymanager/csvimporter/CsvReimport.kt
       # Production code builds these audit entries only through Mappie mappers, whose constructor
