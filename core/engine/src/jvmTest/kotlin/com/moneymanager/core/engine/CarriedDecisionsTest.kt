@@ -111,6 +111,38 @@ class CarriedDecisionsTest {
             assertEquals("Food", database.description())
         }
 
+    @Test
+    fun `a removal does not bring back a correction that a later one replaced`() =
+        changes { database ->
+            database.addCopies("Statement", "Current")
+            database.describe("Groceries")
+            val first = database.changes().last()
+            database.describe("Food", of = 1)
+            val second = database.changes().last()
+            database.change("Statement", SourceChange.REMOVE)
+            assertEquals("Food", database.description())
+
+            val plan = assertIs<UndoPlan.Refused>(database.planUndo(first, TIME))
+            assertEquals(second, assertIs<LeftAlone.Decision>(plan.left.single()).since)
+            database.undo(second)
+            assertEquals("Groceries", database.description())
+            database.change("Statement", SourceChange.RESTORE)
+            assertEquals("Groceries", database.description())
+        }
+
+    @Test
+    fun `a removal keeps the order of saying that it did not happen and that it did`() =
+        changes { database ->
+            database.addCopies("Statement", "Current")
+            val record = database.recordShown()
+            database.save(ImportRequest(time = TIME, decisions = listOf(RequestDecision.Happened(record))))
+            database.save(ImportRequest(time = TIME, decisions = listOf(RequestDecision.Void(record, "Declined"))))
+            assertEquals("Declined", database.voided())
+
+            database.change("Statement", SourceChange.REMOVE)
+            assertEquals("Declined", database.voided())
+        }
+
     /** The same payment in a file for each of [sources], so that any of them keeps it. A correction goes to the first. */
     private suspend fun MoneyManagerDatabase.addCopies(vararg sources: String) {
         for (name in sources) save(ImportRequest(listOf(copy(name)), TIME))
@@ -127,14 +159,21 @@ class CarriedDecisionsTest {
         )
     }
 
-    /** Describes the payment by its first record. */
-    private suspend fun MoneyManagerDatabase.describe(description: String) =
-        save(ImportRequest(time = TIME, decisions = listOf(RequestDecision.CorrectDescription(recordShown(), description))))
+    /** Describes the payment by one of its records, the first unless said otherwise. */
+    private suspend fun MoneyManagerDatabase.describe(
+        description: String,
+        of: Int = 0,
+    ) {
+        val record = ledgerQueries.transactionRecords(transactions().single()).awaitAsList()[of].id
+        save(ImportRequest(time = TIME, decisions = listOf(RequestDecision.CorrectDescription(record, description))))
+    }
 
     private suspend fun MoneyManagerDatabase.recordShown(): Long = recordIn(transactions().single())
 
     private suspend fun MoneyManagerDatabase.description(): String =
         ledgerQueries.transaction(transactions().single()).awaitAsOne().description
+
+    private suspend fun MoneyManagerDatabase.voided(): String? = ledgerQueries.transaction(transactions().single()).awaitAsOne().void_reason
 
     private suspend fun MoneyManagerDatabase.change(
         source: String,

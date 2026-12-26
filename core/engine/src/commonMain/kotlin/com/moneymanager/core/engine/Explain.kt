@@ -167,7 +167,7 @@ private val byAge = compareBy<Record> { it.producedAt }.thenBy { it.id }
 private fun chosenBy(
     records: List<Record>,
     fact: ChosenFact,
-): Pair<Record, Long>? =
+): Pair<Record, Word>? =
     records
         .flatMap { record -> record.lines.mapNotNull { line -> line.chosen[fact]?.let { record to it } } }
         .maxByOrNull { it.second }
@@ -177,12 +177,12 @@ private fun dateReason(
     date: String,
 ): FactReason {
     val said = records.associate { it.id to it.date }
-    val typed = records.mapNotNull { it.decided.time }.maxByOrNull { it.decision }
+    val typed = records.mapNotNull { it.decided.time }.maxByOrNull { it.word }
     val chosen = chosenBy(records, ChosenFact.DATE)
     val used = records.sortedWith(byAge).lastOrNull { it.date == date }?.id
     return when {
-        typed != null && (chosen == null || typed.decision > chosen.second) -> FactReason(Rests.TYPED, null, typed.decision, said)
-        chosen != null -> FactReason(Rests.CHOSEN, chosen.first.id, chosen.second, said)
+        typed != null && (chosen == null || typed.word > chosen.second) -> FactReason(Rests.TYPED, null, typed.word.decision, said)
+        chosen != null -> FactReason(Rests.CHOSEN, chosen.first.id, chosen.second.decision, said)
         said.values.distinct().size > 1 -> FactReason(Rests.EARLIEST, used, null, said)
         else -> FactReason(Rests.AGREED, used, null, said)
     }
@@ -193,12 +193,12 @@ private fun descriptionReason(
     description: String,
 ): FactReason {
     val said = records.filter { it.description.isNotBlank() }.associate { it.id to it.description }
-    val typed = records.mapNotNull { it.decided.description }.maxByOrNull { it.decision }
+    val typed = records.mapNotNull { it.decided.description }.maxByOrNull { it.word }
     val chosen = chosenBy(records, ChosenFact.DESCRIPTION)
     val used = records.sortedWith(byAge).lastOrNull { it.description == description }?.id
     return when {
-        typed != null && (chosen == null || typed.decision > chosen.second) -> FactReason(Rests.TYPED, null, typed.decision, said)
-        chosen != null -> FactReason(Rests.CHOSEN, chosen.first.id, chosen.second, said)
+        typed != null && (chosen == null || typed.word > chosen.second) -> FactReason(Rests.TYPED, null, typed.word.decision, said)
+        chosen != null -> FactReason(Rests.CHOSEN, chosen.first.id, chosen.second.decision, said)
         said.values.distinct().size > 1 -> FactReason(Rests.NEWEST, used, null, said)
         else -> FactReason(Rests.AGREED, used, null, said)
     }
@@ -211,16 +211,16 @@ private fun voidReason(
     val said = records.mapNotNull { record -> record.voidReason?.let { record.id to it } }.toMap()
     val typed =
         (
-            records.mapNotNull { it.decided.void?.decision } + records.mapNotNull { it.decided.happened }
+            records.mapNotNull { it.decided.void?.word } + records.mapNotNull { it.decided.happened }
         ).maxOrNull()
     val chosen = chosenBy(records, ChosenFact.VOID)
     return when {
         typed != null && (chosen == null || typed > chosen.second) -> {
-            FactReason(Rests.TYPED, null, typed, said)
+            FactReason(Rests.TYPED, null, typed.decision, said)
         }
 
         chosen != null -> {
-            FactReason(Rests.CHOSEN, chosen.first.id, chosen.second, said)
+            FactReason(Rests.CHOSEN, chosen.first.id, chosen.second.decision, said)
         }
 
         else -> {
@@ -244,7 +244,7 @@ private suspend fun MoneyManagerDatabase.amountReasons(
         val supporting = explained.flatMap { one -> one.legs[leg.id].orEmpty().map { one.record to it } }
         val said = supporting.associate { [record, line] -> record.id to line.movement.amount.plain() }
         val amount = BigDecimal(leg.amount)
-        val typed = supporting.mapNotNull { decisions.amounts[it.second.id]?.decision }.maxOrNull()
+        val typed = supporting.mapNotNull { decisions.amounts[it.second.id]?.word }.maxOrNull()
         val chosen =
             supporting.mapNotNull { [record, line] -> line.chosen[ChosenFact.AMOUNT]?.let { record to it } }.maxByOrNull { it.second }
         val used =
@@ -259,11 +259,11 @@ private suspend fun MoneyManagerDatabase.amountReasons(
         leg.id to
             when {
                 typed != null && (chosen == null || typed > chosen.second) -> {
-                    FactReason(Rests.TYPED, null, typed, said)
+                    FactReason(Rests.TYPED, null, typed.decision, said)
                 }
 
                 chosen != null -> {
-                    FactReason(Rests.CHOSEN, chosen.first.id, chosen.second, said)
+                    FactReason(Rests.CHOSEN, chosen.first.id, chosen.second.decision, said)
                 }
 
                 !workedOut[leg.id].isNullOrEmpty() -> {
@@ -314,8 +314,8 @@ private fun join(
         decision: Long? = null,
     ) = Join(second.id, first.id, by, detail, decision = decision)
     val decided =
-        listOfNotNull(first.decided.sameEvent[second.id], second.decided.sameEvent[first.id]).maxByOrNull { it.decision }
-    if (decided?.value == true) return joined(JoinedBy.PERSON, decision = decided.decision)
+        listOfNotNull(first.decided.sameEvent[second.id], second.decided.sameEvent[first.id]).maxByOrNull { it.word }
+    if (decided?.value == true) return joined(JoinedBy.PERSON, decision = decided.word.decision)
     val shared = first.identifiers.intersect(second.identifiers).firstOrNull()
     if (shared != null) return joined(JoinedBy.IDENTIFIER, "${shared.type} ${shared.value}")
     if (!first.speaks || !second.speaks) return joined(JoinedBy.ANSWER)
