@@ -16,6 +16,9 @@ enum class SetupPage(
     LOCATIONS("Locations"),
     DEFAULTS("Defaults"),
     APP("The app", ofDevice = true),
+
+    /** Reached from Strategies, not from the list. */
+    CATALOGUE("Catalogue"),
 }
 
 data class SetupRef(

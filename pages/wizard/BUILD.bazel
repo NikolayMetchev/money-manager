@@ -1,0 +1,59 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_export //core/db
+# gazelle:kmp_export //core/queries
+# gazelle:kmp_export //app/tasks
+# gazelle:kmp_keep_dep //pages/parts
+
+kmp_library(
+    name = "wizard",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    keep_deps = ["//pages/parts"],
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    visibility = ["//visibility:public"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    exports = [
+        "//app/tasks",
+        "//core/db",
+        "//core/queries",
+    ],
+    deps = [
+        "//core/cloud",
+        "//core/engine",
+        "//core/session",
+        "//pages/frame",
+        "//pages/parts",
+        "//pages/setup",
+        "//utils/archive",
+        "//utils/coroutines",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    associate = ":wizard",
+    jvm_deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "//core/cloud",
+        "//core/queries",
+        "//core/session",
+        "//pages/frame",
+        "//pages/setup",
+        "//test/core/cloud",
+        "//test/core/db",
+        "//utils/localsettings",
+        "@maven_kmp//:kotlinx_coroutines_core",
+    ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+)

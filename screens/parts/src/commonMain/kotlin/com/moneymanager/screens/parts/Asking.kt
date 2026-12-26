@@ -69,6 +69,9 @@ class Asking internal constructor(
         scope.launch {
             try {
                 block()
+            } catch (refusal: IllegalArgumentException) {
+                // Such as a write while the database is locked, which says why.
+                refused = refusal.message
             } finally {
                 busy = false
             }
