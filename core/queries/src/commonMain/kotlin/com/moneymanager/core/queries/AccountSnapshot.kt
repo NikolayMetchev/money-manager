@@ -27,6 +27,12 @@ data class AccountEntry(
     val onlyUncounted: Boolean = false,
     val feeAccount: AccountName? = null,
     val location: String? = null,
+    val firstDate: String? = null,
+    val lastDate: String? = null,
+    /** The transactions that moved something in it and happened. */
+    val payments: Long = 0,
+    /** Only a person describes it and nothing needs it. */
+    val deletable: Boolean = false,
 )
 
 /** Every account. Read once, and [filter] it as the criteria change. */

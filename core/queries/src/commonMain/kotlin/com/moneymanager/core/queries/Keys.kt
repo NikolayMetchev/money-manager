@@ -30,9 +30,12 @@ sealed interface AssetKey {
     ) : AssetKey
 }
 
+/** An asset as it is written: its [kind] and [decimals] decide the order assets come in and how an amount is shown. */
 data class AssetName(
     val key: AssetKey,
     val symbol: String,
+    val kind: String? = null,
+    val decimals: Int? = null,
 )
 
 data class Amount(
@@ -40,9 +43,11 @@ data class Amount(
     val value: BigDecimal,
 )
 
+/** An account as it is named. [told] is what tells it from another with the same name, and is empty if none has it. */
 data class AccountName(
     val key: AccountKey,
     val name: String,
+    val told: String = "",
 )
 
 /** One amount of one transaction. [balanceAfter] is set when one account is listed, on that account's own amounts. */
@@ -56,6 +61,8 @@ data class LegLine(
     /** Null if only the date is known. */
     val time: Instant?,
     val balanceAfter: BigDecimal? = null,
+    /** What the amount was made of. It never counts by itself. */
+    val parts: List<Part> = emptyList(),
 )
 
 internal fun instantOf(

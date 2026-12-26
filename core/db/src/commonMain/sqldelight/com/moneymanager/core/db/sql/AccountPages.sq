@@ -1,0 +1,235 @@
+-- What the Accounts pages read (core/queries). Amounts are decimal text, so SQL never adds them up.
+
+-- When each account was first and last paid, and how many payments count.
+accountActivity:
+SELECT leg_account.account_id, min(t.event_date) AS first_date, max(t.event_date) AS last_date,
+    count(DISTINCT CASE WHEN void_transaction.transaction_id IS NULL THEN t.id END) AS payments
+FROM leg_account
+JOIN leg ON leg.id = leg_account.leg_id
+JOIN ledger_transaction AS t ON t.id = leg.transaction_id
+LEFT JOIN void_transaction ON void_transaction.transaction_id = t.id
+GROUP BY leg_account.account_id;
+
+activityOfAccount:
+SELECT min(t.event_date) AS first_date, max(t.event_date) AS last_date,
+    count(DISTINCT CASE WHEN void_transaction.transaction_id IS NULL THEN t.id END) AS payments
+FROM leg_account
+JOIN leg ON leg.id = leg_account.leg_id
+JOIN ledger_transaction AS t ON t.id = leg.transaction_id
+LEFT JOIN void_transaction ON void_transaction.transaction_id = t.id
+WHERE leg_account.account_id = ?;
+
+-- The counted amounts of one account, oldest first.
+accountCountedLegs:
+SELECT leg.asset, leg_asset.asset_id, leg.amount, t.event_date, t.id AS transaction_id FROM leg_account
+JOIN leg ON leg.id = leg_account.leg_id
+JOIN ledger_transaction AS t ON t.id = leg.transaction_id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+WHERE leg_account.account_id = ? AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = t.id)
+ORDER BY t.event_date, t.id;
+
+unlinkedCountedLegs:
+SELECT leg.asset, leg_asset.asset_id, leg.amount, t.event_date, t.id AS transaction_id FROM leg
+JOIN ledger_transaction AS t ON t.id = leg.transaction_id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+WHERE leg.account = ? AND NOT EXISTS (SELECT 1 FROM leg_account WHERE leg_account.leg_id = leg.id)
+AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = t.id)
+ORDER BY t.event_date, t.id;
+
+-- Accounts that a person said the owner of.
+accountsOwnedByTypedFact:
+SELECT DISTINCT account_owner.account_id FROM account_owner
+JOIN entity_record_fact ON entity_record_fact.id = account_owner.fact_id
+JOIN typed_entity_record ON typed_entity_record.entity_record_id = entity_record_fact.entity_record_id;
+
+-- Accounts that only a person describes and that nothing needs, so that they can be deleted (`entityUses`).
+unusedAccounts:
+SELECT account.id FROM account
+WHERE NOT EXISTS (
+    SELECT 1 FROM entity_record_entity
+    JOIN active_entity_record ON active_entity_record.id = entity_record_entity.entity_record_id
+    WHERE entity_record_entity.entity_id = account.id
+    AND NOT EXISTS (SELECT 1 FROM typed_entity_record WHERE typed_entity_record.entity_record_id = entity_record_entity.entity_record_id)
+)
+AND NOT EXISTS (SELECT 1 FROM record_line_account WHERE account_id = account.id)
+AND NOT EXISTS (SELECT 1 FROM leg_account WHERE account_id = account.id)
+AND NOT EXISTS (SELECT 1 FROM record_line_through WHERE account_id = account.id)
+AND NOT EXISTS (SELECT 1 FROM decision_account WHERE account_id = account.id)
+AND NOT EXISTS (SELECT 1 FROM decision_comparison_account WHERE account_id = account.id)
+AND NOT EXISTS (SELECT 1 FROM import_folder_account WHERE account_id = account.id)
+AND NOT EXISTS (SELECT 1 FROM source_reading_account WHERE account_id = account.id)
+AND NOT EXISTS (SELECT 1 FROM entity_merge WHERE entity_id = account.id OR into_entity_id = account.id);
+
+-- The names that more than one account is shown by.
+sharedAccountNames:
+SELECT entity.name FROM entity JOIN account ON account.id = entity.id GROUP BY entity.name HAVING count(*) > 1;
+
+accountsNamed:
+SELECT entity.id, entity.name FROM entity JOIN account ON account.id = entity.id WHERE entity.name IN ?;
+
+identifiersOfAccounts:
+SELECT entity_identifier.entity_id, entity_identifier_type.name, entity_identifier_type.shareable, entity_identifier.value AS identifier_value
+FROM entity_identifier JOIN entity_identifier_type ON entity_identifier_type.id = entity_identifier.type_id
+WHERE entity_identifier.entity_id IN ?
+ORDER BY entity_identifier.entity_id, entity_identifier_type.name, entity_identifier.value;
+
+ownersOfAccounts:
+SELECT account_owner.account_id, entity.name FROM account_owner JOIN entity ON entity.id = account_owner.person_id
+WHERE account_owner.account_id IN ? ORDER BY account_owner.account_id, entity.name;
+
+institutionsOfAccounts:
+SELECT DISTINCT record_line_account.account_id, source_institution.institution FROM record_line_account
+JOIN record_line ON record_line.id = record_line_account.record_line_id
+JOIN source_institution ON source_institution.source_id = record_line.source_id
+WHERE record_line_account.account_id IN ? ORDER BY record_line_account.account_id, source_institution.institution;
+
+-- What was read but isn't counted yet, for the records whose lines name the account.
+setAsideOfAccount:
+SELECT record_set_aside.record_id, record_set_aside.reason, transaction_record.event_date, transaction_record.description,
+    record_line.amount, record_line.asset
+FROM record_line_account
+JOIN record_line ON record_line.id = record_line_account.record_line_id
+JOIN transaction_record ON transaction_record.id = record_line.record_id
+JOIN record_set_aside ON record_set_aside.record_id = transaction_record.id
+WHERE record_line_account.account_id = ?
+AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
+ORDER BY transaction_record.event_date, record_set_aside.record_id;
+
+-- Who says each fact of the accounts, one row for each fact and source.
+factSources:
+SELECT entity_record_fact.id AS fact_id, typed_entity_record.entity_record_id IS NOT NULL AS typed,
+    coalesce(source_file.name, api_connection.name, '') AS name
+FROM entity_record_entity
+JOIN active_entity_record ON active_entity_record.id = entity_record_entity.entity_record_id
+JOIN entity_record_fact ON entity_record_fact.entity_record_id = active_entity_record.id
+LEFT JOIN typed_entity_record ON typed_entity_record.entity_record_id = active_entity_record.id
+LEFT JOIN source_file ON source_file.source_id = active_entity_record.source_id
+LEFT JOIN download_connection ON download_connection.source_id = active_entity_record.source_id
+LEFT JOIN api_connection ON api_connection.id = download_connection.connection_id
+WHERE entity_record_entity.entity_id IN ?
+ORDER BY entity_record_fact.id;
+
+namesOfAccount:
+SELECT entity_id, name, name_key, fact_id FROM entity_name WHERE entity_id IN ? ORDER BY name, fact_id;
+
+identifierFactsOfAccount:
+SELECT entity_identifier.entity_id, entity_identifier_type.name AS type_name, entity_identifier.value AS identifier_value, entity_identifier.fact_id
+FROM entity_identifier JOIN entity_identifier_type ON entity_identifier_type.id = entity_identifier.type_id
+WHERE entity_identifier.entity_id IN ? ORDER BY entity_identifier_type.name, entity_identifier.value, entity_identifier.fact_id;
+
+ownerFactsOfAccount:
+SELECT account_owner.account_id, account_owner.person_id, entity.name AS person_name, account_owner.fact_id
+FROM account_owner JOIN entity ON entity.id = account_owner.person_id
+WHERE account_owner.account_id IN ? ORDER BY entity.name, account_owner.fact_id;
+
+throughFactsOfAccount:
+SELECT account_through.account_id, account_through.pattern, account_through.fact_id FROM account_through
+WHERE account_through.account_id IN ? ORDER BY account_through.pattern, account_through.fact_id;
+
+patternsOfAccount:
+SELECT decision_entity_pattern.pattern, decision_entity_pattern.decision_id FROM decision_entity_pattern
+JOIN decision_in_force ON decision_in_force.decision_id = decision_entity_pattern.decision_id
+WHERE decision_entity_pattern.entity_id IN ? ORDER BY decision_entity_pattern.pattern, decision_entity_pattern.decision_id;
+
+institutionNamesOfAccount:
+SELECT decision_entity_institution_name.institution, decision_entity_institution_name.name_key, decision_entity_institution_name.decision_id
+FROM decision_entity_institution_name
+JOIN decision_in_force ON decision_in_force.decision_id = decision_entity_institution_name.decision_id
+WHERE decision_entity_institution_name.entity_id IN ?
+ORDER BY decision_entity_institution_name.institution, decision_entity_institution_name.name_key, decision_entity_institution_name.decision_id;
+
+-- What was merged into an account, with when.
+mergesIntoAccount:
+SELECT decision_entity_merge.entity_id, entity.name, decision_entity_merge.decision_id, change.happened_at
+FROM decision_entity_merge
+JOIN decision_in_force ON decision_in_force.decision_id = decision_entity_merge.decision_id
+JOIN change ON change.id = decision_in_force.change_id
+JOIN entity ON entity.id = decision_entity_merge.entity_id
+WHERE decision_entity_merge.into_entity_id IN ?
+ORDER BY decision_entity_merge.decision_id;
+
+nameChosenForAccount:
+SELECT EXISTS (
+    SELECT 1 FROM decision_entity_name
+    JOIN decision_in_force ON decision_in_force.decision_id = decision_entity_name.decision_id
+    WHERE decision_entity_name.entity_id = ?
+);
+
+comparisonAccountsOfAccount:
+SELECT comparison.name AS comparison, comparison_account.name AS account_name FROM comparison_account_link
+JOIN comparison_account ON comparison_account.id = comparison_account_link.comparison_account_id
+JOIN comparison ON comparison.id = comparison_account.comparison_id
+WHERE comparison_account_link.account_id IN ?
+ORDER BY comparison.name, comparison_account.name;
+
+-- Payments that went through the account to somebody else: they don't change what it holds.
+transactionsThroughAccount:
+SELECT DISTINCT transaction_record_match.transaction_id FROM record_line_through
+JOIN record_line ON record_line.id = record_line_through.record_line_id
+JOIN transaction_record_match ON transaction_record_match.record_id = record_line.record_id
+WHERE record_line_through.account_id = ?
+ORDER BY transaction_record_match.transaction_id;
+
+subLegsByTransactions:
+SELECT sub_leg.leg_id, sub_leg.description, sub_leg.amount FROM sub_leg
+JOIN leg ON leg.id = sub_leg.leg_id
+WHERE leg.transaction_id IN ?
+ORDER BY sub_leg.leg_id, sub_leg.id;
+
+-- Orders. The account of an order is that of the record that the latest source gives, else of the trades that filled it.
+ordersOfAccount:
+SELECT exchange_order.id, exchange_order.number, transaction_identifier_type.name AS type,
+    current_order_record.placed_at, current_order_record.side, current_order_record.state,
+    wanted.symbol AS asset, against.symbol AS against_asset,
+    order_record_quantity.measured_in, order_record_quantity.amount AS quantity, order_record_limit.price AS price_limit
+FROM current_order_record
+JOIN exchange_order ON exchange_order.id = current_order_record.order_id
+JOIN transaction_identifier_type ON transaction_identifier_type.id = exchange_order.type_id
+JOIN entity_record_entity AS account_link ON account_link.entity_record_id = current_order_record.account_record_id
+LEFT JOIN entity_record_entity AS wanted_link ON wanted_link.entity_record_id = current_order_record.asset_record_id
+LEFT JOIN asset AS wanted ON wanted.id = wanted_link.entity_id
+LEFT JOIN entity_record_entity AS against_link ON against_link.entity_record_id = current_order_record.against_asset_record_id
+LEFT JOIN asset AS against ON against.id = against_link.entity_id
+LEFT JOIN order_record_quantity ON order_record_quantity.order_record_id = current_order_record.id
+LEFT JOIN order_record_limit ON order_record_limit.order_record_id = current_order_record.id
+WHERE account_link.entity_id IN ?
+ORDER BY current_order_record.placed_at DESC, exchange_order.id DESC;
+
+-- Orders that only the trades that filled them mention, on the account.
+tradeOnlyOrdersOfAccount:
+SELECT DISTINCT exchange_order.id, exchange_order.number, transaction_identifier_type.name AS type
+FROM record_order
+JOIN exchange_order ON exchange_order.id = record_order.order_id
+JOIN transaction_identifier_type ON transaction_identifier_type.id = exchange_order.type_id
+JOIN record_line ON record_line.record_id = record_order.record_id
+JOIN record_line_account ON record_line_account.record_line_id = record_line.id
+WHERE record_line_account.account_id IN ?
+AND NOT EXISTS (SELECT 1 FROM current_order_record WHERE current_order_record.order_id = exchange_order.id)
+ORDER BY exchange_order.id DESC;
+
+orderById:
+SELECT exchange_order.id, exchange_order.number, transaction_identifier_type.name AS type
+FROM exchange_order JOIN transaction_identifier_type ON transaction_identifier_type.id = exchange_order.type_id
+WHERE exchange_order.id = ?;
+
+orderStates:
+SELECT order_record.id, order_record.state, order_record.placed_at, order_record.side, source.produced_at,
+    coalesce(source_file.name, api_connection.name, '') AS source_name, source.id AS source_id,
+    account.name AS account, account_link.entity_id AS account_id, wanted.symbol AS asset, against.symbol AS against_asset,
+    order_record_quantity.measured_in, order_record_quantity.amount AS quantity, order_record_limit.price AS price_limit
+FROM order_record
+JOIN source ON source.id = order_record.source_id
+LEFT JOIN source_file ON source_file.source_id = source.id
+LEFT JOIN download_connection ON download_connection.source_id = source.id
+LEFT JOIN api_connection ON api_connection.id = download_connection.connection_id
+LEFT JOIN entity_record_entity AS account_link ON account_link.entity_record_id = order_record.account_record_id
+LEFT JOIN entity AS account ON account.id = account_link.entity_id
+LEFT JOIN entity_record_entity AS wanted_link ON wanted_link.entity_record_id = order_record.asset_record_id
+LEFT JOIN asset AS wanted ON wanted.id = wanted_link.entity_id
+LEFT JOIN entity_record_entity AS against_link ON against_link.entity_record_id = order_record.against_asset_record_id
+LEFT JOIN asset AS against ON against.id = against_link.entity_id
+LEFT JOIN order_record_quantity ON order_record_quantity.order_record_id = order_record.id
+LEFT JOIN order_record_limit ON order_record_limit.order_record_id = order_record.id
+WHERE order_record.order_id = ?
+AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = order_record.source_id)
+ORDER BY source.produced_at DESC, order_record.id DESC;

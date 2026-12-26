@@ -7,6 +7,7 @@ import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
+import com.moneymanager.pages.parts.Outcome
 import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -75,7 +76,7 @@ class WhyPagesTest {
                 }
             val before = assertNotNull(pages.transaction(id))
 
-            assertIs<WhyPages.Result.Saved>(pages.ask(id, offered))
+            assertIs<Outcome.Saved>(pages.ask(id, offered))
 
             val chosen = assertNotNull(pages.transaction(id))
             assertTrue(chosen.descriptionFact.rests.endsWith("chosen by you"), chosen.descriptionFact.rests)
@@ -85,7 +86,7 @@ class WhyPagesTest {
                     .useThis,
             )
 
-            assertIs<WhyPages.Result.Saved>(pages.ask(id, assertNotNull(chosen.descriptionFact.withdraw)))
+            assertIs<Outcome.Saved>(pages.ask(id, assertNotNull(chosen.descriptionFact.withdraw)))
 
             assertEquals(before.descriptionFact.value, assertNotNull(pages.transaction(id)).descriptionFact.value)
         }
@@ -102,7 +103,7 @@ class WhyPagesTest {
                 }
             val count = database.transactions().size
 
-            val asked = assertIs<WhyPages.Result.Ask>(pages.ask(id, apart))
+            val asked = assertIs<Outcome.Ask>(pages.ask(id, apart))
 
             assertEquals(count, database.transactions().size)
             assertTrue(asked.preview.lines.any { "payment" in it }, asked.preview.lines.toString())
@@ -120,12 +121,12 @@ class WhyPagesTest {
                         ?.let { why.id to it }
                 }
             val before = assertNotNull(pages.transaction(id)).descriptionFact.value
-            assertIs<WhyPages.Result.Saved>(pages.ask(id, offered))
+            assertIs<Outcome.Saved>(pages.ask(id, offered))
             val latest = pages.history(id).lines.first()
             assertEquals("You changed it", latest.title)
             assertTrue(latest.differences.single().startsWith("Description  "), latest.differences.toString())
 
-            val asked = assertIs<WhyPages.Result.Ask>(pages.ask(id, assertNotNull(latest.undo)))
+            val asked = assertIs<Outcome.Ask>(pages.ask(id, assertNotNull(latest.undo)))
             assertNull(asked.preview.confirm())
 
             assertEquals(before, assertNotNull(pages.transaction(id)).descriptionFact.value)
