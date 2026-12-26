@@ -26,14 +26,44 @@ data class ComparedLeg(
     internal val units: BigInteger = BigInteger(amount.toLedgerUnits())
 }
 
-/** Their lines and our legs that are one movement. [agrees] if a person said so, or they are one leg each at one second. */
+/** How a pair was found, which says how sure it is. */
+sealed interface PairedBy {
+    /** A person said that they are the same, whatever they add up to. [decisions] take it back. */
+    data class Person(
+        val decisions: Set<Long>,
+    ) : PairedBy
+
+    /** The same amount at the same second. */
+    data object SameSecond : PairedBy
+
+    /** The same amount at another time. */
+    data object OtherTime : PairedBy
+
+    /** Several amounts of one side add up to the other. */
+    data object AddedUp : PairedBy
+
+    /** Fees of the same trade, added up. */
+    data object TradeFees : PairedBy
+
+    /** The same to [places] decimal places, which is all that one side keeps. */
+    data class FewerDecimals(
+        val places: Int,
+    ) : PairedBy
+}
+
+/**
+ * Their lines and our legs that are one movement. [countedFromTheirs] if ours is only what was counted from their events,
+ * which agrees with itself and proves nothing.
+ */
 data class ComparedPair(
     val theirs: List<ComparedLeg>,
     val ours: List<ComparedLeg>,
-    val decision: Long? = null,
+    val by: PairedBy,
+    val countedFromTheirs: Boolean = false,
 ) {
+    /** If a person said so, or they are one amount each at one second. The rest only probably agree. */
     val agrees: Boolean
-        get() = decision != null || (theirs.size == 1 && ours.size == 1 && theirs[0].time.epochSeconds == ours[0].time.epochSeconds)
+        get() = by is PairedBy.Person || (theirs.size == 1 && ours.size == 1 && theirs[0].time.epochSeconds == ours[0].time.epochSeconds)
 }
 
 data class Compared(
@@ -84,18 +114,7 @@ fun pairComparison(
         }
     val state = Pairing(refused)
 
-    // A person's agreements, each in its own group.
-    val storedOurs = inScope.flatMap { leg -> leg.agreements.map { (leg.group to it) to leg } }.groupBy({ it.first }, { it.second })
-    theirs
-        .flatMap { leg -> leg.agreements.map { (leg.group to it) to leg } }
-        .groupBy({ it.first }, { it.second })
-        .toList()
-        .sortedBy { it.first.second }
-        .forEach { [key, side] ->
-            val left = side.filter { it !in state.paired }
-            val partners = storedOurs[key].orEmpty().filter { it !in state.used }
-            if (left.isNotEmpty() && partners.isNotEmpty()) state.pair(left, partners, key.second)
-        }
+    state.pairAgreed(theirs, inScope)
 
     val oursByKey = inScope.groupBy { Key(it.group, it.asset, it.units) }
 
@@ -105,7 +124,7 @@ fun pairComparison(
             oursByKey[leg.key()]
                 ?.firstOrNull { it !in state.used && it.time.epochSeconds == leg.time.epochSeconds && state.allowed(leg, it) }
                 ?: continue
-        state.pair(listOf(leg), listOf(best))
+        state.pair(listOf(leg), listOf(best), PairedBy.SameSecond)
     }
 
     // The nearest first, so an early line can't take a later one's closer partner.
@@ -118,7 +137,11 @@ fun pairComparison(
                 .flatMap { leg -> candidates.filter { leg.near(it, window) }.map { Triple(leg, it, leg.distance(it)) } }
                 .sortedBy { it.third }
                 .forEach { [leg, our, _] ->
-                    if (leg !in state.paired && our !in state.used && state.allowed(leg, our)) state.pair(listOf(leg), listOf(our))
+                    if (leg !in state.paired && our !in state.used &&
+                        state.allowed(leg, our)
+                    ) {
+                        state.pair(listOf(leg), listOf(our), pairedByAmount(listOf(leg), listOf(our)))
+                    }
                 }
         }
 
@@ -132,7 +155,7 @@ fun pairComparison(
         }.sortedBy { it.third }
         .forEach { [their, our, _] ->
             if (their.legs.none { it in state.paired } && our.legs.none { it in state.used } && state.allowed(their.legs, our.legs)) {
-                state.pair(their.legs, our.legs)
+                state.pair(their.legs, our.legs, pairedByAmount(their.legs, our.legs))
             }
         }
 
@@ -170,13 +193,56 @@ private class Pairing(
     fun pair(
         their: List<ComparedLeg>,
         our: List<ComparedLeg>,
-        decision: Long? = null,
+        by: PairedBy,
     ) {
         paired += their
         used += our
-        pairs += ComparedPair(their, our, decision)
+        pairs += ComparedPair(their, our, by)
+    }
+
+    /**
+     * A person's agreements, each in its own group. Decisions about one movement are one, so all that they name is one pair,
+     * whichever side has several.
+     */
+    fun pairAgreed(
+        theirs: List<ComparedLeg>,
+        ours: List<ComparedLeg>,
+    ) {
+        val parent = mutableMapOf<Long, Long>()
+
+        fun find(decision: Long): Long {
+            var root = decision
+            while (root in parent) root = parent.getValue(root)
+            return root
+        }
+        for (leg in theirs + ours) {
+            leg.agreements.zipWithNext().forEach { [first, second] ->
+                val one = find(first)
+                val other = find(second)
+                if (one != other) parent[maxOf(one, other)] = minOf(one, other)
+            }
+        }
+
+        fun byAgreement(legs: List<ComparedLeg>) =
+            legs.filter { it.agreements.isNotEmpty() }.groupBy { it.group to find(it.agreements.first()) }
+        val ourSides = byAgreement(ours)
+        for ([key, their] in byAgreement(theirs).toList().sortedBy { it.first.second }) {
+            val our = ourSides[key] ?: continue
+            pair(their, our, PairedBy.Person((their + our).flatMapTo(mutableSetOf()) { it.agreements }))
+        }
     }
 }
+
+/** How two sides with the same total were paired. */
+private fun pairedByAmount(
+    theirs: List<ComparedLeg>,
+    ours: List<ComparedLeg>,
+): PairedBy =
+    when {
+        theirs.size > 1 || ours.size > 1 -> PairedBy.AddedUp
+        theirs[0].time.epochSeconds == ours[0].time.epochSeconds -> PairedBy.SameSecond
+        else -> PairedBy.OtherTime
+    }
 
 private data class Key(
     val group: Long,
@@ -228,7 +294,7 @@ private fun splitLegs(
                 ?.filter { leg.near(it, splitWindow) && it !in state.used && state.allowed(leg, it) }
                 ?.takeIf { it.size >= 2 }
                 ?.let { findSplit(it, leg.units) }
-        if (parts != null) state.pair(listOf(leg), parts)
+        if (parts != null) state.pair(listOf(leg), parts, PairedBy.AddedUp)
     }
 }
 
@@ -255,7 +321,8 @@ private fun tradeFees(
             ourSeconds[bundle.key to bundle.time.epochSeconds]
                 ?.takeIf { candidate -> candidate.legs.none { it in state.used } && state.allowed(bundle.legs, candidate.legs) }
                 ?: continue
-        state.pair(bundle.legs, our.legs)
+        val single = bundle.legs.size == 1 && our.legs.size == 1
+        state.pair(bundle.legs, our.legs, if (single) PairedBy.SameSecond else PairedBy.TradeFees)
     }
 }
 
@@ -269,9 +336,14 @@ private fun shortened(
     val theirDecimals = decimalsKept(theirs)
     val ourDecimals = decimalsKept(ours)
 
+    fun places(leg: ComparedLeg): Int? {
+        val their = theirDecimals[leg.group to leg.asset] ?: return null
+        val our = ourDecimals[leg.group to leg.asset] ?: return null
+        return minOf(their, our)
+    }
+
     fun keys(leg: ComparedLeg): List<Key> {
-        val kept =
-            minOf(theirDecimals[leg.group to leg.asset] ?: return emptyList(), ourDecimals[leg.group to leg.asset] ?: return emptyList())
+        val kept = places(leg) ?: return emptyList()
         if (kept < MIN_SHORTENED_DECIMALS) return emptyList()
         return leg.units.shortenedTo(kept).map { Key(leg.group, leg.asset, it) }
     }
@@ -290,7 +362,9 @@ private fun shortened(
                 .map { Triple(leg, it, leg.distance(it)) }
         }.sortedBy { it.third }
         .forEach { [leg, our, _] ->
-            if (leg !in state.paired && our !in state.used && state.allowed(leg, our)) state.pair(listOf(leg), listOf(our))
+            if (leg !in state.paired && our !in state.used && state.allowed(leg, our)) {
+                state.pair(listOf(leg), listOf(our), PairedBy.FewerDecimals(checkNotNull(places(leg))))
+            }
         }
 }
 

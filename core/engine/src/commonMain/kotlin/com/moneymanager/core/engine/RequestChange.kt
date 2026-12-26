@@ -20,6 +20,17 @@ internal class RequestChange : AbstractCoroutineContextElement(Key) {
     /** The records that the request decides about. */
     val about = mutableSetOf<Long>()
 
+    /** Of each comparison asked about, the events that its sources show. No decision changes that. */
+    val shownEvents = mutableMapOf<Long, Set<Long>>()
+
+    /** Of each comparison asked about, the records that count as ours, which a later decision may change. */
+    val countedEvents = mutableMapOf<Long, Set<Long>>()
+
+    fun forgetComparisons() {
+        shownEvents.clear()
+        countedEvents.clear()
+    }
+
     companion object Key : CoroutineContext.Key<RequestChange>
 }
 
@@ -40,6 +51,7 @@ internal suspend fun MoneyManagerDatabase.settle(
     } else {
         request.about += about
         request.waiting = true
+        request.countedEvents.clear()
     }
 }
 

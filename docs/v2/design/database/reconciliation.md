@@ -301,7 +301,9 @@ small payouts into one row. Accepting that is safe here, because a wrong pair ch
 | We lack this, so count it | `decision_adopt` |
 
 **Our side of a pair is a record, not a transaction**, as in every [decision](history.md#decisions). If our transaction has
-several records, any of them will do. One event against several is several decisions, in one change.
+several records, any of them will do. One event against several is several decisions, in one change, and they are one pair.
+The same goes for several events against one transaction. Neither these nor ignoring or linking changes a transaction,
+unless the event was adopted.
 
 ### Adopting an event
 
