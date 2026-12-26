@@ -409,7 +409,17 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   works](../design/import-engine/README.md#ways-in).
 - [x] **U7c. A date and a time for each amount.** Each amount has the date and time of its account's statement, and a
   transaction those of its earliest amount. Lists and balances are in that order. A person can correct the time too.
-- [ ] **U8. Build:** Transactions, with the form
+- [x] **U8. Build:** Transactions, with the form. The list of all transactions with its filters and totals. A form that
+  adds a payment between two accounts and changes one, with its category and details. Saving doesn't keep a person
+  waiting, asks when more than this payment changes, and can be undone. A payment can be marked as not having happened,
+  given a category, and matched to the purchase it refunds.
+- [ ] **U8a. Join one payment with another**, from [Transactions](../design/ui/transactions.md): what is likely, the two side
+  by side, and what became of a difference. With the matching queries it needs.
+- [ ] **U8b. The rest of the form:** exchanges, more than two accounts, fees and what an amount was made of. A changed
+  account asks whether only this payment or all of them. Adding looks for the same payment first. Under a field that was
+  changed, what the source says, with "Put back". A typed payment can be removed.
+- [ ] **U8c. The rest of the list:** payments that aren't counted yet, and their page. Choosing many and changing them at
+  once. A list of a hundred thousand that keeps only what is near in memory, and opening it at one of them.
 - [x] **U9. Design:** [Accounts](../design/ui/accounts.md), with orders and merging. Ours by owner, a page for a shop or a
   friend that says what was paid there, orders, telling apart what has one name, and merging with a preview.
 - [x] **U9a. What Accounts needs from the engine.** An account is made with its owner, numbers, location and details in one

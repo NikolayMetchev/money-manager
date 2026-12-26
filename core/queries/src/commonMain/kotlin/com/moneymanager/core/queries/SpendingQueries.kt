@@ -54,32 +54,17 @@ class SpendingQueries(
                     .awaitAsList()
                     .groupBy { it.transaction_id }
             for ([transaction, legs] in transactions) {
-                val mine = legs.filter { it.account_id in own }
-                if (mine.isEmpty()) continue
-                val changes = sums(mine.map { assetKey(it.asset_id, it.asset) to BigDecimal(it.amount) })
+                val counted = legs.map { CountedAmount(it.account_id, assetKey(it.asset_id, it.asset), BigDecimal(it.amount)) }
+                if (counted.none { it.account in own }) continue
                 for (leg in legs) {
                     val key = assetKey(leg.asset_id, leg.asset)
                     if (key !in assets) assets[key] = AssetName(key, leg.asset_id?.let(symbols::get) ?: leg.asset)
                 }
-                val exchange = changes.values.any { it > BigDecimal.ZERO } && changes.values.any { it < BigDecimal.ZERO }
-                val moved =
-                    if (exchange) {
-                        sums(
-                            legs.filter { it.account_id in fees }.map {
-                                assetKey(it.asset_id, it.asset) to -BigDecimal(it.amount)
-                            },
-                        )
-                    } else {
-                        changes
-                    }
+                val moved = moved(counted, own, fees)
                 val category = categories[transaction]
                 for ([asset, change] in moved) {
                     val line = category to asset
-                    when {
-                        change < BigDecimal.ZERO -> wentOut[line] = (wentOut[line] ?: BigDecimal.ZERO) - change
-                        change > BigDecimal.ZERO && transaction in refunds -> wentOut[line] = (wentOut[line] ?: BigDecimal.ZERO) - change
-                        change > BigDecimal.ZERO -> cameIn[line] = (cameIn[line] ?: BigDecimal.ZERO) + change
-                    }
+                    addSpent(change, transaction in refunds, line, cameIn, wentOut)
                 }
             }
             (cameIn.keys + wentOut.keys)
@@ -92,7 +77,41 @@ class SpendingQueries(
                     )
                 }.sortedWith(compareBy({ it.category ?: Long.MAX_VALUE }, { it.asset.symbol }))
         }
+}
 
-    private fun sums(amounts: List<Pair<AssetKey, BigDecimal>>): Map<AssetKey, BigDecimal> =
+/** One amount of a transaction as Spending and the totals of a list add it up. */
+internal class CountedAmount(
+    val account: Long?,
+    val asset: AssetKey,
+    val amount: BigDecimal,
+)
+
+/**
+ * How a transaction changed what we hold, in each asset. Moving money between our own accounts isn't spending it, and of an
+ * exchange only the fees were spent.
+ */
+internal fun moved(
+    legs: List<CountedAmount>,
+    own: Set<Long>,
+    fees: Set<Long>,
+): Map<AssetKey, BigDecimal> {
+    fun sums(amounts: List<Pair<AssetKey, BigDecimal>>): Map<AssetKey, BigDecimal> =
         amounts.groupingBy { it.first }.fold(BigDecimal.ZERO) { total, [_, amount] -> total + amount }
+    val changes = sums(legs.filter { it.account in own }.map { it.asset to it.amount })
+    val exchange = changes.values.any { it > BigDecimal.ZERO } && changes.values.any { it < BigDecimal.ZERO }
+    return if (exchange) sums(legs.filter { it.account in fees }.map { it.asset to -it.amount }) else changes
+}
+
+/** Adds [change] to what went out or came in: a [refund] is taken off what went out. */
+internal fun <K> addSpent(
+    change: BigDecimal,
+    refund: Boolean,
+    key: K,
+    cameIn: MutableMap<K, BigDecimal>,
+    wentOut: MutableMap<K, BigDecimal>,
+) {
+    when {
+        change < BigDecimal.ZERO || (refund && change > BigDecimal.ZERO) -> wentOut[key] = (wentOut[key] ?: BigDecimal.ZERO) - change
+        change > BigDecimal.ZERO -> cameIn[key] = (cameIn[key] ?: BigDecimal.ZERO) + change
+    }
 }

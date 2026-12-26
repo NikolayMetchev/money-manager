@@ -7,6 +7,7 @@ import app.cash.sqldelight.db.SqlCursor
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlPreparedStatement
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.engine.explainTransaction
 import com.moneymanager.test.core.db.insertTestChange
@@ -16,6 +17,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -136,6 +138,16 @@ class QuerySpeedTest {
         timed("account, older", Limits.ACCOUNT_PART) { transactions.page(account, 100, PageAnchor.Older(newest.older!!)) }
         timed("account of a payee", Limits.PART) { transactions.page(TransactionFilter(ledger.payee.key), 100) }
         assertEquals(100, newest.rows.size)
+        // What the index alone can't answer stops after a while and says how far it got.
+        val rare = TransactionFilter(text = "no such words")
+        val looked = timed("transactions, words that none has", Limits.PART) { transactions.page(rare, 100) }
+        val goOn = assertNotNull(looked.older)
+        assertTrue(looked.rows.isEmpty())
+        timed("transactions, going on looking", Limits.PART) { transactions.page(rare, 100, PageAnchor.Older(goOn)) }
+        timed("transactions, of an amount", Limits.PART) {
+            transactions.page(TransactionFilter(atLeast = BigDecimal("1000000")), 100)
+        }
+        timed("what a refund may refund", Limits.PART) { LikelyQueries(database).purchases(middle) }
 
         val details = DetailQueries(database)
         val detail = timed("one transaction", Limits.PART) { details.transaction(middle)!! }
@@ -173,6 +185,10 @@ class QuerySpeedTest {
         val spending = SpendingQueries(database)
         timed("spending, one month", Limits.EVERYTHING) { spending.period(LocalDate(2025, 3, 1), LocalDate(2025, 3, 31)) }
         timed("spending, one year", Limits.EVERYTHING) { spending.period(LocalDate(2025, 1, 1), LocalDate(2025, 12, 31)) }
+        timed("totals of everything", Limits.EVERYTHING) { TransactionQueries(database).totals() }
+        timed("totals of what was paid to one", Limits.EVERYTHING) {
+            TransactionQueries(database).totals(TransactionFilter(text = "Payee 7"))
+        }
         timed("pay", Limits.EVERYTHING) { PayQueries(database).overview() }
         timed("checks", Limits.EVERYTHING) { CheckQueries(database).statementBalances() }
         timed("to do", Limits.EVERYTHING) { ToDoQueries(database).open(100) }

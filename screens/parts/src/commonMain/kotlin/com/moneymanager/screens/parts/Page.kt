@@ -5,10 +5,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
@@ -39,6 +41,9 @@ fun PageColumn(
     )
 }
 
+/** The least room that a name is squeezed into by what can be done beside it. */
+private val NAME_ROOM = 160.dp
+
 /**
  * What a page is about: its name, the facts that tell it from others, and what can be done with it. [back] is drawn
  * before the name, where there is somewhere to go back to.
@@ -51,8 +56,13 @@ fun PageHeading(
     actions: List<PageAction> = emptyList(),
     back: PageAction? = null,
 ) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        Row(Modifier.weight(1f)) {
+    // What can be done goes under the name where it would leave the name too little room.
+    FlowRow(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(Modifier.widthIn(min = NAME_ROOM).weight(1f)) {
             if (back != null) BackMark(back)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Words(title, Modifier.semantics { heading() }, Theme.type.title)
