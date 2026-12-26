@@ -7,8 +7,10 @@ INSERT INTO database_mark (id, mark) VALUES (1, lower(hex(randomblob(16))));
 
 CREATE TABLE change (
     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-    happened_at TEXT NOT NULL
+    happened_at TEXT NOT NULL,
+    device_id INTEGER NOT NULL REFERENCES device(id) ON DELETE RESTRICT
 );
+CREATE INDEX idx_change_device ON change(device_id);
 
 CREATE TABLE source (
     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -21,12 +23,14 @@ CREATE TABLE source_file (
     checksum TEXT NOT NULL UNIQUE
 );
 
+-- What a change did to a source: a file, a download, or what a person typed.
 CREATE TABLE change_source (
     change_id INTEGER NOT NULL REFERENCES change(id),
     source_id INTEGER NOT NULL REFERENCES source(id),
+    action TEXT NOT NULL CHECK (action IN ('ADDED', 'READ_AGAIN', 'REMOVED', 'RESTORED')),
     PRIMARY KEY (change_id, source_id)
 );
-CREATE INDEX idx_change_source_source ON change_source(source_id);
+CREATE INDEX idx_change_source_source ON change_source(source_id, change_id);
 
 CREATE TABLE sheet_row (
     source_id INTEGER NOT NULL REFERENCES source(id) ON DELETE CASCADE,
@@ -220,10 +224,12 @@ matchedRecords:
 SELECT transaction_id, record_id FROM transaction_record_match ORDER BY transaction_id, record_id;
 
 insertChange:
-INSERT INTO change (happened_at) VALUES (?);
+INSERT INTO change (happened_at, device_id) VALUES (?, ?);
 
+-- If a change does two things to a source, it ends as the last one left it.
 linkChange:
-INSERT INTO change_source (change_id, source_id) VALUES (?, ?);
+INSERT INTO change_source (change_id, source_id, action) VALUES (?, ?, ?)
+ON CONFLICT (change_id, source_id) DO UPDATE SET action = excluded.action;
 
 insertTransaction:
 INSERT INTO ledger_transaction (event_date, description) VALUES (?, ?);

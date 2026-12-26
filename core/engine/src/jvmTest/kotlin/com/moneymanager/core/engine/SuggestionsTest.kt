@@ -287,7 +287,7 @@ class SuggestionsTest {
         return FileBatch(
             "$source.csv",
             placed.indices.associate { index -> SourceRow(0, index + 1) to listOf(source, "${index + 1}") },
-            ImportBatch(SourceKey(source), producedAt = TIME, reading = Reading(source, institution = institution), records = placed),
+            ImportBatch(SourceKey(source), producedAt = TIME.time, reading = Reading(source, institution = institution), records = placed),
             source.encodeToByteArray(),
         )
     }

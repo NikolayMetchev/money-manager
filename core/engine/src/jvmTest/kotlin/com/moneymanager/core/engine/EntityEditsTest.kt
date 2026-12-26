@@ -304,7 +304,7 @@ class EntityEditsTest {
         return FileBatch(
             "$source.csv",
             rows,
-            ImportBatch(SourceKey(source), producedAt = TIME, reading = Reading(source), records = records.toList()),
+            ImportBatch(SourceKey(source), producedAt = TIME.time, reading = Reading(source), records = records.toList()),
             source.encodeToByteArray(),
         )
     }

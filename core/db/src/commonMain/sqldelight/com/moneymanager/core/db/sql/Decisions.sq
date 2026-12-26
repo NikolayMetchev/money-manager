@@ -80,6 +80,13 @@ CREATE TABLE decision_void (
     FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
 );
 
+-- The change that made a transaction. No foreign key to the transaction, which may be gone. Ids are never reused.
+CREATE TABLE transaction_made (
+    transaction_id INTEGER PRIMARY KEY NOT NULL,
+    change_id INTEGER NOT NULL REFERENCES change(id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_transaction_made_change ON transaction_made(change_id);
+
 CREATE TABLE transaction_version (
     transaction_id INTEGER NOT NULL,
     change_id INTEGER NOT NULL,
@@ -399,6 +406,21 @@ CREATE TABLE transaction_version_source (
 );
 CREATE INDEX idx_transaction_version_source ON transaction_version_source(source_id);
 
+saveTransactionMade:
+INSERT INTO transaction_made (transaction_id, change_id) VALUES (?, ?);
+
+transactionMade:
+SELECT change_id FROM transaction_made WHERE transaction_id = ?;
+
+-- A transaction made and gone in one change was never there to be seen.
+forgetTransactionMade:
+DELETE FROM transaction_made WHERE transaction_id = ? AND change_id = ?;
+
+-- Whether this change made the transaction, or how it was before the change is kept already.
+transactionBeforeKnown:
+SELECT EXISTS (SELECT 1 FROM transaction_made WHERE transaction_id = :changed AND change_id = :change_id)
+    OR EXISTS (SELECT 1 FROM transaction_version WHERE transaction_id = :changed AND change_id = :change_id);
+
 saveTransactionVersion:
 INSERT OR IGNORE INTO transaction_version (transaction_id, change_id, content) VALUES (?, ?, ?);
 
@@ -408,12 +430,36 @@ INSERT OR IGNORE INTO transaction_version_source (transaction_id, change_id, sou
 transactionVersions:
 SELECT * FROM transaction_version WHERE transaction_id = ? ORDER BY change_id;
 
+-- The versions a change kept of transactions that are still there.
+versionsInChange:
+SELECT transaction_version.transaction_id, transaction_version.content FROM transaction_version
+JOIN ledger_transaction ON ledger_transaction.id = transaction_version.transaction_id
+WHERE transaction_version.change_id = ? ORDER BY transaction_version.transaction_id;
+
+dropTransactionVersion:
+DELETE FROM transaction_version WHERE transaction_id = ? AND change_id = ?;
+
 allTransactionVersions:
 SELECT * FROM transaction_version ORDER BY transaction_id, change_id;
 
 withdrawSourceDecisions:
 INSERT OR IGNORE INTO decision_withdrawal (decision_id, change_id)
 SELECT decision_id, :erased_at FROM decision_source WHERE source_id = :source;
+
+-- The records whose transactions a decision about them can alter, without the engine rebuilding them.
+decisionRecords:
+SELECT record_id FROM decision_transaction_record WHERE decision_id = :decision
+UNION SELECT purchase_record_id FROM decision_refund WHERE decision_id = :decision;
+
+-- What undoing a change has to look at.
+decisionsOfChangeInForce:
+SELECT decision_id FROM decision_in_force WHERE change_id = ? ORDER BY decision_id;
+
+changeWithdraws:
+SELECT EXISTS (SELECT 1 FROM decision_withdrawal WHERE change_id = ?);
+
+changeExists:
+SELECT EXISTS (SELECT 1 FROM change WHERE id = ?);
 
 withdrawalChange:
 SELECT change_id FROM decision_withdrawal WHERE decision_id = ?;

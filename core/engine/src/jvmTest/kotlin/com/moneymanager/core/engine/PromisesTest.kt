@@ -159,7 +159,7 @@ class PromisesTest {
             FileBatch(
                 "broken.csv",
                 mapOf(SourceRow(0, 1) to listOf("broken")),
-                ImportBatch(SourceKey("broken"), producedAt = TIME, reading = Reading("broken"), records = listOf(oneLine())),
+                ImportBatch(SourceKey("broken"), producedAt = TIME.time, reading = Reading("broken"), records = listOf(oneLine())),
                 "broken".encodeToByteArray(),
             )
         val goodEvent = Event(1, 1, CURRENT, SHOP, 100, "Good")
@@ -304,7 +304,7 @@ class PromisesTest {
             return FileBatch(
                 "$source.csv",
                 records.indices.associate { SourceRow(0, it + 1) to listOf(source, events[it].description) },
-                ImportBatch(SourceKey(source), producedAt = TIME, reading = Reading(source), records = records),
+                ImportBatch(SourceKey(source), producedAt = TIME.time, reading = Reading(source), records = records),
                 (source + events.joinToString { it.description }).encodeToByteArray(),
             )
         }

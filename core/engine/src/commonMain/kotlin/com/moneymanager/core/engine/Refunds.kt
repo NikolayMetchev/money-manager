@@ -3,7 +3,7 @@ package com.moneymanager.core.engine
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import kotlin.time.Instant
+import com.moneymanager.core.model.ChangeStamp
 
 /** Uses an explicit decision first, otherwise resolves a uniquely identified purchase. */
 suspend fun MoneyManagerDatabase.purchaseForRefund(recordId: Long): Long? {
@@ -21,7 +21,7 @@ suspend fun MoneyManagerDatabase.decideRefund(
     refund: Long,
     purchase: Long,
     refunds: Boolean,
-    at: Instant,
+    at: ChangeStamp,
 ): Long {
     require(refund != purchase) { "An event can't refund itself" }
     return decide(at, listOf(refund, purchase)) { change ->

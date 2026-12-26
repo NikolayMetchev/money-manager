@@ -14,6 +14,7 @@ import com.moneymanager.core.engine.addEntityFacts
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.createEntity
 import com.moneymanager.core.model.AccountIdentifier
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonElement
 import kotlin.test.Test
@@ -182,8 +183,8 @@ class StarlingTest {
     fun `the Starling account joins an account a person made with its IBAN`() =
         runTest {
             withInMemoryLedger { database ->
-                val mine = database.createEntity(EntityKind.ACCOUNT, "My Starling", NOW)
-                database.addEntityFacts(mine, listOf(TypedFact.AccountId(AccountIdentifier.Iban(OWN_IBAN))), NOW)
+                val mine = database.createEntity(EntityKind.ACCOUNT, "My Starling", NOW.onTestDevice())
+                database.addEntityFacts(mine, listOf(TypedFact.AccountId(AccountIdentifier.Iban(OWN_IBAN))), NOW.onTestDevice())
                 database.import(replay(identifiers = true))
                 assertEquals("487.5", database.balances()["My Starling"])
             }
@@ -193,8 +194,13 @@ class StarlingTest {
     fun `the Starling account joins an account a person made with its Starling id`() =
         runTest {
             withInMemoryLedger { database ->
-                val mine = database.createEntity(EntityKind.ACCOUNT, "My Starling", NOW)
-                database.addEntityFacts(mine, listOf(TypedFact.AccountId(AccountIdentifier.Other("Starling account id", ACCOUNT))), NOW)
+                val mine = database.createEntity(EntityKind.ACCOUNT, "My Starling", NOW.onTestDevice())
+                database
+                    .addEntityFacts(
+                        mine,
+                        listOf(TypedFact.AccountId(AccountIdentifier.Other("Starling account id", ACCOUNT))),
+                        NOW.onTestDevice(),
+                    )
                 database.import(replay())
                 assertEquals("487.5", database.balances()["My Starling"])
             }
@@ -204,7 +210,7 @@ class StarlingTest {
     fun `the holder is the person of that name a person made`() =
         runTest {
             withInMemoryLedger { database ->
-                database.createEntity(EntityKind.PERSON, "Ada Lovelace", NOW)
+                database.createEntity(EntityKind.PERSON, "Ada Lovelace", NOW.onTestDevice())
                 database.import(replay(holder = true))
                 assertEquals(1, database.people().count { it == "Ada Lovelace" })
             }
@@ -389,7 +395,7 @@ class StarlingTest {
     ): ImportReport {
         val id = saveImportStrategy(using.name, StrategyJson.write(using))
         val connection = Connection(registerConnection("Starling ${download.hashCode()}", id), "Starling", using)
-        val result = applyRequest(ImportRequest(time = NOW, downloads = listOf(connection.read(download, NOW, earlier))))
+        val result = applyRequest(ImportRequest(time = NOW.onTestDevice(), downloads = listOf(connection.read(download, NOW, earlier))))
         if (saved) assertEquals(RequestStatus.SAVED, result.status, "$result")
         return result
     }
@@ -426,8 +432,8 @@ class StarlingTest {
         sortCode: String,
         number: String,
     ) {
-        val id = createEntity(EntityKind.ACCOUNT, name, NOW)
-        addEntityFacts(id, listOf(TypedFact.AccountId(AccountIdentifier.BankAccount("GB", sortCode, number))), NOW)
+        val id = createEntity(EntityKind.ACCOUNT, name, NOW.onTestDevice())
+        addEntityFacts(id, listOf(TypedFact.AccountId(AccountIdentifier.BankAccount("GB", sortCode, number))), NOW.onTestDevice())
     }
 
     private fun answer(call: HttpCall): HttpReply =

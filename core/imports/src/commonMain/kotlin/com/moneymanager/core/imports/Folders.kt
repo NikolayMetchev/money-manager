@@ -13,21 +13,20 @@ import com.moneymanager.tasks.TaskScope
 private val SAVED_STATUSES = setOf(RunStatus.ADDED, RunStatus.CHANGED, RunStatus.REMOVED)
 
 /**
- * Looks through [folders] and adds what is new. [device] is this device in the database, if it has one: only its own
- * folders on a disk can be looked in. One folder or file that fails never stops the rest.
+ * Looks through [folders] and adds what is new. Only this device's own folders on a disk can be looked in. One folder or file
+ * that fails never stops the rest.
  */
 suspend fun ImportRun.addFolders(
     scope: TaskScope,
     scanner: FolderScanner,
     folders: List<FolderEntry>,
-    device: Long?,
     replaced: Replaced,
 ) {
     val strategies = fileStrategies()
     val here =
-        device
-            ?.let { database.importFoldersQueries.localFoldersForDevice(it).awaitAsList() }
-            .orEmpty()
+        database.importFoldersQueries
+            .localFoldersForDevice(device.installation)
+            .awaitAsList()
             .map { it.id }
             .toSet()
     for ([index, folder] in folders.withIndex()) {
@@ -41,9 +40,9 @@ suspend fun ImportRun.addFolders(
             scope.child("folder:${folder.id}", folder.name, "Looking through it") {
                 val scan =
                     if (local) {
-                        scanner.scanLocal(folder.id, checkNotNull(device), strategies)
+                        scanner.scanLocal(folder.id, strategies)
                     } else {
-                        scanner.scanDrive(folder.id, strategies, device)
+                        scanner.scanDrive(folder.id, strategies)
                     }
                 save(folder.name, scan, replaced)
                 "Done"

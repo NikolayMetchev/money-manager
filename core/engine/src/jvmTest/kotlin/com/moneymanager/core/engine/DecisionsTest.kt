@@ -282,7 +282,7 @@ class DecisionsTest {
     private fun statement(
         source: String,
         vararg records: ImportRecord,
-        produced: Instant = TIME,
+        produced: Instant = TIME.time,
     ): FileBatch {
         val rows = records.flatMap { it.lines.flatMap { line -> line.rows } }.distinct().associateWith { listOf("row") }
         return FileBatch(

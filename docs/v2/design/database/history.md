@@ -15,6 +15,9 @@ something kept.
 - A **decision** is something a person decided, which overrules what the sources say.
 - An **earlier version** is how a transaction looked before a change altered it.
 
+**One save is one change**, however much it does. A form with a new date, a new amount and another name for the account is
+one change, with one earlier version of each transaction that it altered.
+
 ```mermaid
 flowchart TD
     C1["<b>5 January</b><br/>bank.csv added"] --> V1["Created.<br/>Card and Bank: 5 January"]
@@ -34,7 +37,7 @@ CREATE TABLE change (
     FOREIGN KEY (device_id) REFERENCES device(id) ON DELETE RESTRICT
 );
 
--- What a change did to a source. The latest row says whether the source is in use: it is unless that row is REMOVED.
+-- What a change did to a source: a file, a download, or what a person typed. The latest row says whether the source is in use: it is unless that row is REMOVED.
 CREATE TABLE change_source (
     change_id INTEGER NOT NULL,
     source_id INTEGER NOT NULL,
@@ -269,9 +272,25 @@ values too, where any source added since counts.
 ## Earlier versions
 
 - **Only a real difference is kept.** Creating a transaction keeps only which change made it. Reading a source again with the
-  same result keeps nothing.
+  same result keeps nothing. Versions are compared at the end of a change, so what it altered and put back leaves none.
+- **They are complete.** Each has the date, description, legs with their parts and how a leg was worked out, the attributes,
+  category, refunds and records.
 - **They are a log, and nothing is ever calculated from them.** If one were wrong, no balance would be.
 - **The account of who and why is the change's.** "19 January, card.pdf added" comes from the change and its source.
+
+## Undoing a change
+
+**A whole change is undone by one request**, which is a change itself. Nothing is taken out of the history.
+
+- Its decisions that are still in force are withdrawn.
+- A source it added or restored is removed, and one it removed is restored. This holds for what a person typed too, as that
+  is a source. If a later change did something to that source, it stays as that left it.
+- A name, identifier or owner that a person took away is typed again.
+- An account or person that it created goes, unless something needs it by now.
+
+**It is refused where there is nothing to go back to:** reading a file again replaced what was read before, and a newer
+version of the app replaced its rules. Withdrawing a decision, deleting an account and editing the categories are done again
+by hand.
 
 ## When the app improves
 

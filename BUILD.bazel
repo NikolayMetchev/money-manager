@@ -287,6 +287,8 @@ kmp_modules(
         "//tools/sample-db:test_module",
         "//screens/look:look_module",
         "//screens/look:test_module",
+        "//utils/computername:computername_module",
+        "//utils/computername:test_module",
     ],
     visibility = ["//visibility:public"],
 )

@@ -8,6 +8,7 @@ import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.queries.FolderEntry
 import com.moneymanager.core.strategy.ACCOUNT_NOT_CHOSEN
@@ -60,12 +61,12 @@ suspend fun ImportRun.readAgain(
         }
     }
     scope.report("Saving")
-    saveAgain(read, clock())
+    saveAgain(read, ChangeStamp(clock(), device))
 }
 
 private suspend fun ImportRun.saveAgain(
     read: List<FileBatch>,
-    time: Instant,
+    time: ChangeStamp,
 ) {
     if (read.isEmpty()) return
     val together = database.applyRequest(ImportRequest(files = read, time = time))

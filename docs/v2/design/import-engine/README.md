@@ -65,17 +65,18 @@ suspend fun MoneyManagerDatabase.applyRequest(request: ImportRequest): ImportRep
 
 data class ImportRequest(
     val files: List<FileBatch> = emptyList(),               // each reads one source
-    val time: Instant,
+    val time: ChangeStamp,                                  // when, and on which device
     val sourceChanges: Map<SourceKey, SourceChange> = emptyMap(), // REMOVE, RESTORE or ERASE
     val edits: List<Edit> = emptyList(),                    // accounts, people and assets: create, rename, merge, …
     val decisions: List<RequestDecision> = emptyList(),     // corrections, choosing a record, joining, voiding, …
 )
 ```
 
-Files are read first, then sources change, then edits, then decisions, so one form can edit an account and decide about
-the records it was just given.
+Decisions are withdrawn first. Then files are read and removed ones restored, sources are removed, and edits and other
+decisions follow. So one form can edit an account and decide about the records it was just given.
 
-**One request describes one save.** A batch still describes just one source. A form can include both an edit
+**One request describes one save, and is one [change](../database/history.md#the-model).** The rules are checked at its end,
+so both sides of a payment can be corrected by two decisions of one request. A batch still describes just one source. A form can include both an edit
 and a decision. A [folder replacement](../database/folders.md#when-a-file-is-replaced) can read a new file,
 remove the old one and update the folder's file link in one request. No caller has to order separate writes.
 

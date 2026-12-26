@@ -2,6 +2,9 @@ package com.moneymanager.core.engine
 
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.model.ChangeStamp
+import com.moneymanager.core.model.SourceKey
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
@@ -155,10 +158,12 @@ suspend fun MoneyManagerDatabase.previewRequest(request: ImportRequest): ImportP
             keepReplacedSources = request.keepReplacedSources.toSet(),
         )
     val identities = prepared.files.associateWith { it.readingIdentity() }
-    return this.transactionWithResult {
-        val mark = this@previewRequest.mark()
-        val report = this@previewRequest.run(prepared, identities, RequestStatus.READY)
-        rollback(ImportPreview(report, mark, this@previewRequest, prepared, identities))
+    return withContext(RequestChange()) {
+        this@previewRequest.transactionWithResult {
+            val mark = this@previewRequest.mark()
+            val report = this@previewRequest.run(prepared, identities, RequestStatus.READY)
+            rollback(ImportPreview(report, mark, this@previewRequest, prepared, identities))
+        }
     }
 }
 
@@ -197,10 +202,13 @@ private suspend fun MoneyManagerDatabase.saved(
     identities: Map<FileBatch, ReadingIdentity>,
     expectedMark: String? = null,
 ): ImportReport =
-    this.transactionWithResult {
-        if (expectedMark != null && this@saved.mark() != expectedMark) return@transactionWithResult staleReport()
-        val report = this@saved.run(request, identities, RequestStatus.SAVED)
-        if (report.status == RequestStatus.REFUSED) rollback(report) else report
+    // Outside the transaction, so it runs on the caller's thread throughout.
+    withContext(RequestChange()) {
+        this@saved.transactionWithResult {
+            if (expectedMark != null && this@saved.mark() != expectedMark) return@transactionWithResult staleReport()
+            val report = this@saved.run(request, identities, RequestStatus.SAVED)
+            if (report.status == RequestStatus.REFUSED) rollback(report) else report
+        }
     }
 
 /** Does the whole request inside the caller's transaction, and reports the difference it made. */
@@ -218,22 +226,34 @@ private suspend fun MoneyManagerDatabase.run(
                 } + request.downloads.map { it.batch }
             ).none { it.source in request.sourceChanges },
         ) { "Conflicting actions for one source" }
-        this.applyImport(request.files, request.time, identities, request.downloads, request.device)
+        // Before a source goes, so that its decisions aren't kept for another record just to be missed here.
+        val [withdrawn, decided] = request.decisions.partition { it is RequestDecision.Withdraw }
+        for (decision in withdrawn) this.decide(decision, request.time)
+        this.applyImport(request.files, request.time, identities, request.downloads)
         this.applyFolderLinks(request.folderLinks, request.keepReplacedSources, request.time)
-        for ([source, change] in request.sourceChanges) {
-            require(this.changeFileSource(source, change, request.time)) { "Nothing to ${change.name.lowercase()} for ${source.value}" }
-        }
+        // What comes back is matched before anything goes, so a transaction that one source leaves to another stays the same one.
+        val [restored, removed] = request.sourceChanges.entries.partition { it.value == SourceChange.RESTORE }
+        for ([source, change] in restored) this.change(source, change, request.time)
+        if (restored.isNotEmpty() && removed.isNotEmpty()) this.settleWaiting()
+        for ([source, change] in removed) this.change(source, change, request.time)
         for (edit in request.edits) this.edit(edit, request.time)
-        for (decision in request.decisions) this.decide(decision, request.time)
+        for (decision in decided) this.decide(decision, request.time)
+        this.finishRequest()
     } catch (refused: IllegalArgumentException) {
         return refusedReport(refused)
     }
     return this.report(status, before, this.snapshot(), request)
 }
 
+private suspend fun MoneyManagerDatabase.change(
+    source: SourceKey,
+    change: SourceChange,
+    at: ChangeStamp,
+) = require(this.changeFileSource(source, change, at)) { "Nothing to ${change.name.lowercase()} for ${source.value}" }
+
 private suspend fun MoneyManagerDatabase.edit(
     edit: Edit,
-    at: Instant,
+    at: ChangeStamp,
 ) {
     when (edit) {
         is Edit.Create -> {
@@ -279,7 +299,7 @@ private suspend fun MoneyManagerDatabase.edit(
 
 private suspend fun MoneyManagerDatabase.decide(
     decision: RequestDecision,
-    at: Instant,
+    at: ChangeStamp,
 ) {
     when (decision) {
         is RequestDecision.CorrectAmounts -> this.correctAmounts(decision.amounts, at)

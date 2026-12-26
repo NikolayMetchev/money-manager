@@ -8,6 +8,7 @@ import com.moneymanager.core.engine.ImportReport
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.SourceReport
 import com.moneymanager.core.engine.suggestions
+import com.moneymanager.core.model.Device
 import com.moneymanager.core.strategy.StoredStrategy
 import com.moneymanager.core.strategy.Strategy
 import com.moneymanager.core.strategy.StrategyFiles
@@ -19,6 +20,7 @@ import com.moneymanager.core.strategy.builtInStrategies
  */
 class ImportRun private constructor(
     internal val database: MoneyManagerDatabase,
+    val device: Device,
     private val setAsideBefore: Set<Long>,
     private val decisionsBefore: Set<Long>,
 ) {
@@ -108,11 +110,15 @@ class ImportRun private constructor(
 
     companion object {
         /** Fails with [LedgerLockedException] on a database that can't be changed, before anything is fetched. */
-        suspend fun start(ledger: Ledger): ImportRun {
+        suspend fun start(
+            ledger: Ledger,
+            device: Device,
+        ): ImportRun {
             ledger.writeLock?.let { throw LedgerLockedException(it) }
             val database = ledger.database
             return ImportRun(
                 database,
+                device,
                 database.ledgerQueries
                     .setAsideRecords()
                     .awaitAsList()

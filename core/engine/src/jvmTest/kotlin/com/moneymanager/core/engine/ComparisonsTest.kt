@@ -20,6 +20,7 @@ import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
 import com.moneymanager.core.model.TransactionIdentifier
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -442,7 +443,7 @@ class ComparisonsTest {
 
     private companion object {
         const val KOINLY = "Koinly"
-        val TIME = Instant.parse("2026-12-10T00:00:00Z")
+        val TIME = Instant.parse("2026-12-10T00:00:00Z").onTestDevice()
         val PRODUCED = Instant.parse("2026-12-05T00:00:00Z")
         val START = Instant.parse("2026-12-01T09:00:00Z")
         val CARD = Event(START, "Card", "Monzo", "-100", "External")

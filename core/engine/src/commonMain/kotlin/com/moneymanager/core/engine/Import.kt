@@ -9,6 +9,7 @@ import com.moneymanager.core.db.preserveTransactionVersion
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.AssetRecord
+import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.EntityRecord
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.model.OrderNumber
@@ -29,10 +30,9 @@ import kotlin.time.Instant
 /** Reads the request's files, skipping any already read the same way. */
 internal suspend fun MoneyManagerDatabase.applyImport(
     files: List<FileBatch>,
-    time: Instant,
+    time: ChangeStamp,
     identities: Map<FileBatch, ReadingIdentity>,
     downloads: List<DownloadBatch> = emptyList(),
-    device: Long? = null,
 ) {
     val newFiles =
         files.filter { file ->
@@ -50,7 +50,7 @@ internal suspend fun MoneyManagerDatabase.applyImport(
             }
         }
     val newDownloads = downloads.filter { downloadsQueries.downloadByKey(it.batch.source.value).awaitAsOneOrNull() == null }
-    if (newFiles.isNotEmpty() || newDownloads.isNotEmpty()) this.write(time, newFiles, identities, newDownloads, device)
+    if (newFiles.isNotEmpty() || newDownloads.isNotEmpty()) this.write(time, newFiles, identities, newDownloads)
 }
 
 private data class MatchingCalendar(
@@ -184,15 +184,13 @@ internal suspend fun MoneyManagerDatabase.workOut(): WorkedOut {
 }
 
 private suspend fun MoneyManagerDatabase.write(
-    time: Instant,
+    time: ChangeStamp,
     files: List<FileBatch>,
     identities: Map<FileBatch, ReadingIdentity>,
     downloads: List<DownloadBatch>,
-    device: Long?,
 ) {
     val queries = ledgerQueries
     val change = newChange(time)
-    device?.let { importFoldersQueries.linkChangeDevice(change, it) }
     val readingAccounts = mutableMapOf<Long, Long>()
     val existing = this.matchedRecordSets()
     val changedTransactions = mutableSetOf<Long>()
@@ -201,11 +199,13 @@ private suspend fun MoneyManagerDatabase.write(
         val identity = identities.getValue(file)
         val previousSource = filesQueries.fileByChecksum(file.batch.source.value).awaitAsOneOrNull()
         val source: Long
+        val action: SourceAction
         val records: List<Record>
         val coordinatesValid: Boolean
         if (previousSource == null) {
             queries.insertSource(file.batch.producedAt.toString())
             source = queries.lastId().awaitAsOne()
+            action = SourceAction.ADDED
             queries.insertFile(source, file.fileName, file.batch.source.value)
             filesQueries.insertBlob(source, file.original)
             file.batch.comparison?.let { name ->
@@ -216,6 +216,8 @@ private suspend fun MoneyManagerDatabase.write(
             records = recognise(file)
         } else {
             source = previousSource
+            action =
+                if (sourceLifecycleQueries.isSourceRemoved(source).awaitAsOne()) SourceAction.RESTORED else SourceAction.READ_AGAIN
             this.requireSameComparison(source, file.batch.comparison)
             val stored = this.storedRecords(source, file.batch.source)
             val storedIds = stored.map { it.id }.toSet()
@@ -247,7 +249,7 @@ private suspend fun MoneyManagerDatabase.write(
                 columns.forEachIndexed { index, name -> filesQueries.insertColumn(source, sheet.toLong(), index.toLong(), name) }
             }
         }
-        queries.linkChange(change, source)
+        linkChange(change, source, action)
         file.batch.reading.institution
             ?.let { entitiesQueries.setSourceInstitution(source, it) }
         entitiesQueries.setSourceStrategy(source, file.batch.reading.strategy)
@@ -307,6 +309,7 @@ private suspend fun MoneyManagerDatabase.write(
     this.cleanupUnusedAssets()
     this.keepSuggestions(worked)
     queries.renewMark()
+    requestChange()?.waiting = false
 }
 
 internal suspend fun MoneyManagerDatabase.storeRecord(

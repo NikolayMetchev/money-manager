@@ -3,9 +3,9 @@ package com.moneymanager.core.engine
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.Standing
 import kotlin.math.abs
-import kotlin.time.Instant
 
 /** What became of asking to merge two entities. */
 sealed interface MergeOutcome {
@@ -30,11 +30,12 @@ sealed interface MergeOutcome {
 suspend fun MoneyManagerDatabase.mergeEntity(
     entity: Long,
     into: Long,
-    at: Instant,
+    at: ChangeStamp,
 ): MergeOutcome {
     require(entity != into) { "An entity can't be merged into itself" }
     val kind = kindOf(entity)
     require(kind == kindOf(into)) { "Only two of one kind can be merged" }
+    settleWaiting()
     val merges = activeMerges()
     require(followEntityMerge(into, merges) != followEntityMerge(entity, merges)) { "They are already one" }
     val met = transactionsBetween(kind, entity, into, merges)
@@ -46,7 +47,7 @@ suspend fun MoneyManagerDatabase.mergeEntity(
 suspend fun MoneyManagerDatabase.refuseSameEntity(
     first: Long,
     second: Long,
-    at: Instant,
+    at: ChangeStamp,
 ): Long {
     require(first != second && kindOf(first) == kindOf(second)) { "Two entities of one kind are needed" }
     return entityEdit(at) { change ->

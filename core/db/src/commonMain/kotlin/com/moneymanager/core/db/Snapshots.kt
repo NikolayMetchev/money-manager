@@ -1,5 +1,6 @@
 package com.moneymanager.core.db
 
+import com.moneymanager.bigdecimal.BigDecimal
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -69,7 +70,30 @@ internal data class TransactionVersion(
     val records: List<RecordSnapshot>,
     val legs: List<LegSnapshot>,
     val lines: List<LineSnapshot>,
-)
+) {
+    /**
+     * This without what a rebuild gives anew: a leg's id is only which lines it rests on, and 10.00 is 10. So two that are
+     * equal say the same.
+     */
+    fun says(): TransactionVersion {
+        val order =
+            legs.sortedWith(
+                compareBy(
+                    { it.account },
+                    { it.asset },
+                    { BigDecimal(it.amount) },
+                    { leg -> lines.filter { it.legId == leg.id }.minOfOrNull { it.id } },
+                ),
+            )
+        val places = order.withIndex().associate { [index, leg] -> leg.id to index.toLong() }
+        return copy(
+            legs = order.map { it.copy(id = places.getValue(it.id), amount = withoutEndingZeros(it.amount)) },
+            lines = lines.map { it.copy(amount = withoutEndingZeros(it.amount), legId = it.legId?.let(places::get)) },
+        )
+    }
+}
+
+internal fun withoutEndingZeros(amount: String): String = if ('.' in amount && 'E' !in amount) amount.trimEnd('0').trimEnd('.') else amount
 
 @Serializable
 internal data class RecordSnapshot(
@@ -91,6 +115,16 @@ internal data class LegSnapshot(
     val id: Long,
     val account: String?,
     val asset: String?,
+    val amount: String,
+    val parts: List<PartSnapshot>,
+    /** How an amount that no source states was worked out. */
+    val workedOut: String?,
+)
+
+/** What part of a leg was for, as text: '20' of it was VAT. */
+@Serializable
+internal data class PartSnapshot(
+    val description: String,
     val amount: String,
 )
 

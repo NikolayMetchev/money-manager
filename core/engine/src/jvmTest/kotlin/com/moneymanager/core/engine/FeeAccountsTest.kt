@@ -22,6 +22,7 @@ import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
 import com.moneymanager.core.model.TransactionIdentifier
+import com.moneymanager.test.core.db.insertTestChange
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -221,8 +222,7 @@ class FeeAccountsTest {
         fees { database ->
             database.import(statement("One", purchase("Exchange")))
             val exchange = database.accountNamed("exchange")
-            database.ledgerQueries.insertChange(TIME.toString())
-            val change = database.ledgerQueries.lastId().awaitAsOne()
+            val change = database.insertTestChange(TIME.time.toString())
             database.removeFeeAccountLinks(exchange, change)
             database.decisionsQueries.saveChangeRules(change, MATCHING_RULES - 1L)
             assertTrue(database.feeAccountsInForce().isEmpty())
@@ -336,7 +336,7 @@ class FeeAccountsTest {
                 .flatMap { it.rows }
                 .distinct()
                 .associateWith { listOf("row") },
-            ImportBatch(SourceKey(source), producedAt = TIME, reading = Reading(readBy), records = listOf(record)),
+            ImportBatch(SourceKey(source), producedAt = TIME.time, reading = Reading(readBy), records = listOf(record)),
             source.encodeToByteArray(),
         )
 

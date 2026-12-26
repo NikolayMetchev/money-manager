@@ -21,6 +21,8 @@ import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.AssetIdentifier
 import com.moneymanager.core.model.AssetKind
 import com.moneymanager.core.model.AssetRecord
+import com.moneymanager.core.model.ChangeStamp
+import com.moneymanager.core.model.Device
 import com.moneymanager.core.model.EntityCatalogue
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.model.catalogueJson
@@ -48,6 +50,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 internal val FILE_TIME = Instant.parse("2026-12-01T00:00:00Z")
+private val COMPARED_ON = Device("00000000-0000-0000-0000-000000000001", "Comparison")
+private val CHANGED = ChangeStamp(FILE_TIME, COMPARED_ON)
 
 internal suspend fun Gift.readFiles(
     unread: MutableList<String>? = null,
@@ -108,15 +112,15 @@ private suspend fun replayFiles(
 ): Balances? {
     val replay: suspend (MoneyManagerDatabase) -> Balances? = replay@{ database ->
         if (gift.assets.isNotEmpty()) {
-            CatalogueInstaller(database) { FILE_TIME }.previewEntities(gift.assetCatalogue()).confirm().requireSaved()
+            CatalogueInstaller(database, COMPARED_ON) { FILE_TIME }.previewEntities(gift.assetCatalogue()).confirm().requireSaved()
         }
         for (name in gift.cards.keys + gift.accountPatterns.keys) {
-            val account = database.createEntity(EntityKind.ACCOUNT, name, FILE_TIME)
+            val account = database.createEntity(EntityKind.ACCOUNT, name, CHANGED)
             gift.cards[name]?.let { digits ->
-                database.addEntityFacts(account, listOf(TypedFact.AccountId(AccountIdentifier.CardLastFour(digits))), FILE_TIME)
+                database.addEntityFacts(account, listOf(TypedFact.AccountId(AccountIdentifier.CardLastFour(digits))), CHANGED)
             }
             for (pattern in gift.accountPatterns[name].orEmpty()) {
-                database.setEntityPattern(account, pattern, FILE_TIME)
+                database.setEntityPattern(account, pattern, CHANGED)
             }
         }
         val downloads = mutableListOf<DownloadBatch>()
@@ -144,7 +148,7 @@ private suspend fun replayFiles(
                 }
         }
         progress("Saving ${files.size} readable files and ${downloads.size} downloads in one database")
-        database.applyRequest(ImportRequest(files, FILE_TIME, downloads = downloads)).requireSaved()
+        database.applyRequest(ImportRequest(files, CHANGED, downloads = downloads)).requireSaved()
         setAside +=
             database.ledgerQueries
                 .setAsideByStrategy()

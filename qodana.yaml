@@ -163,6 +163,8 @@ exclude:
   # breaks the build. EAP false positive.
   - name: UnnecessaryOptInAnnotation
     paths:
+      # [5] — native code is analysed against the JVM; the native compile requires this opt-in.
+      - utils/computername/src/linuxMain/kotlin/com/moneymanager/computername/HostName.linux.kt
       # [5] — the native SQLite cinterop requires ExperimentalForeignApi in native compiles.
       - utils/sqlite3/src/nativeMain/kotlin/com/moneymanager/sqlite3/TableNames.kt
       - utils/sqlite3/src/nativeMain/kotlin/com/moneymanager/sqlite3/OpenStatements.kt
@@ -609,8 +611,8 @@ exclude:
     paths:
       # [2] - temporary: foreignKeyProblems: used only higher in the stack. This line goes with the first use.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/Integrity.kt
-      # [2] - temporary: workedOutAgainBy: used only higher in the stack. This line goes with the first use.
-      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EngineVersion.kt
+      # [2] - temporary: typedSourceKey: used only higher in the stack. This line goes with the first use.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/SourceChange.kt
       # [2] - temporary: saveSecrets, forgetSecrets, serversToAgree: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Connections.kt
       # [2] - temporary: otherDateFormats, guessStrategy: used only higher in the stack. This line goes with the first use.

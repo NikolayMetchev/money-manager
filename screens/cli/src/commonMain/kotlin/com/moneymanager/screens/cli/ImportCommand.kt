@@ -1,6 +1,5 @@
 package com.moneymanager.screens.cli
 
-import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.github.ajalt.clikt.command.SuspendingCliktCommand
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.UsageError
@@ -23,8 +22,6 @@ import com.moneymanager.core.strategy.FolderScanner
 import com.moneymanager.core.strategy.StoredStrategy
 import com.moneymanager.core.strategy.StrategyFiles
 import com.moneymanager.coroutines.runCatchingCancellable
-import com.moneymanager.pages.frame.DeviceMemory
-import com.moneymanager.pages.frame.installation
 import com.moneymanager.tasks.TaskManager
 import com.moneymanager.tasks.TaskScope
 import kotlinx.coroutines.CompletableDeferred
@@ -139,8 +136,8 @@ private class Importing(
     suspend fun addFolders(replaced: ReplacedChoice?) {
         val platform = runtime.platform
         val browser = platform.browser(runtime.noBrowser, runtime.console.interactive, runtime.console::error)
-        val scanner = FolderScanner(ledger.database, platform.localFolder, platform.driveFolder(session.vault, browser))
-        run.addFolders(scope, scanner, folders, device(), replaced?.replaced ?: Replaced.ASK)
+        val scanner = FolderScanner(ledger.database, platform.localFolder, platform.driveFolder(session.vault, browser), run.device)
+        run.addFolders(scope, scanner, folders, replaced?.replaced ?: Replaced.ASK)
     }
 
     suspend fun download(full: Boolean) {
@@ -150,14 +147,6 @@ private class Importing(
     suspend fun readAgain(onlyThose: Boolean) {
         run.readAgain(scope, folders.takeIf { onlyThose })
     }
-
-    // An installation gets its place in the database when a folder on its disk is first added: until then no folder on a
-    // disk is this device's.
-    private suspend fun device(): Long? =
-        ledger.database.importFoldersQueries
-            .deviceByInstallation(DeviceMemory(runtime.platform.settings()).installation())
-            .awaitAsOneOrNull()
-            ?.id
 }
 
 /** The ones [names] pick from [all], ignoring case, or all of them when [names] is empty. */
@@ -209,7 +198,7 @@ private suspend fun CliRuntime.runImport(
     work: suspend (Importing) -> Unit,
 ): ImportOutcome =
     database.session { session ->
-        val run = ImportRun.start(session.ledger)
+        val run = ImportRun.start(session.ledger, platform.device())
         // Names are looked up before any task starts, so that a mistyped one is only a usage error.
         val folders = resolve(SetupQueries(session.ledger.database).folders(), folderNames, "import folder") { it.name }
         val strategies = session.apiStrategies(strategyNames)

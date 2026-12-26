@@ -14,6 +14,7 @@ import com.moneymanager.core.strategy.WiseFixtures.descriptions
 import com.moneymanager.core.strategy.WiseFixtures.history
 import com.moneymanager.core.strategy.WiseFixtures.historyRow
 import com.moneymanager.core.strategy.WiseFixtures.import
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -267,7 +268,7 @@ class WiseHistoryTest {
         runTest {
             withInMemoryLedger { database ->
                 database.import(history(listOf(historyRow())))
-                database.renameEntity(database.account("Wise"), "My Wise", AT)
+                database.renameEntity(database.account("Wise"), "My Wise", AT.onTestDevice())
                 database
                     .import(history(listOf(historyRow(id = "TRANSFER-2", targetName = "Sam Jones")), name = "transaction-history 2.csv"))
                 assertEquals(setOf("My Wise", "Harbour Cafe", "Sam Jones"), database.accounts().toSet())

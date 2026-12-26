@@ -3,7 +3,7 @@ package com.moneymanager.core.engine
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import kotlin.time.Instant
+import com.moneymanager.core.model.ChangeStamp
 
 /**
  * The revision of the matching rules. Raise it with any change to the engine that can work records out differently, or ask
@@ -22,7 +22,7 @@ sealed interface Opening {
         val report: ImportReport,
         private val database: MoneyManagerDatabase,
         private val appVersion: String,
-        private val at: Instant,
+        private val at: ChangeStamp,
         private val mark: String,
         private val rules: Int,
     ) : Opening {
@@ -46,7 +46,7 @@ sealed interface Opening {
  */
 suspend fun MoneyManagerDatabase.openForWriting(
     appVersion: String,
-    at: Instant,
+    at: ChangeStamp,
     rules: Int = MATCHING_RULES,
 ): Opening {
     require(appVersion.isNotBlank()) { "An app version is required" }
@@ -64,22 +64,33 @@ suspend fun MoneyManagerDatabase.workedOutAgainBy(change: Long): String? = decis
 
 /**
  * Starts the change that a write saves, refusing it while the database was worked out with other rules than these. The first
- * change of a database records the rules it is worked out with.
+ * change of a database records the rules it is worked out with. Every step of a request writes in the change that the first
+ * of them started.
  */
 internal suspend fun MoneyManagerDatabase.newChange(
-    at: Instant,
+    at: ChangeStamp,
     rules: Int = MATCHING_RULES,
 ): Long {
+    val request = requestChange()
+    request?.id?.let { return it }
     val recorded = recordedRules()
     val first = recorded == null && !decisionsQueries.anyChange().awaitAsOne()
     require(first || recorded == null || recorded <= rules) {
         "A newer version of Money Manager changed this database. Update the app to change it"
     }
     require(first || recorded == rules) { "Money Manager works some transactions out differently now. Accept its report first" }
-    ledgerQueries.insertChange(at.toString())
-    val change = ledgerQueries.lastId().awaitAsOne()
+    val change = insertChange(at)
     if (first) decisionsQueries.saveChangeRules(change, rules.toLong())
+    request?.id = change
     return change
+}
+
+/** A device is known to a database from the first change that it makes. */
+private suspend fun MoneyManagerDatabase.insertChange(at: ChangeStamp): Long {
+    importFoldersQueries.registerDevice(at.device.installation, at.device.name)
+    val device = importFoldersQueries.deviceByInstallation(at.device.installation).awaitAsOne().id
+    ledgerQueries.insertChange(at.time.toString(), device)
+    return ledgerQueries.lastId().awaitAsOne()
 }
 
 private suspend fun MoneyManagerDatabase.recordedRules(): Int? = decisionsQueries.latestRules().awaitAsOneOrNull()?.toInt()
@@ -87,7 +98,7 @@ private suspend fun MoneyManagerDatabase.recordedRules(): Int? = decisionsQuerie
 /** Works everything out again and, if nothing comes out differently, records the rules without asking. */
 private suspend fun MoneyManagerDatabase.improve(
     appVersion: String,
-    at: Instant,
+    at: ChangeStamp,
     rules: Int,
 ): Opening =
     transactionWithResult {
@@ -102,14 +113,13 @@ private suspend fun MoneyManagerDatabase.improve(
 
 private suspend fun MoneyManagerDatabase.workOutAgain(
     appVersion: String,
-    at: Instant,
+    at: ChangeStamp,
     rules: Int,
     status: RequestStatus,
 ): ImportReport {
     val before = snapshot()
     val worked = concludeAll()
-    ledgerQueries.insertChange(at.toString())
-    val change = ledgerQueries.lastId().awaitAsOne()
+    val change = insertChange(at)
     decisionsQueries.saveChangeRules(change, rules.toLong())
     if (worked.counted.isNotEmpty() || before.transactions.isNotEmpty()) decisionsQueries.insertAppVersionChange(change, appVersion)
     replaceConclusions(worked.counted, change)

@@ -29,6 +29,7 @@ import com.moneymanager.core.model.Reading
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -45,7 +46,7 @@ class PlacesTest {
     private fun imported(block: suspend (MoneyManagerDatabase) -> Unit) =
         runTest {
             withInMemoryLedger { database ->
-                database.applyRequest(ImportRequest(listOf(statement()), AT)).requireSaved()
+                database.applyRequest(ImportRequest(listOf(statement()), AT.onTestDevice())).requireSaved()
                 block(database)
             }
         }
@@ -98,9 +99,9 @@ class PlacesTest {
             assertTrue(current.own)
             assertEquals(false, database.account("Shop").own)
             val id = (current.account.key as AccountKey.Linked).id
-            val jo = database.createEntity(EntityKind.PERSON, "Jo Bloggs", AT)
-            database.addEntityFacts(id, listOf(TypedFact.Owner(jo)), AT)
-            database.renameEntity(id, "Main", AT)
+            val jo = database.createEntity(EntityKind.PERSON, "Jo Bloggs", AT.onTestDevice())
+            database.addEntityFacts(id, listOf(TypedFact.Owner(jo)), AT.onTestDevice())
+            database.renameEntity(id, "Main", AT.onTestDevice())
             val renamed = database.account("Main")
             assertEquals(listOf("Jo Bloggs"), renamed.owners.map { it.name })
             assertEquals(listOf("Current"), renamed.otherNames)
@@ -172,7 +173,11 @@ class PlacesTest {
             val history = HistoryQueries(database)
             val change = history.changes(10).last()
             assertEquals(listOf("current.csv"), change.sourceNames)
-            assertTrue(history.change(change.id).entities.any { it.name == "Shop" })
+            assertEquals("Test computer", change.device)
+            val detail = history.change(change.id)
+            assertTrue(detail.entities.any { it.name == "Shop" })
+            assertTrue(detail.made.isNotEmpty())
+            assertEquals(emptyList(), detail.transactions, "What it made had no version before")
             val before = history.changes(10, before = change.id)
             assertEquals(emptyList(), before)
         }
@@ -180,9 +185,9 @@ class PlacesTest {
     @Test
     fun `spending leaves out what only moved and splits by category`() =
         imported { database ->
-            val food = database.createCategory("Food", null, AT)
+            val food = database.createCategory("Food", null, AT.onTestDevice())
             val shop = TransactionQueries(database).page(limit = 10).rows.last()
-            database.assignCategories(setOf(shop.id), food, AT)
+            database.assignCategories(setOf(shop.id), food, AT.onTestDevice())
             val spending = SpendingQueries(database)
             val lines = spending.period(LocalDate(2026, 3, 1), LocalDate(2026, 3, 31))
             assertEquals(

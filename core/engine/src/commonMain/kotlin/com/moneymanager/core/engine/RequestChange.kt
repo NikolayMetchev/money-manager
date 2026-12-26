@@ -1,0 +1,84 @@
+package com.moneymanager.core.engine
+
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import com.moneymanager.core.db.dropUnalteredVersions
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import kotlinx.coroutines.currentCoroutineContext
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+
+/**
+ * The one change of a request. Its steps write in the same change, and what they mean for the transactions is worked out after
+ * the last of them: halfway, the two amounts of a payment that are corrected together wouldn't add up.
+ */
+internal class RequestChange : AbstractCoroutineContextElement(Key) {
+    /** None until a step has something to write. */
+    var id: Long? = null
+
+    /** Something was written since the transactions were last worked out. */
+    var waiting = false
+
+    /** The records that the request decides about. */
+    val about = mutableSetOf<Long>()
+
+    companion object Key : CoroutineContext.Key<RequestChange>
+}
+
+internal suspend fun requestChange(): RequestChange? = currentCoroutineContext()[RequestChange]
+
+/**
+ * Works everything out again after what [change] wrote. A step of a request leaves it to the end. The records it is [about] must
+ * still be counted afterwards, and not set aside because their sides no longer agree: otherwise nothing is saved.
+ */
+internal suspend fun MoneyManagerDatabase.settle(
+    change: Long,
+    about: List<Long> = emptyList(),
+) {
+    val request = requestChange()
+    if (request == null) {
+        this.conclude(change, about.toSet())
+        this.dropUnalteredVersions(change)
+    } else {
+        request.about += about
+        request.waiting = true
+    }
+}
+
+/** For a step that reads the transactions, which the steps before it may have altered. */
+internal suspend fun MoneyManagerDatabase.settleWaiting() {
+    val request = requestChange()?.takeIf { it.waiting } ?: return
+    this.conclude(checkNotNull(request.id), emptySet())
+    request.waiting = false
+}
+
+/** Ends the change of a request, if it made one. */
+internal suspend fun MoneyManagerDatabase.finishRequest() {
+    val request = requestChange() ?: return
+    val change = request.id ?: return
+    if (request.waiting) this.conclude(change, request.about)
+    request.waiting = false
+    this.dropUnalteredVersions(change)
+}
+
+/** Only a real difference is kept, once all of the change is written. */
+internal suspend fun MoneyManagerDatabase.keepOnlyDifferences(change: Long) {
+    if (requestChange() == null) this.dropUnalteredVersions(change)
+}
+
+private suspend fun MoneyManagerDatabase.conclude(
+    change: Long,
+    about: Set<Long>,
+) {
+    val worked = this.concludeAll()
+    val setAside =
+        this.ledgerQueries
+            .setAsideRecords()
+            .awaitAsList()
+            .filter { it.record_id in about }
+    require(setAside.none { it.reason == SIDES_DISAGREE }) { "The transaction would not add up" }
+    this.replaceConclusions(worked.counted, change)
+    this.cleanupUnusedAccountPeople(change)
+    this.cleanupUnusedAssets()
+    this.keepSuggestions(worked)
+    this.ledgerQueries.renewMark()
+}

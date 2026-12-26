@@ -21,6 +21,7 @@ import com.moneymanager.core.engine.mergeEntity
 import com.moneymanager.core.engine.openGaps
 import com.moneymanager.core.engine.withdrawDecision
 import com.moneymanager.core.model.AssetIdentifier
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -331,8 +332,8 @@ class RevolutTest {
                         .awaitAsList()
                         .single { it.name == "Revolut" }
                         .id
-                val mine = database.createEntity(EntityKind.ACCOUNT, "My Revolut", AT)
-                val merge = assertIs<MergeOutcome.Merged>(database.mergeEntity(revolut, mine, AT))
+                val mine = database.createEntity(EntityKind.ACCOUNT, "My Revolut", AT.onTestDevice())
+                val merge = assertIs<MergeOutcome.Merged>(database.mergeEntity(revolut, mine, AT.onTestDevice()))
                 assertEquals(
                     2,
                     database
@@ -341,7 +342,7 @@ class RevolutTest {
                         .points.size,
                 )
                 assertEquals(emptyList(), database.checkBalances("Revolut"))
-                database.withdrawDecision(merge.decision, AT)
+                database.withdrawDecision(merge.decision, AT.onTestDevice())
                 assertEquals(
                     2,
                     database
@@ -365,8 +366,8 @@ class RevolutTest {
                 .id
         // The person picks US dollars, which this database has no statement in yet.
         val usd =
-            createEntity(EntityKind.ASSET, "US Dollar", AT).also {
-                addEntityFacts(it, listOf(TypedFact.AssetId(AssetIdentifier.CurrencyCode("USD"))), AT)
+            createEntity(EntityKind.ASSET, "US Dollar", AT.onTestDevice()).also {
+                addEntityFacts(it, listOf(TypedFact.AssetId(AssetIdentifier.CurrencyCode("USD"))), AT.onTestDevice())
             }
         val revolut =
             entitiesQueries
@@ -380,17 +381,21 @@ class RevolutTest {
                 "The other half of the exchange",
                 listOf(AnswerLine(if (unknown) AnswerAccount.Unknown else AnswerAccount.Known(revolut), usd, BigDecimal(dollars))),
             )
-        val result = applyRequest(ImportRequest(time = AT, decisions = listOf(answer)))
+        val result = applyRequest(ImportRequest(time = AT.onTestDevice(), decisions = listOf(answer)))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 
     private suspend fun MoneyManagerDatabase.revolutHeldBy() {
-        val revolut = createEntity(EntityKind.ACCOUNT, "Revolut", AT)
-        addEntityFacts(revolut, listOf(TypedFact.Owner(createEntity(EntityKind.PERSON, "Alex Smith", AT))), AT)
+        val revolut = createEntity(EntityKind.ACCOUNT, "Revolut", AT.onTestDevice())
+        addEntityFacts(
+            revolut,
+            listOf(TypedFact.Owner(createEntity(EntityKind.PERSON, "Alex Smith", AT.onTestDevice()))),
+            AT.onTestDevice(),
+        )
     }
 
     private suspend fun MoneyManagerDatabase.import(file: FileBatch) {
-        val result = applyRequest(ImportRequest(listOf(file), AT))
+        val result = applyRequest(ImportRequest(listOf(file), AT.onTestDevice()))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 

@@ -121,7 +121,9 @@ internal suspend fun MoneyManagerDatabase.report(
     after: Snapshot,
     request: ImportRequest,
 ): ImportReport {
-    val named = request.files.map { it.batch.source } + request.downloads.map { it.batch.source } + request.sourceChanges.keys
+    // What was typed is no file, so it isn't counted as one.
+    val changed = request.sourceChanges.keys.filterNot { it.isTyped }
+    val named = request.files.map { it.batch.source } + request.downloads.map { it.batch.source } + changed
     val suggestions = suggestions()
     val sources =
         (before.sources.keys + after.sources.keys + named)
