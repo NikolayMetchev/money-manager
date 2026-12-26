@@ -11,7 +11,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -19,9 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.pages.frame.NotCountedRef
 import com.moneymanager.pages.parts.PageAction
-import com.moneymanager.pages.parts.dateText
+import com.moneymanager.pages.sources.ReportRef
+import com.moneymanager.pages.sources.Runs
 import com.moneymanager.pages.todo.Answer
-import com.moneymanager.pages.todo.PutOff
+import com.moneymanager.pages.todo.PairLine
 import com.moneymanager.pages.todo.QuestionPage
 import com.moneymanager.pages.todo.QuestionPageRef
 import com.moneymanager.pages.todo.ToDoPages
@@ -42,7 +42,6 @@ import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.Words
 import com.moneymanager.screens.parts.rememberAsking
 import com.moneymanager.screens.transactions.comparisonTable
-import kotlinx.coroutines.launch
 
 /** How many payments of a question are shown at first, and how many more each time. */
 private const val PAYMENTS = 3
@@ -60,6 +59,7 @@ internal fun PaneScope.NotCountedPane(
     pages: ToDoPages,
     saves: ToDoSaves,
     ref: NotCountedRef,
+    runs: Runs?,
 ) {
     val result by read(pages, ref) { pages.aboutEvent(ref.record) }
     // The question stays while its answer is being saved, after which the event is counted and no longer found.
@@ -67,7 +67,7 @@ internal fun PaneScope.NotCountedPane(
     ReadContent(result) { question ->
         LaunchedEffect(question) { if (question != null) found = question }
         val shown = question ?: found
-        if (shown == null) DetailPage("This is counted now", back = back) else QuestionPane(pages, saves, shown)
+        if (shown == null) DetailPage("This is counted now", back = back) else QuestionPane(pages, saves, shown, runs)
     }
 }
 
@@ -77,18 +77,24 @@ internal fun PaneScope.QuestionPane(
     pages: ToDoPages,
     saves: ToDoSaves,
     ref: QuestionPageRef,
+    runs: Runs?,
 ) {
     var payments by rememberSaveable(ref.toString()) { mutableStateOf(PAYMENTS) }
     val saving by saves.queue.state.collectAsState()
     val skip = saving.saving.toSet()
     val result by read(pages, ref, payments, skip) { pages.question(ref.question, payments, skip) }
     val asking = rememberAsking(ref)
+    // What has been saved since the question was opened says what answered it, should it be gone.
+    var since by remember(ref) { mutableStateOf<Long?>(null) }
+    LaunchedEffect(ref) { since = pages.latestChange() }
+    var following by remember(ref) { mutableStateOf<QuestionPageRef?>(null) }
     if (Theme.smallScreen) SaveAsking(saves)
     ReadContent(result) { page ->
         if (page == null) {
-            DetailPage("This has been answered", back = back)
+            Answered(pages, since, following)
         } else {
-            Question(pages, saves, page, asking) { payments += MORE }
+            LaunchedEffect(page.next) { following = page.next }
+            Question(pages, saves, page, asking, runs) { payments += MORE }
         }
     }
 }
@@ -99,6 +105,7 @@ private fun PaneScope.Question(
     saves: ToDoSaves,
     page: QuestionPage,
     asking: Asking,
+    runs: Runs?,
     morePayments: () -> Unit,
 ) {
     val next = { page.next?.let { replace(it) } ?: close() }
@@ -146,6 +153,23 @@ private fun PaneScope.Question(
                 )
             }
         }
+        if (page.pairs.isNotEmpty()) item("pairs") { Pairs(pages, page, page.pairs) { save(it, page.pairs.map(PairLine::transaction)) } }
+        val files = page.files
+        if (files != null && runs != null) item("files") { this@Question.FilesChoice(runs, files) }
+        page.retry?.let { strategy ->
+            if (runs != null) {
+                item("retry") {
+                    PrimaryButton(
+                        PageAction("Try again", writes = true) {
+                            runs.download(strategies = setOf(strategy))
+                            open(ReportRef)
+                        },
+                        Modifier.padding(top = 10.dp),
+                    )
+                }
+            }
+        }
+        page.form?.let { form -> item("form") { TextAction(PageAction("Something else …", writes = true) { open(form) }) } }
         page.new?.let { new ->
             item("new") {
                 Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(12.dp), Alignment.Bottom) {
@@ -206,38 +230,16 @@ private fun Answers(
     }
 }
 
+/** The question is gone: what answered it is said, with the way on to the next one. */
 @Composable
-private fun PutOffPart(
+private fun PaneScope.Answered(
     pages: ToDoPages,
-    page: QuestionPage,
-    done: () -> Unit,
+    since: Long?,
+    following: QuestionPageRef?,
 ) {
-    val scope = rememberCoroutineScope()
-    var busy by remember(page.ref) { mutableStateOf(false) }
-
-    fun change(
-        work: suspend () -> Unit,
-        after: () -> Unit,
-    ) {
-        busy = true
-        scope.launch {
-            work()
-            after()
-            busy = false
-        }
-    }
-    Column(Modifier.padding(top = 18.dp)) {
-        val until = page.putOffUntil
-        if (until != null) {
-            Remark("Put off until ${dateText(until)}")
-            TextAction(PageAction("Ask again now", !busy, writes = true) { change({ pages.askAgain(page.ref) }) {} })
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Words("Put off:")
-                for (length in PutOff.entries) {
-                    TextAction(PageAction(length.label, !busy, writes = true) { change({ pages.putOff(page.ref, length) }, done) })
-                }
-            }
-        }
+    val result by read(pages, since) { since?.let { pages.answeredBy(it) } }
+    DetailPage("This has been answered", back = back) {
+        item("by") { ReadContent(result) { by -> if (by != null) Words("By $by.") } }
+        following?.let { next -> item("next") { TextAction(PageAction("Next question") { replace(next) }) } }
     }
 }

@@ -7,6 +7,7 @@ import com.moneymanager.pages.frame.NotCountedRef
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.pages.sources.Runs
 import com.moneymanager.pages.todo.QuestionPageRef
 import com.moneymanager.pages.todo.ToDoPages
 import com.moneymanager.pages.todo.ToDoSaves
@@ -21,14 +22,16 @@ import com.moneymanager.screens.why.TransactionExtras
 class ToDoScreens(
     private val pages: ToDoPages,
     private val saves: ToDoSaves,
+    /** Reads and downloads what a question asks about. Without it those are answered in Sources. */
+    private val runs: Runs? = null,
 ) : Screens {
     override fun list(place: Place): PaneContent? = if (place == Place.TO_DO) ({ ToDoListPane(pages, saves, account = null) }) else null
 
     override fun page(ref: PageRef): PaneContent? =
         when (ref) {
             is AccountQuestionsRef -> ({ ToDoListPane(pages, saves, ref.account) })
-            is QuestionPageRef -> ({ QuestionPane(pages, saves, ref) })
-            is NotCountedRef -> ({ NotCountedPane(pages, saves, ref) })
+            is QuestionPageRef -> ({ QuestionPane(pages, saves, ref, runs) })
+            is NotCountedRef -> ({ NotCountedPane(pages, saves, ref, runs) })
             else -> null
         }
 

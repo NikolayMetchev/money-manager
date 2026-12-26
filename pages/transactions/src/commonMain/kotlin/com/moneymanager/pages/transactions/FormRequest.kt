@@ -124,11 +124,26 @@ private fun PaymentForm.money() = Triple(gave.map { it.plain() }, received.map {
 
 private fun PaymentForm.parts() = (gave + received).map { it.leg to it.parts }.filter { it.second.isNotEmpty() }
 
+/** A source's own amount is believed over a typed one, so it is put right to what was typed. */
+private fun PaymentForm.corrections(joins: Joins): RequestDecision? {
+    val amounts =
+        joins.own
+            .mapNotNull { own ->
+                val typed =
+                    (if (own.paid) gave else received).singleOrNull {
+                        (it.account as? FormAccount.Known)?.id == own.account && it.asset == own.asset
+                    } ?: return@mapNotNull null
+                own.line to if (own.paid) -number(typed.amount) else number(typed.amount)
+            }.toMap()
+    return if (amounts.isEmpty()) null else RequestDecision.CorrectAmounts(amounts)
+}
+
 internal fun newPayment(
     form: PaymentForm,
     today: LocalDate,
     zone: TimeZone,
     stamp: ChangeStamp,
+    joins: Joins? = null,
 ): ImportRequest {
     val record =
         TypedRecord(
@@ -138,7 +153,9 @@ internal fun newPayment(
             form.attributes(),
         )
     val category = form.category?.let { RequestDecision.Categorise(listOf(typedRecordId(0)), it) }
-    return ImportRequest(time = stamp, typed = listOf(record), decisions = listOfNotNull(category))
+    val joined = joins?.let { RequestDecision.SameEvent(typedRecordId(0), it.record, true) }
+    val corrected = joins?.let(form::corrections)
+    return ImportRequest(time = stamp, typed = listOf(record), decisions = listOfNotNull(category, joined, corrected))
 }
 
 /** Every account [old] of the form is [new]. */

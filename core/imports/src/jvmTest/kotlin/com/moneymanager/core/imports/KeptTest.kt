@@ -4,14 +4,26 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.db.integrityProblems
 import com.moneymanager.core.db.saveImportStrategy
+import com.moneymanager.core.engine.EntityKind
 import com.moneymanager.core.engine.RequestStatus
+import com.moneymanager.core.engine.addLocalFolder
+import com.moneymanager.core.engine.createEntity
+import com.moneymanager.core.model.ACCOUNT_NOT_CHOSEN
+import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.Device
+import com.moneymanager.core.model.Fact
+import com.moneymanager.core.queries.SetupQueries
 import com.moneymanager.core.strategy.Connections
+import com.moneymanager.core.strategy.FolderScanner
 import com.moneymanager.core.strategy.HttpCall
 import com.moneymanager.core.strategy.HttpReply
 import com.moneymanager.core.strategy.HttpTransport
 import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault
+import com.moneymanager.importfilesource.source.ImportFileEntry
+import com.moneymanager.importfilesource.source.ImportFileSource
+import com.moneymanager.importfilesource.source.ImportSubfolder
 import com.moneymanager.tasks.TaskManager
 import com.moneymanager.tasks.TaskScope
 import com.moneymanager.test.core.db.testLedgers
@@ -22,6 +34,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 
 private val DEVICE = Device("3".repeat(32), "Laptop")
 private val STATEMENT = SourceFile("may.csv", "Date,Amount\n2026-05-01,-5\n".encodeToByteArray())
@@ -46,6 +59,14 @@ private fun api(description: String) =
                 "other":{"is":"claimed","account":{"name":"Shop"}}}
      }}]}]}
     """.trimIndent()
+
+private object Statements : ImportFileSource {
+    override suspend fun list() = listOf(ImportFileEntry("may.csv", "may.csv", null))
+
+    override suspend fun listSubfolders() = emptyList<ImportSubfolder>()
+
+    override suspend fun download(fileRef: String) = STATEMENT.bytes
+}
 
 private object Bank : HttpTransport {
     override suspend fun send(call: HttpCall) = HttpReply(200, """{"payments":[{"id":"p","date":"2026-05-02","amount":"-5"}]}""")
@@ -161,6 +182,79 @@ class KeptTest {
                     .awaitAsList()
                     .size,
             )
+        }
+
+    @Test
+    fun `why a connection failed is kept until a download of it goes well`() =
+        running { ledger, run ->
+            val database = ledger.database
+            database.saveImportStrategy("Bank", api("Bought"))
+            val vault = unlockedCredentialVault()
+            Connections(database, vault).register("Alice", "Bank")
+            val failing = HttpTransport { HttpReply(500, "down") }
+
+            inTask { run.prepareDownloads(it, vault, failing, setOf("Bank"), full = false) }
+            val kept =
+                database.strategiesQueries
+                    .connectionProblems()
+                    .awaitAsList()
+                    .single()
+            assertEquals("Alice", kept.name)
+            assertTrue("500" in kept.message, kept.message)
+
+            inTask { run.prepareDownloads(it, vault, Bank, setOf("Bank"), full = false) }
+            assertEquals(emptyList(), database.strategiesQueries.connectionProblems().awaitAsList())
+        }
+
+    @Test
+    fun `a file that says no account waits for one until it is added`() =
+        running { ledger, run ->
+            val database = ledger.database
+            database.saveImportStrategy("Bank file", csv().replace("""{"name":"Current"}""", """"chosen""""))
+            val prepared = inTask { run.prepareFiles(it, listOf(STATEMENT)) }
+            val waiting = database.filesQueries.waitingAccountFiles().awaitAsList()
+            assertEquals(listOf("may.csv"), waiting.map { it.name })
+
+            val answered = run.answer(prepared, prepared.questions.single(), account = AccountRecord(listOf(Fact("Current")), emptyList()))
+            assertEquals(RequestStatus.SAVED, run.confirm(run.preview(answered, Replaced.ASK))?.status)
+
+            assertEquals(emptyList(), database.filesQueries.waitingAccountFiles().awaitAsList())
+            assertEquals(emptyList(), database.integrityProblems())
+        }
+
+    @Test
+    fun `files of a folder are read as the account that is chosen for them`() =
+        running { ledger, run ->
+            val database = ledger.database
+            database.saveImportStrategy("Bank file", csv().replace("""{"name":"Current"}""", """"chosen""""))
+            database.addLocalFolder("Statements", "/statements", DEVICE)
+            val opened: suspend (String) -> ImportFileSource = { Statements }
+            val scanner = FolderScanner(database, opened, opened, DEVICE)
+            val folder = SetupQueries(database).folders().single()
+
+            val waiting = inTask { run.prepareFolders(it, scanner, listOf(folder)) }
+            run.confirm(run.preview(waiting, Replaced.ASK))
+            assertEquals(
+                listOf(ACCOUNT_NOT_CHOSEN),
+                database.queriesQueries
+                    .waitingFolderFiles()
+                    .awaitAsList()
+                    .map { it.reason },
+            )
+
+            val account = database.createEntity(EntityKind.ACCOUNT, "Current", ChangeStamp(Clock.System.now(), DEVICE))
+            val read = inTask { run.prepareFilesFor(it, scanner, folder, setOf("may.csv"), account to "Current", directory = "") }
+            assertEquals(RequestStatus.SAVED, run.confirm(run.preview(read, Replaced.ASK))?.status)
+
+            assertEquals(emptyList(), database.queriesQueries.waitingFolderFiles().awaitAsList())
+            assertEquals(
+                1,
+                database.reportQueries
+                    .reportTransactions()
+                    .awaitAsList()
+                    .size,
+            )
+            assertEquals(emptyList(), database.integrityProblems())
         }
 
     private fun running(test: suspend (Ledger, ImportRun) -> Unit) =

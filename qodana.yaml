@@ -692,8 +692,6 @@ exclude:
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Transfer.kt
       # [2] - temporary: Origin, PreparedConnection, changing: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Adding.kt
-      # [2] - temporary: SET_ASIDE: used only higher in the stack. This line goes with the first use.
-      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ImportOutcome.kt
       # [2] - temporary: ownAccount: used only higher in the stack. This line goes with the first use.
       - core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/SpendingQueriesTest.kt
       # [2] - temporary: compareReadings: used only higher in the stack. This line goes with the first use.
