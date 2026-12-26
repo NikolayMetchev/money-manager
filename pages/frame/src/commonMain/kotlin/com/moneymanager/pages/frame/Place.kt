@@ -32,3 +32,9 @@ enum class Place(
         val FIRST = OVERVIEW
     }
 }
+
+/** The page of a transaction, which every list leads to. With [unfolded] the reasons of that amount are open. */
+data class TransactionRef(
+    val transaction: Long,
+    val unfolded: Long? = null,
+) : PageRef

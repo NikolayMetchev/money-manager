@@ -5,11 +5,9 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.queries.AccountCriteria
 import com.moneymanager.core.queries.AccountQueries
-import com.moneymanager.core.queries.DetailQueries
 import com.moneymanager.core.queries.OwnerRef
 import com.moneymanager.core.queries.PageAnchor
 import com.moneymanager.core.queries.SetupQueries
-import com.moneymanager.core.queries.SourceKind
 import com.moneymanager.core.queries.TransactionFilter
 import com.moneymanager.core.queries.TransactionPosition
 import com.moneymanager.core.queries.TransactionQueries
@@ -35,53 +33,18 @@ data class LedgerAccount(
     val account: String,
 ) : PageRef
 
-data class LedgerTransaction(
-    val transaction: TransactionSummary,
-) : PageRef
-
-data class LedgerWhy(
-    val leg: Long,
-) : PageRef
-
 data class TransactionSummary(
     val id: Long,
     val date: String,
     val descriptions: List<String>,
 )
 
-data class TransactionLeg(
-    val id: Long,
-    val account: String,
-    val asset: String,
-    val amount: String,
-)
-
-data class EvidenceCell(
-    val column: Long,
-    val value: String,
-    val marked: Boolean,
-)
-
-data class EvidenceRow(
-    val sheet: Long,
-    val row: Long,
-    val cells: List<EvidenceCell>,
-)
-
-data class LineEvidence(
-    val file: String,
-    val description: String,
-    val standing: String,
-    val rows: List<EvidenceRow>,
-)
-
-/** The three plain pages, over `core/queries`, which does the reading. */
+/** The plain list pages, over `core/queries`, which does the reading. */
 class LedgerPages(
     private val database: MoneyManagerDatabase,
 ) {
     private val accountQueries = AccountQueries(database)
     private val transactionQueries = TransactionQueries(database)
-    private val detailQueries = DetailQueries(database)
 
     suspend fun people(): List<PersonChoice> = SetupQueries(database).people().map { PersonChoice(it.id, it.name, it.favourite) }
 
@@ -134,25 +97,6 @@ class LedgerPages(
             .sortedWith(compareByDescending<TransactionRow> { it.date }.thenByDescending { it.id })
             .map { row -> TransactionSummary(row.id, row.date, descriptions[row.id].orEmpty().filter { it.isNotBlank() }) }
     }
-
-    suspend fun legs(transaction: Long): List<TransactionLeg> =
-        detailQueries
-            .transaction(transaction)
-            ?.legs
-            .orEmpty()
-            .map { TransactionLeg(it.leg.id, it.leg.account.name, it.leg.asset.symbol, it.leg.amount.toString()) }
-
-    suspend fun why(leg: Long): List<LineEvidence> =
-        detailQueries.evidence(leg).filter { it.source.kind == SourceKind.FILE }.map { line ->
-            LineEvidence(
-                line.source.name,
-                line.description,
-                line.standing,
-                line.rows.map { row ->
-                    EvidenceRow(row.sheet, row.row, row.cells.map { EvidenceCell(it.column, it.value, it.marked) })
-                },
-            )
-        }
 
     private companion object {
         const val PAGE = 500

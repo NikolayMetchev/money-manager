@@ -1,0 +1,90 @@
+package com.moneymanager.screens.why
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.moneymanager.pages.frame.TransactionRef
+import com.moneymanager.pages.parts.Standing
+import com.moneymanager.pages.parts.VerdictLine
+import com.moneymanager.pages.why.History
+import com.moneymanager.pages.why.SourcePlaceRef
+import com.moneymanager.pages.why.TransactionWhy
+import com.moneymanager.pages.why.WhyPages
+import com.moneymanager.screens.frame.PaneScope
+import com.moneymanager.screens.frame.ReadContent
+import com.moneymanager.screens.parts.DetailPage
+import com.moneymanager.screens.parts.Words
+
+/** A transaction with its Why, one fact's reasons open at a time, and its History. */
+@Composable
+internal fun PaneScope.TransactionPage(
+    pages: WhyPages,
+    ref: TransactionRef,
+) {
+    val result by read(pages, ref.transaction) {
+        pages.transaction(ref.transaction) to pages.history(ref.transaction)
+    }
+    ReadContent(result) { [why, history] ->
+        val asking = rememberAsking(pages, ref.transaction)
+        if (why == null) {
+            Gone(history, asking)
+        } else {
+            WhyOf(why, history, asking, ref)
+        }
+    }
+}
+
+@Composable
+private fun PaneScope.Gone(
+    history: History,
+    asking: Asking,
+) {
+    DetailPage(
+        "This payment is gone",
+        back = back,
+        verdict = listOf(VerdictLine(Standing.NOT_CHECKED, "It is no longer in the ledger")),
+        history = historyPart(history, asking),
+    )
+}
+
+@Composable
+private fun PaneScope.WhyOf(
+    why: TransactionWhy,
+    history: History,
+    asking: Asking,
+    ref: TransactionRef,
+) {
+    var open by rememberSaveable(why.id) { mutableStateOf(ref.unfolded?.let { "leg $it" }.orEmpty()) }
+    val toggle = { key: String -> open = if (open == key) "" else key }
+    DetailPage(
+        why.title,
+        facts = listOf(why.date),
+        back = back,
+        answer = { Words(why.common) },
+        verdict =
+            listOfNotNull(why.didNotHappen.ifEmpty { null }?.let { VerdictLine(Standing.DIFFERS, it) }),
+        history = historyPart(history, asking),
+    ) {
+        items(why.amounts.size) { index ->
+            val amount = why.amounts[index]
+            val key = "leg ${amount.leg}"
+            FactReasons(
+                amount.fact,
+                open = open == key,
+                onToggle = { toggle(key) },
+                asking = asking,
+                name = amount.account,
+                figure = amount.figure,
+                under = amount.parts,
+                onSource = { record -> record.line?.let { open(SourcePlaceRef(amount.leg, it)) } },
+            )
+        }
+        val facts = listOfNotNull(why.dateFact, why.descriptionFact, why.happenedFact)
+        items(facts.size) { index ->
+            val fact = facts[index]
+            FactReasons(fact, open = open == fact.name, onToggle = { toggle(fact.name) }, asking = asking)
+        }
+    }
+}

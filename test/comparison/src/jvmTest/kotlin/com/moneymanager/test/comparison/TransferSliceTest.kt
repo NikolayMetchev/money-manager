@@ -6,6 +6,7 @@ import com.moneymanager.core.db.integrityProblems
 import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.applyRequest
+import com.moneymanager.core.queries.DetailQueries
 import com.moneymanager.pages.ledger.LedgerPages
 import com.moneymanager.test.core.db.onTestDevice
 import com.moneymanager.test.reimportoracle.OracleCorpus
@@ -48,11 +49,15 @@ class TransferSliceTest {
                     )
                     val transaction = pages.transactions("Marcus").single()
                     assertEquals(setOf("To Marcus", "Transfer from 40005678"), transaction.descriptions.toSet())
-                    val legs = pages.legs(transaction.id)
-                    assertEquals(listOf("Account 40005678" to "-25", "Marcus" to "25"), legs.map { it.account to it.amount })
-                    assertEquals(setOf("GBP"), legs.map { it.asset }.toSet())
+                    val details = DetailQueries(database)
+                    val legs = assertNotNull(details.transaction(transaction.id)).legs.map { it.leg }
+                    assertEquals(
+                        listOf("Account 40005678" to "-25", "Marcus" to "25"),
+                        legs.map { it.account.name to it.amount.toString() },
+                    )
+                    assertEquals(setOf("GBP"), legs.map { it.asset.symbol }.toSet())
                     for (leg in legs) {
-                        val evidence = pages.why(leg.id)
+                        val evidence = details.evidence(leg.id)
                         assertEquals(setOf("OWN", "CLAIMED"), evidence.map { it.standing }.toSet())
                         assertEquals(
                             mapOf(monzo.fileName to (7L to "-25.00"), marcus.fileName to (2L to "25.00")),
@@ -60,7 +65,7 @@ class TransferSliceTest {
                                 val row = line.rows.single()
                                 assertEquals(1L, row.row)
                                 val cell = row.cells.single { it.marked }
-                                line.file to (cell.column to cell.value)
+                                line.source.name to (cell.column to cell.value)
                             },
                         )
                     }

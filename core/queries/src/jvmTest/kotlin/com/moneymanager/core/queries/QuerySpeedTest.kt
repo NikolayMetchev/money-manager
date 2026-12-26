@@ -8,6 +8,7 @@ import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlPreparedStatement
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.engine.explainTransaction
 import com.moneymanager.test.core.db.insertTestChange
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DatePeriod
@@ -145,9 +146,13 @@ class QuerySpeedTest {
                     .leg.id,
             )
         }
+        timed("why, what it rests on", Limits.PART) { database.explainTransaction(detail.id)!! }
+        val why = WhyQueries(database)
+        timed("history of a transaction", Limits.PART) { why.history(detail.id) }
         val sources = SourceQueries(database)
         val list = timed("sources", Limits.PART) { sources.list(100) }
         timed("rows of a source", Limits.PART) { sources.rows(list.first().id, 100) }
+        timed("a row of a source", Limits.PART) { why.row(list.first().id, RowPosition(0, 0)) }
         val history = HistoryQueries(database)
         val changes = timed("changes", Limits.PART) { history.changes(100) }
         timed("one change", Limits.PART) { history.change(changes.first().id) }

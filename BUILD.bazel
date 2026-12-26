@@ -292,6 +292,10 @@ kmp_modules(
         "//screens/parts:parts_module",
         "//screens/parts:test_module",
         "//utils/compose/navigation:navigation_module",
+        "//pages/why:why_module",
+        "//screens/why:why_module",
+        "//pages/why:test_module",
+        "//screens/why:test_module",
     ],
     visibility = ["//visibility:public"],
 )
