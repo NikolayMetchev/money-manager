@@ -385,6 +385,7 @@ questions about a file. **A file can be dropped anywhere in the app,** and "Add 
 | Something was saved meanwhile | The report is worked out again before it can be confirmed (`RequestStatus.STALE`), and what differs is pointed out |
 | The request is refused (`REFUSED`) | The source that is to blame is left out, with the reason, and the report is of the others |
 | The app was closed with a report open | Files from folders are simply found again. A dropped file or a download is under "Not added yet" |
+| A strategy now sends a connection's secrets to another server | Nothing is sent. The report names the server, and "Send its secrets to …" agrees to it and downloads the connection. Agreeing is kept in the credentials file, and adds nothing by itself |
 | A provider refuses the login, or a server is down | Its connection says so, with the message, and what to do. What had arrived is kept, and the next download goes on from there |
 | The credentials file is locked, and a person doesn't unlock it | The connections that need it are left out |
 | A file in a folder can't be opened | It is listed with the reason, and tried again next time |

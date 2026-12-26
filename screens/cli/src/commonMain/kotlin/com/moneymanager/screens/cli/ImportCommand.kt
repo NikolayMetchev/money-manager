@@ -14,6 +14,8 @@ import com.moneymanager.core.imports.Adding
 import com.moneymanager.core.imports.ImportOutcome
 import com.moneymanager.core.imports.ImportRun
 import com.moneymanager.core.imports.Replaced
+import com.moneymanager.core.imports.ServerAgreement
+import com.moneymanager.core.imports.agree
 import com.moneymanager.core.imports.confirm
 import com.moneymanager.core.imports.prepareDownloads
 import com.moneymanager.core.imports.prepareFolders
@@ -24,6 +26,7 @@ import com.moneymanager.core.queries.SetupQueries
 import com.moneymanager.core.strategy.FolderScanner
 import com.moneymanager.core.strategy.StoredStrategy
 import com.moneymanager.core.strategy.StrategyFiles
+import com.moneymanager.core.strategy.serverOf
 import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.tasks.TaskManager
 import com.moneymanager.tasks.TaskScope
@@ -60,6 +63,18 @@ private fun SuspendingCliktCommand.replacedOption() =
 
 private fun SuspendingCliktCommand.fullOption() = option("--force-full", help = "Download everything again, not only what is new").flag()
 
+private fun SuspendingCliktCommand.allowedOption() =
+    option(
+        "--allow-server",
+        metavar = "URL",
+        help =
+            "Agree that a connection's secrets go to this server, which they weren't given for (repeatable). " +
+                "It is remembered in the credentials file",
+    ).multiple()
+
+private fun servers(urls: List<String>): Set<String> =
+    urls.map { serverOf(it) ?: throw UsageError("'$it' isn't the address of a server, such as https://api.example.com") }.toSet()
+
 internal enum class ReplacedChoice(
     val replaced: Replaced,
 ) {
@@ -84,11 +99,13 @@ internal class ImportApisCommand : SuspendingCliktCommand(name = "apis") {
     private val strategies by option("--strategy", metavar = "NAME", help = "Only this strategy's connections (repeatable)")
         .multiple()
     private val full by fullOption()
+    private val allowed by allowedOption()
 
     override fun help(context: Context): String = "Download from every connection and read what came"
 
     override suspend fun run() {
-        runtime.import(strategyNames = strategies) { it.add(it.prepareDownloads(full)) }
+        val allow = servers(allowed)
+        runtime.import(strategyNames = strategies) { it.add(it.prepareDownloads(full, allow)) }
     }
 }
 
@@ -96,11 +113,13 @@ internal class ImportEverythingCommand : SuspendingCliktCommand(name = "all") {
     private val runtime by requireObject<CliRuntime>()
     private val replaced by replacedOption()
     private val full by fullOption()
+    private val allowed by allowedOption()
 
     override fun help(context: Context): String = "Both `import dirs` and `import apis`"
 
     override suspend fun run() {
-        runtime.import { it.add(it.prepareFolders() + it.prepareDownloads(full), replaced) }
+        val allow = servers(allowed)
+        runtime.import { it.add(it.prepareFolders() + it.prepareDownloads(full, allow), replaced) }
     }
 }
 
@@ -142,8 +161,35 @@ private class Importing(
         return run.prepareFolders(scope, scanner, folders)
     }
 
-    suspend fun prepareDownloads(full: Boolean): Adding =
-        run.prepareDownloads(scope, session.vault, runtime.platform.http(), strategies, full)
+    /** Downloads, and asks about each connection that would send its secrets to a server that isn't [allowed]. */
+    suspend fun prepareDownloads(
+        full: Boolean,
+        allowed: Set<String>,
+    ): Adding {
+        val http = runtime.platform.http()
+        var adding = run.prepareDownloads(scope, session.vault, http, strategies, full)
+        for (agreement in adding.toAgree) {
+            if (agreed(agreement, allowed)) adding = run.agree(scope, adding, agreement, session.vault, http)
+        }
+        return adding
+    }
+
+    private suspend fun agreed(
+        agreement: ServerAgreement,
+        allowed: Set<String>,
+    ): Boolean {
+        if (allowed.containsAll(agreement.servers)) return true
+        val console = runtime.console
+        val servers = agreement.servers.sorted()
+        if (console.interactive) {
+            return console.confirm(
+                "${agreement.connection}: send its secrets to ${servers.joinToString(" and ")}, which they weren't given for?",
+                default = false,
+            )
+        }
+        console.error("${agreement.connection}: to agree, run it again with ${servers.joinToString(" ") { "--allow-server $it" }}")
+        return false
+    }
 
     suspend fun prepareReadAgain(onlyThose: Boolean): Adding = run.prepareReadAgain(scope, folders.takeIf { onlyThose })
 

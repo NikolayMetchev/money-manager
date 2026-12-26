@@ -593,9 +593,10 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   design](../design/ui/strategy-editor.md#what-has-to-be-added). Done before U24. `core/strategy` has `OpenedFile`
   (a file tried with one draft), `Trace`, `Problem`, `tryServer`, `guessStrategy` and `patternFrom`, and a connection's
   secrets only go to the [servers they were given for](../design/import-engine/downloads.md).
-- [ ] **U23b. Agreeing to a new server.** A download that names a server the secrets weren't given for is held, and says
-  which. Sources and `mm` need a way to agree, with `Connections.serversToAgree` and `allowServers`, or to type the
-  secrets again. Done before the first front end that downloads replaces the old one.
+- [x] **U23b. Agreeing to a new server.** A download that names a server the secrets weren't given for is held, and the
+  report in Sources names it with "Send its secrets to …", which agrees and downloads that connection again. `mm import`
+  asks in a terminal and takes `--allow-server` (`ServerAgreement` and `ImportRun.agree`, `core/imports`). Typing the
+  secrets again is on the connection's page (U22a).
 - [x] **U24. Build:** The strategy editor. It opens from a source's page, on a file that was read with the strategy or one from
   the computer. It has the rows, the rules and what a row becomes side by side, what differs from the saved strategy, which
   files, the query, the order of lines, about, the file as text, undo, saving and saving a copy. It takes the whole width.
