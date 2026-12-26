@@ -89,7 +89,7 @@ A check compares the list with the code and with this page. It fails when
 - [ ] Transactions: the list, the form, links and orders: **62**. U8, U10, U14
 - [ ] Accounts, categories, assets: **82**. U10, U22, U26
 - [ ] Audit screens: **8**. U6, U20
-- [ ] Editors of strategies and rules: **92**. U24
+- [ ] Editors of strategies and rules: **92**. U24, U24a, U24b, U24d
 - [ ] Files, downloads and the timeline: **111**. U12, U12a, U12b
 - [ ] Payslips and P60s: **65**. U16, S3
 - [ ] Reconciliation: **54**. U14, U18

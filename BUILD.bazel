@@ -325,6 +325,10 @@ kmp_modules(
         "//screens/history:history_module",
         "//pages/history:test_module",
         "//screens/history:test_module",
+        "//pages/strategy:strategy_module",
+        "//screens/strategy:strategy_module",
+        "//pages/strategy:test_module",
+        "//screens/strategy:test_module",
     ],
     visibility = ["//visibility:public"],
 )

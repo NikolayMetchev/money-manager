@@ -24,17 +24,20 @@ object StrategyJson {
 
     /** The strategy that [text] says, checked. Throws [StrategyException] with every problem found. */
     fun read(text: String): Strategy {
-        val strategy =
-            try {
-                json.decodeFromString<Strategy>(text)
-            } catch (e: IllegalArgumentException) {
-                // A SerializationException is one too.
-                throw StrategyException(listOf(e.problem(text)), e)
-            }
+        val strategy = parse(text)
         val problems = strategy.problems()
         if (problems.isNotEmpty()) throw StrategyException(problems)
         return strategy
     }
+
+    /** The strategy that [text] says, not yet checked, as an editor holds one that is half typed. */
+    fun parse(text: String): Strategy =
+        try {
+            json.decodeFromString<Strategy>(text)
+        } catch (e: IllegalArgumentException) {
+            // A SerializationException is one too.
+            throw StrategyException(listOf(e.problem(text)), e)
+        }
 
     fun write(strategy: Strategy): String = json.encodeToString(strategy)
 

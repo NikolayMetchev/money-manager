@@ -55,3 +55,12 @@ data class BalanceCheckRef(
 data class ChangeRef(
     val change: Long,
 ) : PageRef
+
+/** A page that takes the whole width, without the list or page that it was opened from beside it. */
+interface WholeWidth : PageRef
+
+/** The editor of the strategy [name], tried on the file [source] where one is named. */
+data class StrategyRef(
+    val name: String,
+    val source: Long? = null,
+) : WholeWidth

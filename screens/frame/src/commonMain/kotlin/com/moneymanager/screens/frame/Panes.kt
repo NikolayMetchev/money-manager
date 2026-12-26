@@ -10,6 +10,7 @@ import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.pages.frame.Location
+import com.moneymanager.pages.frame.WholeWidth
 import com.moneymanager.screens.parts.UprightRule
 
 /** From this width on, a list and the page of what is chosen in it are side by side. */
@@ -36,7 +37,8 @@ internal fun Panes(
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val last = location.path.size
-        val first = if (maxWidth >= TWO_PANES_WIDTH) maxOf(last - 1, 0) else last
+        val beside = maxWidth >= TWO_PANES_WIDTH && location.path.lastOrNull() !is WholeWidth
+        val first = if (beside) maxOf(last - 1, 0) else last
         Row(Modifier.fillMaxSize()) {
             for (depth in first..last) {
                 val kept = paneKey(location, depth)
