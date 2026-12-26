@@ -253,6 +253,17 @@ CREATE TABLE decision_again (
 
 CREATE INDEX idx_decision_again_of ON decision_again(of_decision_id);
 
+-- A decision made again for another record when the source of its own was removed. The origin is the one that was
+-- decided, never a copy.
+CREATE TABLE decision_carried (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    origin_decision_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (origin_decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_decision_carried_origin ON decision_carried(origin_decision_id);
+
 -- How a transaction looked before a change altered or deleted it: its legs, sub-legs, attributes, category, refunds and
 -- records, as JSON. No foreign key to the transaction, which may be gone. Ids are never reused.
 CREATE TABLE transaction_version (
@@ -276,7 +287,8 @@ assets](entities.md#what-a-person-decided), and those that [reconciliation](reco
   transaction. Undoing one adds a withdrawal. Nothing is overwritten.
 - **Removing a source keeps its decisions where it can.** If another record still supports the same leg, the decision is
   made again for that record, in the same change. If none does, it stays with the removed record, and applies again if the
-  source is restored.
+  source is restored. The new decision remembers which one it says again, so that [undoing](#undoing-a-change) the change that made
+  that one takes both back.
 
 ### When a reading loses a target
 
@@ -363,6 +375,8 @@ values too, where any source added since counts.
 says what it undid.
 
 - Its decisions that are still in force are withdrawn, and those that it withdrew are decided again, as new decisions.
+- A decision of it that the removal of a source made again for another record goes with it. Such a copy is as old as the
+  original: it isn't a later change of the fact.
 - A source it added or restored is removed, and one it removed is restored. This holds for what a person typed too, as that
   is a source.
 - A typed record that it changed is changed back to what it said before.
