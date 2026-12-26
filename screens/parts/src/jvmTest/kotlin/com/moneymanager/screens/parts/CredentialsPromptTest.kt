@@ -20,7 +20,6 @@ import com.moneymanager.credentialvault.testing.TEST_VAULT_PASSWORD
 import com.moneymanager.credentialvault.testing.inMemoryCredentialVault
 import com.moneymanager.pages.parts.PageAction
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -70,7 +69,7 @@ class CredentialsPromptTest {
     @Test
     fun a_locked_file_asks_for_the_password_and_refuses_a_wrong_one() =
         runComposeUiTest {
-            val locked = runBlocking { lockedVault() }
+            val locked = lockedVault()
             var outcome: Result<Unit>? = null
             showPromptFor(locked) { outcome = it }
 
