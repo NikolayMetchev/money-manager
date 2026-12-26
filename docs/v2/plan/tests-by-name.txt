@@ -1012,7 +1012,7 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/CsvImportDuplica
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/CsvRedownloadE2ETest.kt
   a file staged by an older parser is re-parsed and then matches its strategy
   an imported file keeps its rows' outcomes and provenance when a column and a row are added
-  re-downloading a directory re-stages its files and only unimports when asked
+  re-downloading a directory re-stages its files and only unimports when asked -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/FoldersTest.kt: downloading again fetches every file and keeps what was removed removed
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/CsvReimportHistoricalSourceAccountE2ETest.kt
   reimportAll_resolvesSourceAccountFromHistory_withNoOverride
   reimport_ofSingleRowFile_needsNoSourceAccount

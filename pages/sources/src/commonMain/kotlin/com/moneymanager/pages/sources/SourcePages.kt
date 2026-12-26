@@ -2,7 +2,6 @@ package com.moneymanager.pages.sources
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.engine.addLocalFolder
 import com.moneymanager.core.engine.compare
 import com.moneymanager.core.imports.typedPages
 import com.moneymanager.core.model.Device
@@ -62,8 +61,12 @@ data class RowLine(
 /** The reading side of the Sources place. */
 class SourcePages(
     private val database: MoneyManagerDatabase,
+    folderSources: FolderSources? = null,
     private val device: () -> Device,
 ) {
+    /** The folders that are looked through. */
+    val folders = FolderPages(database, device, folderSources)
+
     private val sources = SourceQueries(database)
     private val pdfs = PdfQueries(database)
     private val sqlite = platformSqliteFiles()
@@ -81,7 +84,7 @@ class SourcePages(
         return database.typingOf(source, draft ?: database.typedPages(id))
     }
 
-    suspend fun list(): SourceList = sources.listing()
+    suspend fun list(): SourceList = sources.listing().copy(installation = device().installation)
 
     suspend fun coverage(): CoverageData =
         CoverageData(
@@ -289,12 +292,6 @@ class SourcePages(
             val rows = result.rows.take(limit).map { row -> result.columns.zip(row.map(String?::orEmpty)) }
             TableContent(tables, table, rows, result.rows.size > limit)
         }
-    }
-
-    /** Adds a folder of this device to look through. */
-    suspend fun addFolder(path: String) {
-        val name = path.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\')
-        database.addLocalFolder(name.ifEmpty { path }, path, device())
     }
 
     private fun date(moment: String): String = dateText(day(Instant.parse(moment).toString()))

@@ -77,6 +77,48 @@ class SourcesPlaceTest {
     }
 
     @Test
+    fun aFolderHasAPageWithItsSettings() {
+        val folder = Path(SystemTemporaryDirectory, "mm-terminal-folder-${Uuid.random()}")
+        SystemFileSystem.createDirectories(folder)
+        writeText(Path(folder, "unknown.csv"), "Foo,Bar\n1,2\n")
+        try {
+            withLedger { ledgers ->
+                terminal(ledgers) { _, _ ->
+                    screen(::databaseOpen)
+                    press("3")
+                    screen { it.contains("No sources.") }
+                    press("f")
+                    screen { it.contains("Path of the folder to import from") }
+                    type(folder.toString())
+                    press("Enter")
+                    screen { it.contains("needs you") }
+                    press("Escape")
+                    screen { it.contains("1 can't be read") }
+                    press("Enter")
+                    val page = screen { it.contains("Files are for") }
+                    assertContains(page, "unknown.csv")
+                    assertContains(page, "It asks before adding")
+
+                    press("u")
+                    screen { it.contains("added without asking") }
+                    press("l")
+                    screen { it.contains("Leave out") }
+                    press(" ")
+                    press("Enter")
+                    screen { it.contains("Left out") }
+                    press("x")
+                    screen { it.contains("Stop looking in") }
+                    press("y")
+                    screen { it.contains("No sources.") }
+                }
+            }
+        } finally {
+            SystemFileSystem.list(folder).forEach { SystemFileSystem.delete(it) }
+            SystemFileSystem.delete(folder)
+        }
+    }
+
+    @Test
     fun aLockedDatabaseDoesNotOfferToSaveAReport() =
         withLedger({ it.addStatement(listOf(Paid("2026-03-01", "Coffee", "Monzo", "Cafe", "3.50"))) }) { ledgers ->
             terminal(ledgers) { _, controller ->

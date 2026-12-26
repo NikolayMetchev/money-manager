@@ -15,6 +15,7 @@ import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.files.expandTilde
 import com.moneymanager.files.readBytes
 import com.moneymanager.pages.parts.Standing
+import com.moneymanager.pages.sources.FolderRef
 import com.moneymanager.pages.sources.RunState
 import com.moneymanager.pages.sources.SourceRef
 import com.moneymanager.pages.sources.sourceGroups
@@ -29,6 +30,7 @@ internal val SOURCES_KEYS =
         KeyBinding("d", "Download from the connections"),
         KeyBinding("a", "Add a file by its path"),
         KeyBinding("f", "Add a folder to import from"),
+        KeyBinding("g", "Add a folder of Google Drive"),
         KeyBinding("/", "Find a source"),
         KeyBinding("Enter", "Open the source"),
     )
@@ -105,10 +107,14 @@ private fun SourceList(
                     )
                 }
                 for (group in sourceGroups(list, state.query)) {
-                    add(
+                    val title =
                         heading(
                             columns(group.title, listOf(group.count, group.standing).filter(String::isNotEmpty).joinToString(" · "), width),
-                        ),
+                        )
+                    add(
+                        group.folder?.let { folder ->
+                            title.copy(key = "folder $folder", open = { scope.session.open(FolderRef(folder)) })
+                        } ?: title,
                     )
                     group.lines.forEach { source ->
                         add(
@@ -161,9 +167,17 @@ private fun SourceList(
             "f" -> {
                 scope.ask("Path of the folder to import from") { typed ->
                     if (typed.isNotBlank()) {
-                        pages.sources.addFolder(expandTilde(typed.trim()))
+                        pages.sources.folders.addLocal(expandTilde(typed.trim()))
                         runs.lookForNew()
                     }
+                }
+            }
+
+            "g" -> {
+                if (!pages.sources.folders.drive) return false
+                scope.browseDrive("Folder of Google Drive to import from") {
+                    pages.sources.folders.addDrive(it)
+                    runs.lookForNew()
                 }
             }
 

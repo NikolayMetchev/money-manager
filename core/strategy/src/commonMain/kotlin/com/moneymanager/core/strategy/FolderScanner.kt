@@ -235,6 +235,7 @@ class FolderScanner(
         folder: Long,
         strategies: List<Strategy> = builtInStrategies,
         again: Set<String> = emptySet(),
+        everything: Boolean = false,
     ): FolderScan {
         val root =
             requireNotNull(
@@ -243,13 +244,14 @@ class FolderScanner(
                     .awaitAsList()
                     .firstOrNull { it.id == folder },
             )
-        return scan(folder, root.path, strategies, clock(), true, local, again)
+        return scan(folder, root.path, strategies, clock(), true, local, again, everything)
     }
 
     suspend fun scanDrive(
         folder: Long,
         strategies: List<Strategy> = builtInStrategies,
         again: Set<String> = emptySet(),
+        everything: Boolean = false,
     ): FolderScan {
         val root =
             requireNotNull(
@@ -258,7 +260,7 @@ class FolderScanner(
                     .awaitAsList()
                     .firstOrNull { it.id == folder },
             )
-        return scan(folder, root.drive_id, strategies, clock(), false, drive, again)
+        return scan(folder, root.drive_id, strategies, clock(), false, drive, again, everything)
     }
 
     private suspend fun scan(
@@ -269,8 +271,9 @@ class FolderScanner(
         localFolder: Boolean,
         open: suspend (String) -> ImportFileSource,
         again: Set<String>,
+        everything: Boolean,
     ): FolderScan {
-        val walk = Walk(folder, localFolder, open, strategies, time, again)
+        val walk = Walk(folder, localFolder, open, strategies, time, again, everything)
         walk.visit(root, "")
         walk.forgetWhatIsGone()
         return FolderScan(
@@ -287,6 +290,8 @@ class FolderScanner(
         val strategies: List<Strategy>,
         val time: Instant,
         val again: Set<String>,
+        /** Every file is fetched, also one that hasn't changed or couldn't be read before. */
+        val everything: Boolean,
     ) {
         private val strategiesRead = strategies.map { StrategyJson.write(it) }.sorted().joinToString("\n")
         private val seen = mutableSetOf<String>()
@@ -337,11 +342,12 @@ class FolderScanner(
             val old = folders.folderFile(folder, key).awaitAsOneOrNull()
             val previous = old?.let { folders.folderFileSource(it.id).awaitAsOneOrNull() }
             val remoteVersion = entry.remoteContentHash?.let { "remote:$it" }
-            if (old != null && previous != null && remoteVersion != null) {
-                if (remoteVersion == old.version && hasReading(previous)) {
-                    if (old.path != path) {
+            val looked = old.takeUnless { everything }
+            if (looked != null && previous != null && remoteVersion != null) {
+                if (remoteVersion == looked.version && hasReading(previous)) {
+                    if (looked.path != path) {
                         val checksum = database.filesQueries.sourceChecksum(previous).awaitAsOne()
-                        links += FolderLink(folder, key, path, remoteVersion, SourceKey(checksum), old.version, previous)
+                        links += FolderLink(folder, key, path, remoteVersion, SourceKey(checksum), looked.version, previous)
                     }
                     return
                 }
@@ -356,7 +362,7 @@ class FolderScanner(
                 folders
                     .notAddedFile(folder, key)
                     .awaitAsOneOrNull()
-                    ?.takeIf { it.readers == readers && path !in again }
+                    ?.takeIf { !everything && it.readers == readers && path !in again }
                     // Added by hand since, with a strategy picked: it has a reading, so it is looked at again.
                     ?.takeUnless {
                         database.filesQueries
@@ -441,6 +447,27 @@ class FolderScanner(
     }
 }
 
+/** Where the files are inside [root], which [open] opens. Nothing is fetched. */
+suspend fun pathsInside(
+    root: String,
+    open: suspend (String) -> ImportFileSource,
+): Set<String> {
+    val paths = mutableSetOf<String>()
+    val visited = mutableSetOf<String>()
+
+    suspend fun visit(
+        ref: String,
+        parent: String,
+    ) {
+        if (!visited.add(ref)) return
+        val source = open(ref)
+        source.list().forEach { paths += child(parent, it.name) }
+        source.listSubfolders().forEach { visit(it.ref, child(parent, it.name)) }
+    }
+    visit(root, "")
+    return paths
+}
+
 /** Why a file that wasn't read wasn't, in words for a person. */
 fun FileReading.whyNot(): String =
     when (this) {
@@ -454,3 +481,7 @@ private fun child(
     parent: String,
     name: String,
 ): String = if (parent.isEmpty()) name else "$parent/$name"
+
+/** Where browsing Google Drive starts: a person's own files, and what others gave them. */
+const val MY_DRIVE: String = DriveImportFileSource.ROOT_FOLDER_ID
+const val SHARED_WITH_ME: String = DriveImportFileSource.SHARED_WITH_ME_FOLDER_ID

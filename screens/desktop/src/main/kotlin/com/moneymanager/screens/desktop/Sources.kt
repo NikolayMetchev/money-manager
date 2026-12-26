@@ -7,6 +7,7 @@ import com.moneymanager.core.strategy.FolderScanner
 import com.moneymanager.core.strategy.PlatformTransport
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.importfilesource.localfolder.LocalFolderImportFileSource
+import com.moneymanager.pages.sources.FolderSources
 import com.moneymanager.pages.sources.Outside
 import com.moneymanager.pages.sources.Runs
 import com.moneymanager.pages.sources.SourcePages
@@ -30,17 +31,17 @@ internal fun sources(
 ): Sources {
     val drive by lazy { googleDriveTokenSource(GoogleOAuthDefaults.providerConfig(), vault, SystemBrowserLauncher()) }
     val http by lazy { PlatformTransport() }
+    val folders =
+        FolderSources(
+            local = { LocalFolderImportFileSource(it) },
+            drive = { folder ->
+                if (!drive.isSignedInWithRequiredScopes()) drive.signIn()
+                DriveImportFileSource(drive, folder)
+            },
+        )
     val outside =
         Outside(vault, { http }) { thisDevice ->
-            FolderScanner(
-                ledger.database,
-                { LocalFolderImportFileSource(it) },
-                { folder ->
-                    if (!drive.isSignedInWithRequiredScopes()) drive.signIn()
-                    DriveImportFileSource(drive, folder)
-                },
-                thisDevice,
-            )
+            FolderScanner(ledger.database, folders.local, checkNotNull(folders.drive), thisDevice)
         }
-    return Sources(SourcePages(ledger.database, device), Runs(ledger, device, tasks, outside))
+    return Sources(SourcePages(ledger.database, folders, device), Runs(ledger, device, tasks, outside))
 }

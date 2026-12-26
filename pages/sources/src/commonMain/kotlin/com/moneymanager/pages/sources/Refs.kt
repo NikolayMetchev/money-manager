@@ -24,3 +24,8 @@ data class ComparisonFilesRef(
 data class TypingRef(
     val source: Long,
 ) : WholeWidth
+
+/** The page of a folder that is looked through. */
+data class FolderRef(
+    val folder: Long,
+) : PageRef
