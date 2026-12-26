@@ -465,11 +465,11 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   compare. On a sample of 100,000 payments, after the first preview, a merge or rename of an account with 4,800 payments
   takes about 6 seconds where it took 10, and saying that one payment didn't happen about 2.5 where it took 6.5, each
   besides the copy of the database. What still grows with the database is U10f.
-- [ ] **U10f. The rest of what grows with the database.** The first preview after opening a database or adding a source still
-  reads and indexes every record. Every preview still works on a copy of the database (about a second on 100,000 payments),
-  reads all decisions and the account of every line twice, goes over every record to find what statements cover, and a merge
-  recognises every account and asset again. What is kept is some 375 MB on 100,000 payments, which a phone may not have:
-  measure it there. Done before U31.
+- [x] **U10f. The rest of what grows with the database.** A preview's copy is written to a file without passing through
+  memory, on a computer page by page, and what is kept is let go before memory runs out. On a sample of 100,000 payments a
+  preview takes a second less, and one in a 512 MB heap no longer fails after the first. The rest still grows with the
+  database, and [the engine's design says what and why](../design/import-engine/README.md#what-still-grows-with-the-database),
+  with what was measured on a phone.
 - [x] **U11. Design:** [Sources](../design/ui/sources.md), with adding and the report. One report, before and after, for everything
   that is added together: a normal month is a sentence and the balances, and only what isn't normal is unfolded.
 - [x] **U11a. A report of what will be added.** It says what each payment was and is, which sources caused it, each source's
@@ -708,8 +708,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U31. The phone and the browser,** gone through page by page. `screens/android` and `screens/web` start the new app,
   which shares `screens/shell` with the desktop one. Actions wrap on a narrow screen, system back and the browser's Back go
   back, no path is shown, a copy can be saved, shared and dropped files are added, and the browser says that banks refuse
-  it and warns before a tab with changes is closed. `PhoneWidthTest` opens the places at a phone's width. What could not be
-  tried is in U31a.
+  it and warns before a tab with changes is closed. `PhoneWidthTest` opens the places at a phone's width. The Android app asks for the large heap, as
+  a preview of [a large database](../design/import-engine/README.md#what-still-grows-with-the-database) needs it. What
+  could not be tried is in U31a.
 - [ ] **U31a. What U31 could not try.** On a real phone: opening a file, saving a copy and choosing a folder through the
   system's dialogs (the emulator has none), and signing in to Google, which needs an OAuth client for
   `com.moneymanager.v2`. In a browser: Google sign-in with a web client, and a browser without WasmGC. A tablet and a

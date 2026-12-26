@@ -39,6 +39,12 @@ class FileLedgerStore(
         replaceLedgerFile(Path(canonical(location)), image, ::detectLedgerFormat) { open(location).use { it.mark() } }
     }
 
+    // Page by page is several times as quick as writing a compacted copy, which a copy to work on has no use for.
+    override suspend fun copy(
+        ledger: Ledger,
+        location: String,
+    ) = (ledger.driver as LedgerDriver).backupTo(canonical(location))
+
     override suspend fun delete(location: String) = deleteLedgerFiles(Path(canonical(location)))
 
     override fun beside(

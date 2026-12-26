@@ -96,13 +96,13 @@ internal class RecordIndex(
     fun record(id: Long): Record? = byId[id]
 }
 
-/** Lets go of what was kept of the records, once the database is closed: it is a few hundred megabytes of a large one. */
+/** Lets go of what was kept of the records, once the database is closed: it is some hundreds of megabytes of a large one. */
 fun forgetKeptRecords() = KeptRecords.forget()
 
 /**
  * What was read of the records the last time a change was about to start, and their index. The next one reads again only
  * what differs, if the database says that nothing that sources said has been written since, whoever wrote. Only the last
- * database is kept.
+ * database is kept, and it is let go before memory runs out ([Droppable]).
  */
 internal class KeptRecords private constructor(
     val loaded: LoadedRecords,
@@ -112,8 +112,10 @@ internal class KeptRecords private constructor(
 
     companion object {
         @Volatile
-        var last: KeptRecords? = null
-            private set
+        private var held: Droppable<KeptRecords>? = null
+
+        /** Null if nothing is kept, or it was let go for lack of memory. */
+        val last: KeptRecords? get() = held?.get()
 
         /** An index that is out of date for more than one record in this many is built again. */
         private const val MOST_OUT_OF_DATE = 10
@@ -131,11 +133,11 @@ internal class KeptRecords private constructor(
                         loaded.records.count { index.value.record(it.id) !== it } <= loaded.records.size / MOST_OUT_OF_DATE
                     }
             val records = loaded.records
-            return KeptRecords(loaded, old ?: lazy { RecordIndex(records) }).also { last = it }
+            return KeptRecords(loaded, old ?: lazy { RecordIndex(records) }).also { held = Droppable(it) }
         }
 
         fun forget() {
-            last = null
+            held = null
         }
     }
 }

@@ -47,6 +47,11 @@ class AndroidLedgerStore(
         replaceLedgerFile(Path(canonical(location)), image, ::detectLedgerFormat) { open(location).use { it.mark() } }
     }
 
+    override suspend fun copy(
+        ledger: Ledger,
+        location: String,
+    ) = compactLedger(ledger.driver, canonical(location))
+
     override suspend fun delete(location: String) = deleteLedgerFiles(Path(canonical(location)))
 
     override fun beside(
