@@ -1,0 +1,50 @@
+package com.moneymanager.screens.frame
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import com.moneymanager.pages.frame.PageRef
+import com.moneymanager.pages.frame.Place
+import com.moneymanager.pages.parts.PageAction
+
+/** What one pane shows: the list of a place, or the page of one thing. */
+typealias PaneContent = @Composable PaneScope.() -> Unit
+
+/**
+ * The lists and pages that a part of the app draws. The frame asks every one of them in turn, and says of a place or a
+ * page that none of them draws that it isn't built.
+ */
+interface Screens {
+    /** The list that [place] starts with. */
+    fun list(place: Place): PaneContent? = null
+
+    /** The page of one thing, whichever place it was reached from. */
+    fun page(ref: PageRef): PaneContent? = null
+}
+
+/** What the frame gives a list or a page. */
+class PaneScope internal constructor(
+    /** Whose things to show: everyone's if it is empty. Search and links ignore it. */
+    val people: Set<Long>,
+    /** The page opened from this one, so that a list can mark it. */
+    val chosen: PageRef?,
+    /** Goes back. Null when there is nothing to go back to, or it is in sight beside this. */
+    val back: PageAction?,
+    private val revision: String,
+    private val opens: (PageRef) -> Unit,
+    private val goes: (Place) -> Unit,
+) {
+    /** Shows the page of [ref] after this one, in place of whatever was opened from here. */
+    fun open(ref: PageRef) = opens(ref)
+
+    fun goTo(place: Place) = goes(place)
+
+    /**
+     * Reads what a page shows: again when one of [keys] changes, and after every save, so that an open page stays
+     * right. What was read before stays in sight meanwhile.
+     */
+    @Composable
+    fun <T> read(
+        vararg keys: Any?,
+        load: suspend () -> T,
+    ): State<PageRead<T>> = readPage(revision, *keys, read = load)
+}

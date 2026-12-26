@@ -27,10 +27,14 @@ import com.moneymanager.localsettings.desktopLocalSettings
 import com.moneymanager.pages.frame.APPEARANCE
 import com.moneymanager.pages.frame.DeviceMemory
 import com.moneymanager.pages.frame.LAST_PLACE
+import com.moneymanager.pages.frame.OWNER_FILTER
 import com.moneymanager.pages.frame.deviceName
 import com.moneymanager.pages.frame.installation
 import com.moneymanager.pages.ledger.LedgerPages
 import com.moneymanager.screens.frame.AppFrame
+import com.moneymanager.screens.frame.ErrorScreen
+import com.moneymanager.screens.frame.LedgerScreens
+import com.moneymanager.tasks.TaskManager
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.files.Path
 import java.awt.GraphicsEnvironment
@@ -72,6 +76,8 @@ fun main(args: Array<String>) {
                     ledger.database.applyRequest(ImportRequest(files, ChangeStamp(Clock.System.now(), device))).requireSaved()
                 }
                 val pages = LedgerPages(ledger.database)
+                val changes = ledger.marks()
+                val tasks = TaskManager(this)
                 val opensWith = memory.device[LAST_PLACE]
                 application(exitProcessOnExit = false) {
                     Window(
@@ -79,7 +85,17 @@ fun main(args: Array<String>) {
                         title = "$TITLE: ${Path(ledger.location).name}",
                         state = rememberWindowState(width = 1000.dp, height = 700.dp),
                     ) {
-                        AppFrame(pages, opensWith, memory.device[APPEARANCE]) { memory.device[LAST_PLACE] = it }
+                        val databaseMemory = memory.database(ledger.location)
+                        AppFrame(
+                            listOf(LedgerScreens(pages)),
+                            opensWith,
+                            memory.device[APPEARANCE],
+                            people = pages::people,
+                            rememberedPeople = databaseMemory[OWNER_FILTER],
+                            onPeople = { databaseMemory[OWNER_FILTER] = it },
+                            changes = changes,
+                            tasks = tasks,
+                        ) { memory.device[LAST_PLACE] = it }
                     }
                 }
             } finally {
@@ -87,11 +103,21 @@ fun main(args: Array<String>) {
             }
         }
     } catch (failure: LedgerOpenException) {
-        val message = checkNotNull(failure.message)
-        System.err.println(message)
-        if (!GraphicsEnvironment.isHeadless()) {
-            JOptionPane.showMessageDialog(null, message, TITLE, JOptionPane.INFORMATION_MESSAGE)
-        }
+        couldNotStart(checkNotNull(failure.message))
+    } catch (expected: Exception) {
+        couldNotStart(expected.message ?: "Something went wrong.", expected.stackTraceToString())
+    }
+}
+
+/** Says why the app can't start, instead of only printing it: a person who started it from an icon sees no output. */
+private fun couldNotStart(
+    message: String,
+    details: String? = null,
+) {
+    System.err.println(details ?: message)
+    if (GraphicsEnvironment.isHeadless()) return
+    application(exitProcessOnExit = false) {
+        Window(onCloseRequest = ::exitApplication, title = TITLE) { ErrorScreen(message, details) }
     }
 }
 
