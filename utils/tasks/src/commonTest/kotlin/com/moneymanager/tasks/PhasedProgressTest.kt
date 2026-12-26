@@ -61,4 +61,20 @@ class PhasedProgressTest {
             assertEquals(null, bar.sink(base = 0f, span = 1f), "nothing to forward to")
             bar.emit(base = 0.5f, detail = "Ignored")
         }
+
+    @Test
+    fun `phases that each fill their own bar share one`() =
+        runTest {
+            val emitted = mutableListOf<Progress>()
+            val sink = foldPhases { emitted += it }
+
+            sink(Progress("Starting", fraction = 0.25f))
+            sink(Progress("Reading", fraction = 0.5f, phase = Progress.Phase(number = 1, count = 2, name = "Reading")))
+            sink(Progress("Still reading"))
+            sink(Progress("A step of reading", fraction = 1f))
+            sink(Progress("Writing", fraction = 0f, phase = Progress.Phase(number = 2, count = 2, name = "Writing")))
+
+            assertEquals(listOf(0.25f, 0.25f, 0.25f, 0.5f, 0.5f), emitted.map { it.fraction })
+            assertEquals(listOf(null, null, null, null, null), emitted.map { it.phase })
+        }
 }
