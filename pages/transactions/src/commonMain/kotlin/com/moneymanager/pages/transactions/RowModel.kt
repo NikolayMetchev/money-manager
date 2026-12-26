@@ -3,8 +3,10 @@ package com.moneymanager.pages.transactions
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.queries.AccountKey
 import com.moneymanager.core.queries.LegLine
+import com.moneymanager.core.queries.NotCounted
 import com.moneymanager.core.queries.TransactionRow
 import com.moneymanager.core.queries.TransactionTotals
+import com.moneymanager.core.queries.UNRESOLVED_ASSET
 import com.moneymanager.pages.parts.Figure
 import com.moneymanager.pages.parts.Signs
 import com.moneymanager.pages.parts.dateText
@@ -22,7 +24,12 @@ data class RowModel(
     val amounts: List<Figure>,
     /** It didn't happen. */
     val struck: Boolean,
-)
+    /** It isn't counted yet, so it has no transaction: [id] is then the oldest record of its event. */
+    val waiting: Boolean = false,
+) {
+    /** Tells it from every other row of a list. */
+    val key: Long get() = if (waiting) -id else id
+}
 
 /** How [row] is listed. With [account] chosen, only the other side is named. */
 internal fun rowModel(
@@ -50,6 +57,30 @@ internal fun rowModel(
         amounts(row),
         row.voidReason != null,
     )
+}
+
+/** An event that isn't counted: what it is, and in place of an amount what is in the way. */
+internal fun rowModel(event: NotCounted): RowModel {
+    val name = event.description.ifBlank { event.accounts.joinToString(" → ") }
+    return RowModel(event.record, day(event.date), name, inTheWay(event), emptyList(), struck = false, waiting = true)
+}
+
+/** "Santander says 650.00 GBP, Card says 640.00 GBP" */
+private fun inTheWay(event: NotCounted): String {
+    if (event.reason == UNRESOLVED_ASSET) {
+        val code = event.amounts.firstOrNull()?.asset
+        return if (code == null) "Which asset is it?" else "Which asset is $code?"
+    }
+    val differ =
+        event.amounts
+            .map { it.amount.abs().toString() to it.asset }
+            .distinct()
+            .size > 1
+    if (!differ) return event.reason
+    return event.amounts
+        .map { "${it.source} says ${figure(it.amount.abs(), it.asset, signs = Signs.NONE)}" }
+        .distinct()
+        .joinToString(", ")
 }
 
 private fun amounts(row: TransactionRow): List<Figure> {
@@ -80,10 +111,18 @@ private const val ISO_DATE_LENGTH = 10
 
 internal fun day(text: String): String = runCatching { dateText(LocalDate.parse(text.take(ISO_DATE_LENGTH))) }.getOrDefault(text)
 
-/** "7 transactions", then what went out and what came in. */
-fun totalsSentence(totals: TransactionTotals): String {
-    val number = figure(BigDecimal(totals.count.toString()), "", signs = Signs.NONE).number
-    val count = "$number ${if (totals.count == 1) "transaction" else "transactions"}"
+/** "1,204" */
+fun counted(number: Int): String = figure(BigDecimal(number.toString()), "", signs = Signs.NONE).number
+
+/** "7 transactions", then what went out and what came in, and how many are [waiting] to be counted. */
+fun totalsSentence(
+    totals: TransactionTotals,
+    waiting: Int = 0,
+): String {
+    val count = "${counted(totals.count)} ${if (totals.count == 1) "transaction" else "transactions"}"
+    val notYet = "${counted(waiting)} not counted yet"
+    // A list of only what isn't counted has no transactions to speak of.
+    if (totals.count == 0 && waiting > 0) return notYet
 
     fun sum(
         label: String,
@@ -104,5 +143,6 @@ fun totalsSentence(totals: TransactionTotals): String {
                 .filter { it.cameIn.compareTo(BigDecimal.ZERO) != 0 }
                 .map { figure(it.cameIn, it.asset.symbol, signs = Signs.NONE).toString() },
         ),
+        notYet.takeIf { waiting > 0 },
     ).joinToString("   ")
 }

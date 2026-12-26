@@ -173,6 +173,16 @@ class ToDoQueries(
         }
     }
 
+    /** The name of the question about the event that [record] is the oldest of, or null if it is counted by now. */
+    suspend fun aboutEvent(record: Long): QuestionRef? {
+        val event =
+            database.queriesQueries
+                .eventRecords(record)
+                .awaitAsList()
+        if (event.isEmpty()) return null
+        return ref(QuestionSubject.SetAside(""), records(event))
+    }
+
     /** What the records of a question say, the oldest first. */
     suspend fun records(ids: List<Long>): List<QuestionRecord> =
         database.transactionWithResult {

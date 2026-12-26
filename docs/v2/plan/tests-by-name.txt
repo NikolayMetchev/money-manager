@@ -2316,8 +2316,8 @@ app/presenter/transactions/src/commonTest/kotlin/com/moneymanager/presenter/tran
   differentUnpinsAndSplitsFromEachOtherObservation_inOneBatch_thenReloads
   sameTakesBackTheSplitAndPinsBothHere
 app/presenter/transactions/src/commonTest/kotlin/com/moneymanager/presenter/transactions/TransactionsPresenterTest.kt
-  theFirstPageIsTheNewestRows
-  loadingOlderExtendsTheWindowAndDropsTheNewestPastTheCap
+  theFirstPageIsTheNewestRows -> pages/transactions/src/jvmTest/kotlin/com/moneymanager/pages/transactions/ListTest.kt: only a window of a long list is kept and it moves both ways
+  loadingOlderExtendsTheWindowAndDropsTheNewestPastTheCap -> pages/transactions/src/jvmTest/kotlin/com/moneymanager/pages/transactions/ListTest.kt: only a window of a long list is kept and it moves both ways
   aRangeBoundsBothEnds
   aJumpLandsOnTheDateAndCanPageBackToNewerRows
   showTransferMovesToItsAccountAndFocusesIt
@@ -2480,9 +2480,9 @@ app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactio
   aTradeInsideOneAccount_isOneLineOnItsSpentLeg_withTheReceivedBalance
   aTradeWithOneLegLoaded_orBetweenAccounts_staysAsItIs
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/TransactionPagingTest.kt
-  scrollingUpAfterNavigatingToTransfer_loadsNewerPage_withoutYankingBackToAnchor
+  scrollingUpAfterNavigatingToTransfer_loadsNewerPage_withoutYankingBackToAnchor -> pages/transactions/src/jvmTest/kotlin/com/moneymanager/pages/transactions/ListTest.kt: the list opens at one payment with those around it
   failedPageLoad_endsTheSpinnerAndSaysSo
-  navigatingToAnExcludedTransfer_showsItWhileOtherExcludedRowsStayHidden
+  navigatingToAnExcludedTransfer_showsItWhileOtherExcludedRowsStayHidden -> differs
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/TransactionRelationshipBadgesTest.kt
   feeBadges_distinguishMainAndFee_andEachLinksToTheOther
   orderBadge_showsOnLinkedTradeRow_andReportsItsOrderId

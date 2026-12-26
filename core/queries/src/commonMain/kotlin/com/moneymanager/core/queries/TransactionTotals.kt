@@ -33,9 +33,26 @@ private suspend fun TransactionQueries.everyFitting(
     }
 }
 
+/** Every transaction that fits [filter], also those never scrolled to, so that all of them can be chosen. */
+suspend fun TransactionQueries.ids(filter: TransactionFilter = TransactionFilter()): Set<Long> =
+    database.transactionWithResult {
+        val fitting = mutableSetOf<Long>()
+        if (!filter.notCounted) everyFitting(filter, TransactionMatching.of(database, filter)) { fitting += it }
+        fitting
+    }
+
+/** The records of each of [transactions], so that all of them can be changed at once. */
+suspend fun TransactionQueries.records(transactions: Set<Long>): Map<Long, List<Long>> =
+    database.ledgerQueries
+        .matchedRecords()
+        .awaitAsList()
+        .filter { it.transaction_id in transactions }
+        .groupBy({ it.transaction_id }, { it.record_id })
+
 /** All that fits [filter], also what was never scrolled to. What didn't happen is counted as one, and adds nothing. */
 suspend fun TransactionQueries.totals(filter: TransactionFilter = TransactionFilter()): TransactionTotals =
     database.transactionWithResult {
+        if (filter.notCounted) return@transactionWithResult TransactionTotals(0, emptyList())
         val matching = TransactionMatching.of(database, filter)
         val own = if (filter.people.isEmpty()) ownAccounts(database) else accountsOwnedBy(database, filter.people)
         val fees = database.feeAccountsInForce().values.toSet()
