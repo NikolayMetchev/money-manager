@@ -157,9 +157,9 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
 }
 
 /** Works out every transaction again. Events whose records disagree are set aside instead. */
-internal suspend fun MoneyManagerDatabase.concludeAll(): WorkedOut {
+internal suspend fun MoneyManagerDatabase.concludeAll(baseline: Baseline? = null): WorkedOut {
     ledgerQueries.clearWorkedOutSetAside(WORKED_OUT_SET_ASIDE)
-    val worked = workOut()
+    val worked = workOut(baseline)
     for (conclusion in worked.conclusions) {
         conclusion.setAside?.let { reason ->
             val event = conclusion.records.minOf { it.id }
@@ -172,6 +172,7 @@ internal suspend fun MoneyManagerDatabase.concludeAll(): WorkedOut {
 
 /** What matching makes of the records: its suggestions too, so one pass gives both. */
 internal class WorkedOut(
+    val records: List<Record>,
     val matched: Matched,
     val conclusions: List<Conclusion>,
 ) {
@@ -179,11 +180,15 @@ internal class WorkedOut(
     val counted: List<Conclusion> = conclusions.filter { it.setAside == null }
 }
 
-/** Every event worked out from the records, without writing anything. Only a person sets a record aside for good. */
-internal suspend fun MoneyManagerDatabase.workOut(): WorkedOut {
+/**
+ * Every event worked out from the records, without writing anything. Only a person sets a record aside for good. With what
+ * they were matched as before, only what has changed since is matched again, where it can reach few enough.
+ */
+internal suspend fun MoneyManagerDatabase.workOut(baseline: Baseline? = null): WorkedOut {
     val feeAccounts = this.feeAccounts()
-    val matched = matchAll(recordsForMatching())
-    return WorkedOut(matched, matched.groups.map { conclude(it, feeAccounts) })
+    val records = recordsForMatching()
+    val matched = baseline?.let { matchReached(it, records) } ?: matchAll(records)
+    return WorkedOut(records, matched, matched.groups.map { conclude(it, feeAccounts) })
 }
 
 private suspend fun MoneyManagerDatabase.write(

@@ -419,6 +419,7 @@ private suspend fun MoneyManagerDatabase.run(
     val typed = request.typed.isNotEmpty()
     val before = if (matching) this.snapshot(withChecks = checked, withTyped = typed) else null
     val mark = before?.mark ?: this.mark()
+    if (matching) requestChange()?.baseline = this.baseline()
     var saved = emptyList<SavedTyped>()
     try {
         require(

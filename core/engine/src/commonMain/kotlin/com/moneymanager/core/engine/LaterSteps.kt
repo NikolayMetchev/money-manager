@@ -11,7 +11,7 @@ private const val MILLIS_PER_SECOND = 1000L
 private const val CLOSE_PERCENT = 5
 
 /** Sources round, so own lines can add up to a little more than the target and still agree with it. */
-private val PART_SLACK = BigDecimal("2")
+internal val PART_SLACK = BigDecimal("2")
 
 /** What steps 5 to 7 join, and what they leave for a person. */
 internal class LaterSteps(
@@ -65,7 +65,7 @@ internal fun laterSteps(
     return LaterSteps(summed + alone + exchanges, left, suggestions)
 }
 
-private fun sameAccount(
+internal fun sameAccountOrName(
     first: Movement,
     second: Movement,
 ): Boolean =
@@ -79,6 +79,25 @@ private fun sameAsset(
 private fun BigDecimal.positive() = this > BigDecimal.ZERO
 
 private fun total(values: List<BigDecimal>) = values.fold(BigDecimal.ZERO) { sum, value -> sum + value }
+
+/** An own line that says [movement]: its account and asset, and which way the money went. */
+internal fun ownKeys(
+    movement: Movement,
+    strategy: String?,
+): List<LineKey> = movementKeys(LineRole.OWN, movement, movement.amount.positive(), strategy)
+
+/** A claim about the account and asset of [movement]. */
+internal fun claimedKeys(
+    movement: Movement,
+    strategy: String?,
+): List<LineKey> = movementKeys(LineRole.CLAIMED, movement, null, strategy)
+
+private fun movementKeys(
+    role: LineRole,
+    movement: Movement,
+    received: Boolean?,
+    strategy: String?,
+): List<LineKey> = movement.accountKeys().flatMap { account -> movement.assetKeys().map { LineKey(role, account, it, received, strategy) } }
 
 /** The subsets of [items] of [size], each in the order of [items] and the sets in that order too, leaving out those whose sizes add up past [most]. */
 private fun <T> subsetsWithin(
@@ -117,39 +136,32 @@ private fun sums(
 ): Pair<List<List<Record>>, List<Record>> {
     val used = mutableSetOf<Record>()
     val groups = mutableListOf<List<Record>>()
-    // Claims and own lines add up to a target only if they are about its account.
-    val neighbours = Neighbours(records) { it.own.movement.accountKeys() + it.claim.landings.flatMap { landing -> landing.accountKeys() } }
+    // Claims and own lines add up to a target only if they are about its account and asset, and own lines only if they went the
+    // same way. Looking for those alone keeps a busy account from being tried against all it did within the window.
+    val neighbours =
+        Neighbours(records) { record ->
+            ownKeys(record.own.movement, record.strategy) +
+                record.claim.landings.flatMap { claimedKeys(it, record.strategy) }
+        }
+    // Records of one strategy never add up, so one of the others has to have read each part.
+    val strategies = records.mapTo(mutableSetOf(null)) { it.strategy }
     for (target in records) {
         if (target in used) continue
         val own = target.own.movement
         val found = mutableListOf<List<Record>>()
         val others =
-            neighbours.of(target, own.accountKeys()).map(records::get).filter {
-                it.source != target.source && recordsFitWindow(it, target) && it !in used &&
-                    !refused.between(it, target) && (it.strategy == null || it.strategy != target.strategy)
-            }
-        for ([_, fromSource] in others.groupBy { it.source }) {
-            val claims =
-                fromSource
-                    .filter {
-                        !target.trade && !it.trade &&
-                            it.claim.landings.any { claim -> sameAccount(claim, own) && sameAsset(claim, own) } &&
-                            (target.claim.movement.account == UNIDENTIFIED || sameAccount(target.claim.movement, it.own.movement))
-                    }.take(MOST_CANDIDATES_PER_SOURCE)
-            val owns = fromSource.filter { ownFits(it, target) }.take(MOST_CANDIDATES_PER_SOURCE)
-            // A claim the other way, a refund of part of it, counts against the rest. Sets whose parts together are well past the
-            // target aren.t tried: a refund that large is no part of one payment.
-            val most = own.amount.abs() + PART_SLACK
-            for (size in FEWEST_PARTS..MOST_PARTS) {
-                subsetsWithin(claims, size, most) { it.claim.movement.amount }
-                    .filter { parts -> total(parts.map { it.claim.movement.amount }).compareTo(own.amount) == 0 }
-                    .forEach(found::add)
-                subsetsWithin(owns, size, most) { it.own.movement.amount }
-                    .filter { parts -> ownsAddUp(parts, target) }
-                    .forEach(found::add)
-            }
-            found += matchingOrderFills(fromSource, target)
-        }
+            neighbours
+                .of(
+                    target,
+                    strategies
+                        .filter { it == null || it != target.strategy }
+                        .flatMap { ownKeys(own, it) + claimedKeys(own, it) },
+                ).map(records::get)
+                .filter {
+                    it.source != target.source && recordsFitWindow(it, target) && it !in used &&
+                        !refused.between(it, target) && (it.strategy == null || it.strategy != target.strategy)
+                }
+        for ([_, fromSource] in others.groupBy { it.source }) found += setsAddingUpTo(target, fromSource)
         // Two of the parts that are not one event can't be in one.
         val allowed = found.filter { parts -> parts.none { part -> parts.any { it != part && refused.between(it, part) } } }
         val distinct = allowed.map { it.toSet() }.distinct()
@@ -166,6 +178,57 @@ private fun sums(
         }
     }
     return groups to records.filter { it !in used }
+}
+
+/** The sets of one source's records that add up to the target: of claims, of own lines, or of the fills of one order. */
+private fun setsAddingUpTo(
+    target: Record,
+    fromSource: List<Record>,
+): List<List<Record>> {
+    val own = target.own.movement
+    val found = mutableListOf<List<Record>>()
+    val claims = fromSource.filter { claimsPartOf(it, target) }.take(MOST_CANDIDATES_PER_SOURCE)
+    val owns = fromSource.filter { ownFits(it, target) }.take(MOST_CANDIDATES_PER_SOURCE)
+    // A claim the other way, a refund of part of it, counts against the rest. Sets whose parts together are well past the
+    // target aren't tried: a refund that large is no part of one payment.
+    val most = own.amount.abs() + PART_SLACK
+    for (size in FEWEST_PARTS..MOST_PARTS) {
+        subsetsWithin(claims, size, most) { it.claim.movement.amount }
+            .filter { parts -> total(parts.map { it.claim.movement.amount }).compareTo(own.amount) == 0 }
+            .forEach(found::add)
+        subsetsWithin(owns, size, most) { it.own.movement.amount }
+            .filter { parts -> ownsAddUp(parts, target) }
+            .forEach(found::add)
+    }
+    return found + matchingOrderFills(fromSource, target)
+}
+
+/**
+ * The records of one source that step 5 could ever make part of the target, whatever else is matched by then: those of the
+ * sets that add up to it, or all of them where there are more than it tries, as then others move up when some are matched.
+ */
+internal fun possibleParts(
+    target: Record,
+    fromSource: List<Record>,
+): List<Record> {
+    val claims = fromSource.filter { claimsPartOf(it, target) }
+    val owns = fromSource.filter { ownFits(it, target) }
+    return if (claims.size > MOST_CANDIDATES_PER_SOURCE || owns.size > MOST_CANDIDATES_PER_SOURCE) {
+        claims + owns
+    } else {
+        setsAddingUpTo(target, fromSource).flatten()
+    }
+}
+
+/** What it claims arrived in the target's account, so it can be a part of what the target says arrived. */
+internal fun claimsPartOf(
+    part: Record,
+    target: Record,
+): Boolean {
+    val own = target.own.movement
+    return !target.trade && !part.trade &&
+        part.claim.landings.any { claim -> sameAccountOrName(claim, own) && sameAsset(claim, own) } &&
+        (target.claim.movement.account == UNIDENTIFIED || sameAccountOrName(target.claim.movement, part.own.movement))
 }
 
 /** An order without a printed id can still match fills that all name an order and happened in the statement's second. */
@@ -187,7 +250,7 @@ private fun matchingOrderFills(
  * Its own line is about the target's account and asset, the same way round, and a trade's other side is too. Of a payment,
  * the other side can't be two accounts: what went to savings on three days is no part of a payment to somebody else.
  */
-private fun ownFits(
+internal fun ownFits(
     part: Record,
     target: Record,
 ): Boolean {
@@ -196,14 +259,14 @@ private fun ownFits(
     return if (target.trade) {
         sameDirection(claims.first(), claims.last())
     } else {
-        claims.any { it.account == UNIDENTIFIED } || sameAccount(claims.first(), claims.last())
+        claims.any { it.account == UNIDENTIFIED } || sameAccountOrName(claims.first(), claims.last())
     }
 }
 
 private fun sameDirection(
     first: Movement,
     second: Movement,
-): Boolean = sameAccount(first, second) && sameAsset(first, second) && first.amount.positive() == second.amount.positive()
+): Boolean = sameAccountOrName(first, second) && sameAsset(first, second) && first.amount.positive() == second.amount.positive()
 
 /** Sources round differently, so the sums are compared at the decimals both give: of what was given, and what was received. */
 private fun ownsAddUp(
@@ -214,7 +277,7 @@ private fun ownsAddUp(
         (!target.trade || agreeAtCommonDecimals(total(parts.map { it.claim.movement.amount }), target.claim.movement.amount))
 
 /** The account and the asset a line is about. */
-private data class StatementKey(
+internal data class StatementKey(
     val accountId: Long?,
     val account: String,
     val asset: Any,
@@ -226,38 +289,38 @@ private data class StatementKey(
  * without that person's statement, unless we have one of the account in another asset: then it is ours, whatever a bank
  * calls its holder.
  */
-private fun Record.claimIsOpen(statements: Set<StatementKey>): Boolean {
+internal fun Record.claimIsOpen(statements: Set<StatementKey>): Boolean {
     val key = claim.movement.statementKey()
     return claim.movement.account == UNIDENTIFIED ||
         (key !in statements && (!claim.namesOwner || statements.any { it.accountId == key.accountId && it.account == key.account }))
 }
 
-private fun Movement.statementKey() = StatementKey(accountId, if (accountId == null) account else "", assetId ?: asset)
+internal fun Movement.statementKey() = StatementKey(accountId, if (accountId == null) account else "", assetId ?: asset)
 
 /** What the claim says arrived is what [own] says: a fee may have come off on the way. */
 private fun Record.claimSays(own: Movement): Boolean = claim.movement.let { sameAsset(it, own) && it.amount.compareTo(own.amount) == 0 }
 
-private fun aloneFits(
+internal fun aloneFits(
     first: Record,
     second: Record,
-    statements: Set<StatementKey>,
+    open: (Record) -> Boolean,
 ): Boolean {
     if (first.trade || second.trade) return false
     if (first.source == second.source || !recordsFitWindow(first, second)) return false
     val own = first.own.movement
     val other = second.own.movement
-    if (sameAccount(own, other)) return false
+    if (sameAccountOrName(own, other)) return false
     val opposite = sameAsset(own, other) && (own.amount + other.amount).compareTo(BigDecimal.ZERO) == 0
     if (!opposite && !first.claimSays(other) && !second.claimSays(own)) return false
     // Two records that each name where the money went, and neither the other, are about those accounts, whether or not we
     // have their statements.
     val named = first.claim.movement.account != UNIDENTIFIED && second.claim.movement.account != UNIDENTIFIED
-    if (named && !sameAccount(first.claim.movement, other) && !sameAccount(second.claim.movement, own)) return false
-    val firstOpen = first.claimIsOpen(statements)
-    val secondOpen = second.claimIsOpen(statements)
+    if (named && !sameAccountOrName(first.claim.movement, other) && !sameAccountOrName(second.claim.movement, own)) return false
+    val firstOpen = open(first)
+    val secondOpen = open(second)
     return (firstOpen || secondOpen) &&
-        (firstOpen || sameAccount(first.claim.movement, other)) &&
-        (secondOpen || sameAccount(second.claim.movement, own))
+        (firstOpen || sameAccountOrName(first.claim.movement, other)) &&
+        (secondOpen || sameAccountOrName(second.claim.movement, own))
 }
 
 /** Step 6: opposite amounts, one saying nothing about the other side, and only one account fits. */
@@ -278,7 +341,7 @@ private fun amountAndTimeAlone(
             neighbours
                 .of(record, sizes(record))
                 .map(records::get)
-                .filter { aloneFits(record, it, statements) && !refused.between(record, it) }
+                .filter { aloneFits(record, it) { side -> side.claimIsOpen(statements) } && !refused.between(record, it) }
         }
     val clear =
         records.filter { record ->
@@ -312,7 +375,7 @@ private fun amountAndTimeAlone(
     return pairs to records.filter { it !in paired }
 }
 
-private fun halvesFit(
+internal fun halvesFit(
     first: Record,
     second: Record,
 ): Boolean {
@@ -358,10 +421,26 @@ private fun namedButDifferent(
     refused: Refused,
 ): List<Suggestion> {
     // One names the other only if one's claim is about the other's account.
-    val neighbours = Neighbours(records) { it.own.movement.accountKeys() + it.claim.landing.accountKeys() }
+    val neighbours =
+        Neighbours(records) { record ->
+            record.own.movement
+                .accountKeys()
+                .map { LineKey(LineRole.OWN, it) } +
+                record.claim.landing
+                    .accountKeys()
+                    .map { LineKey(LineRole.CLAIMED, it) }
+        }
     return records.withIndex().flatMap { [index, first] ->
         neighbours
-            .of(first, first.own.movement.accountKeys() + first.claim.landing.accountKeys())
+            .of(
+                first,
+                first.claim.landing
+                    .accountKeys()
+                    .map { LineKey(LineRole.OWN, it) } +
+                    first.own.movement
+                        .accountKeys()
+                        .map { LineKey(LineRole.CLAIMED, it) },
+            ).asSequence()
             .filter { it > index }
             .map(records::get)
             .filter { first.source != it.source && recordsFitWindow(first, it) && !first.trade && !it.trade }
@@ -375,16 +454,16 @@ private fun namedButDifferent(
 }
 
 /** The namer's claim is about the named record's account, and the named record doesn't name somebody else. */
-private fun names(
+internal fun names(
     namer: Record,
     named: Record,
 ): Boolean {
     val other = named.claim.movement
-    return sameAccount(namer.claim.landing, named.own.movement) &&
-        (other.account == UNIDENTIFIED || sameAccount(other, namer.own.movement))
+    return sameAccountOrName(namer.claim.landing, named.own.movement) &&
+        (other.account == UNIDENTIFIED || sameAccountOrName(other, namer.own.movement))
 }
 
-private fun differenceBetween(
+internal fun differenceBetween(
     namer: Record,
     named: Record,
 ): Suggestion? {

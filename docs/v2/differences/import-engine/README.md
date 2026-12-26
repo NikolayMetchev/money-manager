@@ -118,10 +118,10 @@ Every matching rule on `main` was written for a real case. This is where each on
 - **`main`:** everything goes through `ImportBatch`, so it has a field for each.
 - **v2:** the engine is still the only writer, with separate ways in for batches, decisions and edits.
 
-### Matching only what changed: open
+### Matching only what changed: settled
 
 - **`main`:** `ScopeClosure` finds what a change can reach, following every relation that the rules use.
-- **v2:** starts by matching everything, and measures. Narrowing it down is only added if it is needed.
+- **v2:** the same idea, over the records in memory: a request [matches what its changes can reach](../../design/import-engine/README.md#matching-everything-or-only-what-changed).
 
 ### Placeholder accounts: settled
 
