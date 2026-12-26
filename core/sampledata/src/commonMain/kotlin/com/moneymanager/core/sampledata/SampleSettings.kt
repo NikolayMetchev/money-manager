@@ -22,8 +22,8 @@ internal suspend fun SampleContext.addSettings() {
     database.setLedgerDefaultLocation(london)
 }
 
-/** What needs the accounts and assets to be there: an account's own place, the default currency and the wizard done. */
-internal suspend fun SampleContext.finish() {
+/** An account's own place. What is added after it is matched with that. */
+internal suspend fun SampleContext.addAccountLocation() {
     val paris =
         database.settingsQueries
             .holidayCalendars()
@@ -31,6 +31,10 @@ internal suspend fun SampleContext.finish() {
             .first { it.name == "Paris" }
             .id
     database.setAccountHolidayCalendar(account("Cafe de Flore"), paris)
+}
+
+/** The default currency, which needs the asset to be there, and the wizard done. */
+internal suspend fun SampleContext.finish() {
     database.setLedgerDefaultCurrency(asset("GBP"))
     database.completeSetup()
 }

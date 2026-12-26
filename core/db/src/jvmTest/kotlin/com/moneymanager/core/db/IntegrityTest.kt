@@ -37,6 +37,8 @@ class IntegrityTest {
                 database.filesQueries.insertBlob(source, byteArrayOf(1))
                 ledger.insertLeg(transaction, "Fees", "GBP", "1")
                 assertNoProblems(database.integrityProblems() + foreignKeyProblems(driver))
+                database.suggestionsQueries.insertSuggestion("ONE_EVENT")
+                assertTrue(database.integrityProblems().any { "Suggestion has the wrong parts" in it })
             }
         }
 }

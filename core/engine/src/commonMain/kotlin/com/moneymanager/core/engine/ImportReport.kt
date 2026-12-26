@@ -122,7 +122,7 @@ internal suspend fun MoneyManagerDatabase.report(
     request: ImportRequest,
 ): ImportReport {
     val named = request.files.map { it.batch.source } + request.downloads.map { it.batch.source } + request.sourceChanges.keys
-    val worked = keptWorkedOut() ?: workOut()
+    val suggestions = suggestions()
     val sources =
         (before.sources.keys + after.sources.keys + named)
             .distinct()
@@ -142,8 +142,8 @@ internal suspend fun MoneyManagerDatabase.report(
                 .setAsideRecords()
                 .awaitAsList()
                 .map { SetAsideRecord(it.record_id, it.reason) },
-        matchSuggestions = matchSuggestions(worked),
-        accountSuggestions = this.accountSuggestions(worked),
+        matchSuggestions = suggestions.matches,
+        accountSuggestions = suggestions.accounts,
         decisionsForReview =
             this.decisionsQueries
                 .decisionsForReview()

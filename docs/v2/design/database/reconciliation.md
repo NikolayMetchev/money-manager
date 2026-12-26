@@ -452,7 +452,7 @@ One list can hold everything that is waiting, whichever part of the design it co
 | Unknown cards and accounts | Lines of our own sources whose account record has an identifier, and that have no `record_line_account` |
 | Unclear [assets](assets.md#the-asset-of-a-line) | Lines that have no `record_line_asset` |
 | Events [set aside](records.md#3-check) | Own lines of our own sources with no leg |
-| [Suggestions](../import-engine/matching.md#suggestions) from matching | Worked out |
+| [Suggestions](../import-engine/matching.md#suggestions) from matching | `suggestion`, [kept with every change](../import-engine/matching.md#kept-with-every-change) |
 | A missing payslip, and pay that no payslip explains | Worked out from the [pay periods](attributes.md#pay-periods) |
 | A payment that a person typed, which the account's own statement doesn't list for that day | Worked out |
 | Rows and items that can't be read | `sheet_row_error` and `api_item_error` |

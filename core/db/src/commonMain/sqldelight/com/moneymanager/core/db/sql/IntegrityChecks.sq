@@ -125,6 +125,18 @@ UNION ALL
 SELECT 'Record match belongs to a removed source', transaction_record_match.record_id
 FROM transaction_record_match JOIN transaction_record ON transaction_record.id = transaction_record_match.record_id
 JOIN source_removed ON source_removed.source_id = transaction_record.source_id
+UNION ALL
+SELECT 'Suggestion has the wrong parts for its kind', suggestion.id FROM suggestion
+WHERE EXISTS (SELECT 1 FROM suggestion_accounts WHERE suggestion_accounts.suggestion_id = suggestion.id)
+    <> (suggestion.kind IN ('KEEP_MATCHING', 'NEARLY_SAME_NAME'))
+OR EXISTS (SELECT 1 FROM suggestion_difference WHERE suggestion_difference.suggestion_id = suggestion.id)
+    <> (suggestion.kind = 'ONE_EVENT_WITH_FEE')
+OR ((SELECT count(*) FROM suggestion_record WHERE suggestion_record.suggestion_id = suggestion.id) < 2)
+    <> (suggestion.kind = 'NEARLY_SAME_NAME')
+UNION ALL
+SELECT 'Suggestion is about a record of a removed source', suggestion_record.suggestion_id
+FROM suggestion_record JOIN transaction_record ON transaction_record.id = suggestion_record.record_id
+JOIN source_removed ON source_removed.source_id = transaction_record.source_id
 ORDER BY problem, object_id;
 
 transactionIds:

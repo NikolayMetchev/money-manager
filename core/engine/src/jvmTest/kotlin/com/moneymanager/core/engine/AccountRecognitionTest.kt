@@ -76,7 +76,7 @@ class AccountRecognitionTest {
                     database.decisionsQueries.insertDecision(change)
                     database.decisionsQueries.setInstitutionName(ledger.lastId().awaitAsOne(), savings[0], "Santander", "savings")
                     database.refreshAccountRecognition(change)
-                    database.replaceConclusions(database.concludeAll(), change)
+                    database.replaceConclusions(database.concludeAll().counted, change)
                     ledger.renewMark()
                 }
                 val claim =

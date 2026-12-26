@@ -72,12 +72,9 @@ data class AccountSuggestion(
 )
 
 /**
- * The suggestion that two accounts could be one, worked out when it is needed and never stored. An answer is a decision,
- * yes ([mergeEntity]) or no ([refuseSameEntity]), so the same question isn't asked again. Two that met in one
- * transaction are never suggested, as they can't be merged.
+ * Which accounts could be one. An answer is a decision, yes ([mergeEntity]) or no ([refuseSameEntity]), so the same question
+ * isn't asked again. Two that met in one transaction are never suggested, as they can't be merged.
  */
-suspend fun MoneyManagerDatabase.accountSuggestions(): List<AccountSuggestion> = accountSuggestions(workOut())
-
 internal suspend fun MoneyManagerDatabase.accountSuggestions(worked: WorkedOut): List<AccountSuggestion> {
     val merges = activeMerges()
     val refused =
@@ -102,7 +99,7 @@ internal suspend fun MoneyManagerDatabase.accountSuggestions(worked: WorkedOut):
     return suggestions.values
         .filter { pair(it.first, it.second, merges) !in refused }
         .filter { transactionsBetween(EntityKind.ACCOUNT, it.first, it.second, merges).isEmpty() }
-        .sortedWith(compareBy({ it.reason }, { it.first }, { it.second }))
+        .sortedWith(ACCOUNT_ORDER)
 }
 
 /** What a list shows of an entity: those merged into it add their names, identifiers and owners to its own. */

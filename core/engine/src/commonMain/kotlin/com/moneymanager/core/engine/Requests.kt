@@ -2,7 +2,6 @@ package com.moneymanager.core.engine
 
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
@@ -156,12 +155,10 @@ suspend fun MoneyManagerDatabase.previewRequest(request: ImportRequest): ImportP
             keepReplacedSources = request.keepReplacedSources.toSet(),
         )
     val identities = prepared.files.associateWith { it.readingIdentity() }
-    return withContext(WorkedOutReuse()) {
-        this@previewRequest.transactionWithResult {
-            val mark = this@previewRequest.mark()
-            val report = this@previewRequest.run(prepared, identities, RequestStatus.READY)
-            rollback(ImportPreview(report, mark, this@previewRequest, prepared, identities))
-        }
+    return this.transactionWithResult {
+        val mark = this@previewRequest.mark()
+        val report = this@previewRequest.run(prepared, identities, RequestStatus.READY)
+        rollback(ImportPreview(report, mark, this@previewRequest, prepared, identities))
     }
 }
 
@@ -200,13 +197,10 @@ private suspend fun MoneyManagerDatabase.saved(
     identities: Map<FileBatch, ReadingIdentity>,
     expectedMark: String? = null,
 ): ImportReport =
-    // Outside the transaction, so it runs on the caller's thread throughout.
-    withContext(WorkedOutReuse()) {
-        this@saved.transactionWithResult {
-            if (expectedMark != null && this@saved.mark() != expectedMark) return@transactionWithResult staleReport()
-            val report = this@saved.run(request, identities, RequestStatus.SAVED)
-            if (report.status == RequestStatus.REFUSED) rollback(report) else report
-        }
+    this.transactionWithResult {
+        if (expectedMark != null && this@saved.mark() != expectedMark) return@transactionWithResult staleReport()
+        val report = this@saved.run(request, identities, RequestStatus.SAVED)
+        if (report.status == RequestStatus.REFUSED) rollback(report) else report
     }
 
 /** Does the whole request inside the caller's transaction, and reports the difference it made. */

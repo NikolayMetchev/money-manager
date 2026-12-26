@@ -26,7 +26,7 @@ internal data class Suggestion(
     val difference: BigDecimal? = null,
 )
 
-/** Questions for a person. Worked out when needed, and never stored. */
+/** Questions for a person. */
 enum class SuggestionKind {
     /** Step 6 found more than one account that fits. */
     ONE_EVENT,

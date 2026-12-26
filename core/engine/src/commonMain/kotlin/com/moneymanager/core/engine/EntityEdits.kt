@@ -214,9 +214,11 @@ internal suspend fun <T> MoneyManagerDatabase.entityEdit(
         val result = write(change)
         refreshAccountRecognition(change)
         refreshAssetRecognition(change)
-        replaceConclusions(concludeAll(), change)
+        val worked = concludeAll()
+        replaceConclusions(worked.counted, change)
         cleanupUnusedAccountPeople()
         cleanupUnusedAssets()
+        keepSuggestions(worked)
         this@entityEdit.ledgerQueries.renewMark()
         result
     }
