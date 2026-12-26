@@ -164,7 +164,7 @@ class ToDoRestTest : ToDoWorld() {
                     .single()
                     .id
             for (name in listOf("2026/a.csv", "2026/b.csv")) {
-                database.importFoldersQueries.rememberNotAdded(folder, name, name, "1", "r".repeat(64), ACCOUNT_NOT_CHOSEN)
+                database.importFoldersQueries.rememberNotAdded(folder, name, name, "1", "c".repeat(64), "r".repeat(64), ACCOUNT_NOT_CHOSEN)
             }
             val line = pages.lines().single()
             assertEquals("Which account are 2 files for?", line.title)
