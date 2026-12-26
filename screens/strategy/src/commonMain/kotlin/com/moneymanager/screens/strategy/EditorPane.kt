@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -39,6 +40,7 @@ import com.moneymanager.screens.parts.PickerRows
 import com.moneymanager.screens.parts.PrimaryButton
 import com.moneymanager.screens.parts.Rule
 import com.moneymanager.screens.parts.TextAction
+import com.moneymanager.screens.parts.TextInput
 import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.Words
 
@@ -91,6 +93,8 @@ internal fun PaneScope.EditorPane(
             "Rename",
             suffix = "",
             create = ref.name,
+            field = "Its new name",
+            make = "Rename",
             onResult = { name ->
                 renaming = false
                 if (name != null) {
@@ -206,7 +210,7 @@ private fun Heading(
 ) {
     val draft = state.draft
     val tried = draft != null && state.toFix == 0
-    val file = session.sampleFile.takeIf { state.sampleIsFile }
+    val added = session.added.takeIf { state.addable }
     PageHeading(
         state.name,
         facts = listOfNotNull("Came with the app".takeIf { state.builtIn }),
@@ -219,7 +223,7 @@ private fun Heading(
                 PageAction("Undo", enabled = state.canUndo, run = session::undo),
                 PageAction("Redo", enabled = state.canRedo, run = session::redo),
                 PageAction("Check all its files", enabled = tried && state.saved != null, run = session.checking::checkAll),
-                PageAction("See what it would add", enabled = tried && file != null) { file?.let(session.checking::wouldAdd) },
+                PageAction("See what it would add", enabled = tried && added != null) { added?.let(session.checking::wouldAdd) },
                 PageAction("Save as a copy", enabled = tried, run = onCopy, writes = true),
                 PageAction("Rename", enabled = !state.changed, run = onRename, writes = true).takeIf { state.ownCopy },
                 PageAction("Back to the built-in one", run = session::backToBuiltIn, writes = true).takeIf { state.changedBuiltIn },
@@ -245,7 +249,16 @@ private fun TopLine(
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
             val verdict =
                 state.reading?.verdict
-                    ?: if (api) "Choose a download to try it on, or try the server." else "Choose a file to try it on."
+                    ?: when {
+                        // A file is chosen: what is wrong with it is said below.
+                        state.sampleProblem != null -> "It couldn't be tried."
+
+                        state.readingRows != null -> "Reading it."
+
+                        api -> "Choose a download to try it on, or try the server."
+
+                        else -> "Choose a file to try it on."
+                    }
             Words(verdict, style = Theme.type.name)
             if (state.stale) {
                 Words(
@@ -279,11 +292,20 @@ private fun TopLine(
             )
         }
         if (api && state.trying == null) TextAction(PageAction("Try the server", run = session.server::start))
+        if (state.asksAccount) {
+            TextInput(
+                state.account,
+                session::tryAccount,
+                "Try it as the account",
+                Modifier.width(260.dp),
+                placeholder = "The chosen account",
+            )
+        }
         state.changes?.takeIf { it.differences.isNotEmpty() }?.let { changes ->
             TextAction(PageAction("${changes.summary}: ${if (showing) "hide" else "show"}") { showing = !showing })
         }
-        state.readingRows?.let {
-            Words("Reading… $it rows", style = Theme.type.small, color = Theme.colours.quiet)
+        state.readingSays?.let {
+            Words(it, style = Theme.type.small, color = Theme.colours.quiet)
             TextAction(PageAction("Stop", run = session::stopReading))
         }
     }

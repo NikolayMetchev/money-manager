@@ -19,6 +19,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.moneymanager.core.queries.PageBox
+import com.moneymanager.core.queries.PageLine
 import com.moneymanager.core.queries.PdfPlace
 import com.moneymanager.core.strategy.FileKind
 import com.moneymanager.core.strategy.Marked
@@ -34,8 +36,8 @@ import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.TextInput
 import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.Words
+import com.moneymanager.screens.why.PdfPagePicture
 import com.moneymanager.screens.why.drawnPage
-import com.moneymanager.screens.why.pdfPage
 
 /** The lines of a PDF, or above a table, each with the rules that fit it. A chosen one shows what a rule can make of it. */
 @Composable
@@ -50,13 +52,10 @@ internal fun Lines(
     }
     var chosen by rememberSaveable(state.name) { mutableStateOf<Int?>(null) }
     val pdf = state.draft?.recognise?.kind == FileKind.PDF
-    var paged by rememberSaveable(state.name) { mutableStateOf<Int?>(null) }
+    var paged by rememberSaveable(state.name) { mutableStateOf(false) }
     val file = session.sampleFile
-    val picture =
-        drawnPage(
-            file.hashCode().toLong(),
-            paged?.takeIf { pdf && file != null }?.let { PdfPlace(it - 1L, "", emptyList()) },
-        ) { file?.bytes }
+    val shownLine = chosen?.let { lines.getOrNull(it) }?.takeIf { pdf && paged && file != null }
+    val picture = drawnPage(file.hashCode().toLong(), shownLine?.marked()) { file?.bytes }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
         val missed = lines.count { it.missed }
         if (missed > 0) {
@@ -78,12 +77,18 @@ internal fun Lines(
                     Words(line.text, Modifier.fillMaxWidth(), Theme.type.small, if (caught) Theme.colours.accent else Theme.colours.ink)
                 }
                 if (index == chosen) {
-                    Line(line, session, pdf, paged == line.page) { paged = line.page.takeIf { it != paged } }
+                    Line(line, session, pdf, paged) { paged = !paged }
+                    picture?.let { PdfPagePicture(it) }
                 }
             }
         }
-        picture?.let { pdfPage(it, told = false) }
     }
+}
+
+/** The page that [TextLineView] is on, with it marked. */
+private fun TextLineView.marked(): PdfPlace {
+    val marked = box?.let { PageBox(it.left, it.top, it.right, it.bottom) }
+    return PdfPlace(page - 1L, "", listOf(PageLine(number.toLong(), text, marked, used = true)))
 }
 
 /** What was captured from a line, and the rule that can be made of it. */

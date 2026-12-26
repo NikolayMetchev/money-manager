@@ -18,6 +18,7 @@ import com.moneymanager.core.strategy.StrategyJson
 import com.moneymanager.core.strategy.compareReadings
 import com.moneymanager.core.strategy.problems
 import com.moneymanager.core.strategy.recognise
+import com.moneymanager.pages.parts.counted
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -52,7 +54,7 @@ class EditorSession(
     val state: StateFlow<EditorState> = mutable.asStateFlow()
 
     // How the sample is read with a draft: a file, or kept responses.
-    private var tried: (suspend (Strategy, (Int) -> Unit) -> Sample)? = null
+    private var tried: (suspend (Strategy, (Int, Int) -> Unit) -> Sample)? = null
 
     /** A try of the server, whose answers become the sample. */
     val server = ServerTrying(pages, scope, mutable, ::answered)
@@ -62,6 +64,10 @@ class EditorSession(
 
     /** The file that is tried, if the sample is a file. */
     var sampleFile: SourceFile? = null
+        private set
+
+    /** What the sample is, for the report of adding it. Null for what can't be added, such as a try of the server. */
+    var added: AddedSample? = null
         private set
 
     // What the saved strategy makes of the sample, kept until either changes.
@@ -118,7 +124,11 @@ class EditorSession(
         mutable.update { it.copy(sample = sample.name, row = null) }
         scope.launch {
             val download = pages.download(sample)
-            if (download != null) openDownload(download) else open(pages.file(sample), sample.name)
+            if (download != null) {
+                openDownload(download, AddedSample.KeptDownload(sample.source))
+            } else {
+                open(pages.file(sample), sample.name)
+            }
         }
     }
 
@@ -134,7 +144,7 @@ class EditorSession(
                 if (content == null) {
                     fail("$name isn't a download file")
                 } else {
-                    openDownload(OpenedDownload(DownloadFile.exchanges(content)))
+                    openDownload(OpenedDownload(DownloadFile.exchanges(content)), AddedSample.DownloadedFile(content))
                 }
                 return@launch
             }
@@ -157,10 +167,13 @@ class EditorSession(
             fail("$name isn't kept, so it can't be tried")
             return
         }
-        // A file that says no account is tried as one whose account was chosen.
-        val account = opened.file.account ?: SAMPLE_ACCOUNT
-        tried = { strategy, onRow -> opened.sample(strategy, account, onRow) }
+
+        tried = { strategy, onRow ->
+            val account = opened.file.account ?: typedAccount(state.value.account) ?: SAMPLE_ACCOUNT
+            opened.sample(strategy, account, onRow)
+        }
         sampleFile = opened.file
+        added = AddedSample.File(opened.file)
         savedSample = null
         val tables =
             try {
@@ -189,17 +202,37 @@ class EditorSession(
                 emptyList()
             }
         mutable.update {
-            it.copy(otherFits = others, reading = null, changes = null, fits = null, sampleIsFile = true, tables = tables)
+            it.copy(
+                otherFits = others,
+                reading = null,
+                changes = null,
+                fits = null,
+                addable = true,
+                asksAccount = opened.file.account == null,
+                tables = tables,
+            )
         }
         read()
     }
 
-    private suspend fun openDownload(download: OpenedDownload) {
+    private suspend fun openDownload(
+        download: OpenedDownload,
+        adding: AddedSample? = null,
+    ) {
         tried = { strategy, _ -> download.sample(strategy) }
+        added = adding
         sampleFile = null
         savedSample = null
         mutable.update {
-            it.copy(otherFits = emptyList(), reading = null, changes = null, fits = null, sampleIsFile = false, tables = emptyList())
+            it.copy(
+                otherFits = emptyList(),
+                reading = null,
+                changes = null,
+                fits = null,
+                addable = adding != null,
+                asksAccount = false,
+                tables = emptyList(),
+            )
         }
         read()
     }
@@ -214,8 +247,17 @@ class EditorSession(
     private fun fail(reason: String) {
         tried = null
         sampleFile = null
+        added = null
         mutable.update {
-            it.copy(sampleProblem = reason, reading = null, changes = null, fits = null, otherFits = emptyList(), sampleIsFile = false)
+            it.copy(
+                sampleProblem = reason,
+                reading = null,
+                changes = null,
+                fits = null,
+                otherFits = emptyList(),
+                addable = false,
+                asksAccount = false,
+            )
         }
     }
 
@@ -223,21 +265,26 @@ class EditorSession(
         val sampled = tried ?: return
         val draft = state.value.draft ?: return
         // Something half typed: what could last be tried stays.
-        if (state.value.problems.isNotEmpty()) return
+        if (!state.value.rowsToRead(draft)) return
         val saved = state.value.saved ?: draft
         val previous = reading
         reading =
             scope.launch {
                 previous?.cancelAndJoin()
-                mutable.update { it.copy(readingRows = 0, sampleProblem = null) }
+                val job = coroutineContext.job
+                mutable.update { it.copy(readingRows = 0, readingOf = null, sampleProblem = null) }
                 try {
                     val [sample, view, changes] =
                         withContext(dispatcher) {
                             val sample =
-                                sampled(draft) { done ->
-                                    if (done % ROWS_PER_STEP == 0) mutable.update { it.copy(readingRows = done) }
+                                sampled(draft) { done, of ->
+                                    if (done % ROWS_PER_STEP == 0) {
+                                        // A reading that was stopped must not say that it goes on.
+                                        mutable.update { if (job.isActive) it.copy(readingRows = done, readingOf = of) else it }
+                                    }
                                 }
-                            val before = savedSample ?: (if (saved == draft) sample else sampled(saved) {}).also { savedSample = it }
+                            val before =
+                                savedSample ?: (if (saved == draft) sample else sampled(saved) { _, _ -> }).also { savedSample = it }
                             val rows = sample.sheets.flatMap { it.cells.keys }
                             Triple(
                                 sample,
@@ -246,7 +293,14 @@ class EditorSession(
                             )
                         }
                     mutable.update {
-                        it.copy(reading = view, changes = changes, fits = sample.fits, readingRows = null, unnamed = sample.unnamed)
+                        it.copy(
+                            reading = view,
+                            readOf = draft,
+                            changes = changes,
+                            fits = sample.fits,
+                            readingRows = null,
+                            unnamed = sample.unnamed,
+                        )
                     }
                 } catch (refusal: IllegalArgumentException) {
                     stopReading(refusal.message)
@@ -266,7 +320,16 @@ class EditorSession(
     fun stopReading() {
         val rows = state.value.readingRows ?: return
         reading?.cancel()
-        mutable.update { it.copy(readingRows = null, sampleProblem = "Stopped after $rows rows. Any change reads it again.") }
+        val said = "Stopped after ${counted(rows)} rows. Any change reads it again."
+        mutable.update { it.copy(readingRows = null, sampleProblem = said) }
+    }
+
+    /** Tries the sample, which says no account, as one of the account called [name]. */
+    fun tryAccount(name: String) {
+        if (name == state.value.account) return
+        mutable.update { it.copy(account = name, wouldAdd = null, notice = null) }
+        savedSample = null
+        read()
     }
 
     /** Changes the draft, which can be undone. */
@@ -359,21 +422,6 @@ class EditorSession(
 
     /** Shows the items and rules of the request at [index]. */
     fun chooseRequest(index: Int) = mutable.update { it.copy(request = index, list = RuleList.Request(index), rule = null, row = null) }
-
-    /** Removes the request at [index], and shows the one that took its place. */
-    fun removeRequest(index: Int) {
-        change { it.withRequestRemoved(index) }
-        chooseRequest(
-            minOf(
-                index,
-                (
-                    state.value.draft
-                        ?.requests
-                        ?.size ?: 1
-                ) - 1,
-            ).coerceAtLeast(0),
-        )
-    }
 
     fun filter(filter: RowFilter) = mutable.update { it.copy(filter = filter) }
 
@@ -510,5 +558,8 @@ class EditorSession(
 }
 
 internal val SAMPLE_ACCOUNT = AccountRecord(listOf(Fact("The chosen account")), emptyList())
+
+internal fun typedAccount(name: String): AccountRecord? =
+    name.trim().takeIf { it.isNotEmpty() }?.let { AccountRecord(listOf(Fact(it)), emptyList()) }
 
 private const val TABLE_ROWS = 5

@@ -201,3 +201,13 @@ private fun thousands(number: Int): String =
         .reversed()
 
 private const val THREE = 3
+
+/** Removes the request at [index], and shows the one that took its place. */
+fun EditorSession.removeRequest(index: Int) {
+    change { it.withRequestRemoved(index) }
+    val last =
+        state.value.draft
+            ?.requests
+            ?.lastIndex ?: 0
+    chooseRequest(minOf(index, last).coerceAtLeast(0))
+}
