@@ -98,9 +98,12 @@ ORDER BY transaction_record.event_date, record_set_aside.record_id;
 -- Who says each fact of the accounts, one row for each fact and source.
 factSources:
 SELECT entity_record_fact.id AS fact_id, typed_entity_record.entity_record_id IS NOT NULL AS typed,
-    coalesce(source_file.name, api_connection.name, '') AS name
+    coalesce(source_file.name, api_connection.name, '') AS name, source.id AS source_id, source.produced_at,
+    EXISTS (SELECT 1 FROM entity_record_fact_cell AS cell WHERE cell.fact_id = entity_record_fact.id)
+        OR EXISTS (SELECT 1 FROM entity_record_fact_json_path AS path WHERE path.fact_id = entity_record_fact.id) AS placed
 FROM entity_record_entity
 JOIN active_entity_record ON active_entity_record.id = entity_record_entity.entity_record_id
+JOIN source ON source.id = active_entity_record.source_id
 JOIN entity_record_fact ON entity_record_fact.entity_record_id = active_entity_record.id
 LEFT JOIN typed_entity_record ON typed_entity_record.entity_record_id = active_entity_record.id
 LEFT JOIN source_file ON source_file.source_id = active_entity_record.source_id
@@ -127,14 +130,17 @@ SELECT account_through.account_id, account_through.pattern, account_through.fact
 WHERE account_through.account_id IN ? ORDER BY account_through.pattern, account_through.fact_id;
 
 patternsOfAccount:
-SELECT decision_entity_pattern.pattern, decision_entity_pattern.decision_id FROM decision_entity_pattern
+SELECT decision_entity_pattern.pattern, decision_entity_pattern.decision_id, change.happened_at FROM decision_entity_pattern
 JOIN decision_in_force ON decision_in_force.decision_id = decision_entity_pattern.decision_id
+JOIN change ON change.id = decision_in_force.change_id
 WHERE decision_entity_pattern.entity_id IN ? ORDER BY decision_entity_pattern.pattern, decision_entity_pattern.decision_id;
 
 institutionNamesOfAccount:
-SELECT decision_entity_institution_name.institution, decision_entity_institution_name.name_key, decision_entity_institution_name.decision_id
+SELECT decision_entity_institution_name.institution, decision_entity_institution_name.name_key, decision_entity_institution_name.decision_id,
+    change.happened_at
 FROM decision_entity_institution_name
 JOIN decision_in_force ON decision_in_force.decision_id = decision_entity_institution_name.decision_id
+JOIN change ON change.id = decision_in_force.change_id
 WHERE decision_entity_institution_name.entity_id IN ?
 ORDER BY decision_entity_institution_name.institution, decision_entity_institution_name.name_key, decision_entity_institution_name.decision_id;
 
@@ -253,3 +259,37 @@ JOIN entity_identifier_type ON entity_identifier_type.id = entity_identifier.typ
 JOIN account ON account.id = entity_identifier.entity_id
 WHERE entity_identifier_type.name = ? AND entity_identifier.value = ?
 ORDER BY entity_identifier.entity_id;
+
+-- Why and History of accounts, people and assets (ui/evidence.md).
+
+-- The accounts that are said to be a person's, with who says it.
+ownerFactsOfPerson:
+SELECT account_owner.account_id, account_owner.fact_id FROM account_owner
+WHERE account_owner.person_id IN ? ORDER BY account_owner.account_id, account_owner.fact_id;
+
+sourceOfFact:
+SELECT entity_record.source_id FROM entity_record_fact
+JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
+WHERE entity_record_fact.id = ?;
+
+factCells:
+SELECT sheet, row_number, column_number FROM entity_record_fact_cell WHERE fact_id = ? ORDER BY sheet, row_number, column_number;
+
+factPaths:
+SELECT request_id, path FROM entity_record_fact_json_path WHERE fact_id = ? ORDER BY request_id, path;
+
+-- What happened to entities, newest change first: their own facts, and those of another entity that name one of them,
+-- such as an owner or what was merged into it.
+entityHistoryRows:
+SELECT entity_history.id, entity_history.change_id, entity_history.entity_id, entity_history.action, entity_history.fact,
+    entity_history.label, entity_history.value
+FROM entity_history WHERE entity_history.entity_id IN :entities
+UNION
+SELECT entity_history.id, entity_history.change_id, entity_history.entity_id, entity_history.action, entity_history.fact,
+    entity_history.label, entity_history.value
+FROM entity_history
+WHERE entity_history.fact IN ('OWNER', 'NOT_OWNER', 'MERGED_INTO', 'FEE_ACCOUNT') AND entity_history.value IN :named
+ORDER BY change_id DESC, id;
+
+entityHistorySources:
+SELECT source_id FROM entity_history_source WHERE entity_history_id IN ?;

@@ -332,7 +332,7 @@ People, assets and categories are reached from Set-up, from any mention of them,
 | An asset | `SetupQueries.asset` | 10 seconds |
 | Categories | `SetupQueries.categories` | 10 seconds |
 | Locations | `SetupQueries.locations` | 10 seconds |
-| History | `HistoryQueries`, for an entity, which U6 adds | 1 second |
+| Why and History | `WhyQueries.factPlace` and `WhyQueries.entityHistory` | 1 second |
 
 ### What has to be added
 

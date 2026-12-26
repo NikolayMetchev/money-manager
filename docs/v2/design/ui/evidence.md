@@ -192,11 +192,24 @@ The same, for each name, identifier and owner: every source that gives it, and w
 
 ```
 │ Holiday fund                                                       │
-│ ▾ Also called  JO SAVINGS                                          │
-│     bank.csv, and 11 other files                                 › │
-│ ▸ Bank account  GB 200000 12345678                                 │
-│ ▸ Owner  Jo                                         Added by you   │
+│ ▾ JO SAVINGS                                                       │
+│   According to bank.csv, card.csv and 10 more                      │
+│     bank.csv                                      3 February 2026 › │
+│     card.csv                                      2 February 2026 › │
+│     … 8 more like these                                            │
+│     2 more                                                       › │
+│ ▸ GB 200000 12345678                                               │
+│ ▸ Jo                                                               │
+│   According to you                                                 │
 ```
+
+- **Each source opens at the place,** newest first: the row or the item, with what was read marked.
+- **What has nothing to open says so.** What was typed says when, and what a source says of itself as a whole is named
+  without a link.
+- **The history is under what is said about the thing:** inside the About tab of an account, and at the foot of the page of
+  a person or an asset. It stays when the thing is gone.
+- **A change of it says only what differs:** a name added or removed, an owner added or refused, what it was shown as before
+  and after, and what was merged into it. An owner and a merge are in the history of both.
 
 ### History
 
@@ -314,8 +327,6 @@ the amount in question unfolded.
 
 **The queries that are still missing,** each with a limit in `QuerySpeedTest`:
 
-- **For an entity** (U6b): each name, identifier and owner with the sources that give it and their places, and its
-  history.
 - **For one change** (U20): what it made, changed and removed, counted, and listed in parts.
 
 ## What smaller front ends leave out

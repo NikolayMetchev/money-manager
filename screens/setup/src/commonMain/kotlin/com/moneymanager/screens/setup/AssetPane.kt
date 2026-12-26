@@ -29,7 +29,6 @@ import com.moneymanager.screens.parts.Answer
 import com.moneymanager.screens.parts.AppDialog
 import com.moneymanager.screens.parts.Asking
 import com.moneymanager.screens.parts.DetailPage
-import com.moneymanager.screens.parts.Empty
 import com.moneymanager.screens.parts.Folded
 import com.moneymanager.screens.parts.Form
 import com.moneymanager.screens.parts.ListRow
@@ -42,6 +41,8 @@ import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.TextInput
 import com.moneymanager.screens.parts.WorkingOut
 import com.moneymanager.screens.parts.rememberAsking
+import com.moneymanager.screens.why.EntityEvidence
+import com.moneymanager.screens.why.SaidRow
 
 /** The most decimals that an asset can be written with. */
 private const val MOST_DECIMALS = 18
@@ -51,6 +52,7 @@ private enum class AssetDialog { RENAME, ADD, DETAIL, MERGE }
 @Composable
 internal fun PaneScope.AssetPane(
     pages: SetupPages,
+    evidence: EntityEvidence,
     ref: AssetPageRef,
 ) {
     val result by read(pages, ref) { pages.assets.page(ref.asset) }
@@ -58,7 +60,7 @@ internal fun PaneScope.AssetPane(
     var dialog by remember(ref) { mutableStateOf<AssetDialog?>(null) }
     ReadContent(result) { page ->
         if (page == null) {
-            Empty("There is no such asset any more")
+            DetailPage("There is no such asset any more", back = back, history = with(evidence) { historyOf(ref.asset) })
             return@ReadContent
         }
         val id = page.id
@@ -71,13 +73,17 @@ internal fun PaneScope.AssetPane(
                 Remark("There are no prices yet")
             },
             verdict = listOfNotNull(page.verdict?.let { VerdictLine(Standing.UNEXPLAINED, it) }),
+            why = why(page.why),
+            history = with(evidence) { historyOf(id) },
         ) {
             item("busy") { if (asking.busy) WorkingOut() }
             item("where") { Where(this@AssetPane, page) }
             item("names") {
                 Section("Also known as", Modifier.padding(top = 14.dp)) {
                     page.names.forEach { line ->
-                        ListRow(line.value, about = listOf(line.kind, line.says).filter { it.isNotEmpty() }.joinToString("  ·  "))
+                        with(this@AssetPane) {
+                            SaidRow(line.value, listOf(line.kind, line.says).filter { it.isNotEmpty() }.joinToString("  ·  "), line.sources)
+                        }
                         line.fact?.let { fact ->
                             TextAction(
                                 PageAction("Remove ${line.value}", writes = true) { asking.ask { pages.assets.removeFact(id, fact) } },

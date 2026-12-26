@@ -7,10 +7,10 @@ import com.moneymanager.pages.why.WhyPages
 import com.moneymanager.screens.parts.Asking
 import com.moneymanager.screens.parts.rememberAsking
 
-/** What a page of Why or History asks for, of one payment. */
+/** What a page of Why or History asks for, of one payment, or of no payment on the page of anything else. */
 class WhyAsking internal constructor(
     private val pages: WhyPages,
-    private val transaction: Long,
+    private val transaction: Long?,
     private val asking: Asking,
 ) {
     val busy: Boolean get() = asking.busy
@@ -21,7 +21,7 @@ class WhyAsking internal constructor(
 @Composable
 fun rememberWhyAsking(
     pages: WhyPages,
-    transaction: Long,
+    transaction: Long?,
 ): WhyAsking {
     val asking = rememberAsking(transaction)
     return remember(pages, transaction, asking) { WhyAsking(pages, transaction, asking) }

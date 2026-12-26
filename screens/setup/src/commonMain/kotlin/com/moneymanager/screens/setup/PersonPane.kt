@@ -30,20 +30,23 @@ import com.moneymanager.screens.parts.AmountPart
 import com.moneymanager.screens.parts.Answer
 import com.moneymanager.screens.parts.Asking
 import com.moneymanager.screens.parts.DetailPage
-import com.moneymanager.screens.parts.Empty
 import com.moneymanager.screens.parts.Folded
+import com.moneymanager.screens.parts.FoldedPart
 import com.moneymanager.screens.parts.ListRow
 import com.moneymanager.screens.parts.Remark
 import com.moneymanager.screens.parts.Section
 import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.WorkingOut
 import com.moneymanager.screens.parts.rememberAsking
+import com.moneymanager.screens.why.EntityEvidence
+import com.moneymanager.screens.why.SaidRow
 
 private enum class PersonDialog { RENAME, NAME, DETAIL, ACCOUNT, MERGE }
 
 @Composable
 internal fun PaneScope.PersonPane(
     pages: SetupPages,
+    evidence: EntityEvidence,
     ref: PersonRef,
 ) {
     val result by read(pages, ref) { pages.people.page(ref.person) }
@@ -51,7 +54,7 @@ internal fun PaneScope.PersonPane(
     var dialog by remember(ref) { mutableStateOf<PersonDialog?>(null) }
     ReadContent(result) { page ->
         if (page == null) {
-            Empty("There is no such person any more")
+            DetailPage("There is no such person any more", back = back, history = with(evidence) { historyOf(ref.person) })
             return@ReadContent
         }
         val id = page.id
@@ -68,6 +71,8 @@ internal fun PaneScope.PersonPane(
             back = back,
             answer = { PersonAnswer(page) },
             verdict = listOfNotNull(page.verdict?.let { VerdictLine(Standing.NOT_CHECKED, it) }),
+            why = why(page.why),
+            history = with(evidence) { historyOf(id) },
         ) {
             item("busy") { if (asking.busy) WorkingOut() }
             item("names") {
@@ -206,9 +211,20 @@ private fun PaneScope.PersonDialogs(
     }
 }
 
-/** Names and codes folded under what they are, each with who says it. */
+/** What names a thing and says what it owns, each with its sources. */
+internal fun PaneScope.why(lines: List<NameLine>): FoldedPart =
+    FoldedPart(if (lines.size == 1) "1 fact" else "${lines.size} facts") {
+        lines.forEach { Named(it) }
+    }
+
 @Composable
-internal fun Names(
+private fun PaneScope.Named(line: NameLine) {
+    SaidRow(line.value, listOf(line.kind, line.says).filter { it.isNotEmpty() }.joinToString("  ·  "), line.sources)
+}
+
+/** Names folded under what they are, each with who says it. */
+@Composable
+private fun PaneScope.Names(
     names: List<NameLine>,
     onAdd: () -> Unit,
     onRemove: (TypedFact) -> Unit,
@@ -220,10 +236,7 @@ internal fun Names(
         } else {
             Folded("Also called", open, { open = it }, says = names.joinToString { it.value }) {
                 names.forEach { line ->
-                    ListRow(
-                        line.value,
-                        about = listOf(line.kind, line.says).filter { it.isNotEmpty() }.joinToString("  ·  "),
-                    )
+                    Named(line)
                     line.fact?.let { fact -> TextAction(PageAction("Remove ${line.value}", writes = true) { onRemove(fact) }) }
                 }
             }

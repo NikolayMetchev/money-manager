@@ -2500,8 +2500,8 @@ app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactio
 == Accounts, categories, assets
 app/ui/accounts/src/commonTest/kotlin/com/moneymanager/ui/screens/accounts/AccountAuditDiffTest.kt
   most recent category change is detected against the live category
-  standalone owner add surfaces as its own diff
-  owner add concurrent with an account change attaches to that entry
+  standalone owner add surfaces as its own diff -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/EntityEvidenceTest.kt: an owner and a merge are in the history of both ends
+  owner add concurrent with an account change attaches to that entry -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/EntityEvidenceTest.kt: an owner and a merge are in the history of both ends
   older category change resolves against the following revision
 app/ui/accounts/src/commonTest/kotlin/com/moneymanager/ui/screens/accounts/AccountFilterScreenTest.kt
   accountsScreen_displaysMultipleAccounts -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: the list groups what is ours by owners and finds the others by name whatever the case
@@ -3048,10 +3048,10 @@ app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/ApiSessionsBulkBut
   download all then import all confirms the new counterparties and re-import reports its plan
   sessionImport_showsItsPreparation_whileTheCounterpartyScanIsStillReading
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/AuditNavigationTest.kt
-  aCurrencysAuditButtonOpensItsHistory
+  aCurrencysAuditButtonOpensItsHistory -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: an asset page says why and has a history
   aCategorysAuditButtonOpensItsHistory
-  anAccountsAuditButtonOpensItsHistory
-  aPersonsAuditButtonOpensItsHistory
+  anAccountsAuditButtonOpensItsHistory -> screens/accounts/src/jvmTest/kotlin/com/moneymanager/screens/accounts/AccountsScreensTest.kt: the about of an account has its history
+  aPersonsAuditButtonOpensItsHistory -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a person page says why and has a history
   aCsvStrategysAuditButtonOpensItsHistory
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/CloudDownloadE2ETest.kt
   firstRunCanCreateThenOpenAnExistingCloudArchive -> pages/wizard/src/jvmTest/kotlin/com/moneymanager/pages/wizard/WizardPagesTest.kt: a copy kept in the cloud can be opened on another computer
@@ -3060,7 +3060,7 @@ app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/CloudDownloadE2ETe
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/CreateAccountWithNewCategoryE2ETest.kt
   createAccount_withNewlyCreatedCategory_shouldSucceed
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/CsvAccountSourceAuditE2ETest.kt
-  csv imported account audit shows clickable CSV source linking to its row
+  csv imported account audit shows clickable CSV source linking to its row -> screens/accounts/src/jvmTest/kotlin/com/moneymanager/screens/accounts/AccountsScreensTest.kt: a name on the about opens the files that say it and a file leads to its row
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/CsvDuplicateSourceLinkTest.kt
   aDuplicateRowLinksToTheRowInTheFileThatImportedIt
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/CsvReimportE2ETest.kt
