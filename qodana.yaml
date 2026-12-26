@@ -685,7 +685,7 @@ exclude:
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/ImportReport.kt
       # [2] - temporary: WORKED_OUT_SET_ASIDE, age, claims, conclude: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Legs.kt
-      # [2] - temporary: ChangeCategory, CloseQuestion, CreateCategory, Exchanged, RemoveCategory, ShowAs, copied, saving: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: ChangeCategory, CloseQuestion, CreateCategory, Exchanged, RemoveCategory, ShowAs, copied: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Requests.kt
       # [2] - temporary: DatabaseRow, Decided, OCR, PdfLineBox, PdfMethod, PdfPageContent, Via, databaseRows, exchangeHalf, landingVariants, landings, passesThrough, variants: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Transfer.kt
@@ -693,7 +693,7 @@ exclude:
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ReadAgain.kt
       # [2] - temporary: AT: used only higher in the stack. This line goes with the first use.
       - core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/PlacesTest.kt
-      # [2] - temporary: APRIL, MARCH, categoriseAsFood, ownAccount: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: ownAccount: used only higher in the stack. This line goes with the first use.
       - core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/SpendingQueriesTest.kt
       # [2] - temporary: askingForAccount, chooseOne: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FileReading.kt
@@ -707,6 +707,8 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/StrategyFiles.kt
       # [2] - temporary: captured: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Trace.kt
+      # [2] - temporary: shortDay: used only higher in the stack. This line goes with the first use.
+      - pages/spending/src/commonMain/kotlin/com/moneymanager/pages/spending/Periods.kt
       # [2] - temporary: driveFolder, localFolder: used only higher in the stack. This line goes with the first use.
       - screens/cli/src/commonMain/kotlin/com/moneymanager/screens/cli/CliPlatform.kt
       # [2] - temporary: insertTestChange: used only higher in the stack. This line goes with the first use.

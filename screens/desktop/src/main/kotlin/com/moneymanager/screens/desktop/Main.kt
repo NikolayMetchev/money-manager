@@ -37,6 +37,7 @@ import com.moneymanager.pages.history.HISTORY_FILTER
 import com.moneymanager.pages.history.HistoryPages
 import com.moneymanager.pages.ledger.LedgerPages
 import com.moneymanager.pages.pay.PayPages
+import com.moneymanager.pages.spending.SpendingPages
 import com.moneymanager.pages.strategy.EditorPages
 import com.moneymanager.pages.todo.ToDoPages
 import com.moneymanager.pages.transactions.TransactionPages
@@ -47,6 +48,7 @@ import com.moneymanager.screens.frame.AppFrame
 import com.moneymanager.screens.frame.ErrorScreen
 import com.moneymanager.screens.history.HistoryScreens
 import com.moneymanager.screens.pay.PayScreens
+import com.moneymanager.screens.spending.SpendingScreens
 import com.moneymanager.screens.strategy.StrategyScreens
 import com.moneymanager.screens.todo.ToDoScreens
 import com.moneymanager.screens.transactions.TransactionScreens
@@ -105,6 +107,9 @@ fun main(args: Array<String>) {
                 val toDo =
                     ToDoScreens(ToDoPages(ledger.database, { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) }, stamp))
                 val transactions = TransactionScreens(TransactionPages(ledger.database, stamp, this))
+                val spendingPages =
+                    SpendingPages(ledger.database, { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) }, stamp, this)
+                val spending = SpendingScreens(spendingPages, memory.database(ledger.location))
                 val changes = ledger.marks()
                 val tasks = TaskManager(this)
                 val sources = sourceScreens(ledger, device, tasks)
@@ -133,6 +138,7 @@ fun main(args: Array<String>) {
                                 checks,
                                 PayScreens(pay),
                                 strategies,
+                                spending,
                                 sources,
                                 toDo,
                                 history,

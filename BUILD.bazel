@@ -329,6 +329,10 @@ kmp_modules(
         "//screens/strategy:strategy_module",
         "//pages/strategy:test_module",
         "//screens/strategy:test_module",
+        "//pages/spending:spending_module",
+        "//screens/spending:spending_module",
+        "//pages/spending:test_module",
+        "//screens/spending:test_module",
     ],
     visibility = ["//visibility:public"],
 )

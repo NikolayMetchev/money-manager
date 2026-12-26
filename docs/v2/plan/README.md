@@ -566,7 +566,11 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U25a. What Spending needs from the engine.** `Categorise` can name a category that is typed, which is made with the
   same change. 5,000 payments are given one in under a second on a build server: what a payment refunds and shows is now
   read from its own records, not from all of them. The list is in [the design](../design/ui/spending.md#what-has-to-be-added).
-- [ ] **U26. Build:** Spending, with charts
+- [x] **U26. Build:** Spending, with charts. A period with its totals, columns, category trees and pay, the page of a category,
+  and "No category" by who was paid, with suggestions accepted one or all at once and a new category typed in the picker.
+- [ ] **U26a. What U26 left out of [Spending](../design/ui/spending.md).** What a bank calls a payment, shown and offered as
+  a suggestion; "Find the purchase" for money that came in; a group opening as a page on a phone; and a transaction's
+  category leading to the category's page.
 - [x] **U27. Design:** [The wizard, the overview and locking](../design/ui/wizard.md). The dashboard is a place called
   Overview, a locked database says so on every page in the same way, and of two copies that differ one is set aside as a file.
 - [x] **U27a. What the cloud copy needs.** `CloudDatabases.status` is watched and gives the word, the lock and the trouble,
