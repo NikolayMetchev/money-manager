@@ -24,7 +24,13 @@ data class SourcePage(
     /** How much it gave. */
     val answer: String,
     val verdict: List<VerdictLine>,
-    val history: List<String>,
+    val history: List<SourceHistoryLine>,
+)
+
+/** A change to a source, which leads to the page of that change. */
+data class SourceHistoryLine(
+    val change: Long,
+    val says: String,
 )
 
 /** A row of a file, as it is listed with what became of it. */
@@ -71,7 +77,9 @@ class SourcePages(
             facts,
             answer,
             verdict(overview),
-            overview.history.map { "${ACTIONS[it.action] ?: it.action} on ${date(it.happenedAt)}, on ${it.device}" },
+            overview.history.map {
+                SourceHistoryLine(it.change, "${ACTIONS[it.action] ?: it.action} on ${date(it.happenedAt)}, on ${it.device}")
+            },
         )
     }
 

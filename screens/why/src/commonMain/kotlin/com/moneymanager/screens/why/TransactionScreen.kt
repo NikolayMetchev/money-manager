@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.moneymanager.pages.frame.ChangeRef
 import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.parts.Standing
 import com.moneymanager.pages.parts.VerdictLine
@@ -47,7 +48,7 @@ private fun PaneScope.Gone(
         "This payment is gone",
         back = back,
         verdict = listOf(VerdictLine(Standing.NOT_CHECKED, "It is no longer in the ledger")),
-        history = historyPart(history, asking),
+        history = historyPart(history, asking) { open(ChangeRef(it)) },
     )
 }
 
@@ -69,7 +70,7 @@ private fun PaneScope.WhyOf(
         answer = { Words(why.common) },
         verdict =
             listOfNotNull(why.didNotHappen.ifEmpty { null }?.let { VerdictLine(Standing.DIFFERS, it) }),
-        history = historyPart(history, asking),
+        history = historyPart(history, asking) { open(ChangeRef(it)) },
     ) {
         extras.details(this)
         items(why.amounts.size) { index ->

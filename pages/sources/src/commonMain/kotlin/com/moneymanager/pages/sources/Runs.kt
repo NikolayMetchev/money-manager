@@ -28,11 +28,8 @@ import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.Device
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.model.SourceKey
-import com.moneymanager.core.queries.AccountKey
-import com.moneymanager.core.queries.AccountQueries
 import com.moneymanager.core.queries.HistoryQueries
 import com.moneymanager.core.queries.SetupQueries
-import com.moneymanager.core.queries.SourceQueries
 import com.moneymanager.core.strategy.FolderScanner
 import com.moneymanager.core.strategy.HttpTransport
 import com.moneymanager.core.strategy.SourceFile
@@ -293,36 +290,6 @@ class Runs(
             .firstOrNull()
             ?.id ?: 0
 
-    private suspend fun context(): ReportContext {
-        val database = ledger.database
-        val accounts = AccountQueries(database).snapshot().accounts
-        val assets = SetupQueries(database).assets()
-        return ReportContext(
-            decimals =
-                assets
-                    .flatMap { asset ->
-                        asset.decimals?.let { listOf(asset.symbol to it.toInt(), asset.name to it.toInt()) }.orEmpty()
-                    }.toMap(),
-            codes = assets.associate { it.id to it.symbol },
-            accounts =
-                accounts
-                    .filter { it.own }
-                    .mapNotNull { entry ->
-                        (entry.account.key as? AccountKey.Linked)?.let { it.id to entry.account.name }
-                    }.sortedBy { it.second.lowercase() },
-            accountNames =
-                accounts
-                    .mapNotNull { entry ->
-                        (entry.account.key as? AccountKey.Linked)?.let { it.id to entry.account.name }
-                    }.toMap(),
-            sourceIds =
-                SourceQueries(database)
-                    .listing()
-                    .sources
-                    .associate { it.key to it.id },
-        )
-    }
-
     /** [saved] is what confirming reported, and the change it made. */
     private suspend fun view(
         shown: Previewed,
@@ -354,7 +321,7 @@ class Runs(
             saved = saved != null,
             questions = shown.adding.questions,
             notes = shown.notes,
-            context = context(),
+            context = reportContext(ledger.database),
             answers = this,
             extra = only,
             confirm =
@@ -385,7 +352,7 @@ class Runs(
             kind,
             report,
             saved,
-            context = context(),
+            context = reportContext(ledger.database),
             confirm =
                 if (!saved && report.status == RequestStatus.READY) {
                     PageAction(kind.confirm) { confirm() }

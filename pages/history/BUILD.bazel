@@ -1,0 +1,64 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_export //core/db
+# gazelle:kmp_export //core/engine
+# gazelle:kmp_export //core/queries
+# gazelle:kmp_export //pages/parts
+# gazelle:kmp_export //pages/sources
+
+kmp_library(
+    name = "history",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    plugins = ["serialization"],
+    visibility = ["//visibility:public"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    exports = [
+        "//core/db",
+        "//core/engine",
+        "//core/queries",
+        "//pages/parts",
+        "//pages/sources",
+    ],
+    deps = [
+        "//core/model",
+        "//pages/frame",
+        "//utils/bigdecimal",
+        "//utils/coroutines",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:kotlinx_serialization_core",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    associate = ":history",
+    jvm_deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "//core/db",
+        "//core/engine",
+        "//core/model",
+        "//core/queries",
+        "//test/core/db",
+        "//utils/bigdecimal",
+        "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:sqldelight_async_extensions",
+        "//core/sampledata",
+    ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    plugins = ["serialization"],
+)

@@ -258,8 +258,8 @@ and from the message that ends [long work](README.md#long-work).
 
 | For | There is | How fast |
 |---|---|---|
-| The list | `HistoryQueries.changes` | 1 second a part |
-| One change | `HistoryQueries.change`, which lists all of it for now | Counts 10 seconds, a list 1 second a part |
+| The list | `ChangeQueries.before` | 1 second a part |
+| One change | `ChangeQueries.changes`, `altered` and `made` | Counts 10 seconds, a list 1 second a part |
 | The history of a payment | `HistoryQueries.transaction` | 1 second |
 | Which version of the app | `workedOutAgainBy`, in the engine | With the list |
 | A preview of undoing, or doing it | `previewRequest`, `ImportPreview.confirm` | As for [Why](evidence.md#queries) |
@@ -273,14 +273,14 @@ did to each source, which transactions it made, complete earlier versions, and
 to categories, the accounts of the payments that it altered and how many of its sources have been erased since. A save that
 alters nothing is no change.
 
-**The queries, with the page** (U20), each with a limit in `QuerySpeedTest`:
+**The queries, with the page** are `ChangeQueries`, each with a limit in `QuerySpeedTest`:
 
-- **`HistoryQueries.changes`:** the filters above, and a start at a month. The filter by account reads `change_account` for
+- **`ChangeQueries.before` and `after`:** the filters above, and a start at a month. The filter by account reads `change_account` for
   payments and `entity_history` for names, numbers and owners. For each line its cause (the sources with their
   action, the decisions and edits by kind, the version), the names it needs, the counts, and whether it was undone. Folding
   alike lines is worked out in the page's model.
-- **`HistoryQueries.change`:** on top of what U6 adds: the counts by what differs, and each list in parts, with search and one
-  account. "After" is the earlier version that the next change of that payment kept, or the payment as it is now.
+- **`ChangeQueries.changes`, `altered` and `made`:** what a change did. What it made is read in parts, with search and one
+  account, and what it altered is counted by what differs in the page's model. "After" is the earlier version that the next change of that payment kept, or the payment as it is now.
 - **Later changes of the same things,** by transaction and by entity and fact.
 
 ## What smaller front ends leave out

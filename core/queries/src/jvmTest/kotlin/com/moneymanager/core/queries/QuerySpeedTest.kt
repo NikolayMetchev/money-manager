@@ -181,6 +181,14 @@ class QuerySpeedTest {
         val history = HistoryQueries(database)
         val changes = timed("changes", Limits.PART) { history.changes(100) }
         timed("one change", Limits.PART) { history.change(changes.first().id) }
+        val past = ChangeQueries(database)
+        timed("history, newest", Limits.PART) { past.before(ChangeFilter(), 100) }
+        timed("history, only mine", Limits.PART) { past.before(ChangeFilter(mine = true), 100) }
+        timed("history, of an account", Limits.PART) { past.before(ChangeFilter(entity = 1), 100) }
+        timed("history, how many fit", Limits.PART) { past.matching(ChangeFilter(mine = true)) }
+        timed("history, months", Limits.PART) { past.months() }
+        timed("history, what a change made", Limits.PART) { past.made(changes.last().id, 100) }
+        timed("history, its accounts", Limits.PART) { past.accounts(changes.last().id) }
 
         timed("questions about one transaction", Limits.PART) {
             ToDoQueries(database).aboutTransaction(detail.id, LocalDate(2030, 1, 1))
