@@ -14,7 +14,9 @@ import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.spending.Period
 import com.moneymanager.pages.spending.SpendingCategoryRef
 import com.moneymanager.pages.spending.SpendingPages
+import com.moneymanager.pages.spending.UncategorisedGroupRef
 import com.moneymanager.pages.spending.UncategorisedRef
+import com.moneymanager.pages.transactions.TransactionPages
 import com.moneymanager.screens.frame.PaneContent
 import com.moneymanager.screens.frame.Screens
 import com.moneymanager.screens.parts.Notice
@@ -55,6 +57,7 @@ internal class SpendingState(
 /** The Spending place: a period, the page of a category, and the payments without one. */
 class SpendingScreens(
     private val pages: SpendingPages,
+    private val transactions: TransactionPages,
     memory: Memory? = null,
 ) : Screens {
     private val state = SpendingState(memory)
@@ -63,8 +66,9 @@ class SpendingScreens(
 
     override fun page(ref: PageRef): PaneContent? =
         when (ref) {
-            is SpendingCategoryRef -> ({ CategoryPane(pages, state, ref.category) })
-            is UncategorisedRef -> ({ UncategorisedPane(pages, state, ref.allTime) })
+            is SpendingCategoryRef -> ({ CategoryPane(pages, state, ref.category, ref.day) })
+            is UncategorisedRef -> ({ UncategorisedPane(pages, transactions, state, ref.allTime) })
+            is UncategorisedGroupRef -> ({ UncategorisedGroupPane(pages, transactions, state, ref) })
             else -> null
         }
 }

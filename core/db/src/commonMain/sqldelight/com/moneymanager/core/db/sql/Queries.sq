@@ -310,6 +310,20 @@ firstRecords:
 SELECT transaction_id, coalesce(min(record_id), 0) AS record_id FROM transaction_record_match
 WHERE transaction_id IN ? GROUP BY transaction_id;
 
+-- What the banks of these transactions call them, the newest source last.
+bankCategories:
+SELECT transaction_record_match.transaction_id, record_attribute.value,
+    coalesce(source_institution.institution, source_strategy.strategy, '') AS said_by
+FROM transaction_record_match
+JOIN record_attribute ON record_attribute.record_id = transaction_record_match.record_id
+JOIN attribute_name ON attribute_name.id = record_attribute.attribute_name_id AND attribute_name.name = :name
+JOIN transaction_record ON transaction_record.id = transaction_record_match.record_id
+JOIN source ON source.id = transaction_record.source_id
+LEFT JOIN source_institution ON source_institution.source_id = source.id
+LEFT JOIN source_strategy ON source_strategy.source_id = source.id
+WHERE transaction_record_match.transaction_id IN :ids
+ORDER BY transaction_record_match.transaction_id, source.produced_at, transaction_record.id;
+
 -- Events of these days that were read and aren't counted yet.
 setAsideEvents:
 SELECT count(DISTINCT record_set_aside.event_record_id) FROM transaction_record

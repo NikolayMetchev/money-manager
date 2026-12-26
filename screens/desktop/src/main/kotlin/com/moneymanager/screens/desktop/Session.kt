@@ -227,7 +227,7 @@ internal class Session(
                 sources.runs.readAs(source, name)
                 replace(ReportRef)
             },
-            SpendingScreens(spendingPages, remembered),
+            SpendingScreens(spendingPages, transactionPages, remembered),
             SourceScreens(sources.pages, sources.runs, app.vault, remembered = remembered[SOURCE_FILTER]) {
                 remembered[SOURCE_FILTER] = it
             },

@@ -31,8 +31,11 @@ import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.spending.Assignment
 import com.moneymanager.pages.spending.GroupOrder
 import com.moneymanager.pages.spending.PaymentGroup
+import com.moneymanager.pages.spending.PaymentLine
 import com.moneymanager.pages.spending.SpendingPages
+import com.moneymanager.pages.spending.UncategorisedGroupRef
 import com.moneymanager.pages.spending.UncategorisedModel
+import com.moneymanager.pages.transactions.TransactionPages
 import com.moneymanager.screens.frame.PageRead
 import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.frame.ReadContent
@@ -59,6 +62,7 @@ private const val MORE_PAYMENTS = 100
 @Composable
 internal fun PaneScope.UncategorisedPane(
     pages: SpendingPages,
+    transactions: TransactionPages,
     state: SpendingState,
     startsAllTime: Boolean,
 ) {
@@ -82,6 +86,8 @@ internal fun PaneScope.UncategorisedPane(
     var reviewing by rememberSaveable { mutableStateOf(false) }
     var leftOut by rememberSaveable { mutableStateOf(emptySet<String>()) }
     val known = (categories as? PageRead.Ready)?.value.orEmpty()
+    val purchases = purchaseFinder(transactions)
+    val small = Theme.smallScreen
 
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp)) {
         PageHeading("No category", back = back)
@@ -90,6 +96,7 @@ internal fun PaneScope.UncategorisedPane(
             Choices(listOf(false, true), allTime, { allTime = it }, { if (it) "All time" else period.title })
         }
         SaveNotices(pages)
+        purchases.Notices()
         ReadContent(result) { [readSpan, read] ->
             val model = read.model(wentOut, order)
             if (model.count == 0) {
@@ -132,49 +139,26 @@ internal fun PaneScope.UncategorisedPane(
             val list = remember(readSpan, wentOut, order) { LazyListState() }
             LazyColumn(Modifier.fillMaxSize(), state = list) {
                 for (group in model.groups.take(shownGroups)) {
-                    val open = group.key in unfolded
+                    // A small screen has a page for each group, and a wide one unfolds it where it is.
+                    val open = !small && group.key in unfolded
                     item(group.key) {
-                        GroupHeading(pages, group, known, open, unticked) {
-                            unfolded = if (open) unfolded - group.key else unfolded + group.key
-                            shownPayments = PAYMENTS
+                        GroupHeading(group, open, onToggle = {
+                            if (small) {
+                                open(UncategorisedGroupRef(group.key, wentOut, allTime))
+                            } else {
+                                unfolded = if (open) unfolded - group.key else unfolded + group.key
+                                shownPayments = PAYMENTS
+                            }
+                        }) {
+                            GroupAnswers(pages, group, known, unticked, purchases)
                         }
                     }
                     if (open) {
                         for (payment in group.payments.take(shownPayments)) {
                             item("${group.key} ${payment.transaction} ${payment.amount}") {
-                                Row(Modifier.padding(start = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    ListRow(
-                                        payment.description,
-                                        Modifier.weight(1f),
-                                        date = payment.date,
-                                        amounts = listOf(payment.amount),
-                                        ticked = if (group.unidentified) null else payment.record !in unticked,
-                                        chosen = chosen == TransactionRef(payment.transaction),
-                                        onClick = {
-                                            if (group.unidentified) {
-                                                open(TransactionRef(payment.transaction))
-                                            } else {
-                                                unticked =
-                                                    if (payment.record in unticked) {
-                                                        unticked - payment.record
-                                                    } else {
-                                                        unticked + payment.record
-                                                    }
-                                            }
-                                        },
-                                    )
-                                    Column(
-                                        Modifier
-                                            .clickable(role = Role.Button) { open(TransactionRef(payment.transaction)) }
-                                            .semantics { contentDescription = "Open ${payment.description} of ${payment.date}" }
-                                            .touchable(34.dp)
-                                            .padding(horizontal = 8.dp),
-                                        verticalArrangement = Arrangement.Center,
-                                    ) {
-                                        Symbol(Icon.RIGHT, Theme.colours.quiet, size = 14.dp)
-                                    }
+                                PaymentRow(group, payment, unticked, purchases, Modifier.padding(start = 24.dp)) {
+                                    unticked = unticked.toggled(it)
                                 }
-                                Rule()
                             }
                         }
                         item("${group.key} end") {
@@ -192,7 +176,68 @@ internal fun PaneScope.UncategorisedPane(
             }
         }
     }
+    purchases.Dialogs()
 }
+
+/** One group as a page, on a small screen. */
+@Composable
+internal fun PaneScope.UncategorisedGroupPane(
+    pages: SpendingPages,
+    transactions: TransactionPages,
+    state: SpendingState,
+    ref: UncategorisedGroupRef,
+) {
+    val started by read(pages) { pages.start() }
+    val period = state.period ?: (started as? PageRead.Ready)?.value
+    if (period == null) {
+        ReadContent(started) {}
+        return
+    }
+    val span = period.takeUnless { ref.allTime }
+    val result by read(pages, span, people) { pages.uncategorised(span, people) }
+    val categories by read(pages) { pages.categories() }
+    var shownPayments by rememberSaveable { mutableIntStateOf(PAYMENTS) }
+    var unticked by rememberSaveable { mutableStateOf(emptySet<Long>()) }
+    val known = (categories as? PageRead.Ready)?.value.orEmpty()
+    val purchases = purchaseFinder(transactions)
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp)) {
+        ReadContent(result) { read ->
+            val group = read.model(ref.wentOut, GroupOrder.MOST).groups.firstOrNull { it.key == ref.group }
+            if (group == null) {
+                PageHeading("No category", back = back)
+                SaveNotices(pages)
+                Empty("Nothing is left here")
+                return@ReadContent
+            }
+            PageHeading(group.name, facts = listOf(countOf(group.count), if (ref.wentOut) "Went out" else "Came in"), back = back)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                for (total in group.totals) AmountText(total, color = Theme.colours.ink, whole = true)
+            }
+            SaveNotices(pages)
+            purchases.Notices()
+            // With all of them given, there is nothing to stay for, and the list says what was saved.
+            GroupAnswers(pages, group, known, unticked, purchases) { given -> if (given == group.count) close() }
+            LazyColumn(Modifier.fillMaxSize()) {
+                for (payment in group.payments.take(shownPayments)) {
+                    item("${payment.transaction} ${payment.amount}") {
+                        PaymentRow(group, payment, unticked, purchases) { unticked = unticked.toggled(it) }
+                    }
+                }
+                item("end") {
+                    GroupEnd(pages, group, known, unticked, group.payments.size - shownPayments) {
+                        shownPayments += MORE_PAYMENTS
+                    }
+                }
+            }
+        }
+    }
+    purchases.Dialogs()
+}
+
+private fun Set<Long>.toggled(record: Long) = if (record in this) this - record else this + record
+
+private fun countOf(payments: Int) = if (payments == 1) "1 payment" else "$payments payments"
 
 private fun PaymentGroup.records(unticked: Set<Long> = emptySet()) = payments.map { it.record }.filter { it !in unticked }
 
@@ -201,7 +246,7 @@ private fun PaymentGroup.accepted() = Assignment(records(), CategoryChoice.Exist
 @Composable
 private fun Summary(model: UncategorisedModel) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Words("${model.count} ${if (model.count == 1) "payment" else "payments"}")
+        Words(countOf(model.count))
         for (total in model.totals) AmountText(total, color = Theme.colours.ink, whole = true)
     }
 }
@@ -226,7 +271,7 @@ private fun Review(
             item(group.key) {
                 ListRow(
                     "${group.name}: ${group.suggestion?.name}",
-                    about = "${group.count} ${if (group.count == 1) "payment" else "payments"}",
+                    about = listOfNotNull(countOf(group.count), group.accordingTo?.let { "according to $it" }).joinToString(", "),
                     amounts = group.totals,
                     ticked = group.key !in leftOut,
                     onClick = { onToggle(group.key) },
@@ -238,13 +283,11 @@ private fun Review(
 }
 
 @Composable
-private fun PaneScope.GroupHeading(
-    pages: SpendingPages,
+private fun GroupHeading(
     group: PaymentGroup,
-    categories: List<CategoryNode>,
     open: Boolean,
-    unticked: Set<Long>,
     onToggle: () -> Unit,
+    answers: @Composable () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
         Row(
@@ -254,35 +297,86 @@ private fun PaneScope.GroupHeading(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Symbol(if (open) Icon.DOWN else Icon.RIGHT, Theme.colours.quiet, Modifier.padding(top = 12.dp), 12.dp)
-            ListRow(
-                group.name,
-                Modifier.weight(1f),
-                about = "${group.count} ${if (group.count == 1) "payment" else "payments"}",
-                amounts = group.totals,
-            )
+            ListRow(group.name, Modifier.weight(1f), about = countOf(group.count), amounts = group.totals)
         }
-        FlowRow(
-            Modifier.padding(start = 24.dp, bottom = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (group.unidentified) {
-                Remark("Nobody has said where this went")
-                TextAction(PageAction("To do") { goTo(Place.TO_DO) })
-            } else {
-                group.suggestion?.let { suggestion ->
-                    Words("Suggested: ${suggestion.name}", style = Theme.type.small)
-                    TextAction(
-                        PageAction("Accept", writes = true) {
-                            pages.give(group.name, listOf(Assignment(group.records(unticked), CategoryChoice.Existing(suggestion.id))))
-                        },
-                    )
-                }
-                CategoryPicker("Choose", categories, { choice ->
-                    pages.give(group.name, listOf(Assignment(group.records(unticked), choice)))
-                })
+        Column(Modifier.padding(start = 24.dp, bottom = 6.dp)) { answers() }
+        Rule()
+    }
+}
+
+/** What a group can be given, with what is suggested and what a bank calls it. */
+@Composable
+private fun PaneScope.GroupAnswers(
+    pages: SpendingPages,
+    group: PaymentGroup,
+    categories: List<CategoryNode>,
+    unticked: Set<Long>,
+    purchases: PurchaseFinder,
+    onGiven: (Int) -> Unit = {},
+) {
+    fun give(choice: CategoryChoice) {
+        val records = group.records(unticked)
+        pages.give(group.name, listOf(Assignment(records, choice)))
+        onGiven(records.size)
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        if (group.unidentified) {
+            Remark("Nobody has said where this went")
+            TextAction(PageAction("To do") { goTo(Place.TO_DO) })
+            return@FlowRow
+        }
+        group.suggestion?.let { suggestion ->
+            val according = group.accordingTo?.let { ", according to $it" }.orEmpty()
+            Words("Suggested: ${suggestion.name}$according", style = Theme.type.small)
+            TextAction(PageAction("Accept", writes = true) { give(CategoryChoice.Existing(suggestion.id)) })
+        }
+        group.bankSays?.let { Words(it, style = Theme.type.small, color = Theme.colours.quiet) }
+        CategoryPicker("Choose", categories, ::give)
+        group.payments
+            .singleOrNull()
+            ?.takeIf { it.findsPurchase }
+            ?.let { purchases.Action(it.transaction) }
+    }
+}
+
+/** A payment of an unfolded group: ticking it leaves it out of what the group is given. */
+@Composable
+private fun PaneScope.PaymentRow(
+    group: PaymentGroup,
+    payment: PaymentLine,
+    unticked: Set<Long>,
+    purchases: PurchaseFinder,
+    modifier: Modifier = Modifier,
+    onTick: (Long) -> Unit,
+) {
+    // A date in its own column leaves a narrow screen no room for the rest.
+    val small = Theme.smallScreen
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ListRow(
+                payment.description,
+                Modifier.weight(1f),
+                about = if (small) payment.date else "",
+                date = if (small) "" else payment.date,
+                amounts = listOf(payment.amount),
+                ticked = if (group.unidentified) null else payment.record !in unticked,
+                chosen = chosen == TransactionRef(payment.transaction),
+                onClick = {
+                    if (group.unidentified) open(TransactionRef(payment.transaction)) else onTick(payment.record)
+                },
+            )
+            Column(
+                Modifier
+                    .clickable(role = Role.Button) { open(TransactionRef(payment.transaction)) }
+                    .semantics { contentDescription = "Open ${payment.description} of ${payment.date}" }
+                    .touchable(34.dp)
+                    .padding(horizontal = 8.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Symbol(Icon.RIGHT, Theme.colours.quiet, size = 14.dp)
             }
         }
+        if (payment.findsPurchase) purchases.Action(payment.transaction)
         Rule()
     }
 }

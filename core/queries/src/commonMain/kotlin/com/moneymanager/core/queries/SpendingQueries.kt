@@ -137,6 +137,7 @@ class SpendingQueries(
                     .map { it.transaction }
                     .toSet()
             val suggestions = mutableMapOf<AccountKey, Long>()
+            val paid = mutableSetOf<AccountKey>()
             val found = mutableMapOf<Pair<AccountKey, Boolean>, MutableList<Found>>()
             // Oldest first, so that the latest category stays.
             for (payment in read.payments) {
@@ -144,11 +145,12 @@ class SpendingQueries(
                     if (change.compareTo(BigDecimal.ZERO) == 0) continue
                     val other = payment.other(asset, change)
                     val category = payment.category
+                    if (change < BigDecimal.ZERO) paid += other
                     if (category != null) {
                         suggestions[other] = category
                     } else if (payment.isUnexplained(span, payslips)) {
                         val out = change < BigDecimal.ZERO
-                        found.getOrPut(other to out) { mutableListOf() } += Found(payment, asset, change.abs())
+                        found.getOrPut(other to out) { mutableListOf() } += Found(payment, asset, change.abs(), !out && other in paid)
                     }
                 }
             }
@@ -169,6 +171,12 @@ class SpendingQueries(
                     .associate { it.id to it.description }
             val names = accountNames()
             val categories = categories().associateBy { it.id }
+            val named = categories.values.groupBy { plain(it.name) }
+            // The newest source comes last, so its words are the ones that stay.
+            val said =
+                ids
+                    .flatMap { queries.bankCategories(BANK_CATEGORY, it).awaitAsList() }
+                    .associate { it.transaction_id to (it.value_ to it.said_by) }
             found.map { [key, payments] ->
                 UnexplainedGroup(
                     names.of(key.first),
@@ -184,12 +192,36 @@ class SpendingQueries(
                                 descriptions[item.payment.transaction].orEmpty(),
                                 read.asset(item.asset),
                                 item.amount,
+                                item.paidBefore,
                             )
                         },
                     suggestions[key.first]?.let(categories::get)?.let { CategoryName(it.id, it.name) },
+                    bankCategory(payments.asReversed().mapNotNull { said[it.payment.transaction] }, named),
                 )
             }
         }
+
+    /**
+     * What is said of most of a group's payments, the newest of the most common first. [named] is every category by its
+     * name, as only a name that one category has is offered.
+     */
+    private fun bankCategory(
+        newestFirst: List<Pair<String, String>>,
+        named: Map<String, List<CategoryNode>>,
+    ): BankCategory? {
+        val [words, saidBy] =
+            newestFirst
+                .groupBy { plain(it.first) }
+                .values
+                .maxByOrNull { it.size }
+                ?.first()
+                ?: return null
+        val category = named[plain(words)]?.singleOrNull()
+        return BankCategory(words, saidBy, category?.let { CategoryName(it.id, it.name) })
+    }
+
+    /** "eating_out" and "Eating out" are one name. */
+    private fun plain(name: String): String = name.replace('_', ' ').trim().lowercase()
 
     /** Linked refunds and payslips aren't among the payments without a category. */
     private fun Payment.isUnexplained(
@@ -293,6 +325,7 @@ class SpendingQueries(
         val payment: Payment,
         val asset: AssetKey,
         val amount: BigDecimal,
+        val paidBefore: Boolean,
     )
 
     private class Read(

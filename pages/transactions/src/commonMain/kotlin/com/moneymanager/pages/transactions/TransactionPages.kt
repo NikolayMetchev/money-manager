@@ -17,6 +17,7 @@ import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.queries.AccountKey
 import com.moneymanager.core.queries.AccountQueries
 import com.moneymanager.core.queries.AssetKey
+import com.moneymanager.core.queries.CategoryName
 import com.moneymanager.core.queries.CategoryNode
 import com.moneymanager.core.queries.DetailQueries
 import com.moneymanager.core.queries.LikelyQueries
@@ -94,7 +95,9 @@ data class Choices(
 data class TransactionActions(
     val id: Long,
     val voided: Boolean,
-    val category: String?,
+    val category: CategoryName?,
+    /** The day it happened, whose month the category is looked at in. */
+    val day: LocalDate,
     /** The purchase that it refunds, as the list names it. */
     val refundOf: RowModel?,
     val refunds: List<RowModel>,
@@ -409,7 +412,8 @@ class TransactionPages(
             TransactionActions(
                 transaction,
                 detail.voidReason != null,
-                detail.category?.name,
+                detail.category,
+                LocalDate.parse(detail.date),
                 detail.refundOf?.let(linked::get)?.let { rowModel(it) },
                 detail.refunds.mapNotNull(linked::get).map { rowModel(it) },
                 mayRefund = row.changes.any { it.value > BigDecimal.ZERO } && !row.exchange && detail.refunds.isEmpty(),

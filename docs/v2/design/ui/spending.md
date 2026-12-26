@@ -153,8 +153,10 @@ all 212 payments to a supermarket. It is opened from the "No category" line, for
   chosen currency, by amount.
 - **A suggestion is what the latest earlier payment to the same account was given.** It isn't stored or counted until it is
   accepted.
-- **What a bank calls it is shown beside, as its words.** If there is a category of that name, it is also offered as a
-  suggestion, "according to Monzo". (This is [question 45](../../decisions.md#undecided).)
+- **What a bank calls it is shown beside, as its words:** the [detail](../database/attributes.md) "Bank's category" that
+  most of the group has, and of one payment the newest source's. If exactly one category has that name, whatever its capitals
+  and with "_" read as a space, it is also offered as a suggestion, "according to Monzo". What an earlier payment was given
+  comes first, and then the bank's words are only shown. (This is [question 45](../../decisions.md#undecided).)
 - **A group can be unfolded to leave some out,** or to give one payment something else.
 - **"Accept all suggestions" shows the list of them first,** each with its count, and any can be taken out.
 - **What was answered goes,** and the next one moves up. "Undo" is beside it until the next answer, and in History after that.
@@ -163,8 +165,8 @@ all 212 payments to a supermarket. It is opened from the "No category" line, for
 - **A database starts without categories.** (This is [question 46](../../decisions.md#undecided).)
 - **A payment to several accounts** is under the one that got the most.
 - **Money that came in from an account that was paid before** also offers "Find the purchase", as it may be a
-  [refund](transactions.md#the-purchase-of-a-refund). A refund of a payment without a category goes when its purchase is
-  answered.
+  [refund](transactions.md#the-purchase-of-a-refund). It is beside each such payment of an unfolded group, and beside a
+  group of one. A refund of a payment without a category goes when its purchase is answered.
 - **Unidentified has no "Choose" for all at once,** as its payments have nothing in common. It leads to them, and to
   [To do](todo.md), where saying where the money went may show that it wasn't spending at all.
 
@@ -213,6 +215,7 @@ page](transactions.md#a-transaction).
 | From here | To |
 |---|---|
 | A category | [Its page](#a-category), for the same period |
+| The category of a transaction | [Its page](#a-category), for the month of the payment |
 | "No category" | [No category yet](#no-category-yet), for the same period |
 | Pay | [The payslips](pay.md#all-pay) of the period |
 | Who was paid, or a column of a category | [Transactions](transactions.md), filtered |

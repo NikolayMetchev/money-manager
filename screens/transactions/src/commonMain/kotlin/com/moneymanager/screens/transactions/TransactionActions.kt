@@ -8,12 +8,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.pages.spending.SpendingCategoryRef
 import com.moneymanager.pages.transactions.RowModel
 import com.moneymanager.pages.transactions.TransactionPages
 import com.moneymanager.screens.frame.PageRead
 import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.parts.AppDialog
 import com.moneymanager.screens.parts.AskDialog
+import com.moneymanager.screens.parts.LinkRow
 import com.moneymanager.screens.parts.ListRow
 import com.moneymanager.screens.parts.Notice
 import com.moneymanager.screens.parts.TextAction
@@ -43,7 +45,7 @@ internal fun PaneScope.transactionActions(
         }
 
         Asked.REFUND -> {
-            RefundDialog(pages, transaction) { asked = null }
+            PurchaseDialog(pages, transaction) { asked = null }
         }
 
         Asked.REMOVE -> {
@@ -83,7 +85,9 @@ internal fun PaneScope.transactionActions(
         if (saves.saved?.key == transaction && saves.saved?.undo != null) {
             item { Notice("Saved", action = PageAction("Undo", writes = true) { pages.saves.undo() }) }
         }
-        found.category?.let { item { Words("Category: $it") } }
+        found.category?.let { category ->
+            item { LinkRow("Category: ${category.name}", { open(SpendingCategoryRef(category.id, found.day)) }) }
+        }
         found.refundOf?.let { purchase ->
             item { Words("Refunds") }
             item { Linked(purchase) }
@@ -142,10 +146,12 @@ internal fun DidNotHappenDialog(
     }
 }
 
+/** Looks for the purchase that [transaction], money that came back, refunds. */
 @Composable
-private fun PaneScope.RefundDialog(
+fun PaneScope.PurchaseDialog(
     pages: TransactionPages,
     transaction: Long,
+    onChosen: () -> Unit = {},
     onDone: () -> Unit,
 ) {
     val result by read(pages, transaction) { pages.purchases(transaction) }
@@ -159,6 +165,7 @@ private fun PaneScope.RefundDialog(
                 amounts = purchase.row.amounts,
                 note = purchase.refunded,
                 onClick = {
+                    onChosen()
                     pages.refund(transaction, purchase.row.id)
                     onDone()
                 },
@@ -169,7 +176,7 @@ private fun PaneScope.RefundDialog(
 
 /** A save that changes more than the person knows about waits for this. */
 @Composable
-internal fun SaveQuestion(pages: TransactionPages) {
+fun SaveQuestion(pages: TransactionPages) {
     val saves by pages.saves.state.collectAsState()
     val asking = saves.asking ?: return
     AskDialog(
