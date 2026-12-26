@@ -498,6 +498,9 @@ exclude:
   # "never used". Bazel evaluates every one of these files on each build.
   - name: Annotator
     paths:
+      # The Pages and Dokka rules, loaded and called by BUILD files outside the sync.
+      - bazel/kmp/dokka/dokka.bzl
+      - bazel/pages/pages.bzl
       - bazel/kmp/android/aar.bzl
       - bazel/kmp/android/extensions.bzl
       - bazel/kmp/checks/checks.bzl
