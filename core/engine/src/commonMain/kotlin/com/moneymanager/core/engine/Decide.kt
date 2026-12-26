@@ -166,7 +166,7 @@ suspend fun MoneyManagerDatabase.withdrawDecision(
         val records = decisionsQueries.decisionRecords(decision).awaitAsList()
         preserveShown(records, change)
         // Asked before it goes, as what it is about says whether anything can change by it.
-        val quiet = decisionOnlyShows(decision) || withdrawalOnlyCompares(decision)
+        val quiet = decisionOnlyShows(decision) || decisionOnlyCompares(decision)
         decisionsQueries.withdrawDecision(decision, change)
         if (quiet) {
             shown(change)

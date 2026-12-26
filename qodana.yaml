@@ -667,19 +667,17 @@ exclude:
     paths:
       # [2] - temporary: SIGN_IN: used only higher in the stack. This line goes with the first use.
       - app/remotestorage/core/src/commonMain/kotlin/com/moneymanager/remotestorage/Unattended.kt
-      # [2] - temporary: dropUnalteredVersions, transactionVersions: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: transactionVersions: used only higher in the stack. This line goes with the first use.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/Decisions.kt
       # [2] - temporary: mergesInForce: used only higher in the stack. This line goes with the first use.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/FeeAccounts.kt
-      # [2] - temporary: editCategory, removeCategory: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: editCategory: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/CategoryEdits.kt
       # [2] - temporary: Adoptions, adopt, adoptions, carried: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Comparisons.kt
-      # [2] - temporary: decisionOnlyShows: used only higher in the stack. This line goes with the first use.
-      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Decide.kt
       # [2] - temporary: dateOf: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/DecisionsInForce.kt
-      # [2] - temporary: MergeRefused, ShownTransaction: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: ShownTransaction: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/ImportReport.kt
       # [2] - temporary: WORKED_OUT_SET_ASIDE, age, claims, conclude: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Legs.kt

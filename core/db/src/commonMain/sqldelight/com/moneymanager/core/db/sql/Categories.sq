@@ -206,10 +206,8 @@ restoreCategory:
 DELETE FROM category_removed WHERE category_id = ?;
 
 saveCategoryVersion:
-INSERT OR IGNORE INTO category_version (category_id, change_id, content) VALUES (?, ?, ?);
-
-changeAltersCategories:
-SELECT EXISTS (SELECT 1 FROM category_version WHERE change_id = ?);
+INSERT INTO category_version (category_id, change_id, content) VALUES (?, ?, ?)
+ON CONFLICT (category_id, change_id) DO UPDATE SET content = excluded.content;
 
 categoryVersions:
 SELECT * FROM category_version WHERE category_id = ? ORDER BY change_id;
@@ -290,31 +288,6 @@ SELECT active_category.id, active_category.name FROM active_category
 LEFT JOIN category_parent ON category_parent.category_id = active_category.id
 WHERE category_parent.parent_id IS :parent_id ORDER BY active_category.name, active_category.id;
 
-categoryDecisionsInChange:
-SELECT decision.id FROM decision
-WHERE change_id = ? AND (
-    EXISTS (SELECT 1 FROM decision_category WHERE decision_category.decision_id = decision.id)
-    OR EXISTS (SELECT 1 FROM decision_category_none WHERE decision_category_none.decision_id = decision.id)
-) AND NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision.id)
-ORDER BY decision.id;
-
-categoryRemovalChange:
-SELECT MAX(change_id) FROM category_version WHERE category_id = ?;
-
-
-removedCategory:
-SELECT category.* FROM category JOIN category_removed ON category_removed.category_id = category.id WHERE category.id = ?;
-
-categoryTransactionsInChange:
-SELECT DISTINCT transaction_record_match.transaction_id FROM decision
-JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision.id
-JOIN transaction_record_match ON transaction_record_match.record_id = decision_transaction_record.record_id
-WHERE decision.change_id = ? AND (
-    EXISTS (SELECT 1 FROM decision_category WHERE decision_category.decision_id = decision.id)
-    OR EXISTS (SELECT 1 FROM decision_category_none WHERE decision_category_none.decision_id = decision.id)
-)
-ORDER BY transaction_record_match.transaction_id;
-
 
 saveRefundIdentifierByName:
 INSERT INTO record_refund (record_id, type_id, value)
@@ -322,3 +295,21 @@ SELECT :record_id, id, :identifier_value FROM transaction_identifier_type WHERE 
 
 clearRecordRefunds:
 DELETE FROM record_refund WHERE record_id = ?;
+
+categoryEvenIfRemoved:
+SELECT * FROM category WHERE id = ?;
+
+isCategoryRemoved:
+SELECT EXISTS (SELECT 1 FROM category_removed WHERE category_id = ?);
+
+categoryVersion:
+SELECT content FROM category_version WHERE category_id = ? AND change_id = ?;
+
+categoryVersionsOfChange:
+SELECT category_id, content FROM category_version WHERE change_id = ? ORDER BY category_id;
+
+categoryChangedSince:
+SELECT change_id, content FROM category_version WHERE category_id = ? AND change_id > ? ORDER BY change_id DESC;
+
+categoryInUse:
+SELECT EXISTS (SELECT 1 FROM transaction_category_choice WHERE category_id = ? AND has_category = 1);

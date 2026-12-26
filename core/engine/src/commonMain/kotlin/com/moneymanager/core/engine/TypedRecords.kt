@@ -443,6 +443,7 @@ internal fun RequestDecision.about(saved: List<SavedTyped>): RequestDecision {
         is RequestDecision.TypeWorth,
         is RequestDecision.LoseAgain,
         is RequestDecision.CloseQuestion,
+        is RequestDecision.DecideAgain,
         -> this
     }
 }
