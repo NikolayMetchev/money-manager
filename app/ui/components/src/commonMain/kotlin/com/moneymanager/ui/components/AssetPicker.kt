@@ -10,7 +10,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import com.moneymanager.domain.model.Asset
 import com.moneymanager.domain.model.AssetId
 import com.moneymanager.domain.model.CryptoAsset

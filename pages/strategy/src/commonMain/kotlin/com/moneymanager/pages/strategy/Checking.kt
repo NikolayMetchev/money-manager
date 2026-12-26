@@ -166,9 +166,8 @@ class FileChecking internal constructor(
     ): ImportReport {
         val account = file.account ?: typed
         val told = SourceFile(file.name, file.bytes, account, file.typed)
-        val reading = readFile(told, Clock.System.now(), listOf(draft)).askingForAccount(account)
         val batch =
-            when (reading) {
+            when (val reading = readFile(told, Clock.System.now(), listOf(draft)).askingForAccount(account)) {
                 is FileReading.Read -> reading.file
                 is FileReading.CannotRead -> throw IllegalArgumentException(reading.reason)
                 else -> throw IllegalArgumentException("The draft doesn't fit ${file.name}")

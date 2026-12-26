@@ -49,6 +49,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -108,7 +109,7 @@ private suspend fun Shown.add(file: SourceFile) {
 }
 
 private suspend fun database(): ByteArray {
-    val file = File.createTempFile("source", ".db")
+    val file = withContext(Dispatchers.IO) { File.createTempFile("source", ".db") }
     try {
         file.delete()
         JdbcSqliteDriver("jdbc:sqlite:${file.path}").use { driver ->

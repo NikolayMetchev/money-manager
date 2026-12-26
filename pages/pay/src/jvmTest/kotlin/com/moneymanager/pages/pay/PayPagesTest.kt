@@ -82,7 +82,7 @@ class PayPagesTest {
             assertEquals(listOf("month 2" to "Missing"), problems())
             val missing = assertNotNull(pages.missing(SUBJECT, payDay(2)))
             assertNotNull(missing.payment)
-            val form = assertNotNull(pages.fillPayslip(SUBJECT, payDay(2)))
+            val form = pages.fillPayslip(SUBJECT, payDay(2))
             assertEquals("Started from 28 April 2025", form.from)
             assertEquals("2", form.period)
             assertEquals("", form.problem(TODAY))
@@ -100,7 +100,7 @@ class PayPagesTest {
             val row = year().toCheck.single()
             val paid = assertIs<PaidWithoutRef>(row.ref)
             assertNotNull(pages.paidWithout(paid.subject, paid.transaction))
-            val form = assertNotNull(pages.fillPayslip(SUBJECT, payDay(2)))
+            val form = pages.fillPayslip(SUBJECT, payDay(2))
             assertTrue(form.takeReceived)
             save(pages.save(form))
             assertEquals(emptyList(), problems())
@@ -119,7 +119,7 @@ class PayPagesTest {
     fun `a form that does not add up cannot be saved and says why`() =
         payLedger {
             paid(1, 3)
-            val form = assertNotNull(pages.fillPayslip(SUBJECT, payDay(2)))
+            val form = pages.fillPayslip(SUBJECT, payDay(2))
             val empty = form.copy(lines = emptyList())
             assertEquals("A payslip needs a line", empty.problem(TODAY))
             assertIs<Outcome.Refused>(pages.save(empty))
@@ -162,7 +162,7 @@ class PayPagesTest {
     fun `a filled payslip offers each total as what it would be and takes them only when asked`() =
         payLedger {
             add(payslip(1, totals = true), payslip(3, totals = true))
-            val form = assertNotNull(pages.fillPayslip(SUBJECT, payDay(2)))
+            val form = pages.fillPayslip(SUBJECT, payDay(2))
             assertEquals(listOf("", ""), form.totals.map { it.amount })
             assertEquals(mapOf("Gross pay" to "2000", "Income tax" to "200"), form.totals.associate { it.figure to it.wouldBe.toString() })
             val taken = form.takingWouldBe()
@@ -233,7 +233,7 @@ class PayPagesTest {
     fun `a typed page of the form is read back as the payslip that was filled in`() =
         payLedger {
             paid(1, 3)
-            val form = assertNotNull(pages.fillPayslip(SUBJECT, payDay(2)))
+            val form = pages.fillPayslip(SUBJECT, payDay(2))
             val page = form.typedPage(TODAY)
             assertTrue("employer | $EMPLOYER" in page)
             assertTrue("month | 2" in page)

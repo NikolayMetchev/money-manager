@@ -146,7 +146,7 @@ class PayPages(
     suspend fun fillPayslip(
         subject: String,
         date: LocalDate,
-    ): PayForm? {
+    ): PayForm {
         val start = pay.start(subject, date) ?: return blankPayslip(subject, date)
         val missing =
             pay

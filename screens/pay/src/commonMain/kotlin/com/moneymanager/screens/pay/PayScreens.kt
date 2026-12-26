@@ -41,7 +41,7 @@ class PayScreens(
             is PaidWithoutRef -> ({ MissingPane(ref, { pages.paidWithout(ref.subject, ref.transaction) }, pages) })
             is PayYearRef -> ({ YearPane(pages, ref) })
             is PensionRef -> ({ PensionPane(pages, ref) })
-            is FillPayslipRef -> ({ FormPane(pages, why, ref) { listOfNotNull(pages.fillPayslip(ref.subject, ref.date)) } })
+            is FillPayslipRef -> ({ FormPane(pages, why, ref) { listOf(pages.fillPayslip(ref.subject, ref.date)) } })
             NewPayslipRef -> ({ FormPane(pages, why, ref) { listOf(pages.blankPayslip()) } })
             is FillYearRef -> ({ FormPane(pages, why, ref) { listOfNotNull(pages.fillYear(ref.subject, ref.start)) } })
             is CorrectPayslipRef -> ({ FormPane(pages, why, ref) { pages.correct(ref.transaction) } })

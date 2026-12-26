@@ -89,7 +89,7 @@ class UkP60E2ETest : DbTest() {
             val figures = repositories.transactionRepository.getP60Transfers().first()
             assertEquals(setOf(P60Line.PAY, P60Line.TAX, P60Line.NATIONAL_INSURANCE), figures.mapNotNull { it.line }.toSet())
             assertEquals(setOf("ACME WIDGETS LIMITED #4711"), figures.map { it.employment }.toSet())
-            assertEquals(setOf(2024), figures.mapNotNull { it.taxYear }.toSet())
+            assertEquals(setOf(2024), figures.map { it.taxYear }.toSet())
             assertEquals("1257L", figures.first().taxCode)
             assertEquals("6396/6000/36000", figures.first().niBands)
             assertEquals(

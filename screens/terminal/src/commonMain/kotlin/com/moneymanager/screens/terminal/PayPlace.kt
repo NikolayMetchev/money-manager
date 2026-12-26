@@ -382,7 +382,7 @@ internal fun PayFormPlace(
         read(scope.pages.ledger, ref, choice) {
             choice to
                 when (ref) {
-                    is FillPayslipRef -> listOfNotNull(pay.fillPayslip(ref.subject, ref.date))
+                    is FillPayslipRef -> listOf(pay.fillPayslip(ref.subject, ref.date))
                     NewPayslipRef -> listOf(pay.blankPayslip())
                     is FillYearRef -> listOfNotNull(pay.fillYear(ref.subject, ref.start))
                     is CorrectPayslipRef -> pay.correct(ref.transaction)
