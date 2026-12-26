@@ -21,6 +21,7 @@ class AndroidLedgerStore(
     override suspend fun open(location: String): Ledger {
         val path = Path(canonical(location))
         return openLedger(
+            store = this,
             location = path.toString(),
             exists = ledgerFileExists(path),
             format = { detectLedgerFormat(path) },

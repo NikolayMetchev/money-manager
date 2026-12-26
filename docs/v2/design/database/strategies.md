@@ -108,6 +108,11 @@ CREATE TABLE api_connection (
 );
 
 CREATE INDEX idx_api_connection_strategy ON api_connection(strategy_id);
+
+-- A person wants its downloads added without being asked each time.
+CREATE TABLE api_connection_unasked (
+    connection_id INTEGER PRIMARY KEY NOT NULL REFERENCES api_connection(id) ON DELETE CASCADE
+);
 ```
 
 The credentials file knows a connection by its name and its strategy's. If the database is lost, or made again from its files,

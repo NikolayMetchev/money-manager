@@ -71,6 +71,22 @@ CREATE TABLE import_folder_file_source (
 
 CREATE INDEX idx_import_folder_file_source ON import_folder_file_source(source_id);
 
+-- A file that was fetched and couldn't be read, so that it isn't fetched and read at every look. It is looked at again
+-- when its version, or what reads it, is another. One that a person left out is in import_folder_skipped.
+CREATE TABLE import_folder_not_added (
+    folder_id INTEGER NOT NULL,
+    file_key TEXT NOT NULL CHECK (length(file_key) > 0),
+    path TEXT NOT NULL CHECK (length(path) > 0 AND instr(path, char(92)) = 0),
+    version TEXT NOT NULL CHECK (length(version) > 0),
+    -- Of the file's bytes, by which it is known when it has been added some other way since.
+    checksum TEXT NOT NULL CHECK (length(checksum) = 64),
+    -- A checksum of the strategies, the account and the name that it was read with.
+    readers TEXT NOT NULL CHECK (length(readers) = 64),
+    reason TEXT NOT NULL CHECK (length(reason) > 0),
+    PRIMARY KEY (folder_id, file_key),
+    FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
 filesInFolder:
 SELECT * FROM import_folder_file WHERE folder_id = ? ORDER BY id;
 
@@ -162,6 +178,21 @@ placesForSource:
 SELECT import_folder_file.* FROM import_folder_file_source
 JOIN import_folder_file ON import_folder_file.id = import_folder_file_source.file_id
 WHERE import_folder_file_source.source_id = ? ORDER BY import_folder_file.id;
+
+rememberNotAdded:
+INSERT INTO import_folder_not_added (folder_id, file_key, path, version, checksum, readers, reason) VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (folder_id, file_key) DO UPDATE SET
+    path = excluded.path, version = excluded.version, checksum = excluded.checksum,
+    readers = excluded.readers, reason = excluded.reason;
+
+notAdded:
+SELECT * FROM import_folder_not_added WHERE folder_id = ? ORDER BY path;
+
+notAddedFile:
+SELECT * FROM import_folder_not_added WHERE folder_id = ? AND file_key = ?;
+
+forgetNotAdded:
+DELETE FROM import_folder_not_added WHERE folder_id = ? AND file_key = ?;
 
 removeFolder:
 DELETE FROM import_folder WHERE id = ?;

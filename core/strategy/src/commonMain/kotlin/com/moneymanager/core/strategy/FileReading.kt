@@ -1,6 +1,7 @@
 package com.moneymanager.core.strategy
 
 import com.moneymanager.core.engine.FileBatch
+import com.moneymanager.core.engine.KeptFile
 import com.moneymanager.core.engine.PdfContent
 import com.moneymanager.core.engine.PdfMethod
 import com.moneymanager.core.engine.PdfPageContent
@@ -198,17 +199,7 @@ private suspend fun batchOf(
     file: SourceFile,
     producedAt: Instant,
 ): ImportBatch {
-    val original =
-        if (file.bytes.isEmpty() && file.typed.isNotEmpty()) {
-            // A document typed by hand has its own content even though it has no original file.
-            file.typed.entries
-                .sortedBy { it.key }
-                .joinToString("\u001c") { [page, lines] -> "$page:" + lines.joinToString("\u001e") }
-                .encodeToByteArray()
-        } else {
-            file.bytes
-        }
-    val checksum = fileChecksum(original)
+    val checksum = fileChecksum(file.identityBytes())
     return ImportBatch(
         source = SourceKey(checksum),
         comparison = strategy.comparison,
@@ -221,6 +212,23 @@ private suspend fun batchOf(
         orders = output.orders,
     )
 }
+
+/** What tells this file from others. A document typed by hand has its own content though it has no original file. */
+private fun SourceFile.identityBytes(): ByteArray =
+    if (bytes.isEmpty() && typed.isNotEmpty()) {
+        typed.entries
+            .sortedBy { it.key }
+            .joinToString("\u001c") { [page, lines] -> "$page:" + lines.joinToString("\u001e") }
+            .encodeToByteArray()
+    } else {
+        bytes
+    }
+
+/** [file] as it is kept before it is read, or if nothing reads it. */
+suspend fun keptFile(
+    file: SourceFile,
+    time: Instant,
+): KeptFile = KeptFile(SourceKey(fileChecksum(file.identityBytes())), file.name, file.bytes, time)
 
 internal suspend fun fileChecksum(bytes: ByteArray): String =
     CryptographyProvider.Default

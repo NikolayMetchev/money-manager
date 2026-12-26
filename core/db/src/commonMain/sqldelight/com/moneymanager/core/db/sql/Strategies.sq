@@ -19,6 +19,11 @@ CREATE TABLE api_connection (
 
 CREATE INDEX idx_api_connection_strategy ON api_connection(strategy_id);
 
+-- A person wants its downloads added without being asked each time.
+CREATE TABLE api_connection_unasked (
+    connection_id INTEGER PRIMARY KEY NOT NULL REFERENCES api_connection(id) ON DELETE CASCADE
+);
+
 CREATE TABLE source_reading (
     change_id INTEGER NOT NULL,
     source_id INTEGER NOT NULL,
@@ -173,3 +178,12 @@ FROM record_line
 JOIN record_line_account_record ON record_line_account_record.record_line_id = record_line.id
 JOIN entity_record_entity ON entity_record_entity.entity_record_id = record_line_account_record.account_record_id
 WHERE record_line.source_id = ? AND record_line.standing = 'OWN';
+
+setConnectionUnasked:
+INSERT OR IGNORE INTO api_connection_unasked (connection_id) VALUES (?);
+
+clearConnectionUnasked:
+DELETE FROM api_connection_unasked WHERE connection_id = ?;
+
+unaskedConnections:
+SELECT connection_id FROM api_connection_unasked;

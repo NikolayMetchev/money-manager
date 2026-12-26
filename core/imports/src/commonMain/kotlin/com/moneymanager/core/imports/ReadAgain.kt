@@ -14,7 +14,9 @@ import com.moneymanager.core.strategy.FileReading
 import com.moneymanager.core.strategy.FolderScan
 import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.core.strategy.Strategy
+import com.moneymanager.core.strategy.connections
 import com.moneymanager.core.strategy.readFile
+import com.moneymanager.core.strategy.readStoredDownload
 import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.tasks.TaskScope
 import kotlin.time.Clock
@@ -28,9 +30,12 @@ private data class StoredFile(
 )
 
 /**
- * Reads the stored files again with the strategies as they are now, each with the strategy and the account it had, and
- * saves none of it. Only what changed will be written. [folders] limits it to the files found in them, [sources] to those
- * files and [strategy] to the files that strategy read; each is all when null.
+ * Reads the stored files and downloads again with the strategies as they are now, each with the strategy and the account
+ * it had, and saves none of it. Only what changed will be written. [folders] limits it to the files found in them,
+ * [sources] to those sources and [strategy] to what that strategy read; each is all when null.
+ *
+ * What was kept and never added is only read when [sources] names it: a file that no strategy read, or a download whose
+ * report wasn't confirmed.
  */
 suspend fun ImportRun.prepareReadAgain(
     scope: TaskScope,
@@ -47,7 +52,7 @@ suspend fun ImportRun.prepareReadAgain(
             .associate { it.checksum to it.strategy }
     val stored =
         database.filesQueries
-            .filesToReadAgain()
+            .filesToReadAgain(with_kept = if (sources == null) 0L else 1L)
             .awaitAsList()
             .map { StoredFile(it.source_id, it.name, it.checksum, Instant.parse(it.produced_at)) }
             .filter { wanted == null || it.source in wanted }
@@ -72,7 +77,8 @@ suspend fun ImportRun.prepareReadAgain(
             FolderScan.of(database, ChangeStamp(clock(), device), files = read),
             read.associate { it.batch.source to Origin(null, it.fileName) },
         )
-    return left.fold(adding) { all, one -> all + one }
+    val downloads = if (folders == null) downloadsAgain(scope, sources, strategy, clock) else nothing()
+    return left.fold(adding) { all, one -> all + one } + downloads
 }
 
 /** What reading one stored file again came to. */
@@ -113,8 +119,14 @@ private suspend fun ImportRun.reread(
             ?.let { AccountRecord(listOf(Fact(database.entitiesQueries.entityName(it).awaitAsOne())), emptyList()) }
     val bytes = database.filesQueries.originalFile(file.source).awaitAsOne()
     val source = SourceFile(file.name, bytes, account, typedPages(file.source))
+    val reading = readFile(source, file.producedAt, candidates)
+    // One that was never read is asked about, as when it arrived.
+    if (strategyName == null && reading !is FileReading.Read) {
+        val question = Question(null, file.name, source, reading)
+        return Reread.Left(Adding(nothing().found, questions = listOf(question)))
+    }
     val reason =
-        when (val reading = readFile(source, file.producedAt, candidates)) {
+        when (reading) {
             is FileReading.Read -> return keptBack(file, reading.file)
             is FileReading.CannotRead -> reading.reason
             FileReading.NotRecognised -> "No strategy fits it any more"
@@ -172,3 +184,51 @@ private suspend fun ImportRun.sourcesIn(folder: Long): List<Long> =
         .filesInFolder(folder)
         .awaitAsList()
         .mapNotNull { database.importFoldersQueries.folderFileSource(it.id).awaitAsOneOrNull() }
+
+private suspend fun ImportRun.downloadsAgain(
+    scope: TaskScope,
+    sources: Set<SourceKey>?,
+    strategy: String?,
+    clock: () -> Instant,
+): Adding {
+    val stored =
+        database.downloadsQueries
+            .downloadsToReadAgain()
+            .awaitAsList()
+            .filter { if (sources == null) it.was_read else SourceKey(it.download_key) in sources }
+            .filter { strategy == null || it.strategy_name.equals(strategy, ignoreCase = true) }
+    if (stored.isEmpty()) return nothing()
+    var adding = nothing()
+    for ([index, download] in stored.withIndex()) {
+        scope.report("Download ${index + 1} of ${stored.size}", index.toFloat() / stored.size)
+        val name = download.connection_name
+        runCatchingCancellable {
+            val connection = database.connections(download.connection_id).single()
+            val key = SourceKey(download.download_key)
+            val batch = database.readStoredDownload(connection, download.source_id, key.value, Instant.parse(download.produced_at))
+            val lost = database.lostItems(download.source_id, batch)
+            adding +=
+                if (lost == null) {
+                    Adding(
+                        FolderScan.of(database, ChangeStamp(clock(), device), downloads = listOf(batch)),
+                        mapOf(key to Origin(download.strategy_name, name)),
+                        downloads = listOf(PreparedConnection(name, download.strategy_name, key, emptyList(), download.was_read)),
+                    )
+                } else {
+                    Adding(
+                        nothing().found,
+                        downloadOutcomes = listOf(DownloadOutcome(name, download.strategy_name, RunStatus.HELD)),
+                        attention = listOf(Attention(AttentionKind.UNREAD, name, "$lost. Nothing of it was changed.")),
+                    )
+                }
+        }.onFailure { failed ->
+            adding +=
+                Adding(
+                    nothing().found,
+                    downloadOutcomes = listOf(DownloadOutcome(name, download.strategy_name, RunStatus.FAILED)),
+                    attention = listOf(Attention(AttentionKind.FAILED, name, failed.message ?: "It can't be read")),
+                )
+        }
+    }
+    return adding
+}

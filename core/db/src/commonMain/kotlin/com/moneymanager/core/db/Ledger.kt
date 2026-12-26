@@ -18,9 +18,11 @@ class Ledger(
     val location: String,
     /** Has no lock: only for reading, as [runReadOnlySql] does by rolling back what it writes. */
     internal val driver: SqlDriver,
+    /** Where it is kept, which [onCopy] puts the copy beside. */
+    internal val store: LedgerStore,
     private val takeImage: suspend () -> ByteArray,
 ) : AutoCloseable {
-    private val gate = WriteGate(driver)
+    internal val gate = WriteGate(driver)
 
     /** Every read and write of the app goes through this, so [lockWrites] holds for all of them. */
     val database: MoneyManagerDatabase = MoneyManagerDatabase(gate.driver)
