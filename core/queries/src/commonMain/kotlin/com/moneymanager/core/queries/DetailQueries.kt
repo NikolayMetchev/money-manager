@@ -61,6 +61,15 @@ data class SupportingLine(
     val own: Boolean,
 )
 
+/** The decisions in force that corrected a fact, by the record or the line that it is about. */
+data class Corrections(
+    val dates: Map<Long, List<Long>>,
+    val descriptions: Map<Long, List<Long>>,
+    val amounts: Map<Long, List<Long>>,
+    val accounts: Map<Long, List<Long>>,
+    val assets: Map<Long, List<Long>>,
+)
+
 data class TransactionDetail(
     val id: Long,
     val date: String,
@@ -78,6 +87,8 @@ data class TransactionDetail(
     val typed: List<TypedSaid> = emptyList(),
     /** The line of each account's own statement first, then the newest. */
     val supporting: List<SupportingLine> = emptyList(),
+    /** By the line that is a fee, the line of the account that paid it. */
+    val feeOf: Map<Long, Long> = emptyMap(),
 )
 
 data class EvidenceCell(
@@ -173,6 +184,47 @@ class DetailQueries(
                 database.transactionsQueries.linesOfTransaction(id).awaitAsList().map {
                     SupportingLine(it.leg_id, it.line_id, it.record_id, it.standing == "OWN")
                 },
+                ledger
+                    .feeLines()
+                    .awaitAsList()
+                    .associate { it.record_line_id to it.charged_line_id }
+                    .filterKeys { it in supports },
+            )
+        }
+
+    /** What a person corrected in [records] and their [lines] and still holds: what "Put back" can take back. */
+    suspend fun corrections(
+        records: Collection<Long>,
+        lines: Collection<Long>,
+    ): Corrections =
+        database.transactionWithResult {
+            val decisions = database.decisionsQueries
+            Corrections(
+                decisions
+                    .timestampsInForce()
+                    .awaitAsList()
+                    .filter { it.record_id in records }
+                    .groupBy({ it.record_id }, { it.decision_id }),
+                decisions
+                    .descriptionsInForce()
+                    .awaitAsList()
+                    .filter { it.record_id in records }
+                    .groupBy({ it.record_id }, { it.decision_id }),
+                decisions
+                    .amountsInForce()
+                    .awaitAsList()
+                    .filter { it.record_line_id in lines }
+                    .groupBy({ it.record_line_id }, { it.decision_id }),
+                database.reconciliationQueries
+                    .lineAccountsInForce()
+                    .awaitAsList()
+                    .filter { it.record_line_id in lines }
+                    .groupBy({ it.record_line_id }, { it.decision_id }),
+                decisions
+                    .lineAssetsInForce()
+                    .awaitAsList()
+                    .filter { it.record_line_id in lines }
+                    .groupBy({ it.record_line_id }, { it.decision_id }),
             )
         }
 

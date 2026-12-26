@@ -23,6 +23,7 @@ kmp_library(
         "//core/queries",
         "//pages/frame",
         "//pages/parts",
+        "//pages/sources",
         "//pages/transactions",
         "//screens/frame",
         "//screens/parts",
@@ -52,6 +53,8 @@ kmp_test(
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_datetime",
         "//core/queries",
+        "//core/engine",
+        "//core/db",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

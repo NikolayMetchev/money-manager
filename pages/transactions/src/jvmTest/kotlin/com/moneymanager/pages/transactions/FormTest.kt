@@ -1,0 +1,394 @@
+package com.moneymanager.pages.transactions
+
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import com.moneymanager.core.db.integrityProblems
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.withInMemoryLedger
+import com.moneymanager.core.engine.EntityKind
+import com.moneymanager.core.engine.ImportRequest
+import com.moneymanager.core.engine.applyRequest
+import com.moneymanager.core.engine.createEntity
+import com.moneymanager.core.queries.AccountKey
+import com.moneymanager.core.queries.DetailQueries
+import com.moneymanager.core.queries.TransactionDetail
+import com.moneymanager.pages.parts.Saves
+import com.moneymanager.test.core.db.onTestDevice
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
+
+private val TODAY = LocalDate(2026, 12, 20)
+
+private class FormWorld(
+    val database: MoneyManagerDatabase,
+    scope: CoroutineScope,
+) {
+    private var later = Instant.parse("2026-12-20T00:00:00Z").toEpochMilliseconds()
+    private val stamp = { Instant.fromEpochMilliseconds(++later).onTestDevice() }
+    val pages = TransactionPages(database, stamp, scope, TimeZone.UTC)
+    val details = DetailQueries(database)
+    var refusals = emptyMap<Long, String>()
+
+    suspend fun asset(code: String): Long =
+        pages
+            .choices()
+            .assets
+            .firstOrNull { it.symbol == code }
+            ?.id ?: database.createEntity(EntityKind.ASSET, code, stamp())
+
+    suspend fun known(name: String): FormAccount.Known {
+        val found = pages.choices().accounts.firstOrNull { it.name == name }
+        val id = found?.let { (it.key as AccountKey.Linked).id }
+        return FormAccount.Known(id ?: database.createEntity(EntityKind.ACCOUNT, name, stamp()), name)
+    }
+
+    suspend fun settled(): Saves<Long, List<String>> {
+        var state = pages.saves.state.first { !it.busy || it.asking != null }
+        while (state.asking != null) {
+            pages.saves.answer(true)
+            state = pages.saves.state.first { !it.busy }
+        }
+        refusals = state.refused
+        return state
+    }
+
+    suspend fun transactions(): List<Long> =
+        database.ledgerQueries
+            .matchedRecords()
+            .awaitAsList()
+            .map { it.transaction_id }
+            .distinct()
+
+    suspend fun open(id: Long?) = assertNotNull(pages.openForm(id, TODAY))
+
+    /** Saves [change] of the transaction [id], or adds one, and returns it. */
+    suspend fun save(
+        id: Long?,
+        everywhere: AccountScope? = null,
+        change: suspend (PaymentForm) -> PaymentForm,
+    ): TransactionDetail {
+        val before = transactions().toSet()
+        val open = open(id)
+        val form = change(open.form)
+        val names = pages.choices().assets.associate { it.id to it.symbol }
+        val problems = pages.problems(open, form, TODAY) { names[it].orEmpty() }
+        assertTrue(problems.none, problems.toString())
+        pages.save(open, form, TODAY, everywhere)
+        settled()
+        assertEquals(emptyMap(), refusals)
+        val made = id ?: (transactions() - before).first()
+        return assertNotNull(details.transaction(made))
+    }
+
+    suspend fun import(file: PaidFile): TransactionDetail {
+        val before = transactions().toSet()
+        database.applyRequest(ImportRequest(listOf(file.batch()), stamp()))
+        return assertNotNull(details.transaction((transactions() - before).single()))
+    }
+}
+
+private fun TransactionDetail.ends() =
+    legs
+        .map { "${it.leg.account.name} ${it.leg.amount} ${it.leg.asset.symbol}" }
+        .sorted()
+
+class FormTest {
+    private fun world(test: suspend FormWorld.() -> Unit) =
+        runTest {
+            withInMemoryLedger { database ->
+                FormWorld(database, backgroundScope).test()
+                assertEquals(emptyList(), database.integrityProblems())
+            }
+        }
+
+    private suspend fun FormWorld.payment(code: String = "GBP"): TransactionDetail {
+        val asset = asset(code)
+        return save(null) {
+            it
+                .copy(date = "2026-12-01", description = "Dinner")
+                .from(FormAccount.Typed("Wallet"))
+                .to(FormAccount.Typed("Corner Shop"))
+                .amount("4.50")
+                .asset(asset)
+        }
+    }
+
+    private fun line(
+        account: FormAccount,
+        amount: String,
+        asset: Long,
+    ) = FormLine(account, amount, asset)
+
+    @Test
+    fun `an exchange is added with a fee in a third coin and is shown as one`() =
+        world {
+            val account = known("Coin exchange")
+            val btc = asset("BTC")
+            val eth = asset("ETH")
+            val bnb = asset("BNB")
+            val added =
+                save(null) {
+                    it.copy(
+                        date = "2026-12-01",
+                        description = "Swap",
+                        more = true,
+                        exchange = true,
+                        gave = listOf(line(account, "1", btc)),
+                        received = listOf(line(account, "15", eth)),
+                        fees = listOf(FormFee(account, "0.02", bnb)),
+                    )
+                }
+            assertEquals(
+                listOf(
+                    "Coin exchange -0.02 BNB",
+                    "Coin exchange -1 BTC",
+                    "Coin exchange 15 ETH",
+                    "Coin exchange Fees 0.02 BNB",
+                ),
+                added.ends(),
+            )
+            val form = open(added.id).form
+            assertTrue(form.exchange)
+            assertEquals("0.02", form.fees.single().amount)
+
+            val changed = save(added.id) { it.copy(received = listOf(it.received.single().copy(amount = "16"))) }
+            assertTrue("Coin exchange 16 ETH" in changed.ends(), changed.ends().toString())
+            val renamed = save(added.id) { it.copy(description = "Swapped") }
+            assertEquals(changed.ends(), renamed.ends())
+        }
+
+    @Test
+    fun `an exchange of one currency for itself is refused`() =
+        world {
+            val account = known("Wallet")
+            val pound = asset("GBP")
+            val open = open(null)
+            val form =
+                open.form.copy(
+                    date = "2026-12-01",
+                    more = true,
+                    exchange = true,
+                    gave = listOf(line(account, "1", pound)),
+                    received = listOf(line(account, "2", pound)),
+                )
+            assertEquals("An exchange gives one thing for another", pages.problems(open, form, TODAY).whole)
+        }
+
+    @Test
+    fun `what doesn't add up is said and put right`() =
+        world {
+            val pound = asset("GBP")
+            val everyday = known("Everyday card")
+            val luigi = known("Luigi's")
+            val bar = known("Bar Roma")
+            val open = open(null)
+            val form =
+                open.form.copy(
+                    date = "2026-12-01",
+                    more = true,
+                    gave = listOf(line(everyday, "60", pound)),
+                    received = listOf(line(luigi, "40", pound), line(bar, "15", pound)),
+                )
+            val missing = form.missing().single()
+            assertEquals("5 GBP was given, and nobody received it.", missingSentence(missing, "GBP"))
+            assertEquals("5 GBP was given, and nobody received it.", pages.problems(open, form, TODAY) { "GBP" }.whole)
+
+            assertEquals("45", form.putRight(missing, PutRight.GiveTo(0)).received[0].amount)
+            assertEquals(FormAccount.Nobody, form.putRight(missing, PutRight.Nobody).received[2].account)
+            val fee = form.putRight(missing, PutRight.Fee)
+            assertEquals("55", fee.gave.single().amount)
+            assertEquals(listOf(FormFee(everyday, "5", pound)), fee.fees)
+            assertEquals(emptyList(), fee.missing())
+
+            val added = save(null) { fee.copy(description = "Night out") }
+            assertEquals(
+                listOf(
+                    "Bar Roma 15 GBP",
+                    "Everyday card -5 GBP",
+                    "Everyday card -55 GBP",
+                    "Everyday card Fees 5 GBP",
+                    "Luigi's 40 GBP",
+                ),
+                added.ends(),
+            )
+            val opened = open(added.id).form
+            assertEquals(listOf("55"), opened.gave.map { it.amount })
+            assertEquals(listOf("5"), opened.fees.map { it.amount })
+        }
+
+    @Test
+    fun `an account is added to what a file says and can be taken away again`() =
+        world {
+            val paid = import(PaidFile("Everyday card", "-60", "LUIGIS 0412", "Luigi's"))
+            val pound = asset("GBP")
+            val bar = known("Bar Roma")
+            val changed =
+                save(paid.id) {
+                    it.copy(
+                        more = true,
+                        received = listOf(it.received.single().copy(amount = "45"), line(bar, "15", pound)),
+                    )
+                }
+            assertEquals(listOf("Bar Roma 15 GBP", "Everyday card -60 GBP", "Luigi's 45 GBP"), changed.ends())
+            val opened = open(changed.id)
+            val added = opened.form.received.single { it.account?.name == "Bar Roma" }
+            assertEquals(setOf(added.leg), opened.added)
+            val luigi = opened.form.received.single { it.account?.name == "Luigi's" }
+            assertEquals("Everyday card.csv says 60", opened.corrections.single { it.at == FieldAt.Amount(luigi.leg!!) }.says)
+
+            val back =
+                save(changed.id) { form ->
+                    val putBack = opened.corrections.single().putBack(form)
+                    putBack.copy(received = putBack.received.filter { it.account?.name != "Bar Roma" })
+                }
+            assertEquals(listOf("Everyday card -60 GBP", "Luigi's 60 GBP"), back.ends())
+        }
+
+    @Test
+    fun `a fee that the statement's amount holds is taken out of what arrived`() =
+        world {
+            val paid = import(PaidFile("Everyday card", "-650", "CARD PAYMENT", "Card"))
+            val everyday = known("Everyday card")
+            val pound = asset("GBP")
+            val changed =
+                save(paid.id) {
+                    it.copy(
+                        more = true,
+                        gave = listOf(it.gave.single().copy(amount = "640")),
+                        received = listOf(it.received.single().copy(amount = "640")),
+                        fees = listOf(FormFee(everyday, "10", pound)),
+                    )
+                }
+            assertEquals(
+                listOf("Card 640 GBP", "Everyday card -650 GBP", "Everyday card Fees 10 GBP"),
+                changed.ends(),
+            )
+            val opened = open(changed.id).form
+            assertEquals("640", opened.gave.single().amount)
+            assertEquals("10", opened.fees.single().amount)
+        }
+
+    @Test
+    fun `what an amount was made of is typed apart from what a file says`() =
+        world {
+            val paid = import(PaidFile("Everyday card", "-50", "TESCO", "Tesco"))
+            val changed =
+                save(paid.id) {
+                    it
+                        .withPart(part = FormPart("Groceries", "32"))
+                        .withPart(part = FormPart("Wine", "20"))
+                        .withPart(part = FormPart("Saving", "-2"))
+                }
+            val tesco = changed.legs.single { it.leg.account.name == "Tesco" }
+            assertEquals(
+                listOf("Groceries" to "32", "Wine" to "20", "Saving" to "-2"),
+                tesco.parts.map { it.description to it.amount.toString() },
+            )
+            assertEquals(paid.ends(), changed.ends())
+            val line = open(changed.id).form.received.single()
+            assertEquals("It adds up.", partsSentence(line, "GBP"))
+
+            val fewer =
+                save(changed.id) { it.copy(received = listOf(it.received.single().copy(parts = listOf(FormPart("Groceries", "46"))))) }
+            val left = open(fewer.id).form.received.single()
+            assertEquals("4 GBP isn't itemised.", partsSentence(left, "GBP"))
+            assertEquals(FormPart("The rest", "4"), left.rest())
+
+            val none = save(fewer.id) { it.copy(received = listOf(it.received.single().copy(parts = emptyList()))) }
+            assertEquals(emptyList(), none.legs.flatMap { it.parts })
+            assertEquals(1, none.records.size)
+        }
+
+    @Test
+    fun `a corrected description and date say what the file says and are put back`() =
+        world {
+            val paid = import(PaidFile("Everyday card", "-60", "LUIGIS 0412", "Luigi's"))
+            save(paid.id) { it.copy(description = "Dinner with Jo", date = "2026-11-30") }
+            val opened = open(paid.id)
+            assertEquals(
+                listOf("Everyday card.csv says 1 December 2026", "Everyday card.csv says LUIGIS 0412"),
+                opened.corrections.map { it.says },
+            )
+            val back = save(paid.id) { form -> opened.corrections.fold(form) { before, correction -> correction.putBack(before) } }
+            assertEquals("LUIGIS 0412", back.description)
+            assertEquals("2026-12-01", back.date)
+            assertEquals(emptyList(), open(paid.id).corrections)
+        }
+
+    @Test
+    fun `a changed account asks whether all the payments that name it move too`() =
+        world {
+            val first = import(PaidFile("Everyday card", "-60", "JO SAVINGS 1", "JO SAVINGS"))
+            val second = import(PaidFile("Everyday card", "-20", "JO SAVINGS 2", "JO SAVINGS", LocalDate(2026, 11, 1), source = "November"))
+            val jo = known("Jo")
+            val open = open(first.id)
+            val form = open.form.to(jo)
+            val question = assertNotNull(pages.accountScope(open, form))
+            assertEquals(2, question.count)
+            assertEquals("JO SAVINGS", question.old.name)
+            assertNull(question.statement)
+
+            save(first.id, everywhere = question) { it.to(jo) }
+            assertEquals(
+                listOf("Everyday card -20 GBP", "Jo 20 GBP"),
+                assertNotNull(details.transaction(second.id)).ends(),
+            )
+        }
+
+    @Test
+    fun `changing the account that a statement is for points at the file`() =
+        world {
+            val paid = import(PaidFile("Everyday card", "-60", "LUIGIS 0412", "Luigi's"))
+            val other = known("Joint card")
+            val open = open(paid.id)
+            val question = assertNotNull(pages.accountScope(open, open.form.from(other)))
+            assertEquals("Everyday card.csv", question.statement?.name)
+        }
+
+    @Test
+    fun `adding looks for the same payment first`() =
+        world {
+            import(PaidFile("Everyday card", "-50", "TESCO", "Tesco"))
+            val pound = asset("GBP")
+            val form =
+                PaymentForm(date = "2026-12-03")
+                    .from(known("Everyday card"))
+                    .to(known("Tesco"))
+                    .amount("50")
+                    .asset(pound)
+            assertEquals(
+                listOf("Everyday card.csv already lists 50 GBP to Tesco on 1 December 2026"),
+                pages.alreadyThere(form, TODAY).map { it.words },
+            )
+            assertEquals(emptyList(), pages.alreadyThere(form.amount("51"), TODAY))
+            assertEquals(emptyList(), pages.alreadyThere(form.copy(date = "2026-12-20"), TODAY))
+        }
+
+    @Test
+    fun `a typed payment is removed and one that a file says is not`() =
+        world {
+            val typed = payment()
+            val paid = import(PaidFile("Everyday card", "-60", "LUIGIS 0412", "Luigi's"))
+            assertEquals(true, pages.actions(typed.id)?.typed)
+            assertEquals(false, pages.actions(paid.id)?.typed)
+
+            pages.remove(typed.id)
+            settled()
+            assertNull(details.transaction(typed.id))
+            pages.saves.undo()
+            settled()
+            assertEquals(2, transactions().size)
+
+            pages.remove(paid.id)
+            settled()
+            assertEquals(setOf(paid.id), refusals.keys)
+        }
+}

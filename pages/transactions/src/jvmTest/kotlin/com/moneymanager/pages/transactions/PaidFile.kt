@@ -30,6 +30,7 @@ internal class PaidFile(
     private val other: String? = null,
     private val date: LocalDate = LocalDate(2026, 12, 1),
     private val code: String = "GBP",
+    private val source: String = account,
 ) {
     fun batch(): FileBatch {
         val row = SourceRow(0, 1)
@@ -51,10 +52,10 @@ internal class PaidFile(
         val lines = listOf(line(Standing.Own, account, value), line(Standing.Claimed, other, -value))
         val record = ImportRecord(EventTime.DateOnly(date), description, lines = lines)
         return FileBatch(
-            "$account.csv",
+            "$source.csv",
             mapOf(row to listOf(amount)),
-            ImportBatch(SourceKey(account), producedAt = TIME.time, reading = Reading(account), records = listOf(record)),
-            "$account $amount".encodeToByteArray(),
+            ImportBatch(SourceKey(source), producedAt = TIME.time, reading = Reading(account), records = listOf(record)),
+            "$source $amount".encodeToByteArray(),
         )
     }
 }
