@@ -371,6 +371,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 
 - [ ] **U1. The look.** Two pages drawn in full, Accounts and a transaction, in light and dark, for a window and a phone.
   Type, colours, spacing, and how amounts, lists and problems look. *The owner chooses before U2.*
+  [Three directions](../design/ui/look.md) are drawn in `screens/look`. U2 keeps the chosen one and removes the others.
 - [ ] **U2. The parts,** built: amounts, lists, filters, pickers, forms, the verdict, with pictures that tests compare.
 - [ ] **U3. The frame:** places, going back, list and page side by side, the phone's "More", background work, errors, and the
   filter by person.

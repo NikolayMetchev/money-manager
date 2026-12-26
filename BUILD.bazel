@@ -285,6 +285,8 @@ kmp_modules(
         "//core/sampledata:test_module",
         "//tools/sample-db:sample-db_module",
         "//tools/sample-db:test_module",
+        "//screens/look:look_module",
+        "//screens/look:test_module",
     ],
     visibility = ["//visibility:public"],
 )
