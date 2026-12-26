@@ -301,7 +301,8 @@ class ToDoPagesTest {
                     .single()
                     .id
             for (name in listOf("a.csv", "b.csv")) {
-                database.importFoldersQueries.rememberNotAdded(folder, name, name, "1", "r".repeat(64), "Two strategies fit it")
+                database.importFoldersQueries
+                    .rememberNotAdded(folder, name, name, "1", "c".repeat(64), "r".repeat(64), "Two strategies fit it")
             }
             val group = pages.list(emptySet()).groups.single()
             assertEquals(ToDoPart.NOT_ADDED, group.part)
