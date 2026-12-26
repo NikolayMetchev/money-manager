@@ -186,7 +186,7 @@ private fun holdsAMonth(gap: CoverageGap): Boolean {
 private fun monthName(month: Month): String = month.name.lowercase().replaceFirstChar { it.uppercase() }
 
 /** Such as `March 2026`, `March to May 2026` or `3 April to 12 May 2026`. */
-internal fun periodText(gap: CoverageGap): String {
+fun periodText(gap: CoverageGap): String {
     val [from, to] = gap
     if (from.day != 1 || to.next.day != 1) return coveredDays(from.toString(), to.toString()).orEmpty()
     val last = "${monthName(to.month)} ${to.year}"
@@ -322,3 +322,27 @@ fun CoverageRow.covering(day: LocalDate?): List<CoveredSpan> =
 
 /** The hole that [day] is in, if it is one that is said. */
 fun CoverageRow.holeAt(day: LocalDate): CoverageHole? = holes.firstOrNull { day in it.gap.from..it.gap.to }
+
+/**
+ * The stretches from [from] to [to] that no source covers for the account [account]. Nothing for one that no source is a
+ * statement of, as there is nothing to say of it.
+ */
+fun uncoveredDays(
+    coverage: SourceCoverage,
+    account: Long,
+    from: LocalDate,
+    to: LocalDate,
+): List<CoverageGap> {
+    val covered = coverage.accounts.firstOrNull { it.id == account } ?: return emptyList()
+    val spans = spansOf(covered, coverage.sources.associateBy { it.id })
+    if (spans.isEmpty()) return emptyList()
+    val gaps = mutableListOf<CoverageGap>()
+    var day = from
+    for (stretch in coveredStretches(spans)) {
+        if (stretch.to < day || stretch.from > to) continue
+        if (stretch.from > day) gaps += CoverageGap(day, stretch.from.previous)
+        day = stretch.to.next
+    }
+    if (day <= to) gaps += CoverageGap(day, to)
+    return gaps
+}

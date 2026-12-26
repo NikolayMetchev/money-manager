@@ -3,6 +3,7 @@ package com.moneymanager.screens.checks
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
@@ -11,6 +12,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.moneymanager.core.engine.AnswerAccount
 import com.moneymanager.pages.checks.AccountGroup
@@ -18,18 +21,22 @@ import com.moneymanager.pages.checks.BucketKey
 import com.moneymanager.pages.checks.BucketView
 import com.moneymanager.pages.checks.ChecksPages
 import com.moneymanager.pages.checks.ComparisonBucket
+import com.moneymanager.pages.checks.ComparisonFilter
 import com.moneymanager.pages.checks.ComparisonPage
-import com.moneymanager.pages.checks.ComparisonRef
 import com.moneymanager.pages.checks.EventRow
 import com.moneymanager.pages.checks.MonthGroup
 import com.moneymanager.pages.checks.RowDeed
 import com.moneymanager.pages.checks.Whose
+import com.moneymanager.pages.frame.ComparedEventRef
+import com.moneymanager.pages.frame.ComparisonRef
 import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.pages.sources.ComparisonFilesRef
 import com.moneymanager.pages.sources.SourceRef
 import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.frame.ReadContent
 import com.moneymanager.screens.parts.Asking
 import com.moneymanager.screens.parts.DetailPage
+import com.moneymanager.screens.parts.FilterBar
 import com.moneymanager.screens.parts.Folded
 import com.moneymanager.screens.parts.ListRow
 import com.moneymanager.screens.parts.PickerButton
@@ -38,11 +45,28 @@ import com.moneymanager.screens.parts.PickerRows
 import com.moneymanager.screens.parts.Remark
 import com.moneymanager.screens.parts.Section
 import com.moneymanager.screens.parts.TextAction
+import com.moneymanager.screens.parts.TickBox
 import com.moneymanager.screens.parts.Words
 import com.moneymanager.screens.parts.rememberAsking
 
 /** How many rows of a part are read at first, and then each time more are asked for. */
 private const val ROWS = 50
+
+/** The events of theirs that are chosen, and what is done with many at once. */
+private class Choosing(
+    val ticked: List<Long>,
+    val tick: (Long) -> Unit,
+    val ignore: (List<Long>) -> Unit,
+    val count: (List<Long>) -> Unit,
+)
+
+/** How the list of parts is being looked at: what it is narrowed to, what is open and what is chosen. */
+private class Listing(
+    val choosing: Choosing,
+    val filter: ComparisonFilter,
+    val open: List<String>,
+    val toggle: (String, Boolean) -> Unit,
+)
 
 /** A comparison: what doesn't agree first, and everything else as a number that can be opened. */
 @Composable
@@ -50,13 +74,33 @@ internal fun PaneScope.ComparisonPane(
     pages: ChecksPages,
     ref: ComparisonRef,
 ) {
-    val result by read(pages, ref, people) { pages.comparison(ref.comparison, people) }
+    var filter by rememberSaveable(ref, stateSaver = FilterSaver) { mutableStateOf(ComparisonFilter()) }
+    val result by read(pages, ref, people, filter) { pages.comparison(ref.comparison, people, filter) }
     val asking = rememberAsking(ref)
+    var ticked by rememberSaveable(ref) { mutableStateOf(emptyList<Long>()) }
+    var counting by rememberSaveable(ref) { mutableStateOf(emptyList<Long>()) }
+    val choosing =
+        Choosing(
+            ticked,
+            { record -> ticked = if (record in ticked) ticked - record else ticked + record },
+            { records -> asking.ask(onSaved = { ticked = emptyList() }) { pages.ignore(records) } },
+            { records -> counting = records },
+        )
     ReadContent(result) { page ->
         if (page == null) {
             DetailPage("This comparison is gone", back = back)
         } else {
-            Comparison(pages, page, asking)
+            Comparison(pages, page, asking, choosing, filter) {
+                filter = it
+                // What is chosen could be out of sight with the new filter.
+                ticked = emptyList()
+            }
+        }
+    }
+    if (counting.isNotEmpty()) {
+        CountDialog(pages, ref.comparison, counting, { counting = emptyList() }) { records, accounts ->
+            counting = emptyList()
+            asking.ask(onSaved = { ticked = emptyList() }) { pages.count(records, accounts) }
         }
     }
 }
@@ -66,6 +110,9 @@ private fun PaneScope.Comparison(
     pages: ChecksPages,
     page: ComparisonPage,
     asking: Asking,
+    choosing: Choosing,
+    filter: ComparisonFilter,
+    onFilter: (ComparisonFilter) -> Unit,
 ) {
     var open by rememberSaveable(page.comparison) { mutableStateOf(listOf(ComparisonBucket.ONLY_THEIRS.name)) }
     val toggle = { key: String, opened: Boolean -> open = if (opened) open + key else open - key }
@@ -74,11 +121,35 @@ private fun PaneScope.Comparison(
         page.comparison,
         back = back,
         facts = listOfNotNull(page.says, page.covered.ifEmpty { null }),
-        actions = listOfNotNull(page.sources.firstOrNull()?.let { PageAction(files) { open(SourceRef(it)) } }),
+        actions =
+            listOfNotNull(
+                page.sources.firstOrNull()?.let { first ->
+                    PageAction(files) {
+                        open(if (page.sources.size == 1) SourceRef(first) else ComparisonFilesRef(page.comparison))
+                    }
+                },
+            ),
     ) {
+        val listing = Listing(choosing, filter, open, toggle)
         whoseItems(pages, page, asking)
+        item("filter") {
+            FilterBar(
+                null,
+                {},
+                "",
+                Modifier.padding(top = 10.dp),
+                appliedFilters(filter, page, onFilter),
+            ) {
+                PickerButton("Account", { query -> picks(query, page.accounts) { onFilter(filter.copy(account = it)) } })
+                PickerButton("Asset", { query -> picks(query, page.assets) { onFilter(filter.copy(asset = it)) } })
+                PickerButton("Date or amount", { typed -> boundRows(filter, typed, onFilter) })
+            }
+        }
+        if (choosing.ticked.isNotEmpty()) {
+            item("ticked") { Many("chosen", choosing.ticked, asking, choosing) }
+        }
         for (bucket in page.buckets) {
-            bucketItems(this@Comparison, pages, page, bucket, asking, open, toggle)
+            bucketItems(this@Comparison, pages, page, bucket, asking, listing)
         }
         if (page.links.isNotEmpty()) {
             item("links") {
@@ -100,6 +171,20 @@ private fun PaneScope.Comparison(
                 }
             }
         }
+    }
+}
+
+/** Ignoring and counting all of [records] at once, with the number on each. */
+@Composable
+private fun Many(
+    which: String,
+    records: List<Long>,
+    asking: Asking,
+    choosing: Choosing,
+) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        TextAction(PageAction("Ignore ${records.size} $which", !asking.busy) { choosing.ignore(records) })
+        TextAction(PageAction("Count ${records.size} $which", !asking.busy) { choosing.count(records) })
     }
 }
 
@@ -191,24 +276,25 @@ private fun LazyListScope.bucketItems(
     page: ComparisonPage,
     view: BucketView,
     asking: Asking,
-    open: List<String>,
-    toggle: (String, Boolean) -> Unit,
+    listing: Listing,
 ) {
     val name = view.key.bucket.name
     item("bucket $name") {
         Folded(
             view.key.bucket.title,
-            name in open,
-            { toggle(name, it) },
+            name in listing.open,
+            { listing.toggle(name, it) },
             Modifier.padding(top = 8.dp),
             "${view.count}",
             named = true,
         ) {
             view.notes.forEach { Remark(it, Modifier.padding(vertical = 4.dp)) }
             if (view.key.bucket == ComparisonBucket.ONLY_THEIRS || view.key.bucket == ComparisonBucket.ONLY_OURS) {
-                view.groups.forEach { scope.Group(pages, page, it, asking, open, toggle) }
+                val all = view.groups.flatMap { group -> group.months.flatMap { it.records } }
+                if (view.groups.size > 1 && all.size > 1) Many("of these", all, asking, listing.choosing)
+                view.groups.forEach { scope.Group(pages, page, it, asking, listing) }
             } else {
-                scope.Rows(pages, page, view.key, view.count, asking)
+                scope.Rows(pages, page, view.key, view.count, asking, listing)
             }
         }
     }
@@ -220,12 +306,13 @@ private fun PaneScope.Group(
     page: ComparisonPage,
     group: AccountGroup,
     asking: Asking,
-    open: List<String>,
-    toggle: (String, Boolean) -> Unit,
+    listing: Listing,
 ) {
     val key = "${group.months.first().key.bucket.name} ${group.account}"
-    Folded(group.title, key in open, { toggle(key, it) }, says = "${group.count}", named = true) {
-        group.months.forEach { Month(pages, page, it, asking, open, toggle) }
+    Folded(group.title, key in listing.open, { listing.toggle(key, it) }, says = "${group.count}", named = true) {
+        val all = group.months.flatMap { it.records }
+        if (group.months.size > 1 && all.size > 1) Many("of these", all, asking, listing.choosing)
+        group.months.forEach { Month(pages, page, it, asking, listing) }
     }
 }
 
@@ -235,19 +322,12 @@ private fun PaneScope.Month(
     page: ComparisonPage,
     month: MonthGroup,
     asking: Asking,
-    open: List<String>,
-    toggle: (String, Boolean) -> Unit,
+    listing: Listing,
 ) {
     val key = "${month.key.bucket.name} ${month.key.account} ${month.key.month}"
-    Folded(month.title, key in open, { toggle(key, it) }, says = "${month.count}", named = true) {
-        if (month.records.size > 1) {
-            TextAction(
-                PageAction("Ignore these ${month.records.size}", !asking.busy) {
-                    asking.ask { pages.ignore(month.records) }
-                },
-            )
-        }
-        Rows(pages, page, month.key, month.count, asking)
+    Folded(month.title, key in listing.open, { listing.toggle(key, it) }, says = "${month.count}", named = true) {
+        if (month.records.size > 1) Many("of these", month.records, asking, listing.choosing)
+        Rows(pages, page, month.key, month.count, asking, listing)
     }
 }
 
@@ -259,12 +339,30 @@ private fun PaneScope.Rows(
     key: BucketKey,
     count: Int,
     asking: Asking,
+    listing: Listing,
 ) {
     var limit by rememberSaveable(page.comparison, key.toString()) { mutableStateOf(ROWS) }
-    val result by read(pages, page.comparison, key, limit, people) { pages.rows(page.comparison, people, key, limit) }
+    val result by read(pages, page.comparison, key, limit, people, listing.filter) {
+        pages.rows(page.comparison, people, key, limit, listing.filter)
+    }
     ReadContent(result) { rows ->
         Column {
-            rows.forEach { Compared(pages, it, asking) }
+            rows.forEach { row ->
+                val record = (row.ref as? ComparedEventRef)?.record
+                if (key.bucket == ComparisonBucket.ONLY_THEIRS && record != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TickBox(
+                            "",
+                            record in listing.choosing.ticked,
+                            { listing.choosing.tick(record) },
+                            Modifier.semantics { contentDescription = "Choose ${row.title}" },
+                        )
+                        Column(Modifier.weight(1f)) { Compared(pages, row, asking) }
+                    }
+                } else {
+                    Compared(pages, row, asking)
+                }
+            }
             if (count > rows.size) {
                 TextAction(PageAction("${count - rows.size} more") { limit += ROWS })
             }

@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.Place
+import com.moneymanager.pages.sources.ComparisonFilesRef
 import com.moneymanager.pages.sources.CoverageRef
 import com.moneymanager.pages.sources.ReportRef
 import com.moneymanager.pages.sources.Runs
@@ -39,6 +40,7 @@ class SourceScreens(
     override fun page(ref: PageRef): PaneContent? =
         when (ref) {
             is SourceRef -> ({ SourcePageContent(pages, runs, ref) })
+            is ComparisonFilesRef -> ({ ComparisonFilesPage(pages, ref) })
             is ReportRef -> ({ ReportPage(runs, vault) })
             is CoverageRef -> ({ CoveragePage(pages, runs, vault) })
             else -> null

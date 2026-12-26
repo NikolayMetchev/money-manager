@@ -80,7 +80,7 @@ class BalancePagesTest {
             assertEquals(listOf("Paid Cinema", "Paid Cafe"), broken.rows.map { it.description })
             assertEquals(listOf("66", "61"), broken.rows.map { it.after })
             assertEquals("Without Paid Cinema, 24 GBP, it would agree", broken.findings.single().says)
-            assertNotNull(broken.from.source)
+            assertNotNull(broken.from.line)
         }
 
     @Test

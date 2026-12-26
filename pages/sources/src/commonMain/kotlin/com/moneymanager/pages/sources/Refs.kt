@@ -13,3 +13,8 @@ data object ReportRef : PageRef
 
 /** For which days there are sources for each account, and where there are holes. */
 data object CoverageRef : PageRef, FilteredByPerson
+
+/** The files of one comparison, shown apart from the rest. */
+data class ComparisonFilesRef(
+    val comparison: String,
+) : PageRef

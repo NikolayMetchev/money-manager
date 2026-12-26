@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -12,14 +13,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.pages.checks.ChecksPages
-import com.moneymanager.pages.checks.ComparedEventRef
 import com.moneymanager.pages.checks.EventPage
 import com.moneymanager.pages.checks.NEAR_DAYS
 import com.moneymanager.pages.checks.NearLine
+import com.moneymanager.pages.checks.missingFee
 import com.moneymanager.pages.checks.selectionSays
+import com.moneymanager.pages.frame.ComparedEventRef
 import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.parts.PageAction
-import com.moneymanager.pages.sources.SourceRef
+import com.moneymanager.pages.transactions.AddPaymentRef
 import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.frame.ReadContent
 import com.moneymanager.screens.parts.Asking
@@ -70,11 +72,28 @@ private fun PaneScope.Event(
 ) {
     var ticked by rememberSaveable(page.comparison, page.record) { mutableStateOf(emptyList<Long>()) }
     var accounts by rememberSaveable(page.comparison, page.record) { mutableStateOf(emptyMap<Long, Long>()) }
+    // What was near before a fee was added, so that the fee is chosen with the others once it is saved.
+    var before by rememberSaveable(page.comparison, page.record) { mutableStateOf(emptyList<Long>()) }
+    LaunchedEffect(page.near) {
+        if (before.isEmpty()) return@LaunchedEffect
+        val added = page.near.map { it.transaction }.distinct() - before.toSet()
+        if (added.isNotEmpty()) {
+            ticked = ticked + added
+            before = emptyList()
+        }
+    }
     DetailPage(page.title, back = back, facts = listOf(page.says)) {
         items(page.lines.size, { "line $it" }) { index ->
             val line = page.lines[index]
-            ListRow(line.title, about = line.about, amounts = line.amounts, onClick = { open(SourceRef(page.source)) })
+            ListRow(
+                line.title,
+                about = line.about,
+                amounts = line.amounts,
+                chosen = chosen == line.ref,
+                onClick = line.ref?.let { { open(it) } },
+            )
         }
+        page.uncovered?.let { says -> item("uncovered") { Remark(says, Modifier.padding(top = 8.dp)) } }
         saidItems(pages, page, asking)
         if (page.missing.isNotEmpty() || page.near.isNotEmpty()) {
             nearItems(this@Event, page, days, allAssets, ticked, { ticked = it }, onDays, onAssets)
@@ -83,6 +102,14 @@ private fun PaneScope.Event(
             item("actions") {
                 val selected = page.near.filter { it.transaction in ticked }
                 Words(selectionSays(page, selected), Modifier.padding(vertical = 6.dp))
+                missingFee(page, selected)?.let { form ->
+                    TextAction(
+                        PageAction("Add the fee") {
+                            before = page.near.map { it.transaction }.distinct()
+                            open(AddPaymentRef(form))
+                        },
+                    )
+                }
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),

@@ -139,6 +139,19 @@ One transaction, what its sources say, and why.
 The installed strategies, those for files first, then those for APIs, each by name:
 `[{ id, name, kind, institution }]`. `kind` is `file`, `api` or `unreadable`. Tell strategies apart across databases by `name`.
 
+### `checks [--account REGEX|ID] [--comparison NAME]`
+
+Without options: `{ says, balances, comparisons, pay, uncheckedAccounts }`. `says` is the line under the title of the
+page, and each of the three lists holds `{ title, about, says }`, as the page shows them.
+
+With `--account`, which has to name one account: `{ account, checks: [{ asset, breaks: [{ from, to, change, findings }]
+}] }`. `from` and `to` are the statement balances on either side, as said on the page, `change` is what we have more, and
+`findings` is what could explain it.
+
+With `--comparison`: `{ comparison, onlyTheirs, onlyOurs }`, each `[{ date, account, asset, amount, description }]`.
+
+That something doesn't agree isn't an error: the exit code is 0.
+
 ### `import-dirs`
 
 `[{ id, name, localPath, device, driveId, addsWithoutAsking, files, added, accounts: [{ path, account: { id, name } }] }]`.

@@ -1,7 +1,9 @@
 package com.moneymanager.pages.sources
 
+import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.engine.addLocalFolder
+import com.moneymanager.core.engine.compare
 import com.moneymanager.core.model.Device
 import com.moneymanager.core.queries.CheckQueries
 import com.moneymanager.core.queries.PdfPlace
@@ -16,6 +18,7 @@ import com.moneymanager.core.queries.SourceQueries
 import com.moneymanager.core.queries.SourceRowEntry
 import com.moneymanager.core.queries.SourceState
 import com.moneymanager.core.strategy.platformSqliteFiles
+import com.moneymanager.pages.frame.ComparedEventRef
 import com.moneymanager.pages.parts.Standing
 import com.moneymanager.pages.parts.VerdictLine
 import com.moneymanager.pages.parts.dateText
@@ -47,6 +50,8 @@ data class RowLine(
     /** The payment it became, if it is one. */
     val transaction: Long?,
     val unread: Boolean,
+    /** What it is in the comparison that the file is of, to open it there. */
+    val event: ComparedEventRef? = null,
 )
 
 /** The reading side of the Sources place. */
@@ -137,7 +142,51 @@ class SourcePages(
     ): List<RowLine> {
         val rows = sources.rowsShown(source, limit, filter, words)
         val columns = rows.map { it.sheet }.distinct().associateWith { sources.columns(source, it) }
-        return rows.map { line(it, columns.getValue(it.sheet)) }
+        val compared = comparedRows(source, rows)
+        return rows.map { row ->
+            val line = line(row, columns.getValue(row.sheet))
+            val [says, event] = compared[row.sheet to row.row] ?: return@map line
+            line.copy(became = says, event = event)
+        }
+    }
+
+    /** What became of the rows of a file of a comparison, which don't become payments unless one is counted. */
+    private suspend fun comparedRows(
+        source: Long,
+        rows: List<SourceRowEntry>,
+    ): Map<Pair<Long, Long>, Pair<String, ComparedEventRef>> {
+        val name =
+            database.queriesQueries
+                .sourceComparisons()
+                .awaitAsList()
+                .firstOrNull { it.source_id == source }
+                ?.name ?: return emptyMap()
+        val report = database.compare(name)
+        val ignored = report.ignored.mapTo(mutableSetOf()) { it.record }
+        val adopted = report.adopted.mapTo(mutableSetOf()) { it.record }
+        val compared = report.compared
+        val only = compared.onlyTheirs.groupBy { it.movement }
+        val paired = compared.pairs.flatMapTo(mutableSetOf()) { pair -> pair.theirs.map { it.movement } }
+        val notCompared = report.notCompared.mapTo(mutableSetOf()) { it.record }
+
+        fun says(record: Long): String? {
+            val alone = only[record]
+            return when {
+                record in ignored -> "Ignored"
+                record in adopted -> "Counted from theirs"
+                alone != null && alone.all { it.id in compared.unknownAssets } -> "In a coin that we never had"
+                alone != null -> "Only they have this"
+                record in paired -> "Agrees with ours"
+                record in notCompared -> "Not compared"
+                else -> null
+            }
+        }
+        return rows
+            .mapNotNull { row ->
+                row.outcomes.firstNotNullOfOrNull { outcome ->
+                    says(outcome.record)?.let { (row.sheet to row.row) to (it to ComparedEventRef(name, outcome.record)) }
+                }
+            }.toMap()
     }
 
     private fun line(
