@@ -44,7 +44,6 @@ import com.moneymanager.pages.sources.Outside
 import com.moneymanager.pages.sources.Runs
 import com.moneymanager.pages.sources.SourcePages
 import com.moneymanager.pages.spending.SpendingPages
-import com.moneymanager.pages.strategy.EditorPages
 import com.moneymanager.pages.todo.ToDoPages
 import com.moneymanager.pages.transactions.AlreadyThere
 import com.moneymanager.pages.transactions.TransactionList
@@ -218,7 +217,6 @@ internal class Pages(
     val pay = PayPages(ledger, today, stamp)
     val spending = SpendingPages(database, today, stamp, session.saves)
     val overview = OverviewPages(ledger, today, stamp)
-    val editor = EditorPages(ledger, stamp, opened.vault, remembered)
     val ownCheck =
         OwnCheck(ran = { found ->
             remembered.rememberCheck(today(), found)

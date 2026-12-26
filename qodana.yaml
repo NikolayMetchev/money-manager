@@ -71,9 +71,10 @@ exclude:
     paths:
       - app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/PasswordDialogsTest.kt
       - app/ui/currencies/src/jvmTest/kotlin/com/moneymanager/ui/screens/currencies/AssetsScreenExportTest.kt
-      - app/ui/components/src/commonTest/kotlin/com/moneymanager/ui/components/imports/SourceRerunPreviewTest.kt
-      - app/ui/components/src/commonTest/kotlin/com/moneymanager/ui/components/rules/SettlementWindowEditorTest.kt
-      - app/ui/components/src/commonTest/kotlin/com/moneymanager/ui/components/rules/StrategyRulesEditorTest.kt
+      - app/ui/components/imports/src/commonTest/kotlin/com/moneymanager/ui/components/imports/SourceRerunPreviewTest.kt
+      - app/ui/components/rules/src/commonTest/kotlin/com/moneymanager/ui/components/rules/SettlementWindowEditorTest.kt
+      - app/ui/components/rules/src/commonTest/kotlin/com/moneymanager/ui/components/rules/StrategyRulesEditorTest.kt
+      - app/ui/components/src/commonTest/kotlin/com/moneymanager/ui/components/SearchableDropdownTest.kt
       - app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/ApiSessionsArchiveButtonsUiTest.kt
       - app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/ApiSessionsBulkButtonsUiTest.kt
       - app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/HolidayCalendarsE2ETest.kt
@@ -261,8 +262,8 @@ exclude:
       - utils/importfilesource/localfolder/src/commonMain/kotlin/com/moneymanager/importfilesource/localfolder/LocalFolderImportFileSource.kt
       - utils/googledrive/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/DriveImportFileSource.kt
       - utils/googledrive/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/GoogleDriveProvider.kt
-      - utils/googledrive/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/LoopbackGoogleAccessTokenSource.kt
-      - utils/googledrive/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/LoopbackRedirectReceiver.kt
+      - utils/googledrive/loopback/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/loopback/LoopbackGoogleAccessTokenSource.kt
+      - utils/googledrive/loopback/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/loopback/LoopbackRedirectReceiver.kt
       - app/strategycatalog/src/commonMain/kotlin/com/moneymanager/strategycatalog/LocalDirectoryStrategyCatalogSource.kt
       # [5] — `import androidx.compose.foundation.lazy.items`, used by the LazyColumn's items(...) calls.
       - app/ui/accounts/src/commonMain/kotlin/com/moneymanager/ui/screens/accounts/AccountsScreen.kt
@@ -446,9 +447,10 @@ exclude:
       - app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/PasswordDialogsTest.kt
       - app/ui/currencies/src/jvmTest/kotlin/com/moneymanager/ui/screens/currencies/AssetsScreenExportTest.kt
       # [5] — the same `= runMoneyManagerComposeUiTest { ... }` bodies: the type is Unit, not a platform type.
-      - app/ui/components/src/commonTest/kotlin/com/moneymanager/ui/components/imports/SourceRerunPreviewTest.kt
-      - app/ui/components/src/commonTest/kotlin/com/moneymanager/ui/components/rules/SettlementWindowEditorTest.kt
-      - app/ui/components/src/commonTest/kotlin/com/moneymanager/ui/components/rules/StrategyRulesEditorTest.kt
+      - app/ui/components/imports/src/commonTest/kotlin/com/moneymanager/ui/components/imports/SourceRerunPreviewTest.kt
+      - app/ui/components/rules/src/commonTest/kotlin/com/moneymanager/ui/components/rules/SettlementWindowEditorTest.kt
+      - app/ui/components/rules/src/commonTest/kotlin/com/moneymanager/ui/components/rules/StrategyRulesEditorTest.kt
+      - app/ui/components/src/commonTest/kotlin/com/moneymanager/ui/components/SearchableDropdownTest.kt
       - app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/ApiSessionsArchiveButtonsUiTest.kt
       - app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/ApiSessionsBulkButtonsUiTest.kt
       - app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/HolidayCalendarsE2ETest.kt
@@ -496,6 +498,9 @@ exclude:
   # "never used". Bazel evaluates every one of these files on each build.
   - name: Annotator
     paths:
+      # The Pages and Dokka rules, loaded and called by BUILD files outside the sync.
+      - bazel/kmp/dokka/dokka.bzl
+      - bazel/pages/pages.bzl
       - bazel/kmp/android/aar.bzl
       - bazel/kmp/android/extensions.bzl
       - bazel/kmp/checks/checks.bzl
@@ -519,6 +524,8 @@ exclude:
   # the UI modules (and one Poi-typed test builder the linter can't resolve).
   - name: SameParameterValue
     paths:
+      # [5] - the full scan misses ImportEngineImpl's caller, which passes all three; only the test passes null.
+      - app/importer/src/commonMain/kotlin/com/moneymanager/importer/ObservationMaterializationPlanner.kt
       - app/csvimporter/src/commonMain/kotlin/com/moneymanager/csvimporter/CsvImportApplier.kt
       - app/csvimporter/src/commonMain/kotlin/com/moneymanager/csvimporter/CsvReimport.kt
       # Production code builds these audit entries only through Mappie mappers, whose constructor
@@ -539,6 +546,8 @@ exclude:
     paths:
       # [5] — Android signs in through Google Identity Services, so its openInSystemBrowser actual is always false.
       - utils/browser/src/androidMain/kotlin/com/moneymanager/browser/OpenInSystemBrowser.android.kt
+      # [4] - a KeyInputModifierNode must implement onKeyEvent; this one only acts on the preview.
+      - app/ui/foundation/src/commonMain/kotlin/com/moneymanager/ui/util/OnEnterKey.kt
       # [5] — actuals whose answer is fixed on their platform: Linux terminals always take VT sequences, and native
       # and the browser have no locale to give a default currency.
       - app/terminal/src/linuxMain/kotlin/com/moneymanager/terminal/VirtualTerminal.linux.kt
@@ -679,6 +688,11 @@ exclude:
       - app/ui/foundation/src/commonMain/kotlin/com/moneymanager/ui/navigation/Screen.kt
   - name: UnusedSymbol
     paths:
+      # [2] - only the web and Android entry points, which the scan has no modules for, use these.
+      - screens/shell/src/commonMain/kotlin/com/moneymanager/screens/shell/ImportedDatabase.kt
+      - screens/shell/src/commonMain/kotlin/com/moneymanager/screens/shell/Session.kt
+      # [5] - `reference` is read by `get` in the same class.
+      - core/engine/src/jvmAndroidMain/kotlin/com/moneymanager/core/engine/Droppable.kt
       # [5] — v2's desktop entry point: main() and the functions it calls in the same file, reported in some scans
       # only.
       - screens/desktop/src/main/kotlin/com/moneymanager/screens/desktop/Main.kt
@@ -857,18 +871,18 @@ exclude:
       - app/ui/foundation/src/androidMain/kotlin/com/moneymanager/ui/foundation/CredentialFileLocationPickerLauncher.kt
       - app/ui/foundation/src/androidMain/kotlin/com/moneymanager/ui/foundation/DatabaseLocationPickerLauncher.kt
       - app/ui/foundation/src/androidMain/kotlin/com/moneymanager/ui/navigation/LinuxHorizontalScrollWheel.android.kt
-      - app/ui/foundation/src/androidMain/kotlin/com/moneymanager/ui/navigation/MouseButtonNavigation.android.kt
+      - utils/compose/navigation/src/androidMain/kotlin/com/moneymanager/compose/navigation/MouseButtonNavigation.android.kt
       - app/ui/foundation/src/androidMain/kotlin/com/moneymanager/ui/util/ClipboardUtils.android.kt
       - app/ui/foundation/src/commonMain/kotlin/com/moneymanager/ui/foundation/DatabaseLocationPicker.kt
       - app/ui/foundation/src/commonMain/kotlin/com/moneymanager/ui/navigation/LinuxHorizontalScrollWheel.kt
-      - app/ui/foundation/src/commonMain/kotlin/com/moneymanager/ui/navigation/MouseButtonNavigation.kt
+      - utils/compose/navigation/src/commonMain/kotlin/com/moneymanager/compose/navigation/MouseButtonNavigation.kt
       - app/ui/foundation/src/commonMain/kotlin/com/moneymanager/ui/util/ClipboardUtils.kt
       - app/ui/foundation/src/commonMain/kotlin/com/moneymanager/ui/util/NumberFormatting.kt
       - app/ui/foundation/src/jvmAndroidMain/kotlin/com/moneymanager/ui/util/NumberFormatting.jvmAndroid.kt
       - app/ui/foundation/src/jvmMain/kotlin/com/moneymanager/ui/foundation/CredentialFileLocationPickerLauncher.kt
       - app/ui/foundation/src/jvmMain/kotlin/com/moneymanager/ui/foundation/DatabaseLocationPickerLauncher.kt
       - app/ui/foundation/src/jvmMain/kotlin/com/moneymanager/ui/navigation/LinuxHorizontalScrollWheel.jvm.kt
-      - app/ui/foundation/src/jvmMain/kotlin/com/moneymanager/ui/navigation/MouseButtonNavigation.jvm.kt
+      - utils/compose/navigation/src/jvmMain/kotlin/com/moneymanager/compose/navigation/MouseButtonNavigation.jvm.kt
       - app/ui/foundation/src/jvmMain/kotlin/com/moneymanager/ui/util/ClipboardUtils.jvm.kt
       - test/app/db/src/androidMain/kotlin/com/moneymanager/test/database/TestDatabaseHelper.kt
       - test/app/db/src/androidMain/kotlin/com/moneymanager/test/database/TestDatabaseManagerFactory.kt
@@ -1069,6 +1083,7 @@ exclude:
       - screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/PickerTest.kt
       # These are @Composable functions that the tests show, named as composables are, not tests.
       - screens/parts/src/jvmTest/kotlin/com/moneymanager/screens/parts/Gallery.kt
+      - app/ui/components/src/commonTest/kotlin/com/moneymanager/ui/components/SearchableDropdownTest.kt
   - name: CanBeVal
     paths:
       # [3] - each variable is assigned again.

@@ -108,7 +108,7 @@ class PaySacrificeTest {
         payLedger {
             val june = Sacrifice(3, "SS-Harbour Life Employee", "200.00", "2700.00", "300.00", "600.00", "8700.00")
             slips(APRIL, june)
-            val form = assertNotNull(pages.fillPayslip(SUBJECT, LocalDate(2025, 5, 28)))
+            val form = pages.fillPayslip(SUBJECT, LocalDate(2025, 5, 28))
             assertEquals(
                 "200",
                 form.totals

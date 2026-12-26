@@ -22,7 +22,6 @@ enum class PeriodLength(
 ) {
     DAY(10),
     MONTH(7),
-    YEAR(4),
 }
 
 /** The Accounts place: what do I have, and where? */

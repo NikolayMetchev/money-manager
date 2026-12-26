@@ -43,7 +43,6 @@ kmp_library(
         "//pages/setup",
         "//pages/sources",
         "//pages/spending",
-        "//pages/strategy",
         "//pages/todo",
         "//pages/transactions",
         "//pages/why",

@@ -215,7 +215,7 @@ class EditorSession(
         read()
     }
 
-    private suspend fun openDownload(
+    private fun openDownload(
         download: OpenedDownload,
         adding: AddedSample? = null,
     ) {
