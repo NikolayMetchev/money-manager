@@ -147,7 +147,8 @@ aside](../database/records.md#3-check) and reported.
 ## Time
 
 **Two records can match if they are at most three business days apart.** A business day is one on which both accounts'
-locations are open.
+locations are open. Each location says which days of the week are its weekend; an account at no location has Saturday and
+Sunday.
 
 Three suits nearly every source, because a window only decides how far to look. The steps decide what counts, and the nearest
 candidate wins. In the [trial](#tried-on-real-records), windows of two, three and five days gave almost the same matches. A

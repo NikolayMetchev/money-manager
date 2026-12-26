@@ -40,7 +40,14 @@ suspend fun MoneyManagerDatabase.renameImportStrategy(
         true
     }
 
-suspend fun MoneyManagerDatabase.removeImportStrategy(name: String): Boolean =
+/**
+ * Removes a stored strategy. One that something was read with, or that a connection uses, is only no longer offered, and so is
+ * one to [keep], such as one that came with the app, which would otherwise be offered again.
+ */
+suspend fun MoneyManagerDatabase.removeImportStrategy(
+    name: String,
+    keep: Boolean = false,
+): Boolean =
     this.transactionWithResult {
         val strategy: Long? =
             this@removeImportStrategy
@@ -49,7 +56,7 @@ suspend fun MoneyManagerDatabase.removeImportStrategy(name: String): Boolean =
                 .awaitAsList()
                 .singleOrNull()
         if (strategy == null) return@transactionWithResult false
-        if (strategiesQueries.strategyIsUsed(strategy).awaitAsOne()) {
+        if (keep || strategiesQueries.strategyIsUsed(strategy).awaitAsOne()) {
             strategiesQueries.hideStrategy(strategy)
         } else {
             strategiesQueries.deleteStrategy(strategy)
@@ -70,6 +77,34 @@ suspend fun MoneyManagerDatabase.registerConnection(
         if (existing == null) {
             strategiesQueries.saveConnection(strategyId, name.trim())
             ledgerQueries.renewMark()
+        } else if (strategiesQueries.connectionIsRemoved(existing.id).awaitAsOne()) {
+            strategiesQueries.restoreConnection(existing.id)
+            ledgerQueries.renewMark()
         }
         strategiesQueries.connectionByName(name.trim()).awaitAsOne().id
+    }
+
+/** A name that another connection has, even a removed one, is refused. */
+suspend fun MoneyManagerDatabase.renameConnection(
+    connection: Long,
+    name: String,
+): Unit =
+    this.transaction {
+        require(name.isNotBlank()) { "A connection has a name" }
+        val taken = strategiesQueries.connectionByName(name.trim()).awaitAsList().singleOrNull()
+        require(taken == null || taken.id == connection) { "There is a connection called ${name.trim()} already" }
+        strategiesQueries.renameConnection(name.trim(), connection)
+        ledgerQueries.renewMark()
+    }
+
+/** Removes a connection. One with downloads is only no longer offered, so that they still say where they came from. */
+suspend fun MoneyManagerDatabase.removeConnection(connection: Long): Unit =
+    this.transaction {
+        strategiesQueries.clearConnectionUnasked(connection)
+        if (strategiesQueries.connectionIsUsed(connection).awaitAsOne()) {
+            strategiesQueries.hideConnection(connection)
+        } else {
+            strategiesQueries.deleteConnection(connection)
+        }
+        ledgerQueries.renewMark()
     }

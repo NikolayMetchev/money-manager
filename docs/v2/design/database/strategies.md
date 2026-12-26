@@ -47,6 +47,7 @@ again](records.md#reading-a-source).
 - **If no source was read with it, and no connection uses it,** the row is deleted.
 - **Otherwise it is marked as removed.** It isn't offered for new files, and its sources keep their records. History can
   still say what read them.
+- **A strategy that came with the app is always marked,** even if nothing used it, so that it isn't offered again.
 - **Adding one with the same name brings it back,** with the new definition.
 
 ## Sharing
@@ -96,6 +97,23 @@ CREATE TABLE strategy_library_baseline (
   goes on. A person can replace it with this database's copy.
 - **To give a strategy to somebody else,** they are given its file. The library is for one person's databases.
 
+### What was added from the catalogue
+
+```sql
+-- What was added from the published catalogue, with the checksum of its file then, so that what changed since can be told
+-- apart. An asset list is a source, whose own checksum says the same.
+CREATE TABLE catalogue_added (
+    kind TEXT NOT NULL CHECK (kind IN ('STRATEGY', 'LOCATION')),
+    name TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(name)) > 0),
+    checksum TEXT NOT NULL CHECK (length(checksum) > 0),
+    PRIMARY KEY (kind, name)
+) WITHOUT ROWID;
+```
+
+With the published checksum and the one of what is here now, this says whether something is the same as published, has a newer
+version, was changed here, or both. Something that has no row, such as a strategy added from a file, and differs, counts as
+both.
+
 ## Connections
 
 ```sql
@@ -113,10 +131,18 @@ CREATE INDEX idx_api_connection_strategy ON api_connection(strategy_id);
 CREATE TABLE api_connection_unasked (
     connection_id INTEGER PRIMARY KEY NOT NULL REFERENCES api_connection(id) ON DELETE CASCADE
 );
+
+-- A person removed it, but it has downloads, which still say which connection they came from. It isn't offered any more.
+CREATE TABLE api_connection_removed (
+    connection_id INTEGER PRIMARY KEY NOT NULL REFERENCES api_connection(id) ON DELETE CASCADE
+);
 ```
 
 The credentials file knows a connection by its name and its strategy's. If the database is lost, or made again from its files,
 a connection with the same names finds its secrets.
+
+Renaming a connection moves its secrets to the new name. Removing one forgets them. One with downloads is marked instead of
+deleted, keeps its name, and comes back when a connection of that name is added for the same strategy.
 
 ## Alternatives rejected
 

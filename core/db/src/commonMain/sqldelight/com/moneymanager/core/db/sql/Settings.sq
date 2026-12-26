@@ -10,6 +10,13 @@ CREATE TABLE holiday (
     PRIMARY KEY (calendar_id, date)
 );
 
+CREATE TABLE holiday_calendar_weekend (
+    calendar_id INTEGER NOT NULL REFERENCES holiday_calendar(id) ON DELETE CASCADE,
+    -- The ISO number of a day of the week on which the place rests: 1 is Monday.
+    day INTEGER NOT NULL CHECK (day BETWEEN 1 AND 7),
+    PRIMARY KEY (calendar_id, day)
+) WITHOUT ROWID;
+
 CREATE TABLE default_currency (
     id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
     asset_id INTEGER NOT NULL REFERENCES asset(id) ON DELETE RESTRICT
@@ -113,3 +120,17 @@ SELECT account_id, holiday_calendar_id FROM account_location ORDER BY account_id
 
 deleteCalendar:
 DELETE FROM holiday_calendar WHERE id = ?;
+
+calendarWeekend:
+SELECT day FROM holiday_calendar_weekend WHERE calendar_id = ? ORDER BY day;
+
+insertWeekendDay:
+INSERT INTO holiday_calendar_weekend (calendar_id, day) VALUES (?, ?);
+
+clearWeekend:
+DELETE FROM holiday_calendar_weekend WHERE calendar_id = ?;
+
+-- The accounts that are at a location, also those merged into another since.
+accountNamesAt:
+SELECT entity.name FROM account_location JOIN entity ON entity.id = account_location.account_id
+WHERE account_location.holiday_calendar_id = ? ORDER BY entity.name, entity.id;

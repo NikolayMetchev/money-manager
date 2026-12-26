@@ -1,7 +1,6 @@
 package com.moneymanager.core.strategy
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.core.db.removeImportStrategy
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.remotestorage.RemoteFile
 import com.moneymanager.remotestorage.RemoteStorageProvider
@@ -93,7 +92,7 @@ class StrategyLibrary(
     }
 
     private suspend fun removeHere(name: String) {
-        database.removeImportStrategy(name)
+        files.remove(name)
         database.strategiesQueries.forgetLibraryBaseline(name)
     }
 

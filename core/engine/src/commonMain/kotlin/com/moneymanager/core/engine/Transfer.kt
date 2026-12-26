@@ -214,6 +214,8 @@ internal data class Record(
     val producedAt: Instant? = null,
     val attributes: Map<String, String> = emptyMap(),
     val holidays: Set<LocalDate> = emptySet(),
+    /** The days of the week on which its account's place rests, as bits from Monday. */
+    val weekend: Int = SATURDAY_SUNDAY,
     val institution: String? = null,
     /** The strategy that read it, which dates a record the same way every time it lists it. */
     val strategy: String? = null,

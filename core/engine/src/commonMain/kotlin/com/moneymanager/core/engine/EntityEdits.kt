@@ -4,8 +4,10 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.survivorOf
 import com.moneymanager.core.model.AccountIdentifier
 import com.moneymanager.core.model.AssetIdentifier
+import com.moneymanager.core.model.AssetKind
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.PersonIdentifier
 import com.moneymanager.regex.compileRegex
@@ -44,6 +46,16 @@ sealed interface TypedFact {
     /** How the account's statements write a payment going through it, such as `PAYPAL \*(.+)`. */
     data class Through(
         val pattern: String,
+    ) : TypedFact
+
+    /** What kind of asset it is, over what the sources say. */
+    data class Kind(
+        val kind: AssetKind,
+    ) : TypedFact
+
+    /** How many decimals an amount of the asset is written with, over what the sources say. */
+    data class Decimals(
+        val decimals: Int,
     ) : TypedFact
 }
 
@@ -180,6 +192,10 @@ suspend fun MoneyManagerDatabase.removeEntityFact(
                 error("A new owner can only be added")
             }
 
+            is TypedFact.Kind, is TypedFact.Decimals -> {
+                error("A kind and decimals are changed by choosing others")
+            }
+
             else -> {
                 val identifier = fact.reportedIdentifier()
                 val type = identifierTypeId(kind, identifier)
@@ -211,6 +227,33 @@ suspend fun MoneyManagerDatabase.renameEntity(
         entityDecision(change) { this.decisionsQueries.chooseEntityName(it, entity, nameKey(trimmed)) }
     }
     return true
+}
+
+/**
+ * Shows the asset after an amount by one of its identifiers, or one of an asset merged into it. The symbol a person chose holds
+ * as long as the asset has it.
+ */
+suspend fun MoneyManagerDatabase.chooseSymbol(
+    asset: Long,
+    type: String,
+    value: String,
+    at: ChangeStamp,
+) {
+    val merges = entitiesQueries.activeMerges().awaitAsList().associate { it.entity_id to it.into_entity_id }
+    val target = survivorOf(asset, merges)
+    require(kindOf(target) == EntityKind.ASSET) { "Only an asset has a symbol" }
+    val stored = entitiesQueries.identifierType(EntityKind.ASSET.name, type).awaitAsOneOrNull()
+    val typeId = requireNotNull(stored) { "No identifier $type" }.id
+    val has =
+        (listOf(target) + merges.keys.filter { survivorOf(it, merges) == target }).any { one ->
+            entitiesQueries.identifiersOf(one).awaitAsList().any { it.type_id == typeId && it.identifier_value == value }
+        }
+    require(has) { "It has no $type $value" }
+    if (assetsQueries.chosenSymbol(target).awaitAsOneOrNull() == value) return
+    entityEdit(at) { change ->
+        typeFacts(target, EntityKind.ASSET, confirmed(target) + SavedIdentifier(typeId, value), change, at)
+        entityDecision(change) { this.decisionsQueries.chooseAssetSymbol(it, target, typeId, value) }
+    }
 }
 
 /** Any name the pattern matches, whole, means this entity. If two patterns fit one name, a person is asked. */
@@ -339,6 +382,9 @@ private suspend fun MoneyManagerDatabase.typeFacts(
     val queries = this.entitiesQueries
     val fresh = facts.filterNot { alreadyTyped(entity, kind, it) }.distinct()
     if (fresh.isEmpty()) return
+    require(fresh.count { it is TypedFact.Kind } <= 1 && fresh.count { it is TypedFact.Decimals } <= 1) {
+        "An asset has one kind and one number of decimals"
+    }
     val source = this.newTypedSource(change, at)
     queries.insertEntityRecord(source, kind.name)
     val record = this.ledgerQueries.lastId().awaitAsOne()
@@ -368,6 +414,16 @@ private suspend fun MoneyManagerDatabase.typeFacts(
 
             is TypedFact.NewOwner -> {
                 error("A new owner is made a person first")
+            }
+
+            is TypedFact.Kind -> {
+                require(kind == EntityKind.ASSET) { "Only an asset has a kind" }
+                assetsQueries.insertAssetKind(id, fact.kind.name)
+            }
+
+            is TypedFact.Decimals -> {
+                require(kind == EntityKind.ASSET && fact.decimals in 0..LEDGER_DECIMALS) { "An asset has 0 to 18 decimals" }
+                assetsQueries.insertAssetDecimals(id, fact.decimals.toLong())
             }
 
             is SavedIdentifier -> {
@@ -403,6 +459,14 @@ private suspend fun MoneyManagerDatabase.alreadyTyped(
 
         is TypedFact.NewOwner -> {
             false
+        }
+
+        is TypedFact.Kind -> {
+            assetsQueries.typedKind(entity).awaitAsOneOrNull() == fact.kind.name
+        }
+
+        is TypedFact.Decimals -> {
+            assetsQueries.typedDecimals(entity).awaitAsOneOrNull() == fact.decimals.toLong()
         }
 
         is SavedIdentifier -> {
@@ -463,7 +527,7 @@ private suspend fun MoneyManagerDatabase.withdrawRefusal(
                 this.decisionsQueries.refusedThroughs(entity, fact.pattern).awaitAsList()
             }
 
-            is TypedFact.NewOwner, is SavedIdentifier -> {
+            is TypedFact.NewOwner, is SavedIdentifier, is TypedFact.Kind, is TypedFact.Decimals -> {
                 emptyList()
             }
 

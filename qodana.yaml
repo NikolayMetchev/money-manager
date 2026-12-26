@@ -675,17 +675,21 @@ exclude:
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/Decisions.kt
       # [2] - temporary: mergesInForce: used only higher in the stack. This line goes with the first use.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/FeeAccounts.kt
-      # [2] - temporary: editCategory: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: registerConnection, removeConnection, removeImportStrategy, renameConnection, renameImportStrategy, saveImportStrategy: used only higher in the stack. This line goes with the first use.
+      - core/db/src/commonMain/kotlin/com/moneymanager/core/db/StrategyStorage.kt
+      # [2] - temporary: restoreCategory: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/CategoryEdits.kt
       # [2] - temporary: Adoptions, adopt, adoptions, carried: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Comparisons.kt
       # [2] - temporary: dateOf: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/DecisionsInForce.kt
+      # [2] - temporary: AssetId, Decimals, NewOwner, PersonId, SavedIdentifier, THROUGH_LABEL, Through, alreadyTyped, chooseSymbol, confirmEntity, confirmed, deleteEntity, entityDecision, entityDecisionHistory, entityEdit, identifierTypeId, insertTypedEntity, kindOf, refuse, removeEntityFact, renameEntity, reportedIdentifier, setEntityPattern, setInstitutionName, typeFacts, typedPersonRecord, typedRecord, withNewOwners, withdrawRefusal: used only higher in the stack. This line goes with the first use.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EntityEdits.kt
       # [2] - temporary: ShownTransaction: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/ImportReport.kt
       # [2] - temporary: WORKED_OUT_SET_ASIDE, age, claims, conclude: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Legs.kt
-      # [2] - temporary: copied, identities: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: ChangeCategory, CloseQuestion, CreateCategory, DecideAgain, DifferenceUnknown, Exchanged, Identities, LoseAgain, NoPayslip, Reapply, RemoveCategory, RestoreCategory, ShowAs, copied, downloads, files, identities, saving: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Requests.kt
       # [2] - temporary: DatabaseRow, Decided, OCR, PdfLineBox, PdfMethod, PdfPageContent, Via, databaseRows, exchangeHalf, landingVariants, landings, passesThrough, variants: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Transfer.kt
@@ -695,14 +699,16 @@ exclude:
       - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/HistoryQueries.kt
       # [2] - temporary: AT: used only higher in the stack. This line goes with the first use.
       - core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/PlacesTest.kt
-      # [2] - temporary: APRIL, MARCH, categoriseAsFood, ownAccount, spending: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: APRIL, MARCH, categoriseAsFood, ownAccount: used only higher in the stack. This line goes with the first use.
       - core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/SpendingQueriesTest.kt
-      # [2] - temporary: askingForAccount, chooseOne, fileChecksum: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: askingForAccount, chooseOne: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FileReading.kt
       # [2] - temporary: localFolder, visit, visited: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FolderScanner.kt
       # [2] - temporary: tryServer: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/ServerTry.kt
+      # [2] - temporary: Readable, StoredStrategy, StrategyAddition, StrategyFiles, Unreadable, clock, compare, database, differences, remove, save, stored: used only higher in the stack. This line goes with the first use.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/StrategyFiles.kt
       # [2] - temporary: captured: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Trace.kt
       # [2] - temporary: driveFolder, localFolder: used only higher in the stack. This line goes with the first use.
@@ -711,7 +717,9 @@ exclude:
       - test/core/db/src/commonMain/kotlin/com/moneymanager/test/core/db/TestChanges.kt
       # [2] - temporary: foreignKeyProblems: used only higher in the stack. This line goes with the first use.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/Integrity.kt
-      # [2] - temporary: saveSecrets, forgetSecrets, serversToAgree, setUnasked: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: removeHolidayCalendar: used only higher in the stack. This line goes with the first use.
+      - core/db/src/commonMain/kotlin/com/moneymanager/core/db/LocationSettings.kt
+      # [2] - temporary: saveSecrets, serversToAgree, setUnasked, makeSigningKey: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Connections.kt
       # [2] - temporary: otherDateFormats, guessStrategy: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Guess.kt
@@ -1089,6 +1097,7 @@ exclude:
       # [5] - the compiler, with -Werror, accepts these; the linter misreads the types.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Explain.kt
       - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/SpendingQueries.kt
+      - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/ArrangingTest.kt
       - pages/pay/src/commonMain/kotlin/com/moneymanager/pages/pay/PayPages.kt
       - pages/sources/src/commonMain/kotlin/com/moneymanager/pages/sources/SourcePages.kt
       - screens/sources/src/commonMain/kotlin/com/moneymanager/screens/sources/SourcePageContent.kt

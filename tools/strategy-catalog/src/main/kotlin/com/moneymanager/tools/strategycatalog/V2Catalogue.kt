@@ -61,7 +61,9 @@ internal fun generateV2Catalogue(webpageDir: File) {
     val catalogue = EntityCatalogue("Assets", assets + classic)
     write(catalogue.name, CatalogueKind.ASSETS, catalogueJson.encodeToString(catalogue))
     for (calendar in strataHolidayCalendars()) {
-        val location = CatalogueLocation(calendar.name, calendar.timeZone, calendar.holidays.map { it.toString() })
+        val holidays = calendar.holidays.map { it.toString() }
+        val weekend = calendar.weekend.sorted().map { it.name }
+        val location = CatalogueLocation(calendar.name, calendar.timeZone, holidays, weekend)
         write(location.name, CatalogueKind.LOCATION, catalogueJson.encodeToString(location))
     }
     File(directory, "index.json")

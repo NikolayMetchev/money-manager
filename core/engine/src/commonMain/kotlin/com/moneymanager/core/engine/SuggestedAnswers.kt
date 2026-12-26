@@ -98,7 +98,7 @@ private fun offeredBy(
     val account = sent.accountId ?: return emptyList()
     return comparison.visible.flatMap { event ->
         val date = event.time.toLocalDateTime(TimeZone.UTC).date
-        val fits = record.days.any { businessDaysApart(it, date, DEFAULT_WINDOW, record.holidays) <= DEFAULT_WINDOW }
+        val fits = record.days.any { businessDaysApart(it, date, DEFAULT_WINDOW, record.holidays, record.weekend) <= DEFAULT_WINDOW }
         val linked = { line: ComparisonLine -> line.comparisonAccount?.let { comparison.links[it] }.orEmpty() }
         val gives =
             event.lines.any {
