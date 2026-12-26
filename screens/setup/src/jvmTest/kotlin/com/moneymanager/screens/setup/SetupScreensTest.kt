@@ -1,9 +1,11 @@
 package com.moneymanager.screens.setup
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -12,17 +14,21 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.localsettings.LocalSettings
 import com.moneymanager.pages.frame.DeviceMemory
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.setup.SetupPages
+import com.moneymanager.pages.why.WhyPages
 import com.moneymanager.screens.frame.AppFrame
+import com.moneymanager.screens.why.EntityEvidence
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -64,18 +70,15 @@ class SetupScreensTest {
 
     private fun app(test: ComposeUiTest.(SetupPages) -> Unit) {
         runBlocking {
-            withInMemoryLedger { database ->
+            withTestLedger { ledger ->
+                val database = ledger.database
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
                 var later = 0L
-                val pages =
-                    SetupPages(
-                        database,
-                        { Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice() },
-                        DeviceMemory(Remembered()),
-                        "desk",
-                    )
+                val stamp = { Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice() }
+                val pages = SetupPages(database, stamp, DeviceMemory(Remembered()), "desk")
+                val evidence = EntityEvidence(WhyPages(ledger, stamp))
                 runComposeUiTest {
-                    setContent { AppFrame(listOf(SetupScreens(pages)), Place.SET_UP, changes = changes) }
+                    setContent { AppFrame(listOf(SetupScreens(pages, evidence)), Place.SET_UP, changes = changes) }
                     waitForText("This database")
                     test(pages)
                 }
@@ -218,5 +221,38 @@ class SetupScreensTest {
             click("Locations")
             click("Europe/London")
             waitForText("It is the default location")
+        }
+
+    /** Opens a part that is at the foot of a page, which the little window of a test may not have composed. */
+    private fun ComposeUiTest.openPart(name: String) {
+        waitUntil(timeoutMillis = 30_000) {
+            runCatching { onAllNodes(hasScrollAction()).onLast().performScrollToNode(hasText(name)) }.isSuccess
+        }
+        onAllNodes(hasText(name) and hasClickAction()).onLast().performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    @Test
+    fun `a person page says why and has a history`() =
+        app {
+            click("People")
+            click("Add a person")
+            type("Sam Sample")
+            onAllNodes(hasText("Add") and hasClickAction()).onLast().performClick()
+            waitForText("No account is theirs yet")
+            openPart("Why")
+            openPart("Sam Sample")
+            waitForText("Typed by you")
+            openPart("History")
+            waitForText("You added it")
+        }
+
+    @Test
+    fun `an asset page says why and has a history`() =
+        app {
+            click("Assets")
+            click("BTC")
+            openPart("Why")
+            openPart("History")
+            waitForText("Shown as: ")
         }
 }

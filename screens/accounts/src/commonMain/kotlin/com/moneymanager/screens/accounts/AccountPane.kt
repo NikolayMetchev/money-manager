@@ -54,6 +54,7 @@ import com.moneymanager.screens.parts.PickerRows
 import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.TextInput
 import com.moneymanager.screens.parts.rememberAsking
+import com.moneymanager.screens.why.EntityEvidence
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
@@ -78,6 +79,7 @@ internal enum class Dialog { RENAME, ADD_FACT, OWNER, WORTH }
 @Composable
 internal fun PaneScope.AccountPane(
     pages: AccountsPages,
+    evidence: EntityEvidence,
     ref: AccountRef,
 ) {
     val result by read(pages, ref) { pages.account(ref.account) }
@@ -86,9 +88,9 @@ internal fun PaneScope.AccountPane(
     var moving by remember(ref) { mutableStateOf<AboutLine?>(null) }
     ReadContent(result) { page ->
         if (page == null) {
-            DetailPage("This account is gone", back = back)
+            DetailPage("This account is gone", back = back, history = with(evidence) { historyOf(ref.account) })
         } else {
-            AccountDetail(pages, ref, page, asking, { moving = it }) { dialog = it }
+            AccountDetail(pages, evidence, ref, page, asking, { moving = it }) { dialog = it }
             moving?.let { line -> MoveDialog(pages, page, line, asking) { moving = null } }
             dialog?.let { AccountDialog(pages, page, it, asking) { dialog = null } }
         }
@@ -98,6 +100,7 @@ internal fun PaneScope.AccountPane(
 @Composable
 private fun PaneScope.AccountDetail(
     pages: AccountsPages,
+    evidence: EntityEvidence,
     ref: AccountRef,
     page: AccountPage,
     asking: Asking,
@@ -154,6 +157,8 @@ private fun PaneScope.AccountDetail(
                     { Answer(page.balances) }
                 },
             verdict = page.verdict.map { verdictLine(pages, page, it, asking, show) },
+            // What changed goes with what is said about it: under a long list of payments it would never be reached.
+            history = if (tab == Tab.ABOUT) with(evidence) { historyOf(page.account) } else null,
             state = scrolling,
         ) {
             if (page.uncounted > 0) {

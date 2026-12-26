@@ -4,6 +4,7 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_export //core/db
 # gazelle:kmp_export //core/queries
+# gazelle:kmp_export //pages/why
 
 kmp_library(
     name = "setup",
@@ -23,6 +24,7 @@ kmp_library(
     exports = [
         "//core/db",
         "//core/queries",
+        "//pages/why",
     ],
     deps = [
         "//core/engine",
@@ -54,6 +56,9 @@ kmp_test(
         "//utils/localsettings",
         "@maven_kmp//:kotlinx_coroutines_test",
         "@maven_kmp//:kotlinx_datetime",
+        "//pages/accounts",
+        "//pages/why",
+        "@maven_kmp//:sqldelight_async_extensions",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
 )
