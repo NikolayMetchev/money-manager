@@ -1,5 +1,6 @@
 package com.moneymanager.core.strategy
 
+import com.moneymanager.core.model.Fact
 import com.moneymanager.core.model.SourceRow
 
 /**
@@ -39,6 +40,8 @@ class RowTrace(
     val skippedBy: Int?,
     /** The rule of each account and person of the row alone, in the order they were reported. */
     val entities: List<Int>,
+    /** What the rules remembered of the row with `set`, by name. */
+    val sets: Map<String, Fact<String>> = emptyMap(),
 )
 
 /** What one record was made of. */
@@ -77,6 +80,7 @@ internal class RowTracing {
     val alreadySaid = LinkedHashMap<Int, LinkedHashSet<String>>()
     val entities = mutableListOf<Int>()
     var skippedBy: Int? = null
+    var sets: Map<String, Fact<String>> = emptyMap()
 
     fun said(
         part: String,
@@ -88,7 +92,7 @@ internal class RowTracing {
     fun toTrace(
         rows: Set<SourceRow>,
         request: String?,
-    ) = RowTrace(rows, request, applied, parts, alreadySaid, skippedBy, entities)
+    ) = RowTrace(rows, request, applied, parts, alreadySaid, skippedBy, entities, sets)
 }
 
 /** The parts of a record that this piece holds. */

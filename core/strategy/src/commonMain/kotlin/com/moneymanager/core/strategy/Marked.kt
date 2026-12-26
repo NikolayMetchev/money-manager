@@ -82,3 +82,9 @@ private const val MONTH =
         """JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Za-z]*"""
 private val DATE_LIKE = Regex("""\d{1,4}[-/. ](?:\d{1,2}|$MONTH)(?:[-/. ]\d{2,4})?""")
 private const val SPECIAL = """\^$.|?*+()[]{}"""
+
+/**
+ * A pattern that fits [text] wherever it stands, and others like it: words stay as they are, numbers can be any digits,
+ * and space can be any width.
+ */
+fun patternOf(text: String): String = literal(text)

@@ -74,8 +74,10 @@ pointing at a part of the record marks its cells.
 - **A row that can't be read** says why, in place of a record: "It has no time", `"31/13/2026" fits none of the time's formats`.
 - **A row that is left out** names the rule, and the reason it gives.
 - **A row that no rule gives any lines** says so.
-- **Text in a cell can be used.** Selecting it offers "Make a condition of this", "Read this as a date" and "Use a part of it",
-  which adds a [pattern](#values) with the selection as its example.
+- **A cell can be used.** Its "Use" offers "Make a condition of this", "Add a rule for rows like this", "Read this as a date"
+  with the formats that fit the column, and "Use a part of it", where the part is selected and becomes the description, the
+  other side's name or a detail, by a [pattern](#values) with the selection as its example. They change the chosen rule, or
+  where none is chosen, a rule that always applies.
 
 ### Rules
 
@@ -90,7 +92,8 @@ API.
   "earlier rules always say this first".
 - **"Then" offers only what is left to add,** and only what the place allows: a text rule captures and sets, the others fill in
   records.
-- **A rule can be made from a row.** "Add a rule for rows like this" starts with a condition on the cell that was chosen.
+- **A rule can be made from a row.** "Add a rule for rows like this" starts with a condition on the cell that was chosen. It
+  is put before the first rule that always applies, so that it can say something first.
 
 | Part of a rule | Says in the editor |
 |---|---|

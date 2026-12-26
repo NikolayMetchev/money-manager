@@ -3,6 +3,7 @@ package com.moneymanager.screens.strategy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -22,14 +24,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.moneymanager.core.strategy.Strategy
+import com.moneymanager.core.strategy.Value
+import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.pages.strategy.Changed
 import com.moneymanager.pages.strategy.EditorSession
 import com.moneymanager.pages.strategy.EditorState
+import com.moneymanager.pages.strategy.PartUse
 import com.moneymanager.pages.strategy.RecordPart
 import com.moneymanager.pages.strategy.RowDetail
 import com.moneymanager.pages.strategy.RowFilter
 import com.moneymanager.pages.strategy.RowStanding
 import com.moneymanager.pages.strategy.RowView
 import com.moneymanager.pages.strategy.RuleList
+import com.moneymanager.pages.strategy.formatAdvice
+import com.moneymanager.pages.strategy.withCellCondition
+import com.moneymanager.pages.strategy.withDateFrom
+import com.moneymanager.pages.strategy.withPartOf
+import com.moneymanager.pages.strategy.withRuleForRows
 import com.moneymanager.screens.parts.Choices
 import com.moneymanager.screens.parts.Empty
 import com.moneymanager.screens.parts.Icon
@@ -40,6 +52,7 @@ import com.moneymanager.screens.parts.Section
 import com.moneymanager.screens.parts.Symbol
 import com.moneymanager.screens.parts.Table
 import com.moneymanager.screens.parts.TableColumn
+import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.UprightRule
 import com.moneymanager.screens.parts.Words
@@ -234,7 +247,7 @@ private fun Record(
         return
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Section("Row ${detail.row.number}") { Cells(detail, state.reading?.columns.orEmpty()) }
+        Section("Row ${detail.row.number}") { Cells(detail, state, session, onRule) }
         Section(detail.title(), Modifier.padding(top = 14.dp)) {
             if (detail.joined >
                 1
@@ -262,18 +275,105 @@ private fun RowDetail.title(): String =
 @Composable
 private fun Cells(
     detail: RowDetail,
-    columns: List<String>,
+    state: EditorState,
+    session: EditorSession,
+    onRule: () -> Unit,
 ) {
+    val columns = state.reading?.columns.orEmpty()
+    // The column a part of whose cell is being taken.
+    var taking by remember(detail.row.row) { mutableStateOf<Int?>(null) }
     columns.forEachIndexed { index, name ->
         val used = index in detail.used
+        val cell = detail.row.cells.getOrElse(index) { "" }
         Row(Modifier.padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Words(name, Modifier.weight(1f), Theme.type.small, Theme.colours.quiet)
-            Words(
-                detail.row.cells.getOrElse(index) { "" },
-                Modifier.weight(2f),
-                Theme.type.small,
-                if (used) Theme.colours.accent else Theme.colours.ink,
+            Words(cell, Modifier.weight(2f), Theme.type.small, if (used) Theme.colours.accent else Theme.colours.ink)
+            UseCell(state, session, name, cell, onTakePart = { taking = index }, onRule = onRule)
+        }
+        if (taking == index) {
+            TakePart(state, session, name, cell) {
+                taking = null
+                onRule()
+            }
+        }
+    }
+}
+
+/** What can be made of a cell: a condition, a rule, a date or a part of it. */
+@Composable
+private fun UseCell(
+    state: EditorState,
+    session: EditorSession,
+    column: String,
+    cell: String,
+    onTakePart: () -> Unit,
+    onRule: () -> Unit,
+) {
+    val chosen = state.rule.takeIf { state.list == RuleList.Records }
+
+    fun make(change: Strategy.() -> Changed) {
+        session.make(change)
+        onRule()
+    }
+    PickerButton(
+        "Use",
+        rows = {
+            val formats = if (cell.isBlank()) emptyList() else state.dateFormats(column)
+            PickerRows(
+                emptyList(),
+                pinned =
+                    listOfNotNull(
+                        PickerRow("Make a condition of this") { make { withCellCondition(RuleList.Records, chosen, column, cell) } },
+                        PickerRow("Add a rule for rows like this") { make { withRuleForRows(RuleList.Records, column, cell) } },
+                        PickerRow("Use a part of it") { onTakePart() }.takeIf { cell.isNotBlank() },
+                    ) +
+                        formats.map { format ->
+                            PickerRow("Read this as a date, $format") { make { withDateFrom(RuleList.Records, chosen, column, format) } }
+                        },
             )
+        },
+        modifier = Modifier.semantics { contentDescription = "Use $column" },
+    )
+}
+
+/** Changes the draft, and chooses the rule that was changed. */
+private fun EditorSession.make(change: Strategy.() -> Changed) {
+    var rule: Int? = null
+    this.change { strategy -> strategy.change().also { rule = it.rule }.strategy }
+    chooseRule(RuleList.Records, rule)
+}
+
+/** The formats that read every date of [column], where the chosen row's cell is one. */
+private fun EditorState.dateFormats(column: String): List<String> {
+    val value = Value.Time(Value.Text("{$column}"), emptyList())
+    return reading
+        ?.formatAdvice(value, 0)
+        ?.fitting
+        .orEmpty()
+        .take(OFFERED_FORMATS)
+}
+
+private const val OFFERED_FORMATS = 3
+
+@Composable
+private fun TakePart(
+    state: EditorState,
+    session: EditorSession,
+    column: String,
+    cell: String,
+    onDone: () -> Unit,
+) {
+    SelectPart(cell) { span ->
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            PartUse.entries.forEach { use ->
+                TextAction(
+                    PageAction("${use.label} from it", enabled = span != null) {
+                        val chosen = state.rule.takeIf { state.list == RuleList.Records }
+                        span?.let { part -> session.make { withPartOf(RuleList.Records, chosen, column, cell, part, use) } }
+                        onDone()
+                    },
+                )
+            }
         }
     }
 }

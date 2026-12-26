@@ -21,7 +21,17 @@ class Sample(
     val sheets: List<SampleSheet>,
     /** With its trace: which rule gave what. */
     val output: StrategyOutput,
-)
+    /** What the rules read for each row, by where the row is shown. */
+    internal val inputs: Map<SourceRow, Row> = emptyMap(),
+) {
+    internal val traced: Map<SourceRow, RowTrace> by lazy {
+        output.trace
+            ?.rows
+            .orEmpty()
+            .flatMap { trace -> trace.rows.map { it to trace } }
+            .toMap()
+    }
+}
 
 /**
  * A file, opened once, so that trying a changed strategy doesn't read again what the change can't touch: a table's rows, a
@@ -108,7 +118,7 @@ class OpenedFile(
                         .associate { SourceRow(table.sheet, it) to table.rows[it] },
                 )
             }
-        return Sample(fitting.isNotEmpty(), sheets, output.withLines(lines))
+        return Sample(fitting.isNotEmpty(), sheets, output.withLines(lines), rows.associateBy { it.rows.single() })
     }
 
     private suspend fun pdfSample(
@@ -124,7 +134,8 @@ class OpenedFile(
         val sheet = strategy.pdfSheet(pages, file.name, lines)
         val output = strategy.read(sheet.rows, chosen, traced = true, onRow = onRow)
         val cells = sheet.cells.mapIndexed { index, values -> SourceRow(PDF_SHEET, index) to values }.toMap()
-        return Sample(strategy.fits(sheet), listOf(SampleSheet(file.name, sheet.columns, cells)), output.withLines(lines))
+        val inputs = sheet.rows.mapIndexed { index, row -> SourceRow(PDF_SHEET, index) to row }.toMap()
+        return Sample(strategy.fits(sheet), listOf(SampleSheet(file.name, sheet.columns, cells)), output.withLines(lines), inputs)
     }
 
     private suspend fun databaseSample(
@@ -137,7 +148,8 @@ class OpenedFile(
         val output = strategy.read(sheet.rows, chosen, traced = true, onRow = onRow)
         val fits = strategy.recognise?.kind == FileKind.SQLITE && strategy.fits(sheet.rows)
         val cells = sheet.cells.mapIndexed { index, values -> SourceRow(SQLITE_SHEET, index) to values }.toMap()
-        return Sample(fits, listOf(SampleSheet(file.name, sheet.columns, cells)), output)
+        val inputs = sheet.rows.mapIndexed { index, row -> SourceRow(SQLITE_SHEET, index) to row }.toMap()
+        return Sample(fits, listOf(SampleSheet(file.name, sheet.columns, cells)), output, inputs)
     }
 }
 

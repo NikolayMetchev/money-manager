@@ -117,6 +117,7 @@ internal fun runRules(
         then.skip?.let { skip ->
             piece.skipped = evaluation.text(skip)?.value ?: rule.name ?: "Left out"
             tracing?.skippedBy = index
+            tracing?.sets = piece.sets
             return piece
         }
         for ([name, value] in then.set) {
@@ -138,6 +139,7 @@ internal fun runRules(
         // Later parts of the same rule see what it has set.
         Evaluation(row, piece.sets, compiled).fill(then, piece)
     }
+    tracing?.sets = piece.sets
     return piece
 }
 

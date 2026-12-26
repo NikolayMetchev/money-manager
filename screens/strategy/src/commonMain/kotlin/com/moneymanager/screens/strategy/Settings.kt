@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -14,7 +15,9 @@ import com.moneymanager.core.strategy.Strategy
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.strategy.EditorSession
 import com.moneymanager.pages.strategy.EditorState
+import com.moneymanager.pages.strategy.RuleList
 import com.moneymanager.pages.strategy.movedLine
+import com.moneymanager.pages.strategy.names
 import com.moneymanager.pages.strategy.orderedLines
 import com.moneymanager.screens.parts.Field
 import com.moneymanager.screens.parts.PageColumn
@@ -121,7 +124,9 @@ private fun WhichFiles(
         TextInput(recognise.sheet.orEmpty(), { change(recognise.copy(sheet = it.ifBlank { null })) }, "Sheet", placeholder = "Any")
     }
     Words("And", style = Theme.type.heading)
-    ConditionsEditor(recognise.conditions, state.columns()) { change(recognise.copy(conditions = it)) }
+    CompositionLocalProvider(LocalEditing provides Editing(state.names(RuleList.Records))) {
+        ConditionsEditor(recognise.conditions) { change(recognise.copy(conditions = it)) }
+    }
 }
 
 /** A list of names, each of which can be taken away, and one added that is offered or typed. */

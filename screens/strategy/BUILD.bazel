@@ -46,6 +46,10 @@ kmp_test(
         "//screens/frame",
         "@maven_kmp//:compose_ui_test_desktop",
         "@maven_kmp//:kotlinx_coroutines_core",
+        "//core/engine",
+        "//core/model",
+        "//core/strategy",
+        "//test/core/db",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

@@ -2,13 +2,30 @@ package com.moneymanager.pages.strategy
 
 import com.moneymanager.core.strategy.AccountPart
 import com.moneymanager.core.strategy.AssetPart
+import com.moneymanager.core.strategy.GapKindPart
+import com.moneymanager.core.strategy.GapPart
 import com.moneymanager.core.strategy.LineAccountPart
 import com.moneymanager.core.strategy.LineIs
 import com.moneymanager.core.strategy.LinePart
+import com.moneymanager.core.strategy.OrderPart
+import com.moneymanager.core.strategy.PayPeriodPart
+import com.moneymanager.core.strategy.PersonPart
 import com.moneymanager.core.strategy.RecordKey
 import com.moneymanager.core.strategy.TextRow
 import com.moneymanager.core.strategy.Then
 import com.moneymanager.core.strategy.Value
+
+/** What a value is read as, which says how it is shown and what it can be made of. */
+enum class ValueKind {
+    TEXT,
+
+    /** An amount that a line moves: above zero is money in. */
+    MOVED,
+
+    /** Another amount: a balance, a quantity, a limit. */
+    AMOUNT,
+    TIME,
+}
 
 /**
  * One thing that a rule's "Then" says, with how to change it. A null takes it away again. [key] tells it from the rule's
@@ -23,6 +40,7 @@ sealed interface Slot {
         override val label: String,
         val value: Value,
         val change: (Value?) -> Then,
+        val kind: ValueKind = ValueKind.TEXT,
     ) : Slot
 
     /** A value under a name that the person can change, such as an id's type or a detail's name. */
@@ -48,6 +66,13 @@ sealed interface Slot {
         val chosen: String?,
         val change: (String?) -> Then,
     ) : Slot
+
+    data class Flag(
+        override val key: String,
+        override val label: String,
+        val ticked: Boolean,
+        val change: (Boolean?) -> Then,
+    ) : Slot
 }
 
 /** Something that can be added to a rule's "Then". */
@@ -56,17 +81,23 @@ data class Addition(
     val add: (Then) -> Then,
 )
 
-private val EMPTY = Value.Text("")
+/** Parts of a "Then" that belong together: a line, an order, an account or a person by itself. */
+data class Block(
+    val key: String,
+    /** Null for what belongs to the record as a whole. */
+    val title: String?,
+    val slots: List<Slot>,
+    /** What else it can hold. */
+    val more: List<Addition> = emptyList(),
+    /** The "Then" without it. */
+    val removed: Then? = null,
+    /** The name of the line that it is, if it is one. */
+    val line: String? = null,
+)
 
-private val STANDINGS =
-    mapOf(
-        LineIs.OWN to "This account",
-        LineIs.CLAIMED to "The other side",
-        LineIs.FEE to "A fee",
-        LineIs.BALANCE to "A balance",
-        LineIs.WORTH to "What it is worth",
-        LineIs.TOTAL to "A total",
-    )
+internal val EMPTY_VALUE: Value = Value.Text("")
+
+private val TIME_VALUE: Value = Value.Time(EMPTY_VALUE, listOf("dd/MM/yyyy"))
 
 private val ROWS =
     mapOf(
@@ -76,8 +107,50 @@ private val ROWS =
         TextRow.DOCUMENT to "begins another document",
     )
 
+private val GAP_KINDS =
+    mapOf(
+        GapKindPart.PART to "part of the record",
+        GapKindPart.EVENT to "a whole record",
+    )
+
 /** What a rule says, part by part, in the order a person reads a record. */
-fun Then.slots(): List<Slot> =
+fun Then.blocks(): List<Block> =
+    buildList {
+        val record = recordSlots()
+        if (record.isNotEmpty()) add(Block("record", null, record))
+        lines.forEach { [name, line] -> add(lineBlock(name, line)) }
+        payPeriod?.let { add(payPeriodBlock(it)) }
+        account?.let { part ->
+            fun change(changed: AccountPart?) = copy(account = changed)
+            add(
+                Block(
+                    "account",
+                    "An account by itself",
+                    accountSlots("account", "Account", part, ::change),
+                    accountAdditions(part, true, ::change),
+                    removed = change(null),
+                ),
+            )
+        }
+        person?.let { part ->
+            fun change(changed: PersonPart?) = copy(person = changed)
+            add(
+                Block(
+                    "person",
+                    "A person by itself",
+                    personSlots("person", "Person", part, ::change),
+                    personAdditions("Person", part, ::change),
+                    removed = change(null),
+                ),
+            )
+        }
+        order?.let { add(orderBlock(it)) }
+    }
+
+/** Every slot of every block. */
+fun Then.slots(): List<Slot> = blocks().flatMap { it.slots }
+
+private fun Then.recordSlots(): List<Slot> =
     buildList {
         capture?.let { text -> add(Slot.Plain("capture", "Capture", text) { copy(capture = it) }) }
         row?.let { current ->
@@ -87,135 +160,90 @@ fun Then.slots(): List<Slot> =
                 },
             )
         }
-        skip?.let { value -> add(Slot.Values("skip", "Leave the row out, because", value) { copy(skip = it) }) }
-        time?.let { value -> add(Slot.Values("time", "When it happened", value) { copy(time = it) }) }
-        description?.let { value -> add(Slot.Values("description", "Description", value) { copy(description = it) }) }
-        lines.forEach { [name, line] -> addAll(lineSlots(name, line)) }
-        addAll(namedSlots("identifiers", "Its id", identifiers) { copy(identifiers = it) })
-        addAll(namedSlots("refundOf", "Refunds the purchase with id", refundOf) { copy(refundOf = it) })
-        addAll(namedSlots("fillOf", "Fills the order", fillOf) { copy(fillOf = it) })
-        addAll(namedSlots("attributes", "A detail", attributes) { copy(attributes = it) })
-        void?.let { value -> add(Slot.Values("void", "Didn't happen, because", value) { copy(void = it) }) }
-        addAll(namedSlots("set", "Remember as", set) { copy(set = it) })
+        skip?.let { value -> add(Slot.Values("skip", "Leave the row out, because", value, { copy(skip = it) })) }
+        time?.let { value -> add(Slot.Values("time", "When it happened", value, { copy(time = it) }, ValueKind.TIME)) }
+        description?.let { value -> add(Slot.Values("description", "Description", value, { copy(description = it) })) }
+        addAll(namedSlots("identifiers", "Its id", identifiers, { this@recordSlots }) { copy(identifiers = it) })
+        addAll(namedSlots("refundOf", "Refunds the purchase with id", refundOf, { this@recordSlots }) { copy(refundOf = it) })
+        addAll(namedSlots("fillOf", "Fills the order", fillOf, { this@recordSlots }) { copy(fillOf = it) })
+        addAll(namedSlots("attributes", "A detail", attributes, { this@recordSlots }) { copy(attributes = it) })
+        void?.let { value -> add(Slot.Values("void", "Didn't happen, because", value, { copy(void = it) })) }
+        gaps.forEachIndexed { index, gap -> addAll(gapSlots(index, gap)) }
+        allBalances?.let { ticked ->
+            add(Slot.Flag("allBalances", "These balances are all that it holds", ticked) { copy(allBalances = it) })
+        }
+        addAll(namedSlots("set", "Remember as", set, { this@recordSlots }) { copy(set = it) })
         record?.let { current ->
             add(
-                Slot.Values("record", "Rows are one record if they share", current.key) { value ->
+                Slot.Values("record", "Rows are one record if they share", current.key, { value ->
                     copy(record = value?.let { RecordKey(it, current.within) })
-                },
+                }),
             )
-        }
-    }
-
-private fun Then.namedSlots(
-    kind: String,
-    label: String,
-    values: Map<String, Value>,
-    with: Then.(Map<String, Value>) -> Then,
-): List<Slot> =
-    values.map { [name, value] ->
-        Slot.Named("$kind.$name", label, name, value) { newName, newValue ->
-            // Two can't have one name: the other would be lost.
-            if (newName != name && newName in values) return@Named this@namedSlots
-            val changed =
-                if (newValue == null) {
-                    values - name
-                } else {
-                    // In the same place, so that renaming doesn't reorder a file that is written by hand.
-                    values.entries.associate { [key, old] -> if (key == name) newName to newValue else key to old }
-                }
-            with(changed)
-        }
-    }
-
-private fun Then.lineSlots(
-    name: String,
-    line: LinePart,
-): List<Slot> {
-    fun changed(part: LinePart?): Then = copy(lines = if (part == null) lines - name else lines + (name to part))
-    val who = line.standing?.let { STANDINGS.getValue(it) } ?: "Line $name"
-    val prefix = "lines.$name"
-    val account = (line.account as? LineAccountPart.Described)?.account
-    return buildList {
-        add(
-            Slot.Choice("$prefix.is", "Line $name is", STANDINGS.values.toList(), line.standing?.let { STANDINGS.getValue(it) }) { chosen ->
-                changed(line.copy(standing = STANDINGS.entries.firstOrNull { it.value == chosen }?.key))
-            },
-        )
-        line.amount?.let { value -> add(Slot.Values("$prefix.amount", "$who: amount", value) { changed(line.copy(amount = it)) }) }
-        if (line.account == LineAccountPart.Chosen) {
             add(
-                Slot.Choice("$prefix.account", "$who: account", listOf(CHOSEN_ACCOUNT), CHOSEN_ACCOUNT) {
-                    changed(line.copy(account = if (it == null) null else LineAccountPart.Chosen))
+                Slot.Plain("record.within", "and are at most this many seconds apart", current.within?.toString().orEmpty()) { text ->
+                    copy(record = RecordKey(current.key, text?.trim()?.toIntOrNull()))
                 },
             )
         }
-        if (account != null) {
-            fun described(part: AccountPart) = changed(line.copy(account = LineAccountPart.Described(part)))
-            account.name?.let { value ->
-                add(Slot.Values("$prefix.account.name", "$who: name", value) { described(account.copy(name = it)) })
-            }
-            account.iban?.let { value ->
-                add(Slot.Values("$prefix.account.iban", "$who: IBAN", value) { described(account.copy(iban = it)) })
-            }
-            account.cardLastFour?.let { value ->
-                val label = "$who: last four of the card"
-                add(Slot.Values("$prefix.account.card", label, value) { described(account.copy(cardLastFour = it)) })
-            }
-        }
-        line.asset?.let { asset ->
-            fun with(part: AssetPart) = changed(line.copy(asset = part.takeUnless { it == AssetPart() }))
-            asset.currency?.let { value ->
-                add(Slot.Values("$prefix.currency", "$who: currency", value) { with(asset.copy(currency = it)) })
-            }
-            asset.ticker?.let { value -> add(Slot.Values("$prefix.ticker", "$who: ticker", value) { with(asset.copy(ticker = it)) }) }
-            asset.name?.let { value -> add(Slot.Values("$prefix.asset", "$who: asset", value) { with(asset.copy(name = it)) }) }
-        }
-        line.description?.let { value ->
-            add(Slot.Values("$prefix.description", "$who: description", value) { changed(line.copy(description = it)) })
-        }
-        line.at?.let { value -> add(Slot.Values("$prefix.at", "$who: when it held", value) { changed(line.copy(at = it)) }) }
-        line.feeOf?.let { text -> add(Slot.Plain("$prefix.feeOf", "$who: charged to line", text) { changed(line.copy(feeOf = it)) }) }
-        line.partOf?.let { text -> add(Slot.Plain("$prefix.partOf", "$who: part of line", text) { changed(line.copy(partOf = it)) }) }
     }
+
+private fun Then.gapSlots(
+    index: Int,
+    gap: GapPart,
+): List<Slot> {
+    fun changed(part: GapPart?) =
+        copy(
+            gaps =
+                if (part ==
+                    null
+                ) {
+                    gaps.filterIndexed { at, _ -> at != index }
+                } else {
+                    gaps.mapIndexed { at, old -> if (at == index) part else old }
+                },
+        )
+    return listOf(
+        Slot.Plain("gaps.$index.name", "Something is missing", gap.name) { changed(it?.let { name -> gap.copy(name = name) }) },
+        Slot.Choice("gaps.$index.kind", "What is missing is", GAP_KINDS.values.toList(), GAP_KINDS.getValue(gap.kind)) { chosen ->
+            changed(
+                GAP_KINDS.entries
+                    .firstOrNull { it.value == chosen }
+                    ?.key
+                    ?.let { gap.copy(kind = it) },
+            )
+        },
+    )
 }
 
-private const val CHOSEN_ACCOUNT = "chosen when the file is added"
-
-/** The parts that only "As text" changes, so that a rule's card still says that it has them. */
-fun Then.otherParts(): List<String> =
-    buildList {
-        if (gaps.isNotEmpty()) add("Something is missing")
-        if (allBalances != null) add("These balances are all that it holds")
-        if (payPeriod != null) add("Pay period")
-        if (account != null) add("An account by itself")
-        if (person != null) add("A person by itself")
-        if (order != null) add("An order")
-        lines.forEach { [name, line] ->
-            val described = (line.account as? LineAccountPart.Described)?.account
-            val more =
-                listOfNotNull(
-                    "bank".takeIf { described?.bank != null },
-                    "ids".takeIf { described != null && (described.ids.isNotEmpty() || described.sharedIds.isNotEmpty()) },
-                    "owner".takeIf { described?.owner != null },
-                    "money goes through it".takeIf { !described?.through.isNullOrEmpty() },
-                    "asset ids".takeIf { line.asset?.let { asset -> asset.ids.isNotEmpty() || asset.sharedIds.isNotEmpty() } == true },
-                    "exchanged".takeIf { line.exchanged != null },
-                    "figure".takeIf { line.figures.isNotEmpty() },
-                    "period".takeIf { line.period != null },
-                )
-            if (more.isNotEmpty()) add("Line $name: ${more.joinToString()}")
+/**
+ * The values of [values], each under its name, which [with] puts in place of them. [unchanged] is what a new name that
+ * another has already gives.
+ */
+internal fun namedSlots(
+    prefix: String,
+    label: String,
+    values: Map<String, Value>,
+    unchanged: () -> Then,
+    with: (Map<String, Value>) -> Then,
+): List<Slot> =
+    values.map { [name, value] ->
+        Slot.Named("$prefix.$name", label, name, value) { newName, newValue ->
+            // Two can't have one name: the other would be lost.
+            if (newName != name && newName in values) {
+                unchanged()
+            } else if (newValue == null) {
+                with(values - name)
+            } else {
+                // In the same place, so that renaming doesn't reorder a file that is written by hand.
+                with(values.entries.associate { [key, old] -> if (key == name) newName to newValue else key to old })
+            }
         }
     }
 
-private fun unused(
+internal fun unused(
     name: String,
     used: Set<String>,
 ): String = if (name !in used) name else (2..used.size + 2).map { "$name $it" }.first { it !in used }
-
-private fun Then.withLine(
-    name: String,
-    line: LinePart,
-): Then = copy(lines = lines + (unused(name, lines.keys) to line))
 
 /** What can still be added. A text rule captures and sets; the others fill in records. */
 fun Then.additions(textRule: Boolean): List<Addition> =
@@ -227,48 +255,83 @@ fun Then.additions(textRule: Boolean): List<Addition> =
         ) {
             if (!there) add(Addition(label, add))
         }
+
+        fun remember() = Addition("Remember as") { it.copy(set = it.set + (unused("value", it.set.keys) to EMPTY_VALUE)) }
         if (textRule) {
             offer("Capture", capture != null) { it.copy(capture = "", row = it.row ?: TextRow.NEW) }
             offer("The line", row != null) { it.copy(row = TextRow.NEW) }
-            add(Addition("Remember as") { it.copy(set = it.set + (unused("value", it.set.keys) to EMPTY)) })
+            add(remember())
             return@buildList
         }
-        offer("Leave the row out", skip != null) { it.copy(skip = EMPTY) }
-        offer("When it happened", time != null) { it.copy(time = Value.Time(EMPTY, listOf("dd/MM/yyyy"))) }
-        offer("Description", description != null) { it.copy(description = EMPTY) }
-        add(
-            Addition("This account") {
-                it.withLine("own", LinePart(LineIs.OWN, LineAccountPart.Chosen, amount = EMPTY, asset = AssetPart(currency = EMPTY)))
-            },
-        )
-        add(
-            Addition("The other side") {
-                it.withLine("other", LinePart(LineIs.CLAIMED, LineAccountPart.Described(AccountPart(name = EMPTY))))
-            },
-        )
-        add(Addition("A fee") { it.withLine("fee", LinePart(LineIs.FEE, amount = EMPTY, feeOf = "own")) })
-        add(
-            Addition("A balance") {
-                it.withLine("balance", LinePart(LineIs.BALANCE, LineAccountPart.Chosen, amount = EMPTY))
-            },
-        )
-        lines.forEach { [name, line] ->
-            if (line.amount == null) add(Addition("Amount of line $name") { it.withPart(name) { part -> part.copy(amount = EMPTY) } })
-            if (line.asset == null) {
-                add(Addition("Currency of line $name") { it.withPart(name) { part -> part.copy(asset = AssetPart(currency = EMPTY)) } })
-            }
-            if (line.description == null) {
-                add(Addition("Description of line $name") { it.withPart(name) { part -> part.copy(description = EMPTY) } })
-            }
-        }
-        add(Addition("An id") { it.copy(identifiers = it.identifiers + (unused("id", it.identifiers.keys) to EMPTY)) })
-        add(Addition("A detail") { it.copy(attributes = it.attributes + (unused("Detail", it.attributes.keys) to EMPTY)) })
-        add(Addition("Remember as") { it.copy(set = it.set + (unused("value", it.set.keys) to EMPTY)) })
-        offer("Didn't happen", void != null) { it.copy(void = EMPTY) }
-        offer("Rows are one record", record != null) { it.copy(record = RecordKey(EMPTY)) }
+        offer("Leave the row out", skip != null) { it.copy(skip = EMPTY_VALUE) }
+        offer("When it happened", time != null) { it.copy(time = TIME_VALUE) }
+        offer("Description", description != null) { it.copy(description = EMPTY_VALUE) }
+        addAll(lineAdditions())
+        add(Addition("An id") { it.copy(identifiers = it.identifiers + (unused("id", it.identifiers.keys) to EMPTY_VALUE)) })
+        add(Addition("A refund's purchase") { it.copy(refundOf = it.refundOf + (unused("id", it.refundOf.keys) to EMPTY_VALUE)) })
+        offer("The order that it fills", fillOf.isNotEmpty()) { it.copy(fillOf = mapOf("order id" to EMPTY_VALUE)) }
+        add(Addition("A detail") { it.copy(attributes = it.attributes + (unused("Detail", it.attributes.keys) to EMPTY_VALUE)) })
+        add(remember())
+        offer("Didn't happen", void != null) { it.copy(void = EMPTY_VALUE) }
+        add(Addition("Something is missing") { it.copy(gaps = it.gaps + GapPart("fee", GapKindPart.PART)) })
+        offer("These balances are all that it holds", allBalances != null) { it.copy(allBalances = true) }
+        offer("The days that it pays for", payPeriod != null) { it.copy(payPeriod = PayPeriodPart(TIME_VALUE)) }
+        offer("Rows are one record", record != null) { it.copy(record = RecordKey(EMPTY_VALUE)) }
+        offer("An account by itself", account != null) { it.copy(account = AccountPart(name = EMPTY_VALUE)) }
+        offer("A person by itself", person != null) { it.copy(person = PersonPart(name = EMPTY_VALUE)) }
+        offer("An order", order != null) { it.copy(order = OrderPart(number = mapOf("order id" to EMPTY_VALUE))) }
     }
 
-private fun Then.withPart(
-    name: String,
-    change: (LinePart) -> LinePart,
-): Then = copy(lines = lines + (name to change(lines.getValue(name))))
+private fun lineAdditions(): List<Addition> {
+    fun line(
+        label: String,
+        name: String,
+        line: (Then) -> LinePart,
+    ) = Addition(label) { it.copy(lines = it.lines + (unused(name, it.lines.keys) to line(it))) }
+    return listOf(
+        line("This account", "own") {
+            LinePart(LineIs.OWN, LineAccountPart.Chosen, amount = EMPTY_VALUE, asset = AssetPart(currency = EMPTY_VALUE))
+        },
+        line("The other side", "other") {
+            LinePart(LineIs.CLAIMED, LineAccountPart.Described(AccountPart(name = EMPTY_VALUE)))
+        },
+        line("A fee", "fee") { then ->
+            val own =
+                then.lines.entries
+                    .firstOrNull { it.value.standing == LineIs.OWN }
+                    ?.key
+            LinePart(LineIs.FEE, amount = EMPTY_VALUE, feeOf = own ?: "own")
+        },
+        line("A balance", "balance") { LinePart(LineIs.BALANCE, LineAccountPart.Chosen, amount = EMPTY_VALUE) },
+        line("What it is worth", "worth") { LinePart(LineIs.WORTH, LineAccountPart.Chosen, amount = EMPTY_VALUE) },
+        line("A total", "total") { totalLine() },
+    )
+}
+
+private fun Then.payPeriodBlock(period: PayPeriodPart): Block {
+    fun changed(part: PayPeriodPart?) = copy(payPeriod = part)
+    val optional =
+        listOf<Triple<String, Pair<String, Value?>, (Value?) -> PayPeriodPart>>(
+            Triple("yearStart", "Each year begins on" to period.yearStart) { period.copy(yearStart = it) },
+            Triple("month", "Month of the year" to period.month) { period.copy(month = it) },
+            Triple("week", "Week of the year" to period.week) { period.copy(week = it) },
+            Triple("number", "Month or week of the year" to period.number) { period.copy(number = it) },
+        )
+    val slots =
+        listOf(
+            Slot
+                .Values(
+                    "payPeriod.payDay",
+                    "Pay day",
+                    period.payDay,
+                    { changed(it?.let { day -> period.copy(payDay = day) }) },
+                    ValueKind.TIME,
+                ),
+        ) +
+            optional.mapNotNull { [key, said, with] ->
+                said.second?.let { value -> Slot.Values("payPeriod.$key", said.first, value, { changed(with(it)) }) }
+            }
+    val more =
+        optional.filter { it.second.second == null }.map { [_, said, with] -> Addition(said.first) { changed(with(EMPTY_VALUE)) } }
+    return Block("payPeriod", "The days that it pays for", slots, more, removed = changed(null))
+}

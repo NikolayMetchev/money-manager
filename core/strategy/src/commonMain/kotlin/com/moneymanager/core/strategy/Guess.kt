@@ -134,7 +134,7 @@ private class Guesser(
         val formats = date?.second.orEmpty()
         val chosen = formats.firstOrNull()
         val others =
-            formats.drop(1).filter { chosen != null && dayFirst(it) != dayFirst(chosen) }
+            formats.drop(1).filter { chosen != null && dayAndMonthSwapped(it, chosen) }
         return StrategyGuess(strategy, took, open, others)
     }
 
@@ -257,3 +257,18 @@ private val CODE = Regex("[A-Z]{3}")
 private const val EARLIEST_YEAR = 1900
 private const val HEADING_WITHIN = 30
 private const val MOST_ROWS = 0.75
+
+/** How many of [values] one of [formats] reads. A format that isn't valid reads none. */
+fun countFitting(
+    values: List<String>,
+    formats: List<String>,
+): Int {
+    val compiled = formats.mapNotNull { runCatching { TimeFormat.of(it) }.getOrNull() }
+    return values.count { value -> compiled.any { it.parse(value, TimeZone.UTC, null) != null } }
+}
+
+/** Whether the two formats read the day and the month in opposite orders. */
+fun dayAndMonthSwapped(
+    first: String,
+    second: String,
+): Boolean = dayFirst(first) != dayFirst(second)

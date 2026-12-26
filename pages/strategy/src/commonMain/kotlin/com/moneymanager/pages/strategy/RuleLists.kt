@@ -121,3 +121,30 @@ fun Strategy.movedLine(
     names.add(to, names.removeAt(at))
     return copy(order = names)
 }
+
+/**
+ * The line called [from] called [to] instead, in every rule of [list] and in the order of lines. Unchanged if [to] is blank
+ * or a rule has both, as one line would then be lost.
+ */
+fun Strategy.renamedLine(
+    list: RuleList,
+    from: String,
+    to: String,
+): Strategy {
+    val name = to.trim()
+    val rules = rulesOf(list)
+    val merges = rules.any { from in it.then.lines && name in it.then.lines }
+    if (name.isEmpty() || name == from || merges) return this
+
+    fun renamed(line: String?) = if (line == from) name else line
+    val changed =
+        rules.map { rule ->
+            val lines =
+                rule.then.lines.entries.associate { [line, part] ->
+                    (renamed(line) ?: line) to part.copy(feeOf = renamed(part.feeOf), partOf = renamed(part.partOf))
+                }
+            rule.copy(then = rule.then.copy(lines = lines))
+        }
+    val result = withRules(list, changed)
+    return if (list == RuleList.Records) result.copy(order = result.order.map { renamed(it) ?: it }) else result
+}
