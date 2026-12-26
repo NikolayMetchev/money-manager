@@ -75,7 +75,7 @@ class PaymentFormScreensTest {
                 val scope = CoroutineScope(Dispatchers.Unconfined)
                 var later = NOW.toEpochMilliseconds()
                 val stamp = { Instant.fromEpochMilliseconds(++later).onTestDevice() }
-                val pages = TransactionPages(database, stamp, SaveQueues(scope), dispatcher = Dispatchers.Unconfined)
+                val pages = TransactionPages(ledger, stamp, SaveQueues(scope), dispatcher = Dispatchers.Unconfined)
                 val transactions = TransactionScreens(pages) { TODAY }
                 val why = WhyScreens(WhyPages(ledger, stamp), transactions)
                 App(database, pages, MutableStateFlow("0"), why, transactions).test()

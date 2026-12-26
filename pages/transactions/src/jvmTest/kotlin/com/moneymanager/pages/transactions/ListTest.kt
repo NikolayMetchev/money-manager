@@ -2,9 +2,8 @@ package com.moneymanager.pages.transactions
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.db.integrityProblems
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestDecision
 import com.moneymanager.core.engine.RequestStatus
@@ -21,6 +20,7 @@ import com.moneymanager.pages.parts.Saves
 import com.moneymanager.test.core.db.PAID_TIME
 import com.moneymanager.test.core.db.PaidFile
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -35,11 +35,12 @@ import kotlin.time.Instant
 
 class ListTest {
     private class World(
-        val database: MoneyManagerDatabase,
+        ledger: Ledger,
         scope: CoroutineScope,
     ) {
+        val database = ledger.database
         private var later = PAID_TIME.time.toEpochMilliseconds()
-        val pages = TransactionPages(database, { Instant.fromEpochMilliseconds(++later).onTestDevice() }, SaveQueues(scope), TimeZone.UTC)
+        val pages = TransactionPages(ledger, { Instant.fromEpochMilliseconds(++later).onTestDevice() }, SaveQueues(scope), TimeZone.UTC)
 
         suspend fun import(vararg files: PaidFile) = apply(ImportRequest(files.map { it.batch() }, PAID_TIME))
 
@@ -86,8 +87,9 @@ class ListTest {
 
     private fun world(block: suspend World.() -> Unit) =
         runTest {
-            withInMemoryLedger { database ->
-                World(database, backgroundScope).block()
+            withTestLedger { ledger ->
+                val database = ledger.database
+                World(ledger, backgroundScope).block()
                 assertEquals(emptyList(), database.integrityProblems())
             }
         }

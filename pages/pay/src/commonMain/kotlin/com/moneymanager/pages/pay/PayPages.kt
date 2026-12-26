@@ -1,14 +1,14 @@
 package com.moneymanager.pages.pay
 
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.engine.ImportPreview
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.ImportReport
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.MissingPayslip
 import com.moneymanager.core.engine.RequestDecision
 import com.moneymanager.core.engine.RequestStatus
-import com.moneymanager.core.engine.previewRequest
 import com.moneymanager.core.engine.typedRecordId
+import com.moneymanager.core.imports.Change
+import com.moneymanager.core.imports.previewOnCopy
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.queries.CheckQueries
 import com.moneymanager.core.queries.DetailQueries
@@ -32,10 +32,11 @@ import kotlinx.datetime.LocalDate
 
 /** The pages of Pay. They read through `core/queries`, and hand the engine one request for each action. */
 class PayPages(
-    private val database: MoneyManagerDatabase,
+    private val ledger: Ledger,
     private val today: () -> LocalDate,
     private val stamp: () -> ChangeStamp,
 ) {
+    private val database = ledger.database
     private val pay = PayQueries(database)
     private val details = DetailQueries(database)
     private val checks = CheckQueries(database)
@@ -304,9 +305,9 @@ class PayPages(
         request: ImportRequest,
     ): Outcome =
         withContext(ioDispatcher) {
-            val preview: ImportPreview =
+            val preview: Change =
                 try {
-                    database.previewRequest(request)
+                    ledger.previewOnCopy(request)
                 } catch (refused: IllegalArgumentException) {
                     return@withContext Outcome.Refused(refused.message.orEmpty())
                 }

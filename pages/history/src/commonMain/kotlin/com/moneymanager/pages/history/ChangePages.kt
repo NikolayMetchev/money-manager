@@ -2,17 +2,17 @@ package com.moneymanager.pages.history
 
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.CategoryChange
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.db.TransactionVersion
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.engine.ImportPreview
 import com.moneymanager.core.engine.ImportReport
 import com.moneymanager.core.engine.LeftAlone
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.UndoPlan
 import com.moneymanager.core.engine.UndoRefusal
 import com.moneymanager.core.engine.planUndo
-import com.moneymanager.core.engine.previewRequest
 import com.moneymanager.core.engine.workedOutAgainBy
+import com.moneymanager.core.imports.Change
+import com.moneymanager.core.imports.previewOnCopy
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.queries.AlteredPayment
 import com.moneymanager.core.queries.ChangeFacts
@@ -40,9 +40,10 @@ private val ID_FACTS = setOf("OWNER", "NOT_OWNER", "MERGED_INTO", "FEE_ACCOUNT",
 
 /** The page of one change, and the preview of undoing it. */
 class ChangePages(
-    private val database: MoneyManagerDatabase,
+    private val ledger: Ledger,
     private val stamp: () -> ChangeStamp,
 ) {
+    private val database = ledger.database
     private val queries = ChangeQueries(database)
 
     /** Null if there is no such change. It can take seconds where the change altered thousands of payments. */
@@ -122,7 +123,7 @@ class ChangePages(
                 }
 
                 is UndoPlan.Possible -> {
-                    val preview = database.previewRequest(plan.request)
+                    val preview = ledger.previewOnCopy(plan.request)
                     if (preview.report.status == RequestStatus.READY) {
                         UndoStep(
                             view = undoView(facts, plan.left, preview.report, saved = false, confirm, dismiss),
@@ -144,7 +145,7 @@ class ChangePages(
         change: Long,
         facts: ChangeFacts,
         left: List<LeftAlone>,
-        preview: ImportPreview,
+        preview: Change,
         confirm: () -> Unit,
         dismiss: () -> Unit,
     ): UndoStep =

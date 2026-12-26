@@ -84,10 +84,10 @@ private class Computer(
     fun wizard(): Pair<WizardPages, WizardContent> {
         val database = ledger.database
         val memory = DeviceMemory(settings)
-        val setup = SetupPages(database, { Clock.System.now().onTestDevice() }, memory, "a computer")
+        val setup = SetupPages(ledger, { Clock.System.now().onTestDevice() }, memory, "a computer")
         val content =
             WizardContent(
-                CataloguePages(database, { TEST_DEVICE }) { Catalogue({ error("There is no network") }) },
+                CataloguePages(ledger, { TEST_DEVICE }) { Catalogue({ error("There is no network") }) },
                 setup.places,
                 SourcePages(database) { TEST_DEVICE },
                 currency = "GBP",

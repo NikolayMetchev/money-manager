@@ -1,7 +1,8 @@
 package com.moneymanager.pages.setup
 
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.RequestStatus
+import com.moneymanager.core.imports.changeOnCopy
 import com.moneymanager.core.model.CatalogueIndex
 import com.moneymanager.core.model.CatalogueKind
 import com.moneymanager.core.model.Device
@@ -39,10 +40,11 @@ data class CataloguePage(
  * last listed is kept while the app is open.
  */
 class CataloguePages(
-    private val database: MoneyManagerDatabase,
+    private val ledger: Ledger,
     private val device: () -> Device,
     private val catalogue: () -> Catalogue,
 ) {
+    private val database = ledger.database
     private var index: CatalogueIndex? = null
 
     private fun installer() = CatalogueInstaller(database, device())
@@ -82,9 +84,9 @@ class CataloguePages(
             }
 
             CatalogueKind.ASSETS -> {
-                val preview = installer.previewEntities(text)
-                val report = preview.confirm()
-                require(report.status != RequestStatus.REFUSED) { report.problems.firstOrNull() ?: "It couldn't be added" }
+                val change = ledger.changeOnCopy { CatalogueInstaller(it, device()).previewEntities(text) }
+                val report = change.confirm()
+                require(report.status == RequestStatus.SAVED) { report.problems.firstOrNull() ?: "It couldn't be added" }
             }
         }
     }

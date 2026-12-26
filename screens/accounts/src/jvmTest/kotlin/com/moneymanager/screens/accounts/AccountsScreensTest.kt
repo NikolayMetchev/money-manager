@@ -72,7 +72,7 @@ class AccountsScreensTest {
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
                 var later = 0L
                 val stamp = { Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice() }
-                val pages = AccountsPages(database, { LocalDate(2026, 12, 20) }, stamp)
+                val pages = AccountsPages(ledger, { LocalDate(2026, 12, 20) }, stamp)
                 val evidence = EntityEvidence(WhyPages(ledger, stamp))
                 runComposeUiTest {
                     setContent {
@@ -159,7 +159,7 @@ class AccountsScreensTest {
             withTestLedger { ledger ->
                 val database = ledger.database
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
-                val pages = AccountsPages(database, { LocalDate(2026, 12, 20) }) { NOW.onTestDevice() }
+                val pages = AccountsPages(ledger, { LocalDate(2026, 12, 20) }) { NOW.onTestDevice() }
                 val accounts = pages.list(emptySet())
                 val [account, payments] =
                     accounts.groups

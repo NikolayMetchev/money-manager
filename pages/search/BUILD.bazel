@@ -43,7 +43,6 @@ kmp_test(
     associate = ":search",
     jvm_deps = [
         "//bazel/kmp/deps:kotlin_test",
-        "//core/db",
         "//core/sampledata",
         "//pages/accounts",
         "//test/core/db",

@@ -693,8 +693,6 @@ exclude:
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Transfer.kt
       # [2] - temporary: Origin, PreparedConnection, changing, leavingOut: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Adding.kt
-      # [2] - temporary: applyUnlessMoreOnCopy, previewOnCopy: used only higher in the stack. This line goes with the first use.
-      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Change.kt
       # [2] - temporary: ELSEWHERE, SET_ASIDE: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ImportOutcome.kt
       # [2] - temporary: Previewed, notes: used only higher in the stack. This line goes with the first use.

@@ -68,7 +68,7 @@ private class Computer(
         )
 
     fun wizard(): WizardPages {
-        val setup = SetupPages(ledger.database, { Clock.System.now().onTestDevice() }, memory, "a computer")
+        val setup = SetupPages(ledger, { Clock.System.now().onTestDevice() }, memory, "a computer")
         return WizardPages(ledger, clouds, account, memory, setup.places)
     }
 

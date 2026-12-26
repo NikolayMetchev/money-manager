@@ -32,6 +32,7 @@ kmp_library(
         "//pages/sources",
     ],
     deps = [
+        "//core/imports",
         "//core/model",
         "//pages/frame",
         "//utils/bigdecimal",

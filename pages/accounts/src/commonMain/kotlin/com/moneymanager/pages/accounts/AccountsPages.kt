@@ -2,7 +2,7 @@ package com.moneymanager.pages.accounts
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.Edit
 import com.moneymanager.core.engine.EntityKind
 import com.moneymanager.core.engine.ImportRequest
@@ -56,18 +56,19 @@ data class Merging(
 
 /** The pages of Accounts. They read through `core/queries`, and hand the engine one request for each action. */
 class AccountsPages(
-    internal val database: MoneyManagerDatabase,
+    ledger: Ledger,
     private val today: () -> LocalDate,
     internal val stamp: () -> ChangeStamp,
 ) {
+    internal val database = ledger.database
     internal val accounts = AccountQueries(database)
     private val checks = CheckQueries(database)
     internal val details = DetailQueries(database)
     internal val transactions = TransactionQueries(database)
     private val orderQueries = OrderQueries(database)
     internal val setup = SetupQueries(database)
-    private val saving = Saving(database)
-    internal val toDo = ToDoPages(database, today, stamp)
+    private val saving = Saving(ledger)
+    internal val toDo = ToDoPages(ledger, today, stamp)
 
     suspend fun list(people: Set<Long>): AccountList {
         val favourites =
