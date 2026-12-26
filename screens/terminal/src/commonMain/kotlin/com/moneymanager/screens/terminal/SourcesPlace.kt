@@ -10,6 +10,7 @@ import com.jakewharton.mosaic.modifier.Modifier
 import com.jakewharton.mosaic.ui.Box
 import com.jakewharton.mosaic.ui.Color
 import com.jakewharton.mosaic.ui.Column
+import com.moneymanager.core.queries.SourceState
 import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.files.expandTilde
 import com.moneymanager.files.readBytes
@@ -34,8 +35,10 @@ internal val SOURCES_KEYS =
 
 internal val SOURCE_KEYS =
     listOf(
-        KeyBinding("r", "Read it again"),
-        KeyBinding("x", "Remove it"),
+        KeyBinding("r", "Read it again, or add it"),
+        KeyBinding("x", "Remove it, or leave it out"),
+        KeyBinding("s", "Read it as a strategy"),
+        KeyBinding("t", "Type what a PDF says"),
         KeyBinding("Esc", "Back"),
     )
 
@@ -84,13 +87,23 @@ private fun SourceList(
 ) {
     val pages = scope.pages
     val width = scope.width
-    val read = read(pages.ledger) { pages.sources.list() }
-    val list = read.value
+    val read =
+        read(pages.ledger) {
+            val list = pages.sources.list()
+            list to pages.sources.nowRead(list)
+        }
+    val list = read.value?.first
+    val readable = read.value?.second.orEmpty()
     val lines =
         if (list == null) {
             waitingLines(read)
         } else {
             buildList {
+                readable.forEach { now ->
+                    add(
+                        Line(now.says, key = "read ${now.strategy}", open = { pages.runs.readAgain(now.sources) }),
+                    )
+                }
                 for (group in sourceGroups(list, state.query)) {
                     add(
                         heading(
@@ -204,6 +217,10 @@ internal fun SourcePlace(
     source: Long,
 ) {
     val pages = scope.pages
+    if (scope.session.sourcesState.typing == source) {
+        TypingPlace(scope, source)
+        return
+    }
     val cursor = scope.session.sourcePageCursors.getOrPut(source) { Cursor() }
     val read = read(pages.ledger, source) { pages.sources.source(source) }
     val page = read.value
@@ -219,20 +236,55 @@ internal fun SourcePlace(
                     add(Line(it.says, color = standingColor(it.standing)))
                     if (it.reason.isNotEmpty()) add(note("  ${it.reason}"))
                 }
+                page.unread?.near?.forEach { add(Line("  ${it.strategy}: ${it.says}")) }
                 if (page.history.isNotEmpty()) add(heading("History"))
                 page.history.forEach { add(Line(it.says, key = "change ${it.change}")) }
             }
         }
-    val header = listOfNotNull(page?.let { heading(it.overview.source.name) }, note("r read again · x remove"))
+    val waiting = page?.overview?.source?.state == SourceState.NOT_ADDED
+    val offers =
+        listOfNotNull(
+            if (!waiting) "r read again" else "r add it".takeIf { page.unread?.fits != false },
+            "s read it as".takeIf { page?.unread?.readAs?.isNotEmpty() == true },
+            if (waiting) "x leave it out" else "x remove",
+            "t type what it says".takeIf { page?.pdf == true },
+        )
+    val header = listOfNotNull(page?.let { heading(it.overview.source.name) }, note(offers.joinToString(" · ")))
 
     fun keys(event: KeyEvent): Boolean {
         val current = page ?: return false
         val runs = pages.runs
         val key = current.overview.source.key
         when (event.key) {
-            "r" -> runs.readAgain(setOf(key))
-            "x" -> runs.remove(setOf(key))
-            else -> return false
+            "r" -> {
+                runs.readAgain(setOf(key))
+            }
+
+            "s" -> {
+                val strategies = current.unread?.readAs.orEmpty()
+                if (strategies.isEmpty()) return false
+                scope.session.pick("Read it as", strategies.indices.map { it to strategies[it] }, emptySet(), single = true) {
+                    it.singleOrNull()?.let { picked ->
+                        runs.readAs(source, strategies[picked])
+                        scope.session.goTo(scope.session.place)
+                    }
+                }
+                return true
+            }
+
+            "x" -> {
+                if (waiting) runs.leaveOutFile(key) else runs.remove(setOf(key))
+            }
+
+            "t" -> {
+                if (!current.pdf) return false
+                scope.session.sourcesState.typing = source
+                return true
+            }
+
+            else -> {
+                return false
+            }
         }
         // What it does is shown as a report, on the place itself.
         scope.session.goTo(scope.session.place)

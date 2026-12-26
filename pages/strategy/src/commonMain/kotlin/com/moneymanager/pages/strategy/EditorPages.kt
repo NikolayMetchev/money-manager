@@ -6,6 +6,7 @@ import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.imports.typedPages
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.Fact
+import com.moneymanager.core.queries.SetupQueries
 import com.moneymanager.core.queries.SourceQueries
 import com.moneymanager.core.strategy.OpenedFile
 import com.moneymanager.core.strategy.SourceFile
@@ -14,6 +15,7 @@ import com.moneymanager.core.strategy.Strategy
 import com.moneymanager.core.strategy.StrategyFiles
 import com.moneymanager.core.strategy.StrategyJson
 import com.moneymanager.core.strategy.builtInStrategies
+import com.moneymanager.core.strategy.firstStrategy
 
 /** How many of the files that were read with a strategy are offered to try it on. */
 private const val OFFERED_FILES = 20
@@ -34,6 +36,8 @@ data class OpenedStrategy(
     val builtIn: Boolean,
     /** The files that were read with it, the newest first. */
     val samples: List<SampleChoice>,
+    /** It is proposed for a file, and isn't saved yet. */
+    val new: Boolean = false,
 )
 
 /** The reading and saving side of the strategy editor. */
@@ -42,7 +46,10 @@ class EditorPages(
 ) {
     private val files = StrategyFiles(database)
 
-    /** Null if there is no strategy of this name. [source] is a file to offer first, whatever read it. */
+    /**
+     * Null if there is no strategy of this name. [source] is a file to offer first, whatever read it; where there is no
+     * strategy of the name, one is proposed to read that file.
+     */
     suspend fun open(
         name: String,
         source: Long? = null,
@@ -50,7 +57,7 @@ class EditorPages(
         val stored = files.stored().firstOrNull { it.name.equals(name, ignoreCase = true) }
         val builtIn = builtInStrategies.firstOrNull { it.name.equals(name, ignoreCase = true) }
         val readable = (stored as? StoredStrategy.Readable)?.strategy ?: builtIn.takeIf { stored == null }
-        if (stored == null && builtIn == null) return null
+        if (stored == null && builtIn == null) return source?.let { propose(name, it) }
         val text =
             readable?.let { StrategyJson.write(it) }
                 ?: database.strategiesQueries
@@ -75,6 +82,31 @@ class EditorPages(
             (stored as? StoredStrategy.Unreadable)?.problems.orEmpty(),
             builtIn = stored == null,
             samples,
+        )
+    }
+
+    private suspend fun propose(
+        name: String,
+        source: Long,
+    ): OpenedStrategy? {
+        val file = SourceQueries(database).overview(source)?.source?.name ?: return null
+        val bytes = database.filesQueries.originalFile(source).awaitAsOneOrNull() ?: return null
+        val currency = SetupQueries(database).defaults().currency
+        val strategy =
+            try {
+                OpenedFile(SourceFile(file, bytes)).firstStrategy(name, others(name), currency)
+            } catch (_: IllegalArgumentException) {
+                return null
+            } catch (_: UnsupportedOperationException) {
+                return null
+            }
+        return OpenedStrategy(
+            strategy,
+            StrategyJson.write(strategy),
+            emptyList(),
+            builtIn = false,
+            samples = listOf(SampleChoice(source, file)),
+            new = true,
         )
     }
 

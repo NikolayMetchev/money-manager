@@ -13,6 +13,7 @@ import com.moneymanager.pages.sources.Runs
 import com.moneymanager.pages.sources.SourceFilter
 import com.moneymanager.pages.sources.SourcePages
 import com.moneymanager.pages.sources.SourceRef
+import com.moneymanager.pages.sources.TypingRef
 import com.moneymanager.screens.frame.PaneContent
 import com.moneymanager.screens.frame.Screens
 
@@ -43,6 +44,7 @@ class SourceScreens(
             is ComparisonFilesRef -> ({ ComparisonFilesPage(pages, ref) })
             is ReportRef -> ({ ReportPage(runs, vault) })
             is CoverageRef -> ({ CoveragePage(pages, runs, vault) })
+            is TypingRef -> ({ TypingPage(pages, runs, ref) })
             else -> null
         }
 }

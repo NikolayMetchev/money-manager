@@ -12,6 +12,7 @@ import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.Device
 import com.moneymanager.core.queries.StatusQueries
 import com.moneymanager.core.strategy.Catalogue
+import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.pages.accounts.AccountsPages
@@ -35,6 +36,7 @@ import com.moneymanager.pages.pay.PayPages
 import com.moneymanager.pages.search.SearchPages
 import com.moneymanager.pages.setup.CataloguePages
 import com.moneymanager.pages.setup.SetupPages
+import com.moneymanager.pages.sources.ReportRef
 import com.moneymanager.pages.sources.SOURCE_FILTER
 import com.moneymanager.pages.spending.SpendingPages
 import com.moneymanager.pages.strategy.EditorPages
@@ -109,6 +111,10 @@ internal class Session(
     private val setup = SetupPages(ledger, stamp, app.memory, computersName(), catalogue) { app.appearance = it }
 
     val people = LedgerPages(database)::people
+
+    /** Reads files that a person dropped on the window, for a report of what adding them would do. */
+    fun add(files: List<SourceFile>) = sources.runs.addFiles(files)
+
     val changes: Flow<String> = ledger.marks()
     val rememberedPeople get() = remembered[OWNER_FILTER]
 
@@ -147,7 +153,10 @@ internal class Session(
             AccountsScreens(AccountsPages(ledger, today, stamp), evidence),
             ChecksScreens(ChecksPages(ledger, stamp), ownCheck),
             PayScreens(PayPages(ledger, today, stamp)),
-            StrategyScreens(EditorPages(database), app.scope),
+            StrategyScreens(EditorPages(database), app.scope) { source, name ->
+                sources.runs.readAs(source, name)
+                replace(ReportRef)
+            },
             SpendingScreens(spendingPages, remembered),
             SourceScreens(sources.pages, sources.runs, app.vault, remembered = remembered[SOURCE_FILTER]) {
                 remembered[SOURCE_FILTER] = it

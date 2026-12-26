@@ -33,6 +33,8 @@ data class ReportContext(
     val accountNames: Map<Long, String> = emptyMap(),
     /** Where a source has a page. */
     val sourceIds: Map<SourceKey, Long> = emptyMap(),
+    /** The page of each file that is asked about, where it is kept. */
+    val questionSources: Map<Question, Long> = emptyMap(),
 )
 
 /** What a person can answer to a report before it is added. */
@@ -214,33 +216,35 @@ private class Words(
         val name = question.folder?.let { "$it/${question.path}" } ?: question.path
         val reading = question.reading
         val leave = PageAction("Leave this file out", writes = true) { answers?.leaveOut(question) }
-        return when (reading) {
-            is FileReading.CannotRead if reading.reason == ACCOUNT_NOT_CHOSEN -> {
-                ReportQuestion(
-                    "Which account is $name for?",
-                    question.reason(),
-                    context.accounts.map { [_, account] ->
-                        PageAction(account, writes = true) { answers?.chooseAccount(question, account) }
-                    } +
-                        leave,
-                )
-            }
+        val asked =
+            when (reading) {
+                is FileReading.CannotRead if reading.reason == ACCOUNT_NOT_CHOSEN -> {
+                    ReportQuestion(
+                        "Which account is $name for?",
+                        question.reason(),
+                        context.accounts.map { [_, account] ->
+                            PageAction(account, writes = true) { answers?.chooseAccount(question, account) }
+                        } +
+                            leave,
+                    )
+                }
 
-            is FileReading.Several -> {
-                ReportQuestion(
-                    "Which strategy reads $name?",
-                    "Several fit it",
-                    reading.strategies.map { strategy ->
-                        PageAction(strategy, writes = true) { answers?.chooseStrategy(question, strategy) }
-                    } +
-                        leave,
-                )
-            }
+                is FileReading.Several -> {
+                    ReportQuestion(
+                        "Which strategy reads $name?",
+                        "Several fit it",
+                        reading.strategies.map { strategy ->
+                            PageAction(strategy, writes = true) { answers?.chooseStrategy(question, strategy) }
+                        } +
+                            leave,
+                    )
+                }
 
-            else -> {
-                ReportQuestion("$name isn't added", question.reason(), listOf(leave))
+                else -> {
+                    ReportQuestion("$name isn't added", question.reason(), listOf(leave))
+                }
             }
-        }
+        return asked.copy(source = context.questionSources[question])
     }
 
     private fun source(keys: List<SourceKey>): String = keys.mapNotNull { names[it] }.distinct().joinToString(", ")
@@ -364,14 +368,15 @@ private class Words(
                     account.name,
                     about = (account.identifiers.map { "${it.first} ${it.second}" } + source(account.statementOf)).joinToString(" · "),
                     note = count(account.payments, "payment"),
-                    actions = mergeActions(account, answers),
+                    choices = mergeChoices(account, answers),
                 )
             },
             standsOut = true,
         )
     }
 
-    private fun mergeActions(
+    /** Every account of one's own that a new one can be said to be. */
+    private fun mergeChoices(
         account: NewAccount,
         answers: ReportAnswers?,
     ): List<PageAction> =
@@ -380,8 +385,7 @@ private class Words(
         } else {
             context.accounts
                 .filter { it.first != account.account }
-                .take(CHOICES)
-                .map { [id, name] -> PageAction("It is $name", writes = true) { answers?.same(account.account, id, yes = true) } }
+                .map { [id, name] -> PageAction(name, writes = true) { answers?.same(account.account, id, yes = true) } }
         }
 
     fun alike(answers: ReportAnswers?): ReportSection? {
@@ -494,10 +498,5 @@ private class Words(
                     },
                 )
         return ReportSection("sources", "Where from", rows)
-    }
-
-    private companion object {
-        /** More of one's own accounts than this to choose from is a list to search, which the account's page is. */
-        const val CHOICES = 6
     }
 }

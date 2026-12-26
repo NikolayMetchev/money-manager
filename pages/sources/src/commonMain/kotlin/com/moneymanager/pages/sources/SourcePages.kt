@@ -4,6 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.engine.addLocalFolder
 import com.moneymanager.core.engine.compare
+import com.moneymanager.core.imports.typedPages
 import com.moneymanager.core.model.Device
 import com.moneymanager.core.queries.CheckQueries
 import com.moneymanager.core.queries.PdfPlace
@@ -32,6 +33,10 @@ data class SourcePage(
     val answer: String,
     val verdict: List<VerdictLine>,
     val history: List<SourceHistoryLine>,
+    /** For a file that isn't added: why, and what can be done. */
+    val unread: UnreadFile? = null,
+    /** Whether it is a PDF, whose text a person can correct. */
+    val pdf: Boolean = false,
 )
 
 /** A change to a source, which leads to the page of that change. */
@@ -62,6 +67,19 @@ class SourcePages(
     private val sources = SourceQueries(database)
     private val pdfs = PdfQueries(database)
     private val sqlite = platformSqliteFiles()
+    private val unreadFiles = UnreadFiles(database)
+
+    /** The files that aren't added and that a strategy can read now. */
+    suspend fun nowRead(list: SourceList): List<NowRead> = unreadFiles.nowRead(list)
+
+    /** The text of a PDF to correct, starting from [draft] where a person has typed and not saved. */
+    suspend fun typing(
+        id: Long,
+        draft: Map<Int, List<String>>? = null,
+    ): Typing? {
+        val source = sources.overview(id)?.source ?: return null
+        return database.typingOf(source, draft ?: database.typedPages(id))
+    }
 
     suspend fun list(): SourceList = sources.listing()
 
@@ -82,6 +100,9 @@ class SourcePages(
                 coveredDays(source.firstDate, source.lastDate),
                 "Added ${date(source.addedAt)}${source.device?.let { ", on $it" }.orEmpty()}"
                     .takeIf { source.state != SourceState.NOT_ADDED },
+                database.typedPages(id).keys.sorted().takeIf { it.isNotEmpty() }?.let { pages ->
+                    "Typed by hand: page${if (pages.size == 1) "" else "s"} ${pages.joinToString { "${it + 1}" }}"
+                },
             ) + source.places.map { "${it.folderName}/${it.path}" }
         val answer =
             when {
@@ -90,14 +111,18 @@ class SourcePages(
                 overview.onlyHere == 0L -> "${count(overview.payments, "payment")}, all said by another source too"
                 else -> "${count(overview.payments, "payment")}. ${overview.onlyHere} of them nobody else says"
             }
+        val unread = if (source.kind == SourceKind.FILE && source.state == SourceState.NOT_ADDED) unreadFiles.of(source) else null
         return SourcePage(
             overview,
             facts,
             answer,
-            verdict(overview),
+            unread?.let { listOf(VerdictLine(if (it.readable) Standing.NOT_CHECKED else Standing.DIFFERS, it.says)) }
+                ?: verdict(overview),
             overview.history.map {
                 SourceHistoryLine(it.change, "${ACTIONS[it.action] ?: it.action} on ${date(it.happenedAt)}, on ${it.device}")
             },
+            unread,
+            pdf = source.kind == SourceKind.FILE && pdfs.start(id)?.startsWith(PDF_START) == true,
         )
     }
 
@@ -141,6 +166,11 @@ class SourcePages(
         words: String = "",
     ): List<RowLine> {
         val rows = sources.rowsShown(source, limit, filter, words)
+        if (rows.isEmpty() && filter == RowFilter.ALL && sources.rows(source, 1).isEmpty()) {
+            val name = sources.overview(source)?.source?.name ?: return emptyList()
+            val bytes = pdfs.bytes(source) ?: return emptyList()
+            return rawRows(name, bytes, limit, words)
+        }
         val columns = rows.map { it.sheet }.distinct().associateWith { sources.columns(source, it) }
         val compared = comparedRows(source, rows)
         return rows.map { row ->

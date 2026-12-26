@@ -35,10 +35,10 @@ one works in the new design is in the [differences](../differences/).
 ## Files
 
 - [ ] CSV, Excel, QIF, OFX, PDF and SQLite files: S2, S3, S4
-- [ ] Scanned PDFs, and typing in what can't be read: S3, U12c, U16
+- [x] Scanned PDFs, and typing in what can't be read: S3, U12c, U16
 - [x] Seeing a file as it is: its rows, its PDF, its text, its tables: U12b
 - [x] From a row to its transaction, and back: U6, U12
-- [ ] Finding the strategy for a file, or choosing one: S1, U12c
+- [x] Finding the strategy for a file, or choosing one: S1, U12c
 - [x] Add one file, or all, with progress, and stop half way: U3, U12
 - [x] Read a file again after a strategy changed, and see what will differ: E4, E10, U12
 - [ ] Remove what a file made, ignore it, restore it: E4, U12, U12d

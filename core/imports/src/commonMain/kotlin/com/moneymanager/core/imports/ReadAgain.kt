@@ -15,6 +15,7 @@ import com.moneymanager.core.strategy.FileReading
 import com.moneymanager.core.strategy.FolderScan
 import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.core.strategy.Strategy
+import com.moneymanager.core.strategy.askingForAccount
 import com.moneymanager.core.strategy.connections
 import com.moneymanager.core.strategy.readFile
 import com.moneymanager.core.strategy.readStoredDownload
@@ -37,6 +38,10 @@ private data class StoredFile(
  *
  * What was kept and never added is only read when [sources] names it: a file that no strategy read, or a download whose
  * report wasn't confirmed.
+ *
+ * A person can say how the files are read: [readAs] is the strategy to read them with, and [typed] the pages of a PDF as
+ * typed, counted from 0, instead of what was typed before. Then nothing is held back for losing what was read before,
+ * as the person asked for it, and the report says what goes.
  */
 suspend fun ImportRun.prepareReadAgain(
     scope: TaskScope,
@@ -44,6 +49,8 @@ suspend fun ImportRun.prepareReadAgain(
     sources: Set<SourceKey>? = null,
     strategy: String? = null,
     clock: () -> Instant = { Clock.System.now() },
+    readAs: String? = null,
+    typed: Map<Int, List<String>>? = null,
 ): Adding {
     val wanted = folders?.flatMap { sourcesIn(it.id) }?.toSet()
     val used =
@@ -65,7 +72,7 @@ suspend fun ImportRun.prepareReadAgain(
     for ([index, file] in stored.withIndex()) {
         scope.report("File ${index + 1} of ${stored.size}", index.toFloat() / stored.size)
         runCatchingCancellable {
-            when (val reading = reread(file, used[file.checksum], strategies)) {
+            when (val reading = reread(file, used[file.checksum], strategies, readAs, typed)) {
                 is Reread.Read -> read += reading.file
                 is Reread.Left -> left += reading.why
             }
@@ -107,32 +114,40 @@ private fun ImportRun.leftAs(
 
 private suspend fun ImportRun.reread(
     file: StoredFile,
-    strategyName: String?,
+    stored: String?,
     strategies: List<Strategy>,
+    readAs: String?,
+    typed: Map<Int, List<String>>?,
 ): Reread {
-    val own = strategies.filter { it.name.equals(strategyName, ignoreCase = true) }
-    if (strategyName != null && own.isEmpty()) return Reread.Left(leftAs(file, RunStatus.NO_STRATEGY, null, ""))
+    val strategyName = readAs ?: stored
     // A person may have chosen it among several, so its own strategy isn't asked whether it still fits best.
-    val candidates =
-        own.map { it.copy(recognise = it.recognise?.copy(conditions = emptyList())) }.ifEmpty { strategies }
+    val own = strategyName?.let { strategies.chosen(it) }.orEmpty()
+    if (strategyName != null && own.isEmpty()) return Reread.Left(leftAs(file, RunStatus.NO_STRATEGY, null, ""))
+    val candidates = own.ifEmpty { strategies }
     val account =
         database
             .chosenOrOwnAccount(file.source)
             ?.let { AccountRecord(listOf(Fact(database.entitiesQueries.entityName(it).awaitAsOne())), emptyList()) }
     val bytes = database.filesQueries.originalFile(file.source).awaitAsOne()
-    val source = SourceFile(file.name, bytes, account, database.typedPages(file.source))
-    val reading = readFile(source, file.producedAt, candidates)
-    // One that was never read is asked about, as when it arrived.
-    if (strategyName == null && reading !is FileReading.Read) {
-        val question = Question(null, file.name, source, reading)
-        return Reread.Left(Adding(nothing().found, questions = listOf(question)))
+    val source = SourceFile(file.name, bytes, account, typed ?: database.typedPages(file.source))
+    var reading = readFile(source, file.producedAt, candidates)
+    // One that was never read, or that a person says how to read, is asked about, as when it arrived.
+    if (stored == null || readAs != null) {
+        reading = reading.askingForAccount(account)
+        if (reading !is FileReading.Read) {
+            val said =
+                reading.takeUnless { readAs != null && it == FileReading.NotRecognised }
+                    ?: FileReading.CannotRead("$readAs can't read it: it hasn't its columns")
+            val question = Question(null, file.name, source, said, readAs = readAs)
+            return Reread.Left(Adding(nothing().found, questions = listOf(question)))
+        }
     }
     val reason =
-        when (reading) {
-            is FileReading.Read -> return keptBack(file, reading.file)
-            is FileReading.CannotRead -> reading.reason
+        when (val read = reading) {
+            is FileReading.Read -> return if (readAs == null && typed == null) keptBack(file, read.file) else Reread.Read(read.file)
+            is FileReading.CannotRead -> read.reason
             FileReading.NotRecognised -> "No strategy fits it any more"
-            is FileReading.Several -> "Several strategies fit: ${reading.strategies.joinToString()}"
+            is FileReading.Several -> "Several strategies fit: ${read.strategies.joinToString()}"
         }
     return Reread.Left(leftAs(file, RunStatus.FAILED, AttentionKind.FILE, reason))
 }

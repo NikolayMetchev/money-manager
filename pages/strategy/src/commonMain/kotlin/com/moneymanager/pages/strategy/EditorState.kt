@@ -29,6 +29,8 @@ data class EditorState(
     val draft: Strategy? = null,
     val saved: Strategy? = null,
     val builtIn: Boolean = false,
+    /** It was proposed for a file and was never saved. */
+    val new: Boolean = false,
     val samples: List<SampleChoice> = emptyList(),
     /** The name of the file it is tried on. */
     val sample: String? = null,

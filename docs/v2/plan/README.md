@@ -481,9 +481,11 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   holds and how it stands, and several can be chosen and removed, restored or read again. A source shows its rows by what
   became of them and by words, a PDF's pages and text, the tables of a SQLite file, and each request of a download with its
   whole answer.
-- [ ] **U12c. A [file that nothing reads](../design/ui/sources.md#when-nothing-recognises-a-file).** How near it is to each
+- [x] **U12c. A [file that nothing reads](../design/ui/sources.md#when-nothing-recognises-a-file).** How near it is to each
   strategy, "Read it as", making a strategy from it, leaving it out, typing what can't be read, merging a new account into
-  any of one's own, and dropping files on the window.
+  any of one's own, and dropping files on the window. A file's page says how near it was and leads to the published
+  strategies, the editor and "Read it as"; a PDF is typed page by page beside its picture; a file is dropped on the desktop
+  app, and the terminal does the same but for the picture and the drop.
 - [ ] **U12d. [Folders](../design/ui/sources.md#folders):** a folder's page and settings, Google Drive folders, downloading a
   folder again, adding without asking, and leaving a file or a folder out.
 - [ ] **U12e. The rest of a [source's page](../design/ui/sources.md#a-source).** A file's rows under its columns, with an

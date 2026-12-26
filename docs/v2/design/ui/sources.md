@@ -265,15 +265,16 @@ Its page opens like any other, with its rows or its text, and says how near it w
 - **"Make a strategy from this file"** opens the [editor](strategy-editor.md#making-one-from-a-file) with this file as its example. It
   starts with the columns, guesses the date, the amount and the description, and starts from the nearest strategy if one is
   near. Saving comes back here, with the report.
-- **A strategy that is new or changed looks at what is waiting.** "Santander (CSV) now reads 3 files that nothing recognised"
-  leads to their report.
+- **"Leave it out"** removes it, as any source is removed: it is under "Removed" and can be restored.
+- **A strategy that is new or changed looks at what is waiting.** "Santander (CSV) can read 3 files that aren't added" is at
+  the top of the list, and leads to their report.
 - **A dropped file that nothing recognises is kept,** and is under "Added by hand". One that was found in a folder stays there
   and is only listed. (This is [question 41](../../decisions.md#undecided).)
 
 **When it is the PDF that can't be read,** such as a poor scan, a person types what it says:
 
-- **For a payslip or a P60** it is the [form in Pay](pay.md), beside the page.
-- **For any other** it is the text, line by line, beside the page. It starts with what was read, and one page can be corrected
+- **For a payslip or a P60 that was read** it can also be the [form in Pay](pay.md), beside the page.
+- **For any file** it is the text, line by line, beside the page. It starts with what was read, and one page can be corrected
   alone. The strategy reads what was typed as if it had been printed.
 - **It says that it was typed,** and what was read by itself is still there to go back to.
 
@@ -429,6 +430,9 @@ questions about a file. **A file can be dropped anywhere in the app,** and "Add 
 - **Without asking:** `ImportRun.addUnasked` adds what needn't wait, for folders and connections.
 - **A folder file that can't be read is remembered,** and is only fetched and read again when it or the strategies change, or
   when a person asks. One that a person leaves out is in `import_folder_skipped`.
+- **How near a file is** to each strategy is `nearness`, beside `recognise`, and `firstStrategy` gives the strategy that the
+  editor starts from (both in `core/strategy`, `Nearness.kt`). `prepareReadAgain` reads a file as a chosen strategy, or with
+  pages that a person typed.
 - **A preview is worked out on a copy** of the database, so the pages show what is saved meanwhile. Confirming writes what
   was previewed, without working it out again. If anything was saved in between, it says so and writes nothing.
 
@@ -439,8 +443,6 @@ found from these and `checkBalances`. Adding a folder is `addLocalFolder`. The f
 (`pages/sources`, `SourceFilter`), a source's rows are filtered by `SourceQueries.rowsShown`, its PDF pages are
 `PdfQueries`, and the tables of a SQLite file are `platformSqliteFiles`. Still to come:
 
-- **How near a file is to each strategy** (U12c): a function beside `recognise` (`Table.kt`), which gives the missing and the
-  unknown columns, and the condition that failed.
 - **A folder's settings and its place** (U12d). The SQL is there (`ImportFolders.sq`). Set-up (U22a) uses the same.
 - **The rest of a source's content** (U12e): what [Why](evidence.md#what-has-to-be-added) adds, the rows under the file's
   columns, and a download's items.

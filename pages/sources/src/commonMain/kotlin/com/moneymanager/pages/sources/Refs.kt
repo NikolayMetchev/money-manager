@@ -2,6 +2,7 @@ package com.moneymanager.pages.sources
 
 import com.moneymanager.pages.frame.FilteredByPerson
 import com.moneymanager.pages.frame.PageRef
+import com.moneymanager.pages.frame.WholeWidth
 
 /** The page of a source. */
 data class SourceRef(
@@ -18,3 +19,8 @@ data object CoverageRef : PageRef, FilteredByPerson
 data class ComparisonFilesRef(
     val comparison: String,
 ) : PageRef
+
+/** The text of a PDF, to type what couldn't be read. */
+data class TypingRef(
+    val source: Long,
+) : WholeWidth

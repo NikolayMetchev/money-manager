@@ -20,6 +20,7 @@ import com.moneymanager.pages.sources.Runs
 import com.moneymanager.pages.sources.SourcePage
 import com.moneymanager.pages.sources.SourcePages
 import com.moneymanager.pages.sources.SourceRef
+import com.moneymanager.pages.sources.TypingRef
 import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.frame.ReadContent
 import com.moneymanager.screens.parts.AskDialog
@@ -76,6 +77,8 @@ internal fun PaneScope.SourcePageContent(
             actions =
                 actions(page, runs) { erasing = true } +
                     listOfNotNull(
+                        PageAction("Type what it says", writes = true) { open(TypingRef(ref.source)) }
+                            .takeIf { page.pdf && source.state != SourceState.REMOVED },
                         source.strategy?.let { name ->
                             PageAction("How it is read") { open(StrategyRef(name, ref.source)) }
                         },
@@ -98,6 +101,7 @@ internal fun PaneScope.SourcePageContent(
                     Rule()
                 }
             }
+            page.unread?.let { unreadContent(it, runs, ref.source)(this) }
             if (views.size > 1) {
                 item("views") { Choices(views, view, { picked = it }, { it.title }) }
             }
@@ -118,6 +122,14 @@ private fun PaneScope.actions(
         open(ReportRef)
     }
     return when (source.state) {
+        SourceState.NOT_ADDED -> {
+            listOfNotNull(
+                PageAction("Add it", writes = true) { report { runs.readAgain(setOf(source.key)) } }
+                    .takeIf { page.unread?.fits != false },
+                PageAction("Leave it out", writes = true) { runs.leaveOutFile(source.key) },
+            )
+        }
+
         SourceState.REMOVED -> {
             listOf(
                 PageAction("Restore…", writes = true) { report { runs.restore(setOf(source.key)) } },
@@ -125,12 +137,10 @@ private fun PaneScope.actions(
             )
         }
 
-        else -> {
-            listOfNotNull(
+        SourceState.IN_USE -> {
+            listOf(
                 PageAction("Read again", writes = true) { report { runs.readAgain(setOf(source.key)) } },
-                PageAction("Remove…", writes = true) { report { runs.remove(setOf(source.key)) } }.takeIf {
-                    source.state == SourceState.IN_USE
-                },
+                PageAction("Remove…", writes = true) { report { runs.remove(setOf(source.key)) } },
             )
         }
     }
