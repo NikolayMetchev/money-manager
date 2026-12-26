@@ -218,10 +218,11 @@ an import that a strategy left rows out of.
 - **A location is removed** by `removeHolidayCalendar`, refused while an account or the default uses it.
 - **A key for signing is made** and its public half read (`Connections.makeSigningKey`, `publicKey`).
 
-**A location's holidays and weekend are saved without a change in history, so matching again is for the page to ask for**
-(U22), as it is for a new default location.
+**A location's holidays and weekend days, the default location and the default currency are changes of the engine**
+(`Edit.SaveLocation`, `RemoveLocation`, `DefaultLocation`, `DefaultCurrency`), which matches everything again. The
+catalogue still writes a location without one, until U22a.
 
-**The queries and functions, with the page** (U22):
+**The queries and functions, with the page** (U22a):
 
 - **`SetupQueries.strategies`:** whose it reads, whether for files or a connection, whether it is in use and where it came from.
 - **`SetupQueries.connections`:** how the last download went, and why it failed, which

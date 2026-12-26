@@ -591,3 +591,18 @@ SELECT leg.id, leg.transaction_id, leg.asset, leg.amount, leg.event_date, leg.ti
     ledger_transaction.description
 FROM leg JOIN ledger_transaction ON ledger_transaction.id = leg.transaction_id
 WHERE leg.id IN ?;
+
+-- Every amount of the payments that touch one of the accounts, for the payments between a person and us.
+paymentsTouching:
+SELECT leg.transaction_id, t.event_date, t.timestamp, t.description, leg_account.account_id, leg.asset, leg_asset.asset_id, leg.amount
+FROM ledger_transaction AS t
+JOIN leg ON leg.transaction_id = t.id
+LEFT JOIN leg_account ON leg_account.leg_id = leg.id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+WHERE t.id IN (
+    SELECT touching.transaction_id FROM leg_account AS touched
+    JOIN leg AS touching ON touching.id = touched.leg_id
+    WHERE touched.account_id IN ?
+)
+AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = t.id)
+ORDER BY t.event_date DESC, t.timestamp DESC, t.id DESC;

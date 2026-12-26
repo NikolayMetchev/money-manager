@@ -435,7 +435,7 @@ questions about a file. **A file can be dropped anywhere in the app,** and "Add 
 - **How near a file is to each strategy** (U12b): a function beside `recognise` (`Table.kt`), which gives the missing and the
   unknown columns, and the condition that failed.
 - **A download as a file** (U12b), written and read back.
-- **A folder's settings and its place** (U12b). The SQL is there (`ImportFolders.sq`). Set-up (U22) uses the same.
+- **A folder's settings and its place** (U12b). The SQL is there (`ImportFolders.sq`). Set-up (U22a) uses the same.
 
 ## What smaller front ends leave out
 

@@ -2541,57 +2541,57 @@ app/ui/accounts/src/commonTest/kotlin/com/moneymanager/ui/screens/accounts/Merge
 app/ui/accounts/src/commonTest/kotlin/com/moneymanager/ui/screens/accounts/ReconciliationAccountCardTest.kt
   reconciliationAccountsShowAnIndicatorWhenIncluded -> differs
 app/ui/categories/src/commonTest/kotlin/com/moneymanager/ui/screens/categories/CategoryCreateDialogTest.kt
-  createCategoryDialog_validatesRequiredFields
-  createCategoryDialog_canBeDismissed
-  createCategoryDialog_createsCategory_whenValidInput
-  createCategoryDialog_showsProgressAndLocksTheForm_whileSaving
-  createCategoryDialog_showsParentDropdown_withAvailableCategories
+  createCategoryDialog_validatesRequiredFields -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category needs a name that no other has
+  createCategoryDialog_canBeDismissed -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category needs a name that no other has
+  createCategoryDialog_createsCategory_whenValidInput -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category needs a name that no other has
+  createCategoryDialog_showsProgressAndLocksTheForm_whileSaving -> differs
+  createCategoryDialog_showsParentDropdown_withAvailableCategories -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: categories are added inside each other and moved and removed
 app/ui/categories/src/commonTest/kotlin/com/moneymanager/ui/screens/categories/CategoryDragTest.kt
-  draggingACategoryOntoAnotherMakesItItsChild
+  draggingACategoryOntoAnotherMakesItItsChild -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category dragged onto another goes inside it
 app/ui/categories/src/commonTest/kotlin/com/moneymanager/ui/screens/categories/CategoryEditDialogTest.kt
-  categoriesScreen_opensEditDialog_whenEditButtonClicked
-  editCategoryDialog_canRenameCategory
-  editCategoryDialog_validatesRequiredFields
-  editCategoryDialog_canBeDismissed
-  editCategoryDialog_showsDeleteButton
-  editCategoryDialog_opensDeleteConfirmation_whenDeleteClicked
-  deleteConfirmationDialog_deletesCategory_whenConfirmed
-  deleteConfirmationDialog_canBeCancelled
-  categoriesScreen_doesNotShowEditButton_forUncategorizedCategory
-  categoriesScreen_showsEditButton_forNonUncategorizedCategory
-  editCategoryDialog_excludesSelfFromParentOptions
-  editCategoryDialog_excludesDescendantsFromParentOptions
-  editCategoryDialog_canChangeParentCategory
+  categoriesScreen_opensEditDialog_whenEditButtonClicked -> differs
+  editCategoryDialog_canRenameCategory -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: categories are added inside each other and moved and removed
+  editCategoryDialog_validatesRequiredFields -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category needs a name that no other has
+  editCategoryDialog_canBeDismissed -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category page removes it and leaving the question keeps it
+  editCategoryDialog_showsDeleteButton -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category page removes it and leaving the question keeps it
+  editCategoryDialog_opensDeleteConfirmation_whenDeleteClicked -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category page removes it and leaving the question keeps it
+  deleteConfirmationDialog_deletesCategory_whenConfirmed -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category page removes it and leaving the question keeps it
+  deleteConfirmationDialog_canBeCancelled -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category page removes it and leaving the question keeps it
+  categoriesScreen_doesNotShowEditButton_forUncategorizedCategory -> differs
+  categoriesScreen_showsEditButton_forNonUncategorizedCategory -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category page removes it and leaving the question keeps it
+  editCategoryDialog_excludesSelfFromParentOptions -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: categories are added inside each other and moved and removed
+  editCategoryDialog_excludesDescendantsFromParentOptions -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: categories are added inside each other and moved and removed
+  editCategoryDialog_canChangeParentCategory -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: categories are added inside each other and moved and removed
 app/ui/categories/src/commonTest/kotlin/com/moneymanager/ui/screens/categories/CategoryHierarchyScreenTest.kt
   createCategoryDialog_filtersParentCategories_whenSearching
-  categoriesScreen_displaysMultipleTopLevelCategories
-  categoriesScreen_displaysNestedHierarchy
+  categoriesScreen_displaysMultipleTopLevelCategories -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: categories are added inside each other and moved and removed
+  categoriesScreen_displaysNestedHierarchy -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: categories are added inside each other and moved and removed
 app/ui/categories/src/commonTest/kotlin/com/moneymanager/ui/screens/categories/CategoryListScreenTest.kt
-  categoriesScreen_displaysEmptyState_whenNoCategories
-  categoriesScreen_displaysCategories_whenCategoriesExist
-  categoriesScreen_displaysAddCategoryButton
-  categoriesScreen_displaysUncategorizedCategory
-  categoriesScreen_displaysChildCount_whenCategoryHasChildren
-  categoriesScreen_expandsCategory_whenArrowClicked
-  categoriesScreen_opensCreateDialog_whenAddCategoryClicked
+  categoriesScreen_displaysEmptyState_whenNoCategories -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: a new database has no people or assets or categories
+  categoriesScreen_displaysCategories_whenCategoriesExist -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: categories are added inside each other and moved and removed
+  categoriesScreen_displaysAddCategoryButton -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category needs a name that no other has
+  categoriesScreen_displaysUncategorizedCategory -> differs
+  categoriesScreen_displaysChildCount_whenCategoryHasChildren -> differs
+  categoriesScreen_expandsCategory_whenArrowClicked -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category closes over those inside it
+  categoriesScreen_opensCreateDialog_whenAddCategoryClicked -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category needs a name that no other has
 app/ui/currencies/src/commonTest/kotlin/com/moneymanager/ui/screens/currencies/AssetsScreenTest.kt
-  assetsScreen_currenciesTab_offersAliasesOfACurrency
-  assetsScreen_addAlias_writesItAndShowsIt
-  assetsScreen_addAlias_keepsTheDialogOpenWithTheReasonWhenRefused
-  assetsScreen_addAlias_needsACodeAndCanBeCancelled
-  assetsScreen_removeAlias_deletesIt
-  assetsScreen_removeAlias_saysWhyWhenItFails
-  assetsScreen_search_findsACryptoAssetByItsAlias
-  assetsScreen_search_dropsAnAssetOnceTheAliasItMatchedIsRemoved
+  assetsScreen_currenciesTab_offersAliasesOfACurrency -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: an added asset has its kind and names and another is merged into it
+  assetsScreen_addAlias_writesItAndShowsIt -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: a name of an asset finds it until it is taken away
+  assetsScreen_addAlias_keepsTheDialogOpenWithTheReasonWhenRefused -> differs
+  assetsScreen_addAlias_needsACodeAndCanBeCancelled -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: an asset is added only with a code
+  assetsScreen_removeAlias_deletesIt -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: a name of an asset finds it until it is taken away
+  assetsScreen_removeAlias_saysWhyWhenItFails -> differs
+  assetsScreen_search_findsACryptoAssetByItsAlias -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: a name of an asset finds it until it is taken away
+  assetsScreen_search_dropsAnAssetOnceTheAliasItMatchedIsRemoved -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: a name of an asset finds it until it is taken away
   assetsScreen_catalogAlias_showsButCanNotBeRemoved
-  assetsScreen_deleteCrypto_asksFirstThenDeletes
+  assetsScreen_deleteCrypto_asksFirstThenDeletes -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: a name of an asset finds it until it is taken away
 app/ui/currencies/src/commonTest/kotlin/com/moneymanager/ui/screens/currencies/CurrenciesScreenTest.kt
-  currenciesScreen_displaysEmptyState_whenNoCurrencies
-  currenciesScreen_displaysCurrencies_whenCurrenciesExist
-  currenciesScreen_displaysMultipleCurrencies
-  currenciesScreen_opensCreateDialog_whenFabClicked
-  createCurrencyDialog_showsValidationError_whenCodeIsEmpty
-  currenciesScreen_search_findsByCodeNameAndAlias
+  currenciesScreen_displaysEmptyState_whenNoCurrencies -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: a new database has no people or assets or categories
+  currenciesScreen_displaysCurrencies_whenCurrenciesExist -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: assets are grouped by kind with the default currency first
+  currenciesScreen_displaysMultipleCurrencies -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: assets are grouped by kind with the default currency first
+  currenciesScreen_opensCreateDialog_whenFabClicked -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: an asset is added only with a code
+  createCurrencyDialog_showsValidationError_whenCodeIsEmpty -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: an asset is added only with a code
+  currenciesScreen_search_findsByCodeNameAndAlias -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: assets are grouped by kind with the default currency first
 app/ui/currencies/src/jvmTest/kotlin/com/moneymanager/ui/screens/currencies/AssetsScreenExportTest.kt
   exportingWithoutADialogReportsTheFailure
 
