@@ -24,6 +24,7 @@ import com.moneymanager.core.strategy.readFile
 import com.moneymanager.files.lastModifiedEpochMs
 import com.moneymanager.files.readBytes
 import com.moneymanager.localsettings.desktopLocalSettings
+import com.moneymanager.pages.frame.APPEARANCE
 import com.moneymanager.pages.frame.DeviceMemory
 import com.moneymanager.pages.frame.LAST_PLACE
 import com.moneymanager.pages.frame.deviceName
@@ -78,7 +79,7 @@ fun main(args: Array<String>) {
                         title = "$TITLE: ${Path(ledger.location).name}",
                         state = rememberWindowState(width = 1000.dp, height = 700.dp),
                     ) {
-                        AppFrame(pages, opensWith) { memory.device[LAST_PLACE] = it }
+                        AppFrame(pages, opensWith, memory.device[APPEARANCE]) { memory.device[LAST_PLACE] = it }
                     }
                 }
             } finally {

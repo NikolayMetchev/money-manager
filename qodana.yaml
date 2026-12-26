@@ -623,6 +623,10 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Marked.kt
       # [2] - temporary: OpenedFile: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/OpenedFile.kt
+      # [2] - temporary: AskDialog: used only higher in the stack. This line goes with the first use.
+      - screens/parts/src/commonMain/kotlin/com/moneymanager/screens/parts/Dialogs.kt
+      # [2] - temporary: ARROW_RIGHT: used only higher in the stack. This line goes with the first use.
+      - screens/parts/src/commonMain/kotlin/com/moneymanager/screens/parts/Icon.kt
       # [5] — v2's desktop entry point: main() and the functions it calls in the same file, reported in some scans
       # only.
       - screens/desktop/src/main/kotlin/com/moneymanager/screens/desktop/Main.kt
@@ -989,6 +993,10 @@ exclude:
       - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/SetupQueries.kt
       # [5] — JsonRow.key is nullable, so the safe call for @key is needed.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Rows.kt
+  - name: TestFunctionName
+    paths:
+      # These are @Composable functions that the tests show, named as composables are, not tests.
+      - screens/parts/src/jvmTest/kotlin/com/moneymanager/screens/parts/Gallery.kt
 
 include:
   - name: CheckDependencyLicenses
