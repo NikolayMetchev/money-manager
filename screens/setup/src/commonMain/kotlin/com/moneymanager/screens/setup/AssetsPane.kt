@@ -13,7 +13,9 @@ import androidx.compose.ui.unit.dp
 import com.moneymanager.core.model.AssetKind
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.setup.AssetPageRef
+import com.moneymanager.pages.setup.SetupPage
 import com.moneymanager.pages.setup.SetupPages
+import com.moneymanager.pages.setup.SetupRef
 import com.moneymanager.pages.setup.label
 import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.frame.ReadContent
@@ -41,7 +43,9 @@ internal fun PaneScope.AssetsPane(pages: SetupPages) {
     val scope = rememberCoroutineScope()
     ReadContent(result) { groups ->
         PageColumn {
-            PageHeading("Assets", actions = listOf(PageAction("Add", writes = true) { adding = true }), back = back)
+            val add = PageAction("Add", writes = true) { adding = true }
+            val catalogue = PageAction("From catalogue") { open(SetupRef(SetupPage.CATALOGUE)) }
+            PageHeading("Assets", actions = listOfNotNull(add, catalogue.takeIf { pages.catalogue != null }), back = back)
             FilterBar(find, { find = it }, "Find an asset, by any name or code", Modifier.padding(vertical = 4.dp))
             val found = groups.map { it.copy(rows = it.rows.filter { row -> row.matches(find) }) }.filter { it.rows.isNotEmpty() }
             if (found.isEmpty()) Empty(if (groups.isEmpty()) "Add a file, and what it names is here" else "No asset is called that")

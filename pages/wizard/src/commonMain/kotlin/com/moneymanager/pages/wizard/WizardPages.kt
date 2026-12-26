@@ -7,6 +7,8 @@ import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.finishSetup
 import com.moneymanager.core.queries.SetupQueries
 import com.moneymanager.core.queries.StatusQueries
+import com.moneymanager.core.strategy.StoredStrategy
+import com.moneymanager.core.strategy.StrategyFiles
 import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.pages.frame.DeviceMemory
 import com.moneymanager.pages.frame.afterWizard
@@ -22,6 +24,7 @@ enum class WizardStep(
     STRATEGIES("Strategies", "A strategy says how to read the files of one bank, card or exchange."),
     DEFAULTS("Defaults", "Used when nothing else says."),
     FOLDERS("Folders", "Where statements are found."),
+    CONNECTIONS("Connections", "Logins, for the banks and exchanges that are downloaded from."),
     CLOUD("Copy in the cloud", "So that your other devices can have this database."),
 }
 
@@ -64,14 +67,23 @@ class WizardPages(
     private val hasCopy: Boolean get() = cloud.binding(ledger.location) != null
 
     suspend fun wizard(): Wizard {
-        val steps = WizardStep.entries.filter { it != WizardStep.CLOUD || (account != null && !hasCopy) }
+        val downloads =
+            StrategyFiles(ledger.database)
+                .stored()
+                .any { it is StoredStrategy.Readable && it.strategy.api != null }
+        val steps =
+            WizardStep.entries
+                .filter { it != WizardStep.CONNECTIONS || downloads }
+                .filter { it != WizardStep.CLOUD || (account != null && !hasCopy) }
         val status = StatusQueries(ledger.database).status()
+        val connected = queries.connections().isNotEmpty()
         val done =
             buildSet {
                 add(WizardStep.DATABASE)
                 if (status.counts.strategies > 0) add(WizardStep.STRATEGIES)
                 if (queries.defaults().currency != null) add(WizardStep.DEFAULTS)
                 if (status.counts.folders > 0) add(WizardStep.FOLDERS)
+                if (connected) add(WizardStep.CONNECTIONS)
                 if (hasCopy) add(WizardStep.CLOUD)
             }
         return Wizard(steps, done)

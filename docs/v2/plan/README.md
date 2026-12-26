@@ -596,10 +596,12 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   assets and theirs, the tree of categories, locations, defaults and this device. Locations and defaults are now changes of
   the engine (`Edit.SaveLocation` and the like), which matches everything again. What comes in and the database are U22a
   and U22b.
-- [ ] **U22a. Build:** [What comes in](../design/ui/setup-imports.md): the page of each strategy (the list is there, and
+- [x] **U22a. Build:** [What comes in](../design/ui/setup-imports.md): the page of each strategy (the list is there, and
   opens the editor), the catalogue (with
   "From catalogue" on assets and locations, whose installer then matches again), sharing, connections, folders, and names
-  taken to another database or added from one. The assets' and categories' counts lead to their payments.
+  taken to another database or added from one. The assets' and categories' counts lead to their payments. Each
+  is a page of `pages/setup` with its screen. The wizard shares the catalogue, sharing and connections with them. A
+  folder's own page is U12d's.
 - [ ] **U22b. Build:** [The database and the device](../design/ui/setup-database.md): the database's card with its copy in
   the cloud, its check, what takes up space and saving a copy, then databases and credentials.
 - [x] **U23. Design:** [The strategy editor](../design/ui/strategy-editor.md). One editor for files and APIs, on a real file,
@@ -647,8 +649,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U28. Build:** [The wizard, the overview and locking](../design/ui/wizard.md). `pages/overview`, `pages/cloud` and
   `pages/wizard` with their screens: the Overview place, the line above every page of a database with a copy, the choice of
   two copies and the question before closing, choosing a database, and the wizard with the catalogue, the defaults,
-  folders and the copy. The desktop app uses them. The wizard's connections step and shared strategies come with U22a's
-  pages.
+  folders and the copy. The desktop app uses them. The wizard's connections step and shared strategies came with U22a.
 - [x] **U28a. A lock greys out what writes.** A page's action says whether it writes, and so do the shared tick box, choices,
   picker and link row. All of them are greyed while `LocalWriteLock` holds a reason, which the desktop app provides from the
   database's lock. A dialog that is open when the lock arrives can't be saved either.

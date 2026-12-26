@@ -3,14 +3,17 @@ package com.moneymanager.core.strategy
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
-import com.moneymanager.core.db.saveHolidayCalendar
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.engine.Edit
 import com.moneymanager.core.engine.FileBatch
 import com.moneymanager.core.engine.ImportPreview
 import com.moneymanager.core.engine.ImportRequest
+import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.SheetContent
 import com.moneymanager.core.engine.SourceChange
+import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.previewRequest
+import com.moneymanager.core.engine.requireSaved
 import com.moneymanager.core.model.CatalogueEntry
 import com.moneymanager.core.model.CatalogueIndex
 import com.moneymanager.core.model.CatalogueKind
@@ -92,18 +95,86 @@ class CatalogueInstaller(
             id
         }
 
-    suspend fun installLocation(json: String): Long =
-        database.transactionWithResult {
-            val location = catalogueJson.decodeFromString<CatalogueLocation>(json)
-            val id =
-                database.saveHolidayCalendar(
-                    location.name,
-                    TimeZoneContext.System.get(location.timeZone),
-                    location.holidays.map(LocalDate::parse).toSet(),
-                    location.weekendDays.map(DayOfWeek::valueOf).toSet(),
-                )
-            remember(CatalogueKind.LOCATION, location.name, checkNotNull(locationFile(location.name)))
-            id
+    suspend fun installLocation(json: String): Long {
+        val location = catalogueJson.decodeFromString<CatalogueLocation>(json)
+        database.applyRequest(locationRequest(location)).requireSaved()
+        rememberLocation(location)
+        return database.settingsQueries
+            .calendarByName(location.name)
+            .awaitAsOne()
+            .id
+    }
+
+    /**
+     * Works out what adding or replacing a location does, as everything is matched again with it. What is remembered of
+     * it is written beside, so that confirming on a copy saves both.
+     */
+    suspend fun previewLocation(json: String): ImportPreview {
+        val location = catalogueJson.decodeFromString<CatalogueLocation>(json)
+        val preview = database.previewRequest(locationRequest(location))
+        if (preview.report.status == RequestStatus.READY) rememberLocation(location)
+        return preview
+    }
+
+    private fun locationRequest(location: CatalogueLocation): ImportRequest =
+        ImportRequest(
+            time = ChangeStamp(clock(), device),
+            edits =
+                listOf(
+                    Edit.SaveLocation(
+                        location.name,
+                        TimeZoneContext.System.get(location.timeZone),
+                        location.holidays.map(LocalDate::parse).toSet(),
+                        location.weekendDays.map(DayOfWeek::valueOf).toSet(),
+                    ),
+                ),
+        )
+
+    // As [heldFile] writes it, so that it is known to be unchanged.
+    private suspend fun rememberLocation(location: CatalogueLocation) {
+        remember(
+            CatalogueKind.LOCATION,
+            location.name,
+            catalogueJson.encodeToString(
+                location.copy(
+                    holidays = location.holidays.distinct().sorted(),
+                    weekendDays =
+                        location.weekendDays
+                            .map(DayOfWeek::valueOf)
+                            .distinct()
+                            .sortedBy { it.ordinal }
+                            .map { it.name },
+                ),
+            ),
+        )
+    }
+
+    /**
+     * The strategy or location of this name as it is here, written as a published one is. Null if there is none, or it
+     * can't be read, and for a list of assets the source that was added of it.
+     */
+    suspend fun heldFile(
+        kind: CatalogueKind,
+        name: String,
+    ): String? =
+        when (kind) {
+            CatalogueKind.STRATEGY -> {
+                (StrategyFiles(database).stored().firstOrNull { it.name.equals(name, ignoreCase = true) } as? StoredStrategy.Readable)
+                    ?.file
+            }
+
+            CatalogueKind.LOCATION -> {
+                locationFile(name)
+            }
+
+            CatalogueKind.ASSETS -> {
+                database.cataloguesQueries
+                    .activeCatalogueDocuments()
+                    .awaitAsList()
+                    .lastOrNull { it.name == name }
+                    ?.let { database.filesQueries.originalFile(it.source_id).awaitAsOneOrNull() }
+                    ?.decodeToString()
+            }
         }
 
     /**

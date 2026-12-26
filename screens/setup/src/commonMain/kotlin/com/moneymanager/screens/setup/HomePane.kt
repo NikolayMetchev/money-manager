@@ -23,7 +23,9 @@ internal fun PaneScope.HomePane(
             PageHeading("Set-up")
             for ([ofDevice, half] in rows.groupBy { it.ofDevice }) {
                 Section(if (ofDevice) "This device" else "This database") {
-                    half.forEach { row -> LinkRow(row.label, onClick = { open(row.ref) }, says = row.says) }
+                    half.forEach { row ->
+                        LinkRow(row.label, onClick = { open(row.ref) }, says = if (row.attention) "! ${row.says}" else row.says)
+                    }
                 }
             }
             onWizard?.let { run -> TextAction(PageAction("Run the wizard again", run = run, writes = true)) }

@@ -2,6 +2,7 @@ package com.moneymanager.pages.setup
 
 import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.RequestStatus
+import com.moneymanager.core.imports.Change
 import com.moneymanager.core.imports.changeOnCopy
 import com.moneymanager.core.model.CatalogueIndex
 import com.moneymanager.core.model.CatalogueKind
@@ -10,21 +11,31 @@ import com.moneymanager.core.strategy.Catalogue
 import com.moneymanager.core.strategy.CatalogueInstaller
 import com.moneymanager.core.strategy.CatalogueItem
 import com.moneymanager.core.strategy.CatalogueState
+import com.moneymanager.core.strategy.DifferingPart
+import com.moneymanager.core.strategy.differingParts
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.coroutines.runCatchingCancellable
+import com.moneymanager.pages.frame.DeviceMemory
+import com.moneymanager.pages.frame.Remembered
+import com.moneymanager.pages.parts.dateText
 import com.moneymanager.pages.parts.matchesQuery
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.nullable
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /** One published strategy, location or list of assets, and where it stands here. */
 data class CatalogueLine(
     val item: CatalogueItem,
     val name: String,
     val says: String,
-    /** "Add" or "Update", or null when there is nothing to do. */
+    /** "Add", "Update", "Put it back" or "Compare", or null when there is nothing to do. */
     val offers: String?,
 )
 
-/** What the catalogue lists. [problem] says why it couldn't be read. */
+/** What the catalogue lists. [problem] says why it couldn't be read, and then [lines] are those last seen. */
 data class CataloguePage(
     val lines: List<CatalogueLine>,
     val problem: String? = null,
@@ -32,16 +43,30 @@ data class CataloguePage(
     /** What "Add all" takes: everything that isn't here yet. */
     val addable: List<CatalogueLine> get() = lines.filter { it.item.state == CatalogueState.NOT_ADDED }
 
+    /** What "Update all" takes: what a newer one is published of. What a person changed is left alone. */
+    val updatable: List<CatalogueLine> get() = lines.filter { it.item.state == CatalogueState.NEWER }
+
     fun matching(query: String): List<CatalogueLine> = lines.filter { matchesQuery(query, it.name) }
 }
 
+/** The index as it was last read, and when. */
+@Serializable
+data class CatalogueSeen(
+    val index: CatalogueIndex,
+    val at: Instant,
+)
+
+private val SEEN = Remembered<CatalogueSeen?>("catalogue", CatalogueSeen.serializer().nullable, null)
+
 /**
  * The published catalogue (docs/v2/design/ui/setup-imports.md, "The catalogue"), for the wizard and for Set-up. What it
- * last listed is kept while the app is open.
+ * last listed is kept while the app is open, and on the device for when there is no network.
  */
 class CataloguePages(
     private val ledger: Ledger,
     private val device: () -> Device,
+    private val memory: DeviceMemory? = null,
+    private val clock: () -> Instant = { Clock.System.now() },
     private val catalogue: () -> Catalogue,
 ) {
     private val database = ledger.database
@@ -53,10 +78,42 @@ class CataloguePages(
         withContext(ioDispatcher) {
             val read =
                 runCatchingCancellable {
-                    index?.takeUnless { refresh } ?: catalogue().index().also { index = it }
-                }.getOrElse { return@withContext CataloguePage(emptyList(), it.message ?: "The catalogue could not be read") }
-            CataloguePage(installer().states(read).map(::line))
+                    index?.takeUnless { refresh }
+                        ?: catalogue().index().also {
+                            index = it
+                            memory?.device?.set(SEEN, CatalogueSeen(it, clock()))
+                        }
+                }
+            val failure = read.exceptionOrNull() ?: return@withContext CataloguePage(lines(read.getOrThrow()))
+            val says = failure.message ?: "The catalogue could not be read"
+            val seen = memory?.device?.get(SEEN) ?: return@withContext CataloguePage(emptyList(), says)
+            val day = dateText(LocalDate.parse(seen.at.toString().substringBefore('T')))
+            CataloguePage(lines(seen.index), "$says. This is what was there on $day.")
         }
+
+    /** The strategies of which a newer one was published when it was last read, without reading it now. */
+    suspend fun newerStrategies(): Set<String> {
+        val seen = index ?: memory?.device?.get(SEEN)?.index ?: return emptySet()
+        return installer()
+            .states(seen)
+            .filter { it.entry.kind == CatalogueKind.STRATEGY && it.state == CatalogueState.NEWER }
+            .map { it.entry.name.lowercase() }
+            .toSet()
+    }
+
+    /** What differs between what is here and what is published, part by part, to show before it is replaced. */
+    suspend fun differences(line: CatalogueLine): List<DifferingPart> =
+        withContext(ioDispatcher) {
+            val published = catalogue().artifact(line.item.entry)
+            val here = installer().heldFile(line.item.entry.kind, line.item.entry.name) ?: return@withContext emptyList()
+            differingParts(here, published)
+        }
+
+    /** What adding or updating a list of assets would do, as a report to confirm. */
+    suspend fun review(line: CatalogueLine): Change {
+        val text = catalogue().artifact(line.item.entry)
+        return ledger.changeOnCopy { CatalogueInstaller(it, device()).previewEntities(text) }
+    }
 
     /**
      * Adds or updates each of [lines], locations and assets before the strategies that may name them. Null when all went
@@ -73,23 +130,26 @@ class CataloguePages(
 
     private suspend fun add(item: CatalogueItem) {
         val text = catalogue().artifact(item.entry)
-        val installer = installer()
-        when (item.entry.kind) {
-            CatalogueKind.STRATEGY -> {
-                installer.installStrategy(text)
-            }
+        val change =
+            when (item.entry.kind) {
+                CatalogueKind.STRATEGY -> {
+                    val _ = installer().installStrategy(text)
+                    return
+                }
 
-            CatalogueKind.LOCATION -> {
-                installer.installLocation(text)
-            }
+                CatalogueKind.LOCATION -> {
+                    ledger.changeOnCopy { CatalogueInstaller(it, device()).previewLocation(text) }
+                }
 
-            CatalogueKind.ASSETS -> {
-                val change = ledger.changeOnCopy { CatalogueInstaller(it, device()).previewEntities(text) }
-                val report = change.confirm()
-                require(report.status == RequestStatus.SAVED) { report.problems.firstOrNull() ?: "It couldn't be added" }
+                CatalogueKind.ASSETS -> {
+                    ledger.changeOnCopy { CatalogueInstaller(it, device()).previewEntities(text) }
+                }
             }
-        }
+        val report = change.confirm()
+        require(report.status == RequestStatus.SAVED) { report.problems.firstOrNull() ?: "It couldn't be added" }
     }
+
+    private suspend fun lines(read: CatalogueIndex): List<CatalogueLine> = installer().states(read).map(::line)
 
     private fun line(item: CatalogueItem): CatalogueLine {
         val says =
@@ -104,7 +164,9 @@ class CataloguePages(
             when (item.state) {
                 CatalogueState.NOT_ADDED -> "Add"
                 CatalogueState.NEWER -> "Update"
-                else -> null
+                CatalogueState.CHANGED_HERE -> "Put it back"
+                CatalogueState.BOTH_CHANGED -> "Compare"
+                CatalogueState.HAVE -> null
             }
         return CatalogueLine(item, item.entry.name, says, offers)
     }

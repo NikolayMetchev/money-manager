@@ -66,7 +66,7 @@ On a phone the list is a page, and each row opens the next:
 | Row | Says | Instead, when something needs a person |
 |---|---|---|
 | Strategies | How many can be used | "2 differ from the shared ones", "1 can't be read" |
-| Connections | How many | "1 refused", with `!` |
+| Connections | How many | "1 failed to download", with `!` |
 | Folders | How many | "1 is not on this device" |
 | The database | Its size, and where its copy is | "Not saved to the cloud", "A newer copy is in the cloud", "The check found a problem" |
 | Credentials | Locked or unlocked | "No file yet", if a connection needs one |
