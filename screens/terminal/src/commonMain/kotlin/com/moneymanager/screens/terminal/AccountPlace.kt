@@ -171,7 +171,7 @@ internal fun AccountPlace(
             }
 
             "m" -> {
-                page?.let(scope::accountMenu)
+                if (page != null) scope.openAccountMenu(page.account)
             }
 
             "PageDown" -> {
