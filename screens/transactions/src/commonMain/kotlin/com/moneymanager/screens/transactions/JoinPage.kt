@@ -2,6 +2,7 @@ package com.moneymanager.screens.transactions
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -183,7 +184,7 @@ private fun PaneScope.Compared(
             item {
                 Column(Modifier.padding(top = 14.dp), Arrangement.spacedBy(10.dp)) {
                     if (asking.busy) WorkingOut()
-                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
+                    FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
                         TextAction(cancel)
                         TextAction(PageAction("Choose another", run = onOther))
                         PrimaryButton(

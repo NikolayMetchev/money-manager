@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.core.cloud.CloudDatabase
+import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.wizard.Opened
@@ -42,7 +43,7 @@ fun StartScreen(
     pages: StartPages,
     vault: CredentialVault,
     chooseFile: suspend () -> String?,
-    chooseNew: suspend () -> String?,
+    chooseNew: (suspend () -> String?)?,
 ) {
     var busy by remember { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf<String?>(null) }
@@ -58,7 +59,8 @@ fun StartScreen(
         busy = what
         failed = null
         scope.launch {
-            when (val opened = work()) {
+            // A file that was chosen may not be a database of this app.
+            when (val opened = runCatchingCancellable { work() }.getOrElse { Opened.Failed(it.message ?: "It couldn't be opened") }) {
                 Opened.WrongPassword -> {
                     wrong = true
                 }
@@ -90,11 +92,13 @@ fun StartScreen(
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 PrimaryButton(PageAction("Start", idle) { open("Making the database") { pages.start() } })
                 Words("Kept in the app's own folder.", Modifier.weight(1f))
-                TextAction(
-                    PageAction("Somewhere else…", idle) {
-                        open("Making the database") { chooseNew()?.let { pages.startAt(it) } }
-                    },
-                )
+                chooseNew?.let { choose ->
+                    TextAction(
+                        PageAction("Somewhere else…", idle) {
+                            open("Making the database") { choose()?.let { pages.startAt(it) } }
+                        },
+                    )
+                }
             }
         }
         Section("Use one that you have") {

@@ -53,7 +53,7 @@ one works in the new design is in the [differences](../differences/).
 - [x] Download what is new, or everything: S5, U12
 - [x] Download and import everything at once: S5, A5, U12
 - [x] See what was asked and answered: U12b
-- [ ] Wise's signed requests, and the notice where a provider refuses a browser: S5, S15, U31
+- [x] Wise's signed requests, and the notice where a provider refuses a browser: S5, S15, U31
 
 ## Strategies
 

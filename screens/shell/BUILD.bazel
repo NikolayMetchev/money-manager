@@ -1,0 +1,127 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android web
+# gazelle:kmp_web_tests false
+# gazelle:kmp_android_host_tests false
+# gazelle:kmp_plugins compose
+# What a front end is given and hands over in the signatures of this module.
+# gazelle:kmp_export //pages/cloud
+# gazelle:kmp_export //core/cloud
+# gazelle:kmp_export //pages/parts
+# gazelle:kmp_export //app/tasks
+# gazelle:kmp_export //pages/frame
+# gazelle:kmp_export //pages/wizard
+# gazelle:kmp_export //core/session
+# gazelle:kmp_export //app/remotestorage/core
+# gazelle:kmp_export //utils/googledrive
+# gazelle:kmp_export //utils/importfilesource/core
+# gazelle:kmp_keep_dep //bazel/kmp/deps:compose_desktop_current_os jvmTest
+# gazelle:kmp_test_jvm_flags -Djava.awt.headless=true -Dskiko.test.harness=true
+
+kmp_library(
+    name = "shell",
+    android = True,
+    android_deps = ["@maven_kmp//:androidx_compose_material3"],
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    js_deps = ["@maven_kmp//:compose_material3"],
+    jvm_deps = ["@maven_kmp//:compose_material3_desktop"],
+    metadata_deps = ["@maven_kmp//:compose_material3"],
+    plugins = ["compose"],
+    visibility = ["//visibility:public"],
+    wasm_js_deps = ["@maven_kmp//:compose_material3"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    exports = [
+        "//app/remotestorage/core",
+        "//app/tasks",
+        "//core/cloud",
+        "//core/session",
+        "//pages/cloud",
+        "//pages/frame",
+        "//pages/parts",
+        "//pages/wizard",
+        "//utils/googledrive",
+        "//utils/importfilesource/core",
+    ],
+    deps = [
+        "//core/db",
+        "//core/model",
+        "//core/queries",
+        "//core/strategy",
+        "//pages/accounts",
+        "//pages/checks",
+        "//pages/database",
+        "//pages/history",
+        "//pages/ledger",
+        "//pages/overview",
+        "//pages/pay",
+        "//pages/search",
+        "//pages/setup",
+        "//pages/sources",
+        "//pages/spending",
+        "//pages/strategy",
+        "//pages/todo",
+        "//pages/transactions",
+        "//pages/why",
+        "//screens/accounts",
+        "//screens/checks",
+        "//screens/cloud",
+        "//screens/database",
+        "//screens/frame",
+        "//screens/history",
+        "//screens/overview",
+        "//screens/parts",
+        "//screens/pay",
+        "//screens/search",
+        "//screens/setup",
+        "//screens/sources",
+        "//screens/spending",
+        "//screens/strategy",
+        "//screens/todo",
+        "//screens/transactions",
+        "//screens/why",
+        "//screens/wizard",
+        "//utils/compose/filePicker",
+        "//utils/coroutines",
+        "//utils/credentialvault",
+        "//utils/localsettings",
+        "@maven_kmp//:androidx_compose_runtime",
+        "@maven_kmp//:compose_ui",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:org_jetbrains_compose_foundation_foundation_layout",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    associate = ":shell",
+    jvm_deps = [
+        "//bazel/kmp/deps:compose_desktop_current_os",
+        "//bazel/kmp/deps:kotlin_test",
+        "//core/sampledata",
+        "//pages/sources",
+        "//pages/wizard",
+        "//screens/database",
+        "//screens/parts",
+        "//test/core/db",
+        "//test/utils/credentialvault",
+        "//utils/localsettings",
+        "@maven_kmp//:androidx_compose_runtime",
+        "@maven_kmp//:androidx_compose_runtime_runtime_saveable",
+        "@maven_kmp//:compose_foundation_layout_desktop",
+        "@maven_kmp//:compose_ui_desktop",
+        "@maven_kmp//:compose_ui_test_desktop",
+        "@maven_kmp//:kotlinx_coroutines_core",
+    ],
+    jvm_flags = [
+        "-Djava.awt.headless=true",
+        "-Dskiko.test.harness=true",
+    ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    keep_deps = ["//bazel/kmp/deps:compose_desktop_current_os"],
+    plugins = ["compose"],
+)

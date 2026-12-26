@@ -134,13 +134,14 @@ fun Folded(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (named) {
-                // The name takes what it needs and wraps when that is too much, and what it says follows it.
-                Row(
+                // The name takes what it needs and wraps when that is too much, and what it says follows it, on a line
+                // of its own where there is no room beside.
+                FlowRow(
                     Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Words(title, Modifier.weight(1f, fill = false), Theme.type.heading)
+                    Words(title, style = Theme.type.heading)
                     Words(says, style = Theme.type.small, color = Theme.colours.quiet)
                 }
             } else {

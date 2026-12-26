@@ -5,8 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import co.touchlab.kermit.Logger
-import com.moneymanager.android.auth.AndroidGoogleAccessTokenSource
-import com.moneymanager.android.auth.GoogleAuthConsentLauncher
 import com.moneymanager.cryptodata.HttpCryptoCatalogRefresher
 import com.moneymanager.cryptodata.initializeCryptoCatalogStore
 import com.moneymanager.cryptodata.installCryptoCatalog
@@ -17,8 +15,10 @@ import com.moneymanager.importfilesource.di.createDriveFolderBrowser
 import com.moneymanager.importfilesource.di.createImportFileSourceFactory
 import com.moneymanager.presenter.error.GlobalSchemaErrorState
 import com.moneymanager.presenter.error.SchemaErrorDetector
+import com.moneymanager.remotestorage.googledrive.AndroidGoogleAccessTokenSource
 import com.moneymanager.remotestorage.googledrive.DRIVE_FILE_SCOPE
 import com.moneymanager.remotestorage.googledrive.DRIVE_READONLY_SCOPE
+import com.moneymanager.remotestorage.googledrive.GoogleAuthConsentLauncher
 import com.moneymanager.remotestorage.sync.RemoteDatabaseController
 import com.moneymanager.remotestorage.sync.SyncResult
 import com.moneymanager.session.DatabaseSessions

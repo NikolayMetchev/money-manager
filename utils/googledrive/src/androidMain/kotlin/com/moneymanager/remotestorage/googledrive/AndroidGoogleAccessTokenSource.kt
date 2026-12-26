@@ -1,4 +1,4 @@
-package com.moneymanager.android.auth
+package com.moneymanager.remotestorage.googledrive
 
 import android.content.Context
 import android.content.Intent
@@ -7,9 +7,6 @@ import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
 import com.moneymanager.remotestorage.RemoteAuthException
-import com.moneymanager.remotestorage.googledrive.DRIVE_FILE_SCOPE
-import com.moneymanager.remotestorage.googledrive.GoogleAccessTokenSource
-import com.moneymanager.remotestorage.googledrive.buildBearerDriveClient
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume

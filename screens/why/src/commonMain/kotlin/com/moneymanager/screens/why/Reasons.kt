@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -116,7 +117,7 @@ private fun SupportLines(
         if (support.records.size > 1) {
             Parts(support.records) { record -> Line("${record.source}, \"${record.description}\"", "", record, onSource) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             support.useThis?.let { use -> TextAction(PageAction("Use this", !asking.busy, writes = true) { asking.ask(use) }) }
             support.notTheSame?.let { apart ->
                 TextAction(PageAction("Not the same payment", !asking.busy, writes = true) { asking.ask(apart) })

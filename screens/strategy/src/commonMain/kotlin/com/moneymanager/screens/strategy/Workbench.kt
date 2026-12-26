@@ -153,7 +153,8 @@ internal fun Rows(
         Table(
             listOf(number) + cells,
             state.rows,
-            key = { it.row },
+            // A list's keys are kept with its place on Android, which takes only plain values.
+            key = { "${it.row.sheet} ${it.row.row}" },
             modifier = Modifier.fillMaxSize(),
             chosen = state.chosenRow,
             onChoose = {

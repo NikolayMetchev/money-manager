@@ -27,6 +27,7 @@ kmp_library(
         "//screens/parts",
         "//screens/setup",
         "//utils/compose/filePicker",
+        "//utils/coroutines",
         "//utils/credentialvault",
         "@maven_kmp//:androidx_compose_runtime",
         "@maven_kmp//:compose_ui",

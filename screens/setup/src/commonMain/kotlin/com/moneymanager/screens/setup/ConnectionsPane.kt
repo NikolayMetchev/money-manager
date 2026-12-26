@@ -21,6 +21,7 @@ import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.parts.AppDialog
 import com.moneymanager.screens.parts.Asking
 import com.moneymanager.screens.parts.CredentialsPrompt
+import com.moneymanager.screens.parts.DownloadNotice
 import com.moneymanager.screens.parts.Empty
 import com.moneymanager.screens.parts.Form
 import com.moneymanager.screens.parts.LinkRow
@@ -56,6 +57,7 @@ fun ConnectionsContent(
     }
     CredentialsPrompt(pages.vault)
     val shown = rows ?: return Loading(what = "Reading the database")
+    DownloadNotice()
     if (shown.isEmpty()) Empty("There are no connections yet")
     shown.forEach { row ->
         ListRow(

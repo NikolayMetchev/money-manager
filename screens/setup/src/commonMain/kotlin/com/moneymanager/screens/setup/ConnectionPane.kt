@@ -17,6 +17,7 @@ import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.frame.ReadContent
 import com.moneymanager.screens.parts.AskDialog
 import com.moneymanager.screens.parts.CredentialsPrompt
+import com.moneymanager.screens.parts.DownloadNotice
 import com.moneymanager.screens.parts.Empty
 import com.moneymanager.screens.parts.Folded
 import com.moneymanager.screens.parts.LinkRow
@@ -54,6 +55,7 @@ internal fun PaneScope.ConnectionPane(
         val id = page.id
         PageColumn {
             PageHeading(page.name, facts = listOf(page.provider.strategy), back = back)
+            DownloadNotice()
             page.problem?.let { why ->
                 Verdict(
                     Standing.DIFFERS,
