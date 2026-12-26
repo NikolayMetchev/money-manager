@@ -8,6 +8,7 @@ import com.moneymanager.core.session.Databases
 import com.moneymanager.localsettings.LocalSettings
 import com.moneymanager.test.core.cloud.InMemoryCloud
 import com.moneymanager.test.core.db.TestLedgers
+import com.moneymanager.test.core.db.onTestDevice
 import com.moneymanager.test.core.db.testLedgers
 import kotlin.time.Clock
 
@@ -74,12 +75,12 @@ internal class Device(
     }
 
     suspend fun add(category: String) {
-        ledger.database.createCategory(category, null, Clock.System.now())
+        ledger.database.createCategory(category, null, Clock.System.now().onTestDevice())
     }
 
     /** Another program on this device adds [category] to the same file. */
     suspend fun addFromAnotherProgram(category: String) {
-        store.open(location).use { it.database.createCategory(category, null, Clock.System.now()) }
+        store.open(location).use { it.database.createCategory(category, null, Clock.System.now().onTestDevice()) }
     }
 
     suspend fun categories(): List<String> =

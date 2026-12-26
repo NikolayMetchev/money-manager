@@ -51,6 +51,7 @@ internal suspend fun MoneyManagerDatabase.replaceConclusions(
     for (transaction in existing.values - kept.values.toSet()) {
         if (transaction !in changedTransactions) this.preserveTransactionVersion(transaction, change)
         queries.deleteTransaction(transaction)
+        this.decisionsQueries.forgetTransactionMade(transaction, change)
     }
     for (index in rewritten) {
         val transaction = kept.getValue(index)
@@ -67,7 +68,7 @@ internal suspend fun MoneyManagerDatabase.replaceConclusions(
                 keptId
             } else {
                 queries.insertTransaction(conclusion.date, conclusion.description)
-                queries.lastId().awaitAsOne()
+                queries.lastId().awaitAsOne().also { this.decisionsQueries.saveTransactionMade(it, change) }
             }
         this.writeConclusion(transaction, conclusion)
     }

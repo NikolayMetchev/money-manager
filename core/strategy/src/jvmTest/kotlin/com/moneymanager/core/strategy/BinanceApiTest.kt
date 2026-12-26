@@ -11,6 +11,7 @@ import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.checkBalances
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -370,7 +371,9 @@ class BinanceApiTest {
     ): ImportReport {
         val id = saveImportStrategy(strategy.name, StrategyJson.write(strategy))
         val connection = Connection(registerConnection("Binance", id), "Binance", strategy)
-        return applyRequest(ImportRequest(time = producedAt, downloads = listOf(connection.read(download, producedAt, emptyMap()))))
+        return applyRequest(
+            ImportRequest(time = producedAt.onTestDevice(), downloads = listOf(connection.read(download, producedAt, emptyMap()))),
+        )
     }
 
     private fun ImportReport.requireSaved() = assertEquals(RequestStatus.SAVED, status, "$this")

@@ -51,6 +51,7 @@ kmp_test(
         "@maven_kmp//:sqldelight_async_extensions",
         "@maven_kmp//:sqldelight_runtime",
         "@maven_kmp//:sqldelight_sqlite_driver",
+        "//test/core/db",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],

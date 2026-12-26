@@ -208,6 +208,9 @@ DELETE FROM category_removed WHERE category_id = ?;
 saveCategoryVersion:
 INSERT OR IGNORE INTO category_version (category_id, change_id, content) VALUES (?, ?, ?);
 
+changeAltersCategories:
+SELECT EXISTS (SELECT 1 FROM category_version WHERE change_id = ?);
+
 categoryVersions:
 SELECT * FROM category_version WHERE category_id = ? ORDER BY change_id;
 

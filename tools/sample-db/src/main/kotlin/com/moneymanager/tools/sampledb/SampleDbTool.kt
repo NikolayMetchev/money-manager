@@ -5,6 +5,8 @@ import com.moneymanager.core.db.setLedgerDefaultCurrency
 import com.moneymanager.core.db.withFileLedger
 import com.moneymanager.core.engine.EntityKind
 import com.moneymanager.core.engine.createEntity
+import com.moneymanager.core.model.ChangeStamp
+import com.moneymanager.core.sampledata.SAMPLE_DEVICE
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import kotlinx.coroutines.runBlocking
@@ -39,7 +41,7 @@ fun main(args: Array<String>) {
             runBlocking {
                 withFileLedger(Path(output.path)) { database ->
                     if (empty) {
-                        database.setLedgerDefaultCurrency(database.createEntity(EntityKind.ASSET, "GBP", TODAY))
+                        database.setLedgerDefaultCurrency(database.createEntity(EntityKind.ASSET, "GBP", ChangeStamp(TODAY, SAMPLE_DEVICE)))
                         database.completeSetup()
                     } else {
                         generateSampleData(database, size, SEED, TODAY)

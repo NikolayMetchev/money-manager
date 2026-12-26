@@ -15,6 +15,7 @@ import com.moneymanager.core.strategy.FileReading
 import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.core.strategy.readFile
 import com.moneymanager.files.writeText
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -75,7 +76,7 @@ private suspend fun MoneyManagerDatabase.folderFor(
     path: String,
     account: String? = null,
 ) {
-    val id = account?.let { createEntity(EntityKind.ACCOUNT, it, Instant.parse("2026-01-01T00:00:00Z")) }
+    val id = account?.let { createEntity(EntityKind.ACCOUNT, it, Instant.parse("2026-01-01T00:00:00Z").onTestDevice()) }
     importFoldersQueries.registerDevice(DEVICE, "Laptop")
     val device = importFoldersQueries.deviceByInstallation(DEVICE).awaitAsOne().id
     // The native driver only gives the new row's id on the connection that inserted it.
@@ -138,7 +139,7 @@ class ReadAgainTest {
             database {
                 val at = Instant.parse("2026-01-01T00:00:00Z")
                 val read = readFile(SourceFile("santander.qif", QIF.encodeToByteArray(), chosen), at) as FileReading.Read
-                assertEquals(RequestStatus.SAVED, it.applyRequest(ImportRequest(listOf(read.file), at)).status)
+                assertEquals(RequestStatus.SAVED, it.applyRequest(ImportRequest(listOf(read.file), at.onTestDevice())).status)
                 val source =
                     it.filesQueries
                         .filesToReadAgain()
@@ -268,8 +269,8 @@ class ReadAgainTest {
             database {
                 it.saveImportStrategy("Statements", dated("yyyy-MM-dd"))
                 it.folderFor(files.path)
-                it.createEntity(EntityKind.ACCOUNT, "Joint Savings Account", Instant.parse("2026-01-01T00:00:00Z"))
-                it.createEntity(EntityKind.ACCOUNT, "Joint Savings Acount", Instant.parse("2026-01-01T00:00:00Z"))
+                it.createEntity(EntityKind.ACCOUNT, "Joint Savings Account", Instant.parse("2026-01-01T00:00:00Z").onTestDevice())
+                it.createEntity(EntityKind.ACCOUNT, "Joint Savings Acount", Instant.parse("2026-01-01T00:00:00Z").onTestDevice())
             }
 
             val first = mm("import", "dirs").summary().suggestions

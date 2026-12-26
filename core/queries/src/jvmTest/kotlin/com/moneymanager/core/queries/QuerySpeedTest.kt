@@ -8,6 +8,7 @@ import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlPreparedStatement
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.test.core.db.insertTestChange
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -201,9 +202,8 @@ class QuerySpeedTest {
                     queries.insertFile(source, "$date.csv", "checksum-$source")
                     database.filesQueries.insertSheet(source, 0, "")
                     for (column in 0..2L) database.filesQueries.insertColumn(source, 0, column, "Column $column")
-                    queries.insertChange("${date}T00:00:00Z")
-                    change = queries.lastId().awaitAsOne()
-                    queries.linkChange(change, source)
+                    change = database.insertTestChange("${date}T00:00:00Z")
+                    queries.linkChange(change, source, "ADDED")
                 }
                 val row = (index % PER_FILE).toLong()
                 val amount = "${index % 997}.25"

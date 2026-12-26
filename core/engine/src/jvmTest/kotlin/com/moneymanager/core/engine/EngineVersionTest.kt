@@ -20,6 +20,7 @@ import com.moneymanager.core.model.Reading
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
+import com.moneymanager.test.core.db.insertTestChange
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -127,8 +128,7 @@ class EngineVersionTest {
 
     // As an app with the rules before these left the database.
     private suspend fun MoneyManagerDatabase.stampOlderRules() {
-        ledgerQueries.insertChange(TIME.toString())
-        decisionsQueries.saveChangeRules(ledgerQueries.lastId().awaitAsOne(), (MATCHING_RULES - 1).toLong())
+        decisionsQueries.saveChangeRules(insertTestChange(TIME.time.toString()), (MATCHING_RULES - 1).toLong())
     }
 
     private suspend fun MoneyManagerDatabase.transactionIds(): List<Long> =
@@ -154,7 +154,7 @@ class EngineVersionTest {
         mapOf(SourceRow(0, 1) to listOf(source)),
         ImportBatch(
             SourceKey(source),
-            producedAt = TIME,
+            producedAt = TIME.time,
             reading = Reading(source),
             records =
                 listOf(

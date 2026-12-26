@@ -6,7 +6,8 @@ import com.moneymanager.core.db.sql.MoneyManagerDatabase
 data class ChangeSummary(
     val id: Long,
     val happenedAt: String,
-    val device: String?,
+    /** What the device that made it is called. */
+    val device: String,
     val decisions: Long,
     val sources: Long,
     /** The names of the files and connections that caused it. */
@@ -23,6 +24,8 @@ data class EntityChange(
 )
 
 data class ChangeDetail(
+    /** The transactions it made, including ones that are gone since. */
+    val made: List<Long>,
     /** The transactions it altered, including ones that are gone since. */
     val transactions: List<Long>,
     val entities: List<EntityChange>,
@@ -59,7 +62,7 @@ class HistoryQueries(
                     .filter { it.name.isNotEmpty() }
                     .groupBy({ it.change_id }, { it.name })
             changes.map {
-                ChangeSummary(it.id, it.happened_at, it.device.ifEmpty { null }, it.decisions, it.sources, names[it.id].orEmpty())
+                ChangeSummary(it.id, it.happened_at, it.device, it.decisions, it.sources, names[it.id].orEmpty())
             }
         }
     }
@@ -67,6 +70,7 @@ class HistoryQueries(
     suspend fun change(id: Long): ChangeDetail =
         database.transactionWithResult {
             ChangeDetail(
+                database.queriesQueries.changeTransactionsMade(id).awaitAsList(),
                 database.queriesQueries.changeTransactions(id).awaitAsList(),
                 database.queriesQueries.changeEntities(id).awaitAsList().map {
                     EntityChange(it.entity_id, it.entity_name, it.action == "ADDED", it.label, it.value_)

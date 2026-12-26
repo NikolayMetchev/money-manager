@@ -12,6 +12,8 @@ import com.moneymanager.core.engine.ImportPreview
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.previewRequest
 import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.ChangeStamp
+import com.moneymanager.core.model.Device
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.coroutines.runCatchingCancellable
@@ -82,17 +84,19 @@ class FolderScan internal constructor(
     }
 }
 
-/** Uses the same file-source backends for local folders, Android document trees and Google Drive. */
+/** Looks in the folders that [device] can. Uses the same file-source backends for local folders, Android document trees and Google Drive. */
 class FolderScanner(
     private val database: MoneyManagerDatabase,
     private val local: suspend (String) -> ImportFileSource,
     private val drive: suspend (String) -> ImportFileSource,
+    private val device: Device,
     private val clock: () -> Instant = { Clock.System.now() },
 ) {
     @Suppress("unused") // Production folder scanning uses the concrete local and Drive providers.
     constructor(
         driveToken: GoogleAccessTokenSource,
         database: MoneyManagerDatabase,
+        device: Device,
         clock: () -> Instant = { Clock.System.now() },
     ) : this(
         database,
@@ -101,28 +105,27 @@ class FolderScanner(
             if (!driveToken.isSignedInWithRequiredScopes()) driveToken.signIn()
             DriveImportFileSource(driveToken, ref)
         },
+        device,
         clock,
     )
 
     suspend fun scanLocal(
         folder: Long,
-        device: Long,
         strategies: List<Strategy> = builtInStrategies,
     ): FolderScan {
         val root =
             requireNotNull(
                 database.importFoldersQueries
-                    .localFoldersForDevice(device)
+                    .localFoldersForDevice(device.installation)
                     .awaitAsList()
                     .firstOrNull { it.id == folder },
             )
-        return scan(folder, root.path, strategies, clock(), true, local, device)
+        return scan(folder, root.path, strategies, clock(), true, local)
     }
 
     suspend fun scanDrive(
         folder: Long,
         strategies: List<Strategy> = builtInStrategies,
-        device: Long? = null,
     ): FolderScan {
         val root =
             requireNotNull(
@@ -131,7 +134,7 @@ class FolderScanner(
                     .awaitAsList()
                     .firstOrNull { it.id == folder },
             )
-        return scan(folder, root.drive_id, strategies, clock(), false, drive, device)
+        return scan(folder, root.drive_id, strategies, clock(), false, drive)
     }
 
     private suspend fun scan(
@@ -141,13 +144,12 @@ class FolderScanner(
         time: Instant,
         localFolder: Boolean,
         open: suspend (String) -> ImportFileSource,
-        device: Long?,
     ): FolderScan {
         val walk = Walk(folder, localFolder, open, strategies, time)
         walk.visit(root, "")
         return FolderScan(
             database,
-            ImportRequest(walk.files.values.toList(), time, folderLinks = walk.links, device = device),
+            ImportRequest(walk.files.values.toList(), ChangeStamp(time, device), folderLinks = walk.links),
             walk.problems,
         )
     }

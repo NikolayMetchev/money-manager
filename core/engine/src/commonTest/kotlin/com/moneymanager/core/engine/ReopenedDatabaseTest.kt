@@ -18,6 +18,7 @@ import com.moneymanager.core.model.Reading
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
+import com.moneymanager.test.core.db.onTestDevice
 import com.moneymanager.test.core.db.testLedgers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -120,7 +121,10 @@ class ReopenedDatabaseTest {
                 lines = listOf(line(Standing.Own, "Checking", amount), line(Standing.Claimed, "Coffee Shop", -amount)),
             )
         val batch = ImportBatch(SourceKey("$number"), producedAt = NOW, reading = Reading("test"), records = listOf(record))
-        return ImportRequest(listOf(FileBatch("$number.csv", mapOf(row to listOf(amountText)), batch, "$number".encodeToByteArray())), NOW)
+        return ImportRequest(
+            listOf(FileBatch("$number.csv", mapOf(row to listOf(amountText)), batch, "$number".encodeToByteArray())),
+            NOW.onTestDevice(),
+        )
     }
 
     private companion object {

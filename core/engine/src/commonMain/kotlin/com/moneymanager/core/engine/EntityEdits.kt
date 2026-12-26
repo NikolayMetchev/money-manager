@@ -6,9 +6,9 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.AccountIdentifier
 import com.moneymanager.core.model.AssetIdentifier
+import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.PersonIdentifier
 import com.moneymanager.regex.compileRegex
-import kotlin.time.Instant
 
 /** What an entity is. Each kind has its own table, so a leg can only point at an account and an asset. */
 enum class EntityKind { ACCOUNT, PERSON, ASSET }
@@ -46,7 +46,7 @@ sealed interface TypedFact {
 suspend fun MoneyManagerDatabase.createEntity(
     kind: EntityKind,
     name: String,
-    at: Instant,
+    at: ChangeStamp,
 ): Long {
     val trimmed = name.trim()
     require(trimmed.isNotEmpty()) { "An entity name is required" }
@@ -68,7 +68,7 @@ suspend fun MoneyManagerDatabase.createEntity(
             }
         }
         this.entitiesQueries.addNameHistory(change, id, "ADDED", trimmed)
-        typeFacts(id, kind, listOf(TypedFact.Name(trimmed)), at)
+        typeFacts(id, kind, listOf(TypedFact.Name(trimmed)), change, at)
         id
     }
 }
@@ -81,13 +81,13 @@ suspend fun MoneyManagerDatabase.createEntity(
 suspend fun MoneyManagerDatabase.addEntityFacts(
     entity: Long,
     facts: List<TypedFact>,
-    at: Instant,
+    at: ChangeStamp,
 ) {
     require(facts.isNotEmpty()) { "Nothing to add" }
     entityEdit(at) { change ->
         val kind = kindOf(entity)
         for (fact in facts) withdrawRefusal(entity, kind, fact, change)
-        typeFacts(entity, kind, confirmed(entity) + facts, at)
+        typeFacts(entity, kind, confirmed(entity) + facts, change, at)
     }
 }
 
@@ -98,25 +98,31 @@ suspend fun MoneyManagerDatabase.addEntityFacts(
 suspend fun MoneyManagerDatabase.removeEntityFact(
     entity: Long,
     fact: TypedFact,
-    at: Instant,
+    at: ChangeStamp,
 ) {
     entityEdit(at) { change ->
         val kind = kindOf(entity)
-        typeFacts(entity, kind, confirmed(entity), at)
+        typeFacts(entity, kind, confirmed(entity), change, at)
         val queries = this.entitiesQueries
         when (fact) {
             is TypedFact.Name -> {
                 val key = nameKey(fact.name)
-                queries.typedNameFacts(entity, key).awaitAsList().forEach { queries.deleteEntityFact(it) }
+                val typed = queries.typedNameFacts(entity, key).awaitAsList()
+                typed.forEach { queries.deleteEntityFact(it) }
                 if (queries.nameSaidBySources(entity, key).awaitAsOne() > 0) {
                     refuse(change) { this.decisionsQueries.refuseEntityName(it, entity, key) }
+                } else if (typed.isNotEmpty()) {
+                    queries.addEntityHistory(change, entity, "REMOVED", "NAME", "Name", fact.name.trim())
                 }
             }
 
             is TypedFact.Owner -> {
-                queries.typedOwnerFacts(entity, fact.person).awaitAsList().forEach { queries.deleteEntityFact(it) }
+                val typed = queries.typedOwnerFacts(entity, fact.person).awaitAsList()
+                typed.forEach { queries.deleteEntityFact(it) }
                 if (queries.ownerSaidBySources(entity, fact.person).awaitAsOne() > 0) {
                     refuse(change) { this.decisionsQueries.refuseAccountOwner(it, entity, fact.person) }
+                } else if (typed.isNotEmpty()) {
+                    queries.addEntityHistory(change, entity, "REMOVED", "OWNER", "Owner", fact.person.toString())
                 }
             }
 
@@ -127,9 +133,12 @@ suspend fun MoneyManagerDatabase.removeEntityFact(
             else -> {
                 val identifier = fact.reportedIdentifier()
                 val type = identifierTypeId(kind, identifier)
-                queries.typedIdentifierFacts(entity, type, identifier.value).awaitAsList().forEach { queries.deleteEntityFact(it) }
+                val typed = queries.typedIdentifierFacts(entity, type, identifier.value).awaitAsList()
+                typed.forEach { queries.deleteEntityFact(it) }
                 if (queries.identifierSaidBySources(entity, type, identifier.value).awaitAsOne() > 0) {
                     refuse(change) { this.decisionsQueries.refuseEntityIdentifier(it, entity, type, identifier.value) }
+                } else if (typed.isNotEmpty()) {
+                    queries.addEntityHistory(change, entity, "REMOVED", "IDENTIFIER", identifier.type, identifier.value)
                 }
             }
         }
@@ -140,7 +149,7 @@ suspend fun MoneyManagerDatabase.removeEntityFact(
 suspend fun MoneyManagerDatabase.renameEntity(
     entity: Long,
     name: String,
-    at: Instant,
+    at: ChangeStamp,
 ): Boolean {
     val trimmed = name.trim()
     require(trimmed.isNotEmpty()) { "An entity name is required" }
@@ -148,7 +157,7 @@ suspend fun MoneyManagerDatabase.renameEntity(
     entityEdit(at) { change ->
         val kind = kindOf(entity)
         withdrawRefusal(entity, kind, TypedFact.Name(trimmed), change)
-        typeFacts(entity, kind, confirmed(entity) + TypedFact.Name(trimmed), at)
+        typeFacts(entity, kind, confirmed(entity) + TypedFact.Name(trimmed), change, at)
         entityDecision(change) { this.decisionsQueries.chooseEntityName(it, entity, nameKey(trimmed)) }
     }
     return true
@@ -158,7 +167,7 @@ suspend fun MoneyManagerDatabase.renameEntity(
 suspend fun MoneyManagerDatabase.setEntityPattern(
     entity: Long,
     pattern: String,
-    at: Instant,
+    at: ChangeStamp,
 ): Long {
     require(pattern.isNotBlank()) { "A pattern is required" }
     compileRegex(pattern)
@@ -170,7 +179,7 @@ suspend fun MoneyManagerDatabase.setInstitutionName(
     entity: Long,
     institution: String,
     name: String,
-    at: Instant,
+    at: ChangeStamp,
 ): Long {
     require(institution.isNotBlank() && name.isNotBlank()) { "An institution and a name are required" }
     return entityEdit(at) { change ->
@@ -184,8 +193,9 @@ suspend fun MoneyManagerDatabase.setInstitutionName(
  */
 suspend fun MoneyManagerDatabase.deleteEntity(
     entity: Long,
-    at: Instant,
+    at: ChangeStamp,
 ) {
+    settleWaiting()
     entityEdit(at) { change ->
         val queries = this.entitiesQueries
         val name = queries.entityName(entity).awaitAsOne()
@@ -207,7 +217,7 @@ suspend fun MoneyManagerDatabase.deleteEntity(
 
 /** Every change to an entity is one change, after which records and transactions are worked out again. */
 internal suspend fun <T> MoneyManagerDatabase.entityEdit(
-    at: Instant,
+    at: ChangeStamp,
     write: suspend (Long) -> T,
 ): T =
     this.transactionWithResult {
@@ -215,12 +225,7 @@ internal suspend fun <T> MoneyManagerDatabase.entityEdit(
         val result = write(change)
         refreshAccountRecognition(change)
         refreshAssetRecognition(change)
-        val worked = concludeAll()
-        replaceConclusions(worked.counted, change)
-        cleanupUnusedAccountPeople(change)
-        cleanupUnusedAssets()
-        keepSuggestions(worked)
-        this@entityEdit.ledgerQueries.renewMark()
+        settle(change)
         result
     }
 
@@ -278,13 +283,13 @@ private suspend fun MoneyManagerDatabase.typeFacts(
     entity: Long,
     kind: EntityKind,
     facts: List<TypedFact>,
-    at: Instant,
+    change: Long,
+    at: ChangeStamp,
 ) {
     val queries = this.entitiesQueries
     val fresh = facts.filterNot { alreadyTyped(entity, kind, it) }.distinct()
     if (fresh.isEmpty()) return
-    this.ledgerQueries.insertSource(at.toString())
-    val source = this.ledgerQueries.lastId().awaitAsOne()
+    val source = this.newTypedSource(change, at)
     queries.insertEntityRecord(source, kind.name)
     val record = this.ledgerQueries.lastId().awaitAsOne()
     queries.insertTypedRecord(record, entity)
@@ -430,7 +435,7 @@ private suspend fun MoneyManagerDatabase.identifierTypeId(
 }
 
 /** An identifier the entity already has, by its stored type, which an edit saves as typed. */
-private data class SavedIdentifier(
+internal data class SavedIdentifier(
     val type: Long,
     val value: String,
 ) : TypedFact
