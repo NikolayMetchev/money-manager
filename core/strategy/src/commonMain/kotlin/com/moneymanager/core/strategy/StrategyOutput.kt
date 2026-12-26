@@ -3,6 +3,7 @@ package com.moneymanager.core.strategy
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.engine.LEDGER_DECIMALS
 import com.moneymanager.core.engine.fitsLedger
+import com.moneymanager.core.model.ACCOUNT_NOT_CHOSEN
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.AssetRecord
 import com.moneymanager.core.model.EntityRecord
@@ -40,9 +41,6 @@ class StrategyOutput(
     // / Which rule gave what, if the reading was asked for it.
     val trace: Trace? = null,
 )
-
-/** Why a row can't be read when its file needs a chosen account and has none. */
-const val ACCOUNT_NOT_CHOSEN = "The file doesn't say which account it is for, so one has to be chosen"
 
 /**
  * Runs [Strategy.rules] over [rows], then joins the rows that are one record. [chosen] is the account a person chose for the

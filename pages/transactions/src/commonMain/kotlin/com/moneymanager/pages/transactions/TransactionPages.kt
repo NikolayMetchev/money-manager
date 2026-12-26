@@ -305,7 +305,7 @@ class TransactionPages(
             val request =
                 withContext(dispatcher) {
                     if (id == null) {
-                        newPayment(form, today, zone, stamp())
+                        newPayment(form, today, zone, stamp(), open.joins)
                     } else {
                         val detail = requireNotNull(details.transaction(id)) { "This payment is gone" }
                         FormChange(Shape(detail), open, form, today, zone, everywhere).request(stamp())

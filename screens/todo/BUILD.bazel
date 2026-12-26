@@ -21,6 +21,7 @@ kmp_library(
         "//core/engine",
         "//pages/frame",
         "//pages/parts",
+        "//pages/sources",
         "//pages/todo",
         "//screens/frame",
         "//screens/parts",

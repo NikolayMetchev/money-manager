@@ -10,6 +10,7 @@ import com.moneymanager.core.model.SourceKey
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.parts.Figure
+import com.moneymanager.pages.transactions.AddPaymentRef
 import com.moneymanager.pages.transactions.JoinComparison
 import kotlinx.datetime.LocalDate
 
@@ -77,6 +78,30 @@ data class NewThing(
     val facts: List<TypedFact>,
 )
 
+/** A pair of payments that a tick says are one. */
+data class PairLine(
+    val records: List<Long>,
+    val date: String,
+    val words: String,
+    val amount: Figure,
+    val transaction: Long?,
+    /** What its tick answers. */
+    val yes: Answer,
+)
+
+/**
+ * Files that wait to be told which account they are for: one that was added by hand, whose [source] is set, or those of
+ * a directory of a folder.
+ */
+data class FileChoice(
+    val files: List<String>,
+    val accounts: List<Pick>,
+    val source: Long? = null,
+    val folder: Long? = null,
+    /** Empty for the folder itself. */
+    val directory: String = "",
+)
+
 /** One answer to a question. It is saved as one change. */
 data class Answer(
     val label: String,
@@ -141,6 +166,13 @@ data class QuestionPage(
     val comparison: JoinComparison? = null,
     val leads: List<Lead> = emptyList(),
     val new: NewThing? = null,
+    /** Pairs with a tick each, which [ToDoPages.pairsAnswer] answers. */
+    val pairs: List<PairLine> = emptyList(),
+    val files: FileChoice? = null,
+    /** The strategy of a connection that can be downloaded again. */
+    val retry: String? = null,
+    /** "Something else …": the form that adds what none of the sources says. */
+    val form: AddPaymentRef? = null,
     /** The question to open after this one is answered. */
     val next: QuestionPageRef? = null,
 )

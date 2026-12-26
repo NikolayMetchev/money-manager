@@ -110,7 +110,7 @@ class TransactionScreens(
     @Composable
     private fun PaneScope.OfferedForm(ref: AddPaymentRef) {
         val start = offered?.takeIf { it.first == ref && it.second.left }?.second
-        val filled = Sent(OpenForm(null, PaymentForm(date = today().toString())), ref.form, left = true)
+        val filled = Sent(OpenForm(null, PaymentForm(date = today().toString()), joins = ref.joins), ref.form, left = true)
         PaymentFormPage(pages, null, today(), start ?: filled) {
             sent[ADDING] = it
             offered = ref to it

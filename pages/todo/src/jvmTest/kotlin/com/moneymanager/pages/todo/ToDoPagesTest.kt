@@ -3,7 +3,6 @@ package com.moneymanager.pages.todo
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.core.db.integrityProblems
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.db.unpairedDecisions
 import com.moneymanager.core.engine.AnswerAccount
@@ -20,34 +19,21 @@ import com.moneymanager.core.engine.addLocalFolder
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.openGaps
 import com.moneymanager.core.engine.requireSaved
-import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.AssetIdentifier
-import com.moneymanager.core.model.AssetRecord
 import com.moneymanager.core.model.EventTime
-import com.moneymanager.core.model.Fact
 import com.moneymanager.core.model.Gap
 import com.moneymanager.core.model.GapKind
 import com.moneymanager.core.model.ImportBatch
-import com.moneymanager.core.model.ImportLine
-import com.moneymanager.core.model.ImportRecord
-import com.moneymanager.core.model.LineAccount
-import com.moneymanager.core.model.Place
 import com.moneymanager.core.model.Reading
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
-import com.moneymanager.core.model.Standing
-import com.moneymanager.core.model.TransactionIdentifier
 import com.moneymanager.core.model.Unread
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
-import com.moneymanager.pages.parts.Outcome
 import com.moneymanager.pages.parts.SaveOutcome
 import com.moneymanager.pages.pay.MissingPayRef
 import com.moneymanager.pages.pay.PaidWithoutRef
 import com.moneymanager.test.core.db.TEST_DEVICE
-import com.moneymanager.test.core.db.onTestDevice
-import com.moneymanager.test.core.db.withTestLedger
-import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -55,47 +41,9 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Instant
 import com.moneymanager.pages.frame.Place as FramePlace
 
-private val NOW = Instant.parse("2026-12-20T00:00:00Z")
-private val TODAY = LocalDate(2026, 12, 20)
-
-class ToDoPagesTest {
-    private var later = 0L
-
-    private fun time() = Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice()
-
-    private fun ledger(test: suspend (MoneyManagerDatabase, ToDoPages) -> Unit) =
-        runTest {
-            withTestLedger { ledger ->
-                val database = ledger.database
-                test(database, ToDoPages(ledger, { TODAY }) { time() })
-                assertEquals(emptyList(), database.integrityProblems())
-            }
-        }
-
-    private suspend fun ToDoPages.lines(): List<ToDoLine> = list(emptySet()).groups.flatMap { it.lines }
-
-    private suspend fun ToDoPages.only(): QuestionPage = assertNotNull(question(lines().single().ref.question))
-
-    private suspend fun ToDoPages.save(
-        answer: Answer,
-        page: QuestionPage,
-    ) {
-        val shown =
-            page.said.map { it.transaction } +
-                page.gap
-                    ?.lines
-                    .orEmpty()
-                    .map { it.transaction }
-        when (val outcome = answer(answer, shown)) {
-            Outcome.Saved -> Unit
-            is Outcome.Ask -> assertNull(outcome.preview.confirm())
-            is Outcome.Refused -> error(outcome.why)
-        }
-    }
-
+class ToDoPagesTest : ToDoWorld() {
     @Test
     fun `an amount that is missing is typed and saved and the question goes`() =
         ledger { database, pages ->
@@ -488,95 +436,4 @@ class ToDoPagesTest {
             .awaitAsList()
             .firstOrNull { it.description == "Cash" }
             ?.let { ledgerQueries.recordTransaction(it.id).awaitAsOneOrNull() }
-
-    private data class Line(
-        val standing: Standing,
-        val account: String?,
-        val amount: String,
-        val asset: String = "GBP",
-    )
-
-    @Test
-    fun `pay that is not complete is one line of a job that is worth a look and leads to each hole`() =
-        ledger { database, pages ->
-            generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
-            val group = pages.list(emptySet()).groups.single { it.part == ToDoPart.WORTH_A_LOOK }
-            val line = group.lines.single { it.title.endsWith("pay isn't complete") }
-            assertEquals(
-                1,
-                pages
-                    .list(emptySet())
-                    .groups
-                    .flatMap { it.lines }
-                    .count { it.title == line.title },
-            )
-            val page = assertNotNull(pages.question(line.ref.question))
-            assertTrue(page.said.isNotEmpty())
-            assertTrue(page.said.all { it.opens is MissingPayRef || it.opens is PaidWithoutRef })
-        }
-
-    private fun own(
-        account: String,
-        amount: String,
-        asset: String = "GBP",
-    ) = listOf(Line(Standing.Own, account, amount, asset))
-
-    private fun claimed(
-        account: String,
-        amount: String,
-    ) = listOf(Line(Standing.Claimed, account, amount))
-
-    private fun gap(name: String) = listOf(Gap(name, GapKind.PART))
-
-    private fun statement(
-        name: String,
-        records: List<List<Line>>,
-        gaps: List<Gap> = emptyList(),
-        start: Int = 1,
-        reference: String? = null,
-        comparison: String? = null,
-        days: List<Int> = emptyList(),
-        asset: (String) -> AssetIdentifier = { AssetIdentifier.CurrencyCode(it) },
-        source: String = name,
-    ) = FileBatch(
-        "$source.csv",
-        records.indices.associate { SourceRow(0, it + start) to listOf(source, "${it + start}") },
-        ImportBatch(
-            SourceKey(source),
-            comparison,
-            producedAt = NOW,
-            reading = Reading(source),
-            records =
-                records.mapIndexed { index, lines ->
-                    // A record that names nobody else claims an unidentified other side, as a statement does.
-                    val all =
-                        if (lines.size > 1) {
-                            lines
-                        } else {
-                            lines + Line(Standing.Claimed, null, (-BigDecimal(lines.single().amount)).toString(), lines.single().asset)
-                        }
-                    ImportRecord(
-                        EventTime.DateOnly(LocalDate(2026, 12, days.getOrElse(index) { 1 })),
-                        "Movement",
-                        identifiers = setOfNotNull(reference?.let { TransactionIdentifier("reference", it) }),
-                        lines =
-                            all.map {
-                                ImportLine(
-                                    it.standing,
-                                    LineAccount.Reported(AccountRecord(listOfNotNull(it.account).map(::Fact), emptyList())),
-                                    AssetRecord(identifiers = listOf(Fact(asset(it.asset)))),
-                                    BigDecimal(it.amount),
-                                    setOf(SourceRow(0, index + start)),
-                                    listOf(Place.Cell(0, index + start, 0)),
-                                )
-                            },
-                        gaps = gaps,
-                    )
-                },
-        ),
-        source.encodeToByteArray(),
-    )
-
-    private suspend fun MoneyManagerDatabase.import(vararg files: FileBatch) =
-        applyRequest(ImportRequest(files.toList(), time())).requireSaved()
 }

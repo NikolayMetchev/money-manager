@@ -63,6 +63,10 @@ kmp_test(
         "@maven_kmp//:sqldelight_async_extensions",
         "//pages/frame",
         "//pages/pay",
+        "//core/strategy",
+        "//pages/transactions",
+        "//test/utils/credentialvault",
+        "@maven_kmp//:kotlinx_coroutines_core",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
 )

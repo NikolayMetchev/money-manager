@@ -188,7 +188,8 @@ Each [suggestion](../import-engine/matching.md#suggestions) shows what both side
 - **"One account?" comes before the payments that led to it,** if the same two names [kept
   matching](../import-engine/matching.md#suggestions). One yes settles all of them.
 - **Pairs between the same two accounts are one question** if each has only one candidate: "Are these 8 payments from Current
-  what Savings received?" Each has a tick, which can be taken off, and "Yes to 8" says how many.
+  what Savings received?" Each has a tick, which can be taken off, and "Yes to 8" says how many. Only pairs of one kind go
+  together: where they differ by a fee, yes books what is left over in each as a fee.
 
 #### It doesn't agree
 
@@ -213,7 +214,8 @@ An event that is [set aside](../database/records.md#3-check) counts nowhere, so 
 - **If two sources of one account disagree,** "January.csv is right" believes it for that amount, date or description.
 - **Events that disagree between the same two sources in the same fact are one question,** with a line for each: "January.csv
   is right for all 12".
-- **"Something else"** opens the [form](transactions.md), as for a fee that neither says.
+- **"Something else"** opens the [form](transactions.md), filled in with what the oldest source says, as for a fee that
+  neither says. What is typed is added as one payment with theirs, and their amounts are corrected to it.
 
 #### How is this file read?
 

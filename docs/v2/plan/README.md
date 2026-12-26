@@ -510,10 +510,12 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   several assets have, accounts suggested by the same amounts on the same days, "yes, and it was a fee" in one request, the
   comparison of U8a for "Are these one?", saving in the background with Undo, what each source says leading to its place,
   the account of the last answer, and parts and payments read in parts.
-- [ ] **U14b. What [To do](../design/ui/todo.md) still lacks:** questions for pay that isn't complete, and for connections
-  that failed, which need their reason kept; "Which account is this file for?" answered here; pairs between the same two
-  accounts as one question with ticks; "One account?" before the payments that led to it; putting off until a date;
-  "Something else …", which opens the form; and "what by" on a question that was answered meanwhile.
+- [x] **U14b. What [To do](../design/ui/todo.md) still lacked:** a question for a connection whose download failed, with
+  the reason, which is now kept, and "Try again"; "Which account is this file for?" answered here, for a file added by hand,
+  for the files of a folder or for all of it; pairs between the same two accounts as one question with ticks; "One account?"
+  before the payments that led to it; putting off until a date; "Something else …", which opens the form, whose amounts put
+  right what the sources say; and "what by" on a question that was answered meanwhile. Pay that isn't complete was asked
+  since U16a.
 - [x] **U14c. Closing waits for pending saves.** Closing the app, or replacing the database with the copy in the cloud, waits
   for what the pages are still saving, asks before it drops one that waits for an answer, and does so before the question
   about the cloud. Every queue is made by `SaveQueues` (`pages/parts`), so none is forgotten. The app now also ends when its

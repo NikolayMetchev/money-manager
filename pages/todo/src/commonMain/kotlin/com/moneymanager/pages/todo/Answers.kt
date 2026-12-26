@@ -37,7 +37,13 @@ import com.moneymanager.pages.parts.figure
 import com.moneymanager.pages.pay.MissingPayRef
 import com.moneymanager.pages.pay.PaidWithoutRef
 import com.moneymanager.pages.sources.SourceRef
+import com.moneymanager.pages.transactions.AddPaymentRef
+import com.moneymanager.pages.transactions.FormAccount
+import com.moneymanager.pages.transactions.FormLine
 import com.moneymanager.pages.transactions.Joining
+import com.moneymanager.pages.transactions.Joins
+import com.moneymanager.pages.transactions.OwnAmount
+import com.moneymanager.pages.transactions.PaymentForm
 import com.moneymanager.pages.why.SourcePlaceRef
 import com.moneymanager.regex.escapeRegex
 import kotlinx.datetime.DatePeriod
@@ -99,6 +105,10 @@ internal class PageContext(
             is QuestionSubject.Lost -> lost(page, subject)
             is QuestionSubject.Whose -> whose(page, subject)
             is QuestionSubject.Pay -> pay(page, subject)
+            is QuestionSubject.Pairs -> pairs(page, subject)
+            is QuestionSubject.ConnectionFailed -> connectionFailed(page, subject)
+            is QuestionSubject.FileAccount -> fileAccount(page, subject)
+            is QuestionSubject.FolderAccount -> folderAccount(page, subject)
         }
     }
 
@@ -210,6 +220,7 @@ internal class PageContext(
             intro = subject.reason + ".",
             meanwhile = meanwhile,
             answers = right + listOfNotNull(apart.takeIf { records.size > 1 }),
+            form = somethingElse(),
         )
     }
 
@@ -224,6 +235,110 @@ internal class PageContext(
             .flatMap { it.lines }
             .filter { it.standing != "STATED" && it.asset == line.asset && it.amount.abs().compareTo(size) != 0 }
             .associate { it.id to if (it.amount < BigDecimal.ZERO) -size else size }
+    }
+
+    /**
+     * The form, filled in with what the oldest record says. What a person types in it is newer than the sources, so it is
+     * what counts, and joins them.
+     */
+    private fun somethingElse(): AddPaymentRef? {
+        val first = records.firstOrNull() ?: return null
+        val lines = first.lines.filter { it.standing != "STATED" && it.asset != null }
+        val [out, into] = lines.partition { it.amount < BigDecimal.ZERO }
+        if (out.isEmpty() || into.isEmpty()) return null
+
+        fun formLine(line: QuestionLine): FormLine {
+            val account = line.account
+            val known =
+                when {
+                    account != null -> FormAccount.Known(account, line.accountWords)
+                    line.written.isBlank() -> FormAccount.Nobody
+                    else -> FormAccount.Typed(line.written)
+                }
+            return FormLine(known, line.amount.abs().toString(), line.asset)
+        }
+        val form =
+            PaymentForm(
+                date = first.date,
+                description = first.description,
+                gave = out.map(::formLine),
+                received = into.map(::formLine),
+            )
+        val own =
+            records.flatMap { it.lines }.filter { it.own }.mapNotNull { line ->
+                val account = line.account ?: return@mapNotNull null
+                val asset = line.asset ?: return@mapNotNull null
+                OwnAmount(line.id, account, asset, line.amount < BigDecimal.ZERO)
+            }
+        return AddPaymentRef(form, Joins(first.id, own))
+    }
+
+    private fun pairs(
+        page: QuestionPage,
+        subject: QuestionSubject.Pairs,
+    ): QuestionPage {
+        val byId = records.associateBy { it.id }
+        val lines =
+            subject.suggestions.mapNotNull { suggestion ->
+                val both = suggestion.records.mapNotNull(byId::get)
+                val paid =
+                    both.firstOrNull { record -> record.lines.any { it.own && it.amount < BigDecimal.ZERO } }
+                        ?: return@mapNotNull null
+                val received = both.firstOrNull { it.id != paid.id } ?: return@mapNotNull null
+                PairLine(
+                    listOf(paid.id, received.id),
+                    day(paid.date),
+                    "${paid.description}, received as ${received.description}",
+                    paid.lines.first { it.own }.figure(decimals),
+                    paid.transaction,
+                    yes(suggestion, "Yes").first(),
+                )
+            }
+        return page.copy(
+            intro =
+                "Each of these has one payment that it could be. Take the tick off any that isn't." +
+                    if (subject.kind == SuggestionKind.ONE_EVENT_WITH_FEE) " What is left over in each is booked as a fee." else "",
+            meanwhile = "They may be counted twice until you say.",
+            said = emptyList(),
+            more = 0,
+            pairs = lines,
+        )
+    }
+
+    private fun connectionFailed(
+        page: QuestionPage,
+        subject: QuestionSubject.ConnectionFailed,
+    ): QuestionPage =
+        page.copy(
+            intro = "${subject.connection}, with ${subject.strategy}: ${subject.reason}",
+            meanwhile = "Nothing new of it is added.",
+            retry = subject.strategy,
+            leads = listOf(Lead("Open Sources", Place.SOURCES)),
+        )
+
+    private fun fileAccount(
+        page: QuestionPage,
+        subject: QuestionSubject.FileAccount,
+    ): QuestionPage =
+        page.copy(
+            intro = "${subject.name} doesn't say which account it is for.",
+            meanwhile = "Nothing of it is added.",
+            files = FileChoice(listOf(subject.name), accounts, source = subject.source),
+            leads = listOf(Lead("Open Sources", Place.SOURCES)),
+        )
+
+    private fun folderAccount(
+        page: QuestionPage,
+        subject: QuestionSubject.FolderAccount,
+    ): QuestionPage {
+        val more = subject.paths.size - CANDIDATES
+        val named = subject.paths.take(CANDIDATES).joinToString("; ") + if (more > 0) "; and $more more" else ""
+        return page.copy(
+            intro = "These don't say which account they are for: $named.",
+            meanwhile = "Nothing of them is added.",
+            files = FileChoice(subject.paths, accounts, folder = subject.folder, directory = subject.directory),
+            leads = listOf(Lead("Open Sources", Place.SOURCES)),
+        )
     }
 
     private suspend fun matches(

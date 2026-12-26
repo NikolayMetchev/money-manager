@@ -12,8 +12,8 @@ import com.moneymanager.core.engine.TransactionDifference
 import com.moneymanager.core.imports.Question
 import com.moneymanager.core.imports.ServerAgreement
 import com.moneymanager.core.imports.reason
+import com.moneymanager.core.model.ACCOUNT_NOT_CHOSEN
 import com.moneymanager.core.model.SourceKey
-import com.moneymanager.core.strategy.ACCOUNT_NOT_CHOSEN
 import com.moneymanager.core.strategy.FileReading
 import com.moneymanager.pages.parts.Figure
 import com.moneymanager.pages.parts.PageAction
