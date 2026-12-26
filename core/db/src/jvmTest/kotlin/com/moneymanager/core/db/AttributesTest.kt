@@ -2,6 +2,7 @@ package com.moneymanager.core.db
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.test.core.db.insertTestChange
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,10 +20,12 @@ class AttributesTest {
                 attributes.insertAttributeName("Bank's category")
                 attributes.insertAttributeName("BANK'S CATEGORY")
                 val name = attributes.attributeNameId("Bank's category").awaitAsOne()
-                ledger.insertTransaction("2026-12-01", "")
+                ledger.insertTransaction("2026-12-01", 0, 1, "")
                 val transaction = ledger.lastId().awaitAsOne()
-                ledger.insertLeg(transaction, "Bank", "GBP", "-10")
-                ledger.insertLeg(transaction, "Shop", "GBP", "10")
+                val made = database.insertTestChange("2026-12-01T00:00:00Z")
+                database.decisionsQueries.saveTransactionMade(transaction, made)
+                ledger.insertLeg(transaction, "Bank", "GBP", "-10", "2026-12-01", 0, 1)
+                ledger.insertLeg(transaction, "Shop", "GBP", "10", "2026-12-01", 0, 1)
 
                 suspend fun report(
                     date: String,
@@ -39,8 +42,7 @@ class AttributesTest {
                 val old = report("2026-12-01T00:00:00Z", "Groceries")
                 val recent = report("2026-12-02T00:00:00Z", "Shopping")
                 assertEquals("Shopping", attributes.transactionAttributes(transaction).awaitAsOne().attribute_value)
-                ledger.insertChange("2026-12-03T00:00:00Z")
-                val change = ledger.lastId().awaitAsOne()
+                val change = database.insertTestChange("2026-12-03T00:00:00Z")
                 decisions.insertDecision(change)
                 val first = ledger.lastId().awaitAsOne()
                 decisions.insertRecordTarget(first, old)

@@ -28,7 +28,6 @@ kmp_library(
         "@maven_kmp//:compose_material_icons_core_desktop",
         "@maven_kmp//:compose_foundation_layout_desktop",
         "@maven_kmp//:compose_ui_desktop",
-        "@maven_kmp//:org_jetbrains_skiko_skiko",
         "//utils/compose/filePicker",
     ],
     jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
@@ -42,10 +41,7 @@ kmp_library(
     ],
     visibility = ["//visibility:public"],
     wasm_js_deps = ["@maven_kmp//:compose_material_icons_core"],
-    web_deps = [
-        "@maven_kmp//:compose_material3",
-        "@maven_kmp//:org_jetbrains_skiko_skiko",
-    ],
+    web_deps = ["@maven_kmp//:compose_material3"],
     web_srcs = glob(["src/webMain/kotlin/**/*.kt"]),
     web_targets = [
         "wasmJs",

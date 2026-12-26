@@ -52,7 +52,7 @@ class BalancesTest {
         suspend fun move(
             transaction: Long,
             date: String,
-        ) = fixture.database.ledgerQueries.updateTransaction(date, "Payment", transaction)
+        ) = fixture.move(transaction, date)
 
         suspend fun delete(transaction: Long) = fixture.database.ledgerQueries.deleteTransaction(transaction)
     }
@@ -107,8 +107,8 @@ class BalancesTest {
             val savings = fixture.account("Savings")
             val cafe = fixture.account("Cafe")
             fixture.database.ledgerQueries.deleteTransactionLegs(changed)
-            fixture.leg(changed, Entry(savings, pound, "-4"))
-            fixture.leg(changed, Entry(cafe, pound, "4"))
+            fixture.leg(changed, Entry(savings, pound, "-4"), "2026-03-30")
+            fixture.leg(changed, Entry(cafe, pound, "4"), "2026-03-30")
             assertEquals(listOf("-3", "3", "-4", "4"), listOf(bank, shop, savings, cafe).map { balance(it) })
             assertEquals(listOf("-3", "-1"), running(bank))
         }

@@ -5,6 +5,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.test.core.db.insertTestChange
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,8 +26,7 @@ class EntitiesTest {
                 val decisions = database.decisionsQueries
                 ledger.insertSource("2026-12-01T00:00:00Z")
                 val source = ledger.lastId().awaitAsOne()
-                ledger.insertChange("2026-12-01T00:00:00Z")
-                val change = ledger.lastId().awaitAsOne()
+                val change = database.insertTestChange("2026-12-01T00:00:00Z")
 
                 entities.insertEntity("ACCOUNT", "Bank")
                 val account = ledger.lastId().awaitAsOne()
@@ -84,6 +84,16 @@ class EntitiesTest {
                 entities.linkEntityHistorySource(history, source)
                 assertEquals(source, entities.sourcesForHistory(history).awaitAsOne())
                 assertEquals("Bank", entities.historyForEntity(account).awaitAsOne().value_)
+
+                // What a write of the engine would have kept: the other names, the identifier and the owner.
+                for ([entity, fact, label, value] in listOf(
+                    listOf(account.toString(), "IDENTIFIER", "IBAN", "GB123"),
+                    listOf(account.toString(), "OWNER", "Owner", person.toString()),
+                    listOf(person.toString(), "NAME", "Name", "Jo"),
+                )) {
+                    entities.addEntityHistory(change, entity.toLong(), "ADDED", fact, label, value)
+                    entities.linkEntityHistorySource(ledger.lastId().awaitAsOne(), source)
+                }
 
                 decisions.insertDecision(change)
                 val refuseName = ledger.lastId().awaitAsOne()

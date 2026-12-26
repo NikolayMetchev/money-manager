@@ -5,10 +5,11 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.model.AccountRecord
-import com.moneymanager.core.model.Fact
+import com.moneymanager.core.model.ChangeStamp
+import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.model.GapKind
-import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.Serializable
 
 /** Something a record's source left out, which nobody has answered and nothing has worked out yet. */
 data class OpenGap(
@@ -18,18 +19,34 @@ data class OpenGap(
 )
 
 /** The account of a line a person types. */
+@Serializable
 sealed interface AnswerAccount {
     /** An account the database has. */
+    @Serializable
     data class Known(
         val account: Long,
     ) : AnswerAccount
 
     /** An account the answer names for the first time. */
+    @Serializable
     data class New(
         val name: String,
     ) : AnswerAccount
 
+    /** Where the fees of this account go. If it has no fee account yet, the answer opens it. */
+    @Serializable
+    data class Fees(
+        val account: Long,
+    ) : AnswerAccount
+
+    /** Where the fees of an account go that the answer names, and that may not be there yet. Both are made with it. */
+    @Serializable
+    data class NewFees(
+        val name: String,
+    ) : AnswerAccount
+
     /** Nobody knows where it went. It stays on Unidentified. */
+    @Serializable
     data object Unknown : AnswerAccount
 }
 
@@ -112,14 +129,14 @@ suspend fun MoneyManagerDatabase.answerGap(
     record: Long,
     gap: String,
     lines: List<AnswerLine>,
-    at: Instant,
+    at: ChangeStamp,
 ): Long {
     require(lines.isNotEmpty()) { "An answer needs a line" }
     require(lines.none { it.amount.compareTo(BigDecimal.ZERO) == 0 }) { "An answer's line moves something" }
     lines.forEach { requireFitsLedger(it.amount) }
     val kind = this.openGapKind(record, gap)
     return decide(at, listOf(record)) { change ->
-        val answer = this.typedAnswer(record, gap, lines, at)
+        val answer = this.typedAnswer(record, gap, lines, change, at)
         this.refreshAccountRecognition(change)
         this.refreshAssetRecognition(change)
         if (kind == GapKind.PART) {
@@ -133,7 +150,7 @@ suspend fun MoneyManagerDatabase.answerGap(
 suspend fun MoneyManagerDatabase.nothingMissing(
     record: Long,
     gap: String,
-    at: Instant,
+    at: ChangeStamp,
 ): Long {
     this.openGapKind(record, gap)
     return decide(at, listOf(record)) { change ->
@@ -166,88 +183,14 @@ private suspend fun MoneyManagerDatabase.typedAnswer(
     record: Long,
     gap: String,
     lines: List<AnswerLine>,
-    at: Instant,
+    change: Long,
+    at: ChangeStamp,
 ): Long {
     val ledger = this.ledgerQueries
-    val entities = this.entitiesQueries
-    val date = ledger.recordById(record).awaitAsOne().event_date
-    ledger.insertSource(at.toString())
-    val source = ledger.lastId().awaitAsOne()
-    ledger.insertRecord(source, date, gap)
-    val answer = ledger.lastId().awaitAsOne()
+    val date = LocalDate.parse(ledger.recordById(record).awaitAsOne().event_date)
     // The answer for half of an exchange is its other half.
     val exchanged = ledger.exchangedLines().awaitAsList().toSet()
     val half = ledger.recordLines(record).awaitAsList().any { it.id in exchanged }
-    val writer = ReportedEntityWriter(this, source)
-    lines.forEachIndexed { position, line ->
-        val symbol = this.assetsQueries.assetSymbol(line.asset).awaitAsOne()
-        val account =
-            when (val chosen = line.account) {
-                is AnswerAccount.Known -> entities.entityName(chosen.account).awaitAsOne()
-                is AnswerAccount.New -> chosen.name.trim().also { require(it.isNotEmpty()) { "A new account needs a name" } }
-                AnswerAccount.Unknown -> UNIDENTIFIED
-            }
-        ledger.insertLine(answer, source, position.toLong(), "CLAIMED", account, symbol, line.amount.toString())
-        val lineId = ledger.lastId().awaitAsOne()
-        if (half) ledger.markLineExchanged(lineId)
-        this.assetsQueries.saveLineAssetRecord(lineId, this.typedRecord(source, line.asset, EntityKind.ASSET))
-        when (val chosen = line.account) {
-            is AnswerAccount.Known -> {
-                entities.saveLineAccountRecord(lineId, this.typedRecord(source, chosen.account, EntityKind.ACCOUNT))
-            }
-
-            is AnswerAccount.New -> {
-                writer.storeAccount(AccountRecord(listOf(Fact(account)), emptyList()))?.let { entities.saveLineAccountRecord(lineId, it) }
-            }
-
-            AnswerAccount.Unknown -> {}
-        }
-    }
-    return answer
-}
-
-/**
- * For each part of an event still missing, a record of another source left on its own that would explain it: what it says
- * arrived, in the same asset, at about the same time, with the rest as a fee. Taking one is answering with its lines.
- */
-suspend fun MoneyManagerDatabase.suggestedAnswers(): List<GapSuggestion> {
-    val open = this.openGaps().filter { it.kind == GapKind.PART }
-    if (open.isEmpty()) return emptyList()
-    val feeAccounts =
-        this.entitiesQueries
-            .feeAccounts()
-            .awaitAsList()
-            .associate { it.account_id to it.fee_account_id }
-    val groups = match(this.recordsForMatching())
-    val records = groups.flatten().associateBy { it.id }
-    val alone = groups.filter { it.size == 1 }.map { it.single() }.filter { it.speaks && !it.trade }
-    return open.flatMap { gap ->
-        val record = records[gap.record]?.takeIf { it.speaks } ?: return@flatMap emptyList()
-        val sent = record.own.movement
-        val asset = sent.assetId ?: return@flatMap emptyList()
-        alone
-            .filter { candidate ->
-                val arrived = candidate.own.movement
-                candidate.source != record.source && arrived.accountId != null && !arrived.sameAccountAs(sent) &&
-                    (if (arrived.assetId != null) arrived.assetId == asset else arrived.asset == sent.asset) &&
-                    (arrived.amount > BigDecimal.ZERO) != (sent.amount > BigDecimal.ZERO) && arrived.amount.abs() < sent.amount.abs() &&
-                    recordsFitWindow(record, candidate)
-            }.sortedBy { timeDistance(record, it) }
-            .map { candidate ->
-                val arrived = candidate.own.movement
-                val fee = sent.accountId?.let(feeAccounts::get)
-                GapSuggestion(
-                    gap,
-                    listOf(
-                        AnswerLine(AnswerAccount.Known(checkNotNull(arrived.accountId)), asset, arrived.amount),
-                        AnswerLine(
-                            fee?.let { AnswerAccount.Known(it) } ?: AnswerAccount.New(feeAccountName(sent.account)),
-                            asset,
-                            -(sent.amount + arrived.amount),
-                        ),
-                    ),
-                    candidate.id,
-                )
-            }
-    }
+    val typed = lines.map { TypedLine(it.account, it.asset, it.amount, exchanged = half) }
+    return insertTypedRecord(newTypedSource(change, at), TypedRecord(EventTime.DateOnly(date), gap, typed), change, at)
 }

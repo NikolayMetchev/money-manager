@@ -31,6 +31,7 @@ import com.moneymanager.core.queries.NameMatch
 import com.moneymanager.core.strategy.StrategyFiles
 import com.moneymanager.core.strategy.StrategyJson
 import com.moneymanager.core.strategy.builtInStrategies
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
@@ -63,20 +64,20 @@ internal suspend fun seedQueryFixture(
     database: MoneyManagerDatabase,
     installStrategies: Boolean = false,
 ) {
-    database.applyRequest(ImportRequest(listOf(statement(payments)), AT)).requireSaved()
+    database.applyRequest(ImportRequest(listOf(statement(payments)), AT.onTestDevice())).requireSaved()
 
     suspend fun account(name: String): Long {
         val entry = AccountQueries(database).snapshot().resolveAccount(AccountRef.Name(NameMatch.Substring(name)))
         return (entry.account.key as AccountKey.Linked).id
     }
-    val alice = database.createEntity(EntityKind.PERSON, "Alice Smith", AT)
-    val bob = database.createEntity(EntityKind.PERSON, "Bob", AT)
-    database.createEntity(EntityKind.PERSON, "Sam Lee", AT)
-    database.createEntity(EntityKind.PERSON, "Sam Lee", AT)
+    val alice = database.createEntity(EntityKind.PERSON, "Alice Smith", AT.onTestDevice())
+    val bob = database.createEntity(EntityKind.PERSON, "Bob", AT.onTestDevice())
+    database.createEntity(EntityKind.PERSON, "Sam Lee", AT.onTestDevice())
+    database.createEntity(EntityKind.PERSON, "Sam Lee", AT.onTestDevice())
     for (name in listOf("Current", "Current Saver", "Wallet")) {
-        database.addEntityFacts(account(name), listOf(TypedFact.Owner(alice)), AT)
+        database.addEntityFacts(account(name), listOf(TypedFact.Owner(alice)), AT.onTestDevice())
     }
-    database.addEntityFacts(account("Wallet"), listOf(TypedFact.Owner(bob)), AT)
+    database.addEntityFacts(account("Wallet"), listOf(TypedFact.Owner(bob)), AT.onTestDevice())
 
     database.reconciliationQueries.insertComparison("Koinly")
     database.reconciliationQueries.addComparisonAccount(1, "Koinly Wallet")
@@ -136,5 +137,5 @@ internal suspend fun seedExtremeAmounts(database: MoneyManagerDatabase) {
             Payment("2024-01-02", "Little", "Employer", "Wallet", "0.000000000000000001", "ETH"),
             Payment("2024-01-03", "Trailing", "Employer", "Wallet", "12.50"),
         )
-    database.applyRequest(ImportRequest(listOf(statement(payments)), AT)).requireSaved()
+    database.applyRequest(ImportRequest(listOf(statement(payments)), AT.onTestDevice())).requireSaved()
 }

@@ -21,6 +21,7 @@ internal const val BUSY_TIMEOUT_MILLIS = 5_000
  * [onCreate] fills a new database. A creation that fails is undone by [delete]: what it left would be taken for a database at the next start.
  */
 internal suspend fun openLedger(
+    store: LedgerStore,
     location: String,
     exists: Boolean,
     format: suspend () -> LedgerFormat,
@@ -50,7 +51,7 @@ internal suspend fun openLedger(
             }
         }
         opened = true
-        return Ledger(location, connected) { image(connected) }
+        return Ledger(location, connected, store) { image(connected) }
     } finally {
         if (!opened) {
             driver?.close()

@@ -1,5 +1,6 @@
 package com.moneymanager.bazel.kmp.constants
 
+import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -53,5 +54,18 @@ class KotlinConstantsGeneratorTest {
         val decoded =
             hex.chunked(4).mapIndexed { i, code -> (code.toInt(16) xor ((XOR_BASE + i) and 0xFFFF)).toChar() }
         assertEquals(secret, decoded.joinToString(""))
+    }
+
+    @Test
+    fun binaryValuesRenderAsBase64InPiecesThatDecodeToTheBytes() {
+        val bytes = ByteArray(MAX_LITERAL_CHARS * 2) { (it % 251).toByte() }
+
+        val source = render("a", "Gen", ":gen", emptyMap(), emptyMap(), mapOf("FONT" to bytes))
+
+        assertTrue("import kotlin.io.encoding.Base64" in source, source.take(200))
+        assertTrue("val FONT: ByteArray" in source, source.take(200))
+        val pieces = Regex("^ {20}\"(.*)\",$", RegexOption.MULTILINE).findAll(source).map { it.groupValues[1] }.toList()
+        assertTrue(pieces.size > 1)
+        assertTrue(bytes.contentEquals(Base64.decode(pieces.joinToString(""))))
     }
 }

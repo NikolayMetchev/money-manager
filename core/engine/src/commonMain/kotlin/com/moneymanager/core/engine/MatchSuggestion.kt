@@ -1,7 +1,6 @@
 package com.moneymanager.core.engine
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
 
 /** A question for a person: are these records one event? */
 data class MatchSuggestion(
@@ -12,22 +11,10 @@ data class MatchSuggestion(
     val difference: BigDecimal? = null,
 )
 
-/** Worked out from the records as they are now, and not stored. */
-suspend fun MoneyManagerDatabase.matchSuggestions(): List<MatchSuggestion> = matchSuggestions(workOut())
-
-/** How many questions wait for a person, of either kind. */
-data class SuggestionCounts(
-    val matches: Int,
-    val accounts: Int,
-)
-
-/** Works everything out once for both counts. */
-suspend fun MoneyManagerDatabase.suggestionCounts(): SuggestionCounts {
-    val worked = workOut()
-    return SuggestionCounts(matchSuggestions(worked).size, accountSuggestions(worked).size)
-}
-
+/** Each question once: the two halves of money that passed through an account can ask the same one. */
 internal fun matchSuggestions(worked: WorkedOut): List<MatchSuggestion> =
-    worked.matched.suggestions.map { suggestion ->
-        MatchSuggestion(suggestion.kind, suggestion.records.map { it.id }, suggestion.difference)
-    }
+    worked.matched.suggestions
+        .map { suggestion ->
+            MatchSuggestion(suggestion.kind, suggestion.records.map { it.id }, suggestion.difference?.let { BigDecimal(it.plain()) })
+        }.distinct()
+        .sortedWith(MATCH_ORDER)

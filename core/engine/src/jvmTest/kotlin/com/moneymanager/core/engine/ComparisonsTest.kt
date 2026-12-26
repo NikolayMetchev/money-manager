@@ -1,6 +1,7 @@
 package com.moneymanager.core.engine
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.integrityProblems
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
@@ -20,9 +21,11 @@ import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
 import com.moneymanager.core.model.TransactionIdentifier
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -177,7 +180,9 @@ class ComparisonsTest {
             val theirs = trades("old", KOINLY, trade(START, "First"), moved + fee(GBP, "4"), trade(START + 2.days, "Last"))
             database.applyRequest(ImportRequest(listOf(ours, theirs), TIME)).requireSaved()
             val links =
-                listOf("Binance", "Binance Earn").map { RequestDecision.LinkComparisonAccount(KOINLY, "Binance", database.account(it)) }
+                listOf("Binance", "Binance Earn").map {
+                    RequestDecision.LinkComparisonAccount(KOINLY, "Binance", AnswerAccount.Known(database.account(it)))
+                }
             database.applyRequest(ImportRequest(time = TIME, decisions = links)).requireSaved()
 
             val compared = database.compare(KOINLY).compared
@@ -217,7 +222,7 @@ class ComparisonsTest {
         ledger { database ->
             database.applyRequest(ImportRequest(listOf(bank(), koinly("old", PRODUCED, CARD, CAFE)), TIME)).requireSaved()
             val shop = database.shop()
-            val link = RequestDecision.LinkComparisonAccount(KOINLY, "External", shop)
+            val link = RequestDecision.LinkComparisonAccount(KOINLY, "External", AnswerAccount.Known(shop))
             database.applyRequest(ImportRequest(time = TIME, decisions = listOf(link))).requireSaved()
             val linked = database.compare(KOINLY)
             assertEquals(emptyList(), linked.unlinked)
@@ -246,7 +251,7 @@ class ComparisonsTest {
             val void = RequestDecision.Void(cafe, "Not ours")
             database.applyRequest(ImportRequest(time = TIME, decisions = listOf(void))).requireSaved()
             val ignored = database.compare(KOINLY)
-            assertEquals(listOf(cafe), ignored.ignored)
+            assertEquals(listOf(cafe), ignored.ignored.map { it.record })
             // Ours is compared only within the moments their counted records cover, so the snack is no longer listed.
             assertEquals(1, ignored.compared.pairs.size)
             assertEquals(emptyList(), ignored.compared.onlyOurs)
@@ -264,6 +269,248 @@ class ComparisonsTest {
                 listOf("No comparison Accointing"),
                 runCatching { database.compare("Accointing") }.exceptionOrNull()?.message.let(::listOf),
             )
+        }
+
+    @Test
+    fun `one event of theirs that agrees with several of ours is one pair`() =
+        ledger { database ->
+            database.applyRequest(ImportRequest(listOf(bank(), koinly("old", PRODUCED, CARD, CAFE)), TIME)).requireSaved()
+            val cafe = database.oldRecord(CAFE)
+            val both = listOf(CARD, SNACK).map { RequestDecision.SameEvent(cafe, database.bankRecord(it), same = true) }
+            database.applyRequest(ImportRequest(time = TIME, decisions = both)).requireSaved()
+
+            val compared = database.compare(KOINLY).compared
+            val pair = compared.pairs.single()
+            assertEquals(listOf("-40"), pair.theirs.amounts())
+            assertEquals(listOf("-100", "-7"), pair.ours.amounts().sorted())
+            val by = pair.by
+            assertTrue(by is PairedBy.Person && by.decisions.size == 2)
+            assertEquals(emptyList(), compared.onlyOurs)
+
+            // Withdrawing all of them takes the pair apart again.
+            val withdrawn = by.decisions.map { RequestDecision.Withdraw(it) }
+            database.applyRequest(ImportRequest(time = TIME, decisions = withdrawn)).requireSaved()
+            assertEquals(
+                listOf("-40"),
+                database
+                    .compare(KOINLY)
+                    .compared.onlyTheirs
+                    .amounts(),
+            )
+        }
+
+    @Test
+    fun `several events of theirs that agree with one of ours are one pair also through an older copy`() =
+        ledger { database ->
+            database.applyRequest(ImportRequest(listOf(bank(), koinly("old", PRODUCED, CAFE, SPAM, LATE)), TIME)).requireSaved()
+            val shop = database.bankRecord(CARD)
+            val agreed = listOf(CAFE, SPAM).map { RequestDecision.SameEvent(database.oldRecord(it), shop, same = true) }
+            database.applyRequest(ImportRequest(time = TIME, decisions = agreed)).requireSaved()
+            database.applyRequest(ImportRequest(listOf(koinly("new", PRODUCED + 1.hours, CAFE, SPAM, LATE)), TIME)).requireSaved()
+
+            val pair =
+                database
+                    .compare(KOINLY)
+                    .compared.pairs
+                    .single { it.by is PairedBy.Person }
+            assertEquals(listOf("-40", "-5"), pair.theirs.amounts().sorted())
+            assertEquals(listOf("-100"), pair.ours.amounts())
+            assertEquals(
+                setOf(database.recordOf("new", "Spam"), database.recordOf("new", "Cafe")),
+                pair.theirs.mapTo(mutableSetOf()) { it.movement },
+            )
+        }
+
+    @Test
+    fun `the report says how each pair was found and what was not compared`() =
+        ledger { database ->
+            val rounded = Event(START + 1.days + 2.hours, "Rounded", "Monzo", "-40.0001", "External")
+            val near = Event(START + 2.hours + 1.hours, "Snack", "Monzo", "-7", "External")
+            val precise = Event(START + 1.days, "Cafe", "Monzo", "-40.00012", "External")
+            val ours = file("bank", null, PRODUCED, listOf(CARD.paidToShop(), SNACK, precise.paidToShop()))
+            database.applyRequest(ImportRequest(listOf(ours, koinly("old", PRODUCED, CARD, near, rounded)), TIME)).requireSaved()
+
+            val report = database.compare(KOINLY)
+            assertEquals(
+                setOf(PairedBy.SameSecond, PairedBy.OtherTime, PairedBy.FewerDecimals(4)),
+                report.compared.pairs.mapTo(mutableSetOf()) { it.by },
+            )
+            assertEquals(listOf(true, false, false), report.compared.pairs.map { it.agrees })
+            assertTrue(report.compared.pairs.none { it.countedFromTheirs })
+            assertEquals(listOf<String?>("External"), report.notCompared.map { it.account }.distinct())
+            assertTrue(report.notCompared.all { it.reason == NotComparedReason.NOT_LINKED })
+            assertEquals(START..rounded.time, report.covered)
+            assertEquals(1, report.sources.size)
+            assertEquals(listOf(ComparisonLink("Monzo", database.account("Monzo"), emptySet())), report.links)
+        }
+
+    @Test
+    fun `the report gives every decision with what it is about`() =
+        ledger { database ->
+            database.applyRequest(ImportRequest(listOf(bank(), koinly("old", PRODUCED, CARD, SPAM, CAFE)), TIME)).requireSaved()
+            val cafe = database.oldRecord(CAFE)
+            val spam = database.oldRecord(SPAM)
+            val decisions =
+                listOf(
+                    RequestDecision.NoComparisonAccount(KOINLY, "External"),
+                    RequestDecision.LinkComparisonAccount(KOINLY, "Monzo", AnswerAccount.Known(database.account("Monzo"))),
+                    RequestDecision.Void(spam, "Ignored"),
+                    RequestDecision.SameEvent(cafe, database.bankRecord(SNACK), same = false),
+                    RequestDecision.Adopt(cafe),
+                )
+            database.applyRequest(ImportRequest(time = TIME, decisions = decisions)).requireSaved()
+
+            val report = database.compare(KOINLY)
+            assertEquals(
+                1,
+                report.links
+                    .single()
+                    .decisions.size,
+            )
+            assertEquals("External", report.noneOfOurs.single().name)
+            assertEquals(spam, report.ignored.single().record)
+            assertEquals(
+                1,
+                report.ignored
+                    .single()
+                    .decisions.size,
+            )
+            assertEquals(null, report.ignored.single().sourceReason)
+            assertEquals(cafe, report.notTheSame.single().record)
+            assertEquals(cafe, report.adopted.single().record)
+            assertTrue(report.notCompared.all { it.reason == NotComparedReason.NONE_OF_OURS })
+            assertEquals(
+                listOf("-40"),
+                report.compared.pairs
+                    .single { it.countedFromTheirs }
+                    .theirs
+                    .amounts(),
+            )
+        }
+
+    @Test
+    fun `what only compares matches nothing again unless something was counted`() =
+        ledger { database ->
+            database.applyRequest(ImportRequest(listOf(bank(), koinly("old", PRODUCED, CARD, SPAM, CAFE)), TIME)).requireSaved()
+            val cafe = database.oldRecord(CAFE)
+            val spam = database.oldRecord(SPAM)
+            val snack = database.bankRecord(SNACK)
+            val monzo = AnswerAccount.Known(database.account("Monzo"))
+            val onlyCompares =
+                listOf(
+                    RequestDecision.Void(spam, "Ignored"),
+                    RequestDecision.SameEvent(cafe, snack, same = false),
+                    RequestDecision.LinkComparisonAccount(KOINLY, "External", monzo),
+                    RequestDecision.NoComparisonAccount(KOINLY, "External"),
+                )
+            assertEquals(onlyCompares.map { false }, onlyCompares.map { database.canChangeMatches(it) })
+            assertTrue(database.canChangeMatches(RequestDecision.Void(snack, "Not ours")))
+            assertTrue(database.canChangeMatches(RequestDecision.Adopt(cafe)))
+            val new = RequestDecision.LinkComparisonAccount(KOINLY, "External", AnswerAccount.New("External"))
+            assertTrue(database.canChangeMatches(new))
+
+            database.applyRequest(ImportRequest(time = TIME, decisions = onlyCompares)).requireSaved()
+            database.applyRequest(ImportRequest(time = TIME, decisions = listOf(RequestDecision.Adopt(cafe)))).requireSaved()
+            // Something is counted now, so what is said about it, and about the accounts, can move a transaction.
+            assertTrue(database.canChangeMatches(RequestDecision.Void(cafe, "Ignored")))
+            assertTrue(database.canChangeMatches(RequestDecision.NoComparisonAccount(KOINLY, "Monzo")))
+            assertTrue(!database.canChangeMatches(RequestDecision.Void(spam, "Ignored")))
+
+            database.applyRequest(ImportRequest(time = TIME, decisions = listOf(RequestDecision.Void(cafe, "Ignored")))).requireSaved()
+            assertEquals("Ignored", database.whyNotCounted(cafe))
+        }
+
+    @Test
+    fun `ignoring and counting in one request are both worked out`() =
+        ledger { database ->
+            database.applyRequest(ImportRequest(listOf(bank(), koinly("old", PRODUCED, CARD, SPAM, CAFE)), TIME)).requireSaved()
+            val decisions =
+                listOf(
+                    RequestDecision.Adopt(database.oldRecord(CAFE)),
+                    RequestDecision.Void(database.oldRecord(SPAM), "Ignored"),
+                    RequestDecision.Adopt(database.oldRecord(CARD)),
+                    RequestDecision.Void(database.oldRecord(CAFE), "Ignored"),
+                )
+            val before = database.changes().size
+            database.applyRequest(ImportRequest(time = TIME, decisions = decisions)).requireSaved()
+            assertEquals(before + 1, database.changes().size)
+            assertEquals("Ignored", database.whyNotCounted(database.oldRecord(CAFE)))
+        }
+
+    @Test
+    fun `an account that is named to link theirs goes again with the undo`() =
+        ledger { database ->
+            database.applyRequest(ImportRequest(listOf(bank(), koinly("old", PRODUCED, CARD, CAFE)), TIME)).requireSaved()
+            val link = RequestDecision.LinkComparisonAccount(KOINLY, "External", AnswerAccount.New("External"))
+            database.applyRequest(ImportRequest(time = TIME, decisions = listOf(link))).requireSaved()
+            assertEquals(
+                database.account("External"),
+                database
+                    .compare(KOINLY)
+                    .links
+                    .single { it.name == "External" }
+                    .account,
+            )
+
+            val change = database.changes().last()
+            database.applyRequest(database.undoRequest(change, TIME)).requireSaved()
+            assertEquals(listOf(database.account("External")), database.entitiesQueries.removedOnlyAccounts().awaitAsList())
+            assertEquals(listOf("External"), database.compare(KOINLY).unlinked)
+
+            val undo = assertIs<UndoPlan.Possible>(database.planUndo(database.changes().last(), TIME))
+            assertEquals(emptyList(), undo.left)
+            database.applyRequest(undo.request).requireSaved()
+            assertEquals(emptyList(), database.compare(KOINLY).unlinked)
+        }
+
+    @Test
+    fun `what only compares is planned and undone and done again like any decision`() =
+        ledger { database ->
+            database.applyRequest(ImportRequest(listOf(bank(), koinly("old", PRODUCED, CARD, SPAM, CAFE)), TIME)).requireSaved()
+            val monzo = database.account("Monzo")
+            val spam = database.oldRecord(SPAM)
+            val decisions =
+                listOf(
+                    RequestDecision.Void(spam, "Ignored"),
+                    RequestDecision.SameEvent(database.oldRecord(CAFE), database.bankRecord(SNACK), same = false),
+                    RequestDecision.LinkComparisonAccount(KOINLY, "External", AnswerAccount.Known(monzo)),
+                )
+            database.applyRequest(ImportRequest(time = TIME, decisions = decisions)).requireSaved()
+            val decided = database.compare(KOINLY)
+
+            val undo = assertIs<UndoPlan.Possible>(database.planUndo(database.changes().last(), TIME))
+            assertEquals(emptyList(), undo.left)
+            database.applyRequest(undo.request).requireSaved()
+            assertEquals(emptyList(), database.compare(KOINLY).ignored)
+            assertEquals(listOf("External"), database.compare(KOINLY).unlinked)
+
+            val redo = database.undoRequest(database.changes().last(), TIME)
+            assertEquals(redo.decisions.map { false }, redo.decisions.map { database.canChangeMatches(it) })
+            database.applyRequest(redo).requireSaved()
+            val again = database.compare(KOINLY)
+            assertEquals(decided.ignored.map { it.record }, again.ignored.map { it.record })
+            assertEquals(decided.notTheSame.map { it.record }, again.notTheSame.map { it.record })
+            assertEquals(emptyList(), again.unlinked)
+        }
+
+    @Test
+    fun `a link and saying none of ours replace each other and two links do not`() =
+        ledger { database ->
+            database.applyRequest(ImportRequest(listOf(bank(), koinly("old", PRODUCED, CARD, CAFE)), TIME)).requireSaved()
+
+            suspend fun decide(decision: RequestDecision): Long {
+                database.applyRequest(ImportRequest(time = TIME, decisions = listOf(decision))).requireSaved()
+                return database.changes().last()
+            }
+            val other = database.createEntity(EntityKind.ACCOUNT, "Cash", TIME)
+            val monzo = AnswerAccount.Known(database.account("Monzo"))
+            val first = decide(RequestDecision.LinkComparisonAccount(KOINLY, "External", monzo))
+            val second = decide(RequestDecision.LinkComparisonAccount(KOINLY, "External", AnswerAccount.Known(other)))
+            assertIs<UndoPlan.Possible>(database.planUndo(first, TIME))
+            val none = decide(RequestDecision.NoComparisonAccount(KOINLY, "External"))
+            assertEquals(UndoRefusal.NOTHING_LEFT, assertIs<UndoPlan.Refused>(database.planUndo(second, TIME)).reason)
+            decide(RequestDecision.LinkComparisonAccount(KOINLY, "External", monzo))
+            assertEquals(UndoRefusal.NOTHING_LEFT, assertIs<UndoPlan.Refused>(database.planUndo(none, TIME)).reason)
         }
 
     private class Event(
@@ -389,6 +636,14 @@ class ComparisonsTest {
             }
         }
 
+    private suspend fun MoneyManagerDatabase.whyNotCounted(record: Long): String? {
+        val transaction = this.ledgerQueries.recordTransaction(record).awaitAsOne()
+        return this.ledgerQueries
+            .transaction(transaction)
+            .awaitAsOne()
+            .void_reason
+    }
+
     private suspend fun MoneyManagerDatabase.recordOf(
         file: String,
         description: String,
@@ -442,7 +697,7 @@ class ComparisonsTest {
 
     private companion object {
         const val KOINLY = "Koinly"
-        val TIME = Instant.parse("2026-12-10T00:00:00Z")
+        val TIME = Instant.parse("2026-12-10T00:00:00Z").onTestDevice()
         val PRODUCED = Instant.parse("2026-12-05T00:00:00Z")
         val START = Instant.parse("2026-12-01T09:00:00Z")
         val CARD = Event(START, "Card", "Monzo", "-100", "External")

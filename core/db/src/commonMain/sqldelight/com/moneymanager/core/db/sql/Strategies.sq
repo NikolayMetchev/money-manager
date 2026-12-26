@@ -19,6 +19,23 @@ CREATE TABLE api_connection (
 
 CREATE INDEX idx_api_connection_strategy ON api_connection(strategy_id);
 
+-- A person removed it, but it has downloads, which still say which connection they came from. It isn't offered any more.
+CREATE TABLE api_connection_removed (
+    connection_id INTEGER PRIMARY KEY NOT NULL REFERENCES api_connection(id) ON DELETE CASCADE
+);
+
+-- A person wants its downloads added without being asked each time.
+CREATE TABLE api_connection_unasked (
+    connection_id INTEGER PRIMARY KEY NOT NULL REFERENCES api_connection(id) ON DELETE CASCADE
+);
+
+-- Its last download went wrong.
+CREATE TABLE api_connection_problem (
+    connection_id INTEGER PRIMARY KEY NOT NULL REFERENCES api_connection(id) ON DELETE CASCADE,
+    happened_at TEXT NOT NULL,
+    message TEXT NOT NULL CHECK (length(trim(message)) > 0)
+);
+
 CREATE TABLE source_reading (
     change_id INTEGER NOT NULL,
     source_id INTEGER NOT NULL,
@@ -96,7 +113,8 @@ connectionByName:
 SELECT * FROM api_connection WHERE name = ?;
 
 connections:
-SELECT api_connection.id, api_connection.name, import_strategy.name AS strategy_name
+SELECT api_connection.id, api_connection.name, import_strategy.name AS strategy_name,
+    EXISTS (SELECT 1 FROM api_connection_removed WHERE api_connection_removed.connection_id = api_connection.id) AS removed
 FROM api_connection JOIN import_strategy ON import_strategy.id = api_connection.strategy_id
 ORDER BY api_connection.name;
 
@@ -124,8 +142,15 @@ LEFT JOIN source_reading_matching_window ON source_reading_matching_window.sourc
     AND source_reading_matching_window.change_id = source_reading.change_id
 WHERE source_reading.source_id = ? ORDER BY source_reading.change_id DESC;
 
+-- What was last read by the strategy of this name, whether it is stored or built in.
 sourcesReadWithStrategy:
-SELECT DISTINCT source_id FROM source_reading WHERE strategy_id = ? ORDER BY source_id;
+SELECT source_id FROM source_strategy WHERE strategy = ? ORDER BY source_id;
+
+renameStrategy:
+UPDATE import_strategy SET name = :new_name WHERE id = :id;
+
+renameReadings:
+UPDATE source_strategy SET strategy = :new_name WHERE strategy = :name;
 
 linkDownloadConnection:
 INSERT INTO download_connection (source_id, connection_id) VALUES (?, ?);
@@ -166,3 +191,48 @@ FROM record_line
 JOIN record_line_account_record ON record_line_account_record.record_line_id = record_line.id
 JOIN entity_record_entity ON entity_record_entity.entity_record_id = record_line_account_record.account_record_id
 WHERE record_line.source_id = ? AND record_line.standing = 'OWN';
+
+setConnectionUnasked:
+INSERT OR IGNORE INTO api_connection_unasked (connection_id) VALUES (?);
+
+clearConnectionUnasked:
+DELETE FROM api_connection_unasked WHERE connection_id = ?;
+
+unaskedConnections:
+SELECT connection_id FROM api_connection_unasked;
+
+renameConnection:
+UPDATE api_connection SET name = :new_name WHERE id = :id;
+
+connectionIsUsed:
+SELECT EXISTS (SELECT 1 FROM download_connection WHERE connection_id = ?);
+
+connectionIsRemoved:
+SELECT EXISTS (SELECT 1 FROM api_connection_removed WHERE connection_id = ?);
+
+hideConnection:
+INSERT OR IGNORE INTO api_connection_removed (connection_id) VALUES (?);
+
+restoreConnection:
+DELETE FROM api_connection_removed WHERE connection_id = ?;
+
+deleteConnection:
+DELETE FROM api_connection WHERE id = ?;
+
+-- What went wrong the last time a connection was downloaded, in words that hold no secret. A download that goes well takes it away.
+saveConnectionProblem:
+INSERT INTO api_connection_problem (connection_id, happened_at, message) VALUES (?, ?, ?)
+ON CONFLICT (connection_id) DO UPDATE SET happened_at = excluded.happened_at, message = excluded.message;
+
+clearConnectionProblem:
+DELETE FROM api_connection_problem WHERE connection_id = ?;
+
+connectionProblem:
+SELECT message FROM api_connection_problem WHERE connection_id = ?;
+
+connectionProblems:
+SELECT api_connection.name, import_strategy.name AS strategy_name, api_connection_problem.happened_at, api_connection_problem.message
+FROM api_connection_problem JOIN api_connection ON api_connection.id = api_connection_problem.connection_id
+JOIN import_strategy ON import_strategy.id = api_connection.strategy_id
+WHERE NOT EXISTS (SELECT 1 FROM api_connection_removed WHERE api_connection_removed.connection_id = api_connection.id)
+ORDER BY api_connection.name;

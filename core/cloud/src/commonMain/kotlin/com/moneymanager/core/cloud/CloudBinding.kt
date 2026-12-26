@@ -4,6 +4,7 @@ import com.moneymanager.localsettings.LocalSettings
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlin.time.Instant
 
 private const val KEY_CLOUD = "v2.cloud"
 
@@ -24,14 +25,28 @@ data class CloudBinding(
     val account: CloudAccount,
     /** The database's name in the cloud. */
     val name: String,
-    /** The mark last uploaded or downloaded. */
-    val syncedMark: String? = null,
+    /** How it was when the database here and the copy last agreed. */
+    val agreed: Agreed? = null,
     /** A newer copy was seen in the cloud, so the database stays locked, also without a network. */
     val behind: Boolean = false,
-)
+) {
+    val syncedMark: String? get() = agreed?.mark
+}
+
+/** The database here and its copy in the cloud were the same. */
+@Serializable
+data class Agreed(
+    val mark: String,
+    /** The last change there was then, so that what was done here since can be listed. Zero when there was none. */
+    val change: Long,
+    val atMillis: Long,
+) {
+    val at: Instant get() = Instant.fromEpochMilliseconds(atMillis)
+}
 
 internal class CloudBindings(
     private val settings: LocalSettings,
+    private val changed: () -> Unit,
 ) {
     private val list = ListSerializer(CloudBinding.serializer())
 
@@ -50,5 +65,8 @@ internal class CloudBindings(
         }
     }
 
-    private fun write(bindings: List<CloudBinding>) = settings.putString(KEY_CLOUD, Json.encodeToString(list, bindings))
+    private fun write(bindings: List<CloudBinding>) {
+        settings.putString(KEY_CLOUD, Json.encodeToString(list, bindings))
+        changed()
+    }
 }

@@ -174,8 +174,8 @@ class LegsTest {
     fun `disagreeing downloads are set aside until a newer one settles them`() =
         runTest {
             withInMemoryLedger { database ->
-                val first = download("Card A", "-50.00", TIME)
-                val second = download("Card B", "-47.30", TIME)
+                val first = download("Card A", "-50.00", TIME.time)
+                val second = download("Card B", "-47.30", TIME.time)
                 assertTrue(database.applyRequest(ImportRequest(listOf(first, second), TIME)).changed)
                 val ledger = database.ledgerQueries
                 assertEquals(listOf(RECORDS_DISAGREE, RECORDS_DISAGREE), ledger.setAsideRecords().awaitAsList().map { it.reason })

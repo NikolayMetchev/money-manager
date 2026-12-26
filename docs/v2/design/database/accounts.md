@@ -28,6 +28,8 @@ erDiagram
     decision ||--o| decision_account_not_owner : "refuses an owner"
     decision_account_not_owner }o--|| account : ""
     decision_account_not_owner }o--|| person : ""
+    decision ||--o| decision_account_not_through : "refuses a way through"
+    decision_account_not_through }o--|| account : ""
 ```
 
 ```sql
@@ -47,6 +49,26 @@ CREATE TABLE account_fee_account (
 );
 
 CREATE INDEX idx_account_fee_account ON account_fee_account(fee_account_id);
+
+-- A location: a place with the days on which it rests.
+CREATE TABLE holiday_calendar (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0),
+    time_zone TEXT NOT NULL CHECK (length(trim(time_zone)) > 0)
+);
+
+CREATE TABLE holiday (
+    calendar_id INTEGER NOT NULL REFERENCES holiday_calendar(id) ON DELETE CASCADE,
+    date TEXT NOT NULL,
+    PRIMARY KEY (calendar_id, date)
+);
+
+CREATE TABLE holiday_calendar_weekend (
+    calendar_id INTEGER NOT NULL REFERENCES holiday_calendar(id) ON DELETE CASCADE,
+    -- The ISO number of a day of the week on which the place rests: 1 is Monday.
+    day INTEGER NOT NULL CHECK (day BETWEEN 1 AND 7),
+    PRIMARY KEY (calendar_id, day)
+) WITHOUT ROWID;
 
 -- Where it is, for its business days. Without a row, it is at the database's default location.
 CREATE TABLE account_location (
@@ -120,11 +142,27 @@ CREATE TABLE account_record_through (
     FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE
 );
 
+-- A source says that money is written going through the account like this, and it is wrong.
+CREATE TABLE decision_account_not_through (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    account_id INTEGER NOT NULL,
+    pattern TEXT NOT NULL CHECK (length(trim(pattern)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_account_not_through ON decision_account_not_through(account_id, pattern);
+
 CREATE VIEW account_through AS
 SELECT entity_record_entity.entity_id AS account_id, said.pattern, said.fact_id
 FROM account_record_through AS said
 JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
-JOIN entity_record_entity USING (entity_record_id);
+JOIN entity_record_entity USING (entity_record_id)
+WHERE NOT EXISTS (
+    SELECT 1 FROM decision_account_not_through AS refused
+    JOIN decision_in_force USING (decision_id)
+    WHERE refused.account_id = entity_record_entity.entity_id AND refused.pattern = said.pattern
+);
 
 -- The accounts that a line's money passes through, in order, before the one in record_line_account. This is a conclusion,
 -- and is worked out again when accounts change.
@@ -160,7 +198,20 @@ for many names.
 
 A source says that it charged a fee, not who received it. The fee goes to the fee account of the account that was charged. If
 there is none yet, the app makes one, called after it: `Binance Fees`. A person can choose another, and several accounts can
-share one.
+share one. Choosing confirms both accounts, so neither goes by itself. Cleared, the next fee opens a new one.
+
+- **An account has at most one.** It is found by that link, never by its name. An account that a file calls `Binance Fees` is
+  another account.
+- **The link is what makes it a fee account.** Any leg on one is a fee, whether a source stated it, the app worked it out, or a
+  person answered with it.
+- **Its name follows its account's** as long as no source or person has given it one. If Binance is renamed to Binance UK,
+  its fees go to `Binance UK Fees`, which is the same account. Once a person renames or edits it, it keeps its name.
+- **After a merge, fees go to the fee account of the one that stays.** If that has none, to the other's, which is then called
+  after the one that stays. Neither link changes, so undoing the merge puts both back. Until then lists leave out a fee account that
+  the merge left unused.
+- **It goes by itself** once no fee needs it and no person has touched it, like any account that nothing describes, unless its
+  account is part of a merge. A fee that isn't counted, as its event is set aside, opens none.
+- **Opening one, and its going, are in the history of the account that was charged.**
 
 ## Accounts that money passes through
 

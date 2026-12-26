@@ -22,6 +22,7 @@ import com.moneymanager.core.model.Reading
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
+import com.moneymanager.test.core.db.insertTestChange
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -189,6 +190,80 @@ class EntityEditsTest {
         }
 
     @Test
+    fun `replaying names identifiers and owners gives what an account has after every way of changing it`() =
+        edits { database ->
+            val file = statement("Bank", payment("Current", "Shop", "-10"))
+            database.import(file)
+            val shop = database.accountNamed("shop")
+
+            suspend fun replayed(): Set<String> =
+                database.entitiesQueries
+                    .historyForEntity(shop)
+                    .awaitAsList()
+                    .filter { it.fact in setOf("NAME", "IDENTIFIER", "OWNER") }
+                    // The newest row about each one wins.
+                    .associate { "${it.fact} ${it.value_}" to it.action }
+                    .filterValues { it == "ADDED" }
+                    .keys
+
+            assertEquals(setOf("NAME Shop"), replayed())
+            val jo = database.createEntity(EntityKind.PERSON, "Jo Bloggs", TIME)
+            val iban = TypedFact.AccountId(AccountIdentifier.Iban("GB00TEST"))
+            database.addEntityFacts(shop, listOf(TypedFact.Owner(jo), iban, TypedFact.Name("The shop")), TIME)
+            assertEquals(setOf("NAME Shop", "NAME The shop", "IDENTIFIER GB00TEST", "OWNER $jo"), replayed())
+            assertTrue(database.integrityProblems().isEmpty())
+
+            // One that a file says is refused, and one that only a person typed is deleted.
+            database.removeEntityFact(shop, TypedFact.Name("The shop"), TIME)
+            database.removeEntityFact(shop, TypedFact.Owner(jo), TIME)
+            database.removeEntityFact(shop, iban, TIME)
+            assertEquals(setOf("NAME Shop"), replayed())
+            assertTrue(database.integrityProblems().isEmpty())
+
+            assertTrue(database.changeFileSource(file.batch.source, SourceChange.REMOVE, TIME))
+            assertTrue(database.integrityProblems().isEmpty())
+            assertTrue(database.changeFileSource(file.batch.source, SourceChange.RESTORE, TIME))
+            assertTrue(database.integrityProblems().isEmpty())
+        }
+
+    @Test
+    fun `erasing a file takes the names that only it gave out of the history`() =
+        edits { database ->
+            val first = statement("A", payment("Current", "Shop", "-10"))
+            database.import(first)
+            database.import(statement("B", payment("Current", "Cafe", "-2")))
+            val shop = database.accountNamed("shop")
+            val current = database.accountNamed("current")
+
+            suspend fun names(entity: Long) =
+                database.entitiesQueries
+                    .historyForEntity(entity)
+                    .awaitAsList()
+                    .filter { it.fact == "NAME" }
+                    .map { it.value_ }
+
+            assertTrue(database.changeFileSource(first.batch.source, SourceChange.ERASE, TIME))
+            assertTrue(names(shop).isEmpty(), names(shop).toString())
+            assertTrue("Current" in names(current))
+        }
+
+    @Test
+    fun `a write that forgets the history is found`() =
+        runTest {
+            withInMemoryLedger { database ->
+                database.import(statement("Bank", payment("Current", "Shop", "-10")))
+                val shop = database.accountNamed("shop")
+                database.transaction {
+                    val change = database.insertTestChange(TIME.time.toString())
+                    database.decisionsQueries.insertDecision(change)
+                    val decision = database.ledgerQueries.lastId().awaitAsOne()
+                    database.decisionsQueries.refuseEntityName(decision, shop, "shop")
+                }
+                assertEquals(listOf("A name does not match its history: $shop"), database.integrityProblems())
+            }
+        }
+
+    @Test
     fun `nearly the same names are suggested until a person answers`() =
         edits { database ->
             database.import(statement("A", payment("Jo's Savings", "Shop", "-1")))
@@ -199,12 +274,16 @@ class EntityEditsTest {
                 listOf("jo's savings", "jos savings", "santander", "santandr").map { database.accountNamed(it) }
             assertEquals(
                 setOf(pair(jos, josSavings), pair(santander, santandr)),
-                database.accountSuggestions().map { it.first to it.second }.toSet(),
+                database
+                    .suggestions()
+                    .accounts
+                    .map { it.first to it.second }
+                    .toSet(),
             )
-            assertTrue(database.accountSuggestions().all { it.reason == SameAccountReason.NEARLY_SAME_NAME })
+            assertTrue(database.suggestions().accounts.all { it.reason == SameAccountReason.NEARLY_SAME_NAME })
             database.refuseSameEntity(santandr, santander, TIME)
             assertIs<MergeOutcome.Merged>(database.mergeEntity(josSavings, jos, TIME))
-            assertTrue(database.accountSuggestions().isEmpty())
+            assertTrue(database.suggestions().accounts.isEmpty())
         }
 
     @Test
@@ -224,7 +303,7 @@ class EntityEditsTest {
                     payment("Monzo", "Santander", "20", LocalDate(2026, 12, 8), row = 2),
                 ),
             )
-            val suggestion = database.accountSuggestions().single()
+            val suggestion = database.suggestions().accounts.single()
             assertEquals(SameAccountReason.KEEP_MATCHING, suggestion.reason)
             val monzo = database.accountNamed("monzo")
             val monzoBank = database.accountNamed("monzo bank")
@@ -232,7 +311,7 @@ class EntityEditsTest {
             assertEquals(4, suggestion.records.size)
             assertIs<MergeOutcome.Merged>(database.mergeEntity(monzoBank, monzo, TIME))
             assertEquals(2, database.transactions().size)
-            assertTrue(database.accountSuggestions().isEmpty())
+            assertTrue(database.suggestions().accounts.isEmpty())
         }
 
     @Test
@@ -300,7 +379,7 @@ class EntityEditsTest {
         return FileBatch(
             "$source.csv",
             rows,
-            ImportBatch(SourceKey(source), producedAt = TIME, reading = Reading(source), records = records.toList()),
+            ImportBatch(SourceKey(source), producedAt = TIME.time, reading = Reading(source), records = records.toList()),
             source.encodeToByteArray(),
         )
     }

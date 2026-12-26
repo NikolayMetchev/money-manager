@@ -1,9 +1,11 @@
 # UI design
 
 Status: **for review**. This is the framework: what the app is for, which places it has, and what every page has in common.
-Each place has a page of its own, which is an **outline** for now and gets filled in one at a time.
+Each place has a page of its own. It is an **outline** until it is [filled in](#filling-it-in), one at a time.
 
-It says what the UI does. How it looks comes with each page, and is only mentioned where it changes what a person can do.
+It says what the UI does. How it looks is decided once, for all pages, and is only mentioned where it changes what a person
+can do.
+It says what the UI does. How it looks is in [the look](look.md), and is only mentioned here where it changes what a person can do.
 
 **The main idea: every number can be opened, until you are looking at the paper it came from.** The database keeps apart what
 we were told and what we conclude. The UI shows the conclusion first, because that is what people come for. What we were told
@@ -19,6 +21,8 @@ flowchart LR
 |---|---|
 | This one | Places, what pages have in common, and the plan |
 | [Why, and what changed](evidence.md) | Records, sources and history, which every page leads to |
+| [The wizard, the overview and locking](wizard.md) | How a database begins, and its copy in the cloud |
+| [The look](look.md) | Type, colours, spacing, and how amounts, lists and problems are drawn |
 
 ## Places
 
@@ -26,6 +30,7 @@ A place answers one question. If a screen doesn't help to answer it, it belongs 
 
 | Place | Answers |
 |---|---|
+| [Overview](wizard.md#the-overview) | How do things stand, and is anything waiting? |
 | [Accounts](accounts.md) | What do I have, and where? |
 | [Transactions](transactions.md) | What happened? |
 | [Pay](pay.md) | What did I earn, what was taken off, and is it right? |
@@ -62,14 +67,13 @@ flowchart TD
     D -- no --> N["<b>Choose one,</b><br/>or where to keep a new one"] --> W
     D -- yes --> W{"Is it set up?"}
     W -- no --> Z["<b>The wizard</b>"]
-    Z -- "finished or skipped" --> A["<b>Accounts</b>"]
+    Z -- "finished or skipped" --> A["<b>Overview</b>"]
     W -- yes --> L{"Is a place<br/>remembered?"}
     L -- no --> A
     L -- yes --> P["<b>That place</b>"]
 ```
 
-- **The [wizard](setup.md#the-wizard) always ends in Accounts,** whatever was open before. Later it will end in the
-  [dashboard](#still-to-design).
+- **The [wizard](wizard.md#the-wizard) always ends on the [overview](wizard.md#the-overview),** whatever was open before.
 - **Only a place is remembered, such as Sources,** and not the page of one account or transaction. That may be gone, or
   another database may be open. Someone who leaves the app on an account's page returns to the last place they were at.
 - **The place is remembered by the device,** outside the database. Looking something up on the phone doesn't move the
@@ -160,12 +164,40 @@ thing:
 ## Finding things
 
 - **One search, over everything:** accounts, people, transactions, files. It also finds old names, identifiers and amounts.
-  It is reachable from every page.
-- **One filter by person, for the whole app.** It starts with the [favourites](../database/accounts.md#owners), and applies to
-  Accounts, Transactions, Pay, Spending, Checks and To do. Each says what it is leaving out, such as "3 accounts have no
-  owner". Search and links ignore it.
+  It is [reachable from every page](#search).
+- **One filter by person, for the whole app.** It starts with the [favourites](../database/accounts.md#owners), and applies to the
+  overview, Accounts, Transactions, Pay, Spending, Checks and To do. Each says what it is leaving out, such as "3 accounts have
+  no owner". Search and links ignore it.
 - **Other filters belong to a list,** such as dates, an asset or an amount. They are part of where a person is, so going back
   brings them back.
+
+### Search
+
+It is above the places, and behind "More" on a phone. Ctrl or Command with K or F opens it from anywhere. It is a page: going
+back returns to where one was.
+
+```
+┌─ Search ─────────────────────────────────────────┐
+│ 12.50                                            │
+│ Accounts (1)                                     │
+│   Coffee stand                                   │
+│     Also called THE COFFEE STAND LTD             │
+│ Files (1)                                        │
+│   statement-2026-05.csv                          │
+│ Payments                     Also those of 12.50 │
+│   Everyday → Coffee stand             −12.50 GBP │
+│     3 May 2026                                   │
+│   All of these payments                        › │
+└──────────────────────────────────────────────────┘
+```
+
+- **What is found comes in groups:** accounts, people, files and payments. A name that starts with what was typed comes first.
+  A group shows its first few, and the rest on asking.
+- **What was found by something else than its name says so:** "Also called …", or the number with what it is. A number is found
+  however it is spaced or hyphenated.
+- **Payments are found as the box of [Transactions](transactions.md) finds them:** by the description, what a record calls them,
+  an account, a detail, an identifier or an amount, whether it went in or out. The newest are shown, and the rest is that list.
+- **Choosing one opens its page beside.** A chosen payment can also be shown among all payments, to see what was around it.
 
 ## Words
 
@@ -219,43 +251,52 @@ Every query has a limit on a ledger of 100,000 transactions, all in one account,
 
 | Query | Limit |
 |---|---|
-| A part of a list, one transaction, Why | 1 second |
+| A part of a list, one transaction, Why, "Are these one?" | 1 second |
 | A part of one account's transactions, with the balance after each | 3 seconds |
 | Accounts, Spending, Pay, Checks, To do, Set-up | 10 seconds |
-| "Are these one?", which matches everything again | 90 seconds |
 
 No part of a list reads a large table from end to end. The balance after each row is the exception in cost, not in plan:
 it adds up every older amount of the account, through an index.
 
 ## Filling it in
 
-Each place gets a pull request of its own, which turns its outline into a design. Every page is described in the same way:
+Each place gets a pull request of its own, which turns its outline into a design. Every design has the same headings, in this
+order. [Why, and what changed](evidence.md) is an example:
 
-1. **The question** it answers, and for whom.
-2. **What it shows,** in the [parts](#what-every-page-has) above, with a drawing.
-3. **What can be done there,** and what each action becomes in the engine.
-4. **Where it leads,** and from where it is reached.
-5. **When things aren't normal:** nothing there yet, too much, still loading, something wrong.
-6. **The queries** it needs, and how fast they have to be.
-7. **What the smaller front ends leave out.**
+| Heading | Says |
+|---|---|
+| **What it answers** | The question, and for whom |
+| **What it shows** | The [parts](#what-every-page-has) above, with drawings |
+| **What can be done** | Each action, what it becomes in the engine, and what undoes it |
+| **Where it leads** | And from where it is reached |
+| **When things aren't normal** | Nothing there yet, too much, still loading, something wrong |
+| **Queries** | Which there are, and how fast they have to be. **What has to be added** lists what is missing, for the item that builds the page |
+| **What smaller front ends leave out** | The phone, the browser, the terminal and the commands |
+| **Alternatives rejected** | If there are any |
+
+**Drawings show what is there and in which order, not how it looks.** That is decided once, for all pages.
+
+- **They are plain text,** in a code block, drawn with box characters and at most about 100 columns wide. So they can be
+  changed and compared like the rest of the page.
+- **At least one is for a window and one for a phone.** A detail can be drawn alone.
+- **What is in them is made up but realistic,** with names, dates and amounts that add up. Never use real ones.
+- **`›` leads to another page.** `▸` can be unfolded, `▾` is unfolded, `●` is chosen or used, `○` isn't, and `▌` marks a
+  place.
+- **A flow with several steps is a mermaid diagram.**
+
+**Every query and request is named as it is in the code.** A question that only the owner can answer goes to
+[decisions](../../decisions.md#undecided), and the page is written with the answer that is recommended there.
 
 | Order | Page | Because |
 |---|---|---|
-| 1 | [Why, and what changed](evidence.md) | Every other page leads to it, and it is the most different from what people know |
-| 2 | [Transactions](transactions.md) | Shows whether evidence works in practice |
-| 3 | [Accounts](accounts.md) | The page that is opened most |
-| 4 | [Sources](sources.md) and [To do](todo.md) | Together they are what happens when a file is added |
-| 5 | [Pay](pay.md) and [Checks](checks.md) | |
-| 6 | [History](history.md) and [Set-up](setup.md), with the page of a [person](setup.md#a-persons-page) | |
-| 7 | [Spending](spending.md) | Nothing has a category at first |
-
-## Still to design
-
-- **The dashboard,** which will take the place of Accounts after the wizard and when no place is remembered. It could show
-  what the money [went on](spending.md), in charts, and what [needs an answer](todo.md). It can't show one total over several
-  currencies, as there are [no prices](../database/assets.md#what-something-is-worth).
-- **Locking,** when a newer copy of the database is in the cloud. Everything can then be read and nothing changed, and every
-  page has to say so in the same way.
+| 1 | [Why, and what changed](evidence.md): **for review** | Every other page leads to it, and it is the most different from what people know |
+| 2 | [Transactions](transactions.md): **for review** | Shows whether evidence works in practice |
+| 3 | [Accounts](accounts.md): **for review** | The page that is opened most |
+| 4 | [Sources](sources.md): **for review**, and [To do](todo.md) | Together they are what happens when a file is added |
+| 5 | [Pay](pay.md) and [Checks](checks.md): **for review** | |
+| 6 | [History](history.md): **for review**, and [Set-up](setup.md), with the page of a [person](setup.md#a-persons-page) | |
+| 7 | [Spending](spending.md): **for review** | Nothing has a category at first |
+| 8 | [The wizard, the overview and locking](wizard.md): **for review** | They are made of the other pages |
 
 ## Alternatives rejected
 

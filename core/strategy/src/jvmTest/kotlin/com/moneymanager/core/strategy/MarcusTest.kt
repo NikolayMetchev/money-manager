@@ -15,6 +15,7 @@ import com.moneymanager.core.engine.createEntity
 import com.moneymanager.core.model.AccountIdentifier
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.Fact
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -121,7 +122,7 @@ class MarcusTest {
                 database.import(export)
                 val before = database.balances()
                 for (change in listOf(SourceChange.REMOVE, SourceChange.RESTORE)) {
-                    val request = ImportRequest(time = AT, sourceChanges = mapOf(export.batch.source to change))
+                    val request = ImportRequest(time = AT.onTestDevice(), sourceChanges = mapOf(export.batch.source to change))
                     assertEquals(RequestStatus.SAVED, database.applyRequest(request).status)
                 }
                 assertEquals(before, database.balances())
@@ -167,7 +168,7 @@ class MarcusTest {
         }
 
     private suspend fun MoneyManagerDatabase.import(file: FileBatch) {
-        val result = applyRequest(ImportRequest(listOf(file), AT))
+        val result = applyRequest(ImportRequest(listOf(file), AT.onTestDevice()))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 
@@ -186,8 +187,8 @@ class MarcusTest {
         sortCode: String,
         number: String,
     ): Long =
-        createEntity(EntityKind.ACCOUNT, name, AT).also {
-            addEntityFacts(it, listOf(TypedFact.AccountId(AccountIdentifier.BankAccount("GB", sortCode, number))), AT)
+        createEntity(EntityKind.ACCOUNT, name, AT.onTestDevice()).also {
+            addEntityFacts(it, listOf(TypedFact.AccountId(AccountIdentifier.BankAccount("GB", sortCode, number))), AT.onTestDevice())
         }
 
     private suspend fun MoneyManagerDatabase.numberedAccounts() {
@@ -198,7 +199,11 @@ class MarcusTest {
     /** Santander's account, carrying its number, held by Alex Smith. */
     private suspend fun MoneyManagerDatabase.santanderHeldByItsHolder() {
         val santander = numberedAccount("Santander", BANK_SORT_CODE, BANK_NUMBER)
-        addEntityFacts(santander, listOf(TypedFact.Owner(createEntity(EntityKind.PERSON, "ALEX SMITH", AT))), AT)
+        addEntityFacts(
+            santander,
+            listOf(TypedFact.Owner(createEntity(EntityKind.PERSON, "ALEX SMITH", AT.onTestDevice()))),
+            AT.onTestDevice(),
+        )
     }
 
     private suspend fun marcus(

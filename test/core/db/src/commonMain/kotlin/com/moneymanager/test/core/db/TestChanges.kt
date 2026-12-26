@@ -1,0 +1,25 @@
+package com.moneymanager.test.core.db
+
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.model.ChangeStamp
+import com.moneymanager.core.model.Device
+import kotlin.time.Instant
+
+/** The device that tests change a database on, unless they are about devices. */
+val TEST_DEVICE = Device("test-device-0000-0000-0000-000000000000", "Test computer")
+
+/** A change made on the test device at this time. */
+fun Instant.onTestDevice(): ChangeStamp = ChangeStamp(this, TEST_DEVICE)
+
+/** Starts a change without the engine, for tests that write to the tables themselves. */
+suspend fun MoneyManagerDatabase.insertTestChange(at: String): Long {
+    this.importFoldersQueries.registerDevice(TEST_DEVICE.installation, TEST_DEVICE.name)
+    val device =
+        this.importFoldersQueries
+            .deviceByInstallation(TEST_DEVICE.installation)
+            .awaitAsOne()
+            .id
+    this.ledgerQueries.insertChange(at, device)
+    return this.ledgerQueries.lastId().awaitAsOne()
+}

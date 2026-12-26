@@ -22,6 +22,7 @@ import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
 import com.moneymanager.core.model.Unread
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -259,7 +260,7 @@ class ImportTest {
         }
 }
 
-internal val TIME = Instant.parse("2026-12-01T00:00:00Z")
+internal val TIME = Instant.parse("2026-12-01T00:00:00Z").onTestDevice()
 
 internal fun file(
     account: String,
@@ -292,7 +293,7 @@ internal fun file(
     return FileBatch(
         "$account.csv",
         mapOf(row to listOf(amountText)),
-        ImportBatch(SourceKey(account), producedAt = TIME, reading = Reading(account), records = listOf(record)),
+        ImportBatch(SourceKey(account), producedAt = TIME.time, reading = Reading(account), records = listOf(record)),
         amountText.encodeToByteArray(),
     )
 }

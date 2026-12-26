@@ -6,6 +6,7 @@ import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.applyRequest
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -31,7 +32,7 @@ class PrecisionLedgerTest {
                     2026-01-04,-7
                     """.trimIndent()
                 val read = assertIs<FileReading.Read>(readFile(SourceFile("a.csv", csv.encodeToByteArray()), now, listOf(strategy)))
-                val report = database.applyRequest(ImportRequest(listOf(read.file), now))
+                val report = database.applyRequest(ImportRequest(listOf(read.file), now.onTestDevice()))
                 assertEquals(RequestStatus.SAVED, report.status, report.problems.toString())
                 assertEquals(1, report.sources.single().unreadRows)
                 assertEquals(

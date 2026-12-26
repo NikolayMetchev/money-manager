@@ -8,6 +8,7 @@ import com.moneymanager.core.engine.AnswerAccount
 import com.moneymanager.core.engine.AnswerLine
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestDecision
+import com.moneymanager.core.model.EventTime
 
 /** What a person does about what files say: void, correct, refund, answer a gap, link a comparison's account and remove. */
 internal suspend fun SampleContext.addDecisions() {
@@ -32,16 +33,17 @@ internal suspend fun SampleContext.addDecisions() {
                         gapRecord,
                         ANSWERED_GAP,
                         listOf(
-                            AnswerLine(AnswerAccount.New("Coinvault Exchange Fees"), ether, BigDecimal("0.001")),
+                            AnswerLine(AnswerAccount.Fees(account("Coinvault Exchange")), ether, BigDecimal("0.001")),
                             AnswerLine(AnswerAccount.New("Paper Wallet"), ether, BigDecimal("0.099")),
                         ),
                     ),
-                    RequestDecision.LinkComparisonAccount(COMPARISON, "Coinvault Exchange", account("Coinvault Exchange")),
+                    RequestDecision
+                        .LinkComparisonAccount(COMPARISON, "Coinvault Exchange", AnswerAccount.Known(account("Coinvault Exchange"))),
                     RequestDecision.NothingMissing(record(EXCHANGE_FILE, "Withdrawal of BTC again"), CLOSED_GAP),
                     RequestDecision.Adopt(record(COMPARISON_FILE, "Referral reward")),
                     // The shop on each bank is a different payment.
                     RequestDecision.SameEvent(record(MONZO_FILE, "Weekly shop"), record(SANTANDER_FILE, TESCO_PAYMENT), same = false),
-                    RequestDecision.CorrectDate(record(MONZO_FILE, "Morning coffee"), dates.daysAgo(59)),
+                    RequestDecision.CorrectDate(record(MONZO_FILE, "Morning coffee"), EventTime.DateOnly(dates.daysAgo(59))),
                     RequestDecision.CorrectAmounts(cardAmounts()),
                 ),
         ),

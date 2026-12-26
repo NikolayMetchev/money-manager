@@ -9,6 +9,7 @@ import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.requireSaved
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.Fact
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,7 +23,7 @@ class MonzoLedgerTest {
             val personal = file("Monzo", "tx_personal", "Monzo Joint", "-12")
             val joint = file("Monzo Joint", "tx_joint", "Monzo", "12")
             withInMemoryLedger { database ->
-                val request = ImportRequest(listOf(personal.file, joint.file), NOW)
+                val request = ImportRequest(listOf(personal.file, joint.file), NOW.onTestDevice())
                 database.applyRequest(request).requireSaved()
                 database.applyRequest(request).requireSaved()
                 val legs = database.ledgerQueries.allLegs().awaitAsList()
@@ -60,7 +61,7 @@ class MonzoLedgerTest {
                         previous,
                     )
                 val batches = listOf(connection.read(download, NOW), connection.read(again, NOW, previous))
-                database.applyRequest(ImportRequest(time = NOW, downloads = batches)).requireSaved()
+                database.applyRequest(ImportRequest(time = NOW.onTestDevice(), downloads = batches)).requireSaved()
                 val legs = database.ledgerQueries.allLegs().awaitAsList()
                 val names = legs.map { it.account }.toSet()
                 assertEquals(2, names.size)

@@ -12,10 +12,20 @@ import com.moneymanager.core.model.Gap
 import com.moneymanager.core.model.GapKind
 import com.moneymanager.core.model.LineFigure
 import com.moneymanager.core.model.OrderNumber
+import com.moneymanager.core.model.PayPeriod
 import com.moneymanager.core.model.PersonIdentifier
 import com.moneymanager.core.model.PersonRecord
 import com.moneymanager.core.model.Place
 import com.moneymanager.core.model.TransactionIdentifier
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.minus
+import kotlinx.datetime.monthsUntil
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
+import kotlin.math.abs
 import kotlin.time.Instant
 
 /** What the rules said about one row, each part filled in by the first rule that gave it something that isn't blank. */
@@ -36,6 +46,7 @@ internal class Piece(
     var void: String? = null
     val gaps = mutableListOf<Gap>()
     var allBalances: Boolean? = null
+    var payPeriod: PayPeriod? = null
     val entities = mutableListOf<EntityRecord>()
     val order = OrderBuild()
     val sets = LinkedHashMap<String, Fact<String>>()
@@ -61,7 +72,7 @@ internal class LineBuild {
     var exchanged: Boolean? = null
     var partOf: String? = null
     var description: Fact<String>? = null
-    var figure: LineFigure? = null
+    var figures: List<LineFigure> = emptyList()
     var at: Fact<Instant>? = null
     var period: Pair<Instant, Instant>? = null
 }
@@ -95,22 +106,40 @@ internal fun runRules(
     rules: List<Rule>,
     row: Row,
     compiled: Compiled,
+    tracing: RowTracing? = null,
 ): Piece {
     val piece = Piece(row)
-    for (rule in rules) {
+    for ([index, rule] in rules.withIndex()) {
         val evaluation = Evaluation(row, piece.sets, compiled)
         if (!rule.conditions.all { evaluation.holds(it) }) continue
+        tracing?.applied?.add(index)
         val then = rule.then
         then.skip?.let { skip ->
             piece.skipped = evaluation.text(skip)?.value ?: rule.name ?: "Left out"
+            tracing?.skippedBy = index
+            tracing?.sets = piece.sets
             return piece
         }
         for ([name, value] in then.set) {
-            if (name !in piece.sets) evaluation.text(value)?.let { piece.sets[name] = it }
+            if (name !in piece.sets) {
+                evaluation.text(value)?.let {
+                    piece.sets[name] = it
+                    tracing?.said("set.$name", index)
+                }
+            } else if (tracing != null && evaluation.text(value) != null) {
+                tracing.said("set.$name", index)
+            }
+        }
+        if (tracing != null) {
+            // What this rule says by itself, whether or not an earlier one has said it.
+            val own = Piece(row).also { Evaluation(row, piece.sets, compiled).fill(then, it) }
+            own.parts().forEach { tracing.said(it, index) }
+            repeat(own.entities.size) { tracing.entities += index }
         }
         // Later parts of the same rule see what it has set.
         Evaluation(row, piece.sets, compiled).fill(then, piece)
     }
+    tracing?.sets = piece.sets
     return piece
 }
 
@@ -135,6 +164,7 @@ private fun Evaluation.fill(
     if (piece.void == null) then.void?.let { piece.void = text(it)?.value }
     piece.gaps += then.gaps.map { Gap(it.name, if (it.kind == GapKindPart.PART) GapKind.PART else GapKind.EVENT) }
     if (piece.allBalances == null) piece.allBalances = then.allBalances
+    if (piece.payPeriod == null) then.payPeriod?.let { piece.payPeriod = payPeriod(it) }
     then.account?.let { account(it) }?.let { piece.entities += it }
     then.person?.let { person(it) }?.let { piece.entities += it }
     then.order?.let { fillOrder(piece.order, it, piece) }
@@ -145,6 +175,60 @@ private fun Evaluation.fill(
         }
     }
 }
+
+private fun Evaluation.payPeriod(part: PayPeriodPart): PayPeriod? {
+    val payDay =
+        when (val time = time(part.payDay)?.value) {
+            is EventTime.DateOnly -> time.date
+            is EventTime.Exact -> time.instant.toLocalDateTime(TimeZone.UTC).date
+            null -> return null
+        }
+    val start =
+        part.yearStart
+            ?.let { text(it) }
+            ?.value
+            ?.trim() ?: "01-01"
+    val sameYear = runCatching { LocalDate.parse("${payDay.year}-$start") }.getOrNull() ?: return null
+    val yearStart = if (sameYear <= payDay) sameYear else sameYear.minus(1, DateTimeUnit.YEAR)
+
+    fun number(
+        value: Value?,
+        last: Int,
+    ): Int? =
+        value
+            ?.let { text(it) }
+            ?.value
+            ?.trim()
+            ?.toIntOrNull()
+            ?.takeIf { it in 1..last }
+
+    fun month(count: Int): PayPeriod {
+        val first = yearStart.plus(count - 1, DateTimeUnit.MONTH)
+        return PayPeriod(first, first.plus(1, DateTimeUnit.MONTH).minus(1, DateTimeUnit.DAY), yearStart)
+    }
+
+    fun week(count: Int): PayPeriod {
+        val first = yearStart.plus((count - 1) * DAYS, DateTimeUnit.DAY)
+        return PayPeriod(first, first.plus(DAYS - 1, DateTimeUnit.DAY), yearStart)
+    }
+
+    number(part.month, MONTHS)?.let { return month(it) }
+    number(part.week, WEEKS)?.let { return week(it) }
+    number(part.number, WEEKS)?.let { count ->
+        val months = yearStart.monthsUntil(payDay) + 1
+        val weeks = yearStart.daysUntil(payDay) / DAYS + 1
+        val fromMonth = abs(count - months)
+        val fromWeek = abs(count - weeks)
+        if (count <= MONTHS && fromMonth <= 1 && fromMonth <= fromWeek) return month(count)
+        if (fromWeek <= 1) return week(count)
+    }
+    return PayPeriod(payDay, payDay, yearStart)
+}
+
+// A year numbers 12 months, and up to week 56 for a fortnightly or four-weekly payroll.
+private const val MONTHS = 12
+private const val WEEKS = 56
+private const val DAYS = 7
 
 private fun Evaluation.identifiers(parts: Map<String, Value>): List<TransactionIdentifier> =
     parts.mapNotNull { [type, value] -> text(value)?.let { TransactionIdentifier(type, it.value.trim()) } }
@@ -175,11 +259,11 @@ private fun Evaluation.fillLine(
     if (line.exchanged == null) line.exchanged = part.exchanged
     if (line.partOf == null) line.partOf = part.partOf
     if (line.description == null) line.description = part.description?.let { text(it) }
-    if (line.figure == null) {
-        line.figure =
-            part.figure?.let { figure ->
-                val subject = text(figure.subject) ?: return@let null
-                val name = text(figure.figure) ?: return@let null
+    if (line.figures.isEmpty()) {
+        line.figures =
+            part.figures.mapNotNull { figure ->
+                val subject = text(figure.subject) ?: return@mapNotNull null
+                val name = text(figure.figure) ?: return@mapNotNull null
                 LineFigure(subject.value, name.value)
             }
     }

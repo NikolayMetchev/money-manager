@@ -3,18 +3,24 @@ package com.moneymanager.core.imports
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.engine.FileBatch
-import com.moneymanager.core.engine.ImportRequest
-import com.moneymanager.core.engine.RequestStatus
-import com.moneymanager.core.engine.applyRequest
+import com.moneymanager.core.model.ACCOUNT_NOT_CHOSEN
 import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.Fact
+import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.queries.FolderEntry
-import com.moneymanager.core.strategy.ACCOUNT_NOT_CHOSEN
+import com.moneymanager.core.queries.PdfQueries
 import com.moneymanager.core.strategy.FileReading
+import com.moneymanager.core.strategy.FolderScan
+import com.moneymanager.core.strategy.OpenedFile
 import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.core.strategy.Strategy
+import com.moneymanager.core.strategy.askingForAccount
+import com.moneymanager.core.strategy.connections
 import com.moneymanager.core.strategy.readFile
+import com.moneymanager.core.strategy.readStoredDownload
 import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.tasks.TaskScope
 import kotlin.time.Clock
@@ -28,148 +34,186 @@ private data class StoredFile(
 )
 
 /**
- * Reads the stored files again with the strategies as they are now, each with the strategy and the account it had. Only
- * what changed is written. [folders] limits it to the files found in them, and is every file when null.
+ * Reads the stored files and downloads again with the strategies as they are now, each with the strategy and the account
+ * it had, and saves none of it. Only what changed will be written. [folders] limits it to the files found in them,
+ * [sources] to those sources and [strategy] to what that strategy read; each is all when null.
+ *
+ * What was kept and never added is only read when [sources] names it: a file that no strategy read, or a download whose
+ * report wasn't confirmed.
+ *
+ * A person can say how the files are read: [readAs] is the strategy to read them with, and [typed] the pages of a PDF as
+ * typed, counted from 0, instead of what was typed before. Then nothing is held back for losing what was read before,
+ * as the person asked for it, and the report says what goes.
  */
-suspend fun ImportRun.readAgain(
+suspend fun ImportRun.prepareReadAgain(
     scope: TaskScope,
-    folders: List<FolderEntry>?,
+    folders: List<FolderEntry>? = null,
+    sources: Set<SourceKey>? = null,
+    strategy: String? = null,
     clock: () -> Instant = { Clock.System.now() },
-) {
+    readAs: String? = null,
+    typed: Map<Int, List<String>>? = null,
+): Adding {
     val wanted = folders?.flatMap { sourcesIn(it.id) }?.toSet()
-    val stored =
-        database.filesQueries
-            .filesToReadAgain()
-            .awaitAsList()
-            .map { StoredFile(it.source_id, it.name, it.checksum, Instant.parse(it.produced_at)) }
-            .filter { wanted == null || it.source in wanted }
-    val strategies = fileStrategies()
     val used =
         database.ledgerQueries
             .sourceStrategies()
             .awaitAsList()
             .associate { it.checksum to it.strategy }
+    val stored =
+        database.filesQueries
+            .filesToReadAgain(with_kept = if (sources == null) 0L else 1L)
+            .awaitAsList()
+            .map { StoredFile(it.source_id, it.name, it.checksum, Instant.parse(it.produced_at)) }
+            .filter { wanted == null || it.source in wanted }
+            .filter { sources == null || SourceKey(it.checksum) in sources }
+            .filter { strategy == null || used[it.checksum].equals(strategy, ignoreCase = true) }
+    val strategies = fileStrategies()
     val read = mutableListOf<FileBatch>()
+    val left = mutableListOf<Adding>()
     for ([index, file] in stored.withIndex()) {
         scope.report("File ${index + 1} of ${stored.size}", index.toFloat() / stored.size)
         runCatchingCancellable {
-            reread(file, used[file.checksum], strategies)?.let { read += it }
+            when (val reading = reread(file, used[file.checksum], strategies, readAs, typed)) {
+                is Reread.Read -> read += reading.file
+                is Reread.Left -> left += reading.why
+            }
         }.onFailure { failed ->
-            files += FileOutcome(null, file.name, RunStatus.FAILED)
-            needs(AttentionKind.FILE, file.name, failed.message ?: "It can't be read")
+            left += leftAs(file, RunStatus.FAILED, AttentionKind.FILE, failed.message ?: "It can't be read")
         }
     }
-    scope.report("Saving")
-    saveAgain(read, clock())
+    val adding =
+        Adding(
+            FolderScan.of(database, ChangeStamp(clock(), device), files = read),
+            read.associate { it.batch.source to Origin(null, it.fileName) },
+        )
+    val downloads = if (folders == null) downloadsAgain(scope, sources, strategy, clock) else nothing()
+    return left.fold(adding) { all, one -> all + one } + downloads
 }
 
-private suspend fun ImportRun.saveAgain(
-    read: List<FileBatch>,
-    time: Instant,
-) {
-    if (read.isEmpty()) return
-    val together = database.applyRequest(ImportRequest(files = read, time = time))
-    if (together.status == RequestStatus.SAVED) {
-        saved(together)
-        together.sources.forEach { fileRead(null, it) }
-        return
-    }
-    for (file in read) {
-        val alone = database.applyRequest(ImportRequest(files = listOf(file), time = time))
-        if (alone.status == RequestStatus.SAVED) {
-            saved(alone)
-            alone.sources.forEach { fileRead(null, it) }
-        } else {
-            files += FileOutcome(null, file.fileName, RunStatus.FAILED)
-            needs(AttentionKind.FAILED, file.fileName, problemsOf(alone) ?: "It was refused")
-        }
-    }
+/** What reading one stored file again came to. */
+private sealed interface Reread {
+    class Read(
+        val file: FileBatch,
+    ) : Reread
+
+    class Left(
+        val why: Adding,
+    ) : Reread
 }
+
+private fun ImportRun.leftAs(
+    file: StoredFile,
+    status: RunStatus,
+    kind: AttentionKind?,
+    reason: String,
+    unread: Int = 0,
+) = Adding(
+    nothing().found,
+    files = listOf(FileOutcome(null, file.name, status, unread = unread)),
+    attention = listOfNotNull(kind?.let { Attention(it, file.name, reason) }),
+)
 
 private suspend fun ImportRun.reread(
     file: StoredFile,
-    strategyName: String?,
+    stored: String?,
     strategies: List<Strategy>,
-): FileBatch? {
-    val own = strategies.filter { it.name.equals(strategyName, ignoreCase = true) }
-    if (strategyName != null && own.isEmpty()) {
-        files += FileOutcome(null, file.name, RunStatus.NO_STRATEGY)
-        return null
-    }
+    readAs: String?,
+    typed: Map<Int, List<String>>?,
+): Reread {
+    val strategyName = readAs ?: stored
     // A person may have chosen it among several, so its own strategy isn't asked whether it still fits best.
-    val candidates =
-        own.map { it.copy(recognise = it.recognise?.copy(conditions = emptyList())) }.ifEmpty { strategies }
+    val own = strategyName?.let { strategies.chosen(it) }.orEmpty()
+    if (strategyName != null && own.isEmpty()) return Reread.Left(leftAs(file, RunStatus.NO_STRATEGY, null, ""))
+    val candidates = own.ifEmpty { strategies }
     val account =
-        accountOf(file.source)
+        database
+            .chosenOrOwnAccount(file.source)
             ?.let { AccountRecord(listOf(Fact(database.entitiesQueries.entityName(it).awaitAsOne())), emptyList()) }
     val bytes = database.filesQueries.originalFile(file.source).awaitAsOne()
-    val source = SourceFile(file.name, bytes, account, typedPages(file.source))
-    val reason =
-        when (val reading = readFile(source, file.producedAt, candidates)) {
-            is FileReading.Read -> {
-                return reading.file.takeUnless { keptBack(file, it) }
-            }
-
-            is FileReading.CannotRead -> {
-                reading.reason
-            }
-
-            FileReading.NotRecognised -> {
-                "No strategy fits it any more"
-            }
-
-            is FileReading.Several -> {
-                "Several strategies fit: ${reading.strategies.joinToString()}"
-            }
+    val source = SourceFile(file.name, bytes, account, typed ?: database.typedPages(file.source))
+    var reading = readFile(source, file.producedAt, candidates)
+    // One that was never read, or that a person says how to read, is asked about, as when it arrived.
+    if (stored == null || readAs != null) {
+        reading = reading.askingForAccount(account)
+        if (reading !is FileReading.Read) {
+            val said =
+                reading.takeUnless { readAs != null && it == FileReading.NotRecognised }
+                    ?: FileReading.CannotRead("$readAs can't read it: it hasn't its columns")
+            val question = Question(null, file.name, source, said, readAs = readAs)
+            return Reread.Left(Adding(nothing().found, questions = listOf(question)))
         }
-    files += FileOutcome(null, file.name, RunStatus.FAILED)
-    needs(AttentionKind.FILE, file.name, reason)
-    return null
+    }
+    val reason =
+        when (val read = reading) {
+            is FileReading.Read -> return if (readAs == null && typed == null) keptBack(file, read.file) else Reread.Read(read.file)
+            is FileReading.CannotRead -> read.reason
+            FileReading.NotRecognised -> "No strategy fits it any more"
+            is FileReading.Several -> "Several strategies fit: ${read.strategies.joinToString()}"
+        }
+    return Reread.Left(leftAs(file, RunStatus.FAILED, AttentionKind.FILE, reason))
 }
-
-/** The account a person chose for the file, else the one that all its own lines are on. */
-private suspend fun ImportRun.accountOf(source: Long): Long? =
-    database.strategiesQueries.chosenAccount(source).awaitAsOneOrNull()
-        ?: database.strategiesQueries
-            .ownLineAccounts(source)
-            .awaitAsList()
-            .singleOrNull()
 
 /** Holds back a reading that would lose what was read before, and says so. */
 private suspend fun ImportRun.keptBack(
     file: StoredFile,
     read: FileBatch,
-): Boolean {
-    val lost = database.lostRows(file.source, read) ?: return false
+): Reread {
+    val lost = database.lostRows(file.source, read) ?: return Reread.Read(read)
     val unknown =
         if (read.batch.unread.any { it.reason == ACCOUNT_NOT_CHOSEN }) {
             " The account that was chosen for it isn't recorded."
         } else {
             ""
         }
-    files += FileOutcome(null, file.name, RunStatus.HELD, unread = read.batch.unread.size)
-    needs(AttentionKind.UNREAD, file.name, "$lost. Nothing of it was changed.$unknown")
-    return true
+    val reason = "$lost. Nothing of it was changed.$unknown"
+    return Reread.Left(leftAs(file, RunStatus.HELD, AttentionKind.UNREAD, reason, read.batch.unread.size))
 }
 
-private suspend fun ImportRun.typedPages(source: Long): Map<Int, List<String>> {
+/** What a person typed of the pages of a PDF, as its latest reading has them. */
+suspend fun MoneyManagerDatabase.typedPages(source: Long): Map<Int, List<String>> {
     val latest =
-        database.filesQueries
+        filesQueries
             .readings(source)
             .awaitAsList()
             .lastOrNull() ?: return emptyMap()
     val typed =
-        database.filesQueries
+        filesQueries
             .pdfPages(latest)
             .awaitAsList()
             .filter { it.method == "TYPED" }
             .map { it.page }
-            .toSet()
-    return database.filesQueries
-        .pdfLines(latest)
-        .awaitAsList()
-        .filter { it.page in typed }
-        .groupBy({ it.page.toInt() }, { it.text })
+    val lines =
+        filesQueries
+            .pdfLines(latest)
+            .awaitAsList()
+            .groupBy({ it.page }, { it.text })
+    // A typed page with no lines is one that was blanked, and it stays so.
+    return typed.associate { it.toInt() to lines[it].orEmpty() }
+}
+
+/**
+ * The text of the PDF [source] line by line, a page at a time: as it was last read, or read now where nothing has. A page
+ * that nothing can read is empty, and so is a file that can't be opened.
+ */
+suspend fun MoneyManagerDatabase.pdfText(
+    source: Long,
+    name: String,
+    bytes: ByteArray,
+): List<List<String>> {
+    val pdfs = PdfQueries(this)
+    val count = pdfs.pageCount(source)
+    if (count > 0) {
+        return (0 until count).map { index ->
+            pdfs
+                .page(source, index)
+                ?.lines
+                ?.map { it.text }
+                .orEmpty()
+        }
+    }
+    return runCatchingCancellable { OpenedFile(SourceFile(name, bytes)).pages().map { page -> page.lines.map { it.text } } }
+        .getOrDefault(emptyList())
 }
 
 private suspend fun ImportRun.sourcesIn(folder: Long): List<Long> =
@@ -177,3 +221,51 @@ private suspend fun ImportRun.sourcesIn(folder: Long): List<Long> =
         .filesInFolder(folder)
         .awaitAsList()
         .mapNotNull { database.importFoldersQueries.folderFileSource(it.id).awaitAsOneOrNull() }
+
+private suspend fun ImportRun.downloadsAgain(
+    scope: TaskScope,
+    sources: Set<SourceKey>?,
+    strategy: String?,
+    clock: () -> Instant,
+): Adding {
+    val stored =
+        database.downloadsQueries
+            .downloadsToReadAgain()
+            .awaitAsList()
+            .filter { if (sources == null) it.was_read else SourceKey(it.download_key) in sources }
+            .filter { strategy == null || it.strategy_name.equals(strategy, ignoreCase = true) }
+    if (stored.isEmpty()) return nothing()
+    var adding = nothing()
+    for ([index, download] in stored.withIndex()) {
+        scope.report("Download ${index + 1} of ${stored.size}", index.toFloat() / stored.size)
+        val name = download.connection_name
+        runCatchingCancellable {
+            val connection = database.connections(removed = true, id = download.connection_id).single()
+            val key = SourceKey(download.download_key)
+            val batch = database.readStoredDownload(connection, download.source_id, key.value, Instant.parse(download.produced_at))
+            val lost = database.lostItems(download.source_id, batch)
+            adding +=
+                if (lost == null) {
+                    Adding(
+                        FolderScan.of(database, ChangeStamp(clock(), device), downloads = listOf(batch)),
+                        mapOf(key to Origin(download.strategy_name, name)),
+                        downloads = listOf(PreparedConnection(name, download.strategy_name, key, emptyList(), download.was_read)),
+                    )
+                } else {
+                    Adding(
+                        nothing().found,
+                        downloadOutcomes = listOf(DownloadOutcome(name, download.strategy_name, RunStatus.HELD)),
+                        attention = listOf(Attention(AttentionKind.UNREAD, name, "$lost. Nothing of it was changed.")),
+                    )
+                }
+        }.onFailure { failed ->
+            adding +=
+                Adding(
+                    nothing().found,
+                    downloadOutcomes = listOf(DownloadOutcome(name, download.strategy_name, RunStatus.FAILED)),
+                    attention = listOf(Attention(AttentionKind.FAILED, name, failed.message ?: "It can't be read")),
+                )
+        }
+    }
+    return adding
+}

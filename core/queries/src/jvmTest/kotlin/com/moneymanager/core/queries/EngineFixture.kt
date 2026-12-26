@@ -22,6 +22,7 @@ import com.moneymanager.core.model.Reading
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
@@ -89,7 +90,7 @@ internal fun statement(
 }
 
 internal suspend fun MoneyManagerDatabase.import(vararg files: FileBatch) {
-    applyRequest(ImportRequest(files.toList(), NOW)).requireSaved()
+    applyRequest(ImportRequest(files.toList(), NOW.onTestDevice())).requireSaved()
 }
 
 internal fun engineLedger(test: suspend (MoneyManagerDatabase) -> Unit) = runTest { withInMemoryLedger { test(it) } }

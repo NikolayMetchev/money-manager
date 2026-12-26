@@ -148,6 +148,24 @@ class DatabasesTest {
 
             assertEquals(listOf("opening cloud", "closing cloud"), events)
         }
+
+    @Test
+    fun a_database_that_is_gone_stays_listed_until_it_is_taken_off() =
+        runTest {
+            databases.create("first")
+            databases.create("second")
+            store.present -= "first"
+
+            assertEquals(
+                listOf(KnownDatabase("second", isThere = true, isOpen = true), KnownDatabase("first", isThere = false, isOpen = false)),
+                databases.listed(),
+            )
+
+            databases.forget("first")
+
+            assertEquals(listOf("second"), databases.listed().map { it.location })
+            assertFailsWith<IllegalArgumentException> { databases.forget("second") }
+        }
 }
 
 private class MapSettings : LocalSettings {
@@ -178,7 +196,7 @@ private class FakeStore : LedgerStore {
         if (location in broken) throw LedgerOpenException("This file is not a Money Manager database.")
         present += location
         val driver = NoDriver { closed += location }
-        return Ledger(location, driver) { ByteArray(0) }
+        return Ledger(location, driver, this) { ByteArray(0) }
     }
 
     override suspend fun replace(

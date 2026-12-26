@@ -17,6 +17,7 @@ kmp_library(
     android = True,
     android_deps = ["@maven_kmp//:cryptography_provider_jdk"],
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    jvm_android_srcs = glob(["src/jvmAndroidMain/kotlin/**/*.kt"]),
     jvm_deps = ["@maven_kmp//:cryptography_provider_jdk"],
     keep_deps = [
         "@maven_kmp//:cryptography_provider_jdk",
@@ -30,6 +31,7 @@ kmp_library(
         "macosArm64",
         "mingwX64",
     ],
+    non_jvm_srcs = glob(["src/nonJvmMain/kotlin/**/*.kt"]),
     plugins = ["serialization"],
     visibility = ["//visibility:public"],
     web_deps = ["@maven_kmp//:cryptography_provider_webcrypto"],
@@ -57,7 +59,10 @@ kmp_test(
     name = "test",
     associate = ":engine",
     common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
-    jvm_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],
+    jvm_deps = [
+        "@maven_kmp//:sqldelight_sqlite_driver",
+        "//core/sampledata",
+    ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],
     native_targets = [

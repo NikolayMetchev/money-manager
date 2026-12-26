@@ -215,7 +215,11 @@ export function opfsStore(pool) {
       for (const file of [name, `${name}-journal`]) if (exists(file)) pool.unlink(path(file));
     },
     read: (name) => pool.exportFile(path(name)),
-    write: (name, bytes) => pool.importDb(path(name), bytes),
+    // The pool holds a fixed number of files, so room is made for the database and its journal.
+    write: async (name, bytes) => {
+      await pool.reserveMinimumCapacity(pool.getFileCount() + 2);
+      return pool.importDb(path(name), bytes);
+    },
   };
 }
 

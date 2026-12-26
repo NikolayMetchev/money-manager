@@ -33,6 +33,7 @@ val builtInStrategies: List<Strategy> by lazy {
         REVOLUT_X_API,
         UK_PAYSLIP_PDF,
         UK_P60_PDF,
+        TYPED_PAY,
         KOINLY_CSV,
         ACCOINTING_EXCEL,
         GNUCASH_SQLITE,

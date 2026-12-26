@@ -8,19 +8,19 @@ import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.requireSaved
 import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.strategy.FileReading
 import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.core.strategy.readFile
 import kotlin.random.Random
-import kotlin.time.Instant
 
 internal class SampleContext(
     val database: MoneyManagerDatabase,
     val dates: SampleDates,
     val random: Random,
     val seed: Int,
-    val now: Instant,
+    val now: ChangeStamp,
 ) {
     suspend fun apply(request: ImportRequest) {
         database.applyRequest(request).requireSaved()
@@ -34,7 +34,7 @@ internal class SampleContext(
         typed: Map<Int, List<String>> = emptyMap(),
     ): FileBatch {
         val record = account?.let { AccountRecord(listOf(Fact(it)), emptyList()) }
-        val reading = readFile(SourceFile(name, bytes, record, typed), now)
+        val reading = readFile(SourceFile(name, bytes, record, typed), now.time)
         check(reading is FileReading.Read) { "$name was not read: $reading" }
         check(
             reading.file.batch.unread

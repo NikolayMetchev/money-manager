@@ -17,6 +17,7 @@ adds it (`fragment_srcs`, `fragment_refines`). The Kotlin toolchain is `//bazel/
 The native compile is `native.bzl`, on the toolchain in `//bazel/kmp/native`.
 """
 
+load("@rules_java//java:java_import.bzl", "java_import")
 load("@rules_java//java:java_test.bzl", "java_test")
 load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library")
 load("@bazel_skylib//rules:copy_file.bzl", "copy_file")
@@ -379,9 +380,22 @@ def kmp_library(
         # the generated code (which uses nothing of the module's own) compiles on its own and is exported.
         # konanc gets it as commonMain, beside the module's sources, as KGP compiles it.
         for platform in (["jvm"] if jvm else []) + (["android"] if android else []):
+            compiled = "%s_sqldelight_%s_compiled" % (name, platform)
             kt_jvm_library(
-                name = "%s_sqldelight_%s" % (name, platform),
+                name = compiled,
                 srcs = [sqldelight],
+                deps = _on(platform, exports),
+                exports = _on(platform, exports),
+                tags = tags,
+                target_compatible_with = ANDROID_ONLY if platform == "android" else JVM_ONLY,
+                visibility = ["//visibility:private"],
+            )
+
+            # The JetBrains Bazel plugin makes a module without sources of a library that only has generated ones,
+            # and gives it no jar, so an IDE or Qodana never sees the database. An import is a jar to it.
+            java_import(
+                name = "%s_sqldelight_%s" % (name, platform),
+                jars = [":%s.jar" % compiled],
                 deps = _on(platform, exports),
                 exports = _on(platform, exports),
                 tags = tags,

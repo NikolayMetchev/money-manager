@@ -10,6 +10,7 @@ import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.previewRequest
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,7 +37,7 @@ class DownloadStorageTest {
                         }
                     }
                 val download = connections.prepareDownload(connection, server)
-                val request = ImportRequest(time = now, downloads = listOf(download.batch))
+                val request = ImportRequest(time = now.onTestDevice(), downloads = listOf(download.batch))
                 val preview = database.previewRequest(request)
                 assertEquals(RequestStatus.READY, preview.report.status)
                 assertTrue(
@@ -99,7 +100,7 @@ class DownloadStorageTest {
                 val bob = connections.register("Bob", "Bank")
                 val first = FakeServer { _, _ -> ok("""{"items":[]}""") }
                 val downloaded = connections.prepareDownload(alice, first)
-                val saved = database.applyRequest(ImportRequest(time = now, downloads = listOf(downloaded.batch)))
+                val saved = database.applyRequest(ImportRequest(time = now.onTestDevice(), downloads = listOf(downloaded.batch)))
                 assertEquals(RequestStatus.SAVED, saved.status)
                 now += 10.days
                 val second = FakeServer { _, _ -> ok("""{"items":[]}""") }

@@ -3,6 +3,9 @@ package com.moneymanager.remotestorage.googledrive
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.credentialvault.StoredGoogleAccount
 import com.moneymanager.credentialvault.VaultState
+import com.moneymanager.credentialvault.bundleOrNull
+import com.moneymanager.remotestorage.NeedsPerson
+import com.moneymanager.remotestorage.isUnattended
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
@@ -33,7 +36,7 @@ private val accessTokensLock = Mutex()
 /**
  * Google OAuth tokens per OAuth client id. The long-lived **refresh token** and its granted scopes live
  * in the encrypted [vault] (outside any database, so a wiped or cloud-hydrated database keeps its
- * Google sign-in); reading them may prompt the user to unlock the vault. The short-lived **access
+ * Google sign-in); reading them may prompt the user to unlock the vault, unless the call is unattended. The short-lived **access
  * token** is cached in memory only.
  *
  * One token set per OAuth client means re-using the same client across databases shares the Google
@@ -95,7 +98,12 @@ class GoogleDriveAccountStore(
         vault.update(REASON) { it.withoutGoogleAccount(clientId, deletedAt) }
     }
 
-    private suspend fun account(clientId: String): StoredGoogleAccount? = vault.requireUnlocked(REASON).googleAccount(clientId)
+    private suspend fun account(clientId: String): StoredGoogleAccount? {
+        if (!isUnattended()) return vault.requireUnlocked(REASON).googleAccount(clientId)
+        // Locked, the file may hold a sign-in. With no file there is none.
+        if (vault.state.value is VaultState.Locked) throw NeedsPerson(NeedsPerson.What.CREDENTIALS_PASSWORD)
+        return vault.bundleOrNull()?.googleAccount(clientId)
+    }
 
     private companion object {
         const val REASON = "Connect to Google Drive"

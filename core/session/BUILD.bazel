@@ -23,6 +23,7 @@ kmp_library(
     deps = [
         "//app/tasks",
         "//core/db",
+        "//core/engine",
         "//utils/files",
         "//utils/localsettings",
         "@maven_kmp//:kotlinx_coroutines_core",

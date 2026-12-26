@@ -51,7 +51,8 @@ data class CloseResult(
 suspend fun CloudDatabases.closeQuestion(databases: Databases): CloseQuestion? {
     val ledger = databases.current.value ?: return null
     val binding = binding(ledger.location) ?: return null
-    val comparison = runCatchingCancellable { check(ledger) }.getOrNull()
+    // Closing asks nothing but what the person is shown, so it opens no browser.
+    val comparison = look(ledger).let { state -> state.comparison.takeIf { state.trouble == null } }
     return CloseQuestion(
         name = binding.name,
         comparison = comparison,

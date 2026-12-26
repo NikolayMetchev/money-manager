@@ -2,6 +2,7 @@ package com.moneymanager.core.db
 
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import com.moneymanager.test.core.db.insertTestChange
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -35,8 +36,7 @@ class SnapshotTest {
                             val removed = ledger.lastId().awaitAsOne()
                             ledger.insertFile(removed, "large.csv", "removed")
                             database.filesQueries.insertBlob(removed, ByteArray(1024 * 1024))
-                            ledger.insertChange("2026-12-03T00:00:00Z")
-                            val change = ledger.lastId().awaitAsOne()
+                            val change = database.insertTestChange("2026-12-03T00:00:00Z")
                             database.eraseSourceWithHistory(removed, change)
                         }
                         val before = database.ledgerQueries.mark().awaitAsOne()

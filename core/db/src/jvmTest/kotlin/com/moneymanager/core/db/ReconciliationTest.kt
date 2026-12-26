@@ -2,6 +2,7 @@ package com.moneymanager.core.db
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.test.core.db.insertTestChange
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -37,9 +38,9 @@ class ReconciliationTest {
                 ledger.linkRow(total, source, 0, 1)
                 reconciliation.saveStatedTotal(total, "Acme #42", "Income tax", 1, 10)
                 assertEquals("4120", reconciliation.totalAmountsForFigure("Acme #42", "Income tax").awaitAsOne().amount)
-                ledger.insertTransaction("2026-12-01", "")
+                ledger.insertTransaction("2026-12-01", 0, 1, "")
                 val transaction = ledger.lastId().awaitAsOne()
-                ledger.insertLeg(transaction, "Bank", "GBP", "640")
+                ledger.insertLeg(transaction, "Bank", "GBP", "640", "2026-12-01", 0, 1)
                 val leg = ledger.lastId().awaitAsOne()
                 assertFails { ledger.matchLine(balance, leg) }
                 ledger.deleteTransaction(transaction)
@@ -55,8 +56,7 @@ class ReconciliationTest {
                 entities.insertEntity("ACCOUNT", "Bank")
                 val bank = ledger.lastId().awaitAsOne()
                 entities.insertAccount(bank)
-                ledger.insertChange("2026-12-02T00:00:00Z")
-                val change = ledger.lastId().awaitAsOne()
+                val change = database.insertTestChange("2026-12-02T00:00:00Z")
                 val decisions = database.decisionsQueries
                 decisions.insertDecision(change)
                 reconciliation.linkComparisonAccount(ledger.lastId().awaitAsOne(), wallet, bank)
@@ -87,8 +87,7 @@ class ReconciliationTest {
                 val answerSource = ledger.lastId().awaitAsOne()
                 ledger.insertRecord(answerSource, "2026-12-01", "Fee")
                 val answer = ledger.lastId().awaitAsOne()
-                ledger.insertChange("2026-12-03T00:00:00Z")
-                val change = ledger.lastId().awaitAsOne()
+                val change = database.insertTestChange("2026-12-03T00:00:00Z")
                 database.decisionsQueries.insertDecision(change)
                 val decision = ledger.lastId().awaitAsOne()
                 database.decisionsQueries.insertRecordTarget(decision, record)

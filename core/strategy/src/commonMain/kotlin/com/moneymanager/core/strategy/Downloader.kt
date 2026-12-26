@@ -44,12 +44,17 @@ class Download(
 class Downloader(
     private val strategy: Strategy,
     secrets: Map<String, String>,
+    // / The servers the secrets were given for, as [serverOf] writes them.
+    servers: Set<String>,
     private val http: HttpTransport = PlatformTransport(),
     private val clock: () -> Instant = { Clock.System.now() },
     private val sleep: suspend (Long) -> Unit = { delay(it.milliseconds) },
 ) {
+    // / Set for a try of the server: one item of `for`, the newest window and one page of each request.
+    internal var trial: Trial? = null
+
     private val api = requireNotNull(strategy.api) { "${strategy.name} isn't an API strategy" }
-    private val signer = Signer(api.auth, secrets, http, api.url.trimEnd('/'), clock)
+    internal val signer = Signer(api.auth, secrets, http, api.url.trimEnd('/'), clock, servers)
     private val compiled = Compiled()
     private var lastSent: Instant? = null
 
@@ -64,9 +69,14 @@ class Downloader(
             val parents =
                 request.forEach?.let { name -> walk.items[name].orEmpty().map { [item, scopes] -> scopes + (name to item.element) } }
                     ?: listOf(emptyMap())
-            for (scopes in parents) {
-                val row = walk.row(Item(JsonNull), scopes)
-                if (request.conditions.all { Evaluation(row, emptyMap(), compiled).holds(it) }) walk.request(request, scopes)
+            val wanted =
+                parents.asSequence().filter { scopes ->
+                    val row = walk.row(Item(JsonNull), scopes)
+                    request.conditions.all { Evaluation(row, emptyMap(), compiled).holds(it) }
+                }
+            for (scopes in if (trial == null) wanted else wanted.take(1)) {
+                trial?.request = request.name
+                walk.request(request, scopes)
             }
         }
         return Download(walk.exchanges, walk.covered, walk.errors, walk.failedRequests)
@@ -114,7 +124,8 @@ class Downloader(
                 return
             }
             var reached: Instant? = null
-            for (each in windows(window, now, since)) {
+            val all = windows(window, now, since)
+            for (each in if (trial == null) all else all.takeLast(1)) {
                 val bounds =
                     listOfNotNull(
                         window.from to windowText(each.from, window.format),
@@ -154,6 +165,7 @@ class Downloader(
                     val found = itemsOf(json, request.items, null)
                     exchanges += sent.exchange(scopes)
                     items.getOrPut(request.name) { mutableListOf() } += found.map { item -> item to scopes }
+                    if (trial != null) return WindowEnd.DONE
                     asked = paging?.let { p -> next(p, whole, found) } ?: return WindowEnd.DONE
                 }
                 errors += "${request.name}: more than $MAX_PAGES pages"
@@ -173,9 +185,20 @@ class Downloader(
                 window: Window?,
             ): WindowEnd {
                 failedRequests += sent.failedExchange()
+                trial?.failed?.put(request.name, request.ok.filterNot { condition -> holds(whole, condition) })
                 val skip = window?.skip.orEmpty()
                 if (json != null && skip.isNotEmpty() && skip.all { condition -> holds(whole, condition) }) return WindowEnd.SKIPPED
-                errors += "${request.name}: the server answered ${sent.reply.status}: ${sent.reply.body.take(ERROR_LENGTH)}"
+                errors +=
+                    if (sent.reply.status in REDIRECTS) {
+                        val elsewhere =
+                            sent.reply.headers["location"]
+                                ?.let(::serverOf)
+                                ?.let { " to $it" }
+                                .orEmpty()
+                        "${request.name}: the server answered ${sent.reply.status} and pointed$elsewhere, which isn't followed"
+                    } else {
+                        "${request.name}: the server answered ${sent.reply.status}: ${sent.reply.body.take(ERROR_LENGTH)}"
+                    }
                 return WindowEnd.FAILED
             }
 
@@ -286,12 +309,9 @@ class Downloader(
                         val call = signer.sign(unsigned)
                         sentRequest = true
                         val first = http.send(call)
-                        signer.answer(call, first)?.let { http.send(it) } ?: first
-                    } catch (e: MissingSecretException) {
-                        throw e
-                    } catch (e: CancellationException) {
-                        throw e
+                        signer.answer(unsigned, call, first)?.let { http.send(it) } ?: first
                     } catch (e: Exception) {
+                        if (endsDownload(e)) throw e
                         if (sentRequest) failedRequests += failedExchange(request, unsigned, requestedAt)
                         errors += "${request.name}: ${e.message}"
                         return null
@@ -305,6 +325,9 @@ class Downloader(
             }
             return null
         }
+
+        // What no other request would survive either, or must be asked of a person.
+        private fun endsDownload(e: Exception) = e is MissingSecretException || e is ServerNotAllowedException || e is CancellationException
 
         private suspend fun pace() {
             val every = api.pace.every
@@ -389,6 +412,7 @@ internal fun percentDecode(text: String): String {
 
 private val ENCODED = Regex("%[0-9A-Fa-f]{2}")
 private val OK = 200..299
+private val REDIRECTS = 300..399
 private const val MAX_PAGES = 10_000
 private const val ERROR_LENGTH = 200
 private const val MILLIS = 1000L

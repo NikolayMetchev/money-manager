@@ -1,0 +1,82 @@
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+load("//bazel/kmp:defs.bzl", "kmp_library")
+load("//bazel/kmp:optional.bzl", "WEB_ONLY")
+load("//bazel/kmp:web.bzl", "WEB_TARGETS", "kt_web_dist", "kt_web_executable")
+
+# The v2 app in a browser (docs/v2/plan), beside `//app/main/web` until it takes its place:
+# bazel run --config=web //screens/web:serve -- 8080
+# gazelle:kmp_generate true
+# gazelle:kmp_targets web
+# gazelle:kmp_main_platform web
+# gazelle:kmp_plugins compose
+# The database worker that Main.kt starts by URL, which no import names.
+# gazelle:kmp_keep_dep //utils/sqlite3/worker webMain
+
+[
+    kt_web_executable(
+        name = "program_" + target,
+        base_name = "money-manager",
+        library = ":web_" + target,
+        target = target,
+        target_compatible_with = WEB_ONLY,
+    )
+    for target in WEB_TARGETS
+]
+
+# The site: index.html and loader.mjs, which starts the wasmJs program or, without WasmGC, the js one.
+kt_web_dist(
+    name = "dist",
+    srcs = glob(["site/*"]),
+    programs = [":program_" + target for target in WEB_TARGETS],
+    runtime_jars = ["@skiko_wasm_runtime//file"],
+    target_compatible_with = WEB_ONLY,
+)
+
+# `bazel run --config=web //screens/web:serve [-- <port>]` serves the site at http://127.0.0.1:8080/.
+sh_binary(
+    name = "serve",
+    srcs = ["//bazel/kmp/web:serve.sh"],
+    args = [
+        "$(rootpath //bazel/kmp/testing/web:node)",
+        "$(rootpath //bazel/kmp/web:serve.mjs)",
+        "$(rootpath :dist)",
+    ],
+    data = [
+        ":dist",
+        "//bazel/kmp/testing/web:node",
+        "//bazel/kmp/web:serve.mjs",
+    ],
+    target_compatible_with = WEB_ONLY,
+)
+
+kmp_library(
+    name = "web",
+    jvm = False,
+    keep_deps = ["//utils/sqlite3/worker"],
+    plugins = ["compose"],
+    visibility = ["//visibility:public"],
+    web_deps = [
+        "//core/cloud",
+        "//core/db",
+        "//core/strategy",
+        "//pages/sources",
+        "//pages/wizard",
+        "//screens/database",
+        "//screens/parts",
+        "//screens/shell",
+        "//utils/credentialvault",
+        "//utils/googledrive",
+        "//utils/localsettings",
+        "//utils/sqlite3/driver",
+        "//utils/sqlite3/worker",
+        "@maven_kmp//:androidx_compose_runtime",
+        "@maven_kmp//:compose_ui",
+        "@maven_kmp//:kotlinx_browser",
+        "@maven_kmp//:kotlinx_coroutines_core",
+    ],
+    web_srcs = glob(["src/main/kotlin/**/*.kt"]),
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+)

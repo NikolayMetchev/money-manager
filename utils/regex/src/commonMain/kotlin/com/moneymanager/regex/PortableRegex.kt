@@ -30,3 +30,6 @@ expect class PortableRegex(
  * actualized by a typealias. Nor is it called `find`, or [Regex]'s own member would shadow it where the two are one.
  */
 expect fun PortableRegex.firstMatch(input: CharSequence): MatchResult?
+
+/** Where in the input the group called [name] matched, or null if it matched nothing. [name] must be one of the pattern's. */
+expect fun MatchResult.groupRange(name: String): IntRange?

@@ -1,7 +1,9 @@
 package com.moneymanager.core.queries
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import kotlin.time.Instant
 
 enum class SourceKind { FILE, DOWNLOAD, CATALOGUE, TYPED }
 
@@ -23,6 +25,34 @@ data class SourceSummary(
     val lastDate: String?,
 )
 
+/** One request of a download. Its body is null if it wasn't kept, as that of a login never is. */
+data class SourceRequest(
+    val method: String,
+    val url: String,
+    val response: String?,
+    val requestedAt: Instant = Instant.DISTANT_PAST,
+    val respondedAt: Instant? = null,
+    /** Only those that are known to hold no secret are kept. */
+    val headers: List<Pair<String, String>> = emptyList(),
+)
+
+/** What became of a row, to list only those. */
+enum class RowFilter {
+    ALL,
+
+    /** It couldn't be read. */
+    UNREAD,
+
+    /** It is part of a payment. */
+    PAYMENT,
+
+    /** It isn't counted yet. */
+    WAITING,
+
+    /** Nothing was made of it. */
+    NOTHING,
+}
+
 /** What one record of a row became. */
 data class RowOutcome(
     val line: Long,
@@ -38,13 +68,31 @@ data class SourceRowEntry(
     val error: String?,
     val cells: List<String>,
     val outcomes: List<RowOutcome>,
+    /** The column of each of [cells]: an empty cell isn't there. */
+    val cellColumns: List<Long> = emptyList(),
 )
+
+/** Rows of every sheet. */
+const val ANY_SHEET: Long = -1
 
 /** A row of a source, to read the following ones from. */
 data class RowPosition(
     val sheet: Long,
     val row: Long,
 )
+
+/** A row of a file, or an item of a download, to open its source at. */
+sealed interface SourceSpot {
+    /** A row of a file. Of a download it is the item of the response, both counted in the order that they came. */
+    data class Row(
+        val position: RowPosition,
+    ) : SourceSpot
+
+    data class Item(
+        val request: Long,
+        val path: String,
+    ) : SourceSpot
+}
 
 /** The Sources place: what has the app been told, and by whom? */
 class SourceQueries(
@@ -85,6 +133,68 @@ class SourceQueries(
             )
         }
 
+    /** Everything the app has been told, but the catalogue's lists. */
+    suspend fun listing(): SourceList = database.transactionWithResult { database.sourceList() }
+
+    /** Null if there is no such source. */
+    suspend fun overview(id: Long): SourceOverview? = database.transactionWithResult { database.sourceOverview(id) }
+
+    /** The days that the sources in use cover, for one's own accounts. */
+    suspend fun coverage(): SourceCoverage = database.transactionWithResult { database.sourceCoverageNow() }
+
+    /** The names of a sheet's columns, by their number. */
+    suspend fun columns(
+        source: Long,
+        sheet: Long,
+    ): Map<Long, String> =
+        database.filesQueries
+            .columns(source, sheet)
+            .awaitAsList()
+            .associate { it.column_number to it.name }
+
+    /** The sheets of a file with their names, in order. A file that is no workbook has one, or none if nothing read it. */
+    suspend fun sheets(source: Long): List<Pair<Long, String>> =
+        database.filesQueries
+            .sheets(source)
+            .awaitAsList()
+            .map { it.sheet to it.name }
+
+    /** Up to [limit] of the values that a column holds, in order, the empty one first if some row has none. */
+    suspend fun columnValues(
+        source: Long,
+        sheet: Long,
+        column: Long,
+        words: String,
+        limit: Int,
+    ): List<String> =
+        database.transactionWithResult {
+            val queries = database.queriesQueries
+            val empty = words.isBlank() && queries.columnHasEmpty(source, sheet, column).awaitAsOne()
+            listOfNotNull("".takeIf { empty }) +
+                queries.columnValues(source, sheet, column, words.trim(), limit.toLong()).awaitAsList()
+        }
+
+    /** What a download asked, in order, with the answer that was kept. */
+    suspend fun requests(source: Long): List<SourceRequest> =
+        database.transactionWithResult {
+            database.downloadsQueries.storedDownloadRequests(source).awaitAsList().map { request ->
+                SourceRequest(
+                    request.method,
+                    request.url,
+                    request.json,
+                    Instant.fromEpochMilliseconds(request.requested_at),
+                    request.responded_at?.let { Instant.fromEpochMilliseconds(it) },
+                    database.downloadsQueries
+                        .requestHeaders(request.id)
+                        .awaitAsList()
+                        .map { it.name to it.header_value },
+                )
+            }
+        }
+
+    /** Why a download went wrong, in words that hold no secret. */
+    suspend fun downloadErrors(source: Long): List<String> = database.downloadsQueries.downloadErrors(source).awaitAsList()
+
     /** A file's rows in order, up to [limit] of them after [after], each with what became of it. */
     suspend fun rows(
         source: Long,
@@ -92,17 +202,62 @@ class SourceQueries(
         after: RowPosition = RowPosition(-1, -1),
     ): List<SourceRowEntry> =
         database.transactionWithResult {
-            val queries = database.queriesQueries
-            queries.sourceRows(source, after.sheet, after.row, limit.toLong()).awaitAsList().map { row ->
-                SourceRowEntry(
-                    row.sheet,
-                    row.row_number,
-                    row.error.ifEmpty { null },
-                    queries.rowCellsForLine(source, row.sheet, row.row_number).awaitAsList().map { it.cell_text },
-                    queries.rowOutcomes(source, row.sheet, row.row_number).awaitAsList().map {
-                        RowOutcome(it.line_id, it.record_id, it.transaction_id.takeIf { id -> id != 0L }, it.set_aside.ifEmpty { null })
-                    },
-                )
+            database.queriesQueries.sourceRows(source, after.sheet, after.row, limit.toLong()).awaitAsList().map {
+                entry(source, it.sheet, it.row_number, it.error)
             }
         }
+
+    /**
+     * The first [limit] rows of a file that are [filter] and hold [words] in some cell, without the row that only names
+     * the columns. With [sheet], only those of that sheet. Each column of [values] holds one of its values, of which the
+     * empty one stands for an empty cell. Only those [after] a row are read.
+     */
+    suspend fun rowsShown(
+        source: Long,
+        limit: Int,
+        filter: RowFilter,
+        words: String,
+        sheet: Long = ANY_SHEET,
+        values: Map<Long, Set<String>> = emptyMap(),
+        after: RowPosition = RowPosition(-1, -1),
+    ): List<SourceRowEntry> =
+        database.transactionWithResult {
+            val narrowed = values.filterValues { it.isNotEmpty() }
+            val empty = narrowed.filterValues { "" in it }.keys
+            database.queriesQueries
+                .sourceRowsShown(
+                    source = source,
+                    sheet = after.sheet,
+                    row = after.row,
+                    outcome = filter.name,
+                    words = words.trim(),
+                    only_sheet = sheet,
+                    narrowed = narrowed.size.toLong(),
+                    ticked = narrowed.flatMap { [column, ticked] -> ticked.filter { it.isNotEmpty() }.map { "$column:$it" } },
+                    may_be_empty = empty.size.toLong(),
+                    empty_columns = empty,
+                    size = limit.toLong(),
+                ).awaitAsList()
+                .map { entry(source, it.sheet, it.row_number, it.error) }
+        }
+
+    private suspend fun entry(
+        source: Long,
+        sheet: Long,
+        row: Long,
+        error: String,
+    ): SourceRowEntry {
+        val queries = database.queriesQueries
+        val cells = queries.rowCellsForLine(source, sheet, row).awaitAsList()
+        return SourceRowEntry(
+            sheet,
+            row,
+            error.ifEmpty { null },
+            cells.map { it.cell_text },
+            queries.rowOutcomes(source, sheet, row).awaitAsList().map {
+                RowOutcome(it.line_id, it.record_id, it.transaction_id.takeIf { id -> id != 0L }, it.set_aside.ifEmpty { null })
+            },
+            cells.map { it.column_number },
+        )
+    }
 }

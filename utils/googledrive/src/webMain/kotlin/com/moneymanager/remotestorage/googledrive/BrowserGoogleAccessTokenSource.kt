@@ -141,9 +141,15 @@ private fun loadGoogleIdentityServices(): Unit =
             script.src = "https://accounts.google.com/gsi/client";
             script.async = true;
             script.onload = function () { resolve(); };
-            script.onerror = function () { reject(new Error("Google sign-in could not be loaded")); };
+            script.onerror = function () {
+                script.remove();
+                globalThis.__mmGoogleIdentity = undefined;
+                reject(new Error("Google sign-in could not be loaded"));
+            };
             document.head.appendChild(script);
         });
+        // Whoever signs in hears of the failure; until then there is nobody to tell.
+        globalThis.__mmGoogleIdentity.catch(function () {});
     }""",
     )
 

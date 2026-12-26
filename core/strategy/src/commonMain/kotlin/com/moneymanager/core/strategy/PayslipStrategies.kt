@@ -7,7 +7,8 @@ private const val DEDUCTION =
     """(?i:(?!Employer|Er )(?:Tax|PAYE|N\.?I\.?C?|NI[A-Z]?EE|National Insurance|""" +
         """(?:Employee(?:s|'s)? )?(?:(?! {2}).)*?Pension|Ret(?:irement)? Plan|AVC|Student Loan|Postgraduate Loan)(?!\w))"""
 private const val EMPLOYER_CONTRIBUTION =
-    """(?i:(?:Employers?(?:'s)?|ER-?|Er )[^\d]*?(?:NI|NIC|National Insurance|Pension|Pens|Contribution|Benefit)[^\d]*)"""
+    """(?i:(?:Employers?(?:'s)?|ER-?|Er )[^\d]*?(?:NI|NIC|National Insurance|Pension|Pens|Contribution|Benefit)[^\d]*|""" +
+        """ER-[A-Za-z][^\d]*? Employer)"""
 private const val BENEFIT = """(?i:$LABEL Benefit)"""
 
 private fun capturePay(
@@ -45,6 +46,8 @@ private val IN_ITEMS =
         Condition(value = text("{ended}"), blank = true),
     )
 
+private fun payFigure(figure: Value): FigurePart = FigurePart(subject = text("{employer} #{employee}"), figure = figure)
+
 private fun payLine(
     name: String,
     value: String,
@@ -56,7 +59,39 @@ private fun payLine(
         asset = AssetPart(currency = text("GBP")),
         amount = text(value),
         description = text("{item}"),
-        figure = figure?.let { FigurePart(subject = text("{employer} #{employee}"), figure = text(it)) },
+        figures = listOfNotNull(figure?.let { payFigure(text(it)) }),
+    )
+
+/** The number of the [kind] of period, "month" or "week", that a payslip says it is. */
+private fun numberOf(kind: String): Value =
+    Value.Cases(read = text("{periodKind} {period}"), cases = listOf(Case(matches = """(?i)^$kind +(\d+)$""", gives = text("$1"))))
+
+private fun toDateRule(
+    kind: String,
+    total: LinePart,
+): Rule =
+    Rule(
+        conditions = listOf(Condition(value = text("{kind}"), isAny = listOf(text(kind)))),
+        then = Then(lines = mapOf(kind to total)),
+    )
+
+/** A total so far of what was given up, which is printed with either sign. */
+private fun sacrificeToDate(): Rule =
+    Rule(
+        conditions = listOf(Condition(value = text("{kind}"), isAny = listOf(text("sacrifice ytd")))),
+        then =
+            Then(
+                set =
+                    mapOf(
+                        "givenUp" to
+                            Value.Cases(read = text("{signed}"), cases = listOf(Case(matches = "^-?(.*)$", gives = text("$1")))),
+                    ),
+                lines =
+                    mapOf(
+                        "given up" to
+                            pensionTotal("Gross pay", "{givenUp}").copy(figures = listOf(payFigure(GIVEN_UP))),
+                    ),
+            ),
     )
 
 private fun payTime(yearToDate: Boolean = false) =
@@ -64,6 +99,66 @@ private fun payTime(yearToDate: Boolean = false) =
         read = text("{payDate}"),
         formats = PAY_DATE_FORMATS,
         yearStart = if (yearToDate) "04-06" else null,
+    )
+
+private const val SACRIFICE = """(?i)^(?:SS-|salary (?:sacrifice|exchange))"""
+private const val EXPENSES = """(?i)\bexpenses?\b|reimburs|\bmileage\b"""
+
+// Words before "Pension" that don't name a provider.
+private const val NOT_A_PROVIDER = """(?:Employe[er](?:'?s)?|Er|ER-?|Company|Workplace|Group|Salary (?:Sacrifice|Exchange))"""
+private val PENSION_NAMES =
+    listOf(
+        Case(matches = """$SACRIFICE *[-:]? *(?!Pension\b)(\S.*?)(?: +Employee)?(?: +Pens(?:ion)?)?$""", gives = text("$1 Pension")),
+        Case(matches = """(?i)^ER- *(?!NI\b|Pension\b)(\S.*?)(?: +Employer)?(?: +Pens(?:ion)?)?$""", gives = text("$1 Pension")),
+        Case(matches = """(?i)^(?!$NOT_A_PROVIDER\b)(\S.*?) +(?:Pension|Pens)\b.*$""", gives = text("$1 Pension")),
+    )
+
+/** The pension that a line is for: the provider that its label names, else one that the payslip names, else just "Pension". */
+private val PENSION_ACCOUNT: Value
+    get() =
+        firstOf(
+            Value.Cases(read = text("{item}"), cases = PENSION_NAMES),
+            Value.Cases(read = text("{provider}"), cases = listOf(Case(matches = "^(.+)$", gives = text("$1 Pension")))),
+            text("Pension"),
+        )
+
+private fun pensionLine(
+    value: String,
+    figure: String,
+): LinePart = payLine("Pension", value, figure).copy(account = described(AccountPart(name = PENSION_ACCOUNT)))
+
+private fun pensionTotal(
+    figure: String,
+    amount: String,
+): LinePart = payTotal(figure, "Pension", amount, true).copy(account = described(AccountPart(name = PENSION_ACCOUNT)))
+
+/**
+ * What was given up for a pension counts towards the gross pay, which it takes from, and has this figure of its own, by
+ * the pension's name, so that a label that the payroll changes is still one total.
+ */
+private val GIVEN_UP: Value
+    get() =
+        Value.Cases(
+            read = PENSION_ACCOUNT,
+            cases =
+                listOf(
+                    Case(matches = "^Pension$", gives = text("Given up for a pension")),
+                    Case(matches = "^(.*)$", gives = text("Given up for $1")),
+                ),
+        )
+
+/** A total so far that a payroll prints in its column of them, which [kind] names for the rules. */
+private fun captureToDate(
+    label: String,
+    kind: String,
+): Rule =
+    capturePay(
+        """^(?:$label) {2,}(?<amount>$MONEY)(?: {2,}.*)?$""",
+        kind,
+        listOf(
+            Condition(value = text("{running}"), blank = false),
+            Condition(value = text("{runningEnd}"), blank = true),
+        ),
     )
 
 private fun payTotal(
@@ -77,7 +172,7 @@ private fun payTotal(
         account = named(account),
         asset = AssetPart(currency = text("GBP")),
         amount = text(amount),
-        figure = FigurePart(subject = text("{employer} #{employee}"), figure = text(figure)),
+        figures = listOf(payFigure(text(figure))),
         period = PeriodPart(from = payTime(yearToDate), to = payTime()),
     )
 
@@ -171,7 +266,7 @@ internal val UK_PAYSLIP_PDF: Strategy
                                 Condition(value = text("{items}"), blank = true),
                             ),
                     ),
-                    capturePay("""\b(?:Tax +Period|(?:Month|Week) No) *:? +0*(?<period>\d+)\b""", row = TextRow.EVERY),
+                    capturePay("""\b(?:Tax +Period|(?<periodKind>Month|Week) No) *:? +0*(?<period>\d+)\b""", row = TextRow.EVERY),
                     capturePay("""\b(?<items>(?:Earnings|Payments?|Rate|Amount))\b.*\bDeductions\b""", row = TextRow.EVERY),
                     capturePay("""(?i)^\W*(?<items>Payments?|Salary)\b""", row = TextRow.EVERY, condition = OLDER_PAYROLL),
                     capturePay(
@@ -182,6 +277,17 @@ internal val UK_PAYSLIP_PDF: Strategy
                         """(?i)\b(?<ended>Total +Deductions|Tax Year to Date)\b""",
                         row = TextRow.EVERY,
                         condition = listOf(Condition(value = text("{items}"), blank = false)),
+                    ),
+                    capturePay(
+                        """(?i)(?:^| {2})(?:SS-|salary (?:sacrifice|exchange) *[-:]? *)(?!Pension\b)""" +
+                            """(?<provider>[A-Za-z](?:(?! {2}).)*?)(?: +Employee)?(?= {2}|$)""",
+                        row = TextRow.EVERY,
+                        condition = IN_ITEMS,
+                    ),
+                    capturePay(
+                        """(?i)^(?<expenses>(?:(?! {2}).)*?(?:expenses?|reimburs\w*|mileage))\b(?:(?! {2}).)* {2,}""",
+                        row = TextRow.EVERY,
+                        condition = IN_ITEMS,
                     ),
                     capturePay("""^(?<item>$DEDUCTION(?:(?! {2}).)*?) {2,}(?<amount>$MONEY)\s*[|)]?\s*$""", "deduction", IN_ITEMS),
                     capturePay(
@@ -334,6 +440,23 @@ internal val UK_PAYSLIP_PDF: Strategy
                             Condition(value = text("{runningEnd}"), blank = true),
                         ),
                     ),
+                    captureToDate("""(?:Employee(?:'s|s)? )?(?:NI|NIC|National Insurance)(?: Paid)?(?: TD| YTD)?""", "ni ytd"),
+                    captureToDate(
+                        """Employer's NI|Employer(?:'s|s)? (?:NI|NIC|National Insurance) (?:TD|YTD)""",
+                        "employer ni ytd",
+                    ),
+                    captureToDate("""(?:Employee(?:'s|s)? )?Pension(?: TD| YTD)?""", "pension ytd"),
+                    captureToDate("""Employer(?:'s|s)? Pension (?:TD|YTD)""", "employer pension ytd"),
+                    capturePay(
+                        """^(?!$DEDUCTION)(?<item>(?i:SS-|salary (?:sacrifice|exchange))(?:(?! {2}).)*?)(?i: TD| YTD)? {2,}(?<amount>$MONEY)(?: {2,}.*)?$""",
+                        "sacrifice ytd",
+                        listOf(
+                            Condition(value = text("{running}"), blank = false),
+                            Condition(value = text("{runningEnd}"), blank = true),
+                        ),
+                    ),
+                    captureToDate("""Student Loan(?: TD| YTD)?""", "student ytd"),
+                    captureToDate("""Postgraduate Loan(?: TD| YTD)?""", "postgraduate ytd"),
                     capturePay("""\b(?<contributions>Employer(?:'s|s)? +Contributions)\b""", row = TextRow.EVERY),
                     capturePay(
                         """^(?<contributions>Employer NI)(?: ?\((?i:category) [A-Z]\))? {2,}$MONEY$""",
@@ -357,8 +480,16 @@ internal val UK_PAYSLIP_PDF: Strategy
                             Then(
                                 record = RecordKey(text("{employer} #{employee} {payDate}")),
                                 time = payTime(),
+                                payPeriod =
+                                    PayPeriodPart(
+                                        payDay = payTime(),
+                                        yearStart = text("04-06"),
+                                        month = numberOf("month"),
+                                        week = numberOf("week"),
+                                        number = text("{period}"),
+                                    ),
                                 description = text("Payslip {employer}"),
-                                identifiers = mapOf("Payslip" to text("{employer} #{employee} {payDate}")),
+                                identifiers = mapOf("Payslip" to text("{employer} #{employee} {day}")),
                                 attributes =
                                     mapOf(
                                         "Employment" to text("{employer} #{employee}"),
@@ -366,6 +497,7 @@ internal val UK_PAYSLIP_PDF: Strategy
                                     ),
                                 set =
                                     mapOf(
+                                        "day" to payTime().copy(asDate = true),
                                         "signed" to
                                             Value.Cases(
                                                 read = text("{amount}"),
@@ -392,15 +524,26 @@ internal val UK_PAYSLIP_PDF: Strategy
                             listOf(
                                 Condition(value = text("{kind}"), isAny = listOf(text("earning"))),
                                 Condition(value = text("{signed}"), sign = Sign.POSITIVE),
+                                Condition(value = text("{item}"), matches = EXPENSES, not = true),
                             ),
                         then = Then(lines = mapOf("employer" to payLine("{employer}", "-{signed}", "Gross pay"))),
+                    ),
+                    Rule(
+                        name = "Expenses paid back are not pay",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{kind}"), isAny = listOf(text("earning"))),
+                                Condition(value = text("{signed}"), sign = Sign.POSITIVE),
+                                Condition(value = text("{item}"), matches = EXPENSES),
+                            ),
+                        then = Then(lines = mapOf("employer" to payLine("{employer}", "-{signed}"))),
                     ),
                     Rule(
                         conditions =
                             listOf(
                                 Condition(value = text("{kind}"), isAny = listOf(text("earning"))),
                                 Condition(value = text("{signed}"), sign = Sign.NEGATIVE),
-                                Condition(value = text("{item}"), matches = "(?i)^SS-|salary (?:sacrifice|exchange)"),
+                                Condition(value = text("{item}"), matches = SACRIFICE),
                             ),
                         then =
                             Then(
@@ -412,7 +555,13 @@ internal val UK_PAYSLIP_PDF: Strategy
                                                 cases = listOf(Case(matches = "^-(.+)$", gives = text("$1"))),
                                             ),
                                     ),
-                                lines = mapOf("pension" to payLine("Pension", "{refund}", "Gross pay")),
+                                lines =
+                                    mapOf(
+                                        "pension" to
+                                            pensionLine("{refund}", "Gross pay").let {
+                                                it.copy(figures = it.figures + payFigure(GIVEN_UP))
+                                            },
+                                    ),
                             ),
                     ),
                     Rule(
@@ -422,7 +571,7 @@ internal val UK_PAYSLIP_PDF: Strategy
                                 Condition(value = text("{signed}"), sign = Sign.NEGATIVE),
                                 Condition(
                                     value = text("{item}"),
-                                    matches = "(?i)^SS-|salary (?:sacrifice|exchange)",
+                                    matches = SACRIFICE,
                                     not = true,
                                 ),
                             ),
@@ -493,11 +642,11 @@ internal val UK_PAYSLIP_PDF: Strategy
                                 Condition(value = text("{kind}"), isAny = listOf(text("deduction"))),
                                 Condition(value = text("{item}"), matches = "(?i)pension|pens|AVC|ret(?:irement)? plan"),
                             ),
-                        then = Then(lines = mapOf("pension" to payLine("Pension", "{signed}"))),
+                        then = Then(lines = mapOf("pension" to pensionLine("{signed}", "Pension"))),
                     ),
                     Rule(
                         conditions = listOf(Condition(value = text("{kind}"), isAny = listOf(text("other deduction")))),
-                        then = Then(lines = mapOf("other deduction" to payLine("{item}", "{signed}"))),
+                        then = Then(lines = mapOf("other deduction" to payLine("{item}", "{signed}", "{item}"))),
                     ),
                     Rule(
                         conditions = listOf(Condition(value = text("{kind}"), isAny = listOf(text("net")))),
@@ -515,7 +664,11 @@ internal val UK_PAYSLIP_PDF: Strategy
                             ),
                     ),
                     Rule(
-                        conditions = listOf(Condition(value = text("{kind}"), isAny = listOf(text("gross")))),
+                        conditions =
+                            listOf(
+                                Condition(value = text("{kind}"), isAny = listOf(text("gross"))),
+                                Condition(value = text("{expenses}"), blank = true),
+                            ),
                         then = Then(lines = mapOf("gross" to payTotal("Gross pay", "{employer}", "-{signed}"))),
                     ),
                     Rule(
@@ -534,6 +687,13 @@ internal val UK_PAYSLIP_PDF: Strategy
                         conditions = listOf(Condition(value = text("{kind}"), isAny = listOf(text("tax ytd")))),
                         then = Then(lines = mapOf("tax ytd" to payTotal("Income tax", "HMRC", "{signed}", true))),
                     ),
+                    toDateRule("ni ytd", payTotal("National Insurance", "HMRC", "{signed}", true)),
+                    toDateRule("employer ni ytd", payTotal("Employer NI", "HMRC", "{signed}", true)),
+                    toDateRule("pension ytd", pensionTotal("Pension", "{signed}")),
+                    toDateRule("employer pension ytd", pensionTotal("Employer pension", "{signed}")),
+                    sacrificeToDate(),
+                    toDateRule("student ytd", payTotal("Student loan", "HMRC", "{signed}", true)),
+                    toDateRule("postgraduate ytd", payTotal("Postgraduate loan", "HMRC", "{signed}", true)),
                     Rule(
                         conditions = listOf(Condition(value = text("{kind}"), isAny = listOf(text("total deductions")))),
                         then = Then(skip = text("Printed subtotal")),
@@ -554,9 +714,9 @@ internal val UK_PAYSLIP_PDF: Strategy
                         conditions =
                             listOf(
                                 Condition(value = text("{kind}"), isAny = listOf(text("employer contribution"))),
-                                Condition(value = text("{item}"), matches = "(?i)pension|pens|AVC|retirement"),
+                                Condition(value = text("{item}"), matches = """(?i)pension|pens|AVC|retirement|^ER-(?!NI\b)"""),
                             ),
-                        then = Then(lines = mapOf("pension" to payLine("Pension", "{signed}", "Employer pension"))),
+                        then = Then(lines = mapOf("pension" to pensionLine("{signed}", "Employer pension"))),
                     ),
                     Rule(
                         conditions =
@@ -564,7 +724,7 @@ internal val UK_PAYSLIP_PDF: Strategy
                                 Condition(value = text("{kind}"), isAny = listOf(text("employer contribution"))),
                                 Condition(value = text("{item}"), matches = "(?i)benefit"),
                             ),
-                        then = Then(lines = mapOf("benefit" to payLine("{item}", "{signed}"))),
+                        then = Then(lines = mapOf("benefit" to payLine("{item}", "{signed}", "{item}"))),
                     ),
                 ),
         )

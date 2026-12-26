@@ -5,6 +5,7 @@ import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.requireSaved
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,7 +40,7 @@ class BarclaycardLedgerTest {
             val time = Instant.parse("2026-01-01T00:00:00Z")
             val reading = assertIs<FileReading.Read>(readFile(SourceFile("statement.ofx", content.encodeToByteArray()), time))
             withInMemoryLedger { database ->
-                database.applyRequest(ImportRequest(listOf(reading.file), time)).requireSaved()
+                database.applyRequest(ImportRequest(listOf(reading.file), time.onTestDevice())).requireSaved()
                 val legs = database.ledgerQueries.allLegs().awaitAsList()
                 assertEquals(
                     mapOf("Barclaycard" to "-12", "EXAMPLE SHOP" to "15", "Barclaycard Fees" to "0.5"),

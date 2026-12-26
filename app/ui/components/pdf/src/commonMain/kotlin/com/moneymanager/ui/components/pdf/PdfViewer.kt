@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.moneymanager.compose.bitmap.rgbaImageBitmap
 import com.moneymanager.compose.scrollbar.HorizontalScrollbarForScrollState
 import com.moneymanager.compose.scrollbar.VerticalScrollbarForLazyList
 import com.moneymanager.pdf.PdfPageSize
@@ -47,7 +48,6 @@ import com.moneymanager.pdf.PdfRenderer
 import com.moneymanager.pdf.PdfUnsupportedPlatformException
 import com.moneymanager.pdf.createPdfRenderer
 import com.moneymanager.ui.navigation.linuxHorizontalScrollWheel
-import com.moneymanager.ui.util.rgbaImageBitmap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

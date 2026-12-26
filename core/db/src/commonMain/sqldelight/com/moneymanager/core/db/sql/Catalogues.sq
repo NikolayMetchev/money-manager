@@ -23,3 +23,19 @@ SELECT position FROM catalogue_entry WHERE source_id = ?;
 
 saveCatalogueEntry:
 INSERT INTO catalogue_entry (source_id, position, record_id) VALUES (?, ?, ?);
+
+-- What was added from the published catalogue, with the checksum of its file then, so that what changed since can be told
+-- apart. An asset list is a source, whose own checksum says the same.
+CREATE TABLE catalogue_added (
+    kind TEXT NOT NULL CHECK (kind IN ('STRATEGY', 'LOCATION')),
+    name TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(name)) > 0),
+    checksum TEXT NOT NULL CHECK (length(checksum) > 0),
+    PRIMARY KEY (kind, name)
+) WITHOUT ROWID;
+
+addedFromCatalogue:
+SELECT kind, name, checksum FROM catalogue_added ORDER BY kind, name;
+
+saveAddedFromCatalogue:
+INSERT INTO catalogue_added (kind, name, checksum) VALUES (?, ?, ?)
+ON CONFLICT (kind, name) DO UPDATE SET checksum = excluded.checksum;

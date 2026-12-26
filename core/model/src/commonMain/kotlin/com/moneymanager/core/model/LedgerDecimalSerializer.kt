@@ -7,7 +7,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-internal object LedgerDecimalSerializer : KSerializer<BigDecimal> {
+object LedgerDecimalSerializer : KSerializer<BigDecimal> {
     override val descriptor = PrimitiveSerialDescriptor("LedgerDecimal", PrimitiveKind.STRING)
 
     override fun serialize(

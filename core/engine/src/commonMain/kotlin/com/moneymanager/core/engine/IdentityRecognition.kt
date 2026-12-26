@@ -12,35 +12,40 @@ import kotlin.time.Instant
 internal suspend fun MoneyManagerDatabase.refreshAccountRecognition(change: Long) {
     materialiseCatalogueRecords("ACCOUNT")
     materialiseCatalogueRecords("PERSON")
-    var people = resolveEntityKind("PERSON", change)
+    val people = resolveEntityKind("PERSON", change)
     val accounts = resolveEntityKind("ACCOUNT", change, people.entities)
-    if (entitiesQueries.catalogueOwnersInUse().awaitAsList().isNotEmpty()) people = resolveEntityKind("PERSON", change)
+    if (entitiesQueries.catalogueOwnersInUse().awaitAsList().isNotEmpty()) resolveEntityKind("PERSON", change)
     val merges = entitiesQueries.activeMerges().awaitAsList().associate { it.entity_id to it.into_entity_id }
 
     val throughByReport = accounts.reports.associate { it.id to it.through }
+    // Only the lines that are read as something else than before are written.
+    val linked = ledgerQueries.matchingLineAccounts().awaitAsList().associate { it.record_line_id to it.account_id }
+    val passed = entitiesQueries.allLineThrough().awaitAsList().groupBy({ it.record_line_id }, { it.account_id })
     for (line in entitiesQueries.lineAccountReports().awaitAsList()) {
-        val account = accounts.entities[line.account_record_id]
-        entitiesQueries.clearLineThrough(line.record_line_id)
-        if (account == null) {
-            entitiesQueries.clearLineAccount(line.record_line_id)
-        } else {
-            entitiesQueries.saveLineAccount(line.record_line_id, followEntityMerge(account, merges))
-            val through =
-                throughByReport[line.account_record_id].orEmpty().mapNotNull { accounts.entities[it] }.map { followEntityMerge(it, merges) }
-            through.distinct().forEachIndexed { index, via ->
-                entitiesQueries.saveThrough(line.record_line_id, index.toLong(), via)
+        val account = accounts.entities[line.account_record_id]?.let { followEntityMerge(it, merges) }
+        val through =
+            if (account == null) {
+                emptyList()
+            } else {
+                throughByReport[line.account_record_id]
+                    .orEmpty()
+                    .mapNotNull { accounts.entities[it] }
+                    .map { followEntityMerge(it, merges) }
+                    .distinct()
+            }
+        if (account != linked[line.record_line_id]) {
+            if (account == null) {
+                entitiesQueries.clearLineAccount(line.record_line_id)
+            } else {
+                entitiesQueries.saveLineAccount(line.record_line_id, account)
             }
         }
-    }
-    val reportsById = accounts.reports.associateBy { it.id }
-    for (owner in entitiesQueries.identityReportOwners().awaitAsList()) {
-        val account = accounts.entities[owner.entity_record_id]
-        val person = people.entities[owner.person_record_id]
-        val report = reportsById[owner.entity_record_id] ?: continue
-        if (account != null && person != null && report.previous != account) {
-            addIdentityHistory(change, account, report.source, "ADDED", "OWNER", "Owner", followEntityMerge(person, merges).toString())
+        if (through != passed[line.record_line_id].orEmpty()) {
+            entitiesQueries.clearLineThrough(line.record_line_id)
+            through.forEachIndexed { index, via -> entitiesQueries.saveThrough(line.record_line_id, index.toLong(), via) }
         }
     }
+    nameFeeAccounts(change)
 }
 
 private data class ResolvedIdentities(
@@ -227,14 +232,14 @@ private suspend fun MoneyManagerDatabase.resolveEntityKind(
             mapped[report.id] = entity
             queries.putRecordEntity(report.id, entity)
             if (report.previous != entity) {
-                report.previous?.let { this.recordFactHistory(report, it, "REMOVED", change) }
-                this.recordFactHistory(report, entity, "ADDED", change)
+                report.previous?.let { this.recordAssetHistory(report, it, "REMOVED", change) }
+                this.recordAssetHistory(report, entity, "ADDED", change)
             }
         }
     }
     for (report in raw.filter { it.id !in mapped }) {
         queries.clearRecordEntity(report.id)
-        report.previous?.let { this.recordFactHistory(report, it, "REMOVED", change) }
+        report.previous?.let { this.recordAssetHistory(report, it, "REMOVED", change) }
     }
     return ResolvedIdentities(raw, mapped)
 }
@@ -300,16 +305,24 @@ private suspend fun MoneyManagerDatabase.saveRecognisedEntity(
     }
 }
 
-private suspend fun MoneyManagerDatabase.recordFactHistory(
+/**
+ * Writes to the history of entities what became of their names, identifiers and owners, so that replaying it gives them as
+ * they are (entities.md, "Knowing that nothing is missed"). It compares rather than being told, so no way of changing them
+ * can forget: a file that is removed, a record read again or a name that is refused.
+ */
+internal suspend fun MoneyManagerDatabase.keepFactHistory(change: Long) {
+    for (fact in integrityChecksQueries.factHistoryDifferences().awaitAsList()) {
+        addIdentityHistory(change, fact.entity_id, fact.source_id, fact.action, fact.fact, fact.label, fact.fact_value)
+    }
+}
+
+/** The kind and decimals of an asset, as its records move from one entity to another. */
+private suspend fun MoneyManagerDatabase.recordAssetHistory(
     report: IdentityReport,
     entity: Long,
     action: String,
     change: Long,
 ) {
-    for (name in report.reportedNames) this.addIdentityHistory(change, entity, report.source, action, "NAME", "Name", name)
-    for (identifier in report.identifiers) {
-        this.addIdentityHistory(change, entity, report.source, action, "IDENTIFIER", identifier.type, identifier.value)
-    }
     report.assetKind?.let { this.addIdentityHistory(change, entity, report.source, action, "ASSET_KIND", "Kind", it) }
     report.decimals?.let { this.addIdentityHistory(change, entity, report.source, action, "DECIMALS", "Decimals", it.toString()) }
 }
@@ -327,9 +340,10 @@ private suspend fun MoneyManagerDatabase.addIdentityHistory(
     entitiesQueries.linkEntityHistorySource(ledgerQueries.lastId().awaitAsOne(), source)
 }
 
-internal suspend fun MoneyManagerDatabase.cleanupUnusedAccountPeople() {
+internal suspend fun MoneyManagerDatabase.cleanupUnusedAccountPeople(change: Long) {
     val queries = this.entitiesQueries
     for (id in queries.unusedAccountPeople().awaitAsList()) {
+        removeFeeAccountLinks(id, change)
         queries.deleteEntity(id)
     }
 }
@@ -352,12 +366,14 @@ internal suspend fun MoneyManagerDatabase.refreshAssetRecognition(change: Long) 
     materialiseCatalogueRecords("ASSET")
     val resolved = this.resolveEntityKind("ASSET", change)
     val merges = entitiesQueries.activeMerges().awaitAsList().associate { it.entity_id to it.into_entity_id }
+    val linked = ledgerQueries.matchingLineAssets().awaitAsList().associate { it.record_line_id to it.asset_id }
     for (line in assetsQueries.lineAssetReports().awaitAsList()) {
-        val asset = resolved.entities[line.asset_record_id]
+        val asset = resolved.entities[line.asset_record_id]?.let { followEntityMerge(it, merges) }
+        if (asset == linked[line.record_line_id]) continue
         if (asset == null) {
             assetsQueries.clearLineAsset(line.record_line_id)
         } else {
-            assetsQueries.saveLineAsset(line.record_line_id, followEntityMerge(asset, merges))
+            assetsQueries.saveLineAsset(line.record_line_id, asset)
         }
     }
     ledgerQueries.clearAssetSetAside()

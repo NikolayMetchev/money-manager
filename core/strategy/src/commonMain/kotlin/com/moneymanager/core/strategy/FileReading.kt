@@ -1,11 +1,13 @@
 package com.moneymanager.core.strategy
 
 import com.moneymanager.core.engine.FileBatch
+import com.moneymanager.core.engine.KeptFile
 import com.moneymanager.core.engine.PdfContent
 import com.moneymanager.core.engine.PdfMethod
 import com.moneymanager.core.engine.PdfPageContent
 import com.moneymanager.core.engine.PdfTextLine
 import com.moneymanager.core.engine.SheetContent
+import com.moneymanager.core.model.ACCOUNT_NOT_CHOSEN
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.ImportBatch
 import com.moneymanager.core.model.MatchingWindow
@@ -30,8 +32,6 @@ class SourceFile(
 sealed interface FileReading {
     data class Read(
         val file: FileBatch,
-        /** Rows a rule left out, with the reason it gave. They are not imported. */
-        val skipped: Map<SourceRow, String>,
     ) : FileReading
 
     /** No strategy fits it. */
@@ -86,10 +86,13 @@ suspend fun readFile(
                 sheets.associate { sheet ->
                     sheet.sheet to SheetContent(sheet.sheetName ?: file.name, read[sheet]?.let { sheet.rows[it] }.orEmpty())
                 },
+            skipped = output.skipped,
         ),
-        output.skipped,
     )
 }
+
+/** Whether a person typed the page as pay, which its own strategy reads whatever reads the rest of the file. */
+private fun PdfPageContent.isTypedPay() = method == PdfMethod.TYPED && lines.firstOrNull()?.text?.trim() == TYPED_PAY_MARK
 
 private suspend fun readPdf(
     file: SourceFile,
@@ -113,20 +116,48 @@ private suspend fun readPdf(
         } catch (refusal: UnsupportedOperationException) {
             return FileReading.CannotRead(refusal.message ?: "PDF files can't be read here")
         }
-    val sheets = candidates.associateWith { it.pdfSheet(pages, file.name) }
-    val strategy = chooseOne(candidates.filter { it.fits(sheets.getValue(it)) }) { return it }
-    val sheet = sheets.getValue(strategy)
-    val output = strategy.read(sheet.rows, file.account)
+
+    // The pages keep their places, so that a cell leads to the page that it was found on.
+    fun only(wanted: (PdfPageContent) -> Boolean) = pages.map { if (wanted(it)) it else PdfPageContent(it.method, it.tool, emptyList()) }
+    val typedPay = pages.any { it.isTypedPay() }
+    val others = only { !it.isTypedPay() }
+    val sheets = candidates.associateWith { it.pdfSheet(others, file.name) }
+    val fitting = if (typedPay && others.all { it.lines.isEmpty() }) emptyList() else candidates.filter { it.fits(sheets.getValue(it)) }
+    val read = mutableListOf<Pair<Strategy, PdfSheet>>()
+    if (!typedPay) {
+        val strategy = chooseOne(fitting) { return it }
+        read += strategy to sheets.getValue(strategy)
+    } else {
+        if (fitting.isNotEmpty()) {
+            val strategy = chooseOne(fitting) { return it }
+            read += strategy to sheets.getValue(strategy)
+        }
+        val typed = candidates.firstOrNull { it.name == TYPED_PAY.name } ?: TYPED_PAY
+        read += typed to typed.pdfSheet(only { it.isTypedPay() }, file.name, sheet = read.size)
+    }
+    val outputs = read.map { [strategy, sheet] -> strategy.read(sheet.rows, file.account) }
+    val output =
+        StrategyOutput(
+            outputs.flatMap { it.records },
+            outputs.flatMap { it.entities },
+            outputs.flatMap { it.orders },
+            outputs.flatMap { it.unread },
+            outputs.fold(emptyMap()) { all, one -> all + one.skipped },
+            outputs.flatMap { it.problems },
+        )
     return FileReading.Read(
         FileBatch(
             file.name,
-            sheet.cells.mapIndexed { index, values -> SourceRow(PDF_SHEET, index) to values }.toMap(),
-            batchOf(strategy, output, file, producedAt),
+            read
+                .flatMapIndexed { number, [_, sheet] ->
+                    sheet.cells.mapIndexed { index, values -> SourceRow(number, index) to values }
+                }.toMap(),
+            batchOf(read.first().first, output, file, producedAt),
             original = file.bytes,
-            sheets = mapOf(PDF_SHEET to SheetContent(file.name, sheet.columns)),
-            pdf = PdfContent(pages, sheet.origins),
+            sheets = read.mapIndexed { number, [_, sheet] -> number to SheetContent(file.name, sheet.columns) }.toMap(),
+            pdf = PdfContent(pages, read.fold(emptyMap()) { all, [_, sheet] -> all + sheet.origins }),
+            skipped = output.skipped,
         ),
-        output.skipped,
     )
 }
 
@@ -171,8 +202,8 @@ private suspend fun readSqlite(
             original = file.bytes,
             sheets = mapOf(SQLITE_SHEET to SheetContent(file.name, sheet.columns)),
             databaseRows = sheet.databaseRows,
+            skipped = output.skipped,
         ),
-        output.skipped,
     )
 }
 
@@ -200,17 +231,7 @@ private suspend fun batchOf(
     file: SourceFile,
     producedAt: Instant,
 ): ImportBatch {
-    val original =
-        if (file.bytes.isEmpty() && file.typed.isNotEmpty()) {
-            // A document typed by hand has its own content even though it has no original file.
-            file.typed.entries
-                .sortedBy { it.key }
-                .joinToString("\u001c") { [page, lines] -> "$page:" + lines.joinToString("\u001e") }
-                .encodeToByteArray()
-        } else {
-            file.bytes
-        }
-    val checksum = fileChecksum(original)
+    val checksum = fileChecksum(file.identityBytes())
     return ImportBatch(
         source = SourceKey(checksum),
         comparison = strategy.comparison,
@@ -224,9 +245,36 @@ private suspend fun batchOf(
     )
 }
 
+/** What tells this file from others. A document typed by hand has its own content though it has no original file. */
+private fun SourceFile.identityBytes(): ByteArray =
+    if (bytes.isEmpty() && typed.isNotEmpty()) {
+        typed.entries
+            .sortedBy { it.key }
+            .joinToString("\u001c") { [page, lines] -> "$page:" + lines.joinToString("\u001e") }
+            .encodeToByteArray()
+    } else {
+        bytes
+    }
+
+/** [file] as it is kept before it is read, or if nothing reads it. */
+suspend fun keptFile(
+    file: SourceFile,
+    time: Instant,
+): KeptFile = KeptFile(SourceKey(fileChecksum(file.identityBytes())), file.name, file.bytes, time)
+
 internal suspend fun fileChecksum(bytes: ByteArray): String =
     CryptographyProvider.Default
         .get(SHA256)
         .hasher()
         .hash(bytes)
         .toHexString()
+
+/**
+ * A file that says nothing only because it isn't known which account it is for is one a person is asked about, rather
+ * than one that is added with all its rows unread.
+ */
+fun FileReading.askingForAccount(chosen: AccountRecord?): FileReading {
+    if (this !is FileReading.Read || chosen != null || file.batch.records.isNotEmpty()) return this
+    val noAccount = file.batch.unread.any { it.reason == ACCOUNT_NOT_CHOSEN }
+    return if (noAccount) FileReading.CannotRead(ACCOUNT_NOT_CHOSEN) else this
+}

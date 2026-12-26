@@ -452,7 +452,7 @@ CREATE TABLE entity_history (
     fact TEXT NOT NULL CHECK (fact IN (
         'SHOWN_NAME', 'NAME', 'NOT_NAME', 'PATTERN', 'INSTITUTION_NAME', 'IDENTIFIER', 'NOT_IDENTIFIER',
         'ATTRIBUTE', 'MERGED_INTO',
-        'OWNER', 'NOT_OWNER', 'THROUGH', 'FEE_ACCOUNT', 'LOCATION',
+        'OWNER', 'NOT_OWNER', 'THROUGH', 'NOT_THROUGH', 'FEE_ACCOUNT', 'LOCATION',
         'FAVOURITE',
         'SHOWN_SYMBOL', 'ASSET_KIND', 'DECIMALS'
     )),
@@ -493,8 +493,8 @@ CREATE INDEX idx_entity_history_source ON entity_history_source(source_id);
 ### What it covers
 
 - **Everything, whoever did it.** A person's edit, a file added, read again or removed, and an entity that went by itself.
-- **Who did it is said by the change.** It lists the sources that it added, read again or removed. If there are none, a person
-  decided or set something.
+- **Who did it is said by the change.** It lists the sources that it added, read again, removed or restored. What a person
+  typed is one of them, with neither a file nor a download. If there are none, a person decided or set something.
 - **Both ends.** An owner is stored once, with the account, and shown in the history of the account and of the person. A merge
   is shown for both.
 - **From the first row to the last.** An entity always has one shown name, so its history begins when that is added and ends
@@ -512,6 +512,11 @@ Transactions of an account are not in its history. They have [their own](history
 **Replaying the history of an entity gives exactly the entity as it is now.** So there is one test for every way of changing
 one: change it, replay, and compare. The app's integrity check does the same. A write that forgets the history can't go
 unnoticed, which is more than a list of things to remember could promise.
+
+**Names, identifiers and owners are written by comparing,** not by each way of changing them. Every change ends by
+comparing what the history says with what the entity has, for each source, and writes the difference: a file that is
+removed or restored, a record that is read again, a name that is refused. So a row names the source that says it, or said
+it. The integrity check makes the same comparison, so only a write that goes round the engine can be found by it.
 
 The history is still only a log. The app never reads it to decide anything.
 

@@ -40,7 +40,8 @@ credentials file when the database has none.
 The copy that was connected in the app is used as it is here. It is fetched first when the database isn't on this device,
 or with `--hydrate`. While a newer copy is known to be in the cloud nothing can be changed here: run `mm download`. A copy
 that this device never saw is only written over by `upload --replace-cloud`, and changes that are not in the cloud are only
-lost by `--discard-changes` or a person saying so. `--drop-local` keeps the database here when the cloud doesn't have it
+given up by `--discard-changes` or a person saying so. Whichever copy loses is first written to a database of its own beside
+this one, such as `books, set aside 2026-07-04.db`. `--drop-local` keeps the database here when the cloud doesn't have it
 as it is. `sql` deletes again a database that was fetched only for it.
 
 ## The envelope
@@ -138,6 +139,37 @@ One transaction, what its sources say, and why.
 The installed strategies, those for files first, then those for APIs, each by name:
 `[{ id, name, kind, institution }]`. `kind` is `file`, `api` or `unreadable`. Tell strategies apart across databases by `name`.
 
+### `checks [--account REGEX|ID] [--comparison NAME]`
+
+Without options: `{ says, balances, comparisons, pay, uncheckedAccounts }`. `says` is the line under the title of the
+page, and each of the three lists holds `{ title, about, says }`, as the page shows them.
+
+With `--account`, which has to name one account: `{ account, checks: [{ asset, breaks: [{ from, to, change, findings }]
+}] }`. `from` and `to` are the statement balances on either side, as said on the page, `change` is what we have more, and
+`findings` is what could explain it.
+
+With `--comparison`: `{ comparison, onlyTheirs, onlyOurs }`, each `[{ date, account, asset, amount, description }]`.
+
+That something doesn't agree isn't an error: the exit code is 0.
+
+### `history [CHANGE]`
+
+What was changed, newest first. Nothing can be undone from here.
+
+Without `CHANGE`: `[{ id, happenedAt, device, title, under, undid, undoneBy }]`, with `nextCursor` where there are older
+ones. `title` is what caused the change and `under` what came of it. `undid` is the change that this one undid, and
+`undoneBy` the one that undid it, or `null`.
+
+The options leave changes out: `--mine` (only what a person did), `--cause files|hand|app`, one of `--account`,
+`--person`, `--asset` or `--category NAME|ID` (also one that is gone), `--source NAME|ID`, `--device NAME|ID`, and
+`--from DATE` and `--to DATE`. `--limit` is 100 by default and at most 1000, and `--cursor` continues.
+
+With `CHANGE`, the number of a change: `{ id, title, facts, answer, standing, undo, whyNot, links, changed, gone,
+madeCount, made, accountsAndNames, categories, decided, sources }`, as its page says them. `changed` is
+`[{ title, payments }]` by what differs, `gone` and `made` are payments, and `made` has at most `--limit`, the newest. A
+payment is `{ id, date, description, amounts: [{ amount, asset }], note }`; its `id` is `null` once it is gone. `undo` is
+what the app offers, or `null`, and then `whyNot` may say why. A number that no change has exits 2.
+
 ### `import-dirs`
 
 `[{ id, name, localPath, device, driveId, addsWithoutAsking, files, added, accounts: [{ path, account: { id, name } }] }]`.
@@ -158,18 +190,36 @@ database's own, and its schema isn't part of this contract.
 A PDF's lines as a strategy reads them: `[{ page, line, text, method }]`, counted from 1. `method` is `parsed` (the PDF's
 own text) or `ocr`. Needs no database.
 
+### `try-strategy FILE (--strategy NAME | --strategy-file PATH)`
+
+Reads a file with one strategy, a strategy of the database or one in a file, and saves nothing. Rules are numbered from 1,
+as the strategy editor numbers them.
+
+`data`: `strategy`, `fits` (whether the strategy recognises the file, which is read with it either way),
+`records: [{number, rows, time, description, lines: [{name, account, amount}], rules}]`, where `rules` maps each part,
+such as `description` or `lines.own.amount`, to the rule that gave it, and `otherRows: [{row, result, reason, rules}]` for
+the rows that made no record (`left out`, `unreadable` or `nothing`, with the rules whose conditions held).
+
 ### `import dirs [--dir NAME]… [--replaced keep|remove]`
 
 Adds what is new in the import folders: those on Google Drive, and those on this device's disk (folders of other devices
 are `elsewhere`). The strategies are those of the database, and the built-in ones it has none of the same name of. A file that none fits is left and listed. When a newer file takes the place of
 one and transactions would disappear, it is held until `--replaced` says whether to keep both or remove the old one.
 
-### `import apis [--strategy NAME]… [--force-full]`
+What would do more than add waits too: transactions that would disappear otherwise, or a correction of yours that would
+lose its record. It is `held`, listed under `needsAttention` as `waits`, and the rest is added. Add it in the app, which
+shows first what it does. `import apis` and `import all` do the same.
+
+### `import apis [--strategy NAME]… [--force-full] [--allow-server URL]…`
 
 Downloads each connection, one after the other, and reads what came. Connections that the credentials file has and the
 database hasn't are made first.
 
-### `import all [--replaced keep|remove] [--force-full]`
+**Secrets only go to the servers that they were given for.** A connection whose strategy now names another one is `held`,
+and nothing is sent to it. In a terminal it asks whether to agree; otherwise `--allow-server` agrees to the server that
+the message names, such as `https://api.example.com`. The agreement is kept in the credentials file.
+
+### `import all [--replaced keep|remove] [--force-full] [--allow-server URL]…`
 
 Both of the above.
 
@@ -183,6 +233,9 @@ A file with a row that was read before and can't be read now is `held`: nothing 
 it gave is removed. The same holds for a newer version of a file that `--replaced remove` would otherwise put in the place
 of the old one, when a row of it can't be read, unless the old one had that very row and couldn't read it either.
 
+A source that would take a correction's record away `waits`, as with `import dirs`. Transactions that only disappear
+because the strategies no longer give them are removed: that is what reading again is for.
+
 ### What `import` prints
 
 | Field | |
@@ -192,7 +245,7 @@ of the old one, when a row of it can't be read, unless the old one had that very
 | `downloads` | `[{ connection, strategy, status, records }]`: `records` are the new ones |
 | `transactions` | `{ made, changed, removed }` |
 | `suggestions` | `{ matches, accounts }`: questions that wait in the app |
-| `needsAttention` | `[{ kind, subject, reason }]`: `kind` is `file`, `replaces`, `unread`, `setAside`, `decision`, `connection` or `failed`. Any of them exits 3 |
+| `needsAttention` | `[{ kind, subject, reason }]`: `kind` is `file`, `replaces`, `waits`, `unread`, `setAside`, `decision`, `connection` or `failed`. Any of them exits 3 |
 
 `status` is `added`, `changed`, `removed`, `unchanged`, `held`, `failed`, `elsewhere` or `noStrategy`. One folder, file or
 connection that fails never stops the others.
@@ -201,7 +254,8 @@ connection that fails never stops the others.
 
 Replaces the database here by the cloud copy. `--copy` chooses when two devices uploaded without seeing each other; the
 marks are listed. The other copy stays in the cloud, so `standing` is then `bothChanged` and it exits 3, until
-`mm upload --replace-cloud` keeps only this one. Prints `{ database, name, standing, moved }`.
+`mm upload --replace-cloud` keeps only this one. Prints `{ database, name, standing, moved, setAside }`: `setAside` lists
+the databases on this device that now hold what was given up.
 
 ### `upload [--replace-cloud]`
 
@@ -211,6 +265,21 @@ Uploads the database. Prints the same as `download`.
 
 Checks the passwords of the credentials file and of the cloud copy, and in a terminal creates a credentials file if there is
 none. Nothing stays unlocked afterwards. Prints `{ credentials, cloud }`, each `unlocked` or `none`.
+
+### `tui`
+
+The app full screen in the terminal. It opens the database that the other commands would, and asks for one if there is none:
+a path with no file makes a new database. `o` opens another, `?` lists the keys of the page, `q` quits.
+
+| Place | What it has |
+|---|---|
+| Accounts | every account by who owns it, and an account's page with its payments |
+| Transactions | the list, and a transaction with where each figure came from |
+| Sources | adding a file or a folder by its path, looking for new files, downloading, reading again, removing, and the report |
+| Set-up | the database, its copy in the cloud (check, upload, download) and the credentials file |
+
+It needs a terminal, so it can't be used with `--vault-password-stdin`. It exits `3` if the copy in the cloud couldn't be
+uploaded on the way out.
 
 ## What differs from version 1
 

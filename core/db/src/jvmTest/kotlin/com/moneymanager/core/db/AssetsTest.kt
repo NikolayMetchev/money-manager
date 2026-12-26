@@ -5,6 +5,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.test.core.db.insertTestChange
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -75,8 +76,7 @@ class AssetsTest {
                         .toSet(),
                 )
 
-                ledger.insertChange("2026-12-04T00:00:00Z")
-                val change = ledger.lastId().awaitAsOne()
+                val change = database.insertTestChange("2026-12-04T00:00:00Z")
                 val decisions = database.decisionsQueries
                 decisions.insertDecision(change)
                 val choose = ledger.lastId().awaitAsOne()

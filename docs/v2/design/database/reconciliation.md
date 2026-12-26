@@ -100,8 +100,12 @@ While it is open, the event stays as the source reports it, with the rest on Uni
 
 For a part of an event still missing, a record of another source left on its own can explain it: what it says arrived, in
 the same asset, less than was sent and at about the same time. The suggestion is its line, and the rest as a fee in the
-sending account's fee account (or a new "<account> Fees"). Taking one is answering with those lines, so the record that
-suggested it joins the event. A comparison source's records suggest answers in the same way.
+sending account's fee account (or a new "<account> Fees"). Of half of an exchange it is the other half: what a record on the
+same account says arrived in another asset, or left. Taking one is answering with those lines, so the record that suggested
+it joins the event.
+
+A comparison source's events suggest answers in the same way, where they list the sending account at that time. Which
+records are on their own is read from the transactions as they are stored, so nothing is matched again.
 
 ### Unknown accounts are not gaps
 
@@ -297,7 +301,9 @@ small payouts into one row. Accepting that is safe here, because a wrong pair ch
 | We lack this, so count it | `decision_adopt` |
 
 **Our side of a pair is a record, not a transaction**, as in every [decision](history.md#decisions). If our transaction has
-several records, any of them will do. One event against several is several decisions, in one change.
+several records, any of them will do. One event against several is several decisions, in one change, and they are one pair.
+The same goes for several events against one transaction. Neither these nor ignoring or linking changes a transaction,
+unless the event was adopted.
 
 ### Adopting an event
 
@@ -311,6 +317,9 @@ Adopting an event doesn't copy it. Its records start to count as evidence, like 
   one, or the decision is undone, the transaction goes.
 
 Everything in that event is adopted together, so a trade brings its fee.
+
+**An event that agrees in part adds nothing.** If we have the trade and lack only its fee, the adopted event matches our trade,
+and our own lines say what happened. What is missing is added as a payment instead.
 
 ## Stated figures
 
@@ -401,7 +410,13 @@ A total is compared with the sum of the same [figure](attributes.md#figures), fo
 period. As with balances, a difference that stays the same is one problem, found where it first appears.
 
 Some figures are on no line, such as taxable pay when part of it is a benefit. Those are added up from the totals that the
-payslips state for their own periods.
+payslips state for their own periods. If it is only printed for the year so far, a payslip's part is what was added since the
+one before it.
+
+- **A period is whole days,** and a payslip's lines count on its pay day, whenever the bank received the money.
+- **What the first payslip that we have already counted before it isn't an error,** as with an opening balance.
+- **A difference that a [missing payslip](attributes.md#pay-periods) explains** is shown with it, and not as a problem of its own.
+- **Rounding agrees:** a penny between payslips, and one unit of the currency with a document for the whole year.
 
 Several documents can state one figure. A P60 and the year's last payslip should also agree with each other, whether or not we
 have the payslips in between.
@@ -443,10 +458,58 @@ One list can hold everything that is waiting, whichever part of the design it co
 | Unknown cards and accounts | Lines of our own sources whose account record has an identifier, and that have no `record_line_account` |
 | Unclear [assets](assets.md#the-asset-of-a-line) | Lines that have no `record_line_asset` |
 | Events [set aside](records.md#3-check) | Own lines of our own sources with no leg |
-| [Suggestions](../import-engine/matching.md#suggestions) from matching | Worked out |
+| [Suggestions](../import-engine/matching.md#suggestions) from matching | `suggestion`, [kept with every change](../import-engine/matching.md#kept-with-every-change) |
+| A missing payslip, and pay that no payslip explains | Worked out from the [pay periods](attributes.md#pay-periods) |
 | A payment that a person typed, which the account's own statement doesn't list for that day | Worked out |
+| Rows and items that can't be read | `sheet_row_error` and `api_item_error` |
+| Files and connections that wait for a choice or a login | [Sources](../ui/sources.md) |
 
-Comparisons and checked figures are views of their own. Most of what they show needs nothing done.
+Comparisons and checked figures are views of their own. Most of what they show needs nothing done. [To
+do](../ui/todo.md) is what a person sees of the list.
+
+### Closing and putting off
+
+Questions aren't stored. Each is worked out from what is missing, so it goes by itself when that arrives. Most answers are
+decisions that take away the reason for asking. Two things have to be stored:
+
+```sql
+-- "Leave it as it is", for a question that no other decision answers.
+CREATE TABLE decision_question_closed (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('UNREADABLE', 'NOT_LISTED')),
+    -- What the question is about, in the words that the engine finds it by.
+    subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
+-- A setting, not a decision. No foreign key, as there is no table of questions.
+CREATE TABLE question_put_off (
+    kind TEXT NOT NULL CHECK (length(trim(kind)) > 0),
+    subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
+    -- The first day on which it is asked again.
+    until_date TEXT NOT NULL,
+    PRIMARY KEY (kind, subject)
+) WITHOUT ROWID;
+```
+
+**The subject is what is asked about, not the payments that it holds up:**
+
+| Question | Subject |
+|---|---|
+| Whose card, which asset | The identifier, or the institution and the name |
+| A gap | Its name, and the account |
+| Are these one? | The [keys](records.md#reading-a-source) of the records that were offered |
+| Set aside | The keys of its records |
+| Rows that can't be read | The source, and the reason |
+| Typed, and not listed | The key of the typed record |
+
+- **It has no ids,** as those of records can change when a source is read again. An account or a source is named by what is
+  stored to find it by, as in a strategy.
+- **Another payment with the same card is the same question,** so it stays put off. Another candidate, or another reason, is a
+  new one.
+- **Closing is a decision,** so it is in the history and can be withdrawn. **Putting off is a setting:** it has no history,
+  but it renews the [database's mark](history.md#knowing-that-something-changed), so other devices get it.
+- **A row whose question is gone does nothing.** Those whose day has passed are deleted with the next one that is put off.
 
 ## Rules
 

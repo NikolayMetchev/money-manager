@@ -76,6 +76,8 @@ class ImportRecord(
     val refundOf: Set<TransactionIdentifier> = emptySet(),
     /** The balances among its lines are all that the account holds, and anything else is zero. */
     val allBalances: Boolean = false,
+    /** The days that the record pays for, as a payslip states them. */
+    val payPeriod: PayPeriod? = null,
 )
 
 /** One amount. */
@@ -89,8 +91,8 @@ class ImportLine(
     /** The cells or JSON fields used for this amount, including its sign. */
     val places: List<Place>,
     val subLines: List<ImportSubLine>,
-    /** What a movement counts towards, if totals are stated for it. */
-    val figure: Figure = Figure.None,
+    /** What a movement counts towards, if totals are stated for it. It can be several. */
+    val figures: List<Figure> = emptyList(),
     /** One side of a trade. What a record exchanges doesn't have to add up to zero. Everything else does. */
     val exchanged: Boolean = false,
 )
@@ -109,15 +111,11 @@ sealed interface Standing {
     class StatedWorth(val at: Instant) : Standing
 
     /** A total over a period, not a movement. */
-    class StatedTotal(val figure: Figure.Of, val period: Period) : Standing
+    class StatedTotal(val figure: Figure, val period: Period) : Standing
 }
 
-sealed interface Figure {
-    data object None : Figure
-
-    /** The income tax of one employment. */
-    class Of(val subject: String, val name: String) : Figure
-}
+/** The income tax of one employment. */
+class Figure(val subject: String, val name: String)
 
 data class TransactionIdentifier(val type: String, val value: String)
 

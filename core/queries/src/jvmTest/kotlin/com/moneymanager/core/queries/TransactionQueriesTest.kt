@@ -3,10 +3,13 @@ package com.moneymanager.core.queries
 import com.moneymanager.core.db.withInMemoryLedger
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class TransactionQueriesTest {
     private class World(
@@ -43,6 +46,41 @@ class TransactionQueriesTest {
                 .first()
                 .balanceAfter
                 .toString()
+        }
+
+    @Test
+    fun `the payments of a day are in the order of their times`() =
+        fiveDays {
+            val evening = fixture.transaction("2026-03-03", Entry(account, pound, "10"), Entry(shop, pound, "-10"), time = "18:00")
+            val morning = fixture.transaction("2026-03-03", Entry(account, pound, "20"), Entry(shop, pound, "-20"), time = "09:00")
+            // The one with only a date is before those with a time.
+            val everything = queries.page(TransactionFilter(), 10)
+            assertEquals(listOf(5L, 4, evening, morning, 3, 2, 1), everything.ids())
+            val first = queries.page(filter, 3)
+            val rest = queries.page(filter, 10, PageAnchor.Older(first.older!!))
+            assertEquals(listOf(5L, 4, evening, morning, 3, 2, 1), first.ids() + rest.ids())
+            assertEquals(listOf("35", "34", "33", "23", "3", "2", "1"), first.balances() + rest.balances())
+            assertEquals(listOf(evening, morning), queries.page(filter, 2, PageAnchor.At(morning)).ids())
+        }
+
+    @Test
+    fun `an account is in the order of its own dates`() =
+        fiveDays {
+            val bill = fixture.transaction("2026-03-01", Entry(shop, pound, "-100"), description = "Bill")
+            fixture.leg(bill, Entry(account, pound, "100"), "2026-03-04")
+            val own = queries.page(filter, 10)
+            assertEquals(listOf(5L, bill, 4, 3, 2, 1), own.ids())
+            assertEquals(listOf("105", "104", "4", "3", "2", "1"), own.balances())
+            assertEquals("2026-03-01", own.rows[1].date)
+            assertEquals(
+                "2026-03-04",
+                own.rows[1]
+                    .legs
+                    .first()
+                    .date,
+            )
+            val older = queries.page(filter, 2, PageAnchor.At(bill))
+            assertTrue(bill in older.ids())
         }
 
     @Test
@@ -83,13 +121,16 @@ class TransactionQueriesTest {
             val first = queries.page(filter, 2)
             val second = queries.page(filter, 2, PageAnchor.Older(first.older!!))
             assertNull(first.newer)
-            assertEquals(TransactionPosition(second.rows.first().date, second.rows.first().id), second.newer)
+            assertEquals(
+                TransactionPosition(second.rows.first().date, start(second.rows.first().date), second.rows.first().id),
+                second.newer,
+            )
         }
 
     @Test
     fun `reading newer pages walks back to the newest row`() =
         fiveDays {
-            val oldest = queries.page(filter, 2, PageAnchor.Older(TransactionPosition("2026-03-02", 2)))
+            val oldest = queries.page(filter, 2, PageAnchor.Older(TransactionPosition("2026-03-02", start("2026-03-02"), 2)))
             val newer = queries.page(filter, 2, PageAnchor.Newer(oldest.newer!!))
             val newest = queries.page(filter, 2, PageAnchor.Newer(newer.newer!!))
             assertEquals(listOf(1L), oldest.ids())
@@ -97,14 +138,14 @@ class TransactionQueriesTest {
             assertEquals(listOf(5L, 4), newest.ids())
             assertEquals(listOf("5", "4"), newest.balances())
             assertNull(newest.newer)
-            assertEquals(TransactionPosition("2026-03-04", 4), newest.older)
+            assertEquals(TransactionPosition("2026-03-04", start("2026-03-04"), 4), newest.older)
         }
 
     @Test
     fun `reading newer pages stops at the last date`() =
         fiveDays {
             val range = filter.copy(to = LocalDate(2026, 3, 3))
-            val newer = queries.page(range, 3, PageAnchor.Newer(TransactionPosition("2026-03-01", 1)))
+            val newer = queries.page(range, 3, PageAnchor.Newer(TransactionPosition("2026-03-01", start("2026-03-01"), 1)))
             assertEquals(listOf(3L, 2), newer.ids())
             assertNull(newer.newer)
         }
@@ -113,7 +154,7 @@ class TransactionQueriesTest {
     fun `a page from a later cursor than the last date only offers rows inside it`() =
         fiveDays {
             val range = filter.copy(to = LocalDate(2026, 3, 3))
-            val page = queries.page(range, 2, PageAnchor.Older(TransactionPosition("2026-03-05", 5)))
+            val page = queries.page(range, 2, PageAnchor.Older(TransactionPosition("2026-03-05", start("2026-03-05"), 5)))
             assertEquals(listOf(3L, 2), page.ids())
             assertNull(page.newer)
         }
@@ -124,8 +165,8 @@ class TransactionQueriesTest {
             val page = queries.page(filter, 3, PageAnchor.At(3))
             assertEquals(listOf(4L, 3, 2), page.ids())
             assertEquals(listOf("4", "3", "2"), page.balances())
-            assertEquals(TransactionPosition("2026-03-04", 4), page.newer)
-            assertEquals(TransactionPosition("2026-03-02", 2), page.older)
+            assertEquals(TransactionPosition("2026-03-04", start("2026-03-04"), 4), page.newer)
+            assertEquals(TransactionPosition("2026-03-02", start("2026-03-02"), 2), page.older)
             assertEquals(listOf(5L, 4, 3), queries.page(filter, 3, PageAnchor.At(5)).ids())
             assertEquals(listOf(3L, 2, 1), queries.page(filter, 3, PageAnchor.At(1)).ids())
             assertFailsWith<IllegalArgumentException> {
@@ -181,3 +222,6 @@ class TransactionQueriesTest {
             assertEquals(listOf("2"), queries.page(named, 1, PageAnchor.At(6)).balances())
         }
 }
+
+/** Where a payment with only a date is in its day. */
+private fun start(date: String): Long = LocalDate.parse(date).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()

@@ -22,6 +22,7 @@ import com.moneymanager.core.strategy.WiseFixtures.identifiers
 import com.moneymanager.core.strategy.WiseFixtures.import
 import com.moneymanager.core.strategy.WiseFixtures.statement
 import com.moneymanager.core.strategy.WiseFixtures.statementRow
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -122,7 +123,7 @@ class WiseExportsTest {
                 database.assertSpentOnce()
                 for (file in read) {
                     for (change in listOf(SourceChange.REMOVE, SourceChange.RESTORE)) {
-                        val request = ImportRequest(time = AT, sourceChanges = mapOf(file.batch.source to change))
+                        val request = ImportRequest(time = AT.onTestDevice(), sourceChanges = mapOf(file.batch.source to change))
                         assertEquals(RequestStatus.SAVED, database.applyRequest(request).status)
                     }
                     database.assertSpentOnce()
@@ -175,8 +176,8 @@ class WiseExportsTest {
                 val iban = WiseFixtures.IBAN
                 database.import(statement(listOf(paidTo(iban, statementRows[0]))))
                 val made = database.account("Harbour Cafe Sur")
-                val monzo = database.createEntity(EntityKind.ACCOUNT, "Monzo EUR", AT)
-                database.mergeEntity(made, monzo, AT)
+                val monzo = database.createEntity(EntityKind.ACCOUNT, "Monzo EUR", AT.onTestDevice())
+                database.mergeEntity(made, monzo, AT.onTestDevice())
 
                 val later = statementRows[1].toMutableList().also { it[STATEMENT_COLUMNS.indexOf("Merchant")] = "A Different Name" }
                 database.import(statement(listOf(paidTo(iban, later)), name = "statement_2_EUR.csv"))

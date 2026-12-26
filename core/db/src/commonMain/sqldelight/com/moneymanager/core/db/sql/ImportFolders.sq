@@ -71,15 +71,24 @@ CREATE TABLE import_folder_file_source (
 
 CREATE INDEX idx_import_folder_file_source ON import_folder_file_source(source_id);
 
+-- A file that was fetched and couldn't be read, so that it isn't fetched and read at every look. It is looked at again
+-- when its version, or what reads it, is another. One that a person left out is in import_folder_skipped.
+CREATE TABLE import_folder_not_added (
+    folder_id INTEGER NOT NULL,
+    file_key TEXT NOT NULL CHECK (length(file_key) > 0),
+    path TEXT NOT NULL CHECK (length(path) > 0 AND instr(path, char(92)) = 0),
+    version TEXT NOT NULL CHECK (length(version) > 0),
+    -- Of the file's bytes, by which it is known when it has been added some other way since.
+    checksum TEXT NOT NULL CHECK (length(checksum) = 64),
+    -- A checksum of the strategies, the account and the name that it was read with.
+    readers TEXT NOT NULL CHECK (length(readers) = 64),
+    reason TEXT NOT NULL CHECK (length(reason) > 0),
+    PRIMARY KEY (folder_id, file_key),
+    FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
 filesInFolder:
 SELECT * FROM import_folder_file WHERE folder_id = ? ORDER BY id;
-
-
-CREATE TABLE change_device (
-    change_id INTEGER PRIMARY KEY NOT NULL REFERENCES change(id) ON DELETE CASCADE,
-    device_id INTEGER NOT NULL REFERENCES device(id) ON DELETE RESTRICT
-);
-CREATE INDEX idx_change_device_device ON change_device(device_id);
 
 registerDevice:
 INSERT INTO device (installation, name) VALUES (?, ?)
@@ -88,11 +97,8 @@ ON CONFLICT (installation) DO UPDATE SET name = excluded.name;
 deviceByInstallation:
 SELECT * FROM device WHERE installation = ?;
 
-linkChangeDevice:
-INSERT INTO change_device (change_id, device_id) VALUES (?, ?);
-
 deviceForChange:
-SELECT device.* FROM change_device JOIN device ON device.id = change_device.device_id WHERE change_id = ?;
+SELECT device.* FROM change JOIN device ON device.id = change.device_id WHERE change.id = ?;
 
 insertFolder:
 INSERT INTO import_folder (name) VALUES (?);
@@ -108,10 +114,12 @@ saveDriveFolder:
 INSERT INTO import_folder_drive (folder_id, drive_id) VALUES (?, ?)
 ON CONFLICT (folder_id) DO UPDATE SET drive_id = excluded.drive_id;
 
+-- Of a device by its installation. One that the database doesn't know has none.
 localFoldersForDevice:
 SELECT import_folder.id, import_folder.name, import_folder_local.path
 FROM import_folder JOIN import_folder_local ON import_folder_local.folder_id = import_folder.id
-WHERE device_id = ? ORDER BY import_folder.name, import_folder.id;
+JOIN device ON device.id = import_folder_local.device_id
+WHERE device.installation = ? ORDER BY import_folder.name, import_folder.id;
 
 driveFolders:
 SELECT import_folder.id, import_folder.name, import_folder_drive.drive_id
@@ -152,6 +160,13 @@ ON CONFLICT (folder_id, file_key) DO UPDATE SET path = excluded.path, version = 
 folderFile:
 SELECT * FROM import_folder_file WHERE folder_id = ? AND file_key = ?;
 
+-- A file that was added from a folder has a source, until the source is erased.
+erasedFolderVersion:
+SELECT EXISTS (
+    SELECT 1 FROM import_folder_file WHERE version = ?
+    AND NOT EXISTS (SELECT 1 FROM import_folder_file_source WHERE file_id = import_folder_file.id)
+);
+
 linkFolderFile:
 INSERT INTO import_folder_file_source (file_id, source_id) VALUES (?, ?)
 ON CONFLICT (file_id) DO UPDATE SET source_id = excluded.source_id;
@@ -163,6 +178,21 @@ placesForSource:
 SELECT import_folder_file.* FROM import_folder_file_source
 JOIN import_folder_file ON import_folder_file.id = import_folder_file_source.file_id
 WHERE import_folder_file_source.source_id = ? ORDER BY import_folder_file.id;
+
+rememberNotAdded:
+INSERT INTO import_folder_not_added (folder_id, file_key, path, version, checksum, readers, reason) VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (folder_id, file_key) DO UPDATE SET
+    path = excluded.path, version = excluded.version, checksum = excluded.checksum,
+    readers = excluded.readers, reason = excluded.reason;
+
+notAdded:
+SELECT * FROM import_folder_not_added WHERE folder_id = ? ORDER BY path;
+
+notAddedFile:
+SELECT * FROM import_folder_not_added WHERE folder_id = ? AND file_key = ?;
+
+forgetNotAdded:
+DELETE FROM import_folder_not_added WHERE folder_id = ? AND file_key = ?;
 
 removeFolder:
 DELETE FROM import_folder WHERE id = ?;

@@ -32,6 +32,9 @@ enum class AttentionKind {
     /** Saving would replace a file, and transactions would disappear with it. */
     REPLACES,
 
+    /** Saving would do more than add, so a person has to see what it does first. */
+    WAITS,
+
     /** Rows of a file, or items of a download, that a rule couldn't read. */
     UNREAD,
 

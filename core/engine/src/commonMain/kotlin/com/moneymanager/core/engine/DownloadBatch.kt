@@ -25,4 +25,8 @@ data class DownloadBatch(
     val exchanges: List<DownloadExchange>,
     val coverage: Map<String, Instant>,
     val items: Map<SourceRow, Place.JsonPath>,
+    /** Items a rule left out, with the reason it gave. */
+    val skipped: Map<SourceRow, String> = emptyMap(),
+    /** What went wrong while downloading. It is stored, so it must hold no secret. */
+    val errors: List<String> = emptyList(),
 )

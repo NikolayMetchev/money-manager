@@ -2,6 +2,7 @@ package com.moneymanager.core.cloud
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Instant
 
 class StandingTest {
     @Test
@@ -18,11 +19,17 @@ class StandingTest {
 
     @Test
     fun a_copy_that_another_replaced_is_not_counted() {
-        val old = CloudCopy("1", NAME, "a", emptyList(), 1)
-        val new = CloudCopy("2", NAME, "b", listOf("a"), 1)
-        val other = CloudCopy("3", NAME, "c", listOf("a"), 1)
+        val old = copy("1", "a", emptyList())
+        val new = copy("2", "b", listOf("a"))
+        val other = copy("3", "c", listOf("a"))
 
         assertEquals(listOf(new), listOf(old, new).current())
         assertEquals(listOf(new, other), listOf(old, new, other).current())
     }
+
+    private fun copy(
+        fileId: String,
+        mark: String,
+        replaces: List<String>,
+    ) = CloudCopy(fileId, NAME, mark, replaces, 1, "a device", Instant.fromEpochMilliseconds(0))
 }

@@ -17,6 +17,8 @@ import com.moneymanager.core.model.AccountIdentifier
 import com.moneymanager.core.model.EntityCatalogue
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.catalogueJson
+import com.moneymanager.test.core.db.TEST_DEVICE
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -28,8 +30,8 @@ class NamesFileTest {
     private val at = Instant.parse("2026-06-01T00:00:00Z")
 
     private suspend fun MoneyManagerDatabase.typeNames() {
-        val person = createEntity(EntityKind.PERSON, "Jo Bloggs", at)
-        val joint = createEntity(EntityKind.ACCOUNT, "Joint account", at)
+        val person = createEntity(EntityKind.PERSON, "Jo Bloggs", at.onTestDevice())
+        val joint = createEntity(EntityKind.ACCOUNT, "Joint account", at.onTestDevice())
         addEntityFacts(
             joint,
             listOf(
@@ -37,11 +39,11 @@ class NamesFileTest {
                 TypedFact.Owner(person),
                 TypedFact.Through("""PAYPAL \*(.+)"""),
             ),
-            at,
+            at.onTestDevice(),
         )
-        val savings = createEntity(EntityKind.ACCOUNT, "Savings", at)
-        val old = createEntity(EntityKind.ACCOUNT, "Old savings", at)
-        mergeEntity(old, savings, at)
+        val savings = createEntity(EntityKind.ACCOUNT, "Savings", at.onTestDevice())
+        val old = createEntity(EntityKind.ACCOUNT, "Old savings", at.onTestDevice())
+        mergeEntity(old, savings, at.onTestDevice())
     }
 
     @Test
@@ -72,7 +74,7 @@ class NamesFileTest {
         runTest {
             val json = withInMemoryLedger { database -> database.typeNames().let { database.exportNames("names").json } }
             withInMemoryLedger { database ->
-                assertEquals(RequestStatus.SAVED, CatalogueInstaller(database) { at }.previewEntities(json).confirm().status)
+                assertEquals(RequestStatus.SAVED, CatalogueInstaller(database, TEST_DEVICE) { at }.previewEntities(json).confirm().status)
                 assertTrue(
                     database.entitiesQueries
                         .entitiesOfKind("ACCOUNT")
@@ -90,7 +92,7 @@ class NamesFileTest {
                 val reading = readFile(SourceFile("bank.csv", "Date,Amount\n2026-05-01,-5\n".encodeToByteArray()), at, listOf(strategy))
                 assertEquals(
                     RequestStatus.SAVED,
-                    database.applyRequest(ImportRequest(listOf((reading as FileReading.Read).file), at)).status,
+                    database.applyRequest(ImportRequest(listOf((reading as FileReading.Read).file), at.onTestDevice())).status,
                 )
                 val queries = database.entitiesQueries
                 val joint =
@@ -108,7 +110,7 @@ class NamesFileTest {
                 assertFalse(queries.entitiesOfKind("ACCOUNT").awaitAsList().any { it.name == "Savings" })
 
                 val key = SourceKey(fileChecksum(json.encodeToByteArray()))
-                database.applyRequest(ImportRequest(emptyList(), at, sourceChanges = mapOf(key to SourceChange.REMOVE)))
+                database.applyRequest(ImportRequest(emptyList(), at.onTestDevice(), sourceChanges = mapOf(key to SourceChange.REMOVE)))
                 assertTrue(queries.identifiersOf(joint).awaitAsList().isEmpty())
                 assertTrue(queries.ownersOf(joint).awaitAsList().isEmpty())
             }

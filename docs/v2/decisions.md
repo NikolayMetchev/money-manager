@@ -8,7 +8,31 @@ Every question in the [design](design/) and its [differences from `main`](differ
 
 ## Undecided
 
-Nothing at the moment.
+The design is written with the recommendation.
+
+| | Question | Recommendation | Written in |
+|---|---|---|---|
+| 33 | Does every amount say where it comes from, or only one that rests on something else than the rest? | It is said once, at the top, and again only where it differs. Otherwise a payslip repeats one line fifteen times | [Why](design/ui/evidence.md#every-fact-says-what-it-rests-on) |
+| 34 | Which accounts are ours, and so in the list and not counted as spending? | Those with a statement, those a person gave an owner, and those of a favourite or of someone whose statements we have. A friend whom a payment names as an owner isn't enough | [Accounts](design/ui/accounts.md#which-accounts-are-ours) |
+| 35 | An account was opened before its first file begins, so the bank's balance is always the same amount away from ours. Which is shown? | The sum of the payments, with what is missing said above it, and one click to add it as a typed payment. Otherwise the balance isn't the sum of what is under it | [Accounts](design/ui/accounts.md#what-it-held-before) |
+| 36 | Does the form close at once, or stay until the change is worked out? That takes seconds on a large ledger | It closes, the row says "Saving", and it asks only if more than that transaction changes | [Transactions](design/ui/transactions.md#saving) |
+| 37 | Is a payment that isn't counted yet in the list of transactions, or only in To do? | In both. Whoever misses a payment looks in the list | [Transactions](design/ui/transactions.md#all-transactions) |
+| 38 | Does a person have to confirm pairs that agree only nearly, in a comparison with another program? | No. They count as agreeing, and say how sure it is. One can be confirmed, but there is no "accept all" | [Checks](design/ui/checks.md#how-sure-it-is) |
+| 39 | Does a person ever see the app's own integrity check? | Only when it finds something, at the top of Checks. It runs in the background when a database is opened, and by hand in Set-up | [Checks](design/ui/checks.md#the-apps-own-check) |
+| 40 | Are a year's P60 and its running totals one page, or a page each? | One page for the year. Both ask whether the same payslips add up, and one list then shows what a year still lacks | [Pay](design/ui/pay.md#a-year) |
+| 41 | Is a file that nothing recognises kept in the database? | Only if a person added it by hand. One that is found in a folder is listed with the reason, and stays there. A folder such as Downloads can hold hundreds of private papers, and the database goes to the cloud | [Sources](design/ui/sources.md#when-nothing-recognises-a-file) |
+| 42 | Is a question that was put off, put off on every device, or only on this one? | On every device. It is one list, and whoever put it off doesn't want to see it again on the phone | [To do](design/ui/todo.md#putting-a-question-off) |
+| 43 | What does the number on To do count? | Questions, not payments, and only those that keep something from being added or counted. Two shops with similar names aren't in it, nor is what was put off | [To do](design/ui/todo.md#the-list) |
+| 44 | Is a refund taken off what was spent in the month it arrived, or in that of its purchase? | The month it arrived. A month that is over doesn't change later, and agrees with what the accounts did in it | [Spending](design/ui/spending.md#how-it-works) |
+| 45 | Does the bank's own category suggest one of ours? | It is shown as the bank's words, and offered as a suggestion only if a category of ours has that name. It is never given by itself | [Spending](design/ui/spending.md#no-category-yet) |
+| 46 | Does a new database come with categories? | No. They are made in the picker while payments are given one, so the tree has only what a person uses | [Spending](design/ui/spending.md#no-category-yet) |
+| 47 | A strategy says where a connection's secrets are sent. What if it changes, by an edit or by a strategy from someone else? | They are only sent to servers that they were given for. Anything else asks first, naming the server. A file from someone else could otherwise collect a bank's token | [The strategy editor](design/ui/strategy-editor.md#connections) |
+| 48 | Is the overview a place of its own, or only what is shown when no place is remembered? | A place, first in the list. A page that is seen once can't be returned to. On a phone it is under "More" | [The overview](design/ui/wizard.md#the-overview) |
+| 49 | Does opening a database with a cloud copy ask for the credentials file's password, to see whether the copy is newer? | Yes, once, with "Not now". Changing an old copy ends with two that can't be put together | [A copy in the cloud](design/ui/wizard.md#a-copy-in-the-cloud) |
+| 50 | Of two copies that differ, is the one that isn't chosen kept? | Yes, always, as a file on this device that the person can delete. Asking would be one more question at a bad moment, and a wrong answer loses work | [Two copies that differ](design/ui/wizard.md#two-copies-that-differ) |
+| 51 | Is a person asked every time a database with a cloud copy is closed? | Only if there is something to upload. Whether it stays on the device is remembered, not asked each time | [Closing](design/ui/wizard.md#closing) |
+| 52 | What does "Only what I did" in History leave out? | Everything that was added, downloaded or read again, though a person started it, and the app's own changes. What stays is what was typed, decided, edited, removed, restored or undone: what a person may want to take back, and can't find under a file's name | [History](design/ui/history.md#filtering) |
+| 53 | Does a location say which days are its weekend? | Yes, as the published calendars have them, and some places rest on Friday. Without it, their business days are counted wrong | [Set-up](design/ui/setup-imports.md#locations) |
 
 ## Needs checking, not deciding
 
@@ -30,8 +54,8 @@ These have an answer, and only a trial can say whether it is right.
 ## Waits for its screen
 
 What each page of the app shows is decided when that page is designed. The questions are under "To fill in" on
-[its page](design/ui/README.md#places), and the order is [here](design/ui/README.md#filling-it-in). Two belong to no page
-yet: the [dashboard, and locking](design/ui/README.md#still-to-design).
+[its page](design/ui/README.md#places), and the order is [here](design/ui/README.md#filling-it-in). The wizard, the overview and locking have
+[a page of their own](design/ui/wizard.md).
 
 ## Decided
 

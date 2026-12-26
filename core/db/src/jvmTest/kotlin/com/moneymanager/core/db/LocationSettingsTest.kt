@@ -39,10 +39,10 @@ class LocationSettingsTest {
                 val bank = ledger.lastId().awaitAsOne()
                 entities.insertAccount(bank)
                 assertEquals(uk, database.calendarForAccount(bank))
-                database.setAccountHolidayCalendar(bank, us)
+                database.settingsQueries.setAccountLocation(bank, us)
                 assertEquals(us, database.calendarForAccount(bank))
                 assertFails { database.settingsQueries.deleteCalendar(us) }
-                database.setAccountHolidayCalendar(bank, null)
+                database.settingsQueries.clearAccountLocation(bank)
                 assertEquals(uk, database.calendarForAccount(bank))
                 assertFails { database.setLedgerDefaultLocation(999L) }
 

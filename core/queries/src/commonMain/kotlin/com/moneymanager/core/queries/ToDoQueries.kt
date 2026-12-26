@@ -1,59 +1,682 @@
 package com.moneymanager.core.queries
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.LostDecision
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.unpairedDecisions
+import com.moneymanager.core.engine.AccountSuggestion
 import com.moneymanager.core.engine.MatchSuggestion
+import com.moneymanager.core.engine.MissingPayslip
+import com.moneymanager.core.engine.NotListed
 import com.moneymanager.core.engine.OpenGap
-import com.moneymanager.core.engine.matchSuggestions
+import com.moneymanager.core.engine.QuestionKind
+import com.moneymanager.core.engine.QuestionRef
+import com.moneymanager.core.engine.SuggestionKind
+import com.moneymanager.core.engine.Suggestions
+import com.moneymanager.core.engine.UnexplainedPay
+import com.moneymanager.core.engine.closedQuestions
+import com.moneymanager.core.engine.missingPayslips
+import com.moneymanager.core.engine.notListed
 import com.moneymanager.core.engine.openGaps
+import com.moneymanager.core.engine.putOffQuestions
+import com.moneymanager.core.engine.suggestions
+import com.moneymanager.core.engine.unexplainedPay
+import com.moneymanager.core.engine.unreadableQuestion
+import com.moneymanager.core.model.ACCOUNT_NOT_CHOSEN
+import com.moneymanager.core.model.SourceKey
+import kotlinx.datetime.LocalDate
 
-/** A row of a file, or an item of a download, that couldn't be read. */
-data class Unread(
-    val source: Long,
-    /** The file and row, or the address and path in the answer. */
-    val place: String,
-    val reason: String,
-)
+/** The length of "2026-12-25", which starts a time. */
+private const val ISO_DATE_LENGTH = 10
 
-data class SetAside(
-    val record: Long,
+/** How many records one query of To do names at most. */
+private const val CHUNK = 500
+
+/** One line of a record that a question shows. */
+data class QuestionLine(
+    val id: Long,
+    val standing: String,
+    /** The account as the source wrote it, and the one it is, if that is known. */
+    val written: String,
+    val account: Long?,
+    val accountName: String?,
+    /** The asset as the source wrote it, and the one it is, if that is known. */
+    val code: String,
+    val asset: Long?,
+    val symbol: String?,
+    val amount: BigDecimal,
+    /** The amount of a payment that it is counted in, or null while it isn't. */
+    val leg: Long?,
+) {
+    val own: Boolean get() = standing == "OWN"
+}
+
+data class QuestionRecord(
+    val id: Long,
     val source: Long,
+    val sourceName: String,
     val date: String,
     val description: String,
-    val reason: String,
+    val lines: List<QuestionLine>,
+    /** The transaction that it is counted in, or null while it isn't counted. */
+    val transaction: Long?,
 )
 
-data class ToDo(
-    val gaps: List<OpenGap>,
-    val setAside: List<SetAside>,
-    val unread: List<Unread>,
+/** A row or item that can't be read: how it is said, and where it is. */
+data class UnreadPlace(
+    val label: String,
+    val spot: SourceSpot,
 )
+
+/** What a question is asked about. */
+sealed interface QuestionSubject {
+    /** The gaps of one name on one account, which are answered together. */
+    data class Gap(
+        val name: String,
+        val account: String,
+        val gaps: List<OpenGap>,
+    ) : QuestionSubject
+
+    /** An event whose records disagree, or name an asset that isn't known. */
+    data class SetAside(
+        val reason: String,
+    ) : QuestionSubject
+
+    /** "Are these one?": the suggestions that share a record are one question. */
+    data class Matches(
+        val suggestions: List<MatchSuggestion>,
+    ) : QuestionSubject
+
+    data class SameAccount(
+        val suggestion: AccountSuggestion,
+        val first: String,
+        val second: String,
+    ) : QuestionSubject
+
+    /** Rows or items of a source that can't be read for one reason. */
+    data class Unreadable(
+        val source: String,
+        val sourceId: Long,
+        val reason: String,
+        val places: List<UnreadPlace>,
+    ) : QuestionSubject
+
+    /** A decision that lost its target. */
+    data class Lost(
+        val decision: Long,
+        val content: LostDecision,
+    ) : QuestionSubject
+
+    /** A name that could be several accounts, or the last digits of a card that no account has. */
+    data class Whose(
+        val institution: String?,
+        val name: String,
+        /** The card's last digits, where that is what no account has. It then holds for every source. */
+        val card: String?,
+        val lines: List<Long>,
+    ) : QuestionSubject
+
+    /** A code, or a name, that could be several assets, or none that is known. */
+    data class WhichAsset(
+        val institution: String?,
+        val code: String,
+        /** The provider's code that the lines carry, which then says which asset it is. */
+        val providerCode: ProviderCodeRef?,
+        val lines: List<Long>,
+    ) : QuestionSubject
+
+    /** A payment that a person typed and a statement of its account doesn't list. */
+    data class NotListedPayment(
+        val missing: NotListed,
+        val account: String,
+    ) : QuestionSubject
+
+    /** A job whose pay isn't complete: payslips that are missing, and pay that none explains. */
+    data class Pay(
+        val job: String,
+        val missing: List<MissingPayslip>,
+        val unexplained: List<UnexplainedPay>,
+    ) : QuestionSubject
+
+    /** Payments from one account that another received, each with one candidate, which are answered together. */
+    data class Pairs(
+        val from: String,
+        val to: String,
+        val kind: SuggestionKind,
+        val suggestions: List<MatchSuggestion>,
+    ) : QuestionSubject
+
+    /** A connection whose last download went wrong. */
+    data class ConnectionFailed(
+        val connection: String,
+        val strategy: String,
+        val reason: String,
+        val happenedAt: String,
+    ) : QuestionSubject
+
+    /** A file added by hand that waits to be told which account it is for. */
+    data class FileAccount(
+        val source: Long,
+        val name: String,
+        val producedAt: String,
+    ) : QuestionSubject
+
+    /** Files in one directory of a folder that wait to be told which account they are for. */
+    data class FolderAccount(
+        val folder: Long,
+        val folderName: String,
+        /** Empty for the folder itself. */
+        val directory: String,
+        val paths: List<String>,
+    ) : QuestionSubject
+
+    /** Files of a folder that wait for one reason, so are no sources yet. */
+    data class NotAdded(
+        val reason: String,
+        val files: List<String>,
+    ) : QuestionSubject
+}
+
+data class ProviderCodeRef(
+    val type: String,
+    val code: String,
+    val shareable: Boolean,
+)
+
+data class Question(
+    val ref: QuestionRef,
+    val subject: QuestionSubject,
+    /** The records it is about, by id. */
+    val records: List<Long>,
+    /** The newest day of what it is about. */
+    val date: String,
+    /** The accounts it is about that are known, for the filter by person. */
+    val accounts: Set<Long>,
+    /** The first day on which it is asked again, if a person put it off. */
+    val putOffUntil: LocalDate? = null,
+) {
+    val kind: QuestionKind get() = ref.kind
+
+    /** How many payments one answer settles. */
+    val settles: Int
+        get() =
+            maxOf(
+                records.size,
+                (subject as? QuestionSubject.Unreadable)?.places?.size ?: 0,
+                (subject as? QuestionSubject.NotAdded)?.files?.size ?: 0,
+                (subject as? QuestionSubject.FolderAccount)?.paths?.size ?: 0,
+                (subject as? QuestionSubject.Pay)?.let { it.missing.size + it.unexplained.size } ?: 0,
+            )
+}
 
 /** The To do place: what does the app need from me? */
 class ToDoQueries(
     private val database: MoneyManagerDatabase,
 ) {
-    /** Up to [limit] of each kind of question. */
-    suspend fun open(limit: Int): ToDo {
-        val gaps = database.openGaps().take(limit)
+    private val sources = SourceQueries(database)
+
+    /**
+     * Every question, the ones that a person put off included. [today] says which of those are due again. With [pay],
+     * also the jobs whose pay isn't complete, which reads every amount of the ledger.
+     */
+    suspend fun questions(
+        today: LocalDate,
+        pay: Boolean = false,
+    ): List<Question> {
+        val holes = if (pay) database.missingPayslips() else emptyList()
+        val paid = if (pay) database.unexplainedPay() else emptyList()
+        val gaps = database.openGaps()
+        val suggestions = database.suggestions()
+        val lost = database.unpairedDecisions()
+        val unlisted = database.notListed()
         return database.transactionWithResult {
-            val queries = database.queriesQueries
-            val setAside =
-                queries.setAsideList(limit.toLong()).awaitAsList().map {
-                    SetAside(it.record_id, it.source_id, it.event_date, it.description, it.reason)
-                }
-            val rows =
-                queries.unreadRows(limit.toLong()).awaitAsList().map {
-                    Unread(it.source_id, "${it.name}, row ${it.row_number}", it.reason)
-                }
-            val items =
-                queries.unreadItems(limit.toLong()).awaitAsList().map {
-                    Unread(it.source_id, "${it.url} ${it.path}", it.reason)
-                }
-            ToDo(gaps, setAside, (rows + items).take(limit))
+            val drafts =
+                gapQuestions(gaps) +
+                    setAsideQuestions() +
+                    matchQuestions(suggestions.matches) +
+                    accountQuestions(suggestions.accounts) +
+                    unreadableQuestions() +
+                    lost.map { Draft(QuestionSubject.Lost(it.decision, it.content), listOf(it.content.record.recordId)) } +
+                    whoseQuestions() +
+                    assetQuestions() +
+                    notListedQuestions(unlisted) +
+                    notAddedQuestions() +
+                    fileAccountQuestions() +
+                    connectionQuestions() +
+                    payQuestions(holes, paid)
+            finished(drafts, database.putOffQuestions(today))
         }
     }
 
-    /** "Are these one?" It matches everything again to find them, so it is asked apart from [open]. */
-    suspend fun possibleMatches(): List<MatchSuggestion> = database.matchSuggestions()
+    /** The questions that are about one of the records of a transaction. Set aside records are in none. */
+    suspend fun aboutTransaction(
+        transaction: Long,
+        today: LocalDate,
+    ): List<Question> {
+        val records =
+            database.transactionWithResult {
+                database.ledgerQueries
+                    .transactionRecords(transaction)
+                    .awaitAsList()
+                    .mapTo(mutableSetOf()) { it.id }
+            }
+        // Matching everything is only worth it when one of the records has a gap at all.
+        val hasGap =
+            records.any {
+                database.reconciliationQueries
+                    .gapsForRecord(it)
+                    .awaitAsList()
+                    .isNotEmpty()
+            }
+        val gaps = if (hasGap) database.openGaps() else emptyList()
+        val suggested = database.suggestions().matches
+        val unlisted = database.notListed(transaction)
+        return database.transactionWithResult {
+            val whose =
+                (whoseQuestions() + assetQuestions()).filter { draft -> draft.records.any { it in records } }
+            val drafts =
+                notListedQuestions(unlisted) +
+                    gapQuestions(gaps).filter { draft -> draft.records.any { it in records } } +
+                    matchQuestions(suggested).filter { draft -> draft.records.any { it in records } } +
+                    whose
+            finished(drafts, database.putOffQuestions(today))
+        }
+    }
+
+    /** The name of the question about the event that [record] is the oldest of, or null if it is counted by now. */
+    suspend fun aboutEvent(record: Long): QuestionRef? {
+        val event =
+            database.queriesQueries
+                .eventRecords(record)
+                .awaitAsList()
+        if (event.isEmpty()) return null
+        // One that waits for its asset is asked about by the code, which may hold other events too.
+        val asset = database.transactionWithResult { assetQuestions() }.firstOrNull { draft -> draft.records.any { it in event } }
+        if (asset != null) return ref(asset.subject, emptyList())
+        return ref(QuestionSubject.SetAside(""), records(event))
+    }
+
+    /** What the records of a question say, the oldest first. */
+    suspend fun records(ids: List<Long>): List<QuestionRecord> =
+        database.transactionWithResult {
+            val names = mutableMapOf<Long, String>()
+            val lines =
+                ids.chunked(CHUNK).flatMap { database.queriesQueries.questionLines(it).awaitAsList() }.groupBy { it.record_id }
+            ids
+                .chunked(CHUNK)
+                .flatMap { database.queriesQueries.questionRecords(it).awaitAsList() }
+                .map { record ->
+                    QuestionRecord(
+                        record.id,
+                        record.source_id,
+                        names.getOrPut(record.source_id) { sources.require(record.source_id).name },
+                        record.event_date,
+                        record.description,
+                        lines[record.id].orEmpty().map {
+                            QuestionLine(
+                                it.id,
+                                it.standing,
+                                it.account,
+                                it.account_id,
+                                it.account_name,
+                                it.asset,
+                                it.asset_id,
+                                it.symbol,
+                                BigDecimal(it.amount),
+                                it.leg_id,
+                            )
+                        },
+                        database.ledgerQueries.recordTransaction(record.id).awaitAsOneOrNull(),
+                    )
+                }.sortedWith(compareBy<QuestionRecord> { it.date }.thenBy { it.id })
+        }
+
+    /** Who owns which account, for the filter by person. */
+    suspend fun owners(): Map<Long, Set<Long>> =
+        database.queriesQueries
+            .allAccountOwners()
+            .awaitAsList()
+            .groupBy({ it.account_id }, { it.person_id })
+            .mapValues { it.value.toSet() }
+
+    /** "Are these one?", of records and of accounts. */
+    suspend fun areTheseOne(): Suggestions = database.suggestions()
+
+    private class Draft(
+        val subject: QuestionSubject,
+        val records: List<Long>,
+        /** The name of the question, where its records don't give it. */
+        val ref: QuestionRef? = null,
+    )
+
+    /** Adds to each question what its records say of it: its name, its day and its accounts. */
+    private suspend fun finished(
+        drafts: List<Draft>,
+        putOff: Map<QuestionRef, LocalDate>,
+    ): List<Question> {
+        val records = records(drafts.flatMap { it.records }.distinct()).associateBy { it.id }
+        return drafts.map { draft ->
+            val about = draft.records.mapNotNull(records::get)
+            val ref = draft.ref ?: ref(draft.subject, about)
+            val accounts =
+                when (val subject = draft.subject) {
+                    is QuestionSubject.SameAccount -> setOf(subject.suggestion.first, subject.suggestion.second)
+                    else -> about.flatMap { record -> record.lines.mapNotNull { it.account } }.toSet()
+                }
+            val date =
+                when (val subject = draft.subject) {
+                    is QuestionSubject.ConnectionFailed -> {
+                        subject.happenedAt.take(ISO_DATE_LENGTH)
+                    }
+
+                    is QuestionSubject.FileAccount -> {
+                        subject.producedAt.take(ISO_DATE_LENGTH)
+                    }
+
+                    is QuestionSubject.Pay -> {
+                        (subject.missing.map { it.payDay } + subject.unexplained.map { it.date }).maxOrNull()?.toString().orEmpty()
+                    }
+
+                    else -> {
+                        about.maxOfOrNull { it.date } ?: (subject as? QuestionSubject.Lost)
+                            ?.content
+                            ?.record
+                            ?.date
+                            .orEmpty()
+                    }
+                }
+            Question(ref, draft.subject, draft.records, date, accounts, putOff[ref])
+        }
+    }
+
+    /** A name for the question that stays when a source is read again: no ids in it. */
+    private fun ref(
+        subject: QuestionSubject,
+        records: List<QuestionRecord>,
+    ): QuestionRef {
+        fun said() = records.map { "${it.date} ${it.description}" }.sorted().joinToString("\n")
+        return when (subject) {
+            is QuestionSubject.Gap -> {
+                QuestionRef(QuestionKind.GAP, "${subject.account}\n${subject.name}")
+            }
+
+            is QuestionSubject.SetAside -> {
+                QuestionRef(QuestionKind.SET_ASIDE, said())
+            }
+
+            is QuestionSubject.Matches -> {
+                QuestionRef(QuestionKind.SAME_EVENT, said())
+            }
+
+            is QuestionSubject.SameAccount -> {
+                QuestionRef(QuestionKind.SAME_ACCOUNT, listOf(subject.first, subject.second).sorted().joinToString("\n"))
+            }
+
+            is QuestionSubject.Unreadable -> {
+                error("It is named where it is found")
+            }
+
+            is QuestionSubject.Lost -> {
+                val was = subject.content.record
+                val decided = subject.content.decided.joinToString { it.kind.name }
+                QuestionRef(QuestionKind.LOST_DECISION, "${was.date} ${was.description}\n$decided")
+            }
+
+            is QuestionSubject.Whose -> {
+                QuestionRef(
+                    QuestionKind.WHOSE_ACCOUNT,
+                    subject.card?.let { "card\n$it" } ?: "${subject.institution.orEmpty()}\n${subject.name}",
+                )
+            }
+
+            is QuestionSubject.WhichAsset -> {
+                val code = subject.providerCode?.let { "${it.type}\n${it.code}" }
+                QuestionRef(QuestionKind.WHICH_ASSET, code ?: "${subject.institution.orEmpty()}\n${subject.code}")
+            }
+
+            is QuestionSubject.NotListedPayment -> {
+                val amounts = records.flatMap { it.lines }.map { "${it.written} ${it.amount}" }.sorted()
+                QuestionRef(QuestionKind.NOT_LISTED, (listOf(said()) + amounts).joinToString("\n"))
+            }
+
+            is QuestionSubject.NotAdded -> {
+                QuestionRef(QuestionKind.SOURCE, subject.reason)
+            }
+
+            is QuestionSubject.Pay -> {
+                QuestionRef(QuestionKind.PAY, subject.job)
+            }
+
+            is QuestionSubject.Pairs -> {
+                QuestionRef(QuestionKind.SAME_EVENT, listOf("pairs", subject.from, subject.to, subject.kind).joinToString("\n"))
+            }
+
+            is QuestionSubject.ConnectionFailed -> {
+                QuestionRef(QuestionKind.SOURCE, "connection\n${subject.connection}")
+            }
+
+            is QuestionSubject.FileAccount -> {
+                QuestionRef(QuestionKind.SOURCE, "account\n${subject.name}\n${subject.producedAt}")
+            }
+
+            is QuestionSubject.FolderAccount -> {
+                QuestionRef(QuestionKind.SOURCE, "account\n${subject.folderName}\n${subject.directory}")
+            }
+        }
+    }
+
+    private fun payQuestions(
+        missing: List<MissingPayslip>,
+        unexplained: List<UnexplainedPay>,
+    ): List<Draft> =
+        (missing.map { it.subject } + unexplained.map { it.subject }).distinct().map { job ->
+            val holes = missing.filter { it.subject == job }
+            val paid = unexplained.filter { it.subject == job }
+            // The payslip before each hole says whose accounts it is about, and the days say how new it is.
+            Draft(QuestionSubject.Pay(job, holes, paid), holes.map { it.after })
+        }
+
+    private suspend fun gapQuestions(gaps: List<OpenGap>): List<Draft> {
+        if (gaps.isEmpty()) return emptyList()
+        val records = records(gaps.map { it.record }.distinct()).associateBy { it.id }
+        return gaps
+            .groupBy { gap ->
+                val own = records[gap.record]?.lines?.firstOrNull { it.own }
+                (own?.accountName ?: own?.written.orEmpty()) to gap.name
+            }.map { [key, grouped] ->
+                Draft(QuestionSubject.Gap(key.second, key.first, grouped), grouped.map { it.record })
+            }
+    }
+
+    private suspend fun setAsideQuestions(): List<Draft> =
+        database.queriesQueries
+            .setAsideList(Long.MAX_VALUE)
+            .awaitAsList()
+            // Which asset it is, is asked once for each code.
+            .filter { it.reason != UNRESOLVED_ASSET }
+            .groupBy { it.event_record_id to it.reason }
+            .map { [key, records] ->
+                Draft(QuestionSubject.SetAside(key.second), records.map { it.record_id })
+            }
+
+    /**
+     * Suggestions that share a record are one question. Pairs between the same two accounts, each with one candidate,
+     * are one question together.
+     */
+    private suspend fun matchQuestions(matches: List<MatchSuggestion>): List<Draft> {
+        val groups = mutableListOf<MutableList<MatchSuggestion>>()
+        val of = mutableMapOf<Long, MutableList<MatchSuggestion>>()
+        for (match in matches) {
+            val joined = match.records.mapNotNull(of::get).distinct()
+            val group = joined.firstOrNull() ?: mutableListOf<MatchSuggestion>().also(groups::add)
+            for (other in joined.drop(1)) {
+                group += other
+                groups.remove(other)
+                other.forEach { moved -> moved.records.forEach { of[it] = group } }
+            }
+            group += match
+            match.records.forEach { of[it] = group }
+        }
+        val between = pairsBetween(groups.mapNotNull { it.singleOrNull() })
+        val together = between.flatMapTo(mutableSetOf()) { it.suggestions }
+        return between.map { pairs -> Draft(pairs, pairs.suggestions.flatMap { it.records }) } +
+            groups
+                .filter { group -> group.singleOrNull()?.let { it !in together } != false }
+                .map { group -> Draft(QuestionSubject.Matches(group), group.flatMap { it.records }.distinct()) }
+    }
+
+    /** The pairs of [single] that two or more of are between the same accounts, by who paid and who received. */
+    private suspend fun pairsBetween(single: List<MatchSuggestion>): List<QuestionSubject.Pairs> {
+        val plain = single.filter { it.kind != SuggestionKind.LINES_ADD_UP && it.records.size == 2 }
+        if (plain.size < 2) return emptyList()
+        val records = records(plain.flatMap { it.records }).associateBy { it.id }
+        return plain
+            .mapNotNull { suggestion ->
+                val own = suggestion.records.map { records[it]?.lines?.firstOrNull { line -> line.own } }
+                val paid = own.firstOrNull { it != null && it.amount < BigDecimal.ZERO } ?: return@mapNotNull null
+                val received = own.firstOrNull { it != null && it.amount > BigDecimal.ZERO } ?: return@mapNotNull null
+                val from = paid.account ?: return@mapNotNull null
+                val to = received.account ?: return@mapNotNull null
+                if (from == to) return@mapNotNull null
+                Triple(Triple(from, to, suggestion.kind), paid.accountName.orEmpty() to received.accountName.orEmpty(), suggestion)
+            }.groupBy { it.first }
+            .values
+            .filter { it.size > 1 }
+            .map { same ->
+                val [from, to] = same.first().second
+                QuestionSubject.Pairs(from, to, same.first().third.kind, same.map { it.third })
+            }
+    }
+
+    private suspend fun accountQuestions(suggestions: List<AccountSuggestion>): List<Draft> {
+        if (suggestions.isEmpty()) return emptyList()
+        val names =
+            database.queriesQueries
+                .allAccountNames()
+                .awaitAsList()
+                .associate { it.id to it.name }
+        return suggestions.map {
+            Draft(QuestionSubject.SameAccount(it, names[it.first].orEmpty(), names[it.second].orEmpty()), it.records)
+        }
+    }
+
+    private suspend fun unreadableQuestions(): List<Draft> {
+        val queries = database.queriesQueries
+        val closed = database.closedQuestions()
+        val rows =
+            queries.unreadRows(Long.MAX_VALUE).awaitAsList().map {
+                val spot = SourceSpot.Row(RowPosition(it.sheet, it.row_number))
+                Triple(it.source_id, it.reason, UnreadPlace("Row ${it.row_number + 1}", spot))
+            }
+        val items =
+            queries.unreadItems(Long.MAX_VALUE).awaitAsList().map {
+                Triple(it.source_id, it.reason, UnreadPlace("${it.url} ${it.path}", SourceSpot.Item(it.request_id, it.path)))
+            }
+        val names = mutableMapOf<Long, String>()
+        return (rows + items)
+            .groupBy({ it.first to it.second }, { it.third })
+            .mapNotNull { [key, places] ->
+                val [source, reason] = key
+                val name = names.getOrPut(source) { sources.require(source).name }
+                val question = unreadableQuestion(SourceKey(database.sourceLifecycleQueries.sourceKey(source).awaitAsOne()), reason)
+                Draft(QuestionSubject.Unreadable(name, source, reason, places), emptyList(), question).takeIf { question !in closed }
+            }
+    }
+
+    private suspend fun assetQuestions(): List<Draft> {
+        val lines = database.queriesQueries.unrecognisedAssets().awaitAsList()
+        if (lines.isEmpty()) return emptyList()
+        val codes =
+            lines
+                .asSequence()
+                .map { it.asset_record_id }
+                .distinct()
+                .chunked(CHUNK)
+                .toList()
+                .flatMap { database.queriesQueries.recordIdentifiers(it).awaitAsList() }
+                .filter { it.provider_code }
+                .associate { it.entity_record_id to ProviderCodeRef(it.type_name, it.identifier_value, it.shareable == 1L) }
+        return lines
+            .groupBy { line ->
+                val code = codes[line.asset_record_id]
+                if (code != null) Triple(null, code.code, code) else Triple(line.institution, line.asset, null)
+            }.map { [key, grouped] ->
+                val [institution, name, code] = key
+                Draft(
+                    QuestionSubject.WhichAsset(institution, name, code, grouped.map { it.id }),
+                    grouped.map { it.record_id }.distinct(),
+                )
+            }
+    }
+
+    private suspend fun notListedQuestions(missing: List<NotListed>): List<Draft> {
+        if (missing.isEmpty()) return emptyList()
+        val closed = database.closedQuestions()
+        val names =
+            database.queriesQueries
+                .allAccountNames()
+                .awaitAsList()
+                .associate { it.id to it.name }
+        val records = records(missing.map { it.record }).associateBy { it.id }
+        return missing.mapNotNull { one ->
+            val subject = QuestionSubject.NotListedPayment(one, names[one.account].orEmpty())
+            val ref = ref(subject, listOfNotNull(records[one.record]))
+            Draft(subject, listOf(one.record), ref).takeIf { ref !in closed }
+        }
+    }
+
+    private suspend fun notAddedQuestions(): List<Draft> {
+        val [unknown, other] =
+            database.queriesQueries
+                .waitingFolderFiles()
+                .awaitAsList()
+                .partition { it.reason == ACCOUNT_NOT_CHOSEN }
+        return unknown
+            .groupBy { Triple(it.folder_id, it.folder_name, it.path.substringBeforeLast('/', "")) }
+            .map { [key, files] ->
+                val [folder, name, directory] = key
+                Draft(QuestionSubject.FolderAccount(folder, name, directory, files.map { it.path }), emptyList())
+            } +
+            other
+                .groupBy({ it.reason }, { "${it.folder_name}/${it.path}" })
+                .map { [reason, files] -> Draft(QuestionSubject.NotAdded(reason, files), emptyList()) }
+    }
+
+    private suspend fun fileAccountQuestions(): List<Draft> =
+        database.filesQueries
+            .waitingAccountFiles()
+            .awaitAsList()
+            .map { Draft(QuestionSubject.FileAccount(it.source_id, it.name, it.produced_at), emptyList()) }
+
+    private suspend fun connectionQuestions(): List<Draft> =
+        database.strategiesQueries
+            .connectionProblems()
+            .awaitAsList()
+            .map {
+                Draft(QuestionSubject.ConnectionFailed(it.name, it.strategy_name, it.message, it.happened_at), emptyList())
+            }
+
+    private suspend fun whoseQuestions(): List<Draft> {
+        val cards =
+            database.queriesQueries
+                .unrecognisedCards()
+                .awaitAsList()
+                .associate { it.record_line_id to it.value_ }
+        return database.queriesQueries
+            .unrecognisedLines()
+            .awaitAsList()
+            .groupBy {
+                val card = cards[it.id]
+                if (card != null) Triple(null, "", card) else Triple(it.institution, it.account, null)
+            }.map { [key, lines] ->
+                val [institution, name, card] = key
+                Draft(
+                    QuestionSubject.Whose(institution, name, card, lines.map { it.id }),
+                    lines.map { it.record_id }.distinct(),
+                )
+            }
+    }
 }

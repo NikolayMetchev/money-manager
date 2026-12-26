@@ -1,6 +1,5 @@
 package com.moneymanager.screens.cli
 
-import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.github.ajalt.clikt.command.SuspendingCliktCommand
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.UsageError
@@ -11,20 +10,24 @@ import com.github.ajalt.clikt.parameters.options.multiple
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.types.enum
 import com.moneymanager.core.db.Ledger
+import com.moneymanager.core.imports.Adding
 import com.moneymanager.core.imports.ImportOutcome
 import com.moneymanager.core.imports.ImportRun
 import com.moneymanager.core.imports.Replaced
-import com.moneymanager.core.imports.addFolders
-import com.moneymanager.core.imports.download
-import com.moneymanager.core.imports.readAgain
+import com.moneymanager.core.imports.ServerAgreement
+import com.moneymanager.core.imports.agree
+import com.moneymanager.core.imports.confirm
+import com.moneymanager.core.imports.prepareDownloads
+import com.moneymanager.core.imports.prepareFolders
+import com.moneymanager.core.imports.prepareReadAgain
+import com.moneymanager.core.imports.previewToSaveAtOnce
 import com.moneymanager.core.queries.FolderEntry
 import com.moneymanager.core.queries.SetupQueries
 import com.moneymanager.core.strategy.FolderScanner
 import com.moneymanager.core.strategy.StoredStrategy
 import com.moneymanager.core.strategy.StrategyFiles
+import com.moneymanager.core.strategy.serverOf
 import com.moneymanager.coroutines.runCatchingCancellable
-import com.moneymanager.pages.frame.DeviceMemory
-import com.moneymanager.pages.frame.installation
 import com.moneymanager.tasks.TaskManager
 import com.moneymanager.tasks.TaskScope
 import kotlinx.coroutines.CompletableDeferred
@@ -41,8 +44,8 @@ internal class ImportCommand : SuspendingCliktCommand(name = "import") {
         Add new files, download from connections, and read files again.
 
         Prints what became of each folder, file and connection. Whatever only a person can settle (a file that no
-        strategy fits, a connection to sign in to again) is listed under needsAttention and exits with 3, as does any
-        failure; mm never guesses.
+        strategy fits, a connection to sign in to again, or one that would remove transactions) is listed under
+        needsAttention and exits with 3, as does any failure; mm never guesses.
         """.trimIndent()
 
     override suspend fun run() = Unit
@@ -60,6 +63,18 @@ private fun SuspendingCliktCommand.replacedOption() =
 
 private fun SuspendingCliktCommand.fullOption() = option("--force-full", help = "Download everything again, not only what is new").flag()
 
+private fun SuspendingCliktCommand.allowedOption() =
+    option(
+        "--allow-server",
+        metavar = "URL",
+        help =
+            "Agree that a connection's secrets go to this server, which they weren't given for (repeatable). " +
+                "It is remembered in the credentials file",
+    ).multiple()
+
+private fun servers(urls: List<String>): Set<String> =
+    urls.map { serverOf(it) ?: throw UsageError("'$it' isn't the address of a server, such as https://api.example.com") }.toSet()
+
 internal enum class ReplacedChoice(
     val replaced: Replaced,
 ) {
@@ -75,7 +90,7 @@ internal class ImportDirectoriesCommand : SuspendingCliktCommand(name = "dirs") 
     override fun help(context: Context): String = "Add what is new in the import folders, on this device and on Google Drive"
 
     override suspend fun run() {
-        runtime.import(folderNames = dirs) { it.addFolders(replaced) }
+        runtime.import(folderNames = dirs) { it.add(it.prepareFolders(), replaced) }
     }
 }
 
@@ -84,11 +99,13 @@ internal class ImportApisCommand : SuspendingCliktCommand(name = "apis") {
     private val strategies by option("--strategy", metavar = "NAME", help = "Only this strategy's connections (repeatable)")
         .multiple()
     private val full by fullOption()
+    private val allowed by allowedOption()
 
     override fun help(context: Context): String = "Download from every connection and read what came"
 
     override suspend fun run() {
-        runtime.import(strategyNames = strategies) { it.download(full) }
+        val allow = servers(allowed)
+        runtime.import(strategyNames = strategies) { it.add(it.prepareDownloads(full, allow)) }
     }
 }
 
@@ -96,14 +113,13 @@ internal class ImportEverythingCommand : SuspendingCliktCommand(name = "all") {
     private val runtime by requireObject<CliRuntime>()
     private val replaced by replacedOption()
     private val full by fullOption()
+    private val allowed by allowedOption()
 
     override fun help(context: Context): String = "Both `import dirs` and `import apis`"
 
     override suspend fun run() {
-        runtime.import {
-            it.addFolders(replaced)
-            it.download(full)
-        }
+        val allow = servers(allowed)
+        runtime.import { it.add(it.prepareFolders() + it.prepareDownloads(full, allow), replaced) }
     }
 }
 
@@ -119,7 +135,9 @@ internal class ReadAgainCommand : SuspendingCliktCommand(name = "read-again") {
         """.trimIndent()
 
     override suspend fun run() {
-        runtime.import(folderNames = dirs) { it.readAgain(onlyThose = dirs.isNotEmpty()) }
+        runtime.import(folderNames = dirs) {
+            it.add(it.prepareReadAgain(onlyThose = dirs.isNotEmpty()), removalsAsked = true)
+        }
     }
 }
 
@@ -136,28 +154,56 @@ private class Importing(
 ) {
     private val ledger: Ledger get() = session.ledger
 
-    suspend fun addFolders(replaced: ReplacedChoice?) {
+    suspend fun prepareFolders(): Adding {
         val platform = runtime.platform
         val browser = platform.browser(runtime.noBrowser, runtime.console.interactive, runtime.console::error)
-        val scanner = FolderScanner(ledger.database, platform.localFolder, platform.driveFolder(session.vault, browser))
-        run.addFolders(scope, scanner, folders, device(), replaced?.replaced ?: Replaced.ASK)
+        val scanner = FolderScanner(ledger.database, platform.localFolder, platform.driveFolder(session.vault, browser), run.device)
+        return run.prepareFolders(scope, scanner, folders)
     }
 
-    suspend fun download(full: Boolean) {
-        run.download(scope, session.vault, runtime.platform.http(), strategies, full)
+    /** Downloads, and asks about each connection that would send its secrets to a server that isn't [allowed]. */
+    suspend fun prepareDownloads(
+        full: Boolean,
+        allowed: Set<String>,
+    ): Adding {
+        val http = runtime.platform.http()
+        var adding = run.prepareDownloads(scope, session.vault, http, strategies, full)
+        for (agreement in adding.toAgree) {
+            if (agreed(agreement, allowed)) adding = run.agree(scope, adding, agreement, session.vault, http)
+        }
+        return adding
     }
 
-    suspend fun readAgain(onlyThose: Boolean) {
-        run.readAgain(scope, folders.takeIf { onlyThose })
+    private suspend fun agreed(
+        agreement: ServerAgreement,
+        allowed: Set<String>,
+    ): Boolean {
+        if (allowed.containsAll(agreement.servers)) return true
+        val console = runtime.console
+        val servers = agreement.servers.sorted()
+        if (console.interactive) {
+            return console.confirm(
+                "${agreement.connection}: send its secrets to ${servers.joinToString(" and ")}, which they weren't given for?",
+                default = false,
+            )
+        }
+        console.error("${agreement.connection}: to agree, run it again with ${servers.joinToString(" ") { "--allow-server $it" }}")
+        return false
     }
 
-    // An installation gets its place in the database when a folder on its disk is first added: until then no folder on a
-    // disk is this device's.
-    private suspend fun device(): Long? =
-        ledger.database.importFoldersQueries
-            .deviceByInstallation(DeviceMemory(runtime.platform.settings()).installation())
-            .awaitAsOneOrNull()
-            ?.id
+    suspend fun prepareReadAgain(onlyThose: Boolean): Adding = run.prepareReadAgain(scope, folders.takeIf { onlyThose })
+
+    /** Saves what was read as one change, but for what a person has to see first. */
+    suspend fun add(
+        adding: Adding,
+        replaced: ReplacedChoice? = null,
+        removalsAsked: Boolean = false,
+    ) {
+        scope.report("Working out what it changes")
+        val previewed = run.previewToSaveAtOnce(adding, replaced?.replaced ?: Replaced.ASK, removalsAsked)
+        scope.report("Saving")
+        run.confirm(previewed)
+    }
 }
 
 /** The ones [names] pick from [all], ignoring case, or all of them when [names] is empty. */
@@ -209,7 +255,7 @@ private suspend fun CliRuntime.runImport(
     work: suspend (Importing) -> Unit,
 ): ImportOutcome =
     database.session { session ->
-        val run = ImportRun.start(session.ledger)
+        val run = ImportRun.start(session.ledger, platform.device())
         // Names are looked up before any task starts, so that a mistyped one is only a usage error.
         val folders = resolve(SetupQueries(session.ledger.database).folders(), folderNames, "import folder") { it.name }
         val strategies = session.apiStrategies(strategyNames)

@@ -7,12 +7,14 @@ import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.EntityKind
 import com.moneymanager.core.engine.FileBatch
 import com.moneymanager.core.engine.ImportRequest
+import com.moneymanager.core.engine.SourceChange
 import com.moneymanager.core.engine.TypedFact
 import com.moneymanager.core.engine.addEntityFacts
 import com.moneymanager.core.engine.applyRequest
-import com.moneymanager.core.engine.assignCategories
+import com.moneymanager.core.engine.categorise
 import com.moneymanager.core.engine.createCategory
 import com.moneymanager.core.engine.createEntity
+import com.moneymanager.core.engine.entities
 import com.moneymanager.core.engine.renameEntity
 import com.moneymanager.core.engine.requireSaved
 import com.moneymanager.core.model.AccountRecord
@@ -29,6 +31,7 @@ import com.moneymanager.core.model.Reading
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -45,7 +48,7 @@ class PlacesTest {
     private fun imported(block: suspend (MoneyManagerDatabase) -> Unit) =
         runTest {
             withInMemoryLedger { database ->
-                database.applyRequest(ImportRequest(listOf(statement()), AT)).requireSaved()
+                database.applyRequest(ImportRequest(listOf(statement()), AT.onTestDevice())).requireSaved()
                 block(database)
             }
         }
@@ -91,16 +94,54 @@ class PlacesTest {
         AccountQueries(this).snapshot().resolveAccount(AccountRef.Name(NameMatch.Substring(name)))
 
     @Test
-    fun `accounts carry their balances, owners and older names`() =
+    fun `accounts named only by a removed file disappear and return with the same ids`(): Unit =
+        imported { database ->
+            val before =
+                AccountQueries(database)
+                    .snapshot()
+                    .accounts
+                    .map { it.account.key }
+                    .toSet()
+            val typed = database.createEntity(EntityKind.ACCOUNT, "Typed", AT.onTestDevice())
+            database
+                .applyRequest(
+                    ImportRequest(time = AT.onTestDevice(), sourceChanges = mapOf(SourceKey("current") to SourceChange.REMOVE)),
+                ).requireSaved()
+            assertEquals(
+                setOf(AccountKey.Linked(typed)),
+                AccountQueries(database)
+                    .snapshot()
+                    .accounts
+                    .map { it.account.key }
+                    .toSet(),
+            )
+            assertEquals(listOf(typed), database.entities(EntityKind.ACCOUNT).map { it.id })
+            assertEquals(1L, StatusQueries(database).status().counts.accounts)
+            database
+                .applyRequest(
+                    ImportRequest(time = AT.onTestDevice(), sourceChanges = mapOf(SourceKey("current") to SourceChange.RESTORE)),
+                ).requireSaved()
+            assertEquals(
+                before + AccountKey.Linked(typed),
+                AccountQueries(database)
+                    .snapshot()
+                    .accounts
+                    .map { it.account.key }
+                    .toSet(),
+            )
+        }
+
+    @Test
+    fun `accounts carry their balances, owners and older names`(): Unit =
         imported { database ->
             val current = database.account("Current")
             assertEquals(listOf("GBP" to "87.5"), current.balances.map { it.asset.symbol to it.value.toString() })
             assertTrue(current.own)
             assertEquals(false, database.account("Shop").own)
             val id = (current.account.key as AccountKey.Linked).id
-            val jo = database.createEntity(EntityKind.PERSON, "Jo Bloggs", AT)
-            database.addEntityFacts(id, listOf(TypedFact.Owner(jo)), AT)
-            database.renameEntity(id, "Main", AT)
+            val jo = database.createEntity(EntityKind.PERSON, "Jo Bloggs", AT.onTestDevice())
+            database.addEntityFacts(id, listOf(TypedFact.Owner(jo)), AT.onTestDevice())
+            database.renameEntity(id, "Main", AT.onTestDevice())
             val renamed = database.account("Main")
             assertEquals(listOf("Jo Bloggs"), renamed.owners.map { it.name })
             assertEquals(listOf("Current"), renamed.otherNames)
@@ -117,7 +158,7 @@ class PlacesTest {
         }
 
     @Test
-    fun `a comparison source keeps accounts apart from ours`() =
+    fun `a comparison source keeps accounts apart from ours`(): Unit =
         imported { database ->
             database.reconciliationQueries.insertComparison("Koinly")
             val comparison =
@@ -135,7 +176,7 @@ class PlacesTest {
         }
 
     @Test
-    fun `a transaction shows its records and leads to the marked cells`() =
+    fun `a transaction shows its records and leads to the marked cells`(): Unit =
         imported { database ->
             val row = TransactionQueries(database).page(limit = 10).rows.last()
             val detail = assertNotNull(DetailQueries(database).transaction(row.id))
@@ -154,7 +195,7 @@ class PlacesTest {
         }
 
     @Test
-    fun `sources list their rows and what became of them`() =
+    fun `sources list their rows and what became of them`(): Unit =
         imported { database ->
             val sources = SourceQueries(database)
             val file = sources.list(10).single { it.kind == SourceKind.FILE }
@@ -167,22 +208,26 @@ class PlacesTest {
         }
 
     @Test
-    fun `history lists what each change altered`() =
+    fun `history lists what each change altered`(): Unit =
         imported { database ->
             val history = HistoryQueries(database)
             val change = history.changes(10).last()
             assertEquals(listOf("current.csv"), change.sourceNames)
-            assertTrue(history.change(change.id).entities.any { it.name == "Shop" })
+            assertEquals("Test computer", change.device)
+            val detail = history.change(change.id)
+            assertTrue(detail.entities.any { it.name == "Shop" })
+            assertTrue(detail.made.isNotEmpty())
+            assertEquals(emptyList(), detail.transactions, "What it made had no version before")
             val before = history.changes(10, before = change.id)
             assertEquals(emptyList(), before)
         }
 
     @Test
-    fun `spending leaves out what only moved and splits by category`() =
+    fun `spending leaves out what only moved and splits by category`(): Unit =
         imported { database ->
-            val food = database.createCategory("Food", null, AT)
+            val food = database.createCategory("Food", null, AT.onTestDevice())
             val shop = TransactionQueries(database).page(limit = 10).rows.last()
-            database.assignCategories(setOf(shop.id), food, AT)
+            database.categorise(listOf(database.recordIn(shop.id)), food, AT.onTestDevice())
             val spending = SpendingQueries(database)
             val lines = spending.period(LocalDate(2026, 3, 1), LocalDate(2026, 3, 31))
             assertEquals(
@@ -194,21 +239,20 @@ class PlacesTest {
         }
 
     @Test
-    fun `the other places are empty when there is nothing to show`() =
+    fun `the other places are empty when there is nothing to show`(): Unit =
         imported { database ->
-            val toDo = ToDoQueries(database).open(10)
-            assertEquals(ToDo(emptyList(), emptyList(), emptyList()), toDo)
-            assertEquals(PayOverview(emptyList(), emptyList()), PayQueries(database).overview())
+            assertEquals(emptyList(), ToDoQueries(database).questions(LocalDate(2026, 3, 1)))
+            assertEquals(PayOverview(emptyList(), emptyList(), emptyList()), PayQueries(database).overview(LocalDate(2026, 1, 1)))
             assertEquals(emptyList(), CheckQueries(database).statementBalances())
-            assertEquals(emptyList(), CheckQueries(database).statementBalances("Current"))
-            assertEquals(emptyList(), CheckQueries(database).worth("Current"))
+            assertEquals(emptyList(), CheckQueries(database).statementBalances(1))
+            assertEquals(emptyList(), CheckQueries(database).worth(1))
             assertEquals(emptyList(), CheckQueries(database).comparisons())
             val setup = SetupQueries(database)
             assertEquals(listOf("GBP"), setup.assets().map { it.symbol })
             assertEquals(emptyList(), setup.strategies())
             assertEquals(emptyList(), setup.connections())
             assertEquals(emptyList(), setup.folders())
-            assertEquals(emptyList(), setup.orders())
+            assertEquals(emptyList(), OrderQueries(database).orders(1))
             assertNull(setup.defaults().currency)
         }
 }

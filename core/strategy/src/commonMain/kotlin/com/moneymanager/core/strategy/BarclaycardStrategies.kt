@@ -55,7 +55,7 @@ internal val BARCLAYCARD_CSV: Strategy
                                 attributes =
                                     mapOf(
                                         "barclaycard-card-number" to text("{Account/Card No}"),
-                                        "barclaycard-subcategory" to text("{Subcategory}"),
+                                        "Bank's category" to text("{Subcategory}"),
                                         "barclaycard-memo" to text("{Memo}"),
                                     ),
                                 lines =

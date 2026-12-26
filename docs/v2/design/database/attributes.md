@@ -163,11 +163,12 @@ income tax on each payslip, whatever words the employer uses. The app acts on th
 **figure**:
 
 ```sql
--- The line counts towards this figure of this subject: the income tax of one employment.
+-- The line counts towards this figure of this subject: the income tax of one employment. It can count towards several.
 CREATE TABLE record_line_figure (
-    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    record_line_id INTEGER NOT NULL,
     subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
     figure TEXT NOT NULL CHECK (length(trim(figure)) > 0),
+    PRIMARY KEY (record_line_id, subject, figure),
     FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
 );
 
@@ -175,9 +176,10 @@ CREATE INDEX idx_record_line_figure ON record_line_figure(subject, figure);
 
 -- The same, for part of a line.
 CREATE TABLE record_sub_line_figure (
-    record_sub_line_id INTEGER PRIMARY KEY NOT NULL,
+    record_sub_line_id INTEGER NOT NULL,
     subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
     figure TEXT NOT NULL CHECK (length(trim(figure)) > 0),
+    PRIMARY KEY (record_sub_line_id, subject, figure),
     FOREIGN KEY (record_sub_line_id) REFERENCES record_sub_line(id) ON DELETE CASCADE
 );
 
@@ -191,17 +193,54 @@ the employment `Acme #1234`:
 |---|---|---|
 | The employer pays | Claimed line, −3,000 | Gross pay |
 | Overtime, 200 of it | Part of that line | *none* |
+| 100 given up for a pension | Part of the line to the pension, +100 | Gross pay, and Given up for Harbour Pension |
 | Income tax | Part of the line to HMRC, +400 | Income tax |
 | National Insurance | Part of the line to HMRC, +200 | National Insurance |
 | A student loan repayment | Claimed line, +50 | Student loan |
 | Gross pay this month | Stated total, −3,000, for the month | Gross pay |
 | Tax paid this year | Stated total, +4,120, since 6 April | Income tax |
+| Given up this year | Stated total, +1,200, since 6 April | Given up for Harbour Pension |
 
 - **A stated total is signed like the lines it counts.** Gross pay leaves the employer, so it is negative. A tax refund makes
   the total smaller, as it should.
-- **The pay period comes from the stated totals,** as each has a first and a last moment. That is how a missing payslip is
-  noticed. What the payslip calls it, "Month 8", is an attribute.
+- **A line can have several figures.** What is given up for a pension takes from the gross pay, and a payslip also totals it
+  by itself. So it counts towards both. It is named after the pension, so a label that a payroll changes is still one total.
 - **A line and its own part never have the same figure,** or it would count twice.
+
+## Pay periods
+
+A missing payslip is noticed by the hole that it leaves, so the app has to know which days each payslip is for:
+
+```sql
+-- The days that the record pays for, both included, and the first day of the year that they are counted in: 6 April for
+-- a British tax year. A payslip that doesn't say has its pay day as both.
+CREATE TABLE record_pay_period (
+    record_id INTEGER PRIMARY KEY NOT NULL,
+    first_date TEXT NOT NULL,
+    last_date TEXT NOT NULL,
+    year_start TEXT NOT NULL,
+    CHECK (year_start <= first_date AND first_date <= last_date),
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
+);
+```
+
+- **What the payslip calls it is an attribute,** "Month 8". The strategy works out the days from it.
+- **It isn't the period of a stated total.** Two payslips can be for one month, such as pay and a bonus, and each has a gross pay
+  of its own. So a payslip's own totals are for its pay day.
+
+A person can say that there was no payslip for a hole, after unpaid leave, say. It is a decision about the payslip before the
+hole, so it stays when that payslip's file is read again:
+
+```sql
+-- There was no payslip for the days, after the payslip of the decision's record.
+CREATE TABLE decision_no_payslip (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    first_date TEXT NOT NULL,
+    last_date TEXT NOT NULL,
+    CHECK (first_date <= last_date),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+```
 
 ## Rules
 

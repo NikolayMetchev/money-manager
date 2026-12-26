@@ -105,7 +105,7 @@ internal class Evaluation(
             }
 
             is Value.Time -> {
-                all(value.read)
+                if (value.asDate) listOfNotNull(day(value)) else all(value.read)
             }
         }
 
@@ -222,6 +222,16 @@ internal class Evaluation(
             }
         return Fact(start?.let { EventTime.DateOnly(it) } ?: time, text.places)
     }
+
+    private fun day(value: Value.Time): Fact<String>? =
+        time(value)?.let { fact ->
+            val date =
+                when (val time = fact.value) {
+                    is EventTime.Exact -> time.instant.toLocalDateTime(TimeZone.UTC).date
+                    is EventTime.DateOnly -> time.date
+                }
+            Fact(date.toString(), fact.places)
+        }
 
     /** A time as an instant: a date counts from its start, in UTC. */
     fun instant(value: Value): Fact<Instant>? =

@@ -9,6 +9,7 @@ import com.moneymanager.core.engine.accountWorth
 import com.moneymanager.core.engine.checkBalances
 import com.moneymanager.core.engine.checkTotals
 import com.moneymanager.core.engine.compare
+import com.moneymanager.core.engine.missingPayslips
 import com.moneymanager.core.engine.openGaps
 import com.moneymanager.core.engine.suggestedAnswers
 
@@ -30,6 +31,9 @@ internal val FEATURE_CHECKS: List<Pair<String, suspend MoneyManagerDatabase.() -
         "several currencies" to { assetSymbols().containsAll(listOf("GBP", "EUR", "JPY")) },
         "several coins" to { assetSymbols().containsAll(listOf("BTC", "ETH", "DOGE")) },
         "money on a fee account" to { legs().any { it.account == "Santander Fees" } },
+        "one fee account for the fees of an exchange and an answer" to {
+            entitiesOfKind("ACCOUNT").count { it.name == "Coinvault Exchange Fees" } == 1
+        },
         "a fee of a trade" to { legs().any { it.account == "Coinvault Exchange Fees" && it.asset == "GBP" } },
         "one payment recorded by two banks" to { sharesTransaction(MONZO_FILE, SANTANDER_FILE) },
         "a card payment through another account" to { sharesTransaction(MONZO_FILE, CURVE_FILE) },
@@ -64,18 +68,18 @@ internal val FEATURE_CHECKS: List<Pair<String, suspend MoneyManagerDatabase.() -
         "a comparison account to link" to { compare(COMPARISON).unlinked.isNotEmpty() },
         "an adopted row" to { legs().any { it.asset == "DOGE" && it.account == "Coinvault Exchange" } },
         "stated balances that agree and one that does not" to {
-            val check = checkBalances("Marcus").single()
+            val check = checkBalances(accountId("Marcus")).single()
             check.points.size > check.breaks.size && check.breaks.map { it.change } == listOf(BigDecimal("20"))
         },
-        "a typed worth" to { accountWorth(HOUSE).isNotEmpty() },
+        "a typed worth" to { accountWorth(accountId(HOUSE)).isNotEmpty() },
         "payslips matched with the pay that arrived" to { sharesTransaction("payslip-", MONZO_FILE) },
         "payslips have lines inside their amounts" to { attributesQueries.allSubLines().awaitAsList().isNotEmpty() },
         "a month with pay and no payslip" to {
             transactions().count { it.description.startsWith("Salary ") && recordsOf(it.id).size == 1 } == 1
         },
         "a P60 that differs from the payslips by the missing month" to {
-            val check = checkTotals("$EMPLOYER #1234", "Income tax")
-            check.problems.single().difference == BigDecimal("420")
+            val point = checkTotals("$EMPLOYER #1234", "Income tax").single().points.single()
+            point.missing != null && point.difference == BigDecimal("420") && missingPayslips().size == 1
         },
         "a download from a provider" to
             { strategiesQueries.connections().awaitAsList().isNotEmpty() && sourceNames().any { it == "Monzo joint" } },
@@ -88,9 +92,8 @@ internal val FEATURE_CHECKS: List<Pair<String, suspend MoneyManagerDatabase.() -
         "a folder with a file in it" to {
             val folder =
                 importFoldersQueries
-                    .localFoldersForDevice(
-                        importFoldersQueries.deviceByInstallation(SAMPLE_INSTALLATION).awaitAsOne().id,
-                    ).awaitAsList()
+                    .localFoldersForDevice(SAMPLE_DEVICE.installation)
+                    .awaitAsList()
                     .single()
             importFoldersQueries.filesInFolder(folder.id).awaitAsList().isNotEmpty()
         },
@@ -101,8 +104,24 @@ internal val FEATURE_CHECKS: List<Pair<String, suspend MoneyManagerDatabase.() -
         "a default currency and the wizard done" to {
             settingsQueries.defaultCurrency().awaitAsOneOrNull() != null && settingsQueries.setupWizardCompleted().awaitAsOne()
         },
+        "one change with several decisions" to { changes().any { decisionsQueries.decisionsOfChangeInForce(it).awaitAsList().size >= 5 } },
+        "every change says which device made it" to {
+            changes().all { importFoldersQueries.deviceForChange(it).awaitAsOne().installation == SAMPLE_DEVICE.installation }
+        },
+        "every transaction says which change made it" to {
+            transactions().all { decisionsQueries.transactionMade(it.id).awaitAsOneOrNull() != null }
+        },
+        "a file that was added and one that was removed" to {
+            val actions = changes().flatMap { queriesQueries.changeSources(it).awaitAsList() }.map { it.action }
+            actions.containsAll(listOf("ADDED", "REMOVED"))
+        },
+        "an earlier version of a transaction" to {
+            transactions().any { decisionsQueries.transactionVersions(it.id).awaitAsList().isNotEmpty() }
+        },
         "history of accounts" to { entitiesQueries.historyForEntity(accountId("Monzo")).awaitAsList().isNotEmpty() },
     )
+
+private suspend fun MoneyManagerDatabase.changes() = ledgerQueries.changes().awaitAsList()
 
 private suspend fun MoneyManagerDatabase.entitiesOfKind(kind: String) = entitiesQueries.entitiesOfKind(kind).awaitAsList()
 

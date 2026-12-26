@@ -31,9 +31,16 @@ fun interface HttpTransport {
     suspend fun send(call: HttpCall): HttpReply
 }
 
-/** The platform's own HTTP client. */
+/**
+ * The platform's own HTTP client. It follows no redirect: one would take the headers and body, and with them what proves
+ * who asks, to whatever server the answer names.
+ */
 class PlatformTransport(
-    private val client: HttpClient = platformHttpClient { expectSuccess = false },
+    private val client: HttpClient =
+        platformHttpClient {
+            expectSuccess = false
+            followRedirects = false
+        },
 ) : HttpTransport {
     override suspend fun send(call: HttpCall): HttpReply {
         val response =

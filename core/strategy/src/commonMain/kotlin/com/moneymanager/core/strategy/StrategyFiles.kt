@@ -1,14 +1,19 @@
 package com.moneymanager.core.strategy
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.core.db.removeImportStrategy
+import com.moneymanager.core.db.renameImportStrategy
 import com.moneymanager.core.db.saveImportStrategy
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.credentialvault.CredentialVault
+import com.moneymanager.credentialvault.VaultState
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /** A strategy kept in this database, or the reason it can no longer be read and needs to be replaced. */
 sealed interface StoredStrategy {
@@ -43,6 +48,7 @@ data class StrategyAddition(
 /** Strategies as files: written the same way every time, and added by name. */
 class StrategyFiles(
     private val database: MoneyManagerDatabase,
+    private val clock: () -> Instant = { Clock.System.now() },
 ) {
     /** Every strategy that is offered, by name. Removed ones aren't. */
     suspend fun stored(): List<StoredStrategy> =
@@ -66,6 +72,78 @@ class StrategyFiles(
     /** Adds [text], replacing the strategy of its name and bringing back a removed one. */
     suspend fun add(text: String): Long = save(StrategyJson.read(text))
 
+    /**
+     * Stops offering the strategy [name]. One that came with the app is remembered as removed, also if this database had no
+     * copy of it, so that it isn't used again until it is added. False if there is none of that name.
+     */
+    suspend fun remove(name: String): Boolean =
+        database.transactionWithResult {
+            val builtIn = builtInStrategies.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
+            if (builtIn != null &&
+                database.strategiesQueries
+                    .strategyByName(builtIn.name)
+                    .awaitAsList()
+                    .isEmpty()
+            ) {
+                save(builtIn)
+            }
+            database.removeImportStrategy(name.trim(), keep = builtIn != null)
+        }
+
+    /**
+     * Goes back to the strategy [name] as it came with the app. A copy that read something, or that a connection uses, is
+     * saved over; any other is taken away. False if no strategy of that name came with the app.
+     */
+    suspend fun backToBuiltIn(name: String): Boolean =
+        database.transactionWithResult {
+            val builtIn =
+                builtInStrategies.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
+                    ?: return@transactionWithResult false
+            val id =
+                database.strategiesQueries
+                    .strategyIdByName(builtIn.name)
+                    .awaitAsList()
+                    .singleOrNull()
+            if (id != null && !database.strategiesQueries.strategyIsUsed(id).awaitAsOne()) {
+                database.removeImportStrategy(builtIn.name)
+            } else {
+                save(builtIn)
+            }
+            true
+        }
+
+    /**
+     * Renames a stored strategy, with its files, its connections and their secrets in [vault]. False if none is stored under
+     * [name]. The library in the cloud then sees one removed and one added.
+     */
+    suspend fun rename(
+        name: String,
+        newName: String,
+        vault: CredentialVault,
+    ): Boolean {
+        val connections =
+            database.strategiesQueries
+                .connections()
+                .awaitAsList()
+                .filter { it.strategy_name.equals(name, ignoreCase = true) }
+        val old = connections.firstOrNull()?.strategy_name
+        // Unlocked before anything changes, so that the secrets can't be left behind.
+        if (old != null && vault.state.value !is VaultState.NoFile) vault.requireUnlocked("Rename $old")
+        if (!database.renameImportStrategy(name, newName)) return false
+        if (old != null && vault.state.value !is VaultState.NoFile) {
+            vault.update("Rename $old") { bundle ->
+                connections.fold(bundle) { updated, connection ->
+                    val credential = updated.apiCredential(old, connection.name) ?: return@fold updated
+                    val now = clock().toEpochMilliseconds()
+                    updated
+                        .withoutApiCredential(old, now, connection.name)
+                        .withApiCredential(credential.copy(strategyName = newName.trim(), createdAtEpochMillis = now))
+                }
+            }
+        }
+        return true
+    }
+
     internal suspend fun save(strategy: Strategy): Long {
         val definition = Json.parseToJsonElement(StrategyJson.write(strategy)).jsonObject
         return database.saveImportStrategy(strategy.name, JsonObject(definition - "name").toString())
@@ -83,40 +161,3 @@ internal fun stored(
     } catch (e: StrategyException) {
         StoredStrategy.Unreadable(name, e.problems)
     }
-
-/** The paths at which two strategies differ, read from their canonical JSON. A rule's position is part of its path. */
-fun differences(
-    old: Strategy,
-    new: Strategy,
-): List<String> {
-    val found = mutableListOf<String>()
-    compare("", Json.parseToJsonElement(StrategyJson.write(old)), Json.parseToJsonElement(StrategyJson.write(new)), found)
-    return found
-}
-
-private fun compare(
-    path: String,
-    old: JsonElement?,
-    new: JsonElement?,
-    found: MutableList<String>,
-) {
-    if (old == new) return
-    when (old) {
-        is JsonObject -> {
-            if (new is JsonObject) {
-                for (key in (old.keys + new.keys).distinct()) compare(if (path.isEmpty()) key else "$path.$key", old[key], new[key], found)
-                return
-            }
-        }
-
-        is JsonArray -> {
-            if (new is JsonArray && old.size == new.size) {
-                for (index in old.indices) compare("$path[$index]", old[index], new[index], found)
-                return
-            }
-        }
-
-        else -> {}
-    }
-    found += path.ifEmpty { "the strategy" }
-}

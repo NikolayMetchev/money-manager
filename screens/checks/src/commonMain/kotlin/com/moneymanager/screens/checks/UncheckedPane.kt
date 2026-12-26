@@ -1,0 +1,25 @@
+package com.moneymanager.screens.checks
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import com.moneymanager.pages.checks.ChecksPages
+import com.moneymanager.screens.frame.PaneScope
+import com.moneymanager.screens.frame.ReadContent
+import com.moneymanager.screens.parts.DetailPage
+import com.moneymanager.screens.parts.Empty
+import com.moneymanager.screens.parts.ListRow
+
+/** Our accounts that no statement gives a balance for, so that silence isn't taken for agreement. */
+@Composable
+internal fun PaneScope.UncheckedPane(pages: ChecksPages) {
+    val result by read(pages, people) { pages.unchecked(people) }
+    ReadContent(result) { accounts ->
+        DetailPage("Nothing to check", back = back) {
+            if (accounts.isEmpty()) item("none") { Empty("Every account of yours has a statement balance") }
+            items(accounts.size, { "account $it" }) { index ->
+                val line = accounts[index]
+                ListRow(line.title, about = line.about, onClick = line.ref?.let { { open(it) } })
+            }
+        }
+    }
+}

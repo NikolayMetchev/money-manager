@@ -115,6 +115,15 @@ exclude:
   # [3] — `?: error(...)` inside runMoneyManagerComposeUiTest/use{} lambdas.
   - name: KotlinUnreachableCode
     paths:
+      # [3] - the code is run by the tests; the compiler, with -Werror, finds none of it unreachable.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Legs.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Requests.kt
+      - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/OrderQueries.kt
+      - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/WhyQueries.kt
+      - pages/sources/src/commonMain/kotlin/com/moneymanager/pages/sources/SourcePages.kt
+      - pages/todo/src/commonMain/kotlin/com/moneymanager/pages/todo/Answers.kt
+      - pages/why/src/commonMain/kotlin/com/moneymanager/pages/why/WhyPages.kt
+      - screens/why/src/jvmTest/kotlin/com/moneymanager/screens/why/WhyScreensTest.kt
       # [5] — the loop over the stored files' generated rows; ReadAgainTest runs it.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ReadAgain.kt
       # [5] — `awaitAsOneOrNull() ?: return` over generated queries, as for DecisionsKept.kt below. PlacesTest and
@@ -163,6 +172,8 @@ exclude:
   # breaks the build. EAP false positive.
   - name: UnnecessaryOptInAnnotation
     paths:
+      # [5] — native code is analysed against the JVM; the native compile requires this opt-in.
+      - utils/computername/src/linuxMain/kotlin/com/moneymanager/computername/HostName.linux.kt
       # [5] — the native SQLite cinterop requires ExperimentalForeignApi in native compiles.
       - utils/sqlite3/src/nativeMain/kotlin/com/moneymanager/sqlite3/TableNames.kt
       - utils/sqlite3/src/nativeMain/kotlin/com/moneymanager/sqlite3/OpenStatements.kt
@@ -208,6 +219,11 @@ exclude:
   # linter fails to resolve this experimental serialization API and calls the import unused.
   - name: KotlinUnusedImport
     paths:
+      # [5] — the LazyListScope.items(List) extension, which the linter doesn't resolve; removing the import breaks the build.
+      - screens/search/src/commonMain/kotlin/com/moneymanager/screens/search/SearchScreens.kt
+      - screens/sources/src/commonMain/kotlin/com/moneymanager/screens/sources/FileRowsContent.kt
+      - screens/sources/src/commonMain/kotlin/com/moneymanager/screens/sources/SourcePageContent.kt
+      - screens/sources/src/commonMain/kotlin/com/moneymanager/screens/sources/UnreadContent.kt
       # Native interop requires this in Bazel, while Qodana analyses the JVM model.
       - utils/parsers/ocr/src/nativeMain/kotlin/com/moneymanager/ocr/Ocr.native.kt
       # [5] — the LazyListScope.items(List) extension, called by employmentBranch on a receiver the linter
@@ -280,6 +296,10 @@ exclude:
   # invocation at runtime; the condition is not constant.
   - name: KotlinConstantConditions
     paths:
+      # [5] - the values come from declarations the linter doesn't resolve.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Requests.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/StatedFigures.kt
+      - pages/sources/src/commonMain/kotlin/com/moneymanager/pages/sources/SourcePages.kt
       # [5] — an account's other names come from generated rows: the comparison is what leaves its own name out.
       - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/AccountQueries.kt
       - app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/AccountTransactionsScreenFixture.kt
@@ -302,6 +322,47 @@ exclude:
   # receiver's type lives in another module, so its members resolve to nothing here.
   - name: UnusedReceiverParameter
     paths:
+      # [5] - each body uses its receiver, which the linter doesn't resolve.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EntityEdits.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EntitySettings.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/ImportReport.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Legs.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Requests.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Transfer.kt
+      - core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/FormDecisionsTest.kt
+      - core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/OneChangeTest.kt
+      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Change.kt
+      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Downloads.kt
+      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Folders.kt
+      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Preview.kt
+      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ReadAgain.kt
+      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Unasked.kt
+      - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/SourceListing.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FileReading.kt
+      - screens/cli/src/commonMain/kotlin/com/moneymanager/screens/cli/ImportJson.kt
+      - screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/DialogTest.kt
+      - screens/pay/src/commonMain/kotlin/com/moneymanager/screens/pay/FormPane.kt
+      - screens/sources/src/commonMain/kotlin/com/moneymanager/screens/sources/SourcePageContent.kt
+      # [5] — each receiver is a LazyListScope or a ComposeUiTest whose item or setContent the body calls; the linter doesn't resolve them.
+      - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/AccountListPane.kt
+      - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/AccountPane.kt
+      - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/Holdings.kt
+      - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/OtherPanes.kt
+      - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/Parts.kt
+      - screens/checks/src/commonMain/kotlin/com/moneymanager/screens/checks/BalancePane.kt
+      - screens/checks/src/commonMain/kotlin/com/moneymanager/screens/checks/ChecksListPane.kt
+      - screens/checks/src/commonMain/kotlin/com/moneymanager/screens/checks/ComparisonPane.kt
+      - screens/checks/src/commonMain/kotlin/com/moneymanager/screens/checks/EventPane.kt
+      - screens/pay/src/commonMain/kotlin/com/moneymanager/screens/pay/PayListPane.kt
+      - screens/pay/src/commonMain/kotlin/com/moneymanager/screens/pay/PayslipPane.kt
+      - screens/search/src/commonMain/kotlin/com/moneymanager/screens/search/SearchScreens.kt
+      - screens/setup/src/commonMain/kotlin/com/moneymanager/screens/setup/Details.kt
+      - screens/setup/src/commonMain/kotlin/com/moneymanager/screens/setup/PersonPane.kt
+      - screens/todo/src/commonMain/kotlin/com/moneymanager/screens/todo/QuestionPane.kt
+      - screens/transactions/src/commonMain/kotlin/com/moneymanager/screens/transactions/JoinPage.kt
+      - screens/why/src/commonMain/kotlin/com/moneymanager/screens/why/PdfPageContent.kt
+      - screens/why/src/commonMain/kotlin/com/moneymanager/screens/why/SourceScreen.kt
+      - screens/wizard/src/jvmTest/kotlin/com/moneymanager/screens/wizard/WizardScreensTest.kt
       # [5] — each receiver is the database, whose generated queries the check runs.
       - core/sampledata/src/jvmTest/kotlin/com/moneymanager/core/sampledata/SampleFeatureChecks.kt
       # [5] — the receiver is the database, whose generated queries the helper runs.
@@ -410,6 +471,17 @@ exclude:
 
   - name: KDocUnresolvedReference
     paths:
+      # [5] - the linked declarations exist; the linter doesn't resolve them.
+      - core/db/src/commonMain/kotlin/com/moneymanager/core/db/LocationSettings.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/DetailDecisions.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EntityMerges.kt
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Requests.kt
+      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Adding.kt
+      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Change.kt
+      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ImportOutcome.kt
+      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Preview.kt
+      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Unasked.kt
+      - pages/pay/src/commonMain/kotlin/com/moneymanager/pages/pay/PayPages.kt
       # [5] — SQLiter's NO_VERSION_CHECK, imported by this native-only file.
       - utils/sqlite3/driver/src/nativeMain/kotlin/com/moneymanager/sqlite3/driver/NativeSqliteDrivers.kt
       # [5] — native code is analysed against the JVM (each module's `:<name>_ide_native`), where kotlinx.cinterop,
@@ -955,21 +1027,61 @@ exclude:
 
   - name: RedundantInnerClassModifier
     paths:
+      # [5] - the class uses the outer class's database.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FolderScanner.kt
       # [5] — the downloader resolves and executes the window and request branches in API replay tests.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Downloader.kt
   - name: RegExpRedundantEscape
     paths:
+      # JavaScript Unicode-mode regexes require the escaped closing bracket.
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Problem.kt
+      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Servers.kt
       # JavaScript Unicode-mode regexes require the escaped closing bracket and brace; the JS strategy tests exercise them.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Rows.kt
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Evaluation.kt
 
   - name: KotlinDeprecation
     paths:
+      # [5] - the compiler, with -Werror, accepts these; the linter misreads the types.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Explain.kt
+      - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/SpendingQueries.kt
+      - core/strategy/src/jvmTest/kotlin/com/moneymanager/core/strategy/ArrangingTest.kt
+      - pages/pay/src/commonMain/kotlin/com/moneymanager/pages/pay/PayPages.kt
+      - pages/sources/src/commonMain/kotlin/com/moneymanager/pages/sources/SourcePages.kt
+      - screens/sources/src/commonMain/kotlin/com/moneymanager/screens/sources/SourcePageContent.kt
+      - screens/why/src/commonMain/kotlin/com/moneymanager/screens/why/SourceScreen.kt
       # [5] — `text.ifEmpty { null }?.let` over generated rows, whose String columns the linter reads as a Sequence:
       # the result is nullable.
       - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/SetupQueries.kt
       # [5] — JsonRow.key is nullable, so the safe call for @key is needed.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Rows.kt
+  - name: RemoveExplicitTypeArguments
+    paths:
+      # [5] — the type argument is required: the compiler can't infer it, the linter doesn't resolve the call.
+      - screens/pay/src/commonMain/kotlin/com/moneymanager/screens/pay/PayslipPane.kt
+  - name: RedundantRequireNotNullCall
+    paths:
+      # [5] — the value is nullable; the linter doesn't resolve its type.
+      - screens/why/src/commonMain/kotlin/com/moneymanager/screens/why/PdfPageContent.kt
+  - name: TestFunctionName
+    paths:
+      # A @Composable function that the tests show, named as composables are, not a test.
+      - screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/PickerTest.kt
+      # These are @Composable functions that the tests show, named as composables are, not tests.
+      - screens/parts/src/jvmTest/kotlin/com/moneymanager/screens/parts/Gallery.kt
+  - name: CanBeVal
+    paths:
+      # [3] - each variable is assigned again.
+      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Unasked.kt
+      - pages/transactions/src/commonMain/kotlin/com/moneymanager/pages/transactions/FormRequest.kt
+  - name: EqualsOrHashCode
+    paths:
+      # A data class: equals() is generated.
+      - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Transfer.kt
+  - name: UnusedVariable
+    paths:
+      # [5] - the pane is called on the next line, which the linter doesn't resolve.
+      - screens/frame/src/commonMain/kotlin/com/moneymanager/screens/frame/AppFrame.kt
 
 include:
   - name: CheckDependencyLicenses

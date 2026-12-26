@@ -8,6 +8,7 @@ import com.moneymanager.core.session.Databases
 import com.moneymanager.localsettings.LocalSettings
 import com.moneymanager.test.core.cloud.InMemoryCloud
 import com.moneymanager.test.core.db.TestLedgers
+import com.moneymanager.test.core.db.onTestDevice
 import com.moneymanager.test.core.db.testLedgers
 import kotlin.time.Clock
 
@@ -39,10 +40,11 @@ internal class Device(
     private val cloud: InMemoryCloud,
     private val ledgers: TestLedgers = testLedgers(),
     val settings: MapSettings = MapSettings(),
+    val name: String = "a device",
 ) {
     val store: LedgerStore = ledgers.store
     val location = ledgers.location
-    var clouds = CloudDatabases(store, settings, cloud)
+    var clouds = CloudDatabases(store, settings, cloud, { name })
         private set
     var databases = Databases(store, settings, clouds)
         private set
@@ -68,17 +70,17 @@ internal class Device(
     /** The app is started again: no password is in memory and nothing is open. */
     suspend fun restart() {
         databases.close()
-        clouds = CloudDatabases(store, settings, cloud)
+        clouds = CloudDatabases(store, settings, cloud, { name })
         databases = Databases(store, settings, clouds)
     }
 
     suspend fun add(category: String) {
-        ledger.database.createCategory(category, null, Clock.System.now())
+        ledger.database.createCategory(category, null, Clock.System.now().onTestDevice())
     }
 
     /** Another program on this device adds [category] to the same file. */
     suspend fun addFromAnotherProgram(category: String) {
-        store.open(location).use { it.database.createCategory(category, null, Clock.System.now()) }
+        store.open(location).use { it.database.createCategory(category, null, Clock.System.now().onTestDevice()) }
     }
 
     suspend fun categories(): List<String> =
@@ -88,16 +90,29 @@ internal class Device(
             .map { it.name }
             .sorted()
 
+    /** The databases that were set aside here. A browser lists every database, so other tests' are among them. */
+    suspend fun setAside(): List<String> = databases.known().filter { " set aside " in it }
+
+    suspend fun categoriesAt(location: String): List<String> =
+        store.open(location).use { ledger ->
+            ledger.database.categoriesQueries
+                .activeCategories()
+                .awaitAsList()
+                .map { it.name }
+                .sorted()
+        }
+
     suspend fun delete() {
         databases.close()
+        setAside().forEach { store.delete(it) }
         ledgers.delete()
     }
 }
 
 internal suspend fun withDevices(block: suspend (InMemoryCloud, Device, Device) -> Unit) {
     val cloud = InMemoryCloud()
-    val first = Device(cloud)
-    val second = Device(cloud)
+    val first = Device(cloud, name = "Jo's laptop")
+    val second = Device(cloud, name = "Jo's phone")
     try {
         block(cloud, first, second)
     } finally {

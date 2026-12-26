@@ -110,14 +110,15 @@ WHERE NOT EXISTS (SELECT 1 FROM category_removed WHERE category_removed.category
 CREATE VIEW transaction_category_choice AS
 SELECT transaction_id, category_id, has_category FROM (
     SELECT transaction_id, category_id, has_category,
-        ROW_NUMBER() OVER (PARTITION BY transaction_id ORDER BY decision_id DESC) AS position
+        ROW_NUMBER() OVER (PARTITION BY transaction_id ORDER BY age DESC, decision_id DESC) AS position
     FROM (
-        SELECT transaction_record_match.transaction_id, decision_category.category_id, 1 AS has_category, decision_category.decision_id
+        SELECT transaction_record_match.transaction_id, decision_category.category_id, 1 AS has_category, decision_category.decision_id,
+            decision_in_force.age
         FROM decision_category JOIN decision_in_force ON decision_in_force.decision_id = decision_category.decision_id
         JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_category.decision_id
         JOIN transaction_record_match ON transaction_record_match.record_id = decision_transaction_record.record_id
         UNION ALL
-        SELECT transaction_record_match.transaction_id, 0, 0, decision_category_none.decision_id
+        SELECT transaction_record_match.transaction_id, 0, 0, decision_category_none.decision_id, decision_in_force.age
         FROM decision_category_none JOIN decision_in_force ON decision_in_force.decision_id = decision_category_none.decision_id
         JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_category_none.decision_id
         JOIN transaction_record_match ON transaction_record_match.record_id = decision_transaction_record.record_id
@@ -206,7 +207,8 @@ restoreCategory:
 DELETE FROM category_removed WHERE category_id = ?;
 
 saveCategoryVersion:
-INSERT OR IGNORE INTO category_version (category_id, change_id, content) VALUES (?, ?, ?);
+INSERT INTO category_version (category_id, change_id, content) VALUES (?, ?, ?)
+ON CONFLICT (category_id, change_id) DO UPDATE SET content = excluded.content;
 
 categoryVersions:
 SELECT * FROM category_version WHERE category_id = ? ORDER BY change_id;
@@ -287,31 +289,6 @@ SELECT active_category.id, active_category.name FROM active_category
 LEFT JOIN category_parent ON category_parent.category_id = active_category.id
 WHERE category_parent.parent_id IS :parent_id ORDER BY active_category.name, active_category.id;
 
-categoryDecisionsInChange:
-SELECT decision.id FROM decision
-WHERE change_id = ? AND (
-    EXISTS (SELECT 1 FROM decision_category WHERE decision_category.decision_id = decision.id)
-    OR EXISTS (SELECT 1 FROM decision_category_none WHERE decision_category_none.decision_id = decision.id)
-) AND NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision.id)
-ORDER BY decision.id;
-
-categoryRemovalChange:
-SELECT MAX(change_id) FROM category_version WHERE category_id = ?;
-
-
-removedCategory:
-SELECT category.* FROM category JOIN category_removed ON category_removed.category_id = category.id WHERE category.id = ?;
-
-categoryTransactionsInChange:
-SELECT DISTINCT transaction_record_match.transaction_id FROM decision
-JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision.id
-JOIN transaction_record_match ON transaction_record_match.record_id = decision_transaction_record.record_id
-WHERE decision.change_id = ? AND (
-    EXISTS (SELECT 1 FROM decision_category WHERE decision_category.decision_id = decision.id)
-    OR EXISTS (SELECT 1 FROM decision_category_none WHERE decision_category_none.decision_id = decision.id)
-)
-ORDER BY transaction_record_match.transaction_id;
-
 
 saveRefundIdentifierByName:
 INSERT INTO record_refund (record_id, type_id, value)
@@ -319,3 +296,55 @@ SELECT :record_id, id, :identifier_value FROM transaction_identifier_type WHERE 
 
 clearRecordRefunds:
 DELETE FROM record_refund WHERE record_id = ?;
+
+categoryEvenIfRemoved:
+SELECT * FROM category WHERE id = ?;
+
+isCategoryRemoved:
+SELECT EXISTS (SELECT 1 FROM category_removed WHERE category_id = ?);
+
+categoryVersion:
+SELECT content FROM category_version WHERE category_id = ? AND change_id = ?;
+
+categoryVersionsOfChange:
+SELECT category_id, content FROM category_version WHERE change_id = ? ORDER BY category_id;
+
+categoryChangedSince:
+SELECT change_id, content FROM category_version WHERE category_id = ? AND change_id > ? ORDER BY change_id DESC;
+
+categoryInUse:
+SELECT EXISTS (SELECT 1 FROM transaction_category_choice WHERE category_id = ? AND has_category = 1);
+
+-- Read for one transaction after another, thousands in one save (core/db, TransactionCategories.kt). The views above read
+-- everything for some of what they answer, so these say cheaply when there is nothing to ask them.
+
+categoryChoice:
+SELECT category_id, has_category FROM transaction_category_choice WHERE transaction_id = ?;
+
+-- Whether a record of the transaction says it refunds something, or a person did.
+mayRefund:
+SELECT EXISTS (
+    SELECT 1 FROM transaction_record_match
+    JOIN record_refund ON record_refund.record_id = transaction_record_match.record_id
+    WHERE transaction_record_match.transaction_id = :refund
+) OR EXISTS (
+    SELECT 1 FROM transaction_record_match
+    JOIN decision_transaction_record ON decision_transaction_record.record_id = transaction_record_match.record_id
+    JOIN decision_refund ON decision_refund.decision_id = decision_transaction_record.decision_id
+    WHERE transaction_record_match.transaction_id = :refund
+);
+
+-- Every transaction that could be a refund of this one.
+refundCandidates:
+SELECT refunding.transaction_id FROM transaction_record_match AS purchase
+JOIN decision_refund ON decision_refund.purchase_record_id = purchase.record_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_refund.decision_id
+JOIN transaction_record_match AS refunding ON refunding.record_id = decision_transaction_record.record_id
+WHERE purchase.transaction_id = :purchase
+UNION
+SELECT refunding.transaction_id FROM transaction_record_match AS purchase
+JOIN transaction_record_identifier ON transaction_record_identifier.record_id = purchase.record_id
+JOIN record_refund ON record_refund.type_id = transaction_record_identifier.type_id
+    AND record_refund.value = transaction_record_identifier.value
+JOIN transaction_record_match AS refunding ON refunding.record_id = record_refund.record_id
+WHERE purchase.transaction_id = :purchase;

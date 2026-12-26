@@ -6,7 +6,8 @@ import com.moneymanager.core.db.sql.MoneyManagerDatabase
 data class ChangeSummary(
     val id: Long,
     val happenedAt: String,
-    val device: String?,
+    /** What the device that made it is called. */
+    val device: String,
     val decisions: Long,
     val sources: Long,
     /** The names of the files and connections that caused it. */
@@ -17,12 +18,16 @@ data class EntityChange(
     val entity: Long,
     /** Null once the entity is gone. */
     val name: String?,
+    /** ACCOUNT, PERSON or ASSET; null once it is gone. */
+    val kind: String?,
     val added: Boolean,
     val label: String,
     val value: String,
 )
 
 data class ChangeDetail(
+    /** The transactions it made, including ones that are gone since. */
+    val made: List<Long>,
     /** The transactions it altered, including ones that are gone since. */
     val transactions: List<Long>,
     val entities: List<EntityChange>,
@@ -39,15 +44,19 @@ data class TransactionChange(
 class HistoryQueries(
     private val database: MoneyManagerDatabase,
 ) {
-    /** Newest first, up to [limit] changes before the one with id [before]. */
+    /**
+     * Newest first, up to [limit] changes before the one with id [before]. Only those later than the one with id [after]:
+     * what was done here since the copy in the cloud agreed.
+     */
     suspend fun changes(
         limit: Int,
         before: Long = Long.MAX_VALUE,
+        after: Long = 0,
     ): List<ChangeSummary> {
         require(limit in 1..IN_LIMIT) { "A page holds between 1 and $IN_LIMIT changes, not $limit" }
         return database.transactionWithResult {
             val queries = database.queriesQueries
-            val changes = queries.changeList(before, limit.toLong()).awaitAsList()
+            val changes = queries.changeList(before, after, limit.toLong()).awaitAsList()
             val names =
                 queries
                     .changeSourceNames(changes.map { it.id })
@@ -55,7 +64,7 @@ class HistoryQueries(
                     .filter { it.name.isNotEmpty() }
                     .groupBy({ it.change_id }, { it.name })
             changes.map {
-                ChangeSummary(it.id, it.happened_at, it.device.ifEmpty { null }, it.decisions, it.sources, names[it.id].orEmpty())
+                ChangeSummary(it.id, it.happened_at, it.device, it.decisions, it.sources, names[it.id].orEmpty())
             }
         }
     }
@@ -63,9 +72,10 @@ class HistoryQueries(
     suspend fun change(id: Long): ChangeDetail =
         database.transactionWithResult {
             ChangeDetail(
+                database.queriesQueries.changeTransactionsMade(id).awaitAsList(),
                 database.queriesQueries.changeTransactions(id).awaitAsList(),
                 database.queriesQueries.changeEntities(id).awaitAsList().map {
-                    EntityChange(it.entity_id, it.entity_name, it.action == "ADDED", it.label, it.value_)
+                    EntityChange(it.entity_id, it.entity_name, it.kind, it.action == "ADDED", it.label, it.value_)
                 },
             )
         }

@@ -101,6 +101,7 @@ has already said what that line is.
 | `void` | Why it didn't happen, such as a declined payment | The first |
 | `gaps` | What the source says is [missing](../database/reconciliation.md#gaps) | All |
 | `allBalances` | `true` if the balances in this record are [all that the account holds](../database/reconciliation.md#checking-balances) | The first |
+| `payPeriod` | The days that the record pays for: a `payDay`, and the `month` or `week` that it states, or a `number` that may be either. `yearStart` is the day each year begins | The first |
 | `account`, `person` | An account or a person by themselves, as when an API lists them | All |
 | `order` | [An order by itself](#orders) | The first of each part |
 
@@ -137,7 +138,8 @@ is how every name and code gets its [places](batch.md#the-model), without a stra
 
 - **Times** have `formats`, tried in order, and a `zone`, which can come from a column too. An API's are `iso`, `seconds` and
   `milliseconds`. Where a statement prints only a day and a month, `yearFrom` names a date, such as the statement's, and the
-  year is the latest that isn't after it.
+  year is the latest that isn't after it. A time can also be used as text, say in an id, with `asDate`: it is then the date
+  (`2026-01-31`), however the file prints it.
 - **Amounts in pence** are written `{ "minor": "{amount}", "of": "{currency}" }`. The app knows how many decimals each
   currency has in ISO 4217: two, except for a short list. That list is part of reading the format, and isn't a list of
   currencies.
@@ -173,7 +175,7 @@ A line has a name, so that several rules can add to it. The name is only used in
 | `feeOf` | For a fee, the line whose account was charged |
 | `exchanged` | `true` on both sides of a trade, below |
 | `partOf`, `description` | It isn't a line but part of one: overtime within the gross pay. It becomes a [sub-leg](../database/transactions.md) |
-| `figure`, `at`, `period` | For [balances, what an account is worth, and totals](../database/reconciliation.md#stated-figures) |
+| `figures`, `at`, `period` | What a line counts towards, which can be several; and for [balances, what an account is worth, and totals](../database/reconciliation.md#stated-figures) |
 
 - **The sign is the direction.** There is nothing else that says whether money came in or went out. If a column says it, a
   rule chooses the sign:
@@ -304,7 +306,8 @@ with two words of their own:
 |---|---|
 | `new` | A new row, which starts at this line |
 | `same` | The row above |
-| `every` | All rows of the file |
+| `every` | All rows of the file, or of the document that the line is in |
+| `document` | All rows of another document, which begins at this line. What `every` gave starts again |
 
 - **A rule applies if its capture fits the line.** Several can fit one line: a payslip prints an earning and a deduction side
   by side, which are two rows.
@@ -318,6 +321,8 @@ Text rules also work on lines above the heading of a CSV, where banks put the so
 (`ocr`, by Tesseract), and read again with another layout if no strategy fits what it gave. Each line keeps its box on the
 page, in hundredths of a point from the top left. A page a person typed (`typed`, no tool, no box) is read in its place, so a
 page nothing could read, or read wrongly, is still imported, and a PDF nothing can read at all is imported from what was typed.
+A page that was typed as pay (it begins with `Typed pay`) is read by the `Typed pay` strategy, whatever reads the other
+pages, and its rows are a second sheet. It can hold several documents, one after another.
 What was read, and the cell each value came from, are kept with the file ([PDF text](../database/content.md#pdf-text)).
 
 **The PDF's sheet.** The rows the text rules make are the PDF's one sheet: a column for each name captured or set, in the

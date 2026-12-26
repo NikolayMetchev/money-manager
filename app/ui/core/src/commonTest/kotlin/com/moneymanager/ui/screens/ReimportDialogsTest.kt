@@ -184,7 +184,8 @@ class ReimportDialogsTest {
                 }
             showDialog()
 
-            waitUntilAtLeastOneExists(hasText("Re-import 1 file"), timeoutMillis = 15_000)
+            // The button says this before the plan is read, but it is disabled until then: wait for the plan.
+            waitUntilAtLeastOneExists(hasText(REIMPORT_FORCE_LABEL), timeoutMillis = 15_000)
             onNodeWithText(REIMPORT_FORCE_LABEL).performClick()
             onNodeWithText("Re-import 1 file").performClick()
 
@@ -210,7 +211,8 @@ class ReimportDialogsTest {
                 }
             }
 
-            waitUntilAtLeastOneExists(hasText("Re-import 1 file"), timeoutMillis = 15_000)
+            // The button says this before the plan is read, but it is disabled until then: wait for the plan.
+            waitUntilAtLeastOneExists(hasText(REIMPORT_FORCE_LABEL), timeoutMillis = 15_000)
             onNodeWithText("Re-import 1 file").performClick()
 
             waitUntilAtLeastOneExists(hasText("1 unchanged", substring = true), timeoutMillis = 15_000)

@@ -1,10 +1,13 @@
 package com.moneymanager.test.core.cloud
 
+import com.moneymanager.remotestorage.NeedsPerson
+import com.moneymanager.remotestorage.RemoteAuthException
 import com.moneymanager.remotestorage.RemoteFile
 import com.moneymanager.remotestorage.RemoteStorageException
 import com.moneymanager.remotestorage.RemoteStorageProvider
 import com.moneymanager.remotestorage.RemoteStorageProviderFactory
 import com.moneymanager.remotestorage.RemoteStorageType
+import com.moneymanager.remotestorage.isUnattended
 
 /** A cloud in memory, standing in for Google Drive: no network and no sign-in. Every account sees the same folders. */
 class InMemoryCloud : RemoteStorageProviderFactory {
@@ -15,6 +18,22 @@ class InMemoryCloud : RemoteStorageProviderFactory {
 
     /** The sign-in is no longer accepted, though it looks fine from here, until someone signs in again. */
     var signInRefused = false
+
+    /** Nobody is signed in until someone signs in. */
+    var signedOut = false
+
+    /** The file that the sign-in is kept in is locked, so only a person can read it. */
+    var credentialsLocked = false
+
+    /** How many times a person was taken to sign in. */
+    var signIns = 0
+        private set
+
+    internal fun signedIn() {
+        signIns++
+        signedOut = false
+        signInRefused = false
+    }
 
     fun folder(subfolder: String?): InMemoryFolder = folders.getOrPut(subfolder) { InMemoryFolder(this) }
 
@@ -61,11 +80,12 @@ class InMemoryFolder(
 
     fun names(): List<String> = files.values.map { it.name }
 
-    override suspend fun isSignedIn() = true
-
-    override suspend fun signIn() {
-        cloud.signInRefused = false
+    override suspend fun isSignedIn(): Boolean {
+        if (cloud.credentialsLocked && isUnattended()) throw NeedsPerson(NeedsPerson.What.CREDENTIALS_PASSWORD)
+        return !cloud.signedOut
     }
+
+    override suspend fun signIn() = cloud.signedIn()
 
     override suspend fun signOut() = Unit
 
@@ -107,6 +127,6 @@ class InMemoryFolder(
 
     private fun reach() {
         if (cloud.offline) throw RemoteStorageException("The cloud can't be reached")
-        if (cloud.signInRefused) throw RemoteStorageException("Sign in again")
+        if (cloud.signInRefused) throw RemoteAuthException("Sign in again")
     }
 }

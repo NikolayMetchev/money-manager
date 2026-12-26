@@ -1,9 +1,15 @@
 package com.moneymanager.core.strategy
 
+import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.db.withInMemoryLedger
+import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestStatus
+import com.moneymanager.core.engine.SourceChange
+import com.moneymanager.core.engine.applyRequest
+import com.moneymanager.core.model.ChangeStamp
+import com.moneymanager.core.model.Device
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.importfilesource.source.ImportFileEntry
 import com.moneymanager.importfilesource.source.ImportFileSource
@@ -16,6 +22,35 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class FolderScannerTest {
+    @Test
+    fun `a file that cannot be read is only listed until it or the strategies change`() =
+        runTest {
+            withInMemoryLedger { database ->
+                val fixture = Folders(database)
+                val folder = fixture.addLocal("laptop")
+                val files = fixture.backend.files("laptop")
+                files["odd.csv"] = "Foo,Bar\n1,2\n"
+
+                val first = fixture.local(folder).problems.single()
+                val again = fixture.local(folder).problems.single()
+                files["odd.csv"] = "Foo,Bar\n3,4\n"
+                val changed = fixture.local(folder).problems.single()
+
+                assertTrue(first.waiting != null)
+                assertEquals(first.reason, again.reason)
+                assertEquals(null, again.waiting)
+                assertTrue(changed.waiting != null)
+                files.clear()
+                fixture.local(folder)
+                assertTrue(
+                    database.importFoldersQueries
+                        .notAdded(folder)
+                        .awaitAsList()
+                        .isEmpty(),
+                )
+            }
+        }
+
     @Test
     fun `replacement by already known content removes only a source with no other place and can be refused`() =
         runTest {
@@ -115,11 +150,42 @@ class FolderScannerTest {
             }
         }
 
+    @Test
+    fun `an erased file is not added again from its folder`() =
+        runTest {
+            withInMemoryLedger { database ->
+                val fixture = Folders(database)
+                val folder = fixture.addLocal("laptop")
+                val files = fixture.backend.files("laptop")
+                files["statement.csv"] = A
+                fixture.local(folder).preview().confirm()
+                val key = SourceKey(fileChecksum(A.encodeToByteArray()))
+                val stamp = ChangeStamp(Instant.parse("2026-06-02T00:00:00Z"), LAPTOP)
+                database.applyRequest(ImportRequest(time = stamp, sourceChanges = mapOf(key to SourceChange.REMOVE)))
+                database.applyRequest(ImportRequest(time = stamp, sourceChanges = mapOf(key to SourceChange.ERASE)))
+
+                val again = fixture.local(folder).preview().report
+                assertFalse(again.changed)
+                assertEquals(emptySet(), fixture.local(folder).found)
+                files["renamed.csv"] = A
+                assertEquals(emptySet(), fixture.local(folder).found)
+
+                files["statement.csv"] = B
+                assertEquals(
+                    1,
+                    fixture
+                        .local(folder)
+                        .preview()
+                        .report.transactionsMade.size,
+                )
+            }
+        }
+
     private class Folders(
         private val database: MoneyManagerDatabase,
     ) {
         val backend = MemoryFolders()
-        private val scanner = FolderScanner(database, backend::open, backend::open) { Instant.parse("2026-06-01T00:00:00Z") }
+        private val scanner = FolderScanner(database, backend::open, backend::open, LAPTOP) { Instant.parse("2026-06-01T00:00:00Z") }
         private val strategy =
             csvStrategy(
                 listOf("Date", "Amount"),
@@ -127,10 +193,10 @@ class FolderScannerTest {
             )
 
         suspend fun addLocal(ref: String): Long {
-            database.importFoldersQueries.registerDevice("1".repeat(32), "Laptop")
+            database.importFoldersQueries.registerDevice(LAPTOP.installation, LAPTOP.name)
             val device =
                 database.importFoldersQueries
-                    .deviceByInstallation("1".repeat(32))
+                    .deviceByInstallation(LAPTOP.installation)
                     .awaitAsOne()
                     .id
             database.importFoldersQueries.insertFolder(ref)
@@ -146,14 +212,7 @@ class FolderScannerTest {
             return folder
         }
 
-        suspend fun local(folder: Long): FolderScan {
-            val device =
-                database.importFoldersQueries
-                    .deviceByInstallation("1".repeat(32))
-                    .awaitAsOne()
-                    .id
-            return scanner.scanLocal(folder, device, listOf(strategy))
-        }
+        suspend fun local(folder: Long): FolderScan = scanner.scanLocal(folder, listOf(strategy))
 
         suspend fun drive(folder: Long): FolderScan = scanner.scanDrive(folder, listOf(strategy))
 
@@ -197,3 +256,5 @@ class FolderScannerTest {
         const val B = "Date,Amount\n2026-05-02,-9\n"
     }
 }
+
+private val LAPTOP = Device("1".repeat(32), "Laptop")

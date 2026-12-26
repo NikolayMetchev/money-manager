@@ -4,6 +4,18 @@ CREATE TABLE source_removed (
 );
 CREATE INDEX idx_source_removed_change ON source_removed(change_id);
 
+-- What a person typed is a source too, with neither a file nor a download. It is asked for by its id.
+sourceKey:
+SELECT coalesce(source_file.checksum, api_download_identity.download_key, 'typed:' || source.id)
+FROM source LEFT JOIN source_file ON source_file.source_id = source.id
+LEFT JOIN api_download_identity ON api_download_identity.source_id = source.id
+WHERE source.id = ?;
+
+typedSource:
+SELECT source.id FROM source WHERE 'typed:' || source.id = :source_key
+AND NOT EXISTS (SELECT 1 FROM source_file WHERE source_file.source_id = source.id)
+AND NOT EXISTS (SELECT 1 FROM source_api_download WHERE source_api_download.source_id = source.id);
+
 isSourceRemoved:
 SELECT EXISTS (SELECT 1 FROM source_removed WHERE source_id = ?);
 
@@ -13,8 +25,34 @@ INSERT INTO source_removed (source_id, change_id) VALUES (?, ?);
 restoreSource:
 DELETE FROM source_removed WHERE source_id = ?;
 
+-- The facts of entities that only this source gave go with it. One that another source gave has a row of its own.
+eraseSourceFactHistory:
+DELETE FROM entity_history
+WHERE id IN (SELECT entity_history_id FROM entity_history_source WHERE source_id = :source)
+AND NOT EXISTS (
+    SELECT 1 FROM entity_history_source AS other
+    WHERE other.entity_history_id = entity_history.id AND other.source_id <> :source
+);
+
 unlinkSourceHistory:
 DELETE FROM change_source WHERE source_id = ?;
 
 eraseSource:
 DELETE FROM source WHERE id = ?;
+
+-- What a typed record said after each change of it, as it was asked for, so that a change can be undone.
+CREATE TABLE typed_record_content (
+    source_id INTEGER NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+    change_id INTEGER NOT NULL REFERENCES change(id) ON DELETE CASCADE,
+    content TEXT NOT NULL,
+    PRIMARY KEY (source_id, change_id)
+);
+
+saveTypedContent:
+INSERT INTO typed_record_content (source_id, change_id, content) VALUES (?, ?, ?);
+
+typedContentBefore:
+SELECT content FROM typed_record_content WHERE source_id = :source AND change_id < :change ORDER BY change_id DESC LIMIT 1;
+
+hasTypedContent:
+SELECT EXISTS (SELECT 1 FROM typed_record_content WHERE source_id = ?);

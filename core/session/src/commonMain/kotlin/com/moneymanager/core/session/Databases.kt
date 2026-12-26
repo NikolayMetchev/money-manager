@@ -3,6 +3,7 @@ package com.moneymanager.core.session
 import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.db.LedgerOpenException
 import com.moneymanager.core.db.LedgerStore
+import com.moneymanager.core.engine.forgetKeptRecords
 import com.moneymanager.localsettings.LocalSettings
 import com.moneymanager.tasks.Progress
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -106,6 +107,7 @@ class Databases(
             val old = checkNotNull(opened.value) { "No database is open" }
             opened.value = null
             old.close()
+            forgetKeptRecords()
             try {
                 change()
             } finally {
@@ -132,12 +134,69 @@ class Databases(
             hooks.beforeClosing(ledger)
             opened.value = null
             ledger.close()
+            forgetKeptRecords()
+        }
+    }
+
+    /** A database of this device's list, which may not be where it was any more. */
+    suspend fun listed(): List<KnownDatabase> =
+        (rememberedIn(settings) + store.stored()).distinct().map { KnownDatabase(it, isThere(it), it == opened.value?.location) }
+
+    /** Creates a database like [create] does, and lets [fill] write it before anything else sees it. */
+    suspend fun create(
+        location: String,
+        fill: suspend (Ledger) -> Unit,
+    ): Ledger {
+        val at = store.canonical(location)
+        if (isThere(at)) throw LedgerOpenException("There is already a database at $at.")
+        var filled = false
+        try {
+            store.open(at).use { fill(it) }
+            filled = true
+        } finally {
+            if (!filled) store.delete(at)
+        }
+        return open(at)
+    }
+
+    /** Takes a database off the list, and leaves its file. */
+    suspend fun forget(location: String) {
+        turn.withLock {
+            val at = store.canonical(location)
+            require(opened.value?.location != at) { "It is the database that is open" }
+            write(rememberedIn(settings) - at)
+        }
+    }
+
+    /** Deletes a database's file, after seeing that it is one of this app, and takes it off the list. */
+    suspend fun delete(location: String) {
+        val at = store.canonical(location)
+        require(opened.value?.location != at) { "It is the database that is open" }
+        if (store.exists(at)) {
+            store.open(at).close()
+            store.delete(at)
+        }
+        forget(at)
+    }
+
+    /** Puts the database found at [to] in the list, in the place of the one that was at [from]. */
+    suspend fun relocate(
+        from: String,
+        to: String,
+    ) {
+        turn.withLock {
+            val old = store.canonical(from)
+            val new = store.canonical(to)
+            if (!store.exists(new)) throw LedgerOpenException("There is no database at $new.")
+            store.open(new).close()
+            val list = rememberedIn(settings)
+            write((list.map { if (it == old) new else it } + new).distinct())
         }
     }
 
     /** The databases that can be opened, the one opened last first. */
     suspend fun known(): List<String> {
-        val remembered = remembered().filter { isThere(it) }
+        val remembered = rememberedIn(settings).filter { isThere(it) }
         return (remembered + store.stored()).distinct()
     }
 
@@ -169,19 +228,36 @@ class Databases(
 
     private fun remember(location: String) {
         settings.putString(KEY_LAST_DATABASE, location)
-        settings.putString(KEY_DATABASES, Json.encodeToString(locations, listOf(location) + (remembered() - location)))
+        write(listOf(location) + (rememberedIn(settings) - location))
     }
 
-    private fun remembered(): List<String> {
-        val json = settings.getString(KEY_DATABASES) ?: return emptyList()
-        return try {
-            Json.decodeFromString(locations, json)
-        } catch (_: IllegalArgumentException) {
-            emptyList()
-        }
+    private fun write(list: List<String>) {
+        settings.putString(KEY_DATABASES, Json.encodeToString(locations, list))
     }
+}
 
-    private companion object {
-        val locations = ListSerializer(String.serializer())
+/** One database of this device's list. */
+data class KnownDatabase(
+    val location: String,
+    val isThere: Boolean,
+    val isOpen: Boolean,
+)
+
+private val locations = ListSerializer(String.serializer())
+
+private fun rememberedIn(settings: LocalSettings): List<String> {
+    val json = settings.getString(KEY_DATABASES) ?: return emptyList()
+    return try {
+        Json.decodeFromString(locations, json)
+    } catch (_: IllegalArgumentException) {
+        emptyList()
     }
+}
+
+/** Lists a database that was written but not opened with the ones that this device knows, after those there already. */
+fun rememberDatabase(
+    settings: LocalSettings,
+    location: String,
+) {
+    settings.putString(KEY_DATABASES, Json.encodeToString(locations, rememberedIn(settings) - location + location))
 }

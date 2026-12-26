@@ -13,7 +13,7 @@ class PlaceTest {
     }
 
     @Test
-    fun the_app_opens_with_accounts() {
-        assertEquals(Place.ACCOUNTS, Place.FIRST)
+    fun the_app_opens_with_overview() {
+        assertEquals(Place.OVERVIEW, Place.FIRST)
     }
 }

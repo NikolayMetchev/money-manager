@@ -3,6 +3,7 @@ package com.moneymanager.core.engine
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.AssetRecord
+import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.model.Gap
 import com.moneymanager.core.model.ImportBatch
@@ -10,6 +11,7 @@ import com.moneymanager.core.model.LineAccount
 import com.moneymanager.core.model.LineFigure
 import com.moneymanager.core.model.OrderNumber
 import com.moneymanager.core.model.Outcome
+import com.moneymanager.core.model.PayPeriod
 import com.moneymanager.core.model.Place
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.SourceRow
@@ -37,6 +39,8 @@ class FileBatch(
     val pdf: PdfContent? = null,
     val databaseRows: Map<SourceRow, Set<DatabaseRow>> = emptyMap(),
     val catalogueName: String? = null,
+    /** Rows a rule left out, with the reason it gave. They are not imported. */
+    val skipped: Map<SourceRow, String> = emptyMap(),
 )
 
 @Serializable
@@ -89,19 +93,23 @@ data class PdfContent(
 
 /**
  * One save: files to read, sources to remove, restore or erase, and a person's edits and decisions, all applied as one change or
- * not at all. Files are read first, then sources change, then edits, then decisions, so a form can edit an account and decide
- * about the records it just read.
+ * not at all. Decisions are withdrawn first, then files are read, then sources change, then edits, typed records and new
+ * decisions, so a form can edit an account and decide about the records it just read. [time] says on which device too.
+ * What it all means for the transactions is worked out once, at the end.
  */
 data class ImportRequest(
     val files: List<FileBatch> = emptyList(),
-    val time: Instant,
+    val time: ChangeStamp,
     val sourceChanges: Map<SourceKey, SourceChange> = emptyMap(),
     val edits: List<Edit> = emptyList(),
     val decisions: List<RequestDecision> = emptyList(),
     val downloads: List<DownloadBatch> = emptyList(),
     val folderLinks: List<FolderLink> = emptyList(),
     val keepReplacedSources: Set<SourceKey> = emptySet(),
-    val device: Long? = null,
+    /** Payments, exchanges, fees and parts that a person typed, saved before the new decisions, which can be about them. */
+    val typed: List<TypedRecord> = emptyList(),
+    /** The change that this request undoes, which is kept with the change that saving it makes. */
+    val undoes: Long? = null,
 )
 
 internal data class Movement(
@@ -128,17 +136,33 @@ internal data class Line(
     val through: List<Via> = emptyList(),
     /** The amount a person typed for this line, if that decision is in force. */
     val correction: Decided<BigDecimal>? = null,
+    /** The account and the asset a person said this line is really about, if those decisions are in force. */
+    val accountCorrection: Decided<Named>? = null,
+    val assetCorrection: Decided<Named>? = null,
+    /** A person said that this line is one side of an exchange. */
+    val decidedExchange: Boolean = false,
     /** The facts a person chose to believe this line for, and the decision for each. */
-    val chosen: Map<ChosenFact, Long> = emptyMap(),
-    /** The figure it counts towards. */
-    val figure: LineFigure? = null,
+    val chosen: Map<ChosenFact, Word> = emptyMap(),
+    /** The figures it counts towards. */
+    val figures: List<LineFigure> = emptyList(),
     val jsonPaths: List<Place.JsonPath> = emptyList(),
     /** For a fee, the position among its record's lines of the line it was charged to. */
     val feeOf: Int? = null,
 ) {
+    /** [movement] as a person said it is. */
+    private val said: Movement
+        get() =
+            movement.copy(
+                account = accountCorrection?.value?.name ?: movement.account,
+                accountId = accountCorrection?.value?.id ?: movement.accountId,
+                asset = assetCorrection?.value?.name ?: movement.asset,
+                assetId = assetCorrection?.value?.id ?: movement.assetId,
+                amount = correction?.value ?: movement.amount,
+            )
+
     /** What the source said, and what the person said, when they differ. */
     val variants: List<Movement>
-        get() = listOfNotNull(movement, correction?.let { movement.copy(amount = it.value) }).distinct()
+        get() = listOf(movement, said).distinct()
 
     /** Where a claim can arrive: any account it passes through, as the first of them whose statement we have meets it. */
     val landingVariants: List<Movement>
@@ -154,23 +178,31 @@ internal data class Line(
 
     /** What a person said, else what the source said. */
     val decidedVariants: List<Movement>
-        get() = listOf(correction?.let { movement.copy(amount = it.value) } ?: movement)
+        get() = listOf(said)
 
     /** Where a claim first arrives: the first account it passes through, else its own account. */
     val landing: Movement
         get() = through.firstOrNull()?.let { movement.copy(account = it.account, accountId = it.accountId) } ?: movement
 }
 
+/** An account or an asset, with the name it goes by. */
+internal data class Named(
+    val id: Long,
+    val name: String,
+)
+
 internal data class SubLine(
     val description: String,
     val amount: BigDecimal,
-    val figure: LineFigure? = null,
+    val figures: List<LineFigure> = emptyList(),
 )
 
 internal data class Via(
     val accountId: Long?,
     val account: String,
 )
+
+private const val HASH = 31
 
 internal data class Record(
     val source: SourceKey,
@@ -184,6 +216,8 @@ internal data class Record(
     val producedAt: Instant? = null,
     val attributes: Map<String, String> = emptyMap(),
     val holidays: Set<LocalDate> = emptySet(),
+    /** The days of the week on which its account's place rests, as bits from Monday. */
+    val weekend: Int = SATURDAY_SUNDAY,
     val institution: String? = null,
     /** The strategy that read it, which dates a record the same way every time it lists it. */
     val strategy: String? = null,
@@ -199,12 +233,23 @@ internal data class Record(
     val stated: List<Line> = emptyList(),
     /** Its stated balances are all its account holds. */
     val allBalances: Boolean = false,
+    val payPeriod: PayPeriod? = null,
+    /** A person typed it only to say what an amount was made of. */
+    val onlyItemises: Boolean = false,
 ) {
+    /**
+     * Matching keys sets and maps by records, and hashing every field each time cost more than the matching itself.
+     * Equality is still that of all of them.
+     */
+    override fun hashCode(): Int = HASH * (HASH * id.hashCode() + source.hashCode()) + date.hashCode()
+
     /** It speaks for an account. What a person typed as an answer only claims. */
     val speaks: Boolean get() = lines.any { it.standing == Standing.Own }
 
     /** The date the source gave, and the one a person typed. Either can match. */
-    val dates: List<String> by lazy { listOfNotNull(date, decided.date?.value).distinct() }
+    val dates: List<String> by lazy { listOfNotNull(date, decided.time?.value?.date).distinct() }
+
+    val occurred: Moment get() = Moment(date, instant)
 
     /** [dates], parsed once: matching asks for them for every pair it tries. */
     val days: List<LocalDate> by lazy { dates.map(LocalDate::parse) }
@@ -330,8 +375,8 @@ internal fun recognise(batch: ImportBatch): List<Record> =
                         reportedAsset = line.asset,
                         feeOf = charged?.let { index -> record.lines.take(index).count { it.standing !is Standing.Stated } },
                         exchanged = line.exchanged,
-                        subLines = line.subLines.map { SubLine(it.description, it.amount, it.figure) },
-                        figure = line.figure,
+                        subLines = line.subLines.map { SubLine(it.description, it.amount, it.figures) },
+                        figures = line.figures,
                         jsonPaths = line.places.filterIsInstance<Place.JsonPath>(),
                     )
                 }.partition { it.standing is Standing.Stated }
@@ -363,6 +408,7 @@ internal fun recognise(batch: ImportBatch): List<Record> =
             gaps = record.gaps,
             stated = statedLines,
             allBalances = record.allBalances,
+            payPeriod = record.payPeriod,
         )
     }
 
@@ -371,19 +417,53 @@ internal fun Movement.sameAmountAs(other: Movement): Boolean =
         (if (assetId != null && other.assetId != null) assetId == other.assetId else asset == other.asset) &&
         amount.compareTo(other.amount) == 0
 
-/** A value a person decided, and the decision, so the latest one wins. */
+/** A value a person decided, and the word that decided it, so the latest one wins. */
 internal data class Decided<T>(
     val value: T,
-    val decision: Long,
+    val word: Word,
 )
+
+/**
+ * A person's word: the decision, and how old what it says is. A copy that a removal made is as old as the decision it says
+ * again, so it replaces nothing that was said since.
+ */
+internal data class Word(
+    val decision: Long,
+    val age: Long,
+) : Comparable<Word> {
+    override fun compareTo(other: Word): Int = compareValuesBy(this, other, Word::age, Word::decision)
+}
+
+/**
+ * When something happened: the date the source wrote, and the instant if it gave a time of day. The earliest is the
+ * smallest: on one date, a time that someone gave comes before none.
+ */
+internal data class Moment(
+    val date: String,
+    val instant: Instant?,
+) : Comparable<Moment> {
+    /** What orders the payments of a day in the database: the start of the day in UTC if only the date is known. */
+    val timestamp: Long get() = instant?.toEpochMilliseconds() ?: timestampOf(LocalDate.parse(date))
+    val dateOnly: Long get() = if (instant == null) 1L else 0L
+
+    override fun compareTo(other: Moment): Int = order.compare(this, other)
+
+    private companion object {
+        val order = compareBy<Moment> { it.date }.thenBy(nullsLast(naturalOrder())) { it.instant }
+    }
+}
 
 /** What a person decided about one record. */
 internal data class RecordDecisions(
-    val date: Decided<String>? = null,
+    val time: Decided<Moment>? = null,
     val description: Decided<String>? = null,
     /** Other records this one is the same event as (true) or not (false). */
     val sameEvent: Map<Long, Decided<Boolean>> = emptyMap(),
     val void: Decided<String>? = null,
+    /** A person said that it did happen, by this decision. */
+    val happened: Word? = null,
+    /** A person said that nobody knows what the difference between the amounts of its event was, by this decision. */
+    val differenceUnknown: Long? = null,
 )
 
 /** The latest of two decisions about whether two records are one event, or null if nobody decided. */
@@ -392,11 +472,8 @@ internal fun sameEvent(
     second: Record,
 ): Boolean? =
     listOfNotNull(first.decided.sameEvent[second.id], second.decided.sameEvent[first.id])
-        .maxByOrNull { it.decision }
+        .maxByOrNull { it.word }
         ?.value
 
 /** The last second of [date], in UTC. */
 internal fun endOfDay(date: String): Instant = LocalDate.parse(date).plus(1, DateTimeUnit.DAY).atStartOfDayIn(TimeZone.UTC) - 1.seconds
-
-/** Where a fee goes when its account has no fee account yet. */
-internal fun feeAccountName(account: String): String = "$account Fees"

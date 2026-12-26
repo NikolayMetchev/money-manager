@@ -101,6 +101,8 @@ data class Then(
     val void: Value? = null,
     val gaps: List<GapPart> = emptyList(),
     val allBalances: Boolean? = null,
+    /** The days that the record pays for, as a payslip states them. */
+    val payPeriod: PayPeriodPart? = null,
     val account: AccountPart? = null,
     val person: PersonPart? = null,
     val order: OrderPart? = null,
@@ -123,9 +125,16 @@ enum class TextRow {
     @SerialName("same")
     SAME,
 
-    /** All rows of the file. */
+    /** All rows of the file, or of the document that the line is in. */
     @SerialName("every")
     EVERY,
+
+    /**
+     * All rows of another document, which begins at this line: what holds for every row starts again from here, so a file
+     * of several documents can be read.
+     */
+    @SerialName("document")
+    DOCUMENT,
 }
 
 @Serializable
@@ -165,8 +174,8 @@ data class LinePart(
     /** It isn't a line but part of the line of this name: a sub-leg. */
     val partOf: String? = null,
     val description: Value? = null,
-    /** What a line counts towards, in the words of a stated total. */
-    val figure: FigurePart? = null,
+    /** What a line counts towards, in the words of a stated total. A total is of one figure. */
+    val figures: List<FigurePart> = emptyList(),
     /** For a balance or a worth, when it held. */
     val at: Value? = null,
     /** For a total, the period it covers. */
@@ -177,6 +186,20 @@ data class LinePart(
 data class FigurePart(
     val subject: Value,
     val figure: Value,
+)
+
+/**
+ * The days that a record pays for: the [month] or [week] of the year that it states, else its [payDay] alone. A [number]
+ * that doesn't say which of the two it counts is the one that is nearer to the pay day. The year is the one that began last
+ * on [yearStart] (MM-dd), on or before the pay day, and without it the calendar year.
+ */
+@Serializable
+data class PayPeriodPart(
+    val payDay: Value,
+    val yearStart: Value? = null,
+    val month: Value? = null,
+    val week: Value? = null,
+    val number: Value? = null,
 )
 
 @Serializable

@@ -179,7 +179,7 @@ class AccountSnapshotTest {
 
     @Test
     fun `cursors round trip and anything else is refused`() {
-        val position = TransactionPosition("2026-03-05", 5)
+        val position = TransactionPosition("2026-03-05", 1_772_668_800_000, 5)
         assertEquals(position, TransactionPosition.decode(position.encode()))
         for (bad in listOf("", "abc", "1.2.3", "2026-03-05.", ".1", "yesterday.1")) {
             assertFailsWith<IllegalArgumentException>(bad) { TransactionPosition.decode(bad) }

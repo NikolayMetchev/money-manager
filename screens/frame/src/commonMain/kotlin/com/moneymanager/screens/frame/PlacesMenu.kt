@@ -1,0 +1,119 @@
+package com.moneymanager.screens.frame
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.moneymanager.pages.frame.Place
+import com.moneymanager.screens.parts.Icon
+import com.moneymanager.screens.parts.Symbol
+import com.moneymanager.screens.parts.Theme
+import com.moneymanager.screens.parts.Words
+import com.moneymanager.screens.parts.icon
+import com.moneymanager.screens.parts.touchable
+
+private const val PLACES_WIDTH = 170
+
+/** The places down the side of a window, or those behind "More" on a small screen. */
+@Composable
+internal fun PlacesList(
+    places: List<Place>,
+    chosen: Place,
+    searching: Boolean,
+    counts: Map<Place, Int>,
+    onChoose: (Place) -> Unit,
+    onSearch: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) {
+        PlaceRow(name = "Search", icon = Icon.SEARCH, chosen = searching, role = Role.Button, onClick = onSearch)
+        places.forEach { place ->
+            PlaceRow(place.title, place.icon, !searching && place == chosen, Role.Tab, counts[place]) { onChoose(place) }
+        }
+    }
+}
+
+@Composable
+private fun PlaceRow(
+    name: String,
+    icon: Icon,
+    chosen: Boolean,
+    role: Role,
+    count: Int? = null,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .width(with(LocalDensity.current) { PLACES_WIDTH.sp.toDp() })
+            .background(if (chosen) Theme.colours.chosen else Color.Transparent)
+            .selectable(selected = chosen, role = role, onClick = onClick)
+            .touchable(36.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Symbol(icon, if (chosen) Theme.colours.accent else Theme.colours.quiet, size = 18.dp)
+        Words(name, Modifier.weight(1f), Theme.type.name)
+        count?.takeIf { it > 0 }?.let { Words("$it", style = Theme.type.small, color = Theme.colours.quiet) }
+    }
+}
+
+/** The bar at the bottom of a small screen: the places that fit, and "More" for the rest. */
+@Composable
+internal fun PlacesBar(
+    chosen: Place,
+    more: Boolean,
+    counts: Map<Place, Int>,
+    onChoose: (Place) -> Unit,
+    onMore: () -> Unit,
+) {
+    // Its names stay small in large type, as there are five of them (docs/v2/design/ui/look.md).
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, minOf(density.fontScale, 1f))) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            Place.entries.filter { it.onSmallScreens }.forEach { place ->
+                val count = counts[place]?.takeIf { it > 0 }?.let { " $it" }.orEmpty()
+                PlaceTab(place.title + count, place.icon, !more && chosen == place) { onChoose(place) }
+            }
+            PlaceTab("More", Icon.MORE, more || !chosen.onSmallScreens, onMore)
+        }
+    }
+}
+
+@Composable
+private fun PlaceTab(
+    name: String,
+    icon: Icon,
+    chosen: Boolean,
+    onClick: () -> Unit,
+) {
+    Column(
+        Modifier
+            .background(if (chosen) Theme.colours.chosen else Color.Transparent)
+            .selectable(selected = chosen, role = Role.Tab, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 5.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Symbol(icon, if (chosen) Theme.colours.accent else Theme.colours.quiet, size = 18.dp)
+        Words(name, style = Theme.type.small)
+    }
+}

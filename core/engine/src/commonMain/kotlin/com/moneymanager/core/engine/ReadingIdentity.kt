@@ -55,24 +55,34 @@ internal suspend fun FileBatch.readingIdentity(): ReadingIdentity {
                     },
                 ).map { it.key to it.value.sortedWith(compareBy(DatabaseRow::table, DatabaseRow::key)) },
         )
-    val canonical =
-        batch.copy(
-            producedAt = Instant.DISTANT_PAST,
-            records =
-                batch.records.map { record ->
-                    record.copy(
-                        identifiers = record.identifiers.sortedWith(compareBy({ it.type }, { it.value })).toSet(),
-                        attributes =
-                            record.attributes.entries
-                                .sortedBy { it.key }
-                                .associate { it.key to it.value },
-                        lines = record.lines.map { it.copy(rows = it.rows.sortedWith(rowOrder).toSet()) },
-                    )
-                },
-            unread = batch.unread.sortedWith(compareBy(rowOrder) { it.row }),
-        )
-    return ReadingIdentity(hash(json.encodeToString(layout)), hash(json.encodeToString<ImportBatch>(canonical)))
+    return ReadingIdentity(hash(json.encodeToString(layout)), hash(json.encodeToString<ImportBatch>(batch.canonical())))
 }
+
+/** As [FileBatch.readingIdentity], of what a download's responses were read as, and where in them. */
+internal suspend fun DownloadBatch.readingIdentity(): String {
+    val places =
+        items.entries
+            .sortedWith(compareBy(rowOrder) { it.key })
+            .map { it.key to it.value }
+    return hash(json.encodeToString<ImportBatch>(batch.canonical()) + json.encodeToString(places))
+}
+
+private fun ImportBatch.canonical(): ImportBatch =
+    copy(
+        producedAt = Instant.DISTANT_PAST,
+        records =
+            records.map { record ->
+                record.copy(
+                    identifiers = record.identifiers.sortedWith(compareBy({ it.type }, { it.value })).toSet(),
+                    attributes =
+                        record.attributes.entries
+                            .sortedBy { it.key }
+                            .associate { it.key to it.value },
+                    lines = record.lines.map { it.copy(rows = it.rows.sortedWith(rowOrder).toSet()) },
+                )
+            },
+        unread = unread.sortedWith(compareBy(rowOrder) { it.row }),
+    )
 
 private suspend fun hash(text: String): String =
     CryptographyProvider.Default

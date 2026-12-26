@@ -4,6 +4,8 @@ import com.moneymanager.localsettings.LocalSettings
 import com.moneymanager.localsettings.UiStateStore
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.SetSerializer
+import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
 import kotlin.uuid.Uuid
 
@@ -71,6 +73,22 @@ enum class Appearance {
 
 val APPEARANCE = Remembered("appearance", Appearance.serializer(), Appearance.SYSTEM)
 
+/**
+ * How much larger than the device draws it the text is on this device. A phone and a browser have a setting of their
+ * own, which this comes on top of. A computer's Java has none.
+ */
+@Serializable
+enum class TextSize(
+    val factor: Float,
+) {
+    NORMAL(1f),
+    LARGE(1.3f),
+    LARGER(1.6f),
+    LARGEST(2f),
+}
+
+val TEXT_SIZE = Remembered("textSize", TextSize.serializer(), TextSize.NORMAL)
+
 /** What a person calls this device. Blank while it follows the computer's name. */
 val DEVICE_NAME = Remembered("name", String.serializer(), "")
 
@@ -83,3 +101,6 @@ fun DeviceMemory.installation(): String =
     device[INSTALLATION].ifEmpty {
         Uuid.random().toHexString().also { device[INSTALLATION] = it }
     }
+
+/** Null means to use the favourites. An explicitly empty filter shows everyone. */
+val OWNER_FILTER = Remembered("owners", SetSerializer(Long.serializer()).nullable, null)

@@ -15,6 +15,11 @@ something kept.
 - A **decision** is something a person decided, which overrules what the sources say.
 - An **earlier version** is how a transaction looked before a change altered it.
 
+**A save that alters nothing and adds no source is no change,** as when a form is saved as it was.
+
+**One save is one change**, however much it does. A form with a new date, a new amount and another name for the account is
+one change, with one earlier version of each transaction that it altered.
+
 ```mermaid
 flowchart TD
     C1["<b>5 January</b><br/>bank.csv added"] --> V1["Created.<br/>Card and Bank: 5 January"]
@@ -34,7 +39,7 @@ CREATE TABLE change (
     FOREIGN KEY (device_id) REFERENCES device(id) ON DELETE RESTRICT
 );
 
--- What a change did to a source. The latest row says whether the source is in use: it is unless that row is REMOVED.
+-- What a change did to a source: a file, a download, or what a person typed. The latest row says whether the source is in use: it is unless that row is REMOVED.
 CREATE TABLE change_source (
     change_id INTEGER NOT NULL,
     source_id INTEGER NOT NULL,
@@ -86,10 +91,12 @@ CREATE TABLE decision_unpaired (
     FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
 );
 
--- Decisions still applicable.
+-- Decisions still applicable. Of two that settle the same fact, the one with the greater age has the last word.
 CREATE VIEW decision_in_force AS
-SELECT decision.id AS decision_id, decision.change_id
+SELECT decision.id AS decision_id, decision.change_id,
+       coalesce(decision_carried.origin_decision_id, decision.id) AS age
 FROM decision
+LEFT JOIN decision_carried ON decision_carried.decision_id = decision.id
 WHERE NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision.id)
   AND NOT EXISTS (SELECT 1 FROM decision_unpaired WHERE decision_unpaired.decision_id = decision.id);
 
@@ -112,6 +119,7 @@ CREATE TABLE decision_description (
 CREATE TABLE decision_timestamp (
     decision_id INTEGER PRIMARY KEY NOT NULL,
     timestamp INTEGER NOT NULL,
+    date_only INTEGER NOT NULL CHECK (date_only IN (0, 1)),
     FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
 );
 
@@ -161,6 +169,103 @@ CREATE TABLE decision_void (
     FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
 );
 
+-- Nobody knows what the difference between the amounts of the event was. It stays on Unidentified.
+CREATE TABLE decision_difference_unknown (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
+-- The event did happen, though every record of it says otherwise.
+CREATE TABLE decision_happened (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
+-- The line is one side of an exchange, as a person says. It takes both sides to be said.
+CREATE TABLE decision_exchanged (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    record_line_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE RESTRICT
+);
+
+-- The lines that are one side of a trade: as their source says, or as a person did.
+CREATE VIEW exchanged_line AS
+SELECT record_line_id FROM record_line_exchanged
+UNION
+SELECT decision_exchanged.record_line_id FROM decision_exchanged
+JOIN decision_in_force ON decision_in_force.decision_id = decision_exchanged.decision_id;
+
+-- What a typed record said after each change of it, as it was asked for, so that a change can be undone.
+CREATE TABLE typed_record_content (
+    source_id INTEGER NOT NULL,
+    change_id INTEGER NOT NULL,
+    content TEXT NOT NULL,
+    PRIMARY KEY (source_id, change_id),
+    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE,
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE CASCADE
+);
+
+-- The change that made a transaction. No foreign key to the transaction, which may be gone. Ids are never reused.
+CREATE TABLE transaction_made (
+    transaction_id INTEGER PRIMARY KEY NOT NULL,
+    change_id INTEGER NOT NULL,
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_transaction_made_change ON transaction_made(change_id);
+
+-- The change that a change undid.
+CREATE TABLE change_undo (
+    change_id INTEGER PRIMARY KEY NOT NULL,
+    undone_change_id INTEGER NOT NULL,
+    CHECK (change_id > undone_change_id),
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE CASCADE,
+    FOREIGN KEY (undone_change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_change_undo_undone ON change_undo(undone_change_id);
+
+-- How many of a change's sources have been erased since, by what it did to them. ERASED counts those it erased itself.
+CREATE TABLE change_erased (
+    change_id INTEGER NOT NULL,
+    action TEXT NOT NULL CHECK (action IN ('ADDED', 'READ_AGAIN', 'REMOVED', 'RESTORED', 'ERASED')),
+    sources INTEGER NOT NULL CHECK (sources > 0),
+    PRIMARY KEY (change_id, action),
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE CASCADE
+);
+
+-- The accounts of the payments that a change altered, before and after it. An account may be gone.
+CREATE TABLE change_account (
+    account_id INTEGER NOT NULL,
+    change_id INTEGER NOT NULL,
+    PRIMARY KEY (account_id, change_id),
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX idx_change_account_change ON change_account(change_id);
+
+-- A decision that says again what a withdrawn one said. Writing the row copies all that it said (a trigger).
+CREATE TABLE decision_again (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    of_decision_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (of_decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_decision_again_of ON decision_again(of_decision_id);
+
+-- A decision made again for another record when the source of its own was removed. The origin is the one that was
+-- decided, never a copy.
+CREATE TABLE decision_carried (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    origin_decision_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (origin_decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_decision_carried_origin ON decision_carried(origin_decision_id);
+
 -- How a transaction looked before a change altered or deleted it: its legs, sub-legs, attributes, category, refunds and
 -- records, as JSON. No foreign key to the transaction, which may be gone. Ids are never reused.
 CREATE TABLE transaction_version (
@@ -184,7 +289,8 @@ assets](entities.md#what-a-person-decided), and those that [reconciliation](reco
   transaction. Undoing one adds a withdrawal. Nothing is overwritten.
 - **Removing a source keeps its decisions where it can.** If another record still supports the same leg, the decision is
   made again for that record, in the same change. If none does, it stays with the removed record, and applies again if the
-  source is restored.
+  source is restored. The new decision remembers which one it says again, and **is as old as that one,** so it
+  replaces nothing that was said since. [Undoing](#undoing-a-change) the change that made that one takes both back.
 
 ### When a reading loses a target
 
@@ -197,7 +303,8 @@ and places as JSON. Remove the old detail and target rows that refer to live dat
 original change and any withdrawal. Only one representation may exist for a decision.
 
 Show unwithdrawn cases in the report and To do. A person can withdraw one or apply it to a chosen target
-as a new decision and withdraw the old one together. Ordinary source removal needs none of this because it
+as a new decision and withdraw the old one together. The targets offered are records of the same source: with the same
+amounts first, then the nearest in date, then in the same words. Ordinary source removal needs none of this because it
 keeps the records.
 
 When [erasing](#removing-and-erasing) a source, withdraw every still-unwithdrawn decision whose snapshot
@@ -230,6 +337,10 @@ both. So it is one edit, stored as a decision for each of the two legs, in one c
 changes each, and can only save when the transaction [adds up](transactions.md#rules). A side that is
 [worked out](records.md#2-work-out-the-legs), such as one on Unidentified, follows by itself.
 
+**An account and a currency are corrected the same way.** What a person says about one amount holds for every record's
+amount of the event that said the same account, currency and direction. So one decision is enough however many records
+report it. An account can't be corrected to "nobody knows".
+
 **Matching knows about it.** A corrected amount or date can show that two records are one event. How it is used is in
 [matching](../import-engine/matching.md#corrected-values).
 
@@ -253,10 +364,36 @@ values too, where any source added since counts.
 
 ## Earlier versions
 
-- **Only a real difference is kept.** Creating a transaction keeps nothing, and neither does reading a source again with the
-  same result.
+- **Only a real difference is kept.** Creating a transaction keeps only which change made it. Reading a source again with the
+  same result keeps nothing. Versions are compared at the end of a change, so what it altered and put back leaves none.
+- **They are complete.** Each has the date, description, legs with their parts and how a leg was worked out, the attributes,
+  category, refunds and records.
 - **They are a log, and nothing is ever calculated from them.** If one were wrong, no balance would be.
 - **The account of who and why is the change's.** "19 January, card.pdf added" comes from the change and its source.
+
+## Undoing a change
+
+**A whole change is undone by one request**, which is a change itself. Nothing is taken out of the history, and `change_undo`
+says what it undid.
+
+- Its decisions that are still in force are withdrawn, and those that it withdrew are decided again, as new decisions.
+- A decision of it that the removal of a source made again for another record goes with it. Such a copy is as old as the
+  original: it isn't a later change of the fact.
+- A source it added or restored is removed, and one it removed is restored. This holds for what a person typed too, as that
+  is a source.
+- A typed record that it changed is changed back to what it said before.
+- A name, identifier or owner that a person took away is typed again.
+- An account or person that it created goes, unless something needs it by now.
+- A category it made, renamed, moved, removed or restored is as before, unless something needs a new one by now.
+
+**It reverses only what is still as that change left it.** A later change of the same fact wins: a source that was removed
+or restored since, another description, a setting that was changed again. Each is listed with the change that replaced it.
+
+**It is refused where there is nothing to go back to:** nothing is left of it, reading a file again replaced what was read
+before, a newer version of the app replaced its rules, a source was erased, or something was deleted that nothing used. An
+account that a file tidied up as it was added wasn't deleted by anyone, so it doesn't stop the file being removed.
+A decision that [lost its target](#when-a-reading-loses-a-target) is kept: undoing what made it again withdraws the new one,
+and the old one waits as it did.
 
 ## When the app improves
 
@@ -290,23 +427,36 @@ existed and when it went. Explicitly adding the same file restores it.
 A [folder scan](folders.md#looking-through-a-folder) leaves it removed.
 
 **Erasing** also deletes its [content](content.md), for privacy. It is a separate action, and can't be undone. The source's
-name, its records and the earlier versions they appear in have to go too, or the private details would still be there.
+name, its records and the earlier versions they appear in have to go too, or the private details would still be there. The
+changes that did something to it keep how many sources there were, in `change_erased`.
 
 ## The rest of the database
 
 [Accounts, people and assets](entities.md#history) have a history of each fact that was added or removed.
-[Categories](categories.md#changing-the-tree) keep earlier versions, and an [order's](orders.md#how-it-works) older records
+[Categories](categories.md#changing-the-tree) keep what each change did to them, and an [order's](orders.md#how-it-works) older records
 are its history. [Strategies](strategies.md#no-history) have none. Everything points at the same `change`, so "what did this
 import do?" has one answer for all of it.
 
 ## Knowing that something changed
 
 A copy of the database in the cloud has to be compared with the one here. The latest `change` isn't enough for that, as
-[strategies](strategies.md#no-history), favourites and other settings are edited without one.
+[strategies](strategies.md#no-history) and some settings are edited without one.
 
 ```sql
 -- A random value that every write replaces. Always one row.
 CREATE TABLE database_mark (
+    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+    mark TEXT NOT NULL CHECK (length(mark) >= 32)
+);
+```
+
+A second mark changes only with what sources said about records: it is what tells whether [what was read of
+them](../import-engine/README.md#matching-everything-or-only-what-changed) and is still in memory holds. Triggers change it,
+so that no way of writing can forget to, another program's included. Edits and decisions leave it as it is.
+
+```sql
+-- A random value that every write of what sources said about records replaces. Always one row.
+CREATE TABLE source_mark (
     id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
     mark TEXT NOT NULL CHECK (length(mark) >= 32)
 );
@@ -328,7 +478,7 @@ writer, so there is one place that renews it, together with whatever was written
 
 The database is compacted, compressed and encrypted, and kept as one file in a folder that version 1 doesn't use.
 **The mark is in the file's name,** so comparing needs no download, and the name can't disagree with the content, as the
-two are written together.
+two are written together. So are the time and the name of the device that uploaded it, by which a person tells two apart.
 
 **No file is written over.** A cloud such as Google Drive can't write a file on condition that nobody changed it, so a check
 before an upload would leave a gap in which another device's upload is lost. An upload therefore adds a file, named for
@@ -340,6 +490,8 @@ look sees: a person chooses. A replaced file that couldn't be deleted is known b
   so the lock also holds after a restart and without a network.
 - **Downloading replaces the database as a whole,** or leaves it as it was.
 - **The database is only deleted here when the cloud has it as it is,** or a person said to lose what only it has.
+- **A copy that loses is set aside,** as a database of its own on this device, before it is replaced here or deleted in the
+  cloud.
 
 ## Alternatives rejected
 

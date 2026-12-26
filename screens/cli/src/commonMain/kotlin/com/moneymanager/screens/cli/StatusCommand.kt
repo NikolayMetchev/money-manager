@@ -11,6 +11,7 @@ import com.moneymanager.credentialvault.FileVaultStorage
 import com.moneymanager.credentialvault.VaultState
 import com.moneymanager.credentialvault.vaultPathBesideDatabaseFile
 import com.moneymanager.localsettings.LocalSettings
+import kotlinx.coroutines.flow.first
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlinx.serialization.Serializable
@@ -103,7 +104,9 @@ internal class StatusCommand(
                                 changed = ledger.mark() != it.syncedMark,
                                 newerInCloud = it.behind,
                                 standing =
-                                    session.cloud.status.value
+                                    session.cloud
+                                        .status(session.databases)
+                                        .first()
                                         ?.comparison
                                         ?.standing
                                         ?.json,

@@ -260,6 +260,11 @@ go on.
 **Secrets are never in a strategy,** or in the database. They are in the password-protected credentials file. `auth` says only
 which ones are needed, so that the app can ask for them.
 
+**A secret only goes to a server that it was given for.** The credentials file keeps, with each connection, the servers that
+the strategy named when its secrets were typed in: scheme, host and port. A strategy that now names another one is sent
+nothing until the person agrees. A server's redirect is never followed, and of a next page given as a link only the query
+is used.
+
 ## Connections
 
 A **connection** is one login with a provider. It is what a download [belongs to](../database/records.md#schema), and how far

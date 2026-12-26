@@ -2,10 +2,11 @@ package com.moneymanager.core.engine
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.core.db.ownFirst
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.Standing
 import kotlin.math.abs
-import kotlin.time.Instant
 
 /** What became of asking to merge two entities. */
 sealed interface MergeOutcome {
@@ -30,14 +31,13 @@ sealed interface MergeOutcome {
 suspend fun MoneyManagerDatabase.mergeEntity(
     entity: Long,
     into: Long,
-    at: Instant,
+    at: ChangeStamp,
 ): MergeOutcome {
     require(entity != into) { "An entity can't be merged into itself" }
     val kind = kindOf(entity)
     require(kind == kindOf(into)) { "Only two of one kind can be merged" }
-    val merges = activeMerges()
-    require(followEntityMerge(into, merges) != followEntityMerge(entity, merges)) { "They are already one" }
-    val met = transactionsBetween(kind, entity, into, merges)
+    settleWaiting()
+    val met = transactionsMergingWouldJoin(entity, into)
     if (met.isNotEmpty()) return MergeOutcome.Refused(met)
     return MergeOutcome.Merged(entityEdit(at) { change -> entityDecision(change) { this.decisionsQueries.mergeEntity(it, entity, into) } })
 }
@@ -46,7 +46,7 @@ suspend fun MoneyManagerDatabase.mergeEntity(
 suspend fun MoneyManagerDatabase.refuseSameEntity(
     first: Long,
     second: Long,
-    at: Instant,
+    at: ChangeStamp,
 ): Long {
     require(first != second && kindOf(first) == kindOf(second)) { "Two entities of one kind are needed" }
     return entityEdit(at) { change ->
@@ -72,12 +72,9 @@ data class AccountSuggestion(
 )
 
 /**
- * The suggestion that two accounts could be one, worked out when it is needed and never stored. An answer is a decision,
- * yes ([mergeEntity]) or no ([refuseSameEntity]), so the same question isn't asked again. Two that met in one
- * transaction are never suggested, as they can't be merged.
+ * Which accounts could be one. An answer is a decision, yes ([mergeEntity]) or no ([refuseSameEntity]), so the same question
+ * isn't asked again. Two that met in one transaction are never suggested, as they can't be merged.
  */
-suspend fun MoneyManagerDatabase.accountSuggestions(): List<AccountSuggestion> = accountSuggestions(workOut())
-
 internal suspend fun MoneyManagerDatabase.accountSuggestions(worked: WorkedOut): List<AccountSuggestion> {
     val merges = activeMerges()
     val refused =
@@ -102,7 +99,7 @@ internal suspend fun MoneyManagerDatabase.accountSuggestions(worked: WorkedOut):
     return suggestions.values
         .filter { pair(it.first, it.second, merges) !in refused }
         .filter { transactionsBetween(EntityKind.ACCOUNT, it.first, it.second, merges).isEmpty() }
-        .sortedWith(compareBy({ it.reason }, { it.first }, { it.second }))
+        .sortedWith(ACCOUNT_ORDER)
 }
 
 /** What a list shows of an entity: those merged into it add their names, identifiers and owners to its own. */
@@ -117,20 +114,49 @@ data class EntityDetails(
     val owners: List<Long>,
     /** The entities merged into this one, directly or not. */
     val merged: List<Long>,
+    /** Of what it has only one of, its own, else that of one merged into it. */
+    val location: Long? = null,
+    val feeAccount: Long? = null,
+    val details: Map<String, String> = emptyMap(),
 )
 
-/** The entities of a kind as lists show them: only the ones that stay after merges. */
+/**
+ * The entities of a kind as lists show them: only the ones that stay after merges, without the fee accounts that wait for
+ * a merge to be undone.
+ */
 suspend fun MoneyManagerDatabase.entities(kind: EntityKind): List<EntityDetails> {
     val merges = activeMerges()
+    val settings = settingsInForce()
+    return listedEntities(kind).map { detailsOf(it.first, merges, settings) }
+}
+
+/** The id and name of each entity of a kind that lists show. */
+internal suspend fun MoneyManagerDatabase.listedEntities(kind: EntityKind): List<Pair<Long, String>> {
+    val merges = activeMerges()
+    val idle =
+        this.entitiesQueries
+            .idleFeeAccounts()
+            .awaitAsList()
+            .toSet()
+    val removedOnly =
+        this.entitiesQueries
+            .removedOnlyAccounts()
+            .awaitAsList()
+            .toSet()
     return this.entitiesQueries
         .entitiesOfKind(kind.name)
         .awaitAsList()
-        .filter { it.id !in merges }
-        .map { entityDetails(it.id) }
+        .filter { it.id !in merges && it.id !in idle && it.id !in removedOnly }
+        .map { it.id to it.name }
 }
 
-suspend fun MoneyManagerDatabase.entityDetails(entity: Long): EntityDetails {
-    val merges = activeMerges()
+suspend fun MoneyManagerDatabase.entityDetails(entity: Long): EntityDetails = detailsOf(entity, activeMerges(), settingsInForce())
+
+private suspend fun MoneyManagerDatabase.detailsOf(
+    entity: Long,
+    merges: Map<Long, Long>,
+    settings: SettingsInForce,
+): EntityDetails {
     val target = followEntityMerge(entity, merges)
     val members = membersOf(target, merges)
     val queries = this.entitiesQueries
@@ -152,6 +178,16 @@ suspend fun MoneyManagerDatabase.entityDetails(entity: Long): EntityDetails {
             .distinct()
             .sorted(),
         (members - target).sorted(),
+        settings.locations[target],
+        settings.feeAccounts[target],
+        members
+            .flatMap { member ->
+                this.attributesQueries
+                    .entityAttributes(member)
+                    .awaitAsList()
+                    .map { member to (it.name to it.attribute_value) }
+            }.groupBy { it.second.first }
+            .mapValues { [_, said] -> said.map { it.first to it.second.second }.ownFirst(merges).getValue(target) },
     )
 }
 
@@ -173,6 +209,16 @@ private fun pair(
 ): Pair<Long, Long> {
     val [a, b] = listOf(followEntityMerge(first, merges), followEntityMerge(second, merges)).sorted()
     return a to b
+}
+
+/** The transactions that would be from an entity to itself if the two were one. Refused if they are one already. */
+internal suspend fun MoneyManagerDatabase.transactionsMergingWouldJoin(
+    entity: Long,
+    into: Long,
+): List<Long> {
+    val merges = activeMerges()
+    require(followEntityMerge(into, merges) != followEntityMerge(entity, merges)) { "They are already one" }
+    return transactionsBetween(kindOf(entity), entity, into, merges)
 }
 
 /** The transactions in which the two entities, and those merged into them, both have a leg. */
@@ -216,7 +262,7 @@ private fun keptMatching(
         val moved = own.map { it.second.movement } + conclusion.movements
         val owned = moved.mapNotNull { it.accountId }.map { followEntityMerge(it, merges) }.toSet()
         val pairs = mutableSetOf<Pair<Long, Long>>()
-        for ([record, claim] in lines.filter { it.second.standing == Standing.Claimed && it.second.through.isEmpty() }) {
+        for ([record, claim] in lines.filter { it.second.mayNameAnother }) {
             val claimed =
                 claim.movement.accountId
                     ?.let { followEntityMerge(it, merges) }
@@ -235,6 +281,26 @@ private fun keptMatching(
             .sorted()
     }
 }
+
+/** Whether [keptMatching] could find a pair in the event of these records, told from their lines alone. */
+internal fun mayKeepMatching(
+    records: List<Record>,
+    merges: Map<Long, Long>,
+): Boolean {
+    if (records.size < 2) return false
+    val own = records.flatMap { record -> record.lines.filter { it.standing == Standing.Own }.map { record.id to it.movement } }
+    val owned = own.mapNotNull { it.second.accountId }.map { followEntityMerge(it, merges) }.toSet()
+    return records.any { record ->
+        record.lines.filter { it.mayNameAnother }.any { claim ->
+            val claimed = claim.movement.accountId?.let { followEntityMerge(it, merges) }
+            claimed != null && claimed !in owned &&
+                own.any { [other, movement] -> other != record.id && movement.sameAssetAndAmount(claim.movement) }
+        }
+    }
+}
+
+/** A fee names no account: it goes to the fee account of the one that was charged. */
+private val Line.mayNameAnother: Boolean get() = standing == Standing.Claimed && through.isEmpty() && feeOf == null
 
 /**
  * Pairs of accounts with names that differ only in spacing and punctuation, or by one letter. Names that are the same are

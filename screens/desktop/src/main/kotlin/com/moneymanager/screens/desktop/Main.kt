@@ -1,120 +1,173 @@
 package com.moneymanager.screens.desktop
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
-import com.moneymanager.core.db.FileLedgerStore
-import com.moneymanager.core.db.Ledger
+import com.moneymanager.core.cloud.CloseQuestion
 import com.moneymanager.core.db.LedgerOpenException
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.engine.requireSaved
 import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.Fact
-import com.moneymanager.core.session.Databases
-import com.moneymanager.core.session.Startup
-import com.moneymanager.core.session.defaultDatabaseFile
 import com.moneymanager.core.strategy.FileReading
 import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.core.strategy.readFile
 import com.moneymanager.files.lastModifiedEpochMs
 import com.moneymanager.files.readBytes
-import com.moneymanager.localsettings.desktopLocalSettings
-import com.moneymanager.pages.frame.DeviceMemory
-import com.moneymanager.pages.frame.LAST_PLACE
-import com.moneymanager.pages.ledger.LedgerPages
-import com.moneymanager.screens.frame.AppFrame
+import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.pages.sources.ReportRef
+import com.moneymanager.pages.wizard.StartPages
+import com.moneymanager.screens.cloud.CloseDialog
+import com.moneymanager.screens.frame.ErrorScreen
+import com.moneymanager.screens.parts.AskDialog
+import com.moneymanager.screens.parts.Loading
+import com.moneymanager.screens.shell.App
+import com.moneymanager.screens.shell.AppContent
+import com.moneymanager.screens.shell.Plain
+import com.moneymanager.screens.shell.open
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.files.Path
 import java.awt.GraphicsEnvironment
-import javax.swing.JOptionPane
 import kotlin.time.Clock
 import kotlin.time.Instant
 
 private const val TITLE = "Money Manager 2"
 
 /**
- * CSV imports can be supplied at startup while the Sources page is being built. `--db <file>` before them opens, or
+ * CSV files can be supplied at startup, with their account first. `--db <file>` before them opens, or
  * creates, that database rather than the one opened last.
  */
 fun main(args: Array<String>) {
     val named = args.getOrNull(1).takeIf { args.firstOrNull() == "--db" }
     val imports = if (named == null) args.toList() else args.drop(2)
     try {
-        runBlocking {
-            val files =
-                imports
-                    .drop(1)
-                    .map { name ->
-                        val path = Path(name)
-                        val account = AccountRecord(listOf(Fact(imports.first())), emptyList())
-                        val source = SourceFile(path.name, readBytes(path), account)
-                        when (val reading = readFile(source, Instant.fromEpochMilliseconds(lastModifiedEpochMs(path)))) {
-                            is FileReading.Read -> reading.file
-                            FileReading.NotRecognised -> error("No strategy reads $name")
-                            is FileReading.CannotRead -> error(reading.reason)
-                            is FileReading.Several -> error("$name fits ${reading.strategies.joinToString()}")
-                        }
-                    }.distinctBy { it.batch.source }
-            val databases = Databases(FileLedgerStore(), desktopLocalSettings)
-            val ledger = openAtStart(databases, named) ?: return@runBlocking
-            try {
-                ledger.database.applyRequest(ImportRequest(files, Clock.System.now())).requireSaved()
-                val pages = LedgerPages(ledger.database)
-                val memory = DeviceMemory(desktopLocalSettings)
-                val opensWith = memory.device[LAST_PLACE]
-                application(exitProcessOnExit = false) {
-                    Window(
-                        onCloseRequest = ::exitApplication,
-                        title = "$TITLE: ${Path(ledger.location).name}",
-                        state = rememberWindowState(width = 1000.dp, height = 700.dp),
-                    ) {
-                        AppFrame(pages, opensWith) { memory.device[LAST_PLACE] = it }
-                    }
+        runBlocking { run(named, imports, this) }
+    } catch (failure: LedgerOpenException) {
+        couldNotStart(checkNotNull(failure.message))
+    } catch (expected: Exception) {
+        couldNotStart(expected.message ?: "Something went wrong.", expected.stackTraceToString())
+    }
+}
+
+private suspend fun run(
+    named: String?,
+    imports: List<String>,
+    scope: CoroutineScope,
+) {
+    val files =
+        imports
+            .drop(1)
+            .map { name ->
+                val path = Path(name)
+                val account = AccountRecord(listOf(Fact(imports.first())), emptyList())
+                val source = SourceFile(path.name, readBytes(path), account)
+                when (val reading = readFile(source, Instant.fromEpochMilliseconds(lastModifiedEpochMs(path)))) {
+                    is FileReading.Read -> reading.file
+                    FileReading.NotRecognised -> error("No strategy reads $name")
+                    is FileReading.CannotRead -> error(reading.reason)
+                    is FileReading.Several -> error("$name fits ${reading.strategies.joinToString()}")
                 }
-            } finally {
-                databases.close()
+            }.distinctBy { it.batch.source }
+    val app = desktopApp(scope)
+    // What can be opened without asking is opened before the window; anything else is chosen in it.
+    val start = app.open(named)
+    try {
+        if (files.isNotEmpty()) {
+            val ledger = checkNotNull(app.databases.current.value) { "Files are added to a database that is open. Name one with --db." }
+            ledger.database.applyRequest(ImportRequest(files, ChangeStamp(Clock.System.now(), app.device()))).requireSaved()
+        }
+        application(exitProcessOnExit = false) { MainWindow(app, start) }
+    } finally {
+        // The save queues wait for more for as long as they are let, which would keep the app running without a window.
+        scope.coroutineContext.job.children
+            .toList()
+            .forEach { it.cancelAndJoin() }
+        app.databases.close()
+    }
+}
+
+/** The one window, and the question before it closes. */
+@Composable
+private fun ApplicationScope.MainWindow(
+    app: App,
+    start: StartPages,
+) {
+    val ledger by app.databases.current.collectAsState()
+    var closing by remember { mutableStateOf<CloseQuestion?>(null) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var closed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    Window(
+        onCloseRequest = {
+            scope.launch {
+                // First, as a save that is waited for is one more change that the cloud hasn't.
+                if (!app.leaving.settle()) return@launch
+                val question = if (ledger == null) null else app.cloudPages.closeQuestion()
+                if (question == null) exitApplication() else closing = question
+            }
+        },
+        title = ledger?.let { "$TITLE: ${Path(it.location).name}" } ?: TITLE,
+        state = rememberWindowState(width = 1000.dp, height = 700.dp),
+    ) {
+        if (closed) {
+            Plain(app) { Loading(what = "Closing") }
+            problem?.let { says ->
+                Plain(app) {
+                    AskDialog(
+                        "Closed",
+                        listOf(says),
+                        PageAction("Close") { exitApplication() },
+                        PageAction("Exit") { exitApplication() },
+                    )
+                }
+            }
+        } else {
+            AppContent(app, start) { session, show ->
+                fileDrops { files ->
+                    session.add(files)
+                    show(ReportRef)
+                }
             }
         }
-    } catch (failure: LedgerOpenException) {
-        val message = checkNotNull(failure.message)
-        System.err.println(message)
-        if (!GraphicsEnvironment.isHeadless()) {
-            JOptionPane.showMessageDialog(null, message, TITLE, JOptionPane.INFORMATION_MESSAGE)
+        closing?.let { question ->
+            Plain(app, filled = false) {
+                CloseDialog(app.cloudPages, question, onCancel = { closing = null }) { says ->
+                    closing = null
+                    if (says == null) {
+                        exitApplication()
+                    } else {
+                        problem = says
+                        closed = true
+                    }
+                }
+            }
         }
     }
 }
 
-/**
- * Until Set-up has its Databases page (U22), the choice a person has to make here is only whether to carry on with the
- * default database. Null when they don't.
- */
-private suspend fun openAtStart(
-    databases: Databases,
-    named: String?,
-): Ledger? =
-    when (val startup = databases.startup(named)) {
-        is Startup.Open -> {
-            databases.open(startup.location)
-        }
-
-        is Startup.Create -> {
-            databases.create(startup.location)
-        }
-
-        is Startup.Choose -> {
-            val gone = startup.gone
-            if (gone == null || confirmDefault(gone)) databases.openOrCreate(defaultDatabaseFile().toString()) else null
-        }
+/** Says why the app can't start, instead of only printing it: a person who started it from an icon sees no output. */
+private fun couldNotStart(
+    message: String,
+    details: String? = null,
+) {
+    System.err.println(details ?: message)
+    if (GraphicsEnvironment.isHeadless()) return
+    application(exitProcessOnExit = false) {
+        Window(onCloseRequest = ::exitApplication, title = TITLE) { ErrorScreen(message, details) }
     }
-
-private suspend fun Databases.openOrCreate(location: String): Ledger =
-    if (startup(location) is Startup.Create) create(location) else open(location)
-
-private fun confirmDefault(gone: String): Boolean {
-    val message = "The database $gone is no longer there.\nOpen the default database, ${defaultDatabaseFile()}, instead?"
-    System.err.println(message)
-    return !GraphicsEnvironment.isHeadless() &&
-        JOptionPane.showConfirmDialog(null, message, TITLE, JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION
 }

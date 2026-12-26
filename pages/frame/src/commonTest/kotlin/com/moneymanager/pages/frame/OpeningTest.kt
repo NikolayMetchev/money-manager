@@ -28,22 +28,22 @@ class OpeningTest {
     }
 
     @Test
-    fun with_no_place_remembered_it_opens_with_accounts() {
-        assertEquals(Opening.At(Place.ACCOUNTS), opening(hasDatabase = true, isSetUp = true, memory))
+    fun with_no_place_remembered_it_opens_with_overview() {
+        assertEquals(Opening.At(Place.OVERVIEW), opening(hasDatabase = true, isSetUp = true, memory))
     }
 
     @Test
-    fun a_place_that_is_not_known_leads_to_accounts() {
+    fun a_place_that_is_not_known_leads_to_overview() {
         settings.putString("v2.device.place", "\"DASHBOARD\"")
 
-        assertEquals(Opening.At(Place.ACCOUNTS), opening(hasDatabase = true, isSetUp = true, memory))
+        assertEquals(Opening.At(Place.OVERVIEW), opening(hasDatabase = true, isSetUp = true, memory))
     }
 
     @Test
-    fun the_wizard_ends_in_accounts_whatever_was_open_before() {
+    fun the_wizard_ends_in_overview_whatever_was_open_before() {
         memory.device[LAST_PLACE] = Place.SOURCES
 
-        assertEquals(Opening.At(Place.ACCOUNTS), afterWizard(memory))
-        assertEquals(Opening.At(Place.ACCOUNTS), opening(hasDatabase = true, isSetUp = true, memory))
+        assertEquals(Opening.At(Place.OVERVIEW), afterWizard(memory))
+        assertEquals(Opening.At(Place.OVERVIEW), opening(hasDatabase = true, isSetUp = true, memory))
     }
 }

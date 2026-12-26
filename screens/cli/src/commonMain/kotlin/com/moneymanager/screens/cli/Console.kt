@@ -1,8 +1,13 @@
 package com.moneymanager.screens.cli
 
 import com.github.ajalt.mordant.terminal.Terminal
+import com.moneymanager.files.isRegularFile
+import com.moneymanager.files.readText
 import com.moneymanager.terminal.Prompter
 import com.moneymanager.terminal.StderrRegion
+import kotlinx.io.files.Path
+
+private const val HOSTNAME_FILE = "/etc/hostname"
 
 /**
  * What a person is told besides the result, and asked. It all goes through stderr, so stdout stays the result even when
@@ -35,6 +40,12 @@ internal class Console(
 
     /** The password of the copy in the cloud from [CLOUD_PASSWORD_ENV], never asking. */
     fun suppliedCloudPassword(): String? = readEnvvar(CLOUD_PASSWORD_ENV)?.takeIf { it.isNotEmpty() }
+
+    /** What this computer is called, unless a person named it in the app. Windows and some shells say, and Linux has a file. */
+    fun computersName(): String =
+        listOf("COMPUTERNAME", "HOSTNAME").firstNotNullOfOrNull { readEnvvar(it)?.takeIf(String::isNotBlank) }
+            ?: Path(HOSTNAME_FILE).takeIf(::isRegularFile)?.let { readText(it).trim() }?.takeIf { it.isNotEmpty() }
+            ?: "A computer"
 
     override suspend fun secret(label: String): String? = ask(label, hideInput = true)?.takeIf { it.isNotEmpty() }
 

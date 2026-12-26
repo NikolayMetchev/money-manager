@@ -26,6 +26,7 @@ kmp_library(
     ],
     deps = [
         "//core/queries",
+        "//pages/frame",
         "@maven_kmp//:sqldelight_async_extensions",
     ],
 )

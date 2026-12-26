@@ -75,6 +75,8 @@ internal class MmCommand(
             StatusCommand(platform.settings),
             AccountsCommand(),
             BalancesCommand(),
+            ChecksCommand(),
+            HistoryCommand(),
             TransactionsCommand(),
             TransactionCommand(),
             PeopleCommand(),
@@ -82,10 +84,12 @@ internal class MmCommand(
             ImportDirsCommand(),
             SqlCommand(),
             PdfLinesCommand(),
+            TryStrategyCommand(),
             ImportCommand(),
             DownloadCommand(),
             UploadCommand(),
             UnlockCommand(),
+            TuiCommand(),
         )
     }
 

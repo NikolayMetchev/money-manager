@@ -129,13 +129,16 @@ data class StoredApiCredential(
     val publicKeyPem: String? = null,
     val connectionName: String? = null,
     val secrets: Map<String, String> = emptyMap(),
+    /** The servers the person gave [secrets] for, as scheme, host and port: they are sent nowhere else without asking. */
+    val servers: List<String> = emptyList(),
 ) {
     internal val key get() = apiKey(strategyName, connectionName)
 
     override fun toString(): String =
         "StoredApiCredential(strategyName=$strategyName, token=<redacted>, createdAtEpochMillis=$createdAtEpochMillis, " +
             "apiSecret=${redactedOrNull(apiSecret)}, privateKeyPem=${redactedOrNull(privateKeyPem)}, " +
-            "publicKeyPem=${redactedOrNull(publicKeyPem)}, connectionName=$connectionName, secrets=<redacted>)"
+            "publicKeyPem=${redactedOrNull(publicKeyPem)}, connectionName=$connectionName, secrets=<redacted>, " +
+            "servers=$servers)"
 }
 
 /** The long-lived Google OAuth grant for one OAuth client (one Google account per client). */

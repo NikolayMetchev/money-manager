@@ -4,7 +4,10 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.engine.TypedRecord
 import com.moneymanager.core.engine.fromLedgerUnits
+import com.moneymanager.core.model.SourceKey
+import kotlinx.serialization.json.Json
 
 /** Part of an amount, as an item on a receipt. It never counts by itself. */
 data class Part(
@@ -43,6 +46,30 @@ data class CategoryName(
     val name: String,
 )
 
+/** A record of a transaction that a person typed, with what it says now. */
+data class TypedSaid(
+    val record: Long,
+    val content: TypedRecord,
+)
+
+/** One line that supports an amount. */
+data class SupportingLine(
+    val leg: Long,
+    val line: Long,
+    val record: Long,
+    /** It is the line of the account's own statement. */
+    val own: Boolean,
+)
+
+/** The decisions in force that corrected a fact, by the record or the line that it is about. */
+data class Corrections(
+    val dates: Map<Long, List<Long>>,
+    val descriptions: Map<Long, List<Long>>,
+    val amounts: Map<Long, List<Long>>,
+    val accounts: Map<Long, List<Long>>,
+    val assets: Map<Long, List<Long>>,
+)
+
 data class TransactionDetail(
     val id: Long,
     val date: String,
@@ -52,6 +79,16 @@ data class TransactionDetail(
     val attributes: List<Identifier>,
     val legs: List<LegDetail>,
     val records: List<RecordDetail>,
+    /** The purchase that it refunds. */
+    val refundOf: Long? = null,
+    val refunds: List<Long> = emptyList(),
+    /** The lines that are one side of an exchange. */
+    val exchanged: Set<Long> = emptySet(),
+    val typed: List<TypedSaid> = emptyList(),
+    /** The line of each account's own statement first, then the newest. */
+    val supporting: List<SupportingLine> = emptyList(),
+    /** By the line that is a fee, the line of the account that paid it. */
+    val feeOf: Map<Long, Long> = emptyMap(),
 )
 
 data class EvidenceCell(
@@ -82,6 +119,8 @@ data class LineEvidence(
     val rows: List<EvidenceRow>,
     val items: List<EvidenceItem>,
 )
+
+private val typedJson = Json
 
 /** The page of one transaction, with Why. */
 class DetailQueries(
@@ -127,32 +166,123 @@ class DetailQueries(
                     .map { Identifier(it.name, it.attribute_value) },
                 legs,
                 records,
+                database.transactionsQueries
+                    .purchaseOfRefund(id)
+                    .awaitAsOneOrNull()
+                    ?.purchase_id,
+                database.transactionsQueries
+                    .refundsOfPurchase(id)
+                    .awaitAsList(),
+                ledger
+                    .exchangedLines()
+                    .awaitAsList()
+                    .toSet()
+                    .intersect(lines.values.flatten().mapTo(mutableSetOf()) { it.id }),
+                database.transactionsQueries.typedRecordsOfTransaction(id).awaitAsList().map {
+                    TypedSaid(it.record_id, typedJson.decodeFromString<TypedRecord>(it.content).copy(key = SourceKey(it.source_key)))
+                },
+                database.transactionsQueries.linesOfTransaction(id).awaitAsList().map {
+                    SupportingLine(it.leg_id, it.line_id, it.record_id, it.standing == "OWN")
+                },
+                ledger
+                    .feeLines()
+                    .awaitAsList()
+                    .associate { it.record_line_id to it.charged_line_id }
+                    .filterKeys { it in supports },
             )
         }
+
+    /** What a person corrected in [records] and their [lines] and still holds: what "Put back" can take back. */
+    suspend fun corrections(
+        records: Collection<Long>,
+        lines: Collection<Long>,
+    ): Corrections =
+        database.transactionWithResult {
+            val decisions = database.decisionsQueries
+            Corrections(
+                decisions
+                    .timestampsInForce()
+                    .awaitAsList()
+                    .filter { it.record_id in records }
+                    .groupBy({ it.record_id }, { it.decision_id }),
+                decisions
+                    .descriptionsInForce()
+                    .awaitAsList()
+                    .filter { it.record_id in records }
+                    .groupBy({ it.record_id }, { it.decision_id }),
+                decisions
+                    .amountsInForce()
+                    .awaitAsList()
+                    .filter { it.record_line_id in lines }
+                    .groupBy({ it.record_line_id }, { it.decision_id }),
+                database.reconciliationQueries
+                    .lineAccountsInForce()
+                    .awaitAsList()
+                    .filter { it.record_line_id in lines }
+                    .groupBy({ it.record_line_id }, { it.decision_id }),
+                decisions
+                    .lineAssetsInForce()
+                    .awaitAsList()
+                    .filter { it.record_line_id in lines }
+                    .groupBy({ it.record_line_id }, { it.decision_id }),
+            )
+        }
+
+    /** The category that the latest categorised payment of [account] was given. */
+    suspend fun lastCategory(account: Long): CategoryName? =
+        database.transactionsQueries
+            .lastCategoryOfAccount(account)
+            .awaitAsOneOrNull()
+            ?.let { CategoryName(it.id, it.name) }
+
+    /** The names of the details that are in use. */
+    suspend fun attributeNames(): List<String> = database.transactionsQueries.attributeNames().awaitAsList()
+
+    /** Everything about an account that isn't money, with who says each fact. Null if there is no such account. */
+    suspend fun entity(account: Long): AccountAbout? = database.transactionWithResult { accountAbout(database, account) }
 
     /** Every line that supports [leg], down to the cells it was read from. */
     suspend fun evidence(leg: Long): List<LineEvidence> =
         database.transactionWithResult {
-            val ledger = database.ledgerQueries
-            val queries = database.queriesQueries
-            queries.evidenceForLeg(leg).awaitAsList().map { line ->
-                val marked =
-                    ledger
-                        .lineCells(line.id)
-                        .awaitAsList()
-                        .groupBy { it.sheet to it.row_number }
-                        .mapValues { [_, cells] -> cells.map { it.column_number }.toSet() }
-                val rows =
-                    ledger.lineRows(line.id).awaitAsList().map { row ->
-                        val inputs = marked[row.sheet to row.row_number].orEmpty()
-                        val cells =
-                            queries.rowCellsForLine(line.source_id, row.sheet, row.row_number).awaitAsList().map {
-                                EvidenceCell(it.column_number, it.cell_text, it.column_number in inputs)
-                            }
-                        EvidenceRow(row.sheet, row.row_number, cells)
-                    }
-                val items = queries.itemsForLine(line.id).awaitAsList().map { EvidenceItem(it.url, it.path, it.json) }
-                LineEvidence(line.id, sources.require(line.source_id), line.description, line.standing, rows, items)
-            }
+            database.queriesQueries
+                .evidenceForLeg(leg)
+                .awaitAsList()
+                .map { read(it.id, it.source_id, it.standing, it.description) }
         }
+
+    /** One line down to its cells, also one that no amount of ours rests on. Null if it is gone. */
+    suspend fun evidenceOfLine(line: Long): LineEvidence? =
+        database.transactionWithResult {
+            database.queriesQueries
+                .evidenceForLine(line)
+                .awaitAsOneOrNull()
+                ?.let { read(it.id, it.source_id, it.standing, it.description) }
+        }
+
+    private suspend fun read(
+        line: Long,
+        source: Long,
+        standing: String,
+        description: String,
+    ): LineEvidence {
+        val ledger = database.ledgerQueries
+        val queries = database.queriesQueries
+        val marked =
+            ledger
+                .lineCells(line)
+                .awaitAsList()
+                .groupBy { it.sheet to it.row_number }
+                .mapValues { [_, cells] -> cells.map { it.column_number }.toSet() }
+        val rows =
+            ledger.lineRows(line).awaitAsList().map { row ->
+                val inputs = marked[row.sheet to row.row_number].orEmpty()
+                val cells =
+                    queries.rowCellsForLine(source, row.sheet, row.row_number).awaitAsList().map {
+                        EvidenceCell(it.column_number, it.cell_text, it.column_number in inputs)
+                    }
+                EvidenceRow(row.sheet, row.row_number, cells)
+            }
+        val items = queries.itemsForLine(line).awaitAsList().map { EvidenceItem(it.url, it.path, it.json) }
+        return LineEvidence(line, sources.require(source), description, standing, rows, items)
+    }
 }

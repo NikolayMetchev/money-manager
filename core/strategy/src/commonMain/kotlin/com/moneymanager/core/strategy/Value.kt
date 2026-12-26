@@ -70,6 +70,8 @@ sealed interface Value {
         val yearFrom: Value? = null,
         /** Month and day of an annual period start (MM-dd). */
         val yearStart: String? = null,
+        /** Where it is used as text, say in an id: the date that it reads as (yyyy-MM-dd), however the file prints it. */
+        val asDate: Boolean = false,
     ) : Value
 }
 

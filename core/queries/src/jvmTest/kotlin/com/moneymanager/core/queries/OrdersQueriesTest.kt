@@ -13,6 +13,7 @@ import com.moneymanager.core.model.OrderSide
 import com.moneymanager.core.model.OrderState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
@@ -61,11 +62,28 @@ class OrdersQueriesTest {
                     orders = listOf(order(OrderState.FILLED, "2.5")),
                 ),
             )
-            val shown = SetupQueries(database).orders().single()
+            val account =
+                AccountQueries(database)
+                    .snapshot()
+                    .accounts
+                    .single()
+                    .account.key
+            val id = (account as AccountKey.Linked).id
+            val queries = OrderQueries(database)
+            val shown = queries.orders(id).single()
             assertEquals("8841" to "Exchange order", shown.number to shown.type)
-            assertEquals("FILLED" to "BUY", shown.state to shown.side)
-            assertEquals(Triple("Exchange", "ETH", "GBP"), Triple(shown.account, shown.asset, shown.against))
-            assertEquals("2.5" to "2000", shown.quantity.toString() to shown.limitPrice.toString())
+            val terms = assertNotNull(shown.terms)
+            assertEquals("FILLED" to "BUY", terms.state to terms.side)
+            assertEquals("ETH" to "GBP", terms.asset to terms.against)
+            assertEquals("2.5" to "2000", terms.quantity.toString() to terms.limitPrice.toString())
+            assertEquals("3" to "6000", shown.filled.asset.toString() to shown.filled.against.toString())
             assertEquals(2, shown.transactions.size)
+            assertEquals(1, queries.count(id))
+            assertEquals(listOf(shown), queries.orders(id, states = setOf("FILLED")))
+            assertEquals(emptyList(), queries.orders(id, states = setOf("OPEN")))
+            val detail = assertNotNull(queries.order(shown.id))
+            assertEquals("Exchange", detail.account?.name)
+            assertEquals(2, detail.trades.size)
+            assertEquals(listOf("filled.csv", "open.csv"), detail.states.map { it.sourceName })
         }
 }

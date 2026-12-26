@@ -14,6 +14,7 @@ import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.Fact
 import com.moneymanager.core.model.SourceKey
+import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
@@ -106,7 +107,10 @@ class AmericanExpressSantanderTest {
                 val [first, second] = database.importBankAndBothCardStatements()
                 val record = database.recordsOf(second).first()
                 val decision = RequestDecision.CorrectDescription(record, "Paid from Santander")
-                assertEquals(RequestStatus.SAVED, database.applyRequest(ImportRequest(time = AT, decisions = listOf(decision))).status)
+                assertEquals(
+                    RequestStatus.SAVED,
+                    database.applyRequest(ImportRequest(time = AT.onTestDevice(), decisions = listOf(decision))).status,
+                )
                 database.reimport(first)
                 assertEquals(
                     listOf(record to "Paid from Santander"),
@@ -181,7 +185,7 @@ class AmericanExpressSantanderTest {
     }
 
     private suspend fun MoneyManagerDatabase.import(file: FileBatch): SourceKey {
-        val result = applyRequest(ImportRequest(listOf(file), AT))
+        val result = applyRequest(ImportRequest(listOf(file), AT.onTestDevice()))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
         return file.batch.source
     }
@@ -189,7 +193,10 @@ class AmericanExpressSantanderTest {
     /** What re-importing a file is: removing it, and reading it again. */
     private suspend fun MoneyManagerDatabase.reimport(source: SourceKey) {
         for (change in listOf(SourceChange.REMOVE, SourceChange.RESTORE)) {
-            assertEquals(RequestStatus.SAVED, applyRequest(ImportRequest(time = AT, sourceChanges = mapOf(source to change))).status)
+            assertEquals(
+                RequestStatus.SAVED,
+                applyRequest(ImportRequest(time = AT.onTestDevice(), sourceChanges = mapOf(source to change))).status,
+            )
         }
     }
 

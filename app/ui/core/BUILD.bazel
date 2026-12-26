@@ -87,6 +87,7 @@ kmp_library(
         "//app/ui/settings",
         "//app/ui/transactions",
         "//utils/compose/filePicker",
+        "//utils/compose/navigation",
         "//utils/coroutines",
         "//utils/credentialvault",
         "//utils/currency",

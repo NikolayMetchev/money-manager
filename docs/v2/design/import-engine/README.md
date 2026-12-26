@@ -59,23 +59,35 @@ be.
 ## Ways in
 
 ```kotlin
-// Each is a function on the database. keep() comes with the sources (S items).
+// Each is a function on the database.
+suspend fun MoneyManagerDatabase.keep(files: List<KeptFile>, downloads: List<DownloadBatch>)
 suspend fun MoneyManagerDatabase.previewRequest(request: ImportRequest): ImportPreview // .report, and .confirm()
 suspend fun MoneyManagerDatabase.applyRequest(request: ImportRequest): ImportReport
+// Saves, unless a transaction that isn't in `known` would be made, changed or removed. Then it is a preview.
+suspend fun MoneyManagerDatabase.applyUnlessMore(request: ImportRequest, known: Set<Long>): ImportPreview
 
 data class ImportRequest(
     val files: List<FileBatch> = emptyList(),               // each reads one source
-    val time: Instant,
+    val time: ChangeStamp,                                  // when, and on which device
     val sourceChanges: Map<SourceKey, SourceChange> = emptyMap(), // REMOVE, RESTORE or ERASE
     val edits: List<Edit> = emptyList(),                    // accounts, people and assets: create, rename, merge, …
     val decisions: List<RequestDecision> = emptyList(),     // corrections, choosing a record, joining, voiding, …
+    val typed: List<TypedRecord> = emptyList(),             // what a person typed: adds a record, or changes one
 )
 ```
 
-Files are read first, then sources change, then edits, then decisions, so one form can edit an account and decide about
-the records it was just given.
+Decisions are withdrawn first. Then files are read and removed ones restored, sources are removed, and edits, typed records
+and new decisions follow. So one form can edit an account and decide about the records it was just given.
 
-**One request describes one save.** A batch still describes just one source. A form can include both an edit
+**A typed record** is a source of its own, with a time, a description, details and claimed lines. A line can be one side of
+an exchange, a fee of another line, and made of parts. The report gives its `SourceKey`, by which it is changed, removed,
+restored and erased. A decision of the same request can be about it, as `typedRecordId(0)` for the first one, so a payment is
+saved with its category and a fee with the decision that joins it. Changing one keeps its ids and what was decided about them.
+
+**One request describes one save, and is one [change](../database/history.md#the-model).** The rules are checked at its end,
+so both sides of a payment can be corrected by two decisions of one request. A request that only says what a transaction
+is like (a category or a detail) or which refund belongs to it matches nothing again, and its report only says whether
+something changed. A batch still describes just one source. A form can include both an edit
 and a decision. A [folder replacement](../database/folders.md#when-a-file-is-replaced) can read a new file,
 remove the old one and update the folder's file link in one request. No caller has to order separate writes.
 
@@ -168,24 +180,79 @@ Every one of these can be tested for any strategy, without knowing what its file
   `STALE`), with the problems that refused it. Only a ready preview can be confirmed, and confirming it gives the report it
   showed.
 - For each source, how many records are new, changed, gone and the same, and which parts of it could not be read.
-- The transactions made, changed and removed.
+- The transactions made, changed and removed, and the date, description and amounts of each, before and after.
+- When a transaction would not add up, by how much and in which asset.
 - What needs a person: refused batches, events set aside, [suggestions](matching.md#suggestions), and decisions whose
   record or line is gone.
 - New accounts and assets, as an unexpected one is often a sign that a name or a code was not recognised.
 
 ## Matching everything, or only what changed
 
-Promise 3 is easiest to keep if every import matches all records again and writes only what differs. Matching is mostly
-sorting and looking up. A trial of these rules on a real database of about 70,000 records took two seconds, in a slow language
-and not counting the time to load them.
+Promise 3 is easiest to keep if every change matches all records again and writes only what differs. Matching is mostly
+sorting and looking up, but a person waits for it in every preview, and on a hundred thousand payments it took seconds. So
+a request matches only the records that its changes can reach, and keeps the events and the
+[suggestions](matching.md#kept-with-every-change) of the rest:
 
-So that is the starting point. If it is too slow on a phone, the engine can match only the records that a change can reach:
+1. Start from the new, changed and removed records, and those that no stored event holds.
+2. Add those that what is asked of all the records at once now answers differently: whether a source's statements of an
+   account cover their day, and whether there is a statement of an account in an asset.
+3. Add every record of the same events and questions, and every record that any matching step could pair with one of
+   these. Of the step that [adds up](matching.md#several-that-add-up-to-one), only the lines of a set that does add up.
+4. Repeat until nothing is added.
 
-1. Start from the new, changed and removed records, and those that decisions or changed accounts touch.
-2. Add every record in the same transactions, and every record that any matching step could pair with one of these.
-3. Repeat until nothing is added.
+This is an optimisation, so it has to give the same answer as matching everything. Tests run both on made-up changes and
+on imports, and compare. Whatever a step comes to ask about two records has to be asked here too.
 
-This is an optimisation, so it has to give the same answer as matching everything. Tests run both and compare.
+Everything is matched if more than half of the records are reached, after a location changed, and when a new version of
+the engine [works everything out again](../database/history.md#when-the-app-improves).
+
+A change that brings no source, only what a person says, does no more than it must for the rest either:
+
+- The records are read once before the change. After it only those are made again that it says something else about.
+- A transaction whose records are all the same, and that no merge could change, stays as it is without being worked out.
+- The [report](../ui/sources.md) compares only the transactions that were written, and adds up what an account holds
+  only where one of them moved it.
+
+These are optimisations too: tests make a long series of changes both ways and compare.
+
+Reading the records and indexing them for step 3 is most of what a small change costs on a large database, and it is the
+same before one change as before the next. So both are kept in memory from one request to the next, for the database last
+changed:
+
+- What sources said (records, lines, identifiers, orders and rows) is read again only when the database says that some of it
+  was written: its [second mark](../database/history.md#knowing-that-something-changed). What edits and decisions say is
+  read every time, and a record that they say the same about is the very same one.
+- The index is of records, and a change looks in it for those that are still the very same ones, and builds another of only
+  the rest. It is built again once more than one record in ten is another.
+
+Both are optimisations, and tests compare them with reading and indexing everything, also after another program's writes.
+They take some hundreds of megabytes on a hundred thousand payments. They are let go when the database is closed, and on
+the JVM and Android before anything fails for lack of memory, after which the next change reads everything again.
+
+A preview works on a [copy of the database](../ui/sources.md#the-report). On a computer and Android it is written to a file
+without passing through memory, on a computer page by page.
+
+### What still grows with the database
+
+The rest of a preview grows with the database, as making it independent would take keeping a second record of what every
+write touched, which is more to get wrong than the time is worth. Measured on a sample of 100,000 payments, warm, on a
+computer's JVM:
+
+| | Time |
+|---|---:|
+| A merge or rename of an account with 4,800 payments | about 5.5 s |
+| Saying that one payment didn't happen | about 2.5 s |
+| Of those: the copy | 0.2 s |
+| Of those: what edits and decisions say, read before the change and again after it | 0.5 s each time |
+| Of those: recognising every account and asset again, for a merge or rename | 0.7 s |
+
+- **The first preview** after opening a database, or after a source wrote, also reads and indexes every record: about twice
+  as long as a later one, or more.
+- **What statements cover** is worked out over every record, about 0.1 s of each preview.
+- **On a phone** memory counts more than time. On an Android emulator, 20,000 payments preview within the 192 MB an app
+  gets by default, and keep 70 MB. 50,000 need the large heap (`largeHeap`), and keep 180 MB. 100,000 fit a large heap of
+  576 MB, keep 350 MB, and a merge there takes half a minute or more.
+
 
 ### Matching and summing trial
 
@@ -217,8 +284,8 @@ the candidate scan does not measure the more expensive steps or durable writes.
 ### Full-pass baseline
 
 `MatchingSpeedTest` (E17) imports generated statements: four accounts with a file a month each over two years, 50,000
-events between them and 200 outsiders, 69,787 records in all. Every import matches all records again. One run on
-BuildBuddy's JVM:
+events between them and 200 outsiders, 69,787 records in all. One run on BuildBuddy's JVM, when every import matched all
+records:
 
 | Step | Time |
 |---|---:|
@@ -228,8 +295,7 @@ BuildBuddy's JVM:
 | Import one file again, unchanged | 3.6 s |
 | Import the last month's file | 5.8 s |
 
-Matching is at the two seconds the trial found, so the engine matches everything and keeps the closure above for when
-phones show it is needed. Importing one file costs a load and a match, writing what differs and the report. The first
+Matching is at the two seconds the trial found. Importing one file then cost a load and a match, writing what differs and the report. The first
 measurement, before these were in place, was quadratic: 14,000 records did not finish in five minutes. What it took:
 
 - **Indexes for the later steps.** Sums, amount and time alone, and two names that differ look only at records sharing an
@@ -237,8 +303,9 @@ measurement, before these were in place, was quadratic: 14,000 records did not f
   their decision, not by comparing every two.
 - **Kept statements.** SQLDelight's JDBC driver prepares every statement each time it runs, which was most of the time
   spent writing. `LedgerDriver` keeps a compiled statement per query and connection.
-- **One pass a request.** The report's suggestions read the matching that the request's last change did, rather than
-  matching again twice.
+- **One pass a change.** The [suggestions](matching.md#kept-with-every-change) that matching finds are kept with the change,
+  and the report reads them. Nothing is matched again to ask for them, nor when a file is imported again unchanged: that
+  took 5.2 to 10.2 seconds before, and 0.9 to 1.5 after, on a day when importing one more file took 7 to 14 either way.
 - **Smaller sums.** Adding up parts stops at sets that already pass the total, and amounts two or more apart are never
   compared at their common decimals.
 

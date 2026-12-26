@@ -130,7 +130,7 @@ class DecisionsTest {
             database.import(statement("Card", payment("Card", "Hotel", "-50.00")))
             val record = database.onlyRecord()
             val transaction = database.transactions().single()
-            val date = database.correctDate(record, LocalDate(2026, 11, 30), TIME)
+            val date = database.correctDate(record, EventTime.DateOnly(LocalDate(2026, 11, 30)), TIME)
             database.correctDescription(record, "Hotel stay", TIME)
             val corrected = database.ledgerQueries.transaction(transaction).awaitAsOne()
             assertEquals("2026-11-30" to "Hotel stay", corrected.event_date to corrected.description)
@@ -282,7 +282,7 @@ class DecisionsTest {
     private fun statement(
         source: String,
         vararg records: ImportRecord,
-        produced: Instant = TIME,
+        produced: Instant = TIME.time,
     ): FileBatch {
         val rows = records.flatMap { it.lines.flatMap { line -> line.rows } }.distinct().associateWith { listOf("row") }
         return FileBatch(

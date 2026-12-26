@@ -239,3 +239,20 @@ DELETE FROM source_catalog WHERE source_id = ?;
 
 clearLineAssetReport:
 DELETE FROM record_line_asset_record WHERE record_line_id = ?;
+
+-- What a person last chose as the asset's kind, and as its decimals.
+typedKind:
+SELECT said.asset_kind FROM asset_record_kind AS said
+JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+JOIN typed_entity_record ON typed_entity_record.entity_record_id = active_entity_record.id
+JOIN source ON source.id = active_entity_record.source_id
+WHERE typed_entity_record.entity_id = ? ORDER BY source.produced_at DESC, said.fact_id DESC LIMIT 1;
+
+typedDecimals:
+SELECT said.decimals FROM asset_record_decimals AS said
+JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+JOIN typed_entity_record ON typed_entity_record.entity_record_id = active_entity_record.id
+JOIN source ON source.id = active_entity_record.source_id
+WHERE typed_entity_record.entity_id = ? ORDER BY source.produced_at DESC, said.fact_id DESC LIMIT 1;

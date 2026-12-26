@@ -79,7 +79,7 @@ internal val CURVE_CSV: Strategy
                                 attributes =
                                     mapOf(
                                         "Curve card" to text("{Card Name}"),
-                                        "Category" to text("{Category}"),
+                                        "Bank's category" to text("{Category}"),
                                         "Notes" to text("{Notes}"),
                                         "Curve fee" to text("{Fees}"),
                                         "Foreign amount" to text("{Txn Amount (Foreign Spend)}"),

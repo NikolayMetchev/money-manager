@@ -2,6 +2,7 @@ package com.moneymanager.core.imports
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.engine.DownloadBatch
 import com.moneymanager.core.engine.FileBatch
 import com.moneymanager.core.strategy.Replacement
 
@@ -81,3 +82,23 @@ private fun filled(values: List<String>): Cells =
         .withIndex()
         .filter { it.value.isNotEmpty() }
         .associate { it.index to it.value }
+
+/** As [lostRows], for a new reading of the responses of the stored download [source]. */
+internal suspend fun MoneyManagerDatabase.lostItems(
+    source: Long,
+    download: DownloadBatch,
+): String? {
+    if (download.batch.unread.isEmpty()) return null
+    val requests = downloadsQueries.requestIds(source).awaitAsList()
+    val unread =
+        download.batch.unread.associate { item ->
+            val place = download.items.getValue(item.row)
+            (requests[place.response] to place.path) to item.reason
+        }
+    val lost =
+        downloadsQueries
+            .itemsRead(source)
+            .awaitAsList()
+            .mapNotNull { unread[it.request_id to it.path] }
+    return lost.firstOrNull()?.let { "${lost.size} item(s) that were read before can't be read now: $it" }
+}

@@ -104,7 +104,7 @@ private fun SampleContext.file(
         ImportBatch(
             SourceKey("sample:$name"),
             comparison = comparison,
-            producedAt = now,
+            producedAt = now.time,
             reading = Reading(name, institution = institution),
             records = records,
             orders = orders,

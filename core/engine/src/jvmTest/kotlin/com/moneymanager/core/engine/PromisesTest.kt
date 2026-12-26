@@ -120,6 +120,7 @@ class PromisesTest {
         var decided = false
         for (file in order) {
             val others = recordsBySource().filterKeys { it != file.batch.source.value }
+            val before = checkNotNull(baseline())
             val report = applyRequest(ImportRequest(listOf(file), TIME)).requireSaved()
             // 1. The batch is the truth about its source.
             assertEquals(file.batch.records.size, recordsBySource()[file.batch.source.value]?.size)
@@ -127,9 +128,15 @@ class PromisesTest {
             assertEquals(others, recordsBySource().filterKeys { it != file.batch.source.value })
             // 7. Nothing is silent: every record counts, or the report says why not.
             assertEquals(emptyList(), report.setAside)
-            // The report reads what the import worked out, which is what working it out again gives.
-            assertEquals(matchSuggestions(), report.matchSuggestions)
-            assertEquals(accountSuggestions(), report.accountSuggestions)
+            assertReachIsWhole(before, recordsForMatching(), seed = file.batch.source.value)
+            // What the import kept, and reports, is what working everything out again gives.
+            val again = suggestionsOf(workOut())
+            assertEquals(again, suggestions())
+            assertEquals(
+                again.matches.toSet() to again.accounts.toSet(),
+                (report.matchSuggestions + report.waiting.matchSuggestions).toSet() to
+                    (report.accountSuggestions + report.waiting.accountSuggestions).toSet(),
+            )
             if (!decided && file.batch.records.any { it.description == voided.description }) {
                 val record =
                     reportQueries
@@ -137,12 +144,23 @@ class PromisesTest {
                         .awaitAsList()
                         .first { it.description == voided.description }
                         .id
+                val undecided = checkNotNull(baseline())
                 applyRequest(ImportRequest(time = TIME, decisions = listOf(RequestDecision.Void(record, VOID)))).requireSaved()
+                assertReachIsWhole(undecided, recordsForMatching(), seed = VOID)
                 decided = true
             }
         }
         // 5. People are never overruled.
         assertEquals(history.events.count { it.description == voided.description }, voidedCount())
+    }
+
+    /** Matching what a change reached, from what was stored before it, gives what matching everything does. */
+    private fun assertReachIsWhole(
+        before: Baseline,
+        records: List<Record>,
+        seed: String,
+    ) {
+        assertSame(matchAll(records), checkNotNull(matchReached(before, records, Int.MAX_VALUE)), seed)
     }
 
     /** 2. Doing it twice changes nothing. 6. All or nothing. */
@@ -158,7 +176,7 @@ class PromisesTest {
             FileBatch(
                 "broken.csv",
                 mapOf(SourceRow(0, 1) to listOf("broken")),
-                ImportBatch(SourceKey("broken"), producedAt = TIME, reading = Reading("broken"), records = listOf(oneLine())),
+                ImportBatch(SourceKey("broken"), producedAt = TIME.time, reading = Reading("broken"), records = listOf(oneLine())),
                 "broken".encodeToByteArray(),
             )
         val goodEvent = Event(1, 1, CURRENT, SHOP, 100, "Good")
@@ -303,7 +321,7 @@ class PromisesTest {
             return FileBatch(
                 "$source.csv",
                 records.indices.associate { SourceRow(0, it + 1) to listOf(source, events[it].description) },
-                ImportBatch(SourceKey(source), producedAt = TIME, reading = Reading(source), records = records),
+                ImportBatch(SourceKey(source), producedAt = TIME.time, reading = Reading(source), records = records),
                 (source + events.joinToString { it.description }).encodeToByteArray(),
             )
         }

@@ -1,0 +1,160 @@
+package com.moneymanager.screens.database
+
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.v2.runComposeUiTest
+import com.moneymanager.core.cloud.CloudAccount
+import com.moneymanager.core.cloud.CloudDatabases
+import com.moneymanager.core.db.FileLedgerStore
+import com.moneymanager.core.db.ownCheck
+import com.moneymanager.core.session.Databases
+import com.moneymanager.credentialvault.testing.InMemoryLocalSettings
+import com.moneymanager.credentialvault.testing.TEST_VAULT_PASSWORD
+import com.moneymanager.credentialvault.testing.inMemoryCredentialVault
+import com.moneymanager.pages.checks.OwnCheck
+import com.moneymanager.pages.cloud.CloudPages
+import com.moneymanager.pages.database.CredentialsPages
+import com.moneymanager.pages.database.DatabasePages
+import com.moneymanager.pages.database.DatabasesPages
+import com.moneymanager.pages.frame.DeviceMemory
+import com.moneymanager.pages.frame.PageRef
+import com.moneymanager.pages.frame.Place
+import com.moneymanager.pages.setup.SetupPage
+import com.moneymanager.pages.setup.SetupRef
+import com.moneymanager.pages.wizard.Places
+import com.moneymanager.pages.wizard.StartPages
+import com.moneymanager.screens.frame.AppFrame
+import com.moneymanager.screens.frame.PaneContent
+import com.moneymanager.screens.frame.Screens
+import com.moneymanager.test.core.cloud.InMemoryCloud
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.ExperimentalPathApi
+import kotlin.io.path.deleteRecursively
+import kotlin.io.path.exists
+import kotlin.test.Test
+import kotlin.test.assertFalse
+
+private fun ComposeUiTest.waitForText(text: String) =
+    waitUntil(timeoutMillis = 30_000) { onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+private fun ComposeUiTest.click(text: String) {
+    waitForText(text)
+    onAllNodes(hasText(text, substring = true) and hasClickAction()).onFirst().performClick()
+}
+
+private fun ComposeUiTest.typeOther() = onAllNodes(hasSetTextAction()).onLast().performTextInput("other")
+
+/** Shows [page] of [screens] where the frame would show a list, so that nothing has to be clicked to reach it. */
+private class Only(
+    private val screens: Screens,
+    private val page: PageRef,
+) : Screens {
+    override fun list(place: Place): PaneContent? = screens.page(page)
+}
+
+@OptIn(ExperimentalPathApi::class)
+class DatabaseScreensTest {
+    private fun app(
+        page: SetupPage,
+        test: ComposeUiTest.(Path) -> Unit,
+    ) {
+        val folder = Files.createTempDirectory("databases")
+        val settings = InMemoryLocalSettings()
+        val store = FileLedgerStore()
+        val cloud = CloudDatabases(store, settings, InMemoryCloud(), { "a computer" })
+        val databases = Databases(store, settings, cloud)
+        val vault = inMemoryCredentialVault()
+        val places =
+            object : Places {
+                override suspend fun newLocation() = folder.resolve("money.db").toString()
+
+                override suspend fun locationFor(name: String) = folder.resolve("$name.db").toString()
+            }
+        val account = CloudAccount(InMemoryCloud.ID)
+        runBlocking {
+            databases.create(folder.resolve("other.db").toString())
+            databases.create(places.newLocation())
+            vault.create(checkNotNull(vault.defaultPath()), TEST_VAULT_PASSWORD)
+        }
+        val scope = CoroutineScope(Dispatchers.Default)
+        val memory = DeviceMemory(settings)
+        val ledger = checkNotNull(databases.current.value)
+        val database =
+            DatabasePages(
+                ledger,
+                memory.database(ledger.location),
+                OwnCheck { ledger.ownCheck() },
+                CloudPages(databases, cloud, memory, scope),
+                account,
+            )
+        val list = DatabasesPages(databases, cloud, StartPages(databases, cloud, places, account), places, scope)
+        val screens = DatabaseScreens(database, list, CredentialsPages(vault))
+        try {
+            runComposeUiTest {
+                setContent { AppFrame(listOf(Only(screens, SetupRef(page)))) }
+                test(folder)
+            }
+        } finally {
+            runBlocking { databases.close() }
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `a database is deleted once its name is typed`() =
+        app(SetupPage.DATABASES) { folder ->
+            click("Delete…")
+            waitForText("no copy in the cloud")
+            onAllNodes(hasText("Delete") and hasClickAction()).onLast().assertIsNotEnabled()
+            typeOther()
+            onAllNodes(hasText("Delete") and hasClickAction()).onLast().performClick()
+            waitUntil(timeoutMillis = 30_000) { !folder.resolve("other.db").exists() }
+            assertFalse(folder.resolve("other.db").exists())
+        }
+
+    @Test
+    fun `the card of the database tells what takes up space and tidies it`() =
+        app(SetupPage.DATABASE) {
+            waitForText("accounts of ours")
+            click("What takes up space")
+            waitForText("The history")
+            onAllNodes(hasText("Tidy up") and hasClickAction()).onFirst().performScrollTo().performClick()
+            waitForText("Tidied up")
+        }
+
+    @Test
+    fun `a copy in the cloud is set up with a password typed twice`() =
+        app(SetupPage.DATABASE) {
+            click("Keep a copy in the cloud")
+            waitForText("A forgotten password")
+            onAllNodes(hasText("Keep a copy") and hasClickAction()).onLast().assertIsNotEnabled()
+            onAllNodes(hasSetTextAction()).let { fields ->
+                fields[1].performTextInput("correct horse")
+                fields[2].performTextInput("correct horse")
+            }
+            onAllNodes(hasText("Keep a copy") and hasClickAction()).onLast().performClick()
+            waitForText("Google Drive, as \"money\"")
+            waitForText("Uploaded")
+        }
+
+    @Test
+    fun `the credentials file is locked from its page`() =
+        app(SetupPage.CREDENTIALS) {
+            waitForText("Unlocked")
+            click("Lock now")
+            waitForText("Unlock")
+        }
+}

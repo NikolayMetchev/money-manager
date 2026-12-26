@@ -89,7 +89,7 @@ app/model/core/src/webTest/kotlin/com/moneymanager/domain/DeviceInfoProviderTest
 
 == Creating, opening, backing up and shrinking a database, and its drivers
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/DatabaseSizeBreakdownTest.kt
-  getDbSizeBreakdownReturnsSortedRowsWhenDbstatIsAvailable
+  getDbSizeBreakdownReturnsSortedRowsWhenDbstatIsAvailable -> core/db/src/commonTest/kotlin/com/moneymanager/core/db/SpaceTest.kt: the_size_is_told_in_parts_with_the_largest_first
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/DatabaseSnapshotAndShrinkTest.kt
   truncateEmptiesMaterializedViewsAndFullRefreshRebuilds -> differs
   truncateDropsTransferAttributeIndexesAndFullRefreshRestoresThemAsInTheSchema -> differs
@@ -225,12 +225,12 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/repository/AccountRe
   unmergeAccount should recreate the account then restore owners and move transfers back
   deleteAccount should still work for accounts without transfers
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/repository/FeeAccountMergeTest.kt
-  an account can not have two fee accounts
-  merging two accounts merges their fee accounts
-  the survivor takes over the fee account of the merged account when it has none
-  undoing a merge undoes the fee accounts merge too
-  undoing a merge gives a taken over fee account back
-  merging two fee accounts keeps one fee account per account
+  an account can not have two fee accounts -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/FeeAccountsTest.kt: the first fee opens the fee account and later ones use it again
+  merging two accounts merges their fee accounts -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/FeeAccountsTest.kt: after a merge fees go to the fee account of the one that stays and undoing it puts both back
+  the survivor takes over the fee account of the merged account when it has none -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/FeeAccountsTest.kt: an account without a fee account uses that of the one merged into it until the merge is undone
+  undoing a merge undoes the fee accounts merge too -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/FeeAccountsTest.kt: after a merge fees go to the fee account of the one that stays and undoing it puts both back
+  undoing a merge gives a taken over fee account back -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/FeeAccountsTest.kt: an account without a fee account uses that of the one merged into it until the merge is undone
+  merging two fee accounts keeps one fee account per account -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/FeeAccountsTest.kt: a fee account merged into another account is followed there
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/repository/PassThroughAccountRepositoryImplTest.kt
   an account reads back with its rules in order
   updating an account replaces its rules
@@ -321,14 +321,14 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/repository/CsvImport
   createImport should reject duplicate checksum
   findImportsByChecksum should return empty list when no matches
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/repository/ImportTimelineRepositoryImplTest.kt
-  csv ranges cover min max timestamps and strategy of the latest application
-  re-imported transfer with multiple provenance revisions is counted once
-  imports without transactions are absent
-  api session ranges group by session for a strategy-less credential
-  manual range covers manually created transfers only
-  manual range is null when nothing was entered manually
-  getAllDateRanges combines every source
-  getAllAccountRanges splits every source by account
+  csv ranges cover min max timestamps and strategy of the latest application -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: a statement covers its first day to its last and is read with its strategy
+  re-imported transfer with multiple provenance revisions is counted once -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: reading a file again does not count it twice
+  imports without transactions are absent -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: a file that was never added is not covered
+  api session ranges group by session for a strategy-less credential -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: a download covers up to when it was made and names its connection
+  manual range covers manually created transfers only -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: typed payments are by the person and never cover a statement of an account
+  manual range is null when nothing was entered manually -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: files of one strategy share a row
+  getAllDateRanges combines every source -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: typed payments are by the person and never cover a statement of an account
+  getAllAccountRanges splits every source by account -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: a file of two accounts is in both rows
 
 == Devices, locations and settings
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/repository/DeviceRepositoryImplTest.kt
@@ -363,9 +363,9 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/repository/HandBreak
   an edit replaces the items and removing the breakdown deletes them
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/repository/ManualFeeTest.kt
   books the fee into the accounts own fee account and reuses it
-  an untagged account named after the account is not its fee account
-  finds the fee account by its tag after it is renamed
-  gives each account its own fee account
+  an untagged account named after the account is not its fee account -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/FeeAccountsTest.kt: an account that is only called like a fee account is another one
+  finds the fee account by its tag after it is renamed -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/FeeAccountsTest.kt: a fee account that a person renamed is still used and keeps that name
+  gives each account its own fee account -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/FeeAccountsTest.kt: each account has its own fee account
   the fee account of a shadow account belongs to the same reconciliation source
   refuses a fee that is not positive
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/repository/ObservationRepositoryImplTest.kt
@@ -739,78 +739,78 @@ app/reconciliation/src/commonTest/kotlin/com/moneymanager/reconciliation/OtherSi
   two source trades fitting one placeholder is left to a person
   one source trade fitting two placeholders is left to a person
 app/reconciliation/src/commonTest/kotlin/com/moneymanager/reconciliation/P60PlannerTest.kt
-  a P60 that equals its payslips matches
-  a pound of rounding still matches
-  the P60 pay is checked against the taxable pay each payslip prints
-  the P60 pay is checked against the taxable pay the running totals give
-  a figure that differs is reported with its difference
-  a missing payslip shows as the shortfall and its period is listed
-  a P60 with no payslips and payslips with no P60 are listed
-  the most recent employment comes first and its years oldest first
-  payslips either side of 6 April belong to different tax years
-  a loan is checked only when either side has one
-  a year with payslips only starts from them and borrows the nearest P60 codes
-  a year nothing is known about starts blank but with the nearest P60 codes
-  the nearer P60 wins and the earlier one breaks a tie
-  with no P60 to learn from and no year there is no draft
-  the years own P60 figures win over what its payslips add up to
+  a P60 that equals its payslips matches -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/StatedFiguresTest.kt: payslip totals agree with their lines and a P60 agrees with the last payslip
+  a pound of rounding still matches -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a yearly summary agrees within a pound and shows a missing payslip as its shortfall
+  the P60 pay is checked against the taxable pay each payslip prints -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a P60 is checked against the taxable pay that each payslip prints
+  the P60 pay is checked against the taxable pay the running totals give -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a figure printed only so far is checked against a yearly summary
+  a figure that differs is reported with its difference -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/StatedFiguresTest.kt: a wrong total is one problem where it first appears and a disagreeing P60 is shown
+  a missing payslip shows as the shortfall and its period is listed -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a yearly summary agrees within a pound and shows a missing payslip as its shortfall
+  a P60 with no payslips and payslips with no P60 are listed -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a P60 with no payslips is listed with nothing to check it against
+  the most recent employment comes first and its years oldest first -> differs
+  payslips either side of 6 April belong to different tax years -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a new tax year starts its totals again
+  a loan is checked only when either side has one -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a year compares only the figures that a side has
+  a year with payslips only starts from them and borrows the nearest P60 codes -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: the tax code of a year to fill in is that of the nearest year and the earlier of two
+  a year nothing is known about starts blank but with the nearest P60 codes -> differs
+  the nearer P60 wins and the earlier one breaks a tie -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: the tax code of a year to fill in is that of the nearest year and the earlier of two
+  with no P60 to learn from and no year there is no draft -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: the tax code of a year to fill in is that of the nearest year and the earlier of two
+  the years own P60 figures win over what its payslips add up to -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: correcting a P60 starts from its own figures and not the sum of the payslips
 app/reconciliation/src/commonTest/kotlin/com/moneymanager/reconciliation/PayslipPlannerTest.kt
-  a payslip adds up and its net pay is matched when the bank observes it
-  net pay the bank dated a day later stays on its payslip
-  net lines with no payslip beside them stay apart
-  a skipped tax period is missing and dated from the payslip before it
-  a payslip whose period was lost fills its pay day and is not missing too
-  a period two gaps count on to is missing once
-  fortnightly pay is not a gap across a tax year's end
-  periods skipped across a tax year's end are missing in the year each falls in
-  a salary payment is filled in from the nearest payslip in its own tax period
-  a payslip is filled in from the nearest one that adds up and not from a bad scan
-  a change from weekly to fortnightly pay is not a gap
-  every month skipped between monthly payslips is missing
-  a refund of a deduction adds up
-  two payslips of one pay day stay apart
-  monthly gaps count on in months
-  each employment is planned apart
-  employments are listed latest paid first
-  net pay nobody else records and salary no payslip explains need attention
-  a skipped period the bank paid is listed once as its salary payment
-  a payment that disagrees with the unmatched net pay is one entry with a mismatch
-  a payslip with no net pay line takes the payment of its day
-  each payment mismatches at most one payslip and the nearest day wins
-  a matched payslip has no mismatch and a far payment stays apart
-  a payment paired with a payslip does not hide a skipped period near it
-  a payslip with no printed taxable pay has it calculated from the running totals
-  a printed taxable pay takes precedence over the calculated one
-  a printed taxable pay that disagrees with the running totals is flagged
-  no taxable pay is calculated across a skipped period
-  running totals that fall are flagged
-  a payslip with no gross or net pay line finds its payroll from the way its earnings go
-  a tax and its refund take the payroll from the employment's other payslips
-  a tax and its refund alone name no payroll in either order
-  a payment in another currency shows no difference from the net pay
-  a period counted on past the tax year is left for a person to say
+  a payslip adds up and its net pay is matched when the bank observes it -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a payslip adds up and shows that the bank received its net pay
+  net pay the bank dated a day later stays on its payslip -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: net pay that the bank dated a day later stays on its payslip
+  net lines with no payslip beside them stay apart -> differs
+  a skipped tax period is missing and dated from the payslip before it -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: every month that was skipped is missing
+  a payslip whose period was lost fills its pay day and is not missing too -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a payslip that doesn't say its period fills the hole that its pay day falls in
+  a period two gaps count on to is missing once -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a period that two gaps reach is missing once
+  fortnightly pay is not a gap across a tax year's end -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: fortnightly pay is no gap across the end of a tax year or after weekly pay
+  periods skipped across a tax year's end are missing in the year each falls in -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: every month that was skipped is missing
+  a salary payment is filled in from the nearest payslip in its own tax period -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a payslip is started from one of its own tax year
+  a payslip is filled in from the nearest one that adds up and not from a bad scan -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a payslip is started from one that adds up and not from a badly read one
+  a change from weekly to fortnightly pay is not a gap -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: fortnightly pay is no gap across the end of a tax year or after weekly pay
+  every month skipped between monthly payslips is missing -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: every month that was skipped is missing
+  a refund of a deduction adds up -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a refund of a deduction is added to the pay
+  two payslips of one pay day stay apart -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: two payslips paid on one day keep their own totals apart
+  monthly gaps count on in months -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: every month that was skipped is missing
+  each employment is planned apart -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: each job has its own missing payslips
+  employments are listed latest paid first -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: the job paid last comes first
+  net pay nobody else records and salary no payslip explains need attention -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: net pay that no bank has and salary that no payslip explains need attention
+  a skipped period the bank paid is listed once as its salary payment -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a missing month that the bank paid is one row and is filled in from the payslip before it
+  a payment that disagrees with the unmatched net pay is one entry with a mismatch -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a payment that disagrees with the net pay is one payslip with a mismatch
+  a payslip with no net pay line takes the payment of its day -> differs
+  each payment mismatches at most one payslip and the nearest day wins -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a payment disagrees with one payslip at most and the nearest day wins
+  a matched payslip has no mismatch and a far payment stays apart -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a payment far from the pay day stays apart
+  a payment paired with a payslip does not hide a skipped period near it -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a payment that disagrees with a payslip hides no missing one near it
+  a payslip with no printed taxable pay has it calculated from the running totals -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: taxable pay that is not printed is worked out from the running totals
+  a printed taxable pay takes precedence over the calculated one -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a printed taxable pay comes before what the running totals give
+  a printed taxable pay that disagrees with the running totals is flagged -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a printed taxable pay that disagrees with the running total is shown in its year
+  no taxable pay is calculated across a skipped period -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: no taxable pay is worked out across a skipped payslip
+  running totals that fall are flagged -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a figure that is only printed as a total so far adds what changed since the payslip before
+  a payslip with no gross or net pay line finds its payroll from the way its earnings go -> differs
+  a tax and its refund take the payroll from the employment's other payslips -> differs
+  a tax and its refund alone name no payroll in either order -> differs
+  a payment in another currency shows no difference from the net pay -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a payment in another currency is not the net pay
+  a period counted on past the tax year is left for a person to say -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a period counted past the end of the tax year is left for a person to say
 app/reconciliation/src/commonTest/kotlin/com/moneymanager/reconciliation/RunningTotalsTest.kt
-  running totals that add up are not flagged
-  a wrong total breaks once and the later totals carry the difference
-  the first period of the tax year starts from nothing
-  a year imported part way through starts from its first totals
-  a break after a missing payslip is shown but not counted
-  a gap before the first total printed still explains the difference
-  the totals expected of a later missing payslip include the periods before it
-  a new tax year starts its totals again
-  a payslip with no running totals is flagged and the next still checks
-  a payslip lacking one of the running totals is flagged
-  an employment that prints no running totals is not flagged
-  a salary sacrifice and a refund add up by their labels and direction
-  reimbursed expenses are not part of the gross pay to date
-  a salary sacrifice renamed part way through the year is one running total
-  labels name their figures however a payroll spells them
-  a payslip before the first total printed is expected to print that total less the periods since
-  periods before the first payslip imported are counted when working back
-  monthly pay counts every month when working back from a later total
-  a month in a run of skipped months adds on every month before it
-  periods after the last payslip imported are counted when adding on
-  a filled in payslip is expected to print the previous totals plus its own figures
+  running totals that add up are not flagged -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/StatedFiguresTest.kt: payslip totals agree with their lines and a P60 agrees with the last payslip
+  a wrong total breaks once and the later totals carry the difference -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/StatedFiguresTest.kt: a wrong total is one problem where it first appears and a disagreeing P60 is shown
+  the first period of the tax year starts from nothing -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a year counted from its first period starts from nothing
+  a year imported part way through starts from its first totals -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a year that we have only half of is not a mistake
+  a break after a missing payslip is shown but not counted -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a difference that a missing payslip explains is marked with it
+  a gap before the first total printed still explains the difference -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a gap before the first total printed still explains the difference
+  the totals expected of a later missing payslip include the periods before it -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a filled payslip offers each total as what it would be and takes them only when asked
+  a new tax year starts its totals again -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a new tax year starts its totals again
+  a payslip with no running totals is flagged and the next still checks -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a payslip that lacks a total which others print is flagged and the next still checks
+  a payslip lacking one of the running totals is flagged -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a payslip that lacks a total which others print is flagged and the next still checks
+  an employment that prints no running totals is not flagged -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a job whose payslips print no totals is not flagged
+  a salary sacrifice and a refund add up by their labels and direction -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PaySacrificeTest.kt: a salary sacrifice and a refund add up by their labels and direction
+  reimbursed expenses are not part of the gross pay to date -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/PayslipTest.kt: expenses that were paid back are not part of the gross pay
+  a salary sacrifice renamed part way through the year is one running total -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PaySacrificeTest.kt: a salary sacrifice renamed part way through the year is one running total
+  labels name their figures however a payroll spells them -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/PayslipTest.kt: a sacrifice and an employer pension are one pension however the payroll labels them
+  a payslip before the first total printed is expected to print that total less the periods since -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: totals that a payslip would print are worked back from a later one
+  periods before the first payslip imported are counted when working back -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: totals that a payslip would print are worked back from a later one
+  monthly pay counts every month when working back from a later total -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: totals that a payslip would print are worked back from a later one
+  a month in a run of skipped months adds on every month before it -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: totals that a payslip would print count every period since the last one
+  periods after the last payslip imported are counted when adding on -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: totals that a payslip would print count every period since the last one
+  a filled in payslip is expected to print the previous totals plus its own figures -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a filled payslip offers each total as what it would be and takes them only when asked
 
 == Re-importing gives what a fresh import gives
 test/app/reimportoracle/src/commonTest/kotlin/com/moneymanager/test/reimportoracle/ExpansionGoldenTest.kt
@@ -1012,7 +1012,7 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/CsvImportDuplica
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/CsvRedownloadE2ETest.kt
   a file staged by an older parser is re-parsed and then matches its strategy
   an imported file keeps its rows' outcomes and provenance when a column and a row are added
-  re-downloading a directory re-stages its files and only unimports when asked
+  re-downloading a directory re-stages its files and only unimports when asked -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/FoldersTest.kt: downloading again fetches every file and keeps what was removed removed
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/CsvReimportHistoricalSourceAccountE2ETest.kt
   reimportAll_resolvesSourceAccountFromHistory_withNoOverride
   reimport_ofSingleRowFile_needsNoSourceAccount
@@ -1295,7 +1295,7 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/csv/BinanceCsvE2ETes
   theExplicitlyFiatOperationsUseTheBankPlaceholder
   aDepositTheApiAlreadyRecordedAgainstAWalletIsNotCountedTwice
   aMultiFillOrder_becomesOneTradeAndOneFeeTransfer -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/BinanceCsvTest.kt: multiple fills in the same second form one trade with its fee
-  aFeeRowGoesToTheBinanceAccountsFeeAccountFoundByItsTag
+  aFeeRowGoesToTheBinanceAccountsFeeAccountFoundByItsTag -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/FeeAccountsTest.kt: a fee account that a person renamed is still used and keeps that name
   aDustSweep_becomesLinkedConversionLegsRatherThanFabricatedTrades
   aTradeTheApiImportDoesNotHaveIsStillBooked
   aDustSweepTheApiImportAlreadyBookedIsNotBookedTwice
@@ -2181,8 +2181,8 @@ app/main/cli/src/commonTest/kotlin/com/moneymanager/cli/MmCommandTest.kt
   asksForADatabaseWhenNoneIsRemembered -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/MmCommandTest.kt: asksForADatabaseWhenNoneIsRemembered
   statusReportsTheDatabaseAndRemembersIt -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/MmCommandTest.kt: statusReportsTheDatabaseAndRemembersIt
   statusReportsACloudBackedDatabasesCopy -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/CloudCommandsTest.kt: statusReportsACloudBackedDatabasesCopy
-  tuiNeedsATerminal
-  tuiRefusesTheVaultPasswordOnStdin
+  tuiNeedsATerminal -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/MmCommandTest.kt: tuiNeedsATerminal
+  tuiRefusesTheVaultPasswordOnStdin -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/MmCommandTest.kt: tuiRefusesTheVaultPasswordOnStdin
 app/main/cli/src/commonTest/kotlin/com/moneymanager/cli/PdfLinesCommandTest.kt
   aMissingFileIsAUsageError -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/PdfLinesCommandTest.kt: aMissingFileIsAUsageError
   printsAPdfsLinesInReadingOrder -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/PdfLinesCommandTest.kt: printsAPdfsLinesInReadingOrder
@@ -2291,13 +2291,13 @@ test/app/db/src/webTest/kotlin/com/moneymanager/test/database/WebDatabaseManager
 
 == What screens show, apart from how it looks
 app/presenter/accounts/src/commonTest/kotlin/com/moneymanager/presenter/accounts/AccountsPresenterTest.kt
-  startsUnloadedThenShowsEveryRealAccount
-  filterEventsNarrowTheList
-  anInvalidRegexKeepsTheLastValidNameFilter
+  startsUnloadedThenShowsEveryRealAccount -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: the list groups what is ours by owners and finds the others by name whatever the case
+  filterEventsNarrowTheList -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: the list groups what is ours by owners and finds the others by name whatever the case
+  anInvalidRegexKeepsTheLastValidNameFilter -> differs
   selectionsForVanishedOwnersAndAssetsAreDropped
   aSavedFilterSurvivesTheSnapshotLoading
   updatesLiveWhenTheSnapshotChanges
-  groupsTheDisplayedAccountsByOwner
+  groupsTheDisplayedAccountsByOwner -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: the list groups what is ours by owners and finds the others by name whatever the case
 app/presenter/imports/src/commonTest/kotlin/com/moneymanager/presenter/imports/ImportsPresenterTest.kt
   importingDirectoriesListsWhatNeedsAPersonAndKeepsItForTheNextScreen
   importAllWithoutAnyApiStillImportsTheFolders
@@ -2316,8 +2316,8 @@ app/presenter/transactions/src/commonTest/kotlin/com/moneymanager/presenter/tran
   differentUnpinsAndSplitsFromEachOtherObservation_inOneBatch_thenReloads
   sameTakesBackTheSplitAndPinsBothHere
 app/presenter/transactions/src/commonTest/kotlin/com/moneymanager/presenter/transactions/TransactionsPresenterTest.kt
-  theFirstPageIsTheNewestRows
-  loadingOlderExtendsTheWindowAndDropsTheNewestPastTheCap
+  theFirstPageIsTheNewestRows -> pages/transactions/src/jvmTest/kotlin/com/moneymanager/pages/transactions/ListTest.kt: only a window of a long list is kept and it moves both ways
+  loadingOlderExtendsTheWindowAndDropsTheNewestPastTheCap -> pages/transactions/src/jvmTest/kotlin/com/moneymanager/pages/transactions/ListTest.kt: only a window of a long list is kept and it moves both ways
   aRangeBoundsBothEnds
   aJumpLandsOnTheDateAndCanPageBackToNewerRows
   showTransferMovesToItsAccountAndFocusesIt
@@ -2328,116 +2328,116 @@ app/presenter/transactions/src/commonTest/kotlin/com/moneymanager/presenter/tran
 
 == The terminal
 app/tui/src/commonTest/kotlin/com/moneymanager/tui/AccountsScreenTest.kt
-  keysThatArriveTogetherEachSeeTheOneBefore
-  listsAccountsLiveAndFiltersThemThroughTheSharedPresenter
-  picksOwnersAndAssetsAndGroupsByOwner
+  keysThatArriveTogetherEachSeeTheOneBefore -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/AccountsPlaceTest.kt: keysThatArriveTogetherEachSeeTheOneBefore
+  listsAccountsLiveAndFiltersThemThroughTheSharedPresenter -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/AccountsPlaceTest.kt: listsAccountsLiveAndFiltersThem
+  picksOwnersAndAssetsAndGroupsByOwner -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/AccountsPlaceTest.kt: picksOwnersAndAssetsAndGroupsByOwner
 app/tui/src/commonTest/kotlin/com/moneymanager/tui/ImportsScreenTest.kt
-  importsTheDirectoriesAndListsWhatNeedsAPerson
-  aSignInUrlStaysOnScreenUntilDismissed
-  wrapBreaksAtSpacesAndMidWordOnlyWhenItMust
+  importsTheDirectoriesAndListsWhatNeedsAPerson -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/SourcesPlaceTest.kt: importsTheDirectoriesAndListsWhatNeedsAPerson
+  aSignInUrlStaysOnScreenUntilDismissed -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/SourcesPlaceTest.kt: aSignInUrlStaysOnScreenUntilDismissed
+  wrapBreaksAtSpacesAndMidWordOnlyWhenItMust -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/SourcesPlaceTest.kt: wrapBreaksAtSpacesAndMidWordOnlyWhenItMust
 app/tui/src/commonTest/kotlin/com/moneymanager/tui/StatusScreenTest.kt
-  showsTheDatabaseAndLocksAndUnlocksTheVault
+  showsTheDatabaseAndLocksAndUnlocksTheVault -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/SetUpPlaceTest.kt: showsTheDatabaseAndLocksAndUnlocksTheVault
 app/tui/src/commonTest/kotlin/com/moneymanager/tui/TransactionsScreenTest.kt
-  browsesAnAccountFromTheAccountsTabWithPagingRangesJumpsAndDetail
+  browsesAnAccountFromTheAccountsTabWithPagingRangesJumpsAndDetail -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/TransactionsPlaceTest.kt: browsesAnAccountFromTheAccountsPlaceWithPagingRangesJumpsAndDetail
 app/tui/src/commonTest/kotlin/com/moneymanager/tui/TuiAppTest.kt
-  opensTheStartupDatabaseWithTabsAndAFooter
-  switchesTabsAndTogglesTheHelpOverlay
-  withNoDatabaseToOpenTheChooserOpensTheTypedPath
-  quittingClosesTheOpenDatabaseAndEndsTheRun
-  aCloseThatFailedWhileSwitchingFailsTheRunAfterTheLastClose
-  aNarrowTerminalStillFitsEveryLine
+  opensTheStartupDatabaseWithTabsAndAFooter -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/TerminalAppTest.kt: opensTheStartupDatabaseWithTabsAndAFooter
+  switchesTabsAndTogglesTheHelpOverlay -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/TerminalAppTest.kt: switchesTabsAndTogglesTheHelpOverlay
+  withNoDatabaseToOpenTheChooserOpensTheTypedPath -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/TerminalAppTest.kt: withNoDatabaseToOpenTheChooserOpensTheTypedPath
+  quittingClosesTheOpenDatabaseAndEndsTheRun -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/TerminalAppTest.kt: quittingClosesTheOpenDatabaseAndEndsTheRun
+  aCloseThatFailedWhileSwitchingFailsTheRunAfterTheLastClose -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/TerminalAppTest.kt: aCloseThatFailedWhileSwitchingFailsTheRunAfterTheLastClose
+  aNarrowTerminalStillFitsEveryLine -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/TerminalAppTest.kt: aNarrowTerminalStillFitsEveryLine
 app/tui/src/commonTest/kotlin/com/moneymanager/tui/TuiWidgetsTest.kt
-  theLineEditorInsertsAtTheCursorAndDeletesAroundIt
-  aMultiSelectTicksWhatTheFilterLeavesUnderTheCursor
-  aSingleChoicePicksTheHighlightedItemOnEnterAndIgnoresTicks
-  theAccountsSelectionFollowsItsAccountWhenTheListChanges
-  aSecretIsAnsweredFromTheKeysTypedIntoItsDialog
-  escapeDeclinesAndAnEmptyTextAnswerTakesTheDefault
-  questionsFromConcurrentCallersOpenOneDialogAtATime
-  keysOutsideADialogAreLeftToTheScreen
-  onlyKeysMosaicCanNameReachTheComposition
-  aFrameRedrawsEveryRowFromTheTopWithoutScrolling
+  theLineEditorInsertsAtTheCursorAndDeletesAroundIt -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/WidgetsTest.kt: theLineEditorInsertsAtTheCursorAndDeletesAroundIt
+  aMultiSelectTicksWhatTheFilterLeavesUnderTheCursor -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/WidgetsTest.kt: aMultiSelectTicksWhatTheFilterLeavesUnderTheCursor
+  aSingleChoicePicksTheHighlightedItemOnEnterAndIgnoresTicks -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/WidgetsTest.kt: aSingleChoicePicksTheHighlightedItemOnEnterAndIgnoresTicks
+  theAccountsSelectionFollowsItsAccountWhenTheListChanges -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/WidgetsTest.kt: theSelectionFollowsItsLineWhenTheListChanges
+  aSecretIsAnsweredFromTheKeysTypedIntoItsDialog -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/WidgetsTest.kt: aSecretIsAnsweredFromTheKeysTypedIntoItsDialog
+  escapeDeclinesAndAnEmptyTextAnswerTakesTheDefault -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/WidgetsTest.kt: escapeDeclinesAndAnEmptyTextAnswerTakesTheDefault
+  questionsFromConcurrentCallersOpenOneDialogAtATime -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/WidgetsTest.kt: questionsFromConcurrentCallersOpenOneDialogAtATime
+  keysOutsideADialogAreLeftToTheScreen -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/WidgetsTest.kt: keysOutsideADialogAreLeftToTheScreen
+  onlyKeysMosaicCanNameReachTheComposition -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/WidgetsTest.kt: onlyKeysMosaicCanNameReachTheComposition
+  aFrameRedrawsEveryRowFromTheTopWithoutScrolling -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/WidgetsTest.kt: aFrameRedrawsEveryRowFromTheTopWithoutScrolling
 
 == Shared parts: pickers, dialogs, going back, passwords
 app/ui/components/src/commonTest/kotlin/com/moneymanager/ui/components/DateTimePickerFieldTest.kt
-  anEmptyField_showsNothingAndItsClearButtonIsDisabled
-  aValue_isShownAndClearResetsIt
-  withoutOnClear_thereIsNoClearButton
-  confirmingTheDatePicker_keepsTheValueAndItsSeconds
-  cancellingThePickers_changesNothing
-  confirmingTheTimePicker_keepsTheValue
-  aPickBeyondTheLimits_isClampedIntoThem
-  anEmptyField_startsFromTodayClampedIntoTheLimits
-  anEmptyEndBound_keepsTheEndOfTheDayDownToTheNanosecond
+  anEmptyField_showsNothingAndItsClearButtonIsDisabled -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/FormTest.kt: an_empty_date_shows_nothing_and_its_clear_is_disabled
+  aValue_isShownAndClearResetsIt -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/FormTest.kt: a_date_is_shown_and_clear_empties_it
+  withoutOnClear_thereIsNoClearButton -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/FormTest.kt: without_on_clear_there_is_no_clear
+  confirmingTheDatePicker_keepsTheValueAndItsSeconds -> differs
+  cancellingThePickers_changesNothing -> differs
+  confirmingTheTimePicker_keepsTheValue -> differs
+  aPickBeyondTheLimits_isClampedIntoThem -> differs
+  anEmptyField_startsFromTodayClampedIntoTheLimits -> differs
+  anEmptyEndBound_keepsTheEndOfTheDayDownToTheNanosecond -> differs
 app/ui/components/src/commonTest/kotlin/com/moneymanager/ui/components/SearchableDropdownTest.kt
-  typingNarrowsTheOptionsAndKeepsTheCreateRow
-  aLongListIsCappedAndScrollsUnderTheCreateRow
-  enterPicksTheFirstMatchOfTheTypedText
-  arrowKeysMoveThroughTheRows
-  enterOnAClosedDropdownSubmits
-  enterAroundAnOpenMenuLeavesTheKeyToTheMenu
-  escapeClosesTheMenuAndNotTheDialog
+  typingNarrowsTheOptionsAndKeepsTheCreateRow -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/PickerTest.kt: typing_narrows_the_options_and_keeps_the_create_row
+  aLongListIsCappedAndScrollsUnderTheCreateRow -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/PickerTest.kt: a_long_list_is_capped_and_scrolls_under_the_create_row
+  enterPicksTheFirstMatchOfTheTypedText -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/PickerTest.kt: enter_picks_the_first_match_of_the_typed_text
+  arrowKeysMoveThroughTheRows -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/PickerTest.kt: arrow_keys_move_through_the_rows
+  enterOnAClosedDropdownSubmits -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/PickerTest.kt: enter_on_a_closed_picker_submits
+  enterAroundAnOpenMenuLeavesTheKeyToTheMenu -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/PickerTest.kt: enter_in_a_form_is_the_menus_while_it_is_open_and_the_forms_after
+  escapeClosesTheMenuAndNotTheDialog -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/PickerTest.kt: escape_closes_the_menu_and_not_the_dialog
 app/ui/foundation/src/commonTest/kotlin/com/moneymanager/ui/foundation/CredentialVaultPromptHostTest.kt
-  a_locked_vault_prompts_for_the_password_and_rejects_a_wrong_one
-  cancelling_the_prompt_fails_the_request_and_leaves_the_vault_locked
-  without_a_file_the_prompt_creates_one_at_the_default_location
+  a_locked_vault_prompts_for_the_password_and_rejects_a_wrong_one -> screens/parts/src/jvmTest/kotlin/com/moneymanager/screens/parts/CredentialsPromptTest.kt: a_locked_file_asks_for_the_password_and_refuses_a_wrong_one
+  cancelling_the_prompt_fails_the_request_and_leaves_the_vault_locked -> screens/parts/src/jvmTest/kotlin/com/moneymanager/screens/parts/CredentialsPromptTest.kt: cancelling_fails_the_request_and_leaves_no_file
+  without_a_file_the_prompt_creates_one_at_the_default_location -> screens/parts/src/jvmTest/kotlin/com/moneymanager/screens/parts/CredentialsPromptTest.kt: without_a_file_one_is_made_where_it_is_offered
 app/ui/foundation/src/commonTest/kotlin/com/moneymanager/ui/foundation/NamedDatabaseDialogTest.kt
-  open lists only databases and returns the one picked
-  open says so when there are no databases
-  create gives a new name the db extension
-  create keeps an extension already typed and refuses a blank name
-  open or create opens an existing database
-  open or create creates the default database when there are none
-  open or create can be cancelled
+  open lists only databases and returns the one picked -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/DialogTest.kt: only_those_with_the_suffix_are_offered_and_the_one_picked_is_returned
+  open says so when there are no databases -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/DialogTest.kt: it_says_so_when_there_is_none
+  create gives a new name the db extension -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/DialogTest.kt: a_new_name_gets_the_suffix
+  create keeps an extension already typed and refuses a blank name -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/DialogTest.kt: a_suffix_already_typed_is_kept_and_a_blank_name_is_refused
+  open or create opens an existing database -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/DialogTest.kt: with_both_one_that_is_there_can_be_opened
+  open or create creates the default database when there are none -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/DialogTest.kt: with_none_there_the_proposed_one_can_be_made
+  open or create can be cancelled -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/DialogTest.kt: it_can_be_cancelled
 app/ui/foundation/src/commonTest/kotlin/com/moneymanager/ui/navigation/NavigationHistoryTest.kt
-  backStackStartsWithInitialScreenAsCurrent
-  navigateToPushesScreenAndKeepsCurrentAsLastElement
-  navigateToSameScreenIsNoOp
-  navigateBackMovesCurrentToForwardStack
-  navigateBackAtStartReturnsFalseAndKeepsBackStackNonEmpty
-  navigateForwardRestoresScreenAfterBack
-  navigateForwardWithoutHistoryReturnsFalse
-  navigateToClearsForwardStack
-  replaceCurrentScreenSwapsLastEntryWithoutTouchingHistory
-  aLinkToAnotherSubTabIsAStepBackReturnsFrom
+  backStackStartsWithInitialScreenAsCurrent -> pages/frame/src/commonTest/kotlin/com/moneymanager/pages/frame/NavigationTest.kt: it_starts_where_it_is_told_to_with_nowhere_to_go
+  navigateToPushesScreenAndKeepsCurrentAsLastElement -> pages/frame/src/commonTest/kotlin/com/moneymanager/pages/frame/NavigationTest.kt: opening_a_page_can_be_gone_back_from
+  navigateToSameScreenIsNoOp -> pages/frame/src/commonTest/kotlin/com/moneymanager/pages/frame/NavigationTest.kt: opening_the_page_that_is_open_changes_nothing
+  navigateBackMovesCurrentToForwardStack -> pages/frame/src/commonTest/kotlin/com/moneymanager/pages/frame/NavigationTest.kt: going_back_leaves_the_way_forward
+  navigateBackAtStartReturnsFalseAndKeepsBackStackNonEmpty -> pages/frame/src/commonTest/kotlin/com/moneymanager/pages/frame/NavigationTest.kt: going_back_at_the_start_changes_nothing
+  navigateForwardRestoresScreenAfterBack -> pages/frame/src/commonTest/kotlin/com/moneymanager/pages/frame/NavigationTest.kt: going_forward_returns_to_what_was_left
+  navigateForwardWithoutHistoryReturnsFalse -> pages/frame/src/commonTest/kotlin/com/moneymanager/pages/frame/NavigationTest.kt: going_forward_with_nothing_ahead_changes_nothing
+  navigateToClearsForwardStack -> pages/frame/src/commonTest/kotlin/com/moneymanager/pages/frame/NavigationTest.kt: opening_something_new_forgets_the_way_forward
+  replaceCurrentScreenSwapsLastEntryWithoutTouchingHistory -> differs
+  aLinkToAnotherSubTabIsAStepBackReturnsFrom -> pages/frame/src/commonTest/kotlin/com/moneymanager/pages/frame/NavigationTest.kt: closing_a_page_reached_from_elsewhere_opens_what_is_under_it
 app/ui/foundation/src/commonTest/kotlin/com/moneymanager/ui/navigation/ScreenSerializationTest.kt
-  everyScreenSubtypeRoundTripsThroughTheNavKeySerializer
+  everyScreenSubtypeRoundTripsThroughTheNavKeySerializer -> differs
 app/ui/foundation/src/commonTest/kotlin/com/moneymanager/ui/tasks/TaskPanelTest.kt
-  taskPanel_showsElapsedTimeOnlyForRunningTasks
-  taskPanel_showsRunningChildrenUnderTheirParent
-  taskPanel_keepsFailedChildrenAndIssuesVisibleAfterTheParentFinishes
-  taskPanel_keepsAnOldRunningTaskVisibleBehindNewerFinishedOnes
+  taskPanel_showsElapsedTimeOnlyForRunningTasks -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/TaskStripTest.kt: only_a_running_task_says_how_long_it_has_taken_so_far
+  taskPanel_showsRunningChildrenUnderTheirParent -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/TaskStripTest.kt: the_running_parts_of_a_task_are_shown_under_it
+  taskPanel_keepsFailedChildrenAndIssuesVisibleAfterTheParentFinishes -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/TaskStripTest.kt: what_failed_stays_in_sight_after_the_task_has_finished
+  taskPanel_keepsAnOldRunningTaskVisibleBehindNewerFinishedOnes -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/TaskStripTest.kt: an_old_running_task_stays_in_sight_behind_newer_finished_ones
 app/ui/foundation/src/commonTest/kotlin/com/moneymanager/ui/util/ExposedDropdownMenuTest.kt
-  theWrapperShowsItsItems
+  theWrapperShowsItsItems -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/PickerTest.kt: it_shows_its_rows_when_opened
 app/ui/foundation/src/commonTest/kotlin/com/moneymanager/ui/util/PasswordFieldTest.kt
-  typingReportsTheTextToTheCaller
-  aValueSetByTheCallerReachesTheField
-  theHintsAndTheLabelAreShown
-  enterSubmitsWhenAnActionIsGiven
+  typingReportsTheTextToTheCaller -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/FormTest.kt: typing_a_password_reports_it_to_the_caller
+  aValueSetByTheCallerReachesTheField -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/FormTest.kt: a_password_set_by_the_caller_reaches_the_field
+  theHintsAndTheLabelAreShown -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/FormTest.kt: the_label_and_the_hints_of_a_password_are_shown
+  enterSubmitsWhenAnActionIsGiven -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/FormTest.kt: enter_in_a_password_submits_when_something_is_given_to_do
 
 == Transactions: the list, the form, links and orders
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/BreakdownTest.kt
-  aWholesItemsAreItsBreakdownLinksPrimaryEnds
-  aBreakdownIsImportedWhenAnItemCameFromAnImport
-  theBreakdownPillOpensTheItemsUnderTheRow
-  theDialogTotalsTheItemsAndAddsTheRemainder
+  aWholesItemsAreItsBreakdownLinksPrimaryEnds -> pages/transactions/src/jvmTest/kotlin/com/moneymanager/pages/transactions/FormTest.kt: what an amount was made of is typed apart from what a file says
+  aBreakdownIsImportedWhenAnItemCameFromAnImport -> differs
+  theBreakdownPillOpensTheItemsUnderTheRow -> screens/transactions/src/jvmTest/kotlin/com/moneymanager/screens/transactions/PaymentFormScreensTest.kt: what an amount was made of is shown under it on the page
+  theDialogTotalsTheItemsAndAddsTheRemainder -> pages/transactions/src/jvmTest/kotlin/com/moneymanager/pages/transactions/FormTest.kt: what an amount was made of is typed apart from what a file says
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/ManualEntriesScreenTest.kt
-  taking the suggested other side of an unnamed exchange books it and stores the match
-  reopening Manual Entries shows the suggestions found before without looking again
-  a bar with the step shows while the suggestions are being found and goes when they are
-  taking the suggested fee of a withdrawal books it and stores the match
-  strategies asking for one entry the same way list its records once
-  rules disagreeing about one entry name show the conflict and take no amounts
+  taking the suggested other side of an unnamed exchange books it and stores the match -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/ToDoDecisionsTest.kt: the other half of an exchange is suggested
+  reopening Manual Entries shows the suggestions found before without looking again -> differs
+  a bar with the step shows while the suggestions are being found and goes when they are -> differs
+  taking the suggested fee of a withdrawal books it and stores the match -> pages/todo/src/jvmTest/kotlin/com/moneymanager/pages/todo/ToDoPagesTest.kt: what another source suggests for a fee can be taken
+  strategies asking for one entry the same way list its records once -> pages/todo/src/jvmTest/kotlin/com/moneymanager/pages/todo/ToDoPagesTest.kt: the gaps of one name on one account are one question
+  rules disagreeing about one entry name show the conflict and take no amounts -> differs
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/ManualEntriesTradesTest.kt
-  an exchange that named no currency is completed with a currency and an amount
-  the placeholder itself and the known currency are refused
+  an exchange that named no currency is completed with a currency and an amount -> pages/todo/src/jvmTest/kotlin/com/moneymanager/pages/todo/ToDoPagesTest.kt: the other half of an exchange is typed with its asset which is not the one that was sent
+  the placeholder itself and the known currency are refused -> pages/todo/src/jvmTest/kotlin/com/moneymanager/pages/todo/ToDoPagesTest.kt: the other half of an exchange is typed with its asset which is not the one that was sent
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/ManualEntrySuggestionCacheTest.kt
-  suggestions are reused for the same pending entries until the database is written to
-  the last suggestions are shown while fresh ones load only when nothing was written since
+  suggestions are reused for the same pending entries until the database is written to -> differs
+  the last suggestions are shown while fresh ones load only when nothing was written since -> differs
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/OrdersScreenTest.kt
-  ordersList_rendersOrderRows_andClickReportsOrderId
-  ordersList_showsEmptyState_whenAccountHasNoOrders
-  orderDetail_rendersFieldsAndFills_andClickReportsFillTrade
+  ordersList_rendersOrderRows_andClickReportsOrderId -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: an exchange lists its orders with the trades that filled them
+  ordersList_showsEmptyState_whenAccountHasNoOrders -> differs
+  orderDetail_rendersFieldsAndFills_andClickReportsFillTrade -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: an exchange lists its orders with the trades that filled them
   orderDetail_backButtonStaysReachable_whenTheOrderDoesNotResolve
   orderDetail_fillTrade_hasOwnAuditButton_reportingTheFill
   ordersList_backButton_reportsBack
@@ -2454,11 +2454,11 @@ app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactio
   pickerWithNoMatchingTransferSaysSo
   existingReversalShowsItsOtherSideAndUnlinkDeletesIt
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/TradeEditorTest.kt
-  tradeEditor_displaysAssociatedFees
-  tradeRow_editButtonOpensTradeEditorForTradeId
-  deleteButton_reportsTheRowItWasClickedOn
-  tradeEditor_savesEditedDescriptionThroughImportEngine
-  transactionEditDialog_keepsCryptoAssetWhenEditingDescription
+  tradeEditor_displaysAssociatedFees -> screens/transactions/src/jvmTest/kotlin/com/moneymanager/screens/transactions/PaymentFormScreensTest.kt: an exchange opens on its form with its fee and saves a new description
+  tradeRow_editButtonOpensTradeEditorForTradeId -> screens/transactions/src/jvmTest/kotlin/com/moneymanager/screens/transactions/PaymentFormScreensTest.kt: an exchange opens on its form with its fee and saves a new description
+  deleteButton_reportsTheRowItWasClickedOn -> screens/transactions/src/jvmTest/kotlin/com/moneymanager/screens/transactions/PaymentFormScreensTest.kt: a typed payment is removed only once the person agrees
+  tradeEditor_savesEditedDescriptionThroughImportEngine -> screens/transactions/src/jvmTest/kotlin/com/moneymanager/screens/transactions/PaymentFormScreensTest.kt: an exchange opens on its form with its fee and saves a new description
+  transactionEditDialog_keepsCryptoAssetWhenEditingDescription -> pages/transactions/src/jvmTest/kotlin/com/moneymanager/pages/transactions/FormTest.kt: an exchange is added with a fee in a third coin and is shown as one
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/TradeRowTest.kt
   tradeRow_showsBothLegs_andTransferRowShowsOne
   tradeAndTransferRows_lineUpTheirAmountAndBalanceColumns
@@ -2468,21 +2468,21 @@ app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactio
   clickingAccountInTransaction_switchesPerspective
   clickingAccountInTransaction_passesTransferIdSoTheOtherAccountScrollsToIt
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/TransactionAttributeAuditTest.kt
-  editTransaction_addNewAttribute_savesAttributeSuccessfully
-  editTransaction_addNewAttribute_createsAuditEntryWithNewRevision
-  editTransaction_changeDescriptionAndAddAttribute_createsOnlyOneNewRevision
+  editTransaction_addNewAttribute_savesAttributeSuccessfully -> pages/transactions/src/jvmTest/kotlin/com/moneymanager/pages/transactions/TransactionPagesTest.kt: details and a category are saved and taken away
+  editTransaction_addNewAttribute_createsAuditEntryWithNewRevision -> pages/transactions/src/jvmTest/kotlin/com/moneymanager/pages/transactions/TransactionPagesTest.kt: a description and a new detail saved together are one change
+  editTransaction_changeDescriptionAndAddAttribute_createsOnlyOneNewRevision -> pages/transactions/src/jvmTest/kotlin/com/moneymanager/pages/transactions/TransactionPagesTest.kt: a description and a new detail saved together are one change
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/TransactionAuditAttributesTest.kt
   attributeChangesRemainVisibleWhenTheSurroundingAuditUpdates
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/TransactionDateRangeTest.kt
-  no range is inactive and keeps every row
-  the to bound becomes an exclusive end just after it so it stays inclusive
+  no range is inactive and keeps every row -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/TransactionListTest.kt: both ends of a date range are in it and no range keeps every row
+  the to bound becomes an exclusive end just after it so it stays inclusive -> core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/TransactionListTest.kt: both ends of a date range are in it and no range keeps every row
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/TransactionLineTest.kt
   aTradeInsideOneAccount_isOneLineOnItsSpentLeg_withTheReceivedBalance
   aTradeWithOneLegLoaded_orBetweenAccounts_staysAsItIs
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/TransactionPagingTest.kt
-  scrollingUpAfterNavigatingToTransfer_loadsNewerPage_withoutYankingBackToAnchor
+  scrollingUpAfterNavigatingToTransfer_loadsNewerPage_withoutYankingBackToAnchor -> pages/transactions/src/jvmTest/kotlin/com/moneymanager/pages/transactions/ListTest.kt: the list opens at one payment with those around it
   failedPageLoad_endsTheSpinnerAndSaysSo
-  navigatingToAnExcludedTransfer_showsItWhileOtherExcludedRowsStayHidden
+  navigatingToAnExcludedTransfer_showsItWhileOtherExcludedRowsStayHidden -> differs
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/TransactionRelationshipBadgesTest.kt
   feeBadges_distinguishMainAndFee_andEachLinksToTheOther
   orderBadge_showsOnLinkedTradeRow_andReportsItsOrderId
@@ -2490,234 +2490,234 @@ app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactio
   passThroughBadges_distinguishFundingAndSpend_andEachLinksToTheOther
   clickingFeeBadge_whenLinkedTransferAlreadyInList_doesNotNavigate
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/TransactionRemovalTest.kt
-  deleteTransaction_confirmingDeletesTheTransferThroughImportEngine
-  deleteTransaction_cancellingLeavesTheTransferAlone
+  deleteTransaction_confirmingDeletesTheTransferThroughImportEngine -> screens/transactions/src/jvmTest/kotlin/com/moneymanager/screens/transactions/PaymentFormScreensTest.kt: a typed payment is removed only once the person agrees
+  deleteTransaction_cancellingLeavesTheTransferAlone -> screens/transactions/src/jvmTest/kotlin/com/moneymanager/screens/transactions/PaymentFormScreensTest.kt: a typed payment is removed only once the person agrees
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/TransactionScreenActionsTest.kt
   accountTransactionsScreen_reportsTransactionsReady_onceTheFirstPageLoads
-  breakDownButton_booksTheItemsTypedThroughTheImportEngine
+  breakDownButton_booksTheItemsTypedThroughTheImportEngine -> pages/transactions/src/jvmTest/kotlin/com/moneymanager/pages/transactions/FormTest.kt: what an amount was made of is typed apart from what a file says
   auditOfATransferWhoseAccountWasMergedAway_drawsThatAccountStruckThrough
 
 == Accounts, categories, assets
 app/ui/accounts/src/commonTest/kotlin/com/moneymanager/ui/screens/accounts/AccountAuditDiffTest.kt
   most recent category change is detected against the live category
-  standalone owner add surfaces as its own diff
-  owner add concurrent with an account change attaches to that entry
+  standalone owner add surfaces as its own diff -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/EntityEvidenceTest.kt: an owner and a merge are in the history of both ends
+  owner add concurrent with an account change attaches to that entry -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/EntityEvidenceTest.kt: an owner and a merge are in the history of both ends
   older category change resolves against the following revision
 app/ui/accounts/src/commonTest/kotlin/com/moneymanager/ui/screens/accounts/AccountFilterScreenTest.kt
-  accountsScreen_displaysMultipleAccounts
-  accountsScreen_displaysNameSearchField_whenAccountsExist
-  accountsScreen_nameFilter_hidesNonMatchingAccounts
-  accountsScreen_nameFilter_isCaseInsensitive
-  accountsScreen_nameFilter_showsEmptyMessage_whenNoMatch
+  accountsScreen_displaysMultipleAccounts -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: the list groups what is ours by owners and finds the others by name whatever the case
+  accountsScreen_displaysNameSearchField_whenAccountsExist -> screens/accounts/src/jvmTest/kotlin/com/moneymanager/screens/accounts/AccountsScreensTest.kt: an account is found and opened on its payments and its about
+  accountsScreen_nameFilter_hidesNonMatchingAccounts -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: the list groups what is ours by owners and finds the others by name whatever the case
+  accountsScreen_nameFilter_isCaseInsensitive -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: the list groups what is ours by owners and finds the others by name whatever the case
+  accountsScreen_nameFilter_showsEmptyMessage_whenNoMatch -> screens/accounts/src/jvmTest/kotlin/com/moneymanager/screens/accounts/AccountsScreensTest.kt: a name that no account has says so
   accountsScreen_accountWithOnlyExcludedTransactions_saysTheyAreHidden
-  accountsScreen_assetFilter_isDisplayed_whenAccountsHaveBalances
-  accountsScreen_assetFilter_hidesAccountsWithoutSelectedAsset
-  accountsScreen_assetFilter_listsOnlySelectedAssetBalances
+  accountsScreen_assetFilter_isDisplayed_whenAccountsHaveBalances -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: choosing one asset of the total leaves the accounts that hold it with that balance alone
+  accountsScreen_assetFilter_hidesAccountsWithoutSelectedAsset -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: choosing one asset of the total leaves the accounts that hold it with that balance alone
+  accountsScreen_assetFilter_listsOnlySelectedAssetBalances -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: choosing one asset of the total leaves the accounts that hold it with that balance alone
   accountsScreen_assetFilter_search_filtersByCodeCaseInsensitive
   accountsScreen_reportsAccountsReady_andOpensTheProbesAccount
 app/ui/accounts/src/commonTest/kotlin/com/moneymanager/ui/screens/accounts/AccountManagementScreenTest.kt
-  accountsScreen_displaysEmptyState_whenNoAccounts
-  accountsScreen_displaysAccounts_whenAccountsExist
-  accountsScreen_displaysAddAccountButton
-  accountsScreen_opensCreateDialog_whenAddAccountClicked
+  accountsScreen_displaysEmptyState_whenNoAccounts -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: a database with no accounts lists none
+  accountsScreen_displaysAccounts_whenAccountsExist -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: the list groups what is ours by owners and finds the others by name whatever the case
+  accountsScreen_displaysAddAccountButton -> screens/accounts/src/jvmTest/kotlin/com/moneymanager/screens/accounts/AccountsScreensTest.kt: an added account opens its page and can be found
+  accountsScreen_opensCreateDialog_whenAddAccountClicked -> screens/accounts/src/jvmTest/kotlin/com/moneymanager/screens/accounts/AccountsScreensTest.kt: an added account opens its page and can be found
   createAccountDialog_searchesOwners
-  editAccountDialog_addsOwnersOnePickerEach
+  editAccountDialog_addsOwnersOnePickerEach -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: owners are added one at a time
   editAccountDialog_movesAnAttributeGroupToAnotherAccount
-  accountCard_displaysAccountInformation
-  accountCard_opensDeleteDialog_whenDeleteButtonClicked
-  createAccountDialog_validatesRequiredFields
-  createAccountDialog_canBeDismissed
-  deleteAccountDialog_canBeDismissed
+  accountCard_displaysAccountInformation -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: the list groups what is ours by owners and finds the others by name whatever the case
+  accountCard_opensDeleteDialog_whenDeleteButtonClicked -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: an added account is unused until something needs it and deleting all asks first
+  createAccountDialog_validatesRequiredFields -> screens/accounts/src/jvmTest/kotlin/com/moneymanager/screens/accounts/AccountsScreensTest.kt: the form for an account needs a name and can be left
+  createAccountDialog_canBeDismissed -> screens/accounts/src/jvmTest/kotlin/com/moneymanager/screens/accounts/AccountsScreensTest.kt: the form for an account needs a name and can be left
+  deleteAccountDialog_canBeDismissed -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: an added account is unused until something needs it and deleting all asks first
 app/ui/accounts/src/commonTest/kotlin/com/moneymanager/ui/screens/accounts/DeleteEmptyAccountsTest.kt
-  theButtonCountsOnlyAccountsNothingRefersTo
-  theButtonIsHiddenWhenEveryEmptyAccountIsNamedByRecords
-  deleteAllDeletesEachEmptyAccountInOneBatch
-  cancelLeavesTheAccountsAlone
+  theButtonCountsOnlyAccountsNothingRefersTo -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: an added account is unused until something needs it and deleting all asks first
+  theButtonIsHiddenWhenEveryEmptyAccountIsNamedByRecords -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: an account that records name can be merged and not deleted
+  deleteAllDeletesEachEmptyAccountInOneBatch -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: an added account is unused until something needs it and deleting all asks first
+  cancelLeavesTheAccountsAlone -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: an added account is unused until something needs it and deleting all asks first
 app/ui/accounts/src/commonTest/kotlin/com/moneymanager/ui/screens/accounts/MergeAccountDialogTest.kt
-  mergeMapsTheDeletedNameByDefault
-  untickingTheBoxMergesWithoutAMapping
-  anAccountOnlyImportedRecordsNameIsMergedNotDeleted
-  recordsBetweenTheTwoAccountsBlockTheMerge
+  mergeMapsTheDeletedNameByDefault -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: merging shows what it would do and can be undone
+  untickingTheBoxMergesWithoutAMapping -> differs
+  anAccountOnlyImportedRecordsNameIsMergedNotDeleted -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: an account that records name can be merged and not deleted
+  recordsBetweenTheTwoAccountsBlockTheMerge -> pages/accounts/src/jvmTest/kotlin/com/moneymanager/pages/accounts/AccountsPagesTest.kt: accounts that paid each other are not merged
 app/ui/accounts/src/commonTest/kotlin/com/moneymanager/ui/screens/accounts/ReconciliationAccountCardTest.kt
-  reconciliationAccountsShowAnIndicatorWhenIncluded
+  reconciliationAccountsShowAnIndicatorWhenIncluded -> differs
 app/ui/categories/src/commonTest/kotlin/com/moneymanager/ui/screens/categories/CategoryCreateDialogTest.kt
-  createCategoryDialog_validatesRequiredFields
-  createCategoryDialog_canBeDismissed
-  createCategoryDialog_createsCategory_whenValidInput
-  createCategoryDialog_showsProgressAndLocksTheForm_whileSaving
-  createCategoryDialog_showsParentDropdown_withAvailableCategories
+  createCategoryDialog_validatesRequiredFields -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category needs a name that no other has
+  createCategoryDialog_canBeDismissed -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category needs a name that no other has
+  createCategoryDialog_createsCategory_whenValidInput -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category needs a name that no other has
+  createCategoryDialog_showsProgressAndLocksTheForm_whileSaving -> differs
+  createCategoryDialog_showsParentDropdown_withAvailableCategories -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: categories are added inside each other and moved and removed
 app/ui/categories/src/commonTest/kotlin/com/moneymanager/ui/screens/categories/CategoryDragTest.kt
-  draggingACategoryOntoAnotherMakesItItsChild
+  draggingACategoryOntoAnotherMakesItItsChild -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category dragged onto another goes inside it
 app/ui/categories/src/commonTest/kotlin/com/moneymanager/ui/screens/categories/CategoryEditDialogTest.kt
-  categoriesScreen_opensEditDialog_whenEditButtonClicked
-  editCategoryDialog_canRenameCategory
-  editCategoryDialog_validatesRequiredFields
-  editCategoryDialog_canBeDismissed
-  editCategoryDialog_showsDeleteButton
-  editCategoryDialog_opensDeleteConfirmation_whenDeleteClicked
-  deleteConfirmationDialog_deletesCategory_whenConfirmed
-  deleteConfirmationDialog_canBeCancelled
-  categoriesScreen_doesNotShowEditButton_forUncategorizedCategory
-  categoriesScreen_showsEditButton_forNonUncategorizedCategory
-  editCategoryDialog_excludesSelfFromParentOptions
-  editCategoryDialog_excludesDescendantsFromParentOptions
-  editCategoryDialog_canChangeParentCategory
+  categoriesScreen_opensEditDialog_whenEditButtonClicked -> differs
+  editCategoryDialog_canRenameCategory -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: categories are added inside each other and moved and removed
+  editCategoryDialog_validatesRequiredFields -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category needs a name that no other has
+  editCategoryDialog_canBeDismissed -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category page removes it and leaving the question keeps it
+  editCategoryDialog_showsDeleteButton -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category page removes it and leaving the question keeps it
+  editCategoryDialog_opensDeleteConfirmation_whenDeleteClicked -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category page removes it and leaving the question keeps it
+  deleteConfirmationDialog_deletesCategory_whenConfirmed -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category page removes it and leaving the question keeps it
+  deleteConfirmationDialog_canBeCancelled -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category page removes it and leaving the question keeps it
+  categoriesScreen_doesNotShowEditButton_forUncategorizedCategory -> differs
+  categoriesScreen_showsEditButton_forNonUncategorizedCategory -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category page removes it and leaving the question keeps it
+  editCategoryDialog_excludesSelfFromParentOptions -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: categories are added inside each other and moved and removed
+  editCategoryDialog_excludesDescendantsFromParentOptions -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: categories are added inside each other and moved and removed
+  editCategoryDialog_canChangeParentCategory -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: categories are added inside each other and moved and removed
 app/ui/categories/src/commonTest/kotlin/com/moneymanager/ui/screens/categories/CategoryHierarchyScreenTest.kt
   createCategoryDialog_filtersParentCategories_whenSearching
-  categoriesScreen_displaysMultipleTopLevelCategories
-  categoriesScreen_displaysNestedHierarchy
+  categoriesScreen_displaysMultipleTopLevelCategories -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: categories are added inside each other and moved and removed
+  categoriesScreen_displaysNestedHierarchy -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: categories are added inside each other and moved and removed
 app/ui/categories/src/commonTest/kotlin/com/moneymanager/ui/screens/categories/CategoryListScreenTest.kt
-  categoriesScreen_displaysEmptyState_whenNoCategories
-  categoriesScreen_displaysCategories_whenCategoriesExist
-  categoriesScreen_displaysAddCategoryButton
-  categoriesScreen_displaysUncategorizedCategory
-  categoriesScreen_displaysChildCount_whenCategoryHasChildren
-  categoriesScreen_expandsCategory_whenArrowClicked
-  categoriesScreen_opensCreateDialog_whenAddCategoryClicked
+  categoriesScreen_displaysEmptyState_whenNoCategories -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: a new database has no people or assets or categories
+  categoriesScreen_displaysCategories_whenCategoriesExist -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: categories are added inside each other and moved and removed
+  categoriesScreen_displaysAddCategoryButton -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category needs a name that no other has
+  categoriesScreen_displaysUncategorizedCategory -> differs
+  categoriesScreen_displaysChildCount_whenCategoryHasChildren -> differs
+  categoriesScreen_expandsCategory_whenArrowClicked -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category closes over those inside it
+  categoriesScreen_opensCreateDialog_whenAddCategoryClicked -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a category needs a name that no other has
 app/ui/currencies/src/commonTest/kotlin/com/moneymanager/ui/screens/currencies/AssetsScreenTest.kt
-  assetsScreen_currenciesTab_offersAliasesOfACurrency
-  assetsScreen_addAlias_writesItAndShowsIt
-  assetsScreen_addAlias_keepsTheDialogOpenWithTheReasonWhenRefused
-  assetsScreen_addAlias_needsACodeAndCanBeCancelled
-  assetsScreen_removeAlias_deletesIt
-  assetsScreen_removeAlias_saysWhyWhenItFails
-  assetsScreen_search_findsACryptoAssetByItsAlias
-  assetsScreen_search_dropsAnAssetOnceTheAliasItMatchedIsRemoved
+  assetsScreen_currenciesTab_offersAliasesOfACurrency -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: an added asset has its kind and names and another is merged into it
+  assetsScreen_addAlias_writesItAndShowsIt -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: a name of an asset finds it until it is taken away
+  assetsScreen_addAlias_keepsTheDialogOpenWithTheReasonWhenRefused -> differs
+  assetsScreen_addAlias_needsACodeAndCanBeCancelled -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: an asset is added only with a code
+  assetsScreen_removeAlias_deletesIt -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: a name of an asset finds it until it is taken away
+  assetsScreen_removeAlias_saysWhyWhenItFails -> differs
+  assetsScreen_search_findsACryptoAssetByItsAlias -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: a name of an asset finds it until it is taken away
+  assetsScreen_search_dropsAnAssetOnceTheAliasItMatchedIsRemoved -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: a name of an asset finds it until it is taken away
   assetsScreen_catalogAlias_showsButCanNotBeRemoved
-  assetsScreen_deleteCrypto_asksFirstThenDeletes
+  assetsScreen_deleteCrypto_asksFirstThenDeletes -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: a name of an asset finds it until it is taken away
 app/ui/currencies/src/commonTest/kotlin/com/moneymanager/ui/screens/currencies/CurrenciesScreenTest.kt
-  currenciesScreen_displaysEmptyState_whenNoCurrencies
-  currenciesScreen_displaysCurrencies_whenCurrenciesExist
-  currenciesScreen_displaysMultipleCurrencies
-  currenciesScreen_opensCreateDialog_whenFabClicked
-  createCurrencyDialog_showsValidationError_whenCodeIsEmpty
-  currenciesScreen_search_findsByCodeNameAndAlias
+  currenciesScreen_displaysEmptyState_whenNoCurrencies -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: a new database has no people or assets or categories
+  currenciesScreen_displaysCurrencies_whenCurrenciesExist -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: assets are grouped by kind with the default currency first
+  currenciesScreen_displaysMultipleCurrencies -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: assets are grouped by kind with the default currency first
+  currenciesScreen_opensCreateDialog_whenFabClicked -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: an asset is added only with a code
+  createCurrencyDialog_showsValidationError_whenCodeIsEmpty -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: an asset is added only with a code
+  currenciesScreen_search_findsByCodeNameAndAlias -> pages/setup/src/jvmTest/kotlin/com/moneymanager/pages/setup/SetupPagesTest.kt: assets are grouped by kind with the default currency first
 app/ui/currencies/src/jvmTest/kotlin/com/moneymanager/ui/screens/currencies/AssetsScreenExportTest.kt
   exportingWithoutADialogReportsTheFailure
 
 == Audit screens
 app/ui/accounts/src/commonTest/kotlin/com/moneymanager/ui/screens/accounts/DeletedAccountAuditTest.kt
-  aDeletedAccountShowsItsOpeningDate
+  aDeletedAccountShowsItsOpeningDate -> differs
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/TransactionAuditDatesTest.kt
-  aMovedTradeShowsItsDates
-  aMovedThenDeletedTransferShowsItsDates
+  aMovedTradeShowsItsDates -> pages/history/src/jvmTest/kotlin/com/moneymanager/pages/history/HistoryPagesTest.kt: the page of a change shows the old and the new date and the date of what went
+  aMovedThenDeletedTransferShowsItsDates -> pages/history/src/jvmTest/kotlin/com/moneymanager/pages/history/HistoryPagesTest.kt: the page of a change shows the old and the new date and the date of what went
 app/ui/audit/src/commonTest/kotlin/com/moneymanager/ui/audit/AuditScreenTest.kt
-  showsAnErrorWhenHistoryCannotBeLoaded
+  showsAnErrorWhenHistoryCannotBeLoaded -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/AppFrameTest.kt: a_read_that_fails_says_why_and_can_be_tried_again
 app/ui/audit/src/commonTest/kotlin/com/moneymanager/ui/audit/SourceInfoSectionTest.kt
-  sourceAndFieldUpdateIndependently
-  aCopyLinksToTheSourceFileRowItCopies
-  aCopyNamesItsFileWhereNothingOpensIt
-  aReconciliationWriteWithNoCopiedRowSaysOnlyReconciliation
+  sourceAndFieldUpdateIndependently -> differs
+  aCopyLinksToTheSourceFileRowItCopies -> pages/why/src/jvmTest/kotlin/com/moneymanager/pages/why/CopiedHistoryTest.kt: a payment counted from a source says so and leads to the row that it copies
+  aCopyNamesItsFileWhereNothingOpensIt -> differs
+  aReconciliationWriteWithNoCopiedRowSaysOnlyReconciliation -> pages/why/src/jvmTest/kotlin/com/moneymanager/pages/why/CopiedHistoryTest.kt: a payment counted from a source says so and leads to the row that it copies
 
 == Editors of strategies and rules
 app/ui/components/rules/src/commonTest/kotlin/com/moneymanager/ui/components/rules/SettlementWindowEditorTest.kt
-  switchingKindsKeepsTheWindowsLengthAndTypingChangesIt
+  switchingKindsKeepsTheWindowsLengthAndTypingChangesIt -> differs
 app/ui/components/rules/src/commonTest/kotlin/com/moneymanager/ui/components/rules/StrategyRulesEditorTest.kt
-  addingARuleAndAnActionBuildsTheRule
-  rulesMoveDownAndAreRemoved
-  theActionMenuOffersOnlyTheActionsOfItsContext
-  anAddedAccountActionNamesTheSideOfItsContext
-  aLegCanBeMadeAMemberOfALinkedGroup
-  anApiTransactionCounterpartyCanBeMarkedBuiltIn
-  rules are complete only when every condition and action has its inputs
-  a rule summarises its conditions and actions on one line
-  aCompleteRuleShowsItsSummaryUntilExpanded
-  anIncompleteRuleStaysOpen
-  aMovedRuleStaysOpen
-  aManualEntryNamesTheAccountItBooksAgainst
-  aForeignAmountNamesWhenItMoved
-  everyActionKindHasAOneLineSummary
-  everyConditionOpHasAOneLineSummary
-  anExpandedRuleShowsAnEditorForEveryAction
-  duplicatingAndRemovingKeepEachOpenedRuleOpen
+  addingARuleAndAnActionBuildsTheRule -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: a rule is added and then given what it says
+  rulesMoveDownAndAreRemoved -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: rules move and are copied and removed in their order
+  theActionMenuOffersOnlyTheActionsOfItsContext -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: only a rule of a text is offered what makes rows
+  anAddedAccountActionNamesTheSideOfItsContext -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RuleFormTest.kt: a line is added with what it asks first and says what it is
+  aLegCanBeMadeAMemberOfALinkedGroup -> differs
+  anApiTransactionCounterpartyCanBeMarkedBuiltIn -> differs
+  rules are complete only when every condition and action has its inputs -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/EditorSessionTest.kt: something half typed keeps the last reading and is counted on Save
+  a rule summarises its conditions and actions on one line -> screens/strategy/src/jvmTest/kotlin/com/moneymanager/screens/strategy/StrategyScreensTest.kt: a rule shows what it says until it is opened and stays open when it moves
+  aCompleteRuleShowsItsSummaryUntilExpanded -> screens/strategy/src/jvmTest/kotlin/com/moneymanager/screens/strategy/StrategyScreensTest.kt: a rule shows what it says until it is opened and stays open when it moves
+  anIncompleteRuleStaysOpen -> screens/strategy/src/jvmTest/kotlin/com/moneymanager/screens/strategy/StrategyScreensTest.kt: a rule with nothing in it stays open
+  aMovedRuleStaysOpen -> screens/strategy/src/jvmTest/kotlin/com/moneymanager/screens/strategy/StrategyScreensTest.kt: a rule shows what it says until it is opened and stays open when it moves
+  aManualEntryNamesTheAccountItBooksAgainst -> differs
+  aForeignAmountNamesWhenItMoved -> differs
+  everyActionKindHasAOneLineSummary -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every part that can be added has words
+  everyConditionOpHasAOneLineSummary -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every kind of condition is written in one line
+  anExpandedRuleShowsAnEditorForEveryAction -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every part that can be added has words
+  duplicatingAndRemovingKeepEachOpenedRuleOpen -> differs
 app/ui/imports/api/src/commonTest/kotlin/com/moneymanager/ui/screens/apistrategy/editor/ApiRuleListsTest.kt
-  the rules tab shows every rule of every built-in API strategy
-  a bank strategy lists its accounts and its transaction feed
-  an exchange numbers its data endpoints as the endpoints tab does
-  editing one list changes only its endpoint
-  an incomplete rule flags the rules tab and not the endpoints tab
+  the rules tab shows every rule of every built-in API strategy -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: every rule of every built in API strategy is in the list of its request
+  a bank strategy lists its accounts and its transaction feed -> screens/strategy/src/jvmTest/kotlin/com/moneymanager/screens/strategy/ApiScreensTest.kt: a bank strategy shows the rules of its accounts and of its transactions
+  an exchange numbers its data endpoints as the endpoints tab does -> differs
+  editing one list changes only its endpoint -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: changing the rules of one request leaves the others
+  an incomplete rule flags the rules tab and not the endpoints tab -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: an incomplete rule is a problem of its request alone
 app/ui/imports/api/src/commonTest/kotlin/com/moneymanager/ui/screens/apistrategy/editor/ApiStrategyEditorStateTest.kt
-  edit date ranges next-page parameters and saved response paths
-  author a Coinbase wallet fan-out and reopen its canonical export
-  author Bybit server time and static header then reopen the strategy
-  author Binance signed parameter while preserving nested fan-out and window settings
-  create the Binance public symbol endpoint without storing responses
-  edit and save a wallet balance snapshot mapping
-  round-trips every nested config field through editor state then build
-  create-mode state is valid with defaults plus name and base url
-  an incomplete bank feed rule blocks saving
-  people download forbids owns-all-accounts together with ancestor expression
+  edit date ranges next-page parameters and saved response paths -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: dates pages and earlier paths are changed and kept
+  author a Coinbase wallet fan-out and reopen its canonical export -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: a request for each item of another is made and reopened as Coinbase has it
+  author Bybit server time and static header then reopen the strategy -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: the servers clock and a header are made and reopened as Bybit has them
+  author Binance signed parameter while preserving nested fan-out and window settings -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: a parameter added before signing is made and reopened as Binance has it
+  create the Binance public symbol endpoint without storing responses -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: a request that is not kept or signed is made and reopened as Binance has its list of pairs
+  edit and save a wallet balance snapshot mapping -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: what the wallet holds is a balance line of a rule that is saved
+  round-trips every nested config field through editor state then build -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: every built in API strategy survives the editor unchanged
+  create-mode state is valid with defaults plus name and base url -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: an API strategy needs no more than a name an address and a request
+  an incomplete bank feed rule blocks saving -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: a request rule that is half typed blocks saving
+  people download forbids owns-all-accounts together with ancestor expression -> differs
 app/ui/imports/api/src/commonTest/kotlin/com/moneymanager/ui/screens/apistrategy/editor/DownloadMappingEditorTest.kt
-  build trading pairs from downloaded assets and fixed quote currencies
-  changing transaction timestamp format clears an obsolete custom pattern
+  build trading pairs from downloaded assets and fixed quote currencies -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/ApiEditorTest.kt: pairs to ask about are made of downloaded assets and fixed quotes
+  changing transaction timestamp format clears an obsolete custom pattern -> differs
 app/ui/imports/api/src/commonTest/kotlin/com/moneymanager/ui/screens/apistrategy/editor/RulesTabTest.kt
-  monzoShowsItsAccountAndTransactionRules
-  krakenShowsEachDataEndpointsRules
+  monzoShowsItsAccountAndTransactionRules -> screens/strategy/src/jvmTest/kotlin/com/moneymanager/screens/strategy/ApiScreensTest.kt: a bank strategy shows the rules of its accounts and of its transactions
+  krakenShowsEachDataEndpointsRules -> screens/strategy/src/jvmTest/kotlin/com/moneymanager/screens/strategy/ApiScreensTest.kt: an exchange shows the rules of each of its requests
 app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csvstrategy/ColumnDetectorTest.kt
-  suggestFallbackColumns prefers Type column over others
-  suggestFallbackColumns excludes ID columns
-  suggestFallbackColumns excludes Date and Amount columns
-  suggestFallbackColumns returns empty list when no rows have blank primary column
-  suggestFallbackColumns returns empty list when primary column not found
-  suggestFallbackColumns returns empty list when rows is empty
-  suggestFallbackColumns prefers Type over lower coverage columns
-  suggestFallbackColumns handles all blank fallback columns
-  suggestFallbackColumns excludes primary column from candidates
-  suggestFallbackColumns prefers Category column
+  suggestFallbackColumns prefers Type column over others -> differs
+  suggestFallbackColumns excludes ID columns -> differs
+  suggestFallbackColumns excludes Date and Amount columns -> differs
+  suggestFallbackColumns returns empty list when no rows have blank primary column -> differs
+  suggestFallbackColumns returns empty list when primary column not found -> differs
+  suggestFallbackColumns returns empty list when rows is empty -> differs
+  suggestFallbackColumns prefers Type over lower coverage columns -> differs
+  suggestFallbackColumns handles all blank fallback columns -> differs
+  suggestFallbackColumns excludes primary column from candidates -> differs
+  suggestFallbackColumns prefers Category column -> differs
 app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csvstrategy/MatchingSampleImportsTest.kt
-  a file matches when the strategy imported it or selection routes it there
+  a file matches when the strategy imported it or selection routes it there -> differs
 app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csvstrategy/StrategyFormRoundTripTest.kt
-  extracting then rebuilding reproduces every advanced mapping type
-  attribute-match target mode and funding match round-trip
-  leg groups plus content-match rules and cross-source window round-trip
-  the built-in Koinly strategy survives a no-op save
-  the built-in Accointing strategy survives a no-op save
-  the built-in Celsius strategy survives a no-op save
-  the built-in Freetrade strategy survives a no-op save
-  the built-in Marcus strategy survives a no-op save
-  optional columns the sample file lacks survive a save
-  properties with no widget survive a no-op save
-  default category survives on the target account
-  credit-debit amount mode round-trips and validates
-  switching amount mode clears the columns of the other mode
-  rules naming a column the file lacks are kept on extract
+  extracting then rebuilding reproduces every advanced mapping type -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RuleFormTest.kt: everything that can be added is in the form and in the file and can be taken away
+  attribute-match target mode and funding match round-trip -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RuleFormTest.kt: everything that can be added is in the form and in the file and can be taken away
+  leg groups plus content-match rules and cross-source window round-trip -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RuleFormTest.kt: everything that can be added is in the form and in the file and can be taken away
+  the built-in Koinly strategy survives a no-op save -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every built in strategy is saved as it was opened
+  the built-in Accointing strategy survives a no-op save -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every built in strategy is saved as it was opened
+  the built-in Celsius strategy survives a no-op save -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every built in strategy is saved as it was opened
+  the built-in Freetrade strategy survives a no-op save -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every built in strategy is saved as it was opened
+  the built-in Marcus strategy survives a no-op save -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every built in strategy is saved as it was opened
+  optional columns the sample file lacks survive a save -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every built in strategy is saved as it was opened
+  properties with no widget survive a no-op save -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every built in strategy is saved as it was opened
+  default category survives on the target account -> differs
+  credit-debit amount mode round-trips and validates -> differs
+  switching amount mode clears the columns of the other mode -> differs
+  rules naming a column the file lacks are kept on extract -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every built in strategy is saved as it was opened
 app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csvstrategy/editor/AccountsTabTest.kt
-  a strategy naming its source account says it can not be left for each import
-  a strategy without one leaves it to each import
+  a strategy naming its source account says it can not be left for each import -> differs
+  a strategy without one leaves it to each import -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RuleFormTest.kt: an account of our own is chosen with the file or described
 app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csvstrategy/editor/AdvancedTabTest.kt
-  the duplicate tolerance field edits the strategy and invalid text blocks saving
+  the duplicate tolerance field edits the strategy and invalid text blocks saving -> differs
 app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csvstrategy/editor/CsvStrategyEditorStateTest.kt
-  saving preserves the selected timezone column
-  state holder seeds itself from a strategy and drops missing columns
-  the rules must name the target account and be complete before saving
-  leg groups must have distinct names
-  create-mode defaults identification columns to all columns
-  a new strategy matches the file it was made from although rules can read the file name
-  editing drops a file name saved as an identification column
-  a strategy naming its source account can not be saved without one
+  saving preserves the selected timezone column -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RuleFormTest.kt: a time zone taken from a column stays as it is saved
+  state holder seeds itself from a strategy and drops missing columns -> differs
+  the rules must name the target account and be complete before saving -> differs
+  leg groups must have distinct names -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RuleFormTest.kt: a line is renamed wherever it is named
+  create-mode defaults identification columns to all columns -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/MakingTest.kt: a new strategy must have every column of the file that it was made from and fits it
+  a new strategy matches the file it was made from although rules can read the file name -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/MakingTest.kt: a rule that reads the files name does not make it a column that the file must have
+  editing drops a file name saved as an identification column -> differs
+  a strategy naming its source account can not be saved without one -> differs
 app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csvstrategy/editor/LegGroupsEditorTest.kt
-  choosingLinkedSwitchesTheAssemblyAndHidesTheLegWindow
-  aTradeGroupCanPairItsLegsAcrossStagedFiles
-  aCrossFileTradeGroupNamesTheAssetAnUnpairedLegIsBookedAgainst
-  aLinkedGroupEditsItsRelationshipType
-  aLinkedGroupIsCompleteOnlyWithARelationshipTypeAndAnAnchor
+  choosingLinkedSwitchesTheAssemblyAndHidesTheLegWindow -> differs
+  aTradeGroupCanPairItsLegsAcrossStagedFiles -> differs
+  aCrossFileTradeGroupNamesTheAssetAnUnpairedLegIsBookedAgainst -> differs
+  aLinkedGroupEditsItsRelationshipType -> differs
+  aLinkedGroupIsCompleteOnlyWithARelationshipTypeAndAnAnchor -> differs
 app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csvstrategy/editor/PdfLinesPreviewTest.kt
-  the line rules assemble the columns and rows the editor reads
-  with no line rules each line is a row
-  a pattern still being typed keeps the last rows and says why
-  a column keeps its id while the rules change
-  a new strategy over a PDF import is a PDF strategy over the line columns
-  the rules tab previews the rows the line rules assemble
+  the line rules assemble the columns and rows the editor reads -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/PdfTest.kt: a PDF is read through its text rules into one sheet whose cells know their lines
+  with no line rules each line is a row -> differs
+  a pattern still being typed keeps the last rows and says why -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/EditorSessionTest.kt: something half typed keeps the last reading and is counted on Save
+  a column keeps its id while the rules change -> differs
+  a new strategy over a PDF import is a PDF strategy over the line columns -> differs
+  the rules tab previews the rows the line rules assemble -> core/strategy/src/commonTest/kotlin/com/moneymanager/core/strategy/PdfTest.kt: rows start and continue and carry the document values
 app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csvstrategy/editor/PdfLinesRulesTabTest.kt
-  saving a PDF strategy from the editor keeps its line rules
-  a CSV strategy has no line rules
-  the rules tab shows the line rules above the row rules
+  saving a PDF strategy from the editor keeps its line rules -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/EditorKeepingTest.kt: a rule is made from the marked parts of a line and its names are columns
+  a CSV strategy has no line rules -> differs
+  the rules tab shows the line rules above the row rules -> differs
 app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csvstrategy/editor/SampleFileTest.kt
-  a CSV strategy declares its identification and optional columns
-  a PDF strategy declares the columns its line rules assemble
-  a QIF strategy declares every QIF column
-  declared columns a sample lacks are numbered after its own
-  every built-in strategy survives a no-op save with no sample file
+  a CSV strategy declares its identification and optional columns -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/MakingTest.kt: the new columns of a file are added to May have and nothing else changes
+  a PDF strategy declares the columns its line rules assemble -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/EditorKeepingTest.kt: a rule is made from the marked parts of a line and its names are columns
+  a QIF strategy declares every QIF column -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/MakingTest.kt: a QIF file gives a strategy that has every one of its columns
+  declared columns a sample lacks are numbered after its own -> differs
+  every built-in strategy survives a no-op save with no sample file -> pages/strategy/src/jvmTest/kotlin/com/moneymanager/pages/strategy/RulesTest.kt: every built in strategy is saved as it was opened
 
 == Files, downloads and the timeline
 app/ui/components/imports/src/commonTest/kotlin/com/moneymanager/ui/components/imports/BulkImportProgressIndicatorTest.kt
@@ -2730,18 +2730,18 @@ app/ui/components/imports/src/commonTest/kotlin/com/moneymanager/ui/components/i
   saysWhatItKeepsAndThatHandEditsStay
   oneTransaction
 app/ui/components/imports/src/commonTest/kotlin/com/moneymanager/ui/components/imports/StagedImportCardTest.kt
-  unmatchedFile_warnsThatNoStrategyMatches
-  matchedFile_namesItsStrategy
+  unmatchedFile_warnsThatNoStrategyMatches -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/SourcesTest.kt: a file nothing reads stands out and is left out
+  matchedFile_namesItsStrategy -> screens/sources/src/jvmTest/kotlin/com/moneymanager/screens/sources/SourceContentScreensTest.kt: the pages of a PDF show the page and the text of each line
 app/ui/components/imports/src/commonTest/kotlin/com/moneymanager/ui/components/imports/StagedImportFilterTest.kt
-  no filter keeps every file
-  search matches part of the file name ignoring case
-  file type keeps the chosen kinds
-  strategy reads the applied strategy else the matched one and null means none
+  no filter keeps every file -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/ListTest.kt: the list is narrowed by account and days and kind and state
+  search matches part of the file name ignoring case -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/ListTest.kt: the list is narrowed by account and days and kind and state
+  file type keeps the chosen kinds -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/ListTest.kt: the list is narrowed by account and days and kind and state
+  strategy reads the applied strategy else the matched one and null means none -> differs
   a top-level directory keeps the files of its subfolders
   a subfolder keeps the files of the folders nested beneath it
   null directory keeps the files added by hand
-  filters combine
-  dates keep imported files whose range overlaps and leave unimported ones
+  filters combine -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/ListTest.kt: the list is narrowed by account and days and kind and state
+  dates keep imported files whose range overlaps and leave unimported ones -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/ListTest.kt: the days filter keeps what overlaps the days and either end may be left open
   options list what the files have
   a top-level folder is an option when only its subfolders have files
 app/ui/components/imports/src/commonTest/kotlin/com/moneymanager/ui/components/imports/StagedImportGroupsTest.kt
@@ -2760,16 +2760,16 @@ app/ui/components/imports/src/commonTest/kotlin/com/moneymanager/ui/components/i
 app/ui/components/imports/src/commonTest/kotlin/com/moneymanager/ui/components/imports/StagedImportsTabsTest.kt
   unimportedFiles_areGroupedByFolderThenStrategy
   importedFiles_areGroupedByAppliedStrategy_withoutUnimportWhenTheFormatHasNone
-  ignoredFiles_canAllBeRestoredAtOnce
+  ignoredFiles_canAllBeRestoredAtOnce -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/ListTest.kt: several sources are removed and restored together
   aFilter_narrowsTheCountsTheListAndImportAll
-  aDateFilter_keepsImportedFilesWhoseRangeOverlapsAndLeavesUnimportedOnes
-  aFilterNothingMatches_saysSo
+  aDateFilter_keepsImportedFilesWhoseRangeOverlapsAndLeavesUnimportedOnes -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/ListTest.kt: the days filter keeps what overlaps the days and either end may be left open
+  aFilterNothingMatches_saysSo -> screens/sources/src/jvmTest/kotlin/com/moneymanager/screens/sources/SourceContentScreensTest.kt: what narrowed the list is shown and can be taken away
 app/ui/components/imports/src/commonTest/kotlin/com/moneymanager/ui/components/imports/StrategyListScreenTest.kt
   deleting asks first and removes only once confirmed
   an export that fails says why
   an export file is named after the strategy with nothing a path would trip on
 app/ui/components/pdf/src/commonTest/kotlin/com/moneymanager/ui/components/pdf/PdfViewerTest.kt
-  drawsEachPageAndZooms
+  drawsEachPageAndZooms -> screens/sources/src/jvmTest/kotlin/com/moneymanager/screens/sources/SourceContentScreensTest.kt: the pages of a PDF show the page and the text of each line
   saysWhenTheBytesAreNotAPdf
 app/ui/imports/api/src/commonTest/kotlin/com/moneymanager/ui/screens/apistrategy/ApiConnectionsScreenLogicTest.kt
   masksShortTokensCompletelyAndKeepsOnlyTheEdgesOfLongOnes
@@ -2810,222 +2810,222 @@ app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/components/csv/CsvP
   duplicateLink_clickInvokesDuplicateSourceCallbackWithAmountSign
   duplicateLink_withoutDuplicateSourceCallbackIsNotClickable
 app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/components/csv/CsvRowFilterTest.kt
-  an empty filter keeps every row
-  ticked values of one column keep rows with any of them
-  columns combine with and
-  a blank value can be ticked and status filters too
-  unticking everything in a column removes its filter
-  distinct values are sorted and include blank
+  an empty filter keeps every row -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/SourceContentTest.kt: the rows of a file are under its columns and the date and the amount stay
+  ticked values of one column keep rows with any of them -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/SourceContentTest.kt: ticked values narrow by each column and the empty one can be ticked
+  columns combine with and -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/SourceContentTest.kt: ticked values narrow by each column and the empty one can be ticked
+  a blank value can be ticked and status filters too -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/SourceContentTest.kt: ticked values narrow by each column and the empty one can be ticked
+  unticking everything in a column removes its filter -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/SourceContentTest.kt: ticked values narrow by each column and the empty one can be ticked
+  distinct values are sorted and include blank -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/SourceContentTest.kt: ticked values narrow by each column and the empty one can be ticked
 app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csv/BulkFileImportTest.kt
   summarises imported and skipped files
   keeps importing after a failure and reports it
   uses the singular form for a single file
 app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csv/ImportFileCardUnimportTest.kt
-  importedFile_offersUnimport
+  importedFile_offersUnimport -> screens/sources/src/jvmTest/kotlin/com/moneymanager/screens/sources/SourceContentScreensTest.kt: the pages of a PDF show the page and the text of each line
   unimportedFile_saysSoInsteadOfNotImportedYet
 app/ui/imports/csv/src/commonTest/kotlin/com/moneymanager/ui/screens/csv/PdfLinesTableTest.kt
-  showsEachLineWithItsPageAndNumber
+  showsEachLineWithItsPageAndNumber -> screens/sources/src/jvmTest/kotlin/com/moneymanager/screens/sources/SourceContentScreensTest.kt: the pages of a PDF show the page and the text of each line
 app/ui/imports/timeline/src/commonTest/kotlin/com/moneymanager/ui/screens/timeline/ImportTimelineScreenTest.kt
-  timelineScreen_displaysEmptyState_whenNoRanges
-  timelineScreen_displaysStrategyRowsAndManualRow
+  timelineScreen_displaysEmptyState_whenNoRanges -> screens/sources/src/jvmTest/kotlin/com/moneymanager/screens/sources/CoverageScreensTest.kt: with nothing added it says so
+  timelineScreen_displaysStrategyRowsAndManualRow -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: what was typed is the last row
 app/ui/imports/timeline/src/commonTest/kotlin/com/moneymanager/ui/screens/timeline/TimelineModelTest.kt
-  emptyInputProducesNoMatrix
-  disjointIntervalsKeepAGap
-  adjacentIntervalsProduceContiguousCoverage
-  overlappingIntervalsGetDepthTwoSegment
-  nestedIntervalSplitsIntoThreeSegments
-  identicalIntervalsStackDepth
-  singleDayFileIsASegment
-  csvAndQifWithSameStrategyShareARow
-  apiRowsUseStrategyNameWithUnknownFallback
-  manualRowIsAlwaysLast
-  filterAccountRangesMatchesByNameCaseInsensitively
-  filterAccountRangesMatchesByOwner
-  filterAccountRangesWithBlankFilterAndNoOwnersSelectedKeepsEverything
-  accountModeGroupsByAccountNameAndAFileTouchingTwoAccountsAppearsInBoth
-  accountModeFallsBackToUnknownAccountLabel
-  gapsBetweenReturnsUncoveredStretchesBetweenSegments
-  gapsBetweenIsEmptyForContiguousCoverage
-  buildTimelineMatrixExposesRowGaps
-  axisExtendsToTodayAndRowsGetLeadingAndTrailingGaps
-  rowCoveringTheWholeAxisHasNoGaps
-  filesAtReturnsOnlyFilesCoveringTheDay
-  longSpanUsesYearTicks
-  mediumSpanUsesQuarterTicks
-  shortSpanUsesMonthTicks
+  emptyInputProducesNoMatrix -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: nothing added has no rows
+  disjointIntervalsKeepAGap -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: separate days stay separate
+  adjacentIntervalsProduceContiguousCoverage -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: days that follow each other have no gap
+  overlappingIntervalsGetDepthTwoSegment -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: an overlap is covered twice
+  nestedIntervalSplitsIntoThreeSegments -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: days inside others split into three
+  identicalIntervalsStackDepth -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: the same days twice are covered twice
+  singleDayFileIsASegment -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: one day is a stretch of its own
+  csvAndQifWithSameStrategyShareARow -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: files of one strategy share a row
+  apiRowsUseStrategyNameWithUnknownFallback -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: a source without a strategy has the row of the unknown ones
+  manualRowIsAlwaysLast -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: what was typed is the last row
+  filterAccountRangesMatchesByNameCaseInsensitively -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: accounts are found by name whatever the case
+  filterAccountRangesMatchesByOwner -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: the person filter shows their accounts and says what it left out
+  filterAccountRangesWithBlankFilterAndNoOwnersSelectedKeepsEverything -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: without a search or a person every account is shown
+  accountModeGroupsByAccountNameAndAFileTouchingTwoAccountsAppearsInBoth -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: a file of two accounts is in both rows
+  accountModeFallsBackToUnknownAccountLabel -> differs
+  gapsBetweenReturnsUncoveredStretchesBetweenSegments -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: the gaps are the days between and after what is covered
+  gapsBetweenIsEmptyForContiguousCoverage -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: days that follow each other have no gap
+  buildTimelineMatrixExposesRowGaps -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: a whole month without a source is said for an account without balances
+  axisExtendsToTodayAndRowsGetLeadingAndTrailingGaps -> differs
+  rowCoveringTheWholeAxisHasNoGaps -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: a row covered all the way has no gaps
+  filesAtReturnsOnlyFilesCoveringTheDay -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: choosing a day lists the sources that cover it
+  longSpanUsesYearTicks -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: a long time is marked in years
+  mediumSpanUsesQuarterTicks -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: a year or more is marked in quarters
+  shortSpanUsesMonthTicks -> pages/sources/src/commonTest/kotlin/com/moneymanager/pages/sources/CoverageTest.kt: less than a year is marked in months
 
 == Payslips and P60s
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/CompareLinesTest.kt
-  a duplicate of a saved line is added
-  one of two identical saved lines removed is shown
+  a duplicate of a saved line is added -> differs
+  one of two identical saved lines removed is shown -> differs
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/DocumentHintsTest.kt
-  a clean payslip gives its kind and pay day and employment
-  an OCR pay day with stray spaces and separators is still read
-  the pay day line wins over an earlier date
-  a pay day label wins over an earlier bare date label
-  a payment advice with a two-digit year and leading zeros on its number is read
-  a date with a month name between digits is read
-  a date that is not a date is ignored
-  a P60 gives its tax year
-  a P60 tax year is read from its end date when the title is garbled
-  text that says nothing gives nothing
-  an employment is named only when the text points to one
+  a clean payslip gives its kind and pay day and employment -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/DocumentHintsTest.kt: a clean payslip gives its kind and pay day and job
+  an OCR pay day with stray spaces and separators is still read -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/DocumentHintsTest.kt: a pay day with stray spaces and other separators is still read
+  the pay day line wins over an earlier date -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/DocumentHintsTest.kt: the pay day line wins over an earlier date
+  a pay day label wins over an earlier bare date label -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/DocumentHintsTest.kt: a pay day label wins over an earlier bare date label
+  a payment advice with a two-digit year and leading zeros on its number is read -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/DocumentHintsTest.kt: a payment advice with a two digit year and leading zeros on its number is read
+  a date with a month name between digits is read -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/DocumentHintsTest.kt: a date with a month name between digits is read
+  a date that is not a date is ignored -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/DocumentHintsTest.kt: a date that is not a date is ignored
+  a P60 gives its tax year -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/DocumentHintsTest.kt: a P60 gives its tax year
+  a P60 tax year is read from its end date when the title is garbled -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/DocumentHintsTest.kt: a P60 tax year is read from its end date when the title is garbled
+  text that says nothing gives nothing -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/DocumentHintsTest.kt: text that says nothing gives nothing
+  an employment is named only when the text points to one -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/DocumentHintsTest.kt: a job is named only when the text points to one
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/ManualEntryDialogTest.kt
-  the form starts from the draft and saving hands back the typed lines
-  an invalid form cannot be saved
-  a payslip read without earnings says why it cannot be saved until one is added
-  switching to P60 shows the P60 form
-  a P60 is saved as its typed lines
-  prefill with nothing known says so
-  a save that fails shows why and can be tried again
-  picking a known employment prefills the form from its payslips
-  prefilling a P60 with nothing known says so
-  an edit starts the form from the document it edits
+  the form starts from the draft and saving hands back the typed lines -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayCorrectionTest.kt: a misread payslip is corrected and can go back to what the PDF says
+  an invalid form cannot be saved -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a form that does not add up cannot be saved and says why
+  a payslip read without earnings says why it cannot be saved until one is added -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/FromFileTest.kt: a new job is named on the form and its employer pays what it earns
+  switching to P60 shows the P60 form -> screens/pay/src/jvmTest/kotlin/com/moneymanager/screens/pay/TypeFileScreensTest.kt: a file that nothing reads is typed in the form of pay and saved against it
+  a P60 is saved as its typed lines -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: correcting a P60 starts from its own figures and not the sum of the payslips
+  prefill with nothing known says so -> differs
+  a save that fails shows why and can be tried again -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/FromFileTest.kt: a file stays as it was until the change is confirmed and a refusal can be tried again
+  picking a known employment prefills the form from its payslips -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/FromFileTest.kt: choosing a job starts the form from its payslips
+  prefilling a P60 with nothing known says so -> differs
+  an edit starts the form from the document it edits -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayCorrectionTest.kt: a misread payslip is corrected and can go back to what the PDF says
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/ManualEntryPrefillTest.kt
-  a badly scanned payslip is prefilled from the nearest one that adds up
-  with no date the newest payslip that adds up is the start
+  a badly scanned payslip is prefilled from the nearest one that adds up -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a payslip is started from one that adds up and not from a badly read one
+  with no date the newest payslip that adds up is the start -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/FromFileTest.kt: without a day the newest payslip is the start and no day is made up
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/P60ScreenTest.kt
-  a P60 that differs from its payslips is flagged with its figures
-  a year with payslips and no P60 is filled in from the payslips
+  a P60 that differs from its payslips is flagged with its figures -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a P60 that differs from its payslips is flagged with its figures
+  a year with payslips and no P60 is filled in from the payslips -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a year with payslips and no P60 is filled in from them with the tax code before
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/PayslipFormLayoutTest.kt
-  typing a running total in the manual entry dialog keeps its row still
-  typing a running total in the fill in dialog keeps its row still
+  typing a running total in the manual entry dialog keeps its row still -> differs
+  typing a running total in the fill in dialog keeps its row still -> differs
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/PayslipFormStateTest.kt
-  a negative employer contribution says it cannot be negative rather than unreadable
+  a negative employer contribution says it cannot be negative rather than unreadable -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: what the employer adds cannot be negative
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/PayslipListTest.kt
-  tax years start folded and open one at a time
+  tax years start folded and open one at a time -> differs
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/PayslipsScreenTest.kt
-  a running total that stops adding up is shown on its payslip and in the tax year grid
-  the mouse wheel scrolls a long year of running totals
-  a missing week is flagged and filled in from the payslip before it
-  a refund joins the gross pay in where the pay went so the shares add up
-  employer contributions are listed apart from the pay
-  matched payslips fold away until every payslip is asked for
-  a salary payment with no payslip is filled in on its pay day
-  a payslip with no net pay line shares its row with the bank payment of its day
-  a bank payment that disagrees with the net pay is one payslip with a mismatch
-  a mismatch says by how much and the edit form follows it as the payslip changes
-  the edit form totals the earnings and deductions as they are typed
-  an imported payslip is edited from its own lines
-  a payslip read with no period or gross pay can still be edited
-  focusing an amount selects it so typing replaces it
-  saving an edit shows its progress then closes the form while the payslips reload
+  a running total that stops adding up is shown on its payslip and in the tax year grid -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a total that stops adding up is shown on its payslip and in the year
+  the mouse wheel scrolls a long year of running totals -> differs
+  a missing week is flagged and filled in from the payslip before it -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a missing month that the bank paid is one row and is filled in from the payslip before it
+  a refund joins the gross pay in where the pay went so the shares add up -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a refund is added to the pay in where it went so that the shares add up
+  employer contributions are listed apart from the pay -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: what the employer adds is listed apart from the pay
+  matched payslips fold away until every payslip is asked for -> screens/pay/src/jvmTest/kotlin/com/moneymanager/screens/pay/PayScreensTest.kt: everything lists the payslips and one opens with its earnings
+  a salary payment with no payslip is filled in on its pay day -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a salary payment with no payslip is filled in on its pay day
+  a payslip with no net pay line shares its row with the bank payment of its day -> differs
+  a bank payment that disagrees with the net pay is one payslip with a mismatch -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a payment that disagrees with the net pay is one payslip with a mismatch
+  a mismatch says by how much and the edit form follows it as the payslip changes -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: how far the bank is from the net pay follows what is typed
+  the edit form totals the earnings and deductions as they are typed -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayCorrectionTest.kt: a misread payslip is corrected and can go back to what the PDF says
+  an imported payslip is edited from its own lines -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayCorrectionTest.kt: a misread payslip is corrected and can go back to what the PDF says
+  a payslip read with no period or gross pay can still be edited -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a payslip with no period can still be corrected
+  focusing an amount selects it so typing replaces it -> differs
+  saving an edit shows its progress then closes the form while the payslips reload -> screens/pay/src/jvmTest/kotlin/com/moneymanager/screens/pay/PayScreensTest.kt: the missing month is filled in from the payslip before it and saved
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/PdfManualEntryRecorderTest.kt
-  typing a garbled PDF records it against the same file and imports it
-  a typed copy is replaced by the entry recorded against the PDF it came from
-  the PDF of a typed copy is found and a PDF its own file holds is used as it is
-  a payslip is described by a PDF named for its pay day and employment
-  an entry in place of a copy that holds more than the document is refused
-  a failed entry keeps an ignored copy ignored
-  a failed entry in place of a typed copy books the copy again
-  typing it again replaces what the file booked
-  typing it again matches the database once rather than on each side of the import
-  a restore that does not import again says the booking was lost
-  a document no strategy imports leaves the file as it was
+  typing a garbled PDF records it against the same file and imports it -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/FromFileTest.kt: what is typed is saved against the file and can be typed again
+  a typed copy is replaced by the entry recorded against the PDF it came from -> differs
+  the PDF of a typed copy is found and a PDF its own file holds is used as it is -> differs
+  a payslip is described by a PDF named for its pay day and employment -> differs
+  an entry in place of a copy that holds more than the document is refused -> differs
+  a failed entry keeps an ignored copy ignored -> differs
+  a failed entry in place of a typed copy books the copy again -> differs
+  typing it again replaces what the file booked -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/FromFileTest.kt: what is typed is saved against the file and can be typed again
+  typing it again matches the database once rather than on each side of the import -> differs
+  a restore that does not import again says the booking was lost -> differs
+  a document no strategy imports leaves the file as it was -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/FromFileTest.kt: a file stays as it was until the change is confirmed and a refusal can be tried again
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/RunningTotalsScreenTest.kt
-  a gap the bank paid is shown as its salary payment
-  a year that prints no totals at all says so in its grid
-  a total missing from the first payslip still leaves later ones their carried difference
-  a year of running totals shows its gaps breaks and missing totals
-  fill in missing opens the payslip with its missing totals as what they should be
-  a skipped month is a row of the grid that fills in its payslip
+  a gap the bank paid is shown as its salary payment -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a missing month that the bank paid is one row and is filled in from the payslip before it
+  a year that prints no totals at all says so in its grid -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a year whose payslips print no totals says so
+  a total missing from the first payslip still leaves later ones their carried difference -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a total missing from the first payslip leaves later ones their difference
+  a year of running totals shows its gaps breaks and missing totals -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a total that stops adding up is shown on its payslip and in the year
+  fill in missing opens the payslip with its missing totals as what they should be -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPagesTest.kt: a filled payslip offers each total as what it would be and takes them only when asked
+  a skipped month is a row of the grid that fills in its payslip -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a month of a year leads to its payslip and a skipped one to filling it in
 app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/payslips/SelectPayslipTest.kt
-  payslips of one pay date in different periods have their own keys
-  selecting a payslip remembers it where the Payslips tab restores its selection from
+  payslips of one pay date in different periods have their own keys -> differs
+  selecting a payslip remembers it where the Payslips tab restores its selection from -> differs
 
 == Reconciliation
 app/ui/imports/reconciliation/src/commonTest/kotlin/com/moneymanager/ui/screens/reconciliation/BalanceReconciliationScreenTest.kt
-  aDuplicatedTransactionShowsAsOneBreakWithItsSuspects
-  aSingleDiscrepancyAppearsUnderNotReconciled
-  aFullyReconciledSeriesIsHiddenUntilAskedFor
+  aDuplicatedTransactionShowsAsOneBreakWithItsSuspects -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/BalancePagesTest.kt: an amount of ours that is there twice is named
+  aSingleDiscrepancyAppearsUnderNotReconciled -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/BalancePagesTest.kt: a break lies between the last right and the first wrong statement with its payments
+  aFullyReconciledSeriesIsHiddenUntilAskedFor -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/BalancePagesTest.kt: an account that agrees is listed as agreeing and keeps its balances folded
   aStatementBalanceOpensTheRowThatReportedIt
 app/ui/imports/reconciliation/src/commonTest/kotlin/com/moneymanager/ui/screens/reconciliation/CardLast4ScreenTest.kt
-  listsEachUnassignedCardOnceWithItsTransactionCount
-  goToOpensTheFileFilteredToTheCardsRows
-  cardOwnedByAnAccountIsListedAsAssigned
-  cardMatchedOnlyByAPatternPointsToTheAccountEditor
-  explainsWhenNoStrategyReferencesCards
+  listsEachUnassignedCardOnceWithItsTransactionCount -> pages/todo/src/jvmTest/kotlin/com/moneymanager/pages/todo/ToDoPagesTest.kt: a card is asked about once with all of its payments
+  goToOpensTheFileFilteredToTheCardsRows -> differs
+  cardOwnedByAnAccountIsListedAsAssigned -> differs
+  cardMatchedOnlyByAPatternPointsToTheAccountEditor -> differs
+  explainsWhenNoStrategyReferencesCards -> differs
 app/ui/imports/reconciliation/src/commonTest/kotlin/com/moneymanager/ui/screens/reconciliation/ReconciliationBulkMatchTest.kt
-  acceptingANearMatchStoresItAsAMatch
-  aFocusRequestOpensTheWalletAndMonthItNamesAndIsConsumed
-  aFocusRequestOnASettledMovementOpensTheMatchedTab
-  aFocusRequestScrollsToTheMovementFarDownTheList
-  acceptAllAtEveryLevelStoresEveryNearMatchBeneathItInOneBatch
-  acceptAllOnTheNearSectionStoresOnlyTheNearMatchesItLists
-  acceptAllReloadsLegsOnlyAfterTheLastChunk
-  theMatchedTabOffersAcceptAllForAutoMatchedRows
-  theNearMatchesAcceptAllOffersOnlyTheNearMatchesItLists
-  theBulkButtonsAreDisabledWhileABulkRunIsInProgress
+  acceptingANearMatchStoresItAsAMatch -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: saying that a nearly agreeing pair is right keeps it as said
+  aFocusRequestOpensTheWalletAndMonthItNamesAndIsConsumed -> differs
+  aFocusRequestOnASettledMovementOpensTheMatchedTab -> differs
+  aFocusRequestScrollsToTheMovementFarDownTheList -> differs
+  acceptAllAtEveryLevelStoresEveryNearMatchBeneathItInOneBatch -> differs
+  acceptAllOnTheNearSectionStoresOnlyTheNearMatchesItLists -> differs
+  acceptAllReloadsLegsOnlyAfterTheLastChunk -> differs
+  theMatchedTabOffersAcceptAllForAutoMatchedRows -> differs
+  theNearMatchesAcceptAllOffersOnlyTheNearMatchesItLists -> differs
+  theBulkButtonsAreDisabledWhileABulkRunIsInProgress -> differs
 app/ui/imports/reconciliation/src/commonTest/kotlin/com/moneymanager/ui/screens/reconciliation/ReconciliationLinkPickerTest.kt
-  showsUnlinkedEntriesAndLinksOnlyUnambiguousSuggestions
-  thePickerOffersOnlyUnclaimedLegsAndStoresTheSelection
+  showsUnlinkedEntriesAndLinksOnlyUnambiguousSuggestions -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: the suggested account is the closest and none is taken from a tie
+  thePickerOffersOnlyUnclaimedLegsAndStoresTheSelection -> differs
   thePickerBooksTheMissingFeeAndMatchesItWithTheSelection
   thePickerLinksTheSourceMovementAndAMatchedCandidate
-  aStoredMatchCanBeUnmatched
-  matchedAcceptAllStoresOnlyTheNotAcceptedMatchesOnScreen
-  linksAWalletToAnAccountAnotherWalletAlreadyMirrors
+  aStoredMatchCanBeUnmatched -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: a person says that two are the same and later that they are not
+  matchedAcceptAllStoresOnlyTheNotAcceptedMatchesOnScreen -> differs
+  linksAWalletToAnAccountAnotherWalletAlreadyMirrors -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: two of theirs can be one account of ours and each other can be made
   showsARefusedLinkOnTheWalletItWasFor
 app/ui/imports/reconciliation/src/commonTest/kotlin/com/moneymanager/ui/screens/reconciliation/ReconciliationModelTest.kt
-  groupsByWalletNameThenMonth
-  pickerListsUnclaimedLegsOfTheWalletWithinTheWindowOldestFirst
-  pickerShowsALegASiblingWalletsNearMatchClaims
-  pickerShowsExactAndStoredMatchesWithoutAllowingReselection
-  aMovementIsEveryUnmatchedLegOfItsRowOnTheWallet
-  eachMovementIsListedOnceWithAllItsUnmatchedLegs
-  selectionTotalsArePerAsset
+  groupsByWalletNameThenMonth -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: an event is listed once with all of its amounts under our account and month
+  pickerListsUnclaimedLegsOfTheWalletWithinTheWindowOldestFirst -> differs
+  pickerShowsALegASiblingWalletsNearMatchClaims -> differs
+  pickerShowsExactAndStoredMatchesWithoutAllowingReselection -> differs
+  aMovementIsEveryUnmatchedLegOfItsRowOnTheWallet -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: an event is listed once with all of its amounts under our account and month
+  eachMovementIsListedOnceWithAllItsUnmatchedLegs -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: an event is listed once with all of its amounts under our account and month
+  selectionTotalsArePerAsset -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: what is chosen is added up for each asset
   missingFeeIsTheOutflowTheSourceTookOnTopOfTheSelection
   noMissingFeeWhenBalancedOrSelectionIsLarger
   noMissingFeeWhenTheOutflowsSpanSeveralAccounts
 app/ui/imports/reconciliation/src/commonTest/kotlin/com/moneymanager/ui/screens/reconciliation/ReconciliationWalletListTest.kt
-  explainsHowToStartWhenThereAreNoSources
-  listsAWalletItCannotLinkWithASuggestion
-  moneyManagerSourceHasDistinctSectionsForTheImportedAndLocalLedgers
-  tabsShowOnlyWalletsWithOrWithoutASuggestion
+  explainsHowToStartWhenThereAreNoSources -> screens/checks/src/jvmTest/kotlin/com/moneymanager/screens/checks/ChecksScreensTest.kt: with nothing to compare it says how to start
+  listsAWalletItCannotLinkWithASuggestion -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: an account of theirs that nothing names is asked about and linked
+  moneyManagerSourceHasDistinctSectionsForTheImportedAndLocalLedgers -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: what only one side has comes first and what agrees is counted
+  tabsShowOnlyWalletsWithOrWithoutASuggestion -> differs
   searchesUnlinkedWalletNamesAndLinkedAccountNames
   reusesWalletPlansAfterReopeningTheScreen
-  createAllCreatesAndLinksAnAccountPerWallet
-  createNewAccountOpensTheDialogPrefilledWithTheWalletName
-  anAutoLinkInterruptedByItsOwnLinkUpdateIsNotReportedAsAFailure
+  createAllCreatesAndLinksAnAccountPerWallet -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: two of theirs can be one account of ours and each other can be made
+  createNewAccountOpensTheDialogPrefilledWithTheWalletName -> differs
+  anAutoLinkInterruptedByItsOwnLinkUpdateIsNotReportedAsAFailure -> differs
   walletControlsAreDisabledWhileCreateAllRuns
 app/ui/imports/reconciliation/src/commonTest/kotlin/com/moneymanager/ui/screens/reconciliation/SourceOnlyRowsScreenTest.kt
-  ignoreAllAtTheSectionExcludesEveryMovementBeneathIt
-  ignoringASourceOnlyTradeExcludesIt
-  thePickerCopiesASourceOnlyTradeToTheLinkedAccountAndMatchesIt
-  thePickerAsksWhereACopyGoesOnAnAccountNoLinkDecides
-  thePickerCopiesToTheAccountChosenForTheSideNoLinkDecides
+  ignoreAllAtTheSectionExcludesEveryMovementBeneathIt -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: a month of theirs is ignored at once
+  ignoringASourceOnlyTradeExcludesIt -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: an ignored event can be taken back
+  thePickerCopiesASourceOnlyTradeToTheLinkedAccountAndMatchesIt -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: counting one of theirs shows what it changes before it does
+  thePickerAsksWhereACopyGoesOnAnAccountNoLinkDecides -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: an account of theirs that is not linked is asked for before the event is counted
+  thePickerCopiesToTheAccountChosenForTheSideNoLinkDecides -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: an account of theirs that is not linked is asked for before the event is counted
   copyAllConfirmsWhatItBooksThenCopiesEveryRowBeneathIt
   copyAllAsksWhereRowsToAnAccountNoLinkDecidesGo
 
 == Settings
 app/ui/settings/src/commonTest/kotlin/com/moneymanager/ui/screens/settings/DatabaseSizePercentageTest.kt
-  truncatesToOneDecimalPlace
+  truncatesToOneDecimalPlace -> differs
 app/ui/settings/src/commonTest/kotlin/com/moneymanager/ui/screens/settings/SettingsCardsTest.kt
-  maintenanceOperationsShowHowLongTheyTook
-  maintenanceFailuresSayWhichOperationFailed
-  updatingTheCryptoListReportsTheCountThenTheFailure
-  sampleDataIsGeneratedOnlyAfterTheWarningAndAFailureIsShown
+  maintenanceOperationsShowHowLongTheyTook -> differs
+  maintenanceFailuresSayWhichOperationFailed -> pages/database/src/jvmTest/kotlin/com/moneymanager/pages/database/DatabasePagesTest.kt: a locked database cannot be tidied but can be copied
+  updatingTheCryptoListReportsTheCountThenTheFailure -> differs
+  sampleDataIsGeneratedOnlyAfterTheWarningAndAFailureIsShown -> pages/database/src/jvmTest/kotlin/com/moneymanager/pages/database/DatabasePagesTest.kt: making sample data says why when it cannot be made
 app/ui/settings/src/commonTest/kotlin/com/moneymanager/ui/screens/settings/StrategyItemListTest.kt
-  rowsAreGroupedAndSyncedStartsCollapsed
-  clickingAGroupHeaderTogglesIt
-  aConflictOffersBothDirectionsAndAPullableRowATickbox
+  rowsAreGroupedAndSyncedStartsCollapsed -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupInwardsScreensTest.kt: strategies are in two groups and the unused one opens and closes
+  clickingAGroupHeaderTogglesIt -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupInwardsScreensTest.kt: strategies are in two groups and the unused one opens and closes
+  aConflictOffersBothDirectionsAndAPullableRowATickbox -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupInwardsScreensTest.kt: a strategy that both sides changed offers to keep this one or take that one
 app/ui/settings/src/commonTest/kotlin/com/moneymanager/ui/screens/settings/StrategyKindDisplayNameTest.kt
-  theAssetListAndADatabasesOwnAssetsReadDifferently
+  theAssetListAndADatabasesOwnAssetsReadDifferently -> differs
 
 == Whole journeys through the app, the wizard, errors
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/ErrorScreenTest.kt
-  errorScreen_displaysErrorMessage
-  errorScreen_displaysFullException_whenProvided
-  errorScreen_doesNotDisplayExceptionDetails_whenNotProvided
-  errorScreen_truncatesLongExceptions
-  errorScreen_displaysMultilineErrorMessage
-  errorScreen_handlesEmptyErrorMessage
+  errorScreen_displaysErrorMessage -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/ErrorScreenTest.kt: it_says_why_the_app_could_not_start
+  errorScreen_displaysFullException_whenProvided -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/ErrorScreenTest.kt: what_the_error_said_of_itself_is_shown
+  errorScreen_doesNotDisplayExceptionDetails_whenNotProvided -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/ErrorScreenTest.kt: it_says_why_the_app_could_not_start
+  errorScreen_truncatesLongExceptions -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/ErrorScreenTest.kt: a_long_error_is_shortened
+  errorScreen_displaysMultilineErrorMessage -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/ErrorScreenTest.kt: a_message_of_several_lines_is_shown_whole
+  errorScreen_handlesEmptyErrorMessage -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/ErrorScreenTest.kt: an_empty_message_still_says_that_it_could_not_start
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/PasswordDialogsTest.kt
-  closeDialog_asksForThePasswordOnlyToEncryptTheUpload
-  closeDialog_focusesThePasswordField
-  closeDialog_confirmsOnEnterWithoutClickingFirst
-  closeDialog_ignoresEnterUntilThePasswordIsTyped
-  unlockDialog_unlocksWithTheTypedPassword
-  unlockDialog_offersReconnectingWhenTheSignInExpired
+  closeDialog_asksForThePasswordOnlyToEncryptTheUpload -> screens/cloud/src/jvmTest/kotlin/com/moneymanager/screens/cloud/CloudScreensTest.kt: closing without uploading asks for no password
+  closeDialog_focusesThePasswordField -> screens/cloud/src/jvmTest/kotlin/com/moneymanager/screens/cloud/CloudScreensTest.kt: closing asks for the password to encrypt the upload and closes on Enter
+  closeDialog_confirmsOnEnterWithoutClickingFirst -> screens/cloud/src/jvmTest/kotlin/com/moneymanager/screens/cloud/CloudScreensTest.kt: closing asks for the password to encrypt the upload and closes on Enter
+  closeDialog_ignoresEnterUntilThePasswordIsTyped -> screens/cloud/src/jvmTest/kotlin/com/moneymanager/screens/cloud/CloudScreensTest.kt: closing asks for the password to encrypt the upload and closes on Enter
+  unlockDialog_unlocksWithTheTypedPassword -> pages/cloud/src/jvmTest/kotlin/com/moneymanager/pages/cloud/CloudPagesTest.kt: a mistyped password is noticed before anything is closed
+  unlockDialog_offersReconnectingWhenTheSignInExpired -> pages/cloud/src/jvmTest/kotlin/com/moneymanager/pages/cloud/CloudPagesTest.kt: each way the database can stand has its words and its one button
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/components/DatabaseSchemaErrorDialogE2ETest.kt
   moneyManagerApp_showsSchemaErrorDialog_whenDatabaseHasSchemaError
   databaseSchemaErrorDialog_allowsBackupAndCreateNew
@@ -3048,19 +3048,19 @@ app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/ApiSessionsBulkBut
   download all then import all confirms the new counterparties and re-import reports its plan
   sessionImport_showsItsPreparation_whileTheCounterpartyScanIsStillReading
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/AuditNavigationTest.kt
-  aCurrencysAuditButtonOpensItsHistory
+  aCurrencysAuditButtonOpensItsHistory -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: an asset page says why and has a history
   aCategorysAuditButtonOpensItsHistory
-  anAccountsAuditButtonOpensItsHistory
-  aPersonsAuditButtonOpensItsHistory
+  anAccountsAuditButtonOpensItsHistory -> screens/accounts/src/jvmTest/kotlin/com/moneymanager/screens/accounts/AccountsScreensTest.kt: the about of an account has its history
+  aPersonsAuditButtonOpensItsHistory -> screens/setup/src/jvmTest/kotlin/com/moneymanager/screens/setup/SetupScreensTest.kt: a person page says why and has a history
   aCsvStrategysAuditButtonOpensItsHistory
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/CloudDownloadE2ETest.kt
-  firstRunCanCreateThenOpenAnExistingCloudArchive
-  theLockedBannersDownloadReplacesTheOpenWorkingCopy
+  firstRunCanCreateThenOpenAnExistingCloudArchive -> pages/wizard/src/jvmTest/kotlin/com/moneymanager/pages/wizard/WizardPagesTest.kt: a copy kept in the cloud can be opened on another computer
+  theLockedBannersDownloadReplacesTheOpenWorkingCopy -> pages/cloud/src/jvmTest/kotlin/com/moneymanager/pages/cloud/CloudPagesTest.kt: the download of a locked database replaces the open copy
   theCloudStorageCardsDownloadReplacesTheOpenWorkingCopy
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/CreateAccountWithNewCategoryE2ETest.kt
   createAccount_withNewlyCreatedCategory_shouldSucceed
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/CsvAccountSourceAuditE2ETest.kt
-  csv imported account audit shows clickable CSV source linking to its row
+  csv imported account audit shows clickable CSV source linking to its row -> screens/accounts/src/jvmTest/kotlin/com/moneymanager/screens/accounts/AccountsScreensTest.kt: a name on the about opens the files that say it and a file leads to its row
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/CsvDuplicateSourceLinkTest.kt
   aDuplicateRowLinksToTheRowInTheFileThatImportedIt
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/CsvReimportE2ETest.kt
@@ -3099,14 +3099,14 @@ app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/ManualEntriesE2ETe
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/MonzoImportAuditE2ETest.kt
   imported account audit history shows API Import source and navigates to API traffic
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/PayslipEditE2ETest.kt
-  editingATypedCopyOpensTheStoredPdfBesideTheForm
-  clickingAPayslipInTheP60OpensItOnThePayslipsTab
-  savingAnEditedPayslipClosesTheForm
+  editingATypedCopyOpensTheStoredPdfBesideTheForm -> differs
+  clickingAPayslipInTheP60OpensItOnThePayslipsTab -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/PayPlannerTest.kt: a month of a year leads to its payslip and a skipped one to filling it in
+  savingAnEditedPayslipClosesTheForm -> screens/pay/src/jvmTest/kotlin/com/moneymanager/screens/pay/PayScreensTest.kt: the missing month is filled in from the payslip before it and saved
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/PdfManualEntryScreensTest.kt
-  the manual entry dialog reads the file then records what is typed
-  the manual entry dialog says when the file is gone
-  the file screen offers manual entry for a PDF and says when it was typed
-  the shared host records what is typed and imports the file
+  the manual entry dialog reads the file then records what is typed -> screens/pay/src/jvmTest/kotlin/com/moneymanager/screens/pay/TypeFileScreensTest.kt: a file that nothing reads is typed in the form of pay and saved against it
+  the manual entry dialog says when the file is gone -> pages/pay/src/jvmTest/kotlin/com/moneymanager/pages/pay/FromFileTest.kt: only a PDF that is kept can be typed
+  the file screen offers manual entry for a PDF and says when it was typed -> screens/pay/src/jvmTest/kotlin/com/moneymanager/screens/pay/TypeFileScreensTest.kt: a file that nothing reads is typed in the form of pay and saved against it
+  the shared host records what is typed and imports the file -> screens/pay/src/jvmTest/kotlin/com/moneymanager/screens/pay/TypeFileScreensTest.kt: a file that nothing reads is typed in the form of pay and saved against it
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/PeopleScreenTest.kt
   editPersonShowsProgressUntilSaveCompletes
   filtersByNameAndAccountAndOpensAnyOwnedAccount
@@ -3121,8 +3121,8 @@ app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/ScreenJourneysE2ET
   aPersonAndAnAccountAreEditedFromTheirLists
   everyImportsTabAndTheScreensItOpensCanBeReached
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/SetupWizardE2ETest.kt
-  setupWizard_runsOnAFreshDatabase_andFinishingRecordsItAndOpensTheApp
-  setupWizard_canBeSkippedEntirely
+  setupWizard_runsOnAFreshDatabase_andFinishingRecordsItAndOpensTheApp -> screens/wizard/src/jvmTest/kotlin/com/moneymanager/screens/wizard/WizardScreensTest.kt: the steps are walked to the end and finishing records it
+  setupWizard_canBeSkippedEntirely -> screens/wizard/src/jvmTest/kotlin/com/moneymanager/screens/wizard/WizardScreensTest.kt: the whole wizard can be skipped
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/StrategyUpdateReimportTest.kt
   editorAndCatalogUpdatesOfferToReimportOnlyPreviouslyImportedSessions
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/TransactionAttributeAuditE2ETest.kt
@@ -3130,6 +3130,6 @@ app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/TransactionAttribu
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/screens/setup/SetupWizardStepTest.kt
   first run shows every step once an api strategy is installed
   api step is absent until an api strategy is installed
-  a manual re-run without cloud or file-source support is the catalog then currency only
+  a manual re-run without cloud or file-source support is the catalog then currency only -> screens/wizard/src/jvmTest/kotlin/com/moneymanager/screens/wizard/WizardScreensTest.kt: the steps are walked to the end and finishing records it
 app/ui/core/src/jvmTest/kotlin/com/moneymanager/ui/NoDirectRepositoryWritesArchitectureTest.kt
   uiNeverCallsRepositoryWriteMethodsDirectly
