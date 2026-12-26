@@ -17,6 +17,12 @@ def _kotlin_constants_impl(ctx):
                 fail("%s: %s must be one file" % (constant, target.label))
             args.add(flag, "%s=%s" % (constant, files[0].path))
             inputs.append(files[0])
+    for target, constant in ctx.attr.binaries.items():
+        files = target.files.to_list()
+        if len(files) != 1:
+            fail("%s: %s must be one file" % (constant, target.label))
+        args.add("-binary", "%s=%s" % (constant, files[0].path))
+        inputs.append(files[0])
     for constant in ctx.attr.trim:
         args.add("-trim", constant)
     ctx.actions.run(
@@ -31,13 +37,18 @@ def _kotlin_constants_impl(ctx):
 
 kotlin_constants = rule(
     implementation = _kotlin_constants_impl,
-    doc = "Generates `internal object <object>` in `<package>`, one `String` constant per file.",
+    doc = "Generates `internal object <object>` in `<package>`, one constant per file: a `String`, or a `ByteArray`.",
     attrs = {
         "package": attr.string(mandatory = True, doc = "The Kotlin package."),
         "object": attr.string(mandatory = True, doc = "The object's name."),
         "constants": attr.label_keyed_string_dict(
             allow_files = True,
             doc = "File to constant name: the constant is the file's text.",
+        ),
+        "binaries": attr.label_keyed_string_dict(
+            allow_files = True,
+            doc = "File to constant name: the constant is the file's bytes, a new `ByteArray` each time it is read, " +
+                  "for data that isn't text, such as a font.",
         ),
         "trim": attr.string_list(doc = "Constants whose surrounding whitespace is trimmed (a file's final newline)."),
         "obfuscated": attr.label_keyed_string_dict(

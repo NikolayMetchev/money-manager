@@ -1,23 +1,15 @@
 # The look
 
-Status: **waits for the owner**. Part of the [UI design](README.md).
+Status: **chosen: Statement**. Part of the [UI design](README.md).
 
-What the pages look like: type, colours, spacing, and how amounts, lists and problems are drawn. There are three directions to
-choose from. They show the same content and the same [parts in the same order](README.md#what-every-page-has), so only the look
-differs.
+The Statement look sets type, colours, spacing, and how amounts, lists and problems are drawn.
 
-| | In one line |
-|---|---|
-| [A. Statement](#a-statement) | A well-set bank statement: paper, ink and hairlines |
-| [B. Workbench](#b-workbench) | An instrument: tables, and as much as fits |
-| [C. Cards](#c-cards) | A card for each thing, large and friendly |
-
-Each picture shows light on the left and dark on the right. At the top are Accounts and a transaction in a window. Below them are
+The picture shows light on the left and dark on the right. At the top are Accounts and a transaction in a window. Below them are
 Accounts, a trade, and a plain payment between two accounts on a phone. The people, banks and payments are made up, and chosen to
 be difficult: long names, three currencies in one account, a coin with 18 decimals, and an account that doesn't agree with its
 statement.
 
-## The same in all of them
+## Shared rules
 
 **Amounts**
 
@@ -54,7 +46,7 @@ statement.
   stay small, as there are five of them.
 - **Fonts are free to embed on every platform.** Their licences are kept beside them.
 
-## A. Statement
+## Statement
 
 **Paper and ink.** What a person compares the app with is a bank statement, and this looks like the best one they ever got.
 
@@ -62,7 +54,7 @@ statement.
 
 | | |
 |---|---|
-| Type | Noto Serif Display for titles and the answer, Droid Serif for names and amounts, Inter for what is small |
+| Type | Noto Serif Display for titles and the answer, Noto Serif for names and amounts, Inter for what is small |
 | Sizes | Title 25, answer 42, name and amount 15, small 12.5 |
 | Colours | Warm paper and brown-black ink, bank green, brick red. In the dark, warm black |
 | Spacing | A row is 38 high or more in a window. Edges are 24 to 36 wide |
@@ -76,71 +68,8 @@ statement.
 - **Against it:** without boxes, spacing has to do all the work, so big forms such as the strategy editor need care. Some find
   serifs old-fashioned. The thin strokes of the display font are only for large sizes.
 
-## B. Workbench
+## How the pictures are made
 
-**An instrument.** For someone who sits down on a Sunday to go through everything.
+The reusable parts live in `pages/parts` and `screens/parts`. The fonts are embedded so that each platform draws the same letters. Named columns are used for tables such as Checks and the strategy editor.
 
-![B. Workbench](look/workbench.png)
-
-| | |
-|---|---|
-| Type | Inter for words, JetBrains Mono for figures |
-| Sizes | Title 19, answer 28, name 13.5, amount 13, small 12 |
-| Colours | White and cool grey, cobalt blue. In the dark, blue-black |
-| Spacing | A row is 32 high or more in a window. Edges are 16 wide |
-| Shapes | Tables with lines and grey headings. Corners of 4 |
-| Lists | Tables with named columns. Balances have their decimal points in one line |
-| A transaction | A table of accounts, with a column for out and one for in |
-| A problem | A tinted strip with a red bar at its left. If all is well, the same strip in grey |
-
-- **For it:** it shows the most. Out and In are columns of their own, so direction can be seen without reading. Tables suit Checks,
-  Sources and the strategy editor best.
-- **Against it:** it looks like a tool for work. Small type is tiring for some, and on a phone, where rows have to be higher,
-  little of the advantage is left.
-
-## C. Cards
-
-**A thing for each thing.** For someone who looks at the phone on the bus.
-
-![C. Cards](look/cards.png)
-
-| | |
-|---|---|
-| Type | Cantarell, in three weights |
-| Sizes | Title 24, answer 40, name 15, amount 16, small 13.5 |
-| Colours | Petrol on a pale sea-green ground, coral, yellow. In the dark, green-black |
-| Spacing | A card is about 56 high or more, with 8 between them. Edges are 12 to 28 wide |
-| Shapes | Cards with corners of 20, and round buttons |
-| Lists | A card for each account or payment, with the first letter of its bank |
-| A transaction | **From** a card, an arrow, **to** a card |
-| A problem | A whole card in coral. If all is well, the same card in the quiet colour |
-
-- **For it:** it is the friendliest, and the easiest to read and touch. A payment is seen to move from one account to another.
-- **Against it:** it shows the least: a window has room for about 8 payments, where the others have about 12. With dozens of
-  coins or a year of transactions there is much scrolling. Cards inside cards run out of ways to show what belongs to what.
-
-## Chosen
-
-**Nothing yet: it waits for the owner.**
-
-**Recommended: A, Statement.** The app is about being able to trust a number, and following it back to the paper it came from. A
-looks like that paper. It shows nearly as much as B, and is as easy on the eyes as C. It also does best what the
-[principles](README.md#principles) ask for: what is settled is quiet, and the one thing that is wrong is the only thing in
-red.
-
-If A is chosen, two things are worth taking from B: named columns wherever a page is really a table, as in Checks and the strategy
-editor, and one column for all balance points where an account holds many coins.
-
-Droid Serif is no longer developed. Its successor is Noto Serif, with nearly the same letters, and would take its place.
-
-## How they are drawn
-
-The pictures are real Compose code, in `screens/look`: the tokens of each direction, and the parts whose form differs. Draw them
-again, each page alone as well and the phone with large type, with:
-
-```bash
-bazel run //screens/look:draw -- /tmp/look
-```
-
-[U2](../../plan/README.md#u-pages) keeps the chosen direction, moves its tokens and forms into the app's own parts, and removes the
-other two, their fonts and this module. Desktop and browser can load a font from its bytes, as here. Android needs a file.
+Run `bazel test --config=rbe //screens/parts:test_jvm` to compare the light, dark and large-type pictures. Run `screens/parts/draw-pictures.sh` to regenerate the pictures after an intentional change.

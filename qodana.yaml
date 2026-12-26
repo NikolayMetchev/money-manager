@@ -322,6 +322,7 @@ exclude:
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ReadAgain.kt
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FileReading.kt
       - screens/cli/src/commonMain/kotlin/com/moneymanager/screens/cli/ImportJson.kt
+      - screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/DialogTest.kt
       # [5] — each receiver is the database, whose generated queries the check runs.
       - core/sampledata/src/jvmTest/kotlin/com/moneymanager/core/sampledata/SampleFeatureChecks.kt
       # [5] — the receiver is the database, whose generated queries the helper runs.
@@ -638,40 +639,36 @@ exclude:
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/Decisions.kt
       # [2] - temporary: feeAccountsInForce: used only higher in the stack. This line goes with the first use.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/FeeAccounts.kt
-      # [2] - temporary: believe, correctAmounts, correctDate, correctDescription, decide, decideSameEvent, lineRecord, newDecision, preserveShown, voidRecord, withdrawDecision: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: correctDate, correctDescription, decide, decideSameEvent, lineRecord, newDecision, preserveShown, withdrawDecision: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Decide.kt
-      # [2] - temporary: FolderLink, applyFolderLinks: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: FolderLink: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/FolderLink.kt
-      # [2] - temporary: DownloadFailed, MINIMUM_SECRET, download, downloadOne, read: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: download: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Downloads.kt
-      # [2] - temporary: Attempt, SAVED_STATUSES, addFolders, attempt, hold, holdUnreadable, record, report, save, scan, spoiled: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: Attempt, hold, record, report, scan: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Folders.kt
-      # [2] - temporary: ImportRun, attention, changed, decisions, decisionsBefore, downloads, fileRead, fileStrategies, folders, made, needs, outcome, problemsOf, removed, saved, setAsideBefore, start: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: ImportRun, attention, changed, decisions, downloads, fileStrategies, folders, made, needs, removed, start: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ImportRun.kt
-      # [2] - temporary: StoredFile, accountOf, keptBack, readAgain, reread, saveAgain, sourcesIn, typedPages: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: StoredFile, accountOf, readAgain, reread, typedPages: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ReadAgain.kt
-      # [2] - temporary: ChangeDetail, ChangeSummary, EntityChange, HistoryQueries, TransactionChange, database: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: EntityChange, HistoryQueries: used only higher in the stack. This line goes with the first use.
       - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/HistoryQueries.kt
       # [2] - temporary: seed: used only higher in the stack. This line goes with the first use.
       - core/sampledata/src/commonMain/kotlin/com/moneymanager/core/sampledata/SampleContext.kt
-      # [2] - temporary: addDownload: used only higher in the stack. This line goes with the first use.
-      - core/sampledata/src/commonMain/kotlin/com/moneymanager/core/sampledata/SampleDownload.kt
       # [2] - temporary: addFolder: used only higher in the stack. This line goes with the first use.
       - core/sampledata/src/commonMain/kotlin/com/moneymanager/core/sampledata/SampleFolders.kt
-      # [2] - temporary: FolderScan, Replacement, ScanProblem, child, clock, database, drive, files, folder, hasReading, keepingOn, links, local, localFolder, only, open, problems, read, request, scan, stored, strategies, time, visit, visited: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: FolderScan, child, clock, drive, files, folder, hasReading, links, local, localFolder, only, problems, scan, stored, strategies, visit, visited: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FolderScanner.kt
       # [2] - temporary: tryServer: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/ServerTry.kt
       # [2] - temporary: rename: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/StrategyFiles.kt
-      # [2] - temporary: applied, captured, span: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: captured, span: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Trace.kt
       # [2] - temporary: driveFolder, http, localFolder: used only higher in the stack. This line goes with the first use.
       - screens/cli/src/commonMain/kotlin/com/moneymanager/screens/cli/CliPlatform.kt
       # [2] - temporary: insertTestChange, onTestDevice: used only higher in the stack. This line goes with the first use.
       - test/core/db/src/commonMain/kotlin/com/moneymanager/test/core/db/TestChanges.kt
-      # [2] - temporary: hostName: used only higher in the stack. This line goes with the first use.
-      - utils/computername/src/jvmMain/kotlin/com/moneymanager/computername/HostName.jvm.kt
       # [2] - temporary: foreignKeyProblems: used only higher in the stack. This line goes with the first use.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/Integrity.kt
       # [2] - temporary: typedSourceKey: used only higher in the stack. This line goes with the first use.
@@ -686,6 +683,10 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Marked.kt
       # [2] - temporary: OpenedFile: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/OpenedFile.kt
+      # [2] - temporary: AskDialog: used only higher in the stack. This line goes with the first use.
+      - screens/parts/src/commonMain/kotlin/com/moneymanager/screens/parts/Dialogs.kt
+      # [2] - temporary: ARROW_RIGHT: used only higher in the stack. This line goes with the first use.
+      - screens/parts/src/commonMain/kotlin/com/moneymanager/screens/parts/Icon.kt
       # [5] — v2's desktop entry point: main() and the functions it calls in the same file, reported in some scans
       # only.
       - screens/desktop/src/main/kotlin/com/moneymanager/screens/desktop/Main.kt
@@ -1056,6 +1057,12 @@ exclude:
       - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/SetupQueries.kt
       # [5] — JsonRow.key is nullable, so the safe call for @key is needed.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Rows.kt
+  - name: TestFunctionName
+    paths:
+      # A @Composable function that the tests show, named as composables are, not a test.
+      - screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/PickerTest.kt
+      # These are @Composable functions that the tests show, named as composables are, not tests.
+      - screens/parts/src/jvmTest/kotlin/com/moneymanager/screens/parts/Gallery.kt
   - name: EqualsOrHashCode
     paths:
       # A data class: equals() is generated.
