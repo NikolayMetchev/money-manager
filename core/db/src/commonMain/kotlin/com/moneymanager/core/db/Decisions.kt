@@ -181,7 +181,8 @@ private suspend fun MoneyManagerDatabase.transactionAsItIs(transaction: Long): T
     val records = ledger.transactionRecords(transaction).awaitAsList()
     val legs = ledger.transactionLegs(transaction).awaitAsList()
     val lines = ledger.transactionRecordLines(transaction).awaitAsList()
-    val category = categoriesQueries.categoryOfTransaction(transaction).awaitAsOneOrNull()
+    val purchase = purchaseOf(transaction)
+    val category = categoryShown(transaction, purchase)
     val categoryNames =
         category?.let {
             categoriesQueries
@@ -190,8 +191,7 @@ private suspend fun MoneyManagerDatabase.transactionAsItIs(transaction: Long): T
                 .map { ancestor -> ancestor.name }
                 .asReversed()
         }
-    val purchase = categoriesQueries.purchaseTransaction(transaction).awaitAsOneOrNull()?.purchase_id
-    val refunds = categoriesQueries.refundTransactions(transaction).awaitAsList()
+    val refunds = refundsOf(transaction)
     val shownAttributes = attributesQueries.transactionAttributes(transaction).awaitAsList()
     val attributes = records.associate { it.id to attributesQueries.attributesForRecord(it.id).awaitAsList() }
     val evidence = lines.associate { it.id to ledger.lineMatchLeg(it.id).awaitAsOneOrNull() }

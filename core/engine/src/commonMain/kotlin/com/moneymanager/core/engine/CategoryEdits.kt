@@ -6,6 +6,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.CategoryChange
 import com.moneymanager.core.db.CategoryState
 import com.moneymanager.core.db.preserveTransactionVersion
+import com.moneymanager.core.db.refundsOf
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.ChangeStamp
 import kotlinx.serialization.json.Json
@@ -159,7 +160,7 @@ private suspend fun MoneyManagerDatabase.decideCategory(
     val record = ledgerQueries.transactionRecords(transaction).awaitAsList().first()
     this.preserveTransactionVersion(transaction, change)
     // A purchase's categorisation also changes the shown category of its refunds.
-    for (refund in categoriesQueries.refundTransactions(transaction).awaitAsList()) {
+    for (refund in refundsOf(transaction)) {
         this.preserveTransactionVersion(refund, change)
     }
     decisionsQueries.insertDecision(change)

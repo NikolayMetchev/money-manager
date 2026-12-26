@@ -5,6 +5,8 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.preserveTransactionVersion
+import com.moneymanager.core.db.purchaseOf
+import com.moneymanager.core.db.refundsOf
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.ChangeStamp
@@ -265,13 +267,10 @@ internal suspend fun MoneyManagerDatabase.preserveShown(
     change: Long,
 ) {
     for (transaction in records.mapNotNull { this.ledgerQueries.recordTransaction(it).awaitAsOneOrNull() }.distinct()) {
-        val refunds = this.categoriesQueries.refundTransactions(transaction).awaitAsList()
-        val purchase =
-            this.categoriesQueries
-                .purchaseTransaction(transaction)
-                .awaitAsOneOrNull()
-                ?.purchase_id
-        for (shown in listOfNotNull(transaction, purchase) + refunds) this.preserveTransactionVersion(shown, change)
+        for (shown in listOfNotNull(transaction, purchaseOf(transaction)) + refundsOf(transaction)) {
+            this
+                .preserveTransactionVersion(shown, change)
+        }
     }
 }
 
