@@ -450,6 +450,18 @@ CREATE TABLE database_mark (
 );
 ```
 
+A second mark changes only with what sources said about records: it is what tells whether [what was read of
+them](../import-engine/README.md#matching-everything-or-only-what-changed) and is still in memory holds. Triggers change it,
+so that no way of writing can forget to, another program's included. Edits and decisions leave it as it is.
+
+```sql
+-- A random value that every write of what sources said about records replaces. Always one row.
+CREATE TABLE source_mark (
+    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+    mark TEXT NOT NULL CHECK (length(mark) >= 32)
+);
+```
+
 Each device remembers the mark that it last uploaded or downloaded, outside the database:
 
 | The mark here | The mark in the cloud | So |

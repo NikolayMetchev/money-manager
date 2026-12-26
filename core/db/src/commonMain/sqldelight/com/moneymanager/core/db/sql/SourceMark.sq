@@ -1,0 +1,251 @@
+-- A random value that changes with every write of what sources said about records, whoever writes: what was read of them
+-- and kept in memory holds as long as this is the same. Always one row. Edits and decisions leave it as it is. A source
+-- with no records, as of a name a person typed, is none of it.
+CREATE TABLE source_mark (
+    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+    mark TEXT NOT NULL CHECK (length(mark) >= 32)
+);
+
+INSERT INTO source_mark (id, mark) VALUES (1, lower(hex(randomblob(16))));
+
+CREATE TRIGGER source_mark_transaction_record_insert AFTER INSERT ON transaction_record
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_transaction_record_update AFTER UPDATE ON transaction_record
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_transaction_record_delete AFTER DELETE ON transaction_record
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_source_update AFTER UPDATE ON source
+WHEN EXISTS (SELECT 1 FROM transaction_record WHERE transaction_record.source_id = new.id)
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_source_file_insert AFTER INSERT ON source_file
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_source_file_update AFTER UPDATE ON source_file
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_source_file_delete AFTER DELETE ON source_file
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_api_download_identity_insert AFTER INSERT ON api_download_identity
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_api_download_identity_update AFTER UPDATE ON api_download_identity
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_api_download_identity_delete AFTER DELETE ON api_download_identity
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_record_line_insert AFTER INSERT ON record_line
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_record_line_update AFTER UPDATE ON record_line
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_record_line_delete AFTER DELETE ON record_line
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_record_line_account_record_insert AFTER INSERT ON record_line_account_record
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_record_line_account_record_update AFTER UPDATE ON record_line_account_record
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_record_line_account_record_delete AFTER DELETE ON record_line_account_record
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_record_matching_window_insert AFTER INSERT ON record_matching_window
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_record_matching_window_update AFTER UPDATE ON record_matching_window
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_record_matching_window_delete AFTER DELETE ON record_matching_window
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_record_instant_insert AFTER INSERT ON record_instant
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_record_instant_update AFTER UPDATE ON record_instant
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_record_instant_delete AFTER DELETE ON record_instant
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_source_comparison_insert AFTER INSERT ON source_comparison
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_source_comparison_update AFTER UPDATE ON source_comparison
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_source_comparison_delete AFTER DELETE ON source_comparison
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_source_removed_insert AFTER INSERT ON source_removed
+WHEN EXISTS (SELECT 1 FROM transaction_record WHERE transaction_record.source_id = new.source_id)
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_source_removed_update AFTER UPDATE ON source_removed
+WHEN EXISTS (SELECT 1 FROM transaction_record WHERE transaction_record.source_id = new.source_id)
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_source_removed_delete AFTER DELETE ON source_removed
+WHEN EXISTS (SELECT 1 FROM transaction_record WHERE transaction_record.source_id = old.source_id)
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_transaction_record_identifier_insert AFTER INSERT ON transaction_record_identifier
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_transaction_record_identifier_update AFTER UPDATE ON transaction_record_identifier
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_transaction_record_identifier_delete AFTER DELETE ON transaction_record_identifier
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_transaction_identifier_type_insert AFTER INSERT ON transaction_identifier_type
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_transaction_identifier_type_update AFTER UPDATE ON transaction_identifier_type
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_transaction_identifier_type_delete AFTER DELETE ON transaction_identifier_type
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_record_order_insert AFTER INSERT ON record_order
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_record_order_update AFTER UPDATE ON record_order
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_record_order_delete AFTER DELETE ON record_order
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_exchange_order_insert AFTER INSERT ON exchange_order
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_exchange_order_update AFTER UPDATE ON exchange_order
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_exchange_order_delete AFTER DELETE ON exchange_order
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_record_line_row_insert AFTER INSERT ON record_line_row
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_record_line_row_update AFTER UPDATE ON record_line_row
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_record_line_row_delete AFTER DELETE ON record_line_row
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+END;
+
+CREATE TRIGGER source_mark_record_set_aside_insert AFTER INSERT ON record_set_aside
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1 AND new.reason NOT IN ('Records produced at the same moment disagree', 'Its records name both sides and they do not agree',
+        'Nothing that it says was made of something is there');
+END;
+
+CREATE TRIGGER source_mark_record_set_aside_update AFTER UPDATE ON record_set_aside
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1 AND (new.reason NOT IN ('Records produced at the same moment disagree', 'Its records name both sides and they do not agree',
+        'Nothing that it says was made of something is there')
+        OR old.reason NOT IN ('Records produced at the same moment disagree', 'Its records name both sides and they do not agree',
+        'Nothing that it says was made of something is there'));
+END;
+
+CREATE TRIGGER source_mark_record_set_aside_delete AFTER DELETE ON record_set_aside
+BEGIN
+    UPDATE source_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1 AND old.reason NOT IN ('Records produced at the same moment disagree', 'Its records name both sides and they do not agree',
+        'Nothing that it says was made of something is there');
+END;
+
+sourceMark:
+SELECT mark FROM source_mark WHERE id = 1;

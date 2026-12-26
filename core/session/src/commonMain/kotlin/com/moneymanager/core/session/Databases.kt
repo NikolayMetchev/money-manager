@@ -3,6 +3,7 @@ package com.moneymanager.core.session
 import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.db.LedgerOpenException
 import com.moneymanager.core.db.LedgerStore
+import com.moneymanager.core.engine.forgetKeptRecords
 import com.moneymanager.localsettings.LocalSettings
 import com.moneymanager.tasks.Progress
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -106,6 +107,7 @@ class Databases(
             val old = checkNotNull(opened.value) { "No database is open" }
             opened.value = null
             old.close()
+            forgetKeptRecords()
             try {
                 change()
             } finally {
@@ -132,6 +134,7 @@ class Databases(
             hooks.beforeClosing(ledger)
             opened.value = null
             ledger.close()
+            forgetKeptRecords()
         }
     }
 

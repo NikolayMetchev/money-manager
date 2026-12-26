@@ -215,6 +215,19 @@ A change that brings no source, only what a person says, does no more than it mu
 
 These are optimisations too: tests make a long series of changes both ways and compare.
 
+Reading the records and indexing them for step 3 is most of what a small change costs on a large database, and it is the
+same before one change as before the next. So both are kept in memory from one request to the next, for the database last
+changed:
+
+- What sources said (records, lines, identifiers, orders and rows) is read again only when the database says that some of it
+  was written: its [second mark](../database/history.md#knowing-that-something-changed). What edits and decisions say is
+  read every time, and a record that they say the same about is the very same one.
+- The index is of records, and a change looks in it for those that are still the very same ones, and builds another of only
+  the rest. It is built again once more than one record in ten is another.
+
+Both are optimisations, and tests compare them with reading and indexing everything, also after another program's writes.
+They take some hundreds of megabytes on a hundred thousand payments and are let go when the database is closed.
+
 ### Matching and summing trial
 
 A Kotlin prototype read saved observations from a real ledger. The 187,020 input entries were transfer observations and

@@ -459,10 +459,17 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   differ, and reports by comparing only the transactions it wrote. Tests work out each such change whole too and compare.
   On a sample of 100,000 payments a merge or rename of an account with 4,800 payments takes 9 seconds where it took 22 or
   more, and saying that one payment didn't happen takes 6 where it took 17 (U10e).
-- [ ] **U10e. A preview that doesn't grow with the database.** A preview still reads every record once, recognises every
-  account and asset again, compares every record with its neighbours to find what the change reaches, and works on a
-  copy of the database (about a second). Keep what was read and indexed from one change to the next, or store it, and
-  preview without a copy. Done before U31.
+- [x] **U10e. A preview that grows less with the database.** [What sources said and the index that matching looks things up
+  in](../design/import-engine/README.md#matching-everything-or-only-what-changed) are kept in memory from one change to the
+  next, until a source writes, which the database tells by a mark of its own. Tests read and index everything too and
+  compare. On a sample of 100,000 payments, after the first preview, a merge or rename of an account with 4,800 payments
+  takes about 6 seconds where it took 10, and saying that one payment didn't happen about 2.5 where it took 6.5, each
+  besides the copy of the database. What still grows with the database is U10f.
+- [ ] **U10f. The rest of what grows with the database.** The first preview after opening a database or adding a source still
+  reads and indexes every record. Every preview still works on a copy of the database (about a second on 100,000 payments),
+  reads all decisions and the account of every line twice, goes over every record to find what statements cover, and a merge
+  recognises every account and asset again. What is kept is some 375 MB on 100,000 payments, which a phone may not have:
+  measure it there. Done before U31.
 - [x] **U11. Design:** [Sources](../design/ui/sources.md), with adding and the report. One report, before and after, for everything
   that is added together: a normal month is a sentence and the balances, and only what isn't normal is unfolded.
 - [x] **U11a. A report of what will be added.** It says what each payment was and is, which sources caused it, each source's

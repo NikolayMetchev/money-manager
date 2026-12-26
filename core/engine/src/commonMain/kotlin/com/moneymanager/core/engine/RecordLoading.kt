@@ -3,7 +3,6 @@ package com.moneymanager.core.engine
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.core.db.sql.MatchingShape
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.db.sql.RecordsForMatching
 import com.moneymanager.core.model.OrderNumber
@@ -26,7 +25,8 @@ internal class LoadedRecords(
 
 /** What only sources change. */
 internal class SourceRows(
-    val shape: MatchingShape,
+    /** Another one after any write of what sources said, which the database sees to itself. */
+    val mark: String,
     /** The lines of each record, in the order that records are read. */
     val lines: Map<Long, List<RecordsForMatching>>,
     val identifiers: Map<Long, Set<TransactionIdentifier>>,
@@ -58,21 +58,21 @@ internal class Evidence(
 internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> = loadRecords().records
 
 /**
- * The records as they are now. With what was read [before] in the same request, which brought no source since, only what
+ * The records as they are now. With what was read [before], if nothing that sources said has been written since, only what
  * has changed is read and made again, and a record that is as it was is the very same one.
  */
 internal suspend fun MoneyManagerDatabase.loadRecords(before: LoadedRecords? = null): LoadedRecords {
     val evidence = evidence()
-    val shape = ledgerQueries.matchingShape(WORKED_OUT_SET_ASIDE).awaitAsOne()
-    val kept = before?.takeIf { it.source.shape == shape && it.evidence.adoptions.records == evidence.adoptions.records }
+    val mark = sourceMarkQueries.sourceMark().awaitAsOne()
+    val kept = before?.takeIf { it.source.mark == mark && it.evidence.adoptions.records == evidence.adoptions.records }
     if (kept == null) {
-        val source = sourceRows(shape, evidence.adoptions.records)
+        val source = sourceRows(mark, evidence.adoptions.records)
         return LoadedRecords(source.lines.map { [id, lines] -> record(id, lines, source, evidence) }, source, evidence)
     }
     val lines = recognisedLines(kept.source.lines, evidence)
     val dirty = evidence.changedSince(kept.evidence)
     val old = kept.records.associateBy { it.id }
-    val source = SourceRows(shape, lines, kept.source.identifiers, kept.source.orders, kept.source.rows)
+    val source = SourceRows(mark, lines, kept.source.identifiers, kept.source.orders, kept.source.rows)
     val records =
         lines.map { [id, read] ->
             val previous = old.getValue(id)
@@ -87,11 +87,11 @@ internal suspend fun MoneyManagerDatabase.loadRecords(before: LoadedRecords? = n
 }
 
 private suspend fun MoneyManagerDatabase.sourceRows(
-    shape: MatchingShape,
+    mark: String,
     adopted: Set<Long>,
 ): SourceRows =
     SourceRows(
-        shape,
+        mark,
         ledgerQueries.recordsForMatching(WORKED_OUT_SET_ASIDE, adopted).awaitAsList().groupBy { it.id },
         matchingEvidenceQueries
             .allIdentifiers()
