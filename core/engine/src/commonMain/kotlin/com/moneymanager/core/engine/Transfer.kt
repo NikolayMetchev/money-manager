@@ -90,9 +90,9 @@ data class PdfContent(
 
 /**
  * One save: files to read, sources to remove, restore or erase, and a person's edits and decisions, all applied as one change or
- * not at all. Decisions are withdrawn first, then files are read, then sources change, then edits, then new decisions, so a form
- * can edit an account and decide about the records it just read. [time] says on which device too. What it all means for the
- * transactions is worked out once, at the end.
+ * not at all. Decisions are withdrawn first, then files are read, then sources change, then edits, typed records and new
+ * decisions, so a form can edit an account and decide about the records it just read. [time] says on which device too.
+ * What it all means for the transactions is worked out once, at the end.
  */
 data class ImportRequest(
     val files: List<FileBatch> = emptyList(),
@@ -103,6 +103,8 @@ data class ImportRequest(
     val downloads: List<DownloadBatch> = emptyList(),
     val folderLinks: List<FolderLink> = emptyList(),
     val keepReplacedSources: Set<SourceKey> = emptySet(),
+    /** Payments, exchanges, fees and parts that a person typed, saved before the new decisions, which can be about them. */
+    val typed: List<TypedRecord> = emptyList(),
 )
 
 internal data class Movement(
@@ -132,6 +134,8 @@ internal data class Line(
     /** The account and the asset a person said this line is really about, if those decisions are in force. */
     val accountCorrection: Decided<Named>? = null,
     val assetCorrection: Decided<Named>? = null,
+    /** A person said that this line is one side of an exchange. */
+    val decidedExchange: Boolean = false,
     /** The facts a person chose to believe this line for, and the decision for each. */
     val chosen: Map<ChosenFact, Long> = emptyMap(),
     /** The figure it counts towards. */
@@ -220,6 +224,8 @@ internal data class Record(
     val stated: List<Line> = emptyList(),
     /** Its stated balances are all its account holds. */
     val allBalances: Boolean = false,
+    /** A person typed it only to say what an amount was made of. */
+    val onlyItemises: Boolean = false,
 ) {
     /** It speaks for an account. What a person typed as an answer only claims. */
     val speaks: Boolean get() = lines.any { it.standing == Standing.Own }

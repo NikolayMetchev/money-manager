@@ -306,21 +306,20 @@ A refund takes the category of its purchase, unless it has its own. Both count, 
 
 ## What can be done
 
-Each save is one [`ImportRequest`](../import-engine/README.md#ways-in). **New** is what [has to be
-added](#what-has-to-be-added).
+Each save is one [`ImportRequest`](../import-engine/README.md#ways-in).
 
 | A person | It becomes | Undone by |
 |---|---|---|
-| Adds a payment, an exchange, or one like this | A typed record (**new**) | Removing it |
-| Changes one that was typed | The typed record, changed (**new**). It needs no decision | Changing it back |
+| Adds a payment, an exchange, or one like this | A typed record | Removing it |
+| Changes one that was typed | The typed record, changed. It needs no decision | Changing it back |
 | Changes the amount | `CorrectAmounts`, with every side in one | `Withdraw` ("Put back") |
 | Changes the date or the description | `CorrectDate`, `CorrectDescription` | `Withdraw` |
 | Changes an account or a currency | `CorrectAccount`, `CorrectAsset` | `Withdraw` |
 | Uses what another record says | [`Believe`](evidence.md#what-can-be-done) | `Withdraw` |
-| Adds an account or a fee that no source has | A typed record with that amount, and `SameEvent` (**new**, together) | Removing it |
-| Says what it was made of | A typed record that only [itemises](../database/records.md#2-work-out-the-legs) (**new**) | Removing it |
+| Adds an account or a fee that no source has | A typed record with that amount, and `SameEvent`, together | Removing it |
+| Says what it was made of | A typed record that only [itemises](../database/records.md#2-work-out-the-legs) | Removing it |
 | Joins two | `SameEvent` with `same = true`, for one record of each. `Withdraw` for what they were told apart by | `Withdraw` |
-| Says what the difference was | With it: a typed fee, that it is an exchange (**new**), or `CorrectAmounts` | `Withdraw`, or removing it |
+| Says what the difference was | With it: a typed fee, that it is an exchange (`Exchanged`, of both sides), or `CorrectAmounts` | `Withdraw`, or removing it |
 | Says that it didn't happen, or shouldn't count | `Void`, with the reason | `Withdraw` |
 | Says that it did happen, though its source says declined | `Happened`, or `Believe` if another record says so | `Withdraw` |
 | Gives, changes or removes a detail | `SetAttribute`, `RemoveAttribute` | `Withdraw` |
@@ -427,22 +426,6 @@ rows that are on the screen or near it are kept.
 | A preview, or saving | `previewRequest`, `ImportPreview.confirm`, `applyRequest`, and `applyUnlessMore` to save at once when no other transaction would change | Seconds. Nobody waits |
 
 ### What has to be added
-
-**What a person types** (U7b), in the engine. The [design](../database/records.md#reading-a-source) has it, and only
-`AnswerGap` writes such a record so far:
-
-- **A typed record in a request:** a time, a description, attributes, and lines like `AnswerLine`, which also say if they are
-  exchanged, a fee of another line, and what they were made of. All are claims, as a person is no account's statement.
-- **Change, remove, restore and erase one,** by a `SourceKey` of its own. `changeFileSource` only finds files and downloads.
-  Changing one keeps its ids and decisions, by the [same rules](../import-engine/batch.md#importing-the-same-file-again) as a
-  file.
-- **Decisions of the same request can be about it,** so that a new payment is saved with its category, and a fee with
-  `SameEvent`.
-- **[Itemising](../database/records.md#2-work-out-the-legs) never decides an amount.** Otherwise a receipt typed for 50.00 would
-  disagree with the bank, once that says 47.30.
-- **Joining two that differ:** by a fee, which is typed, or as an exchange, for which both lines have to be marked as
-  exchanged. Now both are refused as not adding up, though
-  [matching](../import-engine/matching.md#an-amount-that-includes-a-fee) promises them.
 
 **A date and a time for each amount** (U7c). The [design](../database/transactions.md#schema) has them, and the database has
 one date for the whole transaction, without a time. So a day's payments are in the order they were added, and an account

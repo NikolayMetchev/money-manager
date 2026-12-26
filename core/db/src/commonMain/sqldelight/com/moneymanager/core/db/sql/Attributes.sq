@@ -194,3 +194,6 @@ SELECT record_line_id, description, amount FROM record_sub_line ORDER BY record_
 
 clearLineFigure:
 DELETE FROM record_line_figure WHERE record_line_id = ?;
+
+clearLineSubLines:
+DELETE FROM record_sub_line WHERE record_line_id = ?;

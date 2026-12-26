@@ -17,6 +17,8 @@ internal class DecisionsInForce(
     val assets: Map<Long, Decided<Long>>,
     val chosen: Map<Long, Map<ChosenFact, Long>>,
     val records: Map<Long, RecordDecisions>,
+    /** The lines that a person said are one side of an exchange. */
+    val exchanged: Set<Long>,
 )
 
 internal suspend fun MoneyManagerDatabase.decisionsInForce(): DecisionsInForce {
@@ -54,7 +56,13 @@ internal suspend fun MoneyManagerDatabase.decisionsInForce(): DecisionsInForce {
         (dates.keys + descriptions.keys + same.keys + voids.keys + happened.keys).associateWith {
             RecordDecisions(dates[it], descriptions[it], same[it].orEmpty(), voids[it], happened[it])
         }
-    return DecisionsInForce(amounts, accounts, assets, chosen, records)
+    val exchanged =
+        queries
+            .exchangesInForce()
+            .awaitAsList()
+            .map { it.record_line_id }
+            .toSet()
+    return DecisionsInForce(amounts, accounts, assets, chosen, records, exchanged)
 }
 
 /** A typed date is kept as the start of that day in UTC, so it reads back as the same day everywhere. */

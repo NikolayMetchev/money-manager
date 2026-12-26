@@ -210,6 +210,16 @@ CREATE TABLE decision_happened (
     FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
 );
 
+-- The line is one side of an exchange, as a person says.
+CREATE TABLE decision_exchanged (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    record_line_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_exchanged_line ON decision_exchanged(record_line_id);
+
 CREATE TABLE decision_asset (
     decision_id INTEGER PRIMARY KEY NOT NULL,
     record_line_id INTEGER NOT NULL,
@@ -257,6 +267,7 @@ BEGIN
     DELETE FROM decision_same_event WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_void WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_happened WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_exchanged WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_asset WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_asset_symbol WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_refund WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
@@ -289,6 +300,13 @@ SELECT decision.id AS decision_id, decision.change_id
 FROM decision
 WHERE NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision.id)
   AND NOT EXISTS (SELECT 1 FROM decision_unpaired WHERE decision_unpaired.decision_id = decision.id);
+
+-- The lines that are one side of a trade: as their source said, or as a person did.
+CREATE VIEW exchanged_line AS
+SELECT record_line_id FROM record_line_exchanged
+UNION
+SELECT decision_exchanged.record_line_id FROM decision_exchanged
+JOIN decision_in_force ON decision_in_force.decision_id = decision_exchanged.decision_id;
 
 decisionsForReview:
 SELECT decision_unpaired.* FROM decision_unpaired
@@ -486,6 +504,7 @@ lineDecisionDetails:
 SELECT decision_id, 'AMOUNT' AS kind, amount AS detail FROM decision_amount WHERE record_line_id = :line
 UNION ALL SELECT decision_id, 'ACCOUNT', CAST(account_id AS TEXT) FROM decision_account WHERE record_line_id = :line
 UNION ALL SELECT decision_id, 'ASSET', CAST(asset_id AS TEXT) FROM decision_asset WHERE record_line_id = :line
+UNION ALL SELECT decision_id, 'EXCHANGED', '' FROM decision_exchanged WHERE record_line_id = :line
 UNION ALL SELECT decision_id, 'USE_LINE', fact FROM decision_use_line WHERE record_line_id = :line
 ORDER BY decision_id;
 
@@ -494,6 +513,9 @@ DELETE FROM decision_account WHERE decision_id = ?;
 
 clearAssetTarget:
 DELETE FROM decision_asset WHERE decision_id = ?;
+
+clearExchangedTarget:
+DELETE FROM decision_exchanged WHERE decision_id = ?;
 
 clearUseLineTarget:
 DELETE FROM decision_use_line WHERE decision_id = ?;
@@ -541,6 +563,12 @@ BEGIN
 END;
 
 CREATE TRIGGER link_source_decision_asset AFTER INSERT ON decision_asset
+BEGIN
+    INSERT OR IGNORE INTO decision_source (decision_id, source_id)
+    SELECT new.decision_id, source_id FROM record_line WHERE id = new.record_line_id;
+END;
+
+CREATE TRIGGER link_source_decision_exchanged AFTER INSERT ON decision_exchanged
 BEGIN
     INSERT OR IGNORE INTO decision_source (decision_id, source_id)
     SELECT new.decision_id, source_id FROM record_line WHERE id = new.record_line_id;
@@ -740,3 +768,11 @@ SELECT EXISTS (SELECT 1 FROM decision_category WHERE decision_id = :decision)
     OR EXISTS (SELECT 1 FROM decision_attribute WHERE decision_id = :decision)
     OR EXISTS (SELECT 1 FROM decision_attribute_removed WHERE decision_id = :decision)
     OR EXISTS (SELECT 1 FROM decision_refund WHERE decision_id = :decision);
+
+markExchanged:
+INSERT INTO decision_exchanged (decision_id, record_line_id) VALUES (?, ?);
+
+exchangesInForce:
+SELECT decision_exchanged.decision_id, decision_exchanged.record_line_id FROM decision_exchanged
+JOIN decision_in_force ON decision_in_force.decision_id = decision_exchanged.decision_id
+ORDER BY decision_exchanged.decision_id;

@@ -102,13 +102,19 @@ internal fun matchAll(records: List<Record>): Matched {
                     group.none { sameEvent(answer, it) == false } &&
                         group.any { !it.speaks && answer.identifiers.intersect(it.identifiers).isNotEmpty() }
                 }
-                ?: groups.singleOrNull { group -> group.none { sameEvent(answer, it) == false } && group.any { claimedBy(answer, it) } }
+                // What only says what an amount was made of joins what a person says it is part of, and nothing else.
+                ?: groups
+                    .takeUnless { answer.onlyItemises }
+                    ?.singleOrNull { group -> group.none { sameEvent(answer, it) == false } && group.any { claimedBy(answer, it) } }
         if (group == null) {
             groups += mutableListOf(answer)
             continue
         }
         group += answer
-        val alone = groups.filter { it.size == 1 && it !== group && claimedBy(answer, it.single()) && !refusedBetween(it, group) }
+        val alone =
+            groups.filter {
+                !answer.onlyItemises && it.size == 1 && it !== group && claimedBy(answer, it.single()) && !refusedBetween(it, group)
+            }
         alone.firstOrNull()?.let { other ->
             group += other
             groups.remove(other)
