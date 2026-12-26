@@ -305,6 +305,9 @@ func (*kmpLang) GenerateRules(args language.GenerateArgs) language.GenerateResul
 		if kc.testFlaky {
 			t.SetAttr("flaky", true)
 		}
+		if kc.testShardCount > 0 {
+			t.SetAttr("shard_count", kc.testShardCount)
+		}
 		if res, ok := resourceGlob(args.Dir, "Test"); ok {
 			t.SetAttr("resources", res)
 		}

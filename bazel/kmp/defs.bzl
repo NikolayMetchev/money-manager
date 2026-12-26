@@ -569,6 +569,7 @@ def kmp_test(
         resources = [],
         jvm_flags = [],
         flaky = False,
+        shard_count = None,
         device_srcs = [],
         device_deps = [],
         device_manifest = None,
@@ -626,6 +627,8 @@ def kmp_test(
         jvm_flags: more JVM flags for the JVM test (Gradle's `systemProperty`s: headless Compose Desktop tests).
         flaky: retry a failing JVM test up to twice more, as the Gradle test-retry plugin does for the Compose
             modules (`maxRetries = 2`).
+        shard_count: split the JVM and Android host tests' cases over this many actions, which run at once (the native
+            and browser tests aren't split).
         device_srcs: `androidDeviceTest`'s sources: `src/androidDeviceTest/kotlin` and whatever `srcDir`s the
             module's Gradle build adds to it (the Compose UI modules share `src/commonTest/kotlin`).
         device_deps: `androidDeviceTest` dependencies, by module label.
@@ -677,7 +680,7 @@ def kmp_test(
             target_compatible_with = JVM_ONLY,
         )
         _unused_deps(name, lib, declared, keep_deps)
-        _jvm_test(name + "_jvm", lib, size, flaky, jvm_flags, data, [], JVM_ONLY)
+        _jvm_test(name + "_jvm", lib, size, flaky, shard_count, jvm_flags, data, [], JVM_ONLY)
     android_fragments = _jvm_fragments("Test", common_srcs, jvm_android_srcs, android_srcs, "androidHost")
     if android and android_fragments.srcs:
         lib = name + "_android_lib"
@@ -698,7 +701,7 @@ def kmp_test(
                 [r for r in resources if "/src/jvmTest/" not in "/" + r],
             ),
         )
-        _jvm_test(name + "_android", lib, size, flaky, [], data, [Label("//bazel/kmp/android:mockable_android_jar")], ANDROID_ONLY)
+        _jvm_test(name + "_android", lib, size, flaky, shard_count, [], data, [Label("//bazel/kmp/android:mockable_android_jar")], ANDROID_ONLY)
     if device_srcs:
         _device_test(name, associate, device_srcs, deps_of_plugins = brought, plugins = plugins, deps = device_deps,
                      manifest = device_manifest, resources = device_resources)
@@ -830,12 +833,13 @@ def _device_test(name, associate, srcs, deps_of_plugins, plugins, deps, manifest
 _COVERAGE_AGENT = str(Label("//bazel/kmp/testing:coverage_agent_deploy.jar"))
 _KOVER_AGENT = str(Label("@kover//:org_jetbrains_kotlinx_kover_jvm_agent"))
 
-def _jvm_test(name, lib, size, flaky, jvm_flags, data, runtime_deps, only):
+def _jvm_test(name, lib, size, flaky, shard_count, jvm_flags, data, runtime_deps, only):
     """A JUnit 4 test over `lib`'s classes, run by KmpJUnitRunner (the JVM tests and the Android host tests)."""
     java_test(
         name = name,
         size = size,
         flaky = flaky,
+        shard_count = shard_count,
         main_class = "com.moneymanager.bazel.kmp.testing.KmpJUnitRunnerKt",
         use_testrunner = False,
         jvm_flags = [
