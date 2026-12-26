@@ -204,12 +204,13 @@ internal suspend fun MoneyManagerDatabase.accountOfAnswer(
     when (account) {
         is AnswerAccount.Known -> account.account.also { requireKind(it, EntityKind.ACCOUNT) }
         is AnswerAccount.Fees -> feeAccountOf(account.account, change)
-        is AnswerAccount.New -> typedAccount(account.name, change, at)
+        is AnswerAccount.New -> namedAccount(account.name, change, at)
+        is AnswerAccount.NewFees -> feeAccountOf(namedAccount(account.name, change, at), change)
         AnswerAccount.Unknown -> error("Callers refuse it")
     }
 
 /** An account that a person names, as what a person types: it goes again if that is undone. A name that is there is that one. */
-private suspend fun MoneyManagerDatabase.typedAccount(
+internal suspend fun MoneyManagerDatabase.namedAccount(
     name: String,
     change: Long,
     at: ChangeStamp,

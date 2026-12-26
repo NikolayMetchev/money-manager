@@ -1,19 +1,26 @@
 package com.moneymanager.pages.why
 
+import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.engine.FactReason
 import com.moneymanager.core.engine.Join
 import com.moneymanager.core.engine.JoinedBy
 import com.moneymanager.core.engine.Rests
+import com.moneymanager.core.queries.Exchanged
 import com.moneymanager.core.queries.SourceKind
 import com.moneymanager.core.queries.SourceSummary
+import com.moneymanager.core.queries.TransactionDetail
+import com.moneymanager.core.queries.exchangeSides
+import com.moneymanager.pages.parts.Signs
 import com.moneymanager.pages.parts.dateText
+import com.moneymanager.pages.parts.figure
+import com.moneymanager.pages.parts.priceSentence
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
-private const val ISO_DATE_LENGTH = 10
+internal const val ISO_DATE_LENGTH = 10
 
 /** "8 May 2026", or what was given if it isn't a date. */
 fun day(text: String): String = runCatching { dateText(LocalDate.parse(text.take(ISO_DATE_LENGTH))) }.getOrDefault(text)
@@ -123,3 +130,24 @@ private fun counted(
     count: Long,
     what: String,
 ): String = if (count == 1L) "one $what" else "$count ${what}s"
+
+/** "Gave 100.00 GBP for 115.00 EUR", and the price where one thing was given for one other. */
+internal fun exchangeSentences(detail: TransactionDetail): Pair<String, String> {
+    val [gave, got] = detail.exchangeSides()
+    if (gave.isEmpty() || got.isEmpty()) return "" to ""
+
+    fun totals(amounts: List<Exchanged>) =
+        amounts
+            .groupBy { it.leg.leg.asset.symbol }
+            .map { [symbol, of] -> symbol to of.fold(BigDecimal.ZERO) { total, one -> total + one.amount } }
+    val given = totals(gave)
+    val received = totals(got)
+
+    fun said(amounts: List<Pair<String, BigDecimal>>) =
+        amounts.joinToString(" and ") { [symbol, amount] -> figure(amount, symbol, signs = Signs.NONE).toString() }
+    val price =
+        given.singleOrNull()?.let { [gaveAsset, gaveAmount] ->
+            received.singleOrNull()?.let { [gotAsset, gotAmount] -> priceSentence(gaveAmount, gaveAsset, gotAmount, gotAsset) }
+        }
+    return "Gave ${said(given)} for ${said(received)}" to price.orEmpty()
+}

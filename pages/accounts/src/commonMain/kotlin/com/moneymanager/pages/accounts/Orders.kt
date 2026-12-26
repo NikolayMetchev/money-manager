@@ -6,11 +6,11 @@ import com.moneymanager.core.queries.Filled
 import com.moneymanager.core.queries.OrderDetail
 import com.moneymanager.core.queries.OrderEntry
 import com.moneymanager.core.queries.OrderTerms
-import com.moneymanager.core.strategy.decimalRatio
 import com.moneymanager.pages.parts.Figure
 import com.moneymanager.pages.parts.Signs
 import com.moneymanager.pages.parts.dateText
 import com.moneymanager.pages.parts.figure
+import com.moneymanager.pages.parts.perOne
 import com.moneymanager.pages.parts.timeText
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -145,22 +145,10 @@ private fun filledLines(
             done >= asked -> "Filled, all of it"
             else -> "Filled, part of it"
         }
-    val average = average(filled.against, filled.asset, decimals)
+    val average = perOne(filled.against, filled.asset, decimals)
     val limit = terms.limitPrice?.let { ", and the limit was ${amountOf(it, terms.against)}" }.orEmpty()
     return listOf(
         "$share: ${amountOf(filled.asset, terms.asset)} for ${amountOf(filled.against, terms.against)}",
         "${amountOf(average, terms.against)} each on average$limit",
     )
-}
-
-/** [total] for one of [quantity], rounded half up to [decimals] places. */
-private fun average(
-    total: BigDecimal,
-    quantity: BigDecimal,
-    decimals: Int,
-): BigDecimal {
-    val half = BigDecimal("5").movePointLeft(decimals + 1)
-    val rounded = (BigDecimal(checkNotNull(decimalRatio(total.abs().toString(), quantity.abs().toString()))) + half).toString()
-    val point = rounded.indexOf('.')
-    return BigDecimal(if (point < 0) rounded else rounded.take(point + 1 + decimals).trimEnd('.'))
 }

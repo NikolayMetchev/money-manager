@@ -29,7 +29,8 @@ internal data class Conclusion(
     private val said: List<Record> get() = records.filterNot { it.onlyItemises }.ifEmpty { records }
 
     /**
-     * When each amount of [legs] happened. A date that a person typed or chose dates the amounts its record knows about.
+     * When each amount of [legs] happened. A date that a person typed or chose dates the amounts its record knows about,
+     * and one of the account's own statement before one of a record that only names the account.
      * Otherwise it is what the account's own statement says, else what the others that name the amount say. An amount
      * that no record supports has the transaction's.
      */
@@ -39,7 +40,7 @@ internal data class Conclusion(
                 val lines = leg.lines.map { it.id }.toSet()
                 val supporting = said.filter { record -> record.lines.any { it.id in lines } }
                 val own = supporting.filter { record -> record.ownLines().any { it.id in lines } }
-                decidedTime(supporting) ?: earliest(own.ifEmpty { supporting })
+                decidedTime(own) ?: decidedTime(supporting) ?: earliest(own.ifEmpty { supporting })
             }
         val rest by lazy { known.filterNotNull().minOrNull() ?: decidedTime(said) ?: checkNotNull(earliest(said)) }
         known.map { it ?: rest }

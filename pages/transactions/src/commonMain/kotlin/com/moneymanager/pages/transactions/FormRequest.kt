@@ -68,12 +68,17 @@ private fun FormLine.typed(
 
 /** A fee is taken from who paid it and put on their fee account, which the engine opens if there is none. */
 private fun FormFee.typed(at: Int): List<TypedLine> {
-    val payer = requireNotNull(account as? FormAccount.Known) { "A fee needs an account that is there already" }
     val asset = requireNotNull(asset)
     val amount = number(amount)
+    val [payer, fees] =
+        when (val account = account) {
+            is FormAccount.Known -> AnswerAccount.Known(account.id) to AnswerAccount.Fees(account.id)
+            is FormAccount.Typed -> AnswerAccount.New(account.name.trim()) to AnswerAccount.NewFees(account.name.trim())
+            FormAccount.Nobody, null -> error("Choose the account that paid the fee")
+        }
     return listOf(
-        TypedLine(AnswerAccount.Known(payer.id), asset, -amount),
-        TypedLine(AnswerAccount.Fees(payer.id), asset, amount, feeOf = at),
+        TypedLine(payer, asset, -amount),
+        TypedLine(fees, asset, amount, feeOf = at),
     )
 }
 
@@ -98,15 +103,24 @@ private fun PaymentForm.attributes(): Map<String, String> =
 private fun PaymentForm.time(
     zone: TimeZone,
     today: LocalDate,
+): EventTime = eventTime(date, time, zone, today)
+
+private fun eventTime(
+    date: String,
+    time: String,
+    zone: TimeZone,
+    today: LocalDate,
 ): EventTime {
     val day = requireNotNull(typedDate(date, today)) { "This isn't a date" }
     val clock = time.takeIf { it.isNotBlank() }?.let(::typedTime) ?: return EventTime.DateOnly(day)
     return EventTime.Exact(day.atTime(clock).toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE))
 }
 
+/** An amount, apart from how a person split it and when it was counted. */
+private fun FormLine.plain() = copy(parts = emptyList(), date = null, time = "")
+
 /** The amounts, their sides and what they were made of, apart from how a person split them. */
-private fun PaymentForm.money() =
-    Triple(gave.map { it.copy(parts = emptyList()) }, received.map { it.copy(parts = emptyList()) }, fees to exchange)
+private fun PaymentForm.money() = Triple(gave.map { it.plain() }, received.map { it.plain() }, fees to exchange)
 
 private fun PaymentForm.parts() = (gave + received).map { it.leg to it.parts }.filter { it.second.isNotEmpty() }
 
@@ -141,7 +155,7 @@ private fun PaymentForm.replacing(
 /** What the form is compared with: as it was opened, with what "Put back" already takes back. */
 private fun OpenForm.baseline(form: PaymentForm): PaymentForm =
     corrections
-        .filter { form.putBack.containsAll(it.decisions) }
+        .filter { it.decisions.isNotEmpty() && form.putBack.containsAll(it.decisions) }
         .fold(this.form) { before, correction -> correction.putBack(before) }
 
 /** Gathers one request out of what was changed. Null if nothing was. */
@@ -196,7 +210,9 @@ internal class FormChange(
         if (shape.retyped != null) {
             retype(timeChanged, descriptionChanged)
         } else {
-            if (timeChanged) {
+            if (was.dated) {
+                redate()
+            } else if (timeChanged) {
                 val time = form.time(zone, today)
                 val dating = (shape.detail.supporting.map { it.record } + all.take(1)).distinct()
                 dating.forEach { decisions += RequestDecision.CorrectDate(it, time) }
@@ -213,6 +229,36 @@ internal class FormChange(
         decisions += form.putBack.map { RequestDecision.Withdraw(it) }
         if (listOf(decisions, records, edits).all { it.isEmpty() } && removed.isEmpty()) return null
         return ImportRequest(time = stamp, typed = records, decisions = decisions, sourceChanges = removed, edits = edits)
+    }
+
+    /**
+     * Gives the amounts that a person dated their dates, on the records of the accounts' own statements. A record that
+     * also names the other side would date that too, so then the other side keeps its own.
+     */
+    private fun redate() {
+        val before = (was.gave + was.received).filter { it.leg != null }.associateBy { requireNotNull(it.leg) }
+        val now = (form.gave + form.received).associateBy { it.leg }
+
+        fun records(leg: Long): List<Long> {
+            val said = shape.supporting(leg)
+            return said
+                .filter { it.own }
+                .ifEmpty { said }
+                .map { it.record }
+                .distinct()
+        }
+        val changed =
+            before.keys.filter { leg ->
+                val new = now[leg] ?: return@filter false
+                new.date != before.getValue(leg).date || new.time != before.getValue(leg).time
+            }
+        val reached = changed.flatMap(::records).toSet()
+        val kept = before.keys.filter { leg -> shape.supporting(leg).any { it.record in reached } }
+        for (leg in (changed + kept).distinct()) {
+            val line = now[leg] ?: before.getValue(leg)
+            val time = eventTime(line.date ?: form.date, line.time, zone, today)
+            records(leg).forEach { decisions += RequestDecision.CorrectDate(it, time) }
+        }
     }
 
     /** What only a person typed is typed again, so that nothing has to overrule it. */
@@ -323,8 +369,10 @@ internal class FormChange(
             fun List<FormLine>.added(other: List<FormLine>) =
                 filter { line ->
                     typedOnly(line.leg) &&
-                        line.leg.let { leg -> leg == null || shape.added(leg) || line != other.firstOrNull { it.leg == leg } }
-                }.map { it.copy(parts = emptyList()) }
+                        line.leg.let { leg ->
+                            leg == null || shape.added(leg) || line.plain() != other.firstOrNull { it.leg == leg }?.plain()
+                        }
+                }.map { it.plain() }
             val before = was.gave + was.received
             return Triple(gave.added(before), received.added(before), fees.filter { typedOnly(it.leg) })
         }
@@ -332,8 +380,8 @@ internal class FormChange(
         val [gave, received, fees] = form.addedLines()
         val [oldGave, oldReceived, oldFees] =
             Triple(
-                was.gave.filter { it.leg?.let(shape::added) == true }.map { it.copy(parts = emptyList()) },
-                was.received.filter { it.leg?.let(shape::added) == true }.map { it.copy(parts = emptyList()) },
+                was.gave.filter { it.leg?.let(shape::added) == true }.map { it.plain() },
+                was.received.filter { it.leg?.let(shape::added) == true }.map { it.plain() },
                 was.fees.filter { it.leg?.let(shape::added) == true },
             )
         val exchangeAdded = form.exchange != was.exchange && (oldGave + oldReceived).isNotEmpty()

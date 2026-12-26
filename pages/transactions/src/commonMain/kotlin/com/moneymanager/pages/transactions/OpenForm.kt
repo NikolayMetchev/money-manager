@@ -9,15 +9,21 @@ import com.moneymanager.core.queries.RecordDetail
 import com.moneymanager.core.queries.RecordLineDetail
 import com.moneymanager.core.queries.SupportingLine
 import com.moneymanager.core.queries.TransactionDetail
+import com.moneymanager.core.queries.feeLegs
 import com.moneymanager.pages.parts.timeText
 import com.moneymanager.pages.why.called
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 private const val ISO_DATE_LENGTH = 10
 
 /** Which field of the form something is about. */
 sealed interface FieldAt {
-    data object Date : FieldAt
+    /** The form's date, or that of the amount [leg] where each has its own. */
+    data class Date(
+        val leg: Long? = null,
+    ) : FieldAt
 
     data object Description : FieldAt
 
@@ -43,6 +49,9 @@ data class Correction(
 ) {
     /** [form] with the source's value again, to be saved with the rest of it. */
     fun putBack(form: PaymentForm): PaymentForm = back(form).copy(putBack = form.putBack + decisions)
+
+    /** Whether [form] still has something to put back. */
+    fun offeredOn(form: PaymentForm): Boolean = if (decisions.isEmpty()) putBack(form) != form else !form.putBack.containsAll(decisions)
 }
 
 /** A form as it was opened. */
@@ -55,6 +64,10 @@ data class OpenForm(
     val added: Set<Long> = emptySet(),
     /** The name of who says each amount, or that a person added it. */
     val saidBy: Map<Long, String> = emptyMap(),
+    /** The lines that support each amount, which tell it from the others after a save has worked the amounts out again. */
+    val supporting: Map<Long, Set<Long>> = emptyMap(),
+    /** The account and asset of each amount, for one that no line supports. */
+    val ends: Map<Long, String> = emptyMap(),
 )
 
 /** What a transaction is made of, as its form needs it. */
@@ -85,25 +98,8 @@ internal class Shape(
     /** An amount that only a person added. */
     fun added(leg: Long): Boolean = supporting(leg).let { said -> said.isNotEmpty() && said.all { it.record in typed } }
 
-    fun legOf(line: Long): Long? = lines[line]?.leg
-
-    /** The amount given that a typed fee is part of, when the statement's own amount already held it. */
-    private fun payerOf(charged: Long): Long? {
-        val line = lines[charged] ?: return null
-        return detail.legs
-            .firstOrNull { it.leg.amount < BigDecimal.ZERO && it.leg.account.name == line.account && it.leg.asset.symbol == line.asset }
-            ?.leg
-            ?.id
-    }
-
     /** The legs that are fees, each with the leg of the account that paid it. */
-    val fees: Map<Long, Long> =
-        detail.feeOf.entries
-            .mapNotNull { [fee, charged] ->
-                val feeLeg = legOf(fee) ?: return@mapNotNull null
-                val paid = legOf(charged) ?: payerOf(charged) ?: return@mapNotNull null
-                feeLeg to paid
-            }.toMap()
+    val fees: Map<Long, Long> = detail.feeLegs()
 
     /** The fees that an amount that was given holds. */
     fun feesPaidBy(leg: Long): BigDecimal =
@@ -144,10 +140,17 @@ internal fun openForm(
     time: LocalTime?,
     corrections: Corrections,
     symbols: Map<String, Long>,
+    zone: TimeZone,
 ): OpenForm {
     val shape = Shape(detail)
     val gave = mutableListOf<FormLine>()
     val received = mutableListOf<FormLine>()
+    val days =
+        detail.legs
+            .filter { it.leg.id !in shape.fees }
+            .map { it.leg.date.take(ISO_DATE_LENGTH) }
+            .distinct()
+    val dated = days.size > 1
     val fees = mutableListOf<FormFee>()
     for (leg in detail.legs.sortedWith(compareBy<LegDetail> { it.leg.amount }.thenBy { it.leg.id })) {
         val id = leg.leg.id
@@ -160,7 +163,21 @@ internal fun openForm(
         } else if (amount > BigDecimal.ZERO) {
             // An amount that was only a fee is shown as the fee, and not again here.
             val parts = leg.parts.map { FormPart(it.description, partShown(it.amount, out)) }
-            val line = FormLine(shape.account(leg), amount.toString(), shape.asset(leg), id, parts)
+            val line =
+                FormLine(
+                    shape.account(leg),
+                    amount.toString(),
+                    shape.asset(leg),
+                    id,
+                    parts,
+                    leg.leg.date
+                        .take(ISO_DATE_LENGTH)
+                        .takeIf { dated },
+                    leg.leg.time
+                        ?.takeIf { dated }
+                        ?.let { timeText(it.toLocalDateTime(zone).time) }
+                        .orEmpty(),
+                )
             if (out) gave += line else received += line
         }
     }
@@ -194,12 +211,16 @@ internal fun openForm(
     return OpenForm(
         detail.id,
         form,
-        correctionsOf(shape, corrections, symbols),
+        correctionsOf(shape, corrections, symbols, dated),
         detail.legs
             .map { it.leg.id }
             .filter(shape::added)
             .toSet(),
         saidBy,
+        detail.legs.associate { leg -> leg.leg.id to shape.supporting(leg.leg.id).mapTo(mutableSetOf()) { it.line } },
+        detail.legs.associate { leg ->
+            leg.leg.id to "${leg.leg.account.name} ${leg.leg.asset.symbol} ${leg.leg.amount < BigDecimal.ZERO}"
+        },
     )
 }
 
@@ -207,16 +228,17 @@ private fun correctionsOf(
     shape: Shape,
     held: Corrections,
     symbols: Map<String, Long>,
+    dated: Boolean,
 ): List<Correction> {
     val found = mutableListOf<Correction>()
 
     fun who(record: RecordDetail) = record.source.called()
 
-    val dated = shape.detail.records.filter { it.id in held.dates }
-    if (dated.isNotEmpty()) {
-        val source = dated.first()
+    val redated = shape.detail.records.filter { it.id in held.dates && !dated }
+    if (redated.isNotEmpty()) {
+        val source = redated.first()
         found +=
-            Correction(FieldAt.Date, "${who(source)} says ${day(source.date)}", dated.flatMap { held.dates[it.id].orEmpty() }.toSet()) {
+            Correction(FieldAt.Date(), "${who(source)} says ${day(source.date)}", redated.flatMap { held.dates[it.id].orEmpty() }.toSet()) {
                 it.copy(date = source.date.take(ISO_DATE_LENGTH), time = "")
             }
     }
@@ -256,6 +278,24 @@ private fun correctionsOf(
                     back(it, line)
                 }
         }
+        val own =
+            shape
+                .supporting(id)
+                .filter { it.own }
+                .ifEmpty { shape.supporting(id) }
+                .map { it.record }
+        // A save dates the other side too, to keep it, so only a date that differs from the source's is one that was changed.
+        // It is put back by dating it as the source does: withdrawing would leave the other record to date it.
+        own
+            .firstOrNull { dated && it in held.dates }
+            ?.let(shape.records::get)
+            ?.takeIf { it.date.take(ISO_DATE_LENGTH) != leg.leg.date.take(ISO_DATE_LENGTH) }
+            ?.let { record ->
+                found +=
+                    Correction(FieldAt.Date(id), "${who(record)} says ${day(record.date)}", emptySet()) { form ->
+                        form.changingLine(id) { it.copy(date = record.date.take(ISO_DATE_LENGTH), time = "") }
+                    }
+            }
         correction(FieldAt.Amount(id), held.amounts, { it.amount.shown() }) { form, line ->
             val paid = if (out) shape.feesPaidBy(id) else BigDecimal.ZERO
             val amount = (line.amount.abs() - paid).toString()

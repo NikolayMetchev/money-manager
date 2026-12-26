@@ -132,4 +132,13 @@ class WhyPagesTest {
 
             assertEquals(before, assertNotNull(pages.transaction(id)).descriptionFact.value)
         }
+
+    @Test
+    fun `an exchange of the sample says what was given for what and its price`() =
+        sample { database, pages ->
+            val exchanges = pages.every(database).filter { it.exchange.isNotEmpty() }
+            assertTrue(exchanges.isNotEmpty())
+            assertTrue(exchanges.all { it.exchange.startsWith("Gave ") && " for " in it.exchange })
+            assertTrue(exchanges.any { it.price.startsWith("1 ") && " was " in it.price }, exchanges.first().price)
+        }
 }
