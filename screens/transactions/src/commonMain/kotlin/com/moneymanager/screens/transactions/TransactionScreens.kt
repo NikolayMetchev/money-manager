@@ -28,6 +28,11 @@ data class PaymentFormRef(
     val transaction: Long?,
 ) : PageRef
 
+/** Joining [transaction] with another payment. */
+data class JoinRef(
+    val transaction: Long,
+) : PageRef
+
 /** A form as it was sent, to open again with what was typed if it couldn't be saved. */
 internal data class Sent(
     val open: OpenForm,
@@ -67,24 +72,20 @@ class TransactionScreens(
         }
 
     override fun page(ref: PageRef): PaneContent? =
-        when (ref) {
-            is TransactionListRef -> {
-                ({ FilteredList(pages, ref) })
-            }
-
-            is PaymentFormRef -> {
-                (
-                    {
-                        PaymentFormPage(pages, ref.transaction, today(), sent[ref.transaction ?: ADDING]) {
-                            sent[it.open.transaction ?: ADDING] = it
-                        }
+        if (ref is TransactionListRef) {
+            ({ FilteredList(pages, ref) })
+        } else if (ref is JoinRef) {
+            ({ JoinPage(pages, ref.transaction) })
+        } else if (ref is PaymentFormRef) {
+            (
+                {
+                    PaymentFormPage(pages, ref.transaction, today(), sent[ref.transaction ?: ADDING]) {
+                        sent[it.open.transaction ?: ADDING] = it
                     }
-                )
-            }
-
-            else -> {
-                null
-            }
+                }
+            )
+        } else {
+            null
         }
 
     override fun overlay(): (@Composable () -> Unit) = { SaveQuestion(pages) }

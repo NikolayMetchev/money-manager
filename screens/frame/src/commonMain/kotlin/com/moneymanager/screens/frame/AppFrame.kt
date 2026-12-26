@@ -134,6 +134,7 @@ fun AppFrame(
                             revision = revision,
                             opens = { moveTo(navigation.open(location.opened(depth, it))) },
                             replaces = { moveTo(navigation.open(location.opened(maxOf(depth - 1, 0), it))) },
+                            replacesOpener = { moveTo(navigation.open(location.opened(maxOf(depth - 2, 0), it))) },
                             goes = ::goTo,
                             narrows = ::showOnly,
                             closes = { if (depth > 0) moveTo(navigation.up(location.closed(depth))) },

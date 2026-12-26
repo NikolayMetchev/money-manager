@@ -29,7 +29,7 @@ internal fun moment(
     }.getOrDefault(text)
 
 /** What a source is called: a file's or a connection's name, else what was typed. */
-internal fun SourceSummary.called(): String =
+fun SourceSummary.called(): String =
     when {
         name.isNotEmpty() -> name
         kind == SourceKind.TYPED -> "Typed by you"

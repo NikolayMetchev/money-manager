@@ -415,8 +415,10 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   adds a payment between two accounts and changes one, with its category and details. Saving doesn't keep a person
   waiting, asks when more than this payment changes, and can be undone. A payment can be marked as not having happened,
   given a category, and matched to the purchase it refunds.
-- [ ] **U8a. Join one payment with another**, from [Transactions](../design/ui/transactions.md): what is likely, the two side
-  by side, and what became of a difference. With the matching queries it needs.
+- [x] **U8a. Join one payment with another**, from [Transactions](../design/ui/transactions.md): what is likely, the two side
+  by side, and what became of a difference. With the matching queries it needs. "Join with another" on a payment's page
+  offers the likely ones or the whole list, compares the two, and takes a fee, a wrong statement or an exchange, showing
+  what it does first.
 - [ ] **U8b. The rest of the form:** exchanges, more than two accounts, fees and what an amount was made of. A changed
   account asks whether only this payment or all of them. Adding looks for the same payment first. Under a field that was
   changed, what the source says, with "Put back". A typed payment can be removed.
@@ -473,7 +475,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [ ] **U14a. The rest of [To do](../design/ui/todo.md).** "Not added yet" (Sources now lists what waits; choosing a strategy for a file is U12b),
   what was typed and the bank doesn't list (needs an engine function for the days that a source covers), an account or an
   asset that isn't in the app, asset names that several assets have, accounts suggested by the same amounts on the same days,
-  "yes, and it was a fee" in one request, saving in the background with Undo, what each side shows with [Why](../design/ui/evidence.md#why),
+  "yes, and it was a fee" in one request, the side by side comparison of U8a for "Are these one?", saving in the background with Undo, what each side shows with [Why](../design/ui/evidence.md#why),
   the fee account of the last answer, and lists of more than 50 read in parts. Pay comes with U16.
 - [x] **U15. Design:** [Pay](../design/ui/pay.md): all pay, a payslip, a year with its P60, and a pension, also without P60s.
 - [x] **U15a. What pay needs from the engine.** Totals count their own payday, a year that starts half way and a missing payslip
