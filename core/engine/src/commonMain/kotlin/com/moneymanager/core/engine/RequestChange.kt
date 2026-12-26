@@ -74,6 +74,9 @@ private suspend fun MoneyManagerDatabase.conclude(
             conclusion.setAside == SIDES_DISAGREE && conclusion.records.any { it.id in about }
         }
     if (disagreeing.isNotEmpty()) throw DoesNotAddUp(disagreeing.flatMap { it.unbalanced })
+    require(worked.conclusions.none { it.setAside == ITEMISES_NOTHING && it.records.any { record -> record.id in about } }) {
+        "What it says the parts of isn't there. Say which payment it is"
+    }
     this.replaceConclusions(worked.counted, change)
     this.cleanupUnusedAccountPeople(change)
     this.cleanupUnusedAssets()

@@ -5,10 +5,11 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.ChangeStamp
-import com.moneymanager.core.model.Fact
+import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.model.GapKind
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.Serializable
 
 /** Something a record's source left out, which nobody has answered and nothing has worked out yet. */
 data class OpenGap(
@@ -18,23 +19,28 @@ data class OpenGap(
 )
 
 /** The account of a line a person types. */
+@Serializable
 sealed interface AnswerAccount {
     /** An account the database has. */
+    @Serializable
     data class Known(
         val account: Long,
     ) : AnswerAccount
 
     /** An account the answer names for the first time. */
+    @Serializable
     data class New(
         val name: String,
     ) : AnswerAccount
 
     /** Where the fees of this account go. If it has no fee account yet, the answer opens it. */
+    @Serializable
     data class Fees(
         val account: Long,
     ) : AnswerAccount
 
     /** Nobody knows where it went. It stays on Unidentified. */
+    @Serializable
     data object Unknown : AnswerAccount
 }
 
@@ -175,45 +181,12 @@ private suspend fun MoneyManagerDatabase.typedAnswer(
     at: ChangeStamp,
 ): Long {
     val ledger = this.ledgerQueries
-    val entities = this.entitiesQueries
-    val date = ledger.recordById(record).awaitAsOne().event_date
-    val source = this.newTypedSource(change, at)
-    ledger.insertRecord(source, date, gap)
-    val answer = ledger.lastId().awaitAsOne()
+    val date = LocalDate.parse(ledger.recordById(record).awaitAsOne().event_date)
     // The answer for half of an exchange is its other half.
     val exchanged = ledger.exchangedLines().awaitAsList().toSet()
     val half = ledger.recordLines(record).awaitAsList().any { it.id in exchanged }
-    val writer = ReportedEntityWriter(this, source)
-    lines.forEachIndexed { position, line ->
-        val symbol = this.assetsQueries.assetSymbol(line.asset).awaitAsOne()
-        val chosen =
-            when (val given = line.account) {
-                is AnswerAccount.Fees -> AnswerAccount.Known(this.feeAccountOf(given.account, change))
-                else -> given
-            }
-        val account =
-            when (chosen) {
-                is AnswerAccount.Known -> entities.entityName(chosen.account).awaitAsOne()
-                is AnswerAccount.New -> chosen.name.trim().also { require(it.isNotEmpty()) { "A new account needs a name" } }
-                else -> UNIDENTIFIED
-            }
-        ledger.insertLine(answer, source, position.toLong(), "CLAIMED", account, symbol, line.amount.toString())
-        val lineId = ledger.lastId().awaitAsOne()
-        if (half) ledger.markLineExchanged(lineId)
-        this.assetsQueries.saveLineAssetRecord(lineId, this.typedRecord(source, line.asset, EntityKind.ASSET))
-        when (chosen) {
-            is AnswerAccount.Known -> {
-                entities.saveLineAccountRecord(lineId, this.typedRecord(source, chosen.account, EntityKind.ACCOUNT))
-            }
-
-            is AnswerAccount.New -> {
-                writer.storeAccount(AccountRecord(listOf(Fact(account)), emptyList()))?.let { entities.saveLineAccountRecord(lineId, it) }
-            }
-
-            else -> {}
-        }
-    }
-    return answer
+    val typed = lines.map { TypedLine(it.account, it.asset, it.amount, exchanged = half) }
+    return insertTypedRecord(newTypedSource(change, at), TypedRecord(EventTime.DateOnly(date), gap, typed), change)
 }
 
 /**

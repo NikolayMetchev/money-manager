@@ -35,6 +35,10 @@ internal suspend fun MoneyManagerDatabase.keepDecisionsOf(
         val other = this.amountTarget(decided.record_line_id, source, sameAmount = false) ?: continue
         decisions.correctAsset(newDecision(change, other.record_id), other.id, decided.asset_id)
     }
+    for (decided in decisions.exchangesInForce().awaitAsList()) {
+        val other = this.amountTarget(decided.record_line_id, source, sameAmount = false) ?: continue
+        decisions.markExchanged(newDecision(change, other.record_id), other.id)
+    }
     keepRecordDecisions(source, change)
 }
 

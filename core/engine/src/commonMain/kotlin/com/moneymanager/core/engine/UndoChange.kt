@@ -24,24 +24,38 @@ suspend fun MoneyManagerDatabase.undoRequest(
         require(!decisionsQueries.changeWithdraws(change).awaitAsOne()) { "What this took back has to be decided again" }
         require(entitiesQueries.entitiesGoneInChange(change).awaitAsList().isEmpty()) { "What this deleted has to be added again" }
         val touched = queriesQueries.changeSources(change).awaitAsList()
-        require(touched.none { it.action == SourceAction.READ_AGAIN.name }) { "Reading a file again can't be undone" }
+        val latest = touched.filter { ledgerQueries.sourceLastChange(it.source_id).awaitAsOne().change_id == change }
+        val [again, others] = latest.partition { it.action == SourceAction.READ_AGAIN.name }
+        // A typed record is changed back to what it said before. A file that was read again is not.
+        val typed =
+            touched.filter { it.action == SourceAction.READ_AGAIN.name }.associate { source ->
+                val previous = this@undoRequest.typedContent(source.source_id, change)
+                requireNotNull(previous) { "Reading a file again can't be undone" }
+                source.source_id to previous
+            }
         val request =
             ImportRequest(
                 time = at,
                 sourceChanges =
-                    touched
-                        .filter { ledgerQueries.sourceLastChange(it.source_id).awaitAsOne().change_id == change }
-                        .associate { source ->
-                            SourceKey(sourceLifecycleQueries.sourceKey(source.source_id).awaitAsOne()) to
-                                if (source.action == SourceAction.REMOVED.name) SourceChange.RESTORE else SourceChange.REMOVE
-                        },
+                    others.associate { source ->
+                        SourceKey(sourceLifecycleQueries.sourceKey(source.source_id).awaitAsOne()) to
+                            if (source.action == SourceAction.REMOVED.name) SourceChange.RESTORE else SourceChange.REMOVE
+                    },
+                typed =
+                    again.map { source ->
+                        val key = SourceKey(sourceLifecycleQueries.sourceKey(source.source_id).awaitAsOne())
+                        typed.getValue(source.source_id).copy(key = key)
+                    },
                 edits =
                     this@undoRequest.factsTakenAway(change) + this@undoRequest.settingsToRestore(change) +
                         this@undoRequest.entitiesCreated(change),
                 decisions =
                     decisionsQueries.decisionsOfChangeInForce(change).awaitAsList().map { RequestDecision.Withdraw(it) },
             )
-        require(request.sourceChanges.isNotEmpty() || request.edits.isNotEmpty() || request.decisions.isNotEmpty()) {
+        require(
+            request.sourceChanges.isNotEmpty() || request.typed.isNotEmpty() || request.edits.isNotEmpty() ||
+                request.decisions.isNotEmpty(),
+        ) {
             "Nothing of it is left to undo"
         }
         request

@@ -171,7 +171,7 @@ internal suspend fun MoneyManagerDatabase.decisionOnlyShows(decision: Long): Boo
 private suspend fun MoneyManagerDatabase.lineRecord(line: Long): Long =
     requireNotNull(decisionsQueries.lineRecord(line).awaitAsOneOrNull()) { "There is no line $line" }
 
-private suspend fun MoneyManagerDatabase.requireKind(
+internal suspend fun MoneyManagerDatabase.requireKind(
     entity: Long,
     kind: EntityKind,
 ) = require(kindOf(entity) == kind) { "Not an ${kind.name.lowercase()}: $entity" }
@@ -242,5 +242,16 @@ internal suspend fun MoneyManagerDatabase.preserveShown(
                 .awaitAsOneOrNull()
                 ?.purchase_id
         for (shown in listOfNotNull(transaction, purchase) + refunds) this.preserveTransactionVersion(shown, change)
+    }
+}
+
+/** Says that a line is one side of an exchange. It is said of each side, and is saved only once both balance. */
+suspend fun MoneyManagerDatabase.markExchanged(
+    line: Long,
+    at: ChangeStamp,
+): Long {
+    val record = lineRecord(line)
+    return decide(at, listOf(record)) { change ->
+        newDecision(change, record).also { decisionsQueries.markExchanged(it, line) }
     }
 }
