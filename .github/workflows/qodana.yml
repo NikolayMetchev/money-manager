@@ -123,7 +123,9 @@ jobs:
           # Sync builds the generated sources (SQLDelight, kotlin_constants) the model needs, and the Bazel plugin opens
           # the checkout as a Bazel project only with auto-open on (the bootstrap moves .idea aside, see
           # .qodana/open-as-bazel.sh). The bootstrap installs packages, so the container runs as root.
-          args: --property=bsp.build.project.on.sync=true,--property=idea.is.internal=true,--property=bazel.project.auto.open.if.present=true,--user,root
+          # --reverse: a PR's scan reads its head first. The project model is synced once, from whichever commit comes
+          # first, so reading the base first leaves the files the PR changes unresolved (and their code "unused").
+          args: --reverse,--property=bsp.build.project.on.sync=true,--property=idea.is.internal=true,--property=bazel.project.auto.open.if.present=true,--user,root
       - name: Save Qodana cache
         if: always() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/releases/'))
         uses: actions/cache/save@v6
