@@ -5,6 +5,8 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 # gazelle:kmp_plugins compose
 # The native tests open a database each and take 7 minutes on Linux and more than 15 on a macOS runner.
 # gazelle:kmp_test_size enormous
+# Its JVM tests take over 3 minutes in one process.
+# gazelle:kmp_test_shard_count 8
 
 kmp_library(
     name = "terminal",
@@ -73,6 +75,7 @@ kmp_test(
         "mingwX64",
     ],
     plugins = ["compose"],
+    shard_count = 8,
     deps = [
         "//bazel/kmp/deps:kotlin_test",
         "//core/cloud",

@@ -86,7 +86,10 @@ ANDROID="$ANDROID" bazel/kmp/testing/coverage.sh "$out/coverage.xml" "${flags[@]
 # external/<repo>/ for another repository's.
 grep -o '"testSummary":{"label":"[^"]*"' "$bep" | sed 's/.*"label":"//; s/"$//' | sort -u |
   sed -E 's#^@@?([^/]*)//#external/\1/#; s#^//##; s#:#/#; s#^/##; s#//+#/#g; s#$#/test.xml#' |
-  (cd -P bazel-testlogs && while read -r report; do [ ! -f "$report" ] || printf '%s\0' "$report"; done |
+  (cd -P bazel-testlogs && while read -r report; do
+    # A sharded test has a report per shard instead.
+    for file in "$report" "${report%test.xml}"shard_*/test.xml; do [ ! -f "$file" ] || printf '%s\0' "$file"; done
+  done |
     tar --null -cf "$out/testlogs.tar" -T -)
 rm -f "$bep"
 

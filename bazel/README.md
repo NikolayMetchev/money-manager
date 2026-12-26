@@ -53,7 +53,8 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
   with no JDK), which turns its TeamCity output into `test.xml`, as `:test_<target>`, only where the binary runs (on
   Linux x64, `_linuxX64`). `_linuxArm64` is a manual test built for `linux_arm64` by `kmp_launcher_test`'s `platform` transition and run on `//bazel/platforms:rbe_linux_arm64` (BuildBuddy's arm64 executors, in `--config=rbe`'s execution platforms), so its result is cached like any test's. The
   launcher builds whenever the native or the web flag is on, as the browser tests run through it too.
-  Tests default to `medium`; a slower suite sets `# gazelle:kmp_test_size`, and one that reads files from the tree
+  Tests default to `medium`; a slower suite sets `# gazelle:kmp_test_size`, one worth splitting
+  `# gazelle:kmp_test_shard_count <n>` (its JVM and Android host cases are dealt over `n` actions that run at once), and one that reads files from the tree
   at run time `# gazelle:kmp_test_data` (paths relative to the workspace root, the runfiles' working directory).
   Test JVMs use `/tmp`. Every module's JVM runtime carries `kotlinx-coroutines-swing`.
 - **The compile is rules_kotlin's `kt_jvm_library`, patched**: rules_kotlin has no fragment flags, so
@@ -122,7 +123,7 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
   `kmp_export <label> [sourceSet]` (an API dep: always a dep, and exported), `kmp_keep_dep <label> [sourceSet]` (a dep
   no import explains: Metro contributors, runtime-only libraries), `kmp_plugins`, `kmp_sqldelight_package`,
   `kmp_sqldelight_dep`, `kmp_cinterops`, `kmp_generated_srcs`, `kmp_test_size`, `kmp_test_data`,
-  `kmp_test_jvm_flags`, `kmp_test_flaky`, `kmp_android_host_tests`, `kmp_web_tests`, `kmp_device_test_srcs`,
+  `kmp_test_jvm_flags`, `kmp_test_flaky`, `kmp_test_shard_count`, `kmp_android_host_tests`, `kmp_web_tests`, `kmp_device_test_srcs`,
   `kmp_device_test_resources`, `kmp_main_platform`, and the checks below. `# keep` on a dep keeps it too.
 - A run fails when two modules' main sources declare one package (one package, one module).
 - `//bazel/gazelle/kmp:generation_test` holds golden workspaces (`testdata/<case>`, `BUILD.in` → `BUILD.out`; refresh
