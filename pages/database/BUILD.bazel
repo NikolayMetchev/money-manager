@@ -20,7 +20,6 @@ kmp_library(
         "js",
     ],
     deps = [
-        "//app/tasks",
         "//core/cloud",
         "//core/db",
         "//core/queries",
@@ -36,6 +35,7 @@ kmp_library(
         "//utils/archive",
         "//utils/coroutines",
         "//utils/credentialvault",
+        "//utils/tasks",
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:kotlinx_serialization_core",

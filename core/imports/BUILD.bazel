@@ -19,7 +19,6 @@ kmp_library(
         "js",
     ],
     deps = [
-        "//app/tasks",
         "//core/db",
         "//core/engine",
         "//core/model",
@@ -27,6 +26,7 @@ kmp_library(
         "//core/strategy",
         "//utils/coroutines",
         "//utils/credentialvault",
+        "//utils/tasks",
         "@maven_kmp//:sqldelight_async_extensions",
     ],
 )
@@ -35,7 +35,7 @@ kmp_test(
     name = "test",
     associate = ":imports",
     jvm_deps = [
-        "//app/tasks",
+        "//utils/tasks",
         "//bazel/kmp/deps:kotlin_test",
         "//core/db",
         "//core/engine",

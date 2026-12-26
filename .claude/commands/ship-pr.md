@@ -75,7 +75,7 @@ Start every PR's checks by pushing the whole stack, but only move on to the next
     read the per-file numbers (`https://api.codecov.io/api/v2/github/NikolayMetchev/repos/money-manager/compare/impacted_files?pullid=<num>`)
     and add tests. A drop in files the PR didn't touch usually means it hid UI that other modules'
     tests used to render. Don't lower the target or add a threshold.
-  - `//app/ui/core:test_jvm` ComposeTimeoutException under load is flaky — re-run before investigating.
+  - A Compose UI test's ComposeTimeoutException under load is flaky — re-run before investigating.
 - Repeat until every required check is green.
 - Then fix the failing non-required checks too (Qodana and anything else not in `CI Passed`) where the fix is
   in reach: fix real findings in code, and add a verified false positive to the exclusions its tool keeps

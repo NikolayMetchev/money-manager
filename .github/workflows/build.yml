@@ -484,13 +484,13 @@ jobs:
           GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
         run: |
-          bazel build --config=native --remote_download_outputs=toplevel //app/main/cli:${{ env.MM_ASSET }}
+          bazel build --config=native --remote_download_outputs=toplevel //screens/cli:${{ env.MM_ASSET }}
 
       - name: Upload mm (${{ env.MM_PLATFORM }})
         uses: actions/upload-artifact@v7
         with:
           name: release-mm-${{ env.MM_PLATFORM }}
-          path: bazel-bin/app/main/cli/${{ env.MM_ASSET }}.${{ env.MM_PLATFORM == 'Windows' && 'exe' || 'tar.gz' }}
+          path: bazel-bin/screens/cli/${{ env.MM_ASSET }}.${{ env.MM_PLATFORM == 'Windows' && 'exe' || 'tar.gz' }}
           if-no-files-found: error
           retention-days: 7
 
@@ -587,26 +587,25 @@ jobs:
       - name: Package and smoke-test the installer
         env:
           PRODUCTION: ${{ github.event_name != 'pull_request' }}
-          INSTALLER_AOT: ${{ github.event_name != 'pull_request' }}
           INSTALLER_NATIVE_CLI: ${{ github.event_name != 'pull_request' || (runner.os == 'Linux' && needs.changes.outputs.native == 'true') }}
         run: |
           if [ "$PRODUCTION" = true ]; then
             flags=(--define=prebuilt_desktop=true)
           else
-            flags=(--define=r8_optimize=false --define=native_optimize=false --define=aot=false)
+            flags=(--define=r8_optimize=false --define=native_optimize=false)
             if [ "$INSTALLER_NATIVE_CLI" = true ]; then flags+=(--config=native --define=bundle_native_cli=true); fi
           fi
-          bazel build "${flags[@]}" --remote_download_outputs=toplevel //app/main/jvm:installer
+          bazel build "${flags[@]}" --remote_download_outputs=toplevel //screens/desktop:installer
           if [ "$PRODUCTION" = false ] && [ "$RUNNER_OS" = Linux ]; then
-            bazel test "${flags[@]}" //app/main/jvm:release_service_providers_test
+            bazel test "${flags[@]}" //screens/desktop:release_service_providers_test
           fi
-          bazel/kmp/jpackage/install_smoke_test.sh bazel-bin/app/main/jvm/installer "$(cat VERSION)"
+          bazel/kmp/jpackage/install_smoke_test.sh bazel-bin/screens/desktop/installer "$(cat VERSION)"
 
       - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request'
         with:
           name: installer-${{ runner.os }}
-          path: bazel-bin/app/main/jvm/installer/*
+          path: bazel-bin/screens/desktop/installer/*
           if-no-files-found: error
           retention-days: 7
 
@@ -631,128 +630,6 @@ jobs:
     env: *desktop-oauth
     defaults: *desktop-defaults
     steps: *installer-steps
-
-  benchmark-inputs:
-    name: Startup benchmark inputs
-    needs: changes
-    if: needs.changes.outputs.code == 'true' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/bazel-setup
-        with:
-          buildbuddy-api-key: ${{ secrets.BUILDBUDDY_API_KEY }}
-          cache-name: benchmark-inputs
-      - name: Build the shared benchmark databases and driver
-        run: |
-          bazel build --stamp --remote_download_outputs=toplevel \
-            //tools/bench-db:bench_db //tools/bench-db:empty_db //tools/repo-scripts:repo-scripts-tool_deploy.jar
-          mkdir bench
-          cp bazel-bin/tools/bench-db/{bench,empty}.db bazel-bin/tools/repo-scripts/repo-scripts-tool_deploy.jar bench/
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: benchmark-inputs
-          path: bench/
-          if-no-files-found: error
-          retention-days: 7
-
-  measure-linux:
-    name: Time startup (Linux)
-    needs: [mm-linux, jvm-linux, benchmark-inputs]
-    runs-on: ubuntu-latest
-    defaults: *desktop-defaults
-    steps: &measure-steps
-      # Only what the steps below read (its 8s on Windows were most of the tree's files): the top-level files a sparse
-      # checkout always has (MODULE.bazel, for the JDK), download-desktop, the benchmark and the macOS hostname script.
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          sparse-checkout: |
-            .github/actions
-            bazel/ci
-            bazel/perf
-          filter: blob:none
-      - uses: ./.github/actions/download-desktop
-        with:
-          platform: ${{ runner.os }}
-      - uses: actions/download-artifact@v8
-        with:
-          name: benchmark-inputs
-          path: bench
-
-      # The desktop app's display.
-      - name: Install Xvfb
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y xvfb
-
-      # The timing tool is compiled for MODULE.bazel's JDK, and the app image's runtime has no java.
-      - name: Read the JDK version
-        id: jdk
-        run: echo "version=$(sed -n 's/^JDK = "\([0-9]*\)\..*/\1/p' MODULE.bazel)" >> "$GITHUB_OUTPUT"
-      - name: Set up Java
-        uses: actions/setup-java@v6
-        with:
-          distribution: zulu
-          java-version: ${{ steps.jdk.outputs.version }}
-
-      - name: Extract the app image
-        run: mkdir image && tar -xf app/main/jvm/ci-inputs/image.tar -C image
-
-      - name: Time startup
-        env:
-          MM_SUFFIX: ${{ runner.os == 'Windows' && '.exe' || '' }}
-        run: STARTUP_BENCH_LABEL="$ImageOS $ImageVersion" bazel/perf/startup_bench.sh image "app/main/jvm/ci-inputs/mm${MM_SUFFIX}" bench "startup-${{ runner.os }}.jsonl"
-
-      - name: Upload the startup times
-        uses: actions/upload-artifact@v7
-        with:
-          name: startup-${{ runner.os }}
-          path: startup-${{ runner.os }}.jsonl
-          if-no-files-found: error
-          retention-days: 7
-
-  measure-macos:
-    name: Time startup (macOS)
-    needs: [mm-macos, jvm-macos, benchmark-inputs]
-    runs-on: macos-latest
-    defaults: *desktop-defaults
-    steps: *measure-steps
-
-  measure-windows:
-    name: Time startup (Windows)
-    needs: [mm-windows, jvm-windows, benchmark-inputs]
-    runs-on: windows-latest
-    defaults: *desktop-defaults
-    steps: *measure-steps
-
-  # Whatever the OSes measured is kept, so one failed job only leaves a gap. A manual run on another branch measures
-  # but records nothing: perf-data is main's history.
-  record:
-    name: Record startup times
-    runs-on: ubuntu-latest
-    needs: [measure-linux, measure-macos, measure-windows]
-    if: ${{ !cancelled() && (contains(needs.*.result, 'success') || contains(needs.*.result, 'failure')) && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
-    permissions:
-      contents: write
-    concurrency:
-      group: perf-data
-      cancel-in-progress: false
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Download the startup times
-        uses: actions/download-artifact@v8
-        with:
-          pattern: startup-*
-          path: startup
-          merge-multiple: true
-
-      - name: Record them on perf-data
-        run: bazel/perf/record.sh startup
 
   android-release:
     name: Android Release Build
@@ -780,12 +657,12 @@ jobs:
           cache-name: android-release
 
       - name: Build release APK
-        run: bazel build --config=android --stamp --remote_download_outputs=toplevel //app/main/android:release
+        run: bazel build --config=android --stamp --remote_download_outputs=toplevel //screens/android:release
 
       # Gradle's name for an unsigned release APK, which the release has always carried.
       - name: Name the release APK
         if: needs.changes.outputs.release != ''
-        run: mkdir -p dist && cp bazel-bin/app/main/android/release.apk dist/android-release-unsigned.apk
+        run: mkdir -p dist && cp bazel-bin/screens/android/release.apk dist/android-release-unsigned.apk
 
       - name: Upload the release APK
         if: needs.changes.outputs.release != ''

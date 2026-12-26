@@ -5,7 +5,7 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 # gazelle:kmp_export //core/db
 # gazelle:kmp_export //core/queries
 # gazelle:kmp_export //core/cloud
-# gazelle:kmp_export //app/tasks
+# gazelle:kmp_export //utils/tasks
 
 kmp_library(
     name = "cloud",
@@ -23,10 +23,10 @@ kmp_library(
         "js",
     ],
     exports = [
-        "//app/tasks",
         "//core/cloud",
         "//core/db",
         "//core/queries",
+        "//utils/tasks",
     ],
     deps = [
         "//core/session",

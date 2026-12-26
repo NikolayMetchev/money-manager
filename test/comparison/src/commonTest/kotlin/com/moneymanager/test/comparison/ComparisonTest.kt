@@ -1,14 +1,13 @@
 package com.moneymanager.test.comparison
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.test.reimportoracle.OracleCorpus
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /** That the comparison notices what it has to, with made-up balances. */
 class ComparisonTest {
-    private val scenario = OracleCorpus.MONZO_JOINT
+    private val scenario = Corpus.MONZO_JOINT
     private val name = scenario.name
     private val old = balances("Tesco" to "12.40", "Monzo" to "-12.40")
     private val wrong = balances("Tesco" to "12.40", "Monzo" to "-10")

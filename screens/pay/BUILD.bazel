@@ -52,7 +52,7 @@ kmp_test(
         "@maven_kmp//:kotlinx_datetime",
         "//pages/frame",
         "//pages/why",
-        "//app/tasks",
+        "//utils/tasks",
         "//core/engine",
         "//core/strategy",
         "//pages/sources",

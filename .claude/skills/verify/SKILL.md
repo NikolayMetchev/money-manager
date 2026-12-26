@@ -17,7 +17,7 @@ Xwayland :9 -geometry 1600x1000 -decorate -retro &
 XWAYLAND_PID=$!
 
 # 2. Launch the app inside it in the background (first window paint takes ~15s once the build is cached)
-DISPLAY=:9 bazel run //app/main/jvm:app &
+DISPLAY=:9 bazel run //screens/desktop:app &
 APP_PID=$!
 
 # 3. Screenshot (ImageMagick `import` works against the nested server; no WM needed)
@@ -32,14 +32,12 @@ DISPLAY=:9 java Drive.java click X Y     # also: move X Y | scroll N | where
 BUTTON1 with 60ms between. Write it to the scratchpad, not the repo.
 
 Read each screenshot before clicking — compute coordinates from the image (scale is 1:1 on
-the nested display). App layout: bottom nav bar (Accounts/Assets/Categories/People/Imports/
-Settings); Imports screen has top tabs Directories/CSV/QIF/API/Misc.
+the nested display).
 
 ## Gotchas
 
-- The app opens the **user's real last-used database** (path shown in the purple header bar).
-  Navigation, tabs, and dropdowns are read-only — but do NOT click Download/Import/Delete
-  buttons: they hit real provider APIs / mutate real data.
+- Without `--db` the app opens the **user's real last-used database**. Run it on a scratch one instead
+  (`bazel run //screens/desktop:app -- --db <scratchpad>/verify.db`), or keep to read-only navigation.
 - `xset` is not installed; test the server with `import` or `pgrep -f 'Xwayland :9'` instead.
 - Cleanup: `kill $APP_PID` (or close the app window — either exits cleanly), then
   `kill $XWAYLAND_PID`. Kill the captured PIDs, not by pattern, to avoid hitting the user's

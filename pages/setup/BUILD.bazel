@@ -28,7 +28,6 @@ kmp_library(
         "//pages/why",
     ],
     deps = [
-        "//app/remotestorage/core",
         "//core/cloud",
         "//core/engine",
         "//core/imports",
@@ -40,6 +39,7 @@ kmp_library(
         "//utils/bigdecimal",
         "//utils/coroutines",
         "//utils/credentialvault",
+        "//utils/remotestorage",
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:kotlinx_serialization_core",

@@ -50,7 +50,6 @@ secrets/google-oauth.properties
 !.qodana/profile.xml
 !.qodana/open-as-bazel.sh
 # Monzo API session transcript fixtures
-app/db/core/src/commonTest/resources/monzo/sample-apis/
 
 # Generated SchemaSpy database docs (regenerated and published by CI)
 webpage/database/

@@ -3,7 +3,7 @@ load("//bazel/kmp:defs.bzl", "kmp_library")
 load("//bazel/kmp:optional.bzl", "WEB_ONLY")
 load("//bazel/kmp:web.bzl", "WEB_TARGETS", "kt_web_dist", "kt_web_executable")
 
-# The v2 app in a browser (docs/v2/plan), beside `//app/main/web` until it takes its place:
+# The app in a browser:
 # bazel run --config=web //screens/web:serve -- 8080
 # gazelle:kmp_generate true
 # gazelle:kmp_targets web
@@ -30,6 +30,8 @@ kt_web_dist(
     programs = [":program_" + target for target in WEB_TARGETS],
     runtime_jars = ["@skiko_wasm_runtime//file"],
     target_compatible_with = WEB_ONLY,
+    # Pages publishes it at app/.
+    visibility = ["//webpage:__pkg__"],
 )
 
 # `bazel run --config=web //screens/web:serve [-- <port>]` serves the site at http://127.0.0.1:8080/.

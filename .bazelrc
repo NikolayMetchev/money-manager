@@ -19,7 +19,7 @@ test --test_output=errors
 
 # The device tests (bazel/kmp/android/device_test.bzl) boot an emulator, one after another, so a plain `bazel test` leaves
 # them out, whatever else is on: `--config=device` runs them, and only them (it turns Android on). A tag filter applies to a
-# target named on the command line too, so `bazel test //app/ui/core:test_device` needs `--config=device` as well.
+# target named on the command line too, so `bazel test //utils/parsers/pdf:test_device` needs `--config=device` as well.
 test --test_tag_filters=-android_device
 build:device --config=android
 build:device --test_tag_filters=android_device

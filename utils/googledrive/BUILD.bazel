@@ -2,7 +2,7 @@
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_plugins serialization
 # gazelle:kmp_export //utils/importfilesource/core
-# gazelle:kmp_export //app/remotestorage/core
+# gazelle:kmp_export //utils/remotestorage
 # gazelle:kmp_export //utils/credentialvault
 # gazelle:kmp_export @maven_kmp//:kotlinx_serialization_core
 # gazelle:kmp_export @maven_kmp//:ktor_client_auth
@@ -52,9 +52,9 @@ kmp_library(
         "js",
     ],
     exports = [
-        "//app/remotestorage/core",
         "//utils/credentialvault",
         "//utils/importfilesource/core",
+        "//utils/remotestorage",
         "@maven_kmp//:kotlinx_serialization_core",
         "@maven_kmp//:ktor_client_auth",
         "@maven_kmp//:ktor_client_core",
@@ -90,11 +90,11 @@ kmp_test(
         "js",
     ],
     deps = [
-        "//app/remotestorage/core",
         "//bazel/kmp/deps:kotlin_test",
         "//test/utils/credentialvault",
         "//utils/httpclient",
         "//utils/importfilesource/core",
+        "//utils/remotestorage",
         "@maven_kmp//:kotlinx_coroutines_test",
         "@maven_kmp//:kotlinx_serialization_json",
         "@maven_kmp//:ktor_client_core",
