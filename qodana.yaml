@@ -322,7 +322,6 @@ exclude:
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ReadAgain.kt
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FileReading.kt
       - screens/cli/src/commonMain/kotlin/com/moneymanager/screens/cli/ImportJson.kt
-      # [5] — the receiver is the Compose test, whose setContent the helper calls.
       - screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/DialogTest.kt
       # [5] — each receiver is the database, whose generated queries the check runs.
       - core/sampledata/src/jvmTest/kotlin/com/moneymanager/core/sampledata/SampleFeatureChecks.kt
