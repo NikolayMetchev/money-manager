@@ -11,14 +11,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlin.time.Instant
 
-/** The latest surviving source for each comparison. */
-suspend fun MoneyManagerDatabase.currentComparisonSources(): Map<Long, Long> =
-    this.reconciliationQueries
-        .activeComparisonSources()
-        .awaitAsList()
-        .distinctBy { it.comparison_id }
-        .associate { it.comparison_id to it.source_id }
-
 internal class ComparisonLine(
     val id: Long,
     val record: Long,

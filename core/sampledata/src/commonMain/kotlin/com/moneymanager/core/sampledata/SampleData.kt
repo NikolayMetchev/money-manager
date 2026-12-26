@@ -30,6 +30,7 @@ suspend fun generateSampleData(
             "Trades, gaps and comparisons" to { addBatches() },
             "People and accounts" to { addPeopleAndAccounts() },
             "Decisions" to { addDecisions() },
+            "Locations" to { addAccountLocation() },
             "Categories" to { addCategories() },
             "Folders" to { addFolder() },
             "Everyday payments" to { addEveryday(size) },

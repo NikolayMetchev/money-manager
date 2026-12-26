@@ -48,21 +48,21 @@ class SpendingQueriesTest {
     }
 
     @Test
-    fun `a full refund leaves nothing spent in the category of its purchase`() =
+    fun `a full refund leaves nothing spent in the category of its purchase`(): Unit =
         spending(purchase(), refund("2026-03-09", "40")) { database ->
             database.categoriseAsFood()
             assertEquals(listOf("Food GBP in 0 out 0"), database.spending(MARCH))
         }
 
     @Test
-    fun `a partial refund takes its part off`() =
+    fun `a partial refund takes its part off`(): Unit =
         spending(purchase(), refund("2026-03-09", "15")) { database ->
             database.categoriseAsFood()
             assertEquals(listOf("Food GBP in 0 out 25"), database.spending(MARCH))
         }
 
     @Test
-    fun `a refund in another period is taken off that period`() =
+    fun `a refund in another period is taken off that period`(): Unit =
         spending(purchase(), refund("2026-04-09", "15")) { database ->
             database.categoriseAsFood()
             assertEquals(listOf("Food GBP in 0 out 40"), database.spending(MARCH))
@@ -70,7 +70,7 @@ class SpendingQueriesTest {
         }
 
     @Test
-    fun `what has no category and each asset are apart`() =
+    fun `what has no category and each asset are apart`(): Unit =
         spending(
             payment("2026-03-01", "Shop", "40"),
             payment("2026-03-02", "Hotel", "90", "USD"),

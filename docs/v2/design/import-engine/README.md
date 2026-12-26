@@ -237,8 +237,9 @@ measurement, before these were in place, was quadratic: 14,000 records did not f
   their decision, not by comparing every two.
 - **Kept statements.** SQLDelight's JDBC driver prepares every statement each time it runs, which was most of the time
   spent writing. `LedgerDriver` keeps a compiled statement per query and connection.
-- **One pass a request.** The report's suggestions read the matching that the request's last change did, rather than
-  matching again twice.
+- **One pass a change.** The [suggestions](matching.md#kept-with-every-change) that matching finds are kept with the change,
+  and the report reads them. Nothing is matched again to ask for them, nor when a file is imported again unchanged: that
+  took 5.2 to 10.2 seconds before, and 0.9 to 1.5 after, on a day when importing one more file took 7 to 14 either way.
 - **Smaller sums.** Adding up parts stops at sets that already pass the total, and amounts two or more apart are never
   compared at their common decimals.
 

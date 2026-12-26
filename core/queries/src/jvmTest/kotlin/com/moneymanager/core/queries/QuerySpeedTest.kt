@@ -34,15 +34,15 @@ private object Limits {
 
     /** A page that adds up or lists everything. */
     val EVERYTHING = 10.seconds
-
-    /** Matching everything again, to ask "are these one?". */
-    val MATCHING = 90.seconds
 }
 
 private const val TRANSACTIONS = 100_000
 private const val PER_FILE = 1_000
 private const val PAYEES = 200
 private const val DAYS = 1_000
+
+/** One question for each so many transactions, which is far more than a real ledger asks. */
+private const val PER_SUGGESTION = 20
 
 /** Tables that grow with the number of transactions: a page that lists a part must not read one of them from end to end. */
 private val LARGE =
@@ -170,7 +170,8 @@ class QuerySpeedTest {
         timed("pay", Limits.EVERYTHING) { PayQueries(database).overview() }
         timed("checks", Limits.EVERYTHING) { CheckQueries(database).statementBalances() }
         timed("to do", Limits.EVERYTHING) { ToDoQueries(database).open(100) }
-        timed("possible matches", Limits.MATCHING) { ToDoQueries(database).possibleMatches() }
+        val questions = timed("are these one", Limits.PART) { ToDoQueries(database).areTheseOne() }
+        assertEquals(TRANSACTIONS / PER_SUGGESTION, questions.matches.size)
         val setup = SetupQueries(database)
         timed("people", Limits.EVERYTHING) { setup.people() }
         timed("assets", Limits.EVERYTHING) { setup.assets() }
@@ -229,9 +230,23 @@ class QuerySpeedTest {
                     queries.matchLine(line, leg)
                 }
                 if (index % PER_FILE == 0) statedBalance(database, source, record, account, date)
+                if (index % PER_SUGGESTION == 1) question(database, record - 1, record)
             }
             Filled(account, payees.first(), pound)
         }
+
+    /** "Are these one?", as the engine keeps it. */
+    private suspend fun question(
+        database: MoneyManagerDatabase,
+        first: Long,
+        second: Long,
+    ) {
+        val queries = database.suggestionsQueries
+        queries.insertSuggestion("ONE_EVENT")
+        val suggestion = database.ledgerQueries.lastId().awaitAsOne()
+        queries.insertSuggestionRecord(suggestion, 0, first)
+        queries.insertSuggestionRecord(suggestion, 1, second)
+    }
 
     /** One balance a file, as a statement gives. */
     private suspend fun statedBalance(

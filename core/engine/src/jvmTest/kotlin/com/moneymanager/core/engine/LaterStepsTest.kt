@@ -245,7 +245,7 @@ class LaterStepsTest {
                 )
                 val legs = database.ledgerQueries.allLegs().awaitAsList()
                 assertEquals(setOf("GBP" to "-10", "EUR" to "11.5"), legs.map { it.asset to it.amount }.toSet())
-                assertTrue(database.matchSuggestions().isEmpty())
+                assertTrue(database.suggestions().matches.isEmpty())
             }
         }
 

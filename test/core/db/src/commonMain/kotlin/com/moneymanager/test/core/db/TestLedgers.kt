@@ -9,7 +9,7 @@ class TestLedgers(
     val location: String,
     private val remove: suspend () -> Unit,
 ) {
-    suspend fun delete() = remove()
+    suspend fun delete(): Unit = remove()
 }
 
 /** Puts a database that isn't v2's at the location: version 1's when [versionOne], else some other program's. */

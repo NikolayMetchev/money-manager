@@ -12,9 +12,9 @@ import kotlin.time.Instant
 internal suspend fun MoneyManagerDatabase.refreshAccountRecognition(change: Long) {
     materialiseCatalogueRecords("ACCOUNT")
     materialiseCatalogueRecords("PERSON")
-    var people = resolveEntityKind("PERSON", change)
+    val people = resolveEntityKind("PERSON", change)
     val accounts = resolveEntityKind("ACCOUNT", change, people.entities)
-    if (entitiesQueries.catalogueOwnersInUse().awaitAsList().isNotEmpty()) people = resolveEntityKind("PERSON", change)
+    if (entitiesQueries.catalogueOwnersInUse().awaitAsList().isNotEmpty()) resolveEntityKind("PERSON", change)
     val merges = entitiesQueries.activeMerges().awaitAsList().associate { it.entity_id to it.into_entity_id }
 
     val throughByReport = accounts.reports.associate { it.id to it.through }

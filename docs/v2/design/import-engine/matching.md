@@ -311,14 +311,72 @@ These are shown to a person, and change nothing until they answer:
 | These lines could be one payment | More than one set of lines adds up to it |
 | These accounts could be one | The same two names keep matching, or a name is nearly the same |
 
-Suggestions are worked out when they are needed, and not stored. An answer is a [decision](../database/history.md#decisions),
-yes or no, so the same question isn't asked again.
+An answer is a [decision](../database/history.md#decisions), yes or no, so the same question isn't asked again.
 
 Two accounts "keep matching" when records were matched as one event more than once, and each time one claims the first account
 where the other's own line is the second, for the same amount, whether the event was set aside or the first was [taken to be
 the second](../database/records.md#which-claims-count). A name is "nearly the same" when,
 with only its letters and digits kept and case ignored, it is at least five long and one letter away from the other. Two
 accounts that met in one transaction are never suggested, as they can't be merged.
+
+### Kept with every change
+
+Every change that can alter the suggestions [matches everything](README.md#matching-everything-or-only-what-changed), and so
+finds them anyway. It keeps them, writing only what differs, in the same transaction as the rest of the change. Asking "are
+these one?" then only reads them. They are a conclusion like a transaction is: always what matching everything again would
+give, whatever the order in which things happened. Tests compare the two after every step of made-up histories.
+
+```sql
+-- "Are these one?", as the last change that matched the records left it.
+CREATE TABLE suggestion (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN (
+        -- Records that could be one event.
+        'ONE_EVENT', 'ONE_EVENT_WITH_FEE', 'TWO_CURRENCIES', 'EXCHANGE_HALVES', 'LINES_ADD_UP',
+        -- Two accounts that could be one.
+        'KEEP_MATCHING', 'NEARLY_SAME_NAME'
+    ))
+);
+
+-- The records it is about, or that made the app ask.
+CREATE TABLE suggestion_record (
+    suggestion_id INTEGER NOT NULL REFERENCES suggestion(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL CHECK (position >= 0),
+    record_id INTEGER NOT NULL REFERENCES transaction_record(id) ON DELETE CASCADE,
+    PRIMARY KEY (suggestion_id, position),
+    UNIQUE (suggestion_id, record_id)
+) WITHOUT ROWID;
+
+CREATE INDEX idx_suggestion_record_record ON suggestion_record(record_id);
+
+-- For a fee, the amount that one side has and the other hasn't.
+CREATE TABLE suggestion_difference (
+    suggestion_id INTEGER PRIMARY KEY NOT NULL REFERENCES suggestion(id) ON DELETE CASCADE,
+    amount TEXT NOT NULL CHECK (length(amount) > 0 AND amount NOT GLOB '*[^0-9.]*')
+);
+
+-- The two accounts that could be one. The lower id comes first.
+CREATE TABLE suggestion_accounts (
+    suggestion_id INTEGER PRIMARY KEY NOT NULL REFERENCES suggestion(id) ON DELETE CASCADE,
+    account_id INTEGER NOT NULL REFERENCES account(id) ON DELETE CASCADE,
+    other_account_id INTEGER NOT NULL REFERENCES account(id) ON DELETE CASCADE,
+    CHECK (account_id < other_account_id)
+);
+
+CREATE INDEX idx_suggestion_accounts_account ON suggestion_accounts(account_id);
+CREATE INDEX idx_suggestion_accounts_other ON suggestion_accounts(other_account_id);
+
+-- Has a row from when a location changed, and business days with it, until the records are matched again.
+CREATE TABLE suggestions_outdated (
+    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1)
+);
+```
+
+- **A question that is still open keeps its id** when other things change.
+- **They have no history.** The answers have one.
+- **A changed location outdates them,** as it is saved without matching. Until the next change they are worked out each time
+  they are asked for, which is slower and just as right.
+- **They travel with the copy in the cloud,** so another device has nothing to work out.
 
 ## Tried on real records
 

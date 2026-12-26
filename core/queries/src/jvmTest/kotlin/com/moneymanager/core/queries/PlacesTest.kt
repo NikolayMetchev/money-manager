@@ -91,7 +91,7 @@ class PlacesTest {
         AccountQueries(this).snapshot().resolveAccount(AccountRef.Name(NameMatch.Substring(name)))
 
     @Test
-    fun `accounts carry their balances, owners and older names`() =
+    fun `accounts carry their balances, owners and older names`(): Unit =
         imported { database ->
             val current = database.account("Current")
             assertEquals(listOf("GBP" to "87.5"), current.balances.map { it.asset.symbol to it.value.toString() })
@@ -117,7 +117,7 @@ class PlacesTest {
         }
 
     @Test
-    fun `a comparison source keeps accounts apart from ours`() =
+    fun `a comparison source keeps accounts apart from ours`(): Unit =
         imported { database ->
             database.reconciliationQueries.insertComparison("Koinly")
             val comparison =
@@ -135,7 +135,7 @@ class PlacesTest {
         }
 
     @Test
-    fun `a transaction shows its records and leads to the marked cells`() =
+    fun `a transaction shows its records and leads to the marked cells`(): Unit =
         imported { database ->
             val row = TransactionQueries(database).page(limit = 10).rows.last()
             val detail = assertNotNull(DetailQueries(database).transaction(row.id))
@@ -154,7 +154,7 @@ class PlacesTest {
         }
 
     @Test
-    fun `sources list their rows and what became of them`() =
+    fun `sources list their rows and what became of them`(): Unit =
         imported { database ->
             val sources = SourceQueries(database)
             val file = sources.list(10).single { it.kind == SourceKind.FILE }
@@ -167,7 +167,7 @@ class PlacesTest {
         }
 
     @Test
-    fun `history lists what each change altered`() =
+    fun `history lists what each change altered`(): Unit =
         imported { database ->
             val history = HistoryQueries(database)
             val change = history.changes(10).last()
@@ -178,7 +178,7 @@ class PlacesTest {
         }
 
     @Test
-    fun `spending leaves out what only moved and splits by category`() =
+    fun `spending leaves out what only moved and splits by category`(): Unit =
         imported { database ->
             val food = database.createCategory("Food", null, AT)
             val shop = TransactionQueries(database).page(limit = 10).rows.last()
@@ -194,7 +194,7 @@ class PlacesTest {
         }
 
     @Test
-    fun `the other places are empty when there is nothing to show`() =
+    fun `the other places are empty when there is nothing to show`(): Unit =
         imported { database ->
             val toDo = ToDoQueries(database).open(10)
             assertEquals(ToDo(emptyList(), emptyList(), emptyList()), toDo)
