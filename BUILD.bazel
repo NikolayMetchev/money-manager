@@ -309,6 +309,10 @@ kmp_modules(
         "//screens/sources:sources_module",
         "//pages/sources:test_module",
         "//screens/sources:test_module",
+        "//pages/todo:todo_module",
+        "//pages/todo:test_module",
+        "//screens/todo:todo_module",
+        "//screens/todo:test_module",
     ],
     visibility = ["//visibility:public"],
 )

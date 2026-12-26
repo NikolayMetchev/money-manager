@@ -552,3 +552,41 @@ JOIN change ON change.id = change_source.change_id
 JOIN device ON device.id = change.device_id
 WHERE change_source.source_id = ?
 ORDER BY change.id DESC;
+
+-- To do.
+questionRecords:
+SELECT id, source_id, event_date, description FROM transaction_record WHERE id IN ? ORDER BY id;
+
+questionLines:
+SELECT record_line.id, record_line.record_id, record_line.standing, record_line.account, record_line.asset, record_line.amount,
+    record_line_account.account_id, entity.name AS account_name, record_line_asset.asset_id, asset.symbol
+FROM record_line
+LEFT JOIN record_line_account ON record_line_account.record_line_id = record_line.id
+LEFT JOIN entity ON entity.id = record_line_account.account_id
+LEFT JOIN record_line_asset ON record_line_asset.record_line_id = record_line.id
+LEFT JOIN asset ON asset.id = record_line_asset.asset_id
+WHERE record_line.record_id IN ? ORDER BY record_line.record_id, record_line.position;
+
+-- A line whose source names an account that several could be, or none for certain.
+unrecognisedLines:
+SELECT record_line.id, record_line.record_id, record_line.account, source_institution.institution
+FROM record_line_account_record
+JOIN record_line ON record_line.id = record_line_account_record.record_line_id
+LEFT JOIN record_line_account ON record_line_account.record_line_id = record_line.id
+LEFT JOIN source_institution ON source_institution.source_id = record_line.source_id
+WHERE record_line_account.record_line_id IS NULL
+    AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = record_line.source_id)
+    AND NOT EXISTS (SELECT 1 FROM source_comparison WHERE source_comparison.source_id = record_line.source_id)
+ORDER BY record_line.id;
+
+-- The card digits that those lines report.
+unrecognisedCards:
+SELECT record_line_account_record.record_line_id, entity_record_identifier.value
+FROM record_line_account_record
+JOIN entity_record_fact ON entity_record_fact.entity_record_id = record_line_account_record.account_record_id
+JOIN entity_record_identifier ON entity_record_identifier.fact_id = entity_record_fact.id
+JOIN entity_identifier_type ON entity_identifier_type.id = entity_record_identifier.type_id
+WHERE entity_identifier_type.name = 'Card last four';
+
+allAccountOwners:
+SELECT account_id, person_id FROM account_owner;

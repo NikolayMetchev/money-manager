@@ -23,6 +23,7 @@ import com.moneymanager.pages.accounts.OrderRow
 import com.moneymanager.pages.accounts.PaymentFilter
 import com.moneymanager.pages.accounts.Remedy
 import com.moneymanager.pages.accounts.Said
+import com.moneymanager.pages.frame.AccountQuestionsRef
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.parts.VerdictLine
@@ -199,6 +200,10 @@ private fun PaneScope.verdictLine(
 
                     Remedy.SayWhose -> {
                         PageAction("Say whose") { show(Dialog.OWNER) }
+                    }
+
+                    Remedy.SeeToDo -> {
+                        PageAction("See in To do") { open(AccountQuestionsRef(page.account)) }
                     }
                 }
             },

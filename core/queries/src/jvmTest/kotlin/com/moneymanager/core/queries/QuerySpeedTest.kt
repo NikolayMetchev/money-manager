@@ -171,6 +171,10 @@ class QuerySpeedTest {
         val changes = timed("changes", Limits.PART) { history.changes(100) }
         timed("one change", Limits.PART) { history.change(changes.first().id) }
 
+        timed("questions about one transaction", Limits.PART) {
+            ToDoQueries(database).aboutTransaction(detail.id, LocalDate(2030, 1, 1))
+        }
+
         val scans =
             driver.statements.flatMap { [sql, parameters] ->
                 driver
@@ -193,7 +197,7 @@ class QuerySpeedTest {
         }
         timed("pay", Limits.EVERYTHING) { PayQueries(database).overview() }
         timed("checks", Limits.EVERYTHING) { CheckQueries(database).statementBalances() }
-        timed("to do", Limits.EVERYTHING) { ToDoQueries(database).open(100) }
+        timed("to do", Limits.EVERYTHING) { ToDoQueries(database).questions(LocalDate(2030, 1, 1)) }
         val questions = timed("are these one", Limits.PART) { ToDoQueries(database).areTheseOne() }
         assertEquals(TRANSACTIONS / PER_SUGGESTION, questions.matches.size)
         val setup = SetupQueries(database)
