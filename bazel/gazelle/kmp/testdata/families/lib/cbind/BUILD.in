@@ -2,6 +2,7 @@
 # gazelle:kmp_cinterops :clib_interop
 # gazelle:kmp_test_data src/nativeInterop/cinterop/clib.def
 # gazelle:kmp_test_size large
+# gazelle:kmp_test_shard_count 4
 load("//bazel/kmp:defs.bzl", "kmp_cinterop")
 
 kmp_cinterop(
