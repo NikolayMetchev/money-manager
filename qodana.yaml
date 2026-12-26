@@ -81,6 +81,7 @@ exclude:
   - name: FunctionName
     paths:
       - screens
+      - utils/terminal/src/commonMain/kotlin/com/moneymanager/terminal/TaskProgressView.kt
 
   # [3] — `?: error(...)` inside runMoneyManagerComposeUiTest/use{} lambdas.
   - name: KotlinUnreachableCode
@@ -148,6 +149,7 @@ exclude:
       # [5] — the native SQLite cinterop requires ExperimentalForeignApi in native compiles.
       - core/strategy/src/nativeMain/kotlin/com/moneymanager/core/strategy/PlatformSqlite.kt
       - utils/sqlite3/src/nativeMain/kotlin/com/moneymanager/sqlite3/Snapshot.kt
+      - utils/terminal/src/nativeMain/kotlin/com/moneymanager/terminal/Interrupts.native.kt
 
   # [2] — the project compiles (so every expect has its actuals); the linter's KMP model doesn't
   # see the platform source sets that hold them.
@@ -162,6 +164,7 @@ exclude:
   - name: EditorConfigKeyCorrectness
     paths:
       - screens/.editorconfig
+      - utils/terminal/.editorconfig
 
   # `import kotlinx.serialization.modules.subclassesOfSealed` is used on the next screenful; the
   # linter fails to resolve this experimental serialization API and calls the import unused.
@@ -344,6 +347,11 @@ exclude:
       # against the JetBrains Bazel plugin's project-view schema, which has no such section.
       - tools/android-studio/money-manager.bazelproject
 
+  - name: SameParameterValue
+    paths:
+      # [5] - `ansiLevel` defaults to ANSI16, which `mm` uses; only the test passes a value.
+      - utils/terminal/src/commonMain/kotlin/com/moneymanager/terminal/TaskProgressRenderer.kt
+
   # [4] — platform capability methods and an interface default that intentionally return a
   # constant (both platforms support every provider; non-token backends return null), plus test
   # fakes stubbing constants.
@@ -358,6 +366,9 @@ exclude:
       - bazel/kmp/plugins/tests/src/commonMain/kotlin/com/moneymanager/bazel/plugins/Plugins.kt
       # The browser rules' fixture: each platform's actual names its platform.
       - bazel/kmp/web/tests/greeting/jvm/greeting/Platform.kt
+      - utils/terminal/src/linuxMain/kotlin/com/moneymanager/terminal/VirtualTerminal.linux.kt
+      - utils/remotestorage/src/commonMain/kotlin/com/moneymanager/remotestorage/RemoteStorageProvider.kt
+      - utils/terminal/src/jvmMain/kotlin/com/moneymanager/terminal/TerminalFacts.jvm.kt
 
   # [4] — deliberate no-op bodies: the Android onCreate-for-existing-DB branch and the Android
   # scrollbar actuals (Android has no desktop-style scrollbars).
@@ -404,6 +415,8 @@ exclude:
       # actuals by the vault's DI module, and the test vault by other modules' tests.
       - utils/credentialvault/src/commonMain/kotlin/com/moneymanager/credentialvault/CredentialBundle.kt
       - test/utils/credentialvault/src
+      - utils/terminal/src/commonMain/kotlin/com/moneymanager/terminal/Interrupts.kt
+      - utils/terminal/src/jvmMain/kotlin/com/moneymanager/terminal/Interrupts.jvm.kt
 
   - name: UnusedSymbol
     paths:
@@ -588,6 +601,14 @@ exclude:
       - utils/parsers/pdf/src/commonMain/kotlin/com/moneymanager/pdf/ScanSlope.kt
       - utils/parsers/pdf/src/commonMain/kotlin/com/moneymanager/pdf/ScanTextExtractor.kt
       - utils/parsers/pdf/src/commonTest/kotlin/com/moneymanager/pdf/PdfLineBuilderTest.kt
+      - tools/strategy-catalog/src/main/kotlin/com/moneymanager/tools/strategycatalog/Catalogue.kt
+      - utils/terminal/src/linuxMain/kotlin/com/moneymanager/terminal/VirtualTerminal.linux.kt
+      - utils/terminal/src/nativeMain/kotlin/com/moneymanager/terminal/Interrupts.native.kt
+      - utils/terminal/src/nativeMain/kotlin/com/moneymanager/terminal/TerminalFacts.native.kt
+      - utils/terminal/src/commonMain/kotlin/com/moneymanager/terminal/Interrupts.kt
+      - utils/terminal/src/commonMain/kotlin/com/moneymanager/terminal/TerminalFacts.kt
+      - utils/terminal/src/jvmMain/kotlin/com/moneymanager/terminal/Interrupts.jvm.kt
+      - utils/terminal/src/jvmMain/kotlin/com/moneymanager/terminal/TerminalFacts.jvm.kt
 
   # Bazel's output trees (generated SQLDelight sources, kotlin_constants output) are not hand-written code, and
   # user.bazelrc carries the CI's BuildBuddy key. Only literal paths are honoured by the linter (wildcard globs
