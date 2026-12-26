@@ -49,6 +49,11 @@ kmp_test(
         "//test/core/db",
         "@maven_kmp//:compose_ui_test_desktop",
         "@maven_kmp//:kotlinx_coroutines_core",
+        "//screens/parts",
+        "@maven_kmp//:androidx_compose_runtime",
+        "//core/db",
+        "//core/engine",
+        "//core/model",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

@@ -152,6 +152,24 @@ With `--comparison`: `{ comparison, onlyTheirs, onlyOurs }`, each `[{ date, acco
 
 That something doesn't agree isn't an error: the exit code is 0.
 
+### `history [CHANGE]`
+
+What was changed, newest first. Nothing can be undone from here.
+
+Without `CHANGE`: `[{ id, happenedAt, device, title, under, undid, undoneBy }]`, with `nextCursor` where there are older
+ones. `title` is what caused the change and `under` what came of it. `undid` is the change that this one undid, and
+`undoneBy` the one that undid it, or `null`.
+
+The options leave changes out: `--mine` (only what a person did), `--cause files|hand|app`, one of `--account`,
+`--person`, `--asset` or `--category NAME|ID` (also one that is gone), `--source NAME|ID`, `--device NAME|ID`, and
+`--from DATE` and `--to DATE`. `--limit` is 100 by default and at most 1000, and `--cursor` continues.
+
+With `CHANGE`, the number of a change: `{ id, title, facts, answer, standing, undo, whyNot, links, changed, gone,
+madeCount, made, accountsAndNames, categories, decided, sources }`, as its page says them. `changed` is
+`[{ title, payments }]` by what differs, `gone` and `made` are payments, and `made` has at most `--limit`, the newest. A
+payment is `{ id, date, description, amounts: [{ amount, asset }], note }`; its `id` is `null` once it is gone. `undo` is
+what the app offers, or `null`, and then `whyNot` may say why. A number that no change has exits 2.
+
 ### `import-dirs`
 
 `[{ id, name, localPath, device, driveId, addsWithoutAsking, files, added, accounts: [{ path, account: { id, name } }] }]`.

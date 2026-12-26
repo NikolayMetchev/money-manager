@@ -14,6 +14,7 @@ import com.moneymanager.pages.frame.ChangeRef
 import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.history.ChangePage
 import com.moneymanager.pages.history.KindGroup
+import com.moneymanager.pages.history.NameLine
 import com.moneymanager.pages.history.PaymentRow
 import com.moneymanager.pages.history.Pick
 import com.moneymanager.pages.history.narrowed
@@ -120,12 +121,12 @@ private fun PaneScope.Change(
         if (page.made > 0) {
             item("made") {
                 if (page.made == 1L) {
-                    ReadContent(made) { rows -> Section("New") { Payments(rows) } }
+                    ReadContent(made) { rows -> Section("New") { Payments(rows, page.change) } }
                 } else {
                     Folded("New", "made" in open, { toggle("made") }, says = "${page.made}", named = true) {
                         ReadContent(made) { rows ->
                             Column {
-                                Payments(rows)
+                                Payments(rows, page.change)
                                 if (rows.size >= shown) TextAction(PageAction("Show more") { shown += PART })
                             }
                         }
@@ -134,8 +135,8 @@ private fun PaneScope.Change(
             }
         }
         gone(this, narrowed(page.gone, search, account), open, ::toggle)
-        lines("Accounts and names", "names", page.names, open, ::toggle, page.nameCount)
-        lines("Categories", "categories", page.categories, open, ::toggle)
+        lines(this, "Accounts and names", "names", page.names, open, ::toggle, page.nameCount)
+        lines(this, "Categories", "categories", page.categories, open, ::toggle)
         if (page.sources.isNotEmpty() || page.decided.isNotEmpty()) {
             item("why") {
                 Section("Why", Modifier.padding(top = 14.dp)) {
@@ -150,18 +151,28 @@ private fun PaneScope.Change(
     }
 }
 
-private fun LazyListScope.lines(
+private fun PaneScope.lines(
+    list: LazyListScope,
     title: String,
     key: String,
-    lines: List<String>,
+    lines: List<NameLine>,
     open: List<String>,
     toggle: (String) -> Unit,
     count: Int = lines.size,
 ) {
     if (lines.isEmpty()) return
-    item(key) {
+    list.item(key) {
         Folded(title, key in open, { toggle(key) }, says = "$count", named = true) {
-            Column { for (line in lines) Words(line, Modifier.padding(vertical = 3.dp)) }
+            Column {
+                for (line in lines) {
+                    val ref = line.ref
+                    if (ref == null) {
+                        Words(line.says, Modifier.padding(vertical = 3.dp))
+                    } else {
+                        LinkRow(line.says, { open(ref) })
+                    }
+                }
+            }
         }
     }
 }
@@ -183,13 +194,14 @@ private fun PaneScope.changed(
     if (kinds.isEmpty()) return
     list.item("changed") {
         Section("Changed", aside = "${page.changed}") {
-            for ([kind, rows] in kinds) Kind(kind, rows, "kind ${kind.key}" in open) { toggle("kind ${kind.key}") }
+            for ([kind, rows] in kinds) Kind(page.change, kind, rows, "kind ${kind.key}" in open) { toggle("kind ${kind.key}") }
         }
     }
 }
 
 @Composable
 private fun PaneScope.Kind(
+    change: Long,
     kind: KindGroup,
     rows: List<PaymentRow>,
     open: Boolean,
@@ -199,14 +211,14 @@ private fun PaneScope.Kind(
     // One payment is shown as itself.
     if (rows.size == 1) {
         Words(kind.title, Modifier.padding(top = 6.dp), Theme.type.heading)
-        Payments(rows)
+        Payments(rows, change)
         return
     }
     val says = listOfNotNull("${rows.size}", kind.example.takeIf { !open && it.isNotEmpty() }).joinToString(" · ")
     Folded(kind.title, open, { toggle() }, says = says, named = true) {
         Column {
             for (line in kind.before) Words(line, style = Theme.type.small, color = Theme.colours.quiet)
-            Payments(rows.take(shown))
+            Payments(rows.take(shown), change)
             if (rows.size > shown) TextAction(PageAction("Show more") { shown += PART })
         }
     }
@@ -231,13 +243,16 @@ private fun PaneScope.gone(
 }
 
 @Composable
-private fun PaneScope.Payments(rows: List<PaymentRow>) {
+private fun PaneScope.Payments(
+    rows: List<PaymentRow>,
+    change: Long? = null,
+) {
     for (row in rows) {
         ListRow(
             row.text,
             about = listOf(row.date, row.note).filter { it.isNotEmpty() }.joinToString(" · "),
             amounts = row.amounts,
-            onClick = row.transaction?.let { id -> ({ open(TransactionRef(id)) }) },
+            onClick = row.transaction?.let { id -> ({ open(TransactionRef(id, change = change)) }) },
         )
         Rule()
     }

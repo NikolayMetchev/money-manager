@@ -17,6 +17,10 @@ import com.moneymanager.pages.frame.OWNER_FILTER
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.frame.TransactionRef
+import com.moneymanager.pages.history.ChangePages
+import com.moneymanager.pages.history.HISTORY_FILTER
+import com.moneymanager.pages.history.HistoryPages
+import com.moneymanager.pages.history.HistorySettings
 import com.moneymanager.pages.ledger.LedgerPages
 import com.moneymanager.pages.sources.Outside
 import com.moneymanager.pages.sources.Runs
@@ -30,7 +34,7 @@ import kotlinx.datetime.todayIn
 import kotlin.time.Clock
 
 /** The places that the terminal has, in tab order. */
-internal val PLACES = listOf(Place.ACCOUNTS, Place.TRANSACTIONS, Place.SOURCES, Place.SET_UP)
+internal val PLACES = listOf(Place.ACCOUNTS, Place.TRANSACTIONS, Place.SOURCES, Place.HISTORY, Place.SET_UP)
 
 /** What is shown: a place, or a page opened from one. */
 internal sealed interface Shown {
@@ -103,6 +107,8 @@ internal class Session(
     val sourcePageCursors = mutableMapOf<Long, Cursor>()
     val transactionsState = TransactionsState()
     val sourcesState = SourcesState()
+    val historyState = HistoryState()
+    val changePages = mutableMapOf<Long, ChangeState>()
     val setUpCursor = Cursor()
 }
 
@@ -130,6 +136,18 @@ internal class Pages(
             session.tasks,
             Outside(opened.vault, opened.http) { device -> opened.scanner(ledger, device) },
         )
+
+    val history = HistoryPages(database)
+    val changes = ChangePages(ledger, stamp)
+
+    /** The filters of History, as chosen last on any front end. */
+    var historySettings by mutableStateOf(remembered[HISTORY_FILTER])
+        private set
+
+    fun chooseHistory(chosen: HistorySettings) {
+        remembered[HISTORY_FILTER] = chosen
+        historySettings = chosen
+    }
 
     /** Who the lists are narrowed to: what the person chose last, on any front end. */
     var chosenPeople by mutableStateOf(remembered[OWNER_FILTER])

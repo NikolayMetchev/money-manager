@@ -301,7 +301,13 @@ internal fun historyLine(entry: HistoryEntry): HistoryLine {
     val byPerson = cause.sources.isEmpty()
     val title =
         if (byPerson) {
-            if (entry.made) "You added it" else "You changed it"
+            if (entry.copied.isNotEmpty()) {
+                "You counted it"
+            } else if (entry.made) {
+                "You added it"
+            } else {
+                "You changed it"
+            }
         } else {
             val first = cause.sources.first()
             val did =
@@ -345,6 +351,13 @@ internal fun historyLine(entry: HistoryEntry): HistoryLine {
         if (whyNot.isEmpty()) WhyAction.Undo(cause.change) else null,
         whyNot,
         entry.whole?.let(::whole).orEmpty(),
+        entry.copied.map { copied ->
+            Copy(
+                "Copied from ${copied.name.ifEmpty { "a file that has been erased" }}",
+                copied.source,
+                SourcePlaceRef(null, copied.line),
+            )
+        },
     )
 }
 

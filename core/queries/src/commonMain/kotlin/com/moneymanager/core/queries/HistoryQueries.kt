@@ -18,6 +18,8 @@ data class EntityChange(
     val entity: Long,
     /** Null once the entity is gone. */
     val name: String?,
+    /** ACCOUNT, PERSON or ASSET; null once it is gone. */
+    val kind: String?,
     val added: Boolean,
     val label: String,
     val value: String,
@@ -73,7 +75,7 @@ class HistoryQueries(
                 database.queriesQueries.changeTransactionsMade(id).awaitAsList(),
                 database.queriesQueries.changeTransactions(id).awaitAsList(),
                 database.queriesQueries.changeEntities(id).awaitAsList().map {
-                    EntityChange(it.entity_id, it.entity_name, it.action == "ADDED", it.label, it.value_)
+                    EntityChange(it.entity_id, it.entity_name, it.kind, it.action == "ADDED", it.label, it.value_)
                 },
             )
         }

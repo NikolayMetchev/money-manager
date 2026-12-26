@@ -1,5 +1,6 @@
 package com.moneymanager.pages.history
 
+import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.parts.Figure
 import com.moneymanager.pages.parts.VerdictLine
 import com.moneymanager.pages.parts.matchesQuery
@@ -14,6 +15,10 @@ data class PaymentRow(
     /** What differs, as "old → new". */
     val note: String = "",
     val accounts: Set<Long> = emptySet(),
+    /** The day as `2026-05-02`. */
+    val day: String = "",
+    /** [amounts] as decimal numbers, each with its asset, for what isn't read by a person. */
+    val exact: List<Pair<String, String>> = emptyList(),
 )
 
 /** The rows that have [search] in them and are of [account], or of any if it is zero. */
@@ -49,6 +54,12 @@ data class SourceLink(
     val name: String,
 )
 
+/** A thing that the change altered, which leads to its page where it has one. */
+data class NameLine(
+    val says: String,
+    val ref: PageRef? = null,
+)
+
 /** The page of one change. */
 data class ChangePage(
     val change: Long,
@@ -73,8 +84,8 @@ data class ChangePage(
     /** How many things it did to accounts and names, of which [names] has the first. */
     val nameCount: Int,
     /** What it did to accounts and names, and to categories. */
-    val names: List<String>,
-    val categories: List<String>,
+    val names: List<NameLine>,
+    val categories: List<NameLine>,
     val sources: List<SourceLink>,
     /** What was decided. */
     val decided: List<String>,

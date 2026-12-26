@@ -99,6 +99,9 @@ data class HistoryChoices(
     val people: List<Pick>,
     val assets: List<Pick>,
     val categories: List<Pick>,
+    /** Accounts, people and assets that were deleted or merged away. */
+    val gone: List<Pick>,
+    val goneCategories: List<Pick>,
     val sources: List<Pick>,
     val devices: List<Pick>,
     /** The months that have a change, as `2026-07` with "July 2026", newest first. */
@@ -113,9 +116,11 @@ fun appliedFilters(
     fun List<Pick>.named(id: Long) = firstOrNull { it.id == id }?.name ?: "Something that is gone"
     return listOfNotNull(
         settings.entity.takeIf { it != 0L }?.let {
-            (choices.accounts + choices.people + choices.assets).named(it) to settings.copy(entity = 0)
+            (choices.accounts + choices.people + choices.assets + choices.gone).named(it) to settings.copy(entity = 0)
         },
-        settings.category.takeIf { it != 0L }?.let { choices.categories.named(it) to settings.copy(category = 0) },
+        settings.category.takeIf { it != 0L }?.let {
+            (choices.categories + choices.goneCategories).named(it) to settings.copy(category = 0)
+        },
         settings.cause?.let { causeName(it) to settings.copy(cause = null) },
         settings.source.takeIf { it != 0L }?.let { choices.sources.named(it) to settings.copy(source = 0) },
         settings.device.takeIf { it != 0L }?.let { choices.devices.named(it) to settings.copy(device = 0) },

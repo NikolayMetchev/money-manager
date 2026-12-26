@@ -33,10 +33,14 @@ enum class Place(
     }
 }
 
-/** The page of a transaction, which every list leads to. With [unfolded] the reasons of that amount are open. */
+/**
+ * The page of a transaction, which every list leads to. With [unfolded] the reasons of that amount are open, and with
+ * [change] that entry of its history is.
+ */
 data class TransactionRef(
     val transaction: Long,
     val unfolded: Long? = null,
+    val change: Long? = null,
 ) : PageRef
 
 /** The page of an event that isn't counted, found by the oldest of its records: it has no transaction. */
