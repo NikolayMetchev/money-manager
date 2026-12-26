@@ -2,6 +2,7 @@ package com.moneymanager.pages.setup
 
 import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.addLocalFolder
+import com.moneymanager.core.engine.folderName
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.queries.SetupQueries
 import com.moneymanager.core.strategy.StoredStrategy
@@ -97,10 +98,10 @@ class SetupPages(
         }
 
     /** Adds a folder of this device to look through. */
-    suspend fun addFolder(path: String) {
-        val name = path.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\')
-        database.addLocalFolder(name.ifEmpty { path }, path, stamp().device)
-    }
+    suspend fun addFolder(
+        path: String,
+        called: String = path,
+    ) = database.addLocalFolder(folderName(called), path, stamp().device)
 
     suspend fun home(): List<HomeRow> {
         val defaults = queries.defaults()

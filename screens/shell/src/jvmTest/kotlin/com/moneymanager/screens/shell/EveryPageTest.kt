@@ -41,6 +41,7 @@ import com.moneymanager.localsettings.SettingsText
 import com.moneymanager.pages.sources.FolderSources
 import com.moneymanager.pages.wizard.NamedPlaces
 import com.moneymanager.screens.database.DatabaseOutside
+import com.moneymanager.screens.parts.LocalFingers
 import com.moneymanager.screens.parts.LocalSystemBack
 import com.moneymanager.test.core.db.testLedgers
 import com.moneymanager.test.screens.usable.misfits
@@ -62,6 +63,14 @@ private val NOW = Instant.parse("2026-12-20T00:00:00Z")
 private val PHONE = DpSize(360.dp, 760.dp)
 
 private val WINDOW = DpSize(1024.dp, 760.dp)
+
+/** A phone held sideways and a tablet held upright, both wide enough to be laid out as a window. */
+private val SIDEWAYS = DpSize(890.dp, 400.dp)
+
+private val TABLET = DpSize(800.dp, 1280.dp)
+
+/** Narrower than this and the places are in a bar at the bottom. */
+private val SMALL = 600.dp
 
 private const val LARGEST_TYPE = 2f
 
@@ -95,11 +104,12 @@ private fun hasRole(role: Role) = SemanticsMatcher.expectValue(SemanticsProperti
 
 /**
  * Every page of the app with sample data, on a [size] of screen with letters [fontScale] times as large. Each page it
- * comes to has to fit, name every control and give each to the keyboard.
+ * comes to has to fit, name every control and give each to the keyboard. [fingers] is whether a finger touches it.
  */
 abstract class EveryPageTest(
     private val size: DpSize,
     private val fontScale: Float,
+    private val fingers: Boolean = false,
 ) {
     private var back: () -> Unit = {}
     private val wrong = linkedSetOf<String>()
@@ -166,7 +176,7 @@ abstract class EveryPageTest(
 
     /** A place that a small screen has behind "More". */
     internal fun ComposeUiTest.more(name: String) {
-        if (size.width < WINDOW.width) place("More")
+        if (size.width < SMALL) place("More")
         if (name == "Search") choose(name) else place(name)
     }
 
@@ -209,6 +219,7 @@ abstract class EveryPageTest(
                             LocalSaveableStateRegistry provides kept,
                             LocalSystemBack provides { enabled, goBack -> SideEffect { if (enabled) back = goBack } },
                             LocalDensity provides Density(1f, fontScale),
+                            LocalFingers provides fingers,
                         ) {
                             Plain(app) {
                                 Box(Modifier.requiredSize(size).testTag(SCREEN)) { AppContent(app, start) }
@@ -353,3 +364,7 @@ class PhoneLargeTypeEveryPageTest : EveryPageTest(PHONE, LARGEST_TYPE)
 class WindowEveryPageTest : EveryPageTest(WINDOW, fontScale = 1f)
 
 class WindowLargeTypeEveryPageTest : EveryPageTest(WINDOW, LARGEST_TYPE)
+
+class SidewaysEveryPageTest : EveryPageTest(SIDEWAYS, fontScale = 1f, fingers = true)
+
+class TabletEveryPageTest : EveryPageTest(TABLET, fontScale = 1f, fingers = true)

@@ -7,6 +7,17 @@ import com.moneymanager.core.model.Device
 
 // Folders arrange where files are found, so what is done here has no history: changing it back is the undo.
 
+/** The last part of what a folder is called: a computer gives its whole path, and a phone the folder's own name. */
+fun folderName(called: String): String =
+    called
+        .trimEnd('/', '\\')
+        .substringAfterLast('/')
+        .substringAfterLast('\\')
+        .ifEmpty { called }
+
+/** [path] where it means something to a person, which the address that a phone's picker gives doesn't. */
+fun readablePath(path: String): String? = path.takeUnless { it.startsWith("content:") }
+
 /**
  * Adds a folder on [device]'s own disk, to be looked through for new files. A folder that is there already is left as it
  * is.

@@ -352,3 +352,23 @@ class FoldersTest {
             assertEquals(listOf("Added by hand"), sourceGroups(pages.list()).map { it.title })
         }
 }
+
+class FolderNamesTest {
+    @Test
+    fun `a phones folder is called what the phone calls it and its address is not said`() =
+        folders {
+            val address = "content://com.android.externalstorage.documents/tree/primary%3ADocuments%2Fstatements"
+            settings.addLocal(address, "statements")
+            val folder = pages.list().folders.single()
+            assertEquals("statements", folder.name)
+            assertEquals("On this device  ·  0 files in use", page(folder.id).about)
+        }
+
+    @Test
+    fun `a computers folder is called its last part`() =
+        folders {
+            val folder = addLocal("/home/someone/statements/")
+            assertEquals("statements", page(folder).name)
+            assertTrue(page(folder).about.startsWith("On this device, at /home/someone/statements/"))
+        }
+}

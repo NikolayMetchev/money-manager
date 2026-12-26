@@ -57,6 +57,9 @@ private fun holdBack(back: () -> Unit): Held =
     }""",
     )
 
+/** Whether what mostly points at the page is a finger, as on a phone or a tablet. */
+internal fun touchedByFingers(): Boolean = js("window.matchMedia('(pointer: coarse)').matches")
+
 /** The browser asks before the tab is closed with changes that aren't in the cloud, or with something still going on. */
 @Composable
 internal fun WarnOnLeaving(

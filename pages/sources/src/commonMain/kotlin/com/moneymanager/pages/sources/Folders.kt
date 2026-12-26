@@ -3,10 +3,12 @@ package com.moneymanager.pages.sources
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.engine.addDriveFolder
 import com.moneymanager.core.engine.addLocalFolder
+import com.moneymanager.core.engine.folderName
 import com.moneymanager.core.engine.includePath
 import com.moneymanager.core.engine.leaveOutPath
 import com.moneymanager.core.engine.moveDriveFolder
 import com.moneymanager.core.engine.moveLocalFolder
+import com.moneymanager.core.engine.readablePath
 import com.moneymanager.core.engine.removeFolder
 import com.moneymanager.core.engine.setFolderAccount
 import com.moneymanager.core.engine.setFolderUnasked
@@ -131,10 +133,11 @@ class FolderPages(
         )
     }
 
-    suspend fun addLocal(path: String) {
-        val name = path.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\')
-        database.addLocalFolder(name.ifEmpty { path }, path, device())
-    }
+    /** Adds the folder at [path], which the device's picker calls [called]. */
+    suspend fun addLocal(
+        path: String,
+        called: String = path,
+    ) = database.addLocalFolder(folderName(called), path, device())
 
     suspend fun addDrive(folder: DriveChoice) = database.addDriveFolder(folder.name, folder.id)
 
@@ -213,11 +216,16 @@ class FolderPages(
         items: List<SourceItem>,
     ): String {
         val inUse = items.filter { it.state == SourceState.IN_USE }.distinctBy { it.id }
+        val at =
+            entry.localPath
+                ?.let(::readablePath)
+                ?.let { ", at $it" }
+                .orEmpty()
         val where =
             when (place) {
                 FolderPlace.DRIVE -> "On Google Drive"
-                FolderPlace.HERE -> "On this device, at ${entry.localPath}"
-                FolderPlace.ELSEWHERE -> "On ${entry.device}, at ${entry.localPath}"
+                FolderPlace.HERE -> "On this device$at"
+                FolderPlace.ELSEWHERE -> "On ${entry.device}$at"
             }
         val days =
             coveredDays(

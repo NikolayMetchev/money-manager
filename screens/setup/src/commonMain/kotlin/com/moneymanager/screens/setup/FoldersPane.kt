@@ -33,7 +33,7 @@ internal fun PaneScope.FoldersPane(
         rememberFolderPicker { picked ->
             if (picked != null) {
                 scope.launch {
-                    pages.addFolder(picked.ref)
+                    pages.addFolder(picked.ref, picked.displayName)
                     changed++
                 }
             }
