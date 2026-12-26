@@ -88,7 +88,7 @@ class PayAndChecksTest {
         for ([stated, wrong] in listOf("40" to false, "55" to true)) {
             engineLedger { database ->
                 database.import(statement("payslips", payslips), statement("p60", listOf(p60(stated))))
-                val check = CheckQueries(database).totals(JOB, TAX)
+                val check = CheckQueries(database).totals(JOB, TAX).single()
                 assertEquals(if (wrong) 1 else 0, check.disagreements.size, stated)
                 assertEquals(wrong, check.problems.isNotEmpty(), stated)
             }

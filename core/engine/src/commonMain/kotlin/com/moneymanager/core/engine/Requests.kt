@@ -6,6 +6,7 @@ import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.model.SourceKey
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
 /** A change to a person's entities, saved with the rest of a request. */
@@ -166,6 +167,13 @@ sealed interface RequestDecision {
         val refund: Long,
         val purchase: Long,
         val refunds: Boolean = true,
+    ) : RequestDecision
+
+    /** There was no payslip for the days [from] to [through], after the payslip of [record]: unpaid leave, say. */
+    data class NoPayslip(
+        val record: Long,
+        val from: LocalDate,
+        val through: LocalDate,
     ) : RequestDecision
 
     /** Answers the [gap] of [record] with lines a person typed, or a suggestion's. */
@@ -378,6 +386,7 @@ private suspend fun MoneyManagerDatabase.canChangeMatches(decision: RequestDecis
         is RequestDecision.Refund,
         is RequestDecision.LoseAgain,
         is RequestDecision.CloseQuestion,
+        is RequestDecision.NoPayslip,
         -> false
 
         is RequestDecision.Withdraw -> !this.decisionOnlyShows(decision.decision)
@@ -455,6 +464,7 @@ private suspend fun MoneyManagerDatabase.decide(
         is RequestDecision.Reapply -> this.reapplyDecision(decision, at)
         is RequestDecision.LoseAgain -> this.loseAgain(decision.content, at)
         is RequestDecision.CloseQuestion -> this.closeQuestion(decision.question, at)
+        is RequestDecision.NoPayslip -> this.sayNoPayslip(decision.record, decision.from, decision.through, at)
         is RequestDecision.Refund -> this.decideRefund(decision.refund, decision.purchase, decision.refunds, at)
         is RequestDecision.AnswerGap -> this.answerGap(decision.record, decision.gap, decision.lines, at)
         is RequestDecision.NothingMissing -> this.nothingMissing(decision.record, decision.gap, at)

@@ -739,15 +739,15 @@ app/reconciliation/src/commonTest/kotlin/com/moneymanager/reconciliation/OtherSi
   two source trades fitting one placeholder is left to a person
   one source trade fitting two placeholders is left to a person
 app/reconciliation/src/commonTest/kotlin/com/moneymanager/reconciliation/P60PlannerTest.kt
-  a P60 that equals its payslips matches
-  a pound of rounding still matches
+  a P60 that equals its payslips matches -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/StatedFiguresTest.kt: payslip totals agree with their lines and a P60 agrees with the last payslip
+  a pound of rounding still matches -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a yearly summary agrees within a pound and shows a missing payslip as its shortfall
   the P60 pay is checked against the taxable pay each payslip prints
-  the P60 pay is checked against the taxable pay the running totals give
-  a figure that differs is reported with its difference
-  a missing payslip shows as the shortfall and its period is listed
+  the P60 pay is checked against the taxable pay the running totals give -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a figure printed only so far is checked against a yearly summary
+  a figure that differs is reported with its difference -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/StatedFiguresTest.kt: a wrong total is one problem where it first appears and a disagreeing P60 is shown
+  a missing payslip shows as the shortfall and its period is listed -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a yearly summary agrees within a pound and shows a missing payslip as its shortfall
   a P60 with no payslips and payslips with no P60 are listed
   the most recent employment comes first and its years oldest first
-  payslips either side of 6 April belong to different tax years
+  payslips either side of 6 April belong to different tax years -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a new tax year starts its totals again
   a loan is checked only when either side has one
   a year with payslips only starts from them and borrows the nearest P60 codes
   a year nothing is known about starts blank but with the nearest P60 codes
@@ -758,19 +758,19 @@ app/reconciliation/src/commonTest/kotlin/com/moneymanager/reconciliation/Payslip
   a payslip adds up and its net pay is matched when the bank observes it
   net pay the bank dated a day later stays on its payslip
   net lines with no payslip beside them stay apart
-  a skipped tax period is missing and dated from the payslip before it
-  a payslip whose period was lost fills its pay day and is not missing too
+  a skipped tax period is missing and dated from the payslip before it -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: every month that was skipped is missing
+  a payslip whose period was lost fills its pay day and is not missing too -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a payslip that doesn't say its period fills the hole that its pay day falls in
   a period two gaps count on to is missing once
-  fortnightly pay is not a gap across a tax year's end
-  periods skipped across a tax year's end are missing in the year each falls in
+  fortnightly pay is not a gap across a tax year's end -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: fortnightly pay is no gap across the end of a tax year or after weekly pay
+  periods skipped across a tax year's end are missing in the year each falls in -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: every month that was skipped is missing
   a salary payment is filled in from the nearest payslip in its own tax period
   a payslip is filled in from the nearest one that adds up and not from a bad scan
-  a change from weekly to fortnightly pay is not a gap
-  every month skipped between monthly payslips is missing
+  a change from weekly to fortnightly pay is not a gap -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: fortnightly pay is no gap across the end of a tax year or after weekly pay
+  every month skipped between monthly payslips is missing -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: every month that was skipped is missing
   a refund of a deduction adds up
-  two payslips of one pay day stay apart
-  monthly gaps count on in months
-  each employment is planned apart
+  two payslips of one pay day stay apart -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: two payslips paid on one day keep their own totals apart
+  monthly gaps count on in months -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: every month that was skipped is missing
+  each employment is planned apart -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: each job has its own missing payslips
   employments are listed latest paid first
   net pay nobody else records and salary no payslip explains need attention
   a skipped period the bank paid is listed once as its salary payment
@@ -783,21 +783,21 @@ app/reconciliation/src/commonTest/kotlin/com/moneymanager/reconciliation/Payslip
   a printed taxable pay takes precedence over the calculated one
   a printed taxable pay that disagrees with the running totals is flagged
   no taxable pay is calculated across a skipped period
-  running totals that fall are flagged
+  running totals that fall are flagged -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a figure that is only printed as a total so far adds what changed since the payslip before
   a payslip with no gross or net pay line finds its payroll from the way its earnings go
   a tax and its refund take the payroll from the employment's other payslips
   a tax and its refund alone name no payroll in either order
   a payment in another currency shows no difference from the net pay
   a period counted on past the tax year is left for a person to say
 app/reconciliation/src/commonTest/kotlin/com/moneymanager/reconciliation/RunningTotalsTest.kt
-  running totals that add up are not flagged
-  a wrong total breaks once and the later totals carry the difference
-  the first period of the tax year starts from nothing
-  a year imported part way through starts from its first totals
-  a break after a missing payslip is shown but not counted
+  running totals that add up are not flagged -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/StatedFiguresTest.kt: payslip totals agree with their lines and a P60 agrees with the last payslip
+  a wrong total breaks once and the later totals carry the difference -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/StatedFiguresTest.kt: a wrong total is one problem where it first appears and a disagreeing P60 is shown
+  the first period of the tax year starts from nothing -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a year counted from its first period starts from nothing
+  a year imported part way through starts from its first totals -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a year that we have only half of is not a mistake
+  a break after a missing payslip is shown but not counted -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a difference that a missing payslip explains is marked with it
   a gap before the first total printed still explains the difference
   the totals expected of a later missing payslip include the periods before it
-  a new tax year starts its totals again
+  a new tax year starts its totals again -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/PayTest.kt: a new tax year starts its totals again
   a payslip with no running totals is flagged and the next still checks
   a payslip lacking one of the running totals is flagged
   an employment that prints no running totals is not flagged

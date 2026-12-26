@@ -8,6 +8,7 @@ import com.moneymanager.core.engine.ComparisonReport
 import com.moneymanager.core.engine.TotalCheck
 import com.moneymanager.core.engine.accountWorth
 import com.moneymanager.core.engine.checkAllBalances
+import com.moneymanager.core.engine.checkAllTotals
 import com.moneymanager.core.engine.checkBalances
 import com.moneymanager.core.engine.checkTotals
 import com.moneymanager.core.engine.compare
@@ -37,5 +38,7 @@ class CheckQueries(
     suspend fun totals(
         subject: String,
         figure: String,
-    ): TotalCheck = database.checkTotals(subject, figure)
+    ): List<TotalCheck> = database.checkTotals(subject, figure)
+
+    suspend fun allTotals(): List<TotalCheck> = database.checkAllTotals()
 }

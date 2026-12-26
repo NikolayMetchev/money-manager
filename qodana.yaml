@@ -659,7 +659,7 @@ exclude:
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/CategoryEdits.kt
       # [2] - temporary: Adoptions, ComparisonRecord, ComparisonReport, accountName, adopt, adoptions, carried, lineage: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Comparisons.kt
-      # [2] - temporary: decisionOnlyShows, typedAccount: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: decisionOnlyShows: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Decide.kt
       # [2] - temporary: dateOf: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/DecisionsInForce.kt
@@ -673,8 +673,6 @@ exclude:
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Transfer.kt
       # [2] - temporary: accountOf, readAgain, reread, typedPages: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ReadAgain.kt
-      # [2] - temporary: YEAR, amount, asset, assetId, date, transaction: used only higher in the stack. This line goes with the first use.
-      - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/AccountQueries.kt
       # [2] - temporary: EntityChange, HistoryQueries: used only higher in the stack. This line goes with the first use.
       - core/queries/src/commonMain/kotlin/com/moneymanager/core/queries/HistoryQueries.kt
       # [2] - temporary: SetAside, ToDoQueries: used only higher in the stack. This line goes with the first use.
@@ -689,7 +687,7 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FolderScanner.kt
       # [2] - temporary: tryServer: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/ServerTry.kt
-      # [2] - temporary: captured, span: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: captured: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Trace.kt
       # [2] - temporary: driveFolder, http, localFolder: used only higher in the stack. This line goes with the first use.
       - screens/cli/src/commonMain/kotlin/com/moneymanager/screens/cli/CliPlatform.kt
