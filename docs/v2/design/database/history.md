@@ -374,7 +374,8 @@ says what it undid.
 or restored since, another description, a setting that was changed again. Each is listed with the change that replaced it.
 
 **It is refused where there is nothing to go back to:** nothing is left of it, reading a file again replaced what was read
-before, a newer version of the app replaced its rules, a source was erased, or something was deleted that nothing used.
+before, a newer version of the app replaced its rules, a source was erased, or something was deleted that nothing used. An
+account that a file tidied up as it was added wasn't deleted by anyone, so it doesn't stop the file being removed.
 A decision that [lost its target](#when-a-reading-loses-a-target) is kept: undoing what made it again withdraws the new one,
 and the old one waits as it did.
 

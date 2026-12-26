@@ -128,6 +128,9 @@ suspend fun MoneyManagerDatabase.unpairedDecision(decision: Long): UnpairedDecis
 /** What was kept of a lost decision, so that it can be kept again. */
 fun lostDecisionOf(content: String): LostDecision = snapshotJson.decodeFromString<LostDecision>(content)
 
+/** A kept version of a transaction, read back. */
+fun transactionVersionOf(content: String): TransactionVersion = snapshotJson.decodeFromString<TransactionVersion>(content)
+
 /** Erasure retains decision withdrawals and removes their source-specific details and snapshots. */
 suspend fun MoneyManagerDatabase.eraseSourceWithHistory(
     source: Long,

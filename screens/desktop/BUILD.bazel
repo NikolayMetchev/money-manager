@@ -52,6 +52,8 @@ kmp_library(
         "//screens/checks",
         "//pages/pay",
         "//screens/pay",
+        "//pages/history",
+        "//screens/history",
     ],
     jvm_srcs = glob(["src/main/kotlin/**/*.kt"]),
     plugins = ["compose"],

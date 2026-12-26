@@ -32,6 +32,9 @@ import com.moneymanager.pages.frame.LAST_PLACE
 import com.moneymanager.pages.frame.OWNER_FILTER
 import com.moneymanager.pages.frame.deviceName
 import com.moneymanager.pages.frame.installation
+import com.moneymanager.pages.history.ChangePages
+import com.moneymanager.pages.history.HISTORY_FILTER
+import com.moneymanager.pages.history.HistoryPages
 import com.moneymanager.pages.ledger.LedgerPages
 import com.moneymanager.pages.pay.PayPages
 import com.moneymanager.pages.todo.ToDoPages
@@ -41,6 +44,7 @@ import com.moneymanager.screens.accounts.AccountsScreens
 import com.moneymanager.screens.checks.ChecksScreens
 import com.moneymanager.screens.frame.AppFrame
 import com.moneymanager.screens.frame.ErrorScreen
+import com.moneymanager.screens.history.HistoryScreens
 import com.moneymanager.screens.pay.PayScreens
 import com.moneymanager.screens.todo.ToDoScreens
 import com.moneymanager.screens.transactions.TransactionScreens
@@ -102,6 +106,14 @@ fun main(args: Array<String>) {
                 val changes = ledger.marks()
                 val tasks = TaskManager(this)
                 val sources = sourceScreens(ledger, device, tasks)
+                val historyMemory = memory.database(ledger.location)
+                val history =
+                    HistoryScreens(
+                        HistoryPages(ledger.database),
+                        ChangePages(ledger.database, stamp),
+                        this,
+                        historyMemory[HISTORY_FILTER],
+                    ) { historyMemory[HISTORY_FILTER] = it }
                 val opensWith = memory.device[LAST_PLACE]
                 application(exitProcessOnExit = false) {
                     Window(
@@ -119,6 +131,7 @@ fun main(args: Array<String>) {
                                 PayScreens(pay),
                                 sources,
                                 toDo,
+                                history,
                             ),
                             opensWith,
                             memory.device[APPEARANCE],

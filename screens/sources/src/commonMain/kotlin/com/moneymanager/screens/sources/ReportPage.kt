@@ -65,14 +65,18 @@ internal fun PaneScope.ReportPage(
             }
 
             is RunState.Shown -> {
-                Report(run.view)
+                ReportContent(run.view)
             }
         }
     }
 }
 
 @Composable
-private fun PaneScope.Report(view: ReportView) {
+fun PaneScope.ReportContent(
+    view: ReportView,
+    /** Whether dismissing the report also leaves the page that shows it. */
+    closes: Boolean = true,
+) {
     PageHeading(view.title, facts = listOf(view.subtitle).filter { it.isNotEmpty() }, back = back)
     Verdict(if (view.needs) Standing.DIFFERS else Standing.AGREES, view.verdict)
     for (question in view.questions) {
@@ -110,7 +114,7 @@ private fun PaneScope.Report(view: ReportView) {
         TextAction(
             PageAction(dismiss.label) {
                 dismiss.run()
-                close()
+                if (closes) close()
             },
         )
     }

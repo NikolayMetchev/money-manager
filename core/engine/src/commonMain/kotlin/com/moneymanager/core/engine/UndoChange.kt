@@ -47,10 +47,11 @@ suspend fun MoneyManagerDatabase.planUndo(
         if (workedOutAgainBy(change) != null) return@transactionWithResult UndoPlan.Refused(UndoRefusal.NEWER_VERSION)
         val erased = historyQueries.erasedOfChange(change).awaitAsList()
         if (erased.any { it.action == ERASURE }) return@transactionWithResult UndoPlan.Refused(UndoRefusal.ERASED)
-        if (entitiesQueries.entitiesGoneInChange(change).awaitAsList().isNotEmpty()) {
+        val touched = queriesQueries.changeSources(change).awaitAsList()
+        // A file or download that is added tidies up accounts that nothing uses any more. Nobody deleted those.
+        if (touched.isEmpty() && entitiesQueries.entitiesGoneInChange(change).awaitAsList().isNotEmpty()) {
             return@transactionWithResult UndoPlan.Refused(UndoRefusal.DELETED)
         }
-        val touched = queriesQueries.changeSources(change).awaitAsList()
         // A typed record is changed back to what it said before. A file that was read again is not.
         val typed = mutableMapOf<Long, TypedRecord>()
         for (source in touched.filter { it.action == SourceAction.READ_AGAIN.name }) {
