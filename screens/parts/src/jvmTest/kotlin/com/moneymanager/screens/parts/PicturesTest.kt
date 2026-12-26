@@ -32,6 +32,8 @@ private val PICTURES =
         Picture("table", WIDE, 380) { TableSheet() },
         Picture("form", WIDE, 900) { FormSheet() },
         Picture("states", WIDE, 720) { StatesSheet() },
+        Picture("page", WIDE, 620) { PageSheet() },
+        Picture("phone-page", NARROW, 640) { PageSheet() },
         Picture("phone", NARROW, 640) { PhoneSheet() },
         Picture("phone-large", NARROW, 1000, LARGE_TYPE) { PhoneSheet() },
     )

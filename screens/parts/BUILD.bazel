@@ -56,6 +56,7 @@ kmp_library(
         "//pages/parts",
         "//utils/credentialvault",
         "@maven_kmp//:androidx_compose_runtime",
+        "@maven_kmp//:androidx_compose_runtime_runtime_saveable",
         "@maven_kmp//:compose_foundation",
         "@maven_kmp//:compose_ui",
         "@maven_kmp//:kotlinx_coroutines_core",
@@ -72,7 +73,6 @@ kmp_test(
     common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
     jvm_deps = [
         "//bazel/kmp/deps:compose_desktop_current_os",
-        "//pages/frame",
         "//test/utils/credentialvault",
         "//utils/bigdecimal",
         "//utils/credentialvault",
@@ -90,6 +90,7 @@ kmp_test(
     resources = glob(["src/jvmTest/resources/**"]),
     deps = [
         "//bazel/kmp/deps:kotlin_test",
+        "//pages/frame",
         "//pages/parts",
         "@maven_kmp//:androidx_compose_runtime",
         "@maven_kmp//:compose_foundation_layout_desktop",

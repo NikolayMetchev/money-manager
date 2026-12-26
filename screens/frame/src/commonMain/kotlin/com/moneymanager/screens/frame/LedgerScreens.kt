@@ -21,6 +21,7 @@ import com.moneymanager.pages.ledger.LineEvidence
 import com.moneymanager.pages.ledger.TransactionSummary
 import com.moneymanager.pages.parts.Signs
 import com.moneymanager.pages.parts.figure
+import com.moneymanager.screens.parts.DetailPage
 import com.moneymanager.screens.parts.Empty
 import com.moneymanager.screens.parts.ListRow
 import com.moneymanager.screens.parts.PageHeading
@@ -71,8 +72,7 @@ private fun PaneScope.TransactionList(
 ) {
     val result by read(pages, account) { pages.transactions(account) }
     ReadContent(result) { rows ->
-        LedgerList {
-            item { PageHeading(account, back = back) }
+        DetailPage(account, back = back) {
             items(rows.size) { index ->
                 val row = rows[index]
                 ListRow(
@@ -92,9 +92,7 @@ private fun PaneScope.TransactionPage(
 ) {
     val result by read(pages, transaction.id) { pages.legs(transaction.id) }
     ReadContent(result) { legs ->
-        LedgerList {
-            item { PageHeading(transaction.date, back = back) }
-            items(transaction.descriptions.size) { Words(transaction.descriptions[it]) }
+        DetailPage(transaction.date, facts = transaction.descriptions, back = back) {
             items(legs.size) { index ->
                 val leg = legs[index]
                 ListRow(
@@ -116,8 +114,7 @@ private fun PaneScope.WhyPage(
 ) {
     val result by read(pages, leg) { pages.why(leg) }
     ReadContent(result) { evidence ->
-        LedgerList {
-            item { PageHeading("Why", back = back) }
+        DetailPage("Why", back = back) {
             items(evidence.size) { Evidence(evidence[it]) }
         }
     }

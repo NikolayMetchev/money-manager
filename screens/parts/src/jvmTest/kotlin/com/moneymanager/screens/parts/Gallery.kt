@@ -13,6 +13,7 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.parts.Signs
 import com.moneymanager.pages.parts.Standing
+import com.moneymanager.pages.parts.VerdictLine
 import com.moneymanager.pages.parts.figure
 import kotlinx.datetime.LocalDate
 
@@ -216,6 +217,31 @@ internal fun PhoneSheet() {
         TableRow(MONTH_COLUMNS, MONTHS[1])
         for (payment in PAYMENTS.take(3)) {
             ListRow(payment.name, about = payment.about, amounts = listOf(pounds(payment.amount)), after = payment.after)
+        }
+    }
+}
+
+@Composable
+internal fun PageSheet() {
+    DetailPage(
+        "Acme Ltd",
+        modifier = Modifier.fillMaxSize().background(Theme.colours.ground),
+        facts = listOf("employee 7", "paid 28 February", "month 11"),
+        back = action("Back"),
+        answer = { Answer(listOf(pounds("2480.00", Signs.NONE)), about = "Net pay") },
+        verdict =
+            listOf(
+                VerdictLine(Standing.AGREES, "The bank received the net pay on 28 February"),
+                VerdictLine(Standing.DIFFERS, "Month 10 is missing", actions = listOf(action("Fill in"))),
+            ),
+        why = FoldedPart("The PDF") { Words("The line of each figure is marked") },
+        history = FoldedPart("2 changes") { Words("Added") },
+    ) {
+        item {
+            Section("Earnings and deductions") {
+                AmountPart("Salary", pounds("3000.00", Signs.NONE))
+                AmountPart("Income tax", pounds("-520.00", Signs.BALANCE))
+            }
         }
     }
 }
