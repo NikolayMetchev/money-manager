@@ -218,7 +218,7 @@ class SuggestionsTest {
             }
 
             "date" -> {
-                listOf(RequestDecision.CorrectDate(record, DAYS_FROM.plus(random.nextInt(DAYS), DateTimeUnit.DAY)))
+                listOf(RequestDecision.CorrectDate(record, EventTime.DateOnly(DAYS_FROM.plus(random.nextInt(DAYS), DateTimeUnit.DAY))))
             }
 
             "gap" -> {

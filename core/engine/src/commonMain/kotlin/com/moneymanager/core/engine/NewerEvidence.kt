@@ -37,7 +37,7 @@ suspend fun MoneyManagerDatabase.newerEvidence(transaction: Long): List<NewerEvi
         val typed =
             records.mapNotNull { record ->
                 val facts = decided.records[record.id]
-                (if (fact == ChosenFact.DATE) facts?.date else facts?.description)?.let { Decision(it.decision, null) }
+                (if (fact == ChosenFact.DATE) facts?.time else facts?.description)?.let { Decision(it.decision, null) }
             }
         val chosen = records.mapNotNull { record -> this.choiceOf(decided, record.id, fact)?.let { Decision(it, record.source_id) } }
         val winning = (typed + chosen).maxByOrNull { it.id } ?: continue

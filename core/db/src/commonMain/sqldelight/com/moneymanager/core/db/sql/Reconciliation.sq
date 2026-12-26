@@ -428,13 +428,10 @@ LEFT JOIN asset ON asset.id = record_line_asset.asset_id
 WHERE stated_balance.record_line_id IS NOT NULL OR stated_worth.record_line_id IS NOT NULL
 ORDER BY stated_line.id;
 
--- An account's legs that count, with what says when each happened.
+-- An account's legs that count, with when each happened.
 countedLegs:
-SELECT leg.id, leg.transaction_id, leg.asset, leg.amount, ledger_transaction.event_date,
-       (SELECT min(record_instant.instant) FROM transaction_record_match
-        JOIN record_instant ON record_instant.record_id = transaction_record_match.record_id
-        WHERE transaction_record_match.transaction_id = leg.transaction_id) AS instant
-FROM leg JOIN ledger_transaction ON ledger_transaction.id = leg.transaction_id
+SELECT leg.id, leg.transaction_id, leg.asset, leg.amount, leg.event_date, leg.timestamp, leg.date_only
+FROM leg
 WHERE leg.id IN (
     SELECT leg_account.leg_id FROM leg_account WHERE leg_account.account_id = :account_id
     UNION ALL

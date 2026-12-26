@@ -229,7 +229,7 @@ class QuerySpeedTest {
                     database.entitiesQueries.saveLineAccount(line, entry.account.id)
                     queries.linkRow(line, source, 0, row)
                     queries.linkCell(line, source, 0, row, 2)
-                    fixture.leg(transaction, entry)
+                    fixture.leg(transaction, entry, date)
                     // The leg is the newest one.
                     val leg = queries.lastId().awaitAsOne()
                     queries.matchLine(line, leg)

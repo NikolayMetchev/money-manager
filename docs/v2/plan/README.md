@@ -407,7 +407,8 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   erases by their source's key, and which decisions of the same request can be about. What only itemises never decides an
   amount. Two payments that differ are joined by a typed fee, or as an exchange. See [how it
   works](../design/import-engine/README.md#ways-in).
-- [ ] **U7c. A date and a time for each amount.** Stored, and used by the lists and the balance after each. Done before U8.
+- [x] **U7c. A date and a time for each amount.** Each amount has the date and time of its account's statement, and a
+  transaction those of its earliest amount. Lists and balances are in that order. A person can correct the time too.
 - [ ] **U8. Build:** Transactions, with the form
 - [x] **U9. Design:** [Accounts](../design/ui/accounts.md), with orders and merging. Ours by owner, a page for a shop or a
   friend that says what was paid there, orders, telling apart what has one name, and merging with a preview.

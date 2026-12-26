@@ -3,9 +3,9 @@ package com.moneymanager.core.engine
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.ChangeStamp
+import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.model.SourceKey
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
 /** A change to a person's entities, saved with the rest of a request. */
@@ -106,7 +106,7 @@ sealed interface RequestDecision {
 
     data class CorrectDate(
         val record: Long,
-        val date: LocalDate,
+        val time: EventTime,
     ) : RequestDecision
 
     data class CorrectDescription(
@@ -405,7 +405,7 @@ private suspend fun MoneyManagerDatabase.decide(
 ) {
     when (decision) {
         is RequestDecision.CorrectAmounts -> this.correctAmounts(decision.amounts, at)
-        is RequestDecision.CorrectDate -> this.correctDate(decision.record, decision.date, at)
+        is RequestDecision.CorrectDate -> this.correctDate(decision.record, decision.time, at)
         is RequestDecision.CorrectDescription -> this.correctDescription(decision.record, decision.description, at)
         is RequestDecision.Believe -> this.believe(decision.record, decision.fact, at)
         is RequestDecision.SameEvent -> this.decideSameEvent(decision.record, decision.other, decision.same, at)

@@ -89,7 +89,7 @@ private suspend fun MoneyManagerDatabase.checkAccount(
                 leg.id,
                 leg.asset,
                 BigDecimal(leg.amount),
-                balanceTime ?: leg.instant?.let(Instant::parse) ?: endOfDay(leg.event_date),
+                balanceTime ?: happened(leg.event_date, leg.timestamp, leg.date_only),
             )
         }
     val points = stated.map { [line, time] -> StatedPoint(line.asset, time, line.id, line.decidedAmount) }
@@ -143,7 +143,7 @@ suspend fun MoneyManagerDatabase.accountWorth(account: Long): List<AccountWorth>
                 .map { [line, time] ->
                     val paidIn =
                         legs
-                            .filter { it.asset == asset && (it.instant?.let(Instant::parse) ?: endOfDay(it.event_date)) <= time }
+                            .filter { it.asset == asset && happened(it.event_date, it.timestamp, it.date_only) <= time }
                             .fold(BigDecimal.ZERO) { sum, leg -> sum + BigDecimal(leg.amount) }
                     StatedWorth(line.id, time, line.decidedAmount, paidIn, line.typed)
                 }.sortedWith(compareByDescending<StatedWorth> { it.time }.thenByDescending { it.line })
@@ -380,3 +380,10 @@ private fun shortestWithin(
         within.none { other -> other !== candidate && other.from >= candidate.from && other.to <= candidate.to }
     }
 }
+
+/** When a leg happened: one with only a date counts at the end of its day. */
+private fun happened(
+    date: String,
+    timestamp: Long,
+    dateOnly: Long,
+): Instant = if (dateOnly == 1L) endOfDay(date) else Instant.fromEpochMilliseconds(timestamp)
