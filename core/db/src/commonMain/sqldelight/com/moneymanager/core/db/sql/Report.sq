@@ -76,3 +76,31 @@ SELECT entity_identifier.entity_id, entity_identifier_type.name, entity_identifi
 FROM entity_identifier JOIN entity_identifier_type ON entity_identifier_type.id = entity_identifier.type_id
 WHERE entity_identifier.entity_id = ?
 GROUP BY entity_identifier_type.name, entity_identifier.value;
+
+-- The same for one transaction, for a change that reports only what it rewrote.
+reportTransaction:
+SELECT ledger_transaction.id, ledger_transaction.event_date, ledger_transaction.description,
+    EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = ledger_transaction.id) AS voided
+FROM ledger_transaction WHERE ledger_transaction.id = ?;
+
+reportTransactionLegs:
+SELECT leg.transaction_id, leg.account, leg.asset, leg.amount, leg.event_date, leg.timestamp, leg.date_only,
+    leg_account.account_id, leg_asset.asset_id FROM leg
+LEFT JOIN leg_account ON leg_account.leg_id = leg.id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+WHERE leg.transaction_id = ?
+ORDER BY leg.account, leg.asset, leg.amount;
+
+-- What an account holds is the sum of these.
+reportAccountLegs:
+SELECT leg.account, leg.asset, leg.amount, leg_asset.asset_id FROM leg_account
+JOIN leg ON leg.id = leg_account.leg_id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+WHERE leg_account.account_id = ?
+AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id);
+
+reportUnlinkedLegs:
+SELECT leg.account, leg.asset, leg.amount, leg_asset.asset_id FROM leg
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+WHERE NOT EXISTS (SELECT 1 FROM leg_account WHERE leg_account.leg_id = leg.id)
+AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id);

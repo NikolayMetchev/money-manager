@@ -18,18 +18,31 @@ internal suspend fun MoneyManagerDatabase.refreshAccountRecognition(change: Long
     val merges = entitiesQueries.activeMerges().awaitAsList().associate { it.entity_id to it.into_entity_id }
 
     val throughByReport = accounts.reports.associate { it.id to it.through }
+    // Only the lines that are read as something else than before are written.
+    val linked = ledgerQueries.matchingLineAccounts().awaitAsList().associate { it.record_line_id to it.account_id }
+    val passed = entitiesQueries.allLineThrough().awaitAsList().groupBy({ it.record_line_id }, { it.account_id })
     for (line in entitiesQueries.lineAccountReports().awaitAsList()) {
-        val account = accounts.entities[line.account_record_id]
-        entitiesQueries.clearLineThrough(line.record_line_id)
-        if (account == null) {
-            entitiesQueries.clearLineAccount(line.record_line_id)
-        } else {
-            entitiesQueries.saveLineAccount(line.record_line_id, followEntityMerge(account, merges))
-            val through =
-                throughByReport[line.account_record_id].orEmpty().mapNotNull { accounts.entities[it] }.map { followEntityMerge(it, merges) }
-            through.distinct().forEachIndexed { index, via ->
-                entitiesQueries.saveThrough(line.record_line_id, index.toLong(), via)
+        val account = accounts.entities[line.account_record_id]?.let { followEntityMerge(it, merges) }
+        val through =
+            if (account == null) {
+                emptyList()
+            } else {
+                throughByReport[line.account_record_id]
+                    .orEmpty()
+                    .mapNotNull { accounts.entities[it] }
+                    .map { followEntityMerge(it, merges) }
+                    .distinct()
             }
+        if (account != linked[line.record_line_id]) {
+            if (account == null) {
+                entitiesQueries.clearLineAccount(line.record_line_id)
+            } else {
+                entitiesQueries.saveLineAccount(line.record_line_id, account)
+            }
+        }
+        if (through != passed[line.record_line_id].orEmpty()) {
+            entitiesQueries.clearLineThrough(line.record_line_id)
+            through.forEachIndexed { index, via -> entitiesQueries.saveThrough(line.record_line_id, index.toLong(), via) }
         }
     }
     nameFeeAccounts(change)
@@ -353,12 +366,14 @@ internal suspend fun MoneyManagerDatabase.refreshAssetRecognition(change: Long) 
     materialiseCatalogueRecords("ASSET")
     val resolved = this.resolveEntityKind("ASSET", change)
     val merges = entitiesQueries.activeMerges().awaitAsList().associate { it.entity_id to it.into_entity_id }
+    val linked = ledgerQueries.matchingLineAssets().awaitAsList().associate { it.record_line_id to it.asset_id }
     for (line in assetsQueries.lineAssetReports().awaitAsList()) {
-        val asset = resolved.entities[line.asset_record_id]
+        val asset = resolved.entities[line.asset_record_id]?.let { followEntityMerge(it, merges) }
+        if (asset == linked[line.record_line_id]) continue
         if (asset == null) {
             assetsQueries.clearLineAsset(line.record_line_id)
         } else {
-            assetsQueries.saveLineAsset(line.record_line_id, followEntityMerge(asset, merges))
+            assetsQueries.saveLineAsset(line.record_line_id, asset)
         }
     }
     ledgerQueries.clearAssetSetAside()

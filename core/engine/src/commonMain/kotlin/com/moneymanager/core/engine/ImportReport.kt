@@ -4,6 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.sql.ReportLegs
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.Unread
 import kotlin.time.Instant
@@ -209,11 +210,13 @@ internal class SourceState(
 
 internal suspend fun MoneyManagerDatabase.mark(): String = this.ledgerQueries.mark().awaitAsOne()
 
-/** [withTyped] also counts what a person typed, which is no file and is only asked for by a request that types. */
-internal suspend fun MoneyManagerDatabase.snapshot(
-    withChecks: Boolean = false,
-    withTyped: Boolean = false,
-): Snapshot {
+internal fun ReportLegs.shown(): ShownAmount {
+    val time = if (date_only == 1L) null else Instant.fromEpochMilliseconds(timestamp)
+    return ShownAmount(account, asset, BigDecimal(amount), event_date, time)
+}
+
+/** The sources that count, each with what its records say. */
+internal suspend fun MoneyManagerDatabase.sourceStates(withTyped: Boolean): Map<SourceKey, SourceState> {
     val queries = this.reportQueries
     val lines =
         queries.reportRecordLines().awaitAsList().groupBy({ it.record_id }, { "${it.standing} ${it.account} ${it.asset} ${it.amount}" })
@@ -236,13 +239,18 @@ internal suspend fun MoneyManagerDatabase.snapshot(
         } else {
             emptyMap()
         }
-    val sources = read + typed
+    return read + typed
+}
+
+/** [withTyped] also counts what a person typed, which is no file and is only asked for by a request that types. */
+internal suspend fun MoneyManagerDatabase.snapshot(
+    withChecks: Boolean = false,
+    withTyped: Boolean = false,
+): Snapshot {
+    val queries = this.reportQueries
+    val sources = this.sourceStates(withTyped)
     val allLegs = queries.reportLegs().awaitAsList()
-    val legs =
-        allLegs.groupBy({ it.transaction_id }, {
-            val time = if (it.date_only == 1L) null else Instant.fromEpochMilliseconds(it.timestamp)
-            ShownAmount(it.account, it.asset, BigDecimal(it.amount), it.event_date, time)
-        })
+    val legs = allLegs.groupBy({ it.transaction_id }, { it.shown() })
     val transactionRows = queries.reportTransactions().awaitAsList()
     val voided = transactionRows.filter { it.voided }.map { it.id }.toSet()
     val balances =
@@ -272,17 +280,20 @@ internal suspend fun MoneyManagerDatabase.snapshot(
         if (withChecks) this.checkAllBalances().byAccount() else emptyMap(),
         entities.filter { it.kind == "ACCOUNT" }.associate { it.id to it.name },
         entities.filter { it.kind == "ASSET" }.associate { it.id to it.name },
-        this.reconciliationQueries
-            .allComparisons()
-            .awaitAsList()
-            .flatMap { comparison ->
-                // A record a newer copy carries still counts, through the copy.
-                this.comparisonState(comparison.id).let { state -> state.visible.flatMap { state.lineage(it.id) } }
-            }.toSet(),
+        this.comparedRecords(),
         balances,
         listedEntities(EntityKind.ACCOUNT).toMap(),
     )
 }
+
+internal suspend fun MoneyManagerDatabase.comparedRecords(): Set<Long> =
+    reconciliationQueries
+        .allComparisons()
+        .awaitAsList()
+        .flatMap { comparison ->
+            // A record a newer copy carries still counts, through the copy.
+            comparisonState(comparison.id).let { state -> state.visible.flatMap { state.lineage(it.id) } }
+        }.toSet()
 
 private fun List<BalanceCheck>.byAccount(): Map<Long, List<BalanceCheck>> =
     mapNotNull { check -> check.accountId?.let { it to check } }.groupBy({ it.first }, { it.second })

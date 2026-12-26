@@ -282,6 +282,23 @@ private fun keptMatching(
     }
 }
 
+/** Whether [keptMatching] could find a pair in the event of these records, told from their lines alone. */
+internal fun mayKeepMatching(
+    records: List<Record>,
+    merges: Map<Long, Long>,
+): Boolean {
+    if (records.size < 2) return false
+    val own = records.flatMap { record -> record.lines.filter { it.standing == Standing.Own }.map { record.id to it.movement } }
+    val owned = own.mapNotNull { it.second.accountId }.map { followEntityMerge(it, merges) }.toSet()
+    return records.any { record ->
+        record.lines.filter { it.mayNameAnother }.any { claim ->
+            val claimed = claim.movement.accountId?.let { followEntityMerge(it, merges) }
+            claimed != null && claimed !in owned &&
+                own.any { [other, movement] -> other != record.id && movement.sameAssetAndAmount(claim.movement) }
+        }
+    }
+}
+
 /** A fee names no account: it goes to the fee account of the one that was charged. */
 private val Line.mayNameAnother: Boolean get() = standing == Standing.Claimed && through.isEmpty() && feeOf == null
 

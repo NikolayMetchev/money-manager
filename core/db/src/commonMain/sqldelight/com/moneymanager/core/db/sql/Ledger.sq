@@ -217,7 +217,10 @@ SELECT transaction_record.id, coalesce(source_file.checksum, api_download_identi
        record_line.standing, CASE WHEN record_line_account_record.record_line_id IS NOT NULL THEN coalesce(entity.name, 'Unidentified')
           ELSE record_line.account END AS account, record_line_account.account_id, coalesce(asset.symbol, record_line.asset) AS asset,
        record_line_asset.asset_id, record_line.amount,
-       business_days, instant, source.produced_at
+       business_days, instant, source.produced_at,
+       -- What tells what the account and the asset would be after they are recognised again.
+       record_line.account AS written_account, record_line.asset AS written_asset,
+       record_line_account_record.record_line_id IS NOT NULL AS reported
 FROM transaction_record LEFT JOIN source_file ON transaction_record.source_id = source_file.source_id
 LEFT JOIN api_download_identity ON transaction_record.source_id = api_download_identity.source_id
 JOIN source ON source.id = transaction_record.source_id
@@ -562,3 +565,25 @@ DELETE FROM record_only_itemises WHERE record_id = ?;
 
 onlyItemisingRecords:
 SELECT record_id FROM record_only_itemises;
+
+-- Which account and asset each line is read as, which is all of recordsForMatching that recognising changes.
+matchingLineAccounts:
+SELECT record_line_id, account_id FROM record_line_account;
+
+matchingLineAssets:
+SELECT record_line_id, asset_id FROM record_line_asset;
+
+matchingAssetSymbols:
+SELECT id, symbol FROM asset;
+
+-- Changes when a line or a record is added or goes, or a source is removed, or a record is set aside for good.
+matchingShape:
+SELECT
+    (SELECT count(*) FROM record_line) AS line_count,
+    (SELECT coalesce(max(id), 0) FROM record_line) AS last_line,
+    (SELECT total(id) FROM record_line) AS line_sum,
+    (SELECT count(*) FROM transaction_record) AS record_count,
+    (SELECT total(id) FROM transaction_record) AS record_sum,
+    (SELECT total(source_id) FROM source_removed) AS removed,
+    (SELECT total(record_id) FROM record_set_aside WHERE reason NOT IN :workedOut) AS aside,
+    (SELECT count(*) FROM record_set_aside WHERE reason NOT IN :workedOut) AS aside_count;

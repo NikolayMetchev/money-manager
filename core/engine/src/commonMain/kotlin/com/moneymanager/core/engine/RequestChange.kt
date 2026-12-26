@@ -21,6 +21,12 @@ internal class RequestChange : AbstractCoroutineContextElement(Key) {
     /** How the records were matched when they were last worked out, so that only what changed since is matched again. */
     var baseline: Baseline? = null
 
+    /** The request brings no source, so only what its edits and decisions reach is read and written again. */
+    var narrow = false
+
+    /** What a narrow request rewrites, for its report. */
+    var rewritten: RewrittenTransactions? = null
+
     /** The records that the request decides about. */
     val about = mutableSetOf<Long>()
 
@@ -94,8 +100,8 @@ private suspend fun MoneyManagerDatabase.conclude(
     about: Set<Long>,
 ) {
     val request = requestChange()
-    val worked = this.concludeAll(request?.baseline)
-    request?.baseline = baselineOf(worked.records, worked.matched)
+    val worked = this.concludeAll(request?.baseline, request?.narrow == true)
+    request?.baseline = baselineOf(worked.records, worked.matched, worked.loaded)
     val disagreeing =
         worked.conclusions.filter { conclusion ->
             conclusion.setAside == SIDES_DISAGREE && conclusion.records.any { it.id in about }
@@ -104,7 +110,11 @@ private suspend fun MoneyManagerDatabase.conclude(
     require(worked.conclusions.none { it.setAside == ITEMISES_NOTHING && it.records.any { record -> record.id in about } }) {
         "What it says the parts of isn't there. Say which payment it is"
     }
-    this.replaceConclusions(worked.counted, change)
+    this.replaceConclusions(
+        worked.counted,
+        change,
+        this.matchedRecordSets().filterValues { it !in worked.untouched },
+    )
     this.cleanupUnusedAccountPeople(change)
     this.cleanupUnusedAssets()
     this.keepFactHistory(change)
