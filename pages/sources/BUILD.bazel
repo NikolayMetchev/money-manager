@@ -2,6 +2,9 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_android_host_tests false
+# gazelle:kmp_device_test_srcs src/commonTest/kotlin
+# gazelle:kmp_keep_dep @maven_kmp//:androidx_test_runner androidDeviceTest
 
 kmp_library(
     name = "sources",
@@ -44,14 +47,35 @@ kmp_library(
 
 kmp_test(
     name = "test",
-    android = True,
     associate = ":sources",
     common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    device_deps = [
+        "//app/tasks",
+        "//bazel/kmp/deps:kotlin_test",
+        "//core/db",
+        "//core/engine",
+        "//core/model",
+        "//core/queries",
+        "//core/sampledata",
+        "//core/strategy",
+        "//pages/parts",
+        "//pages/strategy",
+        "//test/core/db",
+        "//test/utils/credentialvault",
+        "//utils/bigdecimal",
+        "//utils/credentialvault",
+        "//utils/importfilesource/core",
+        "@maven_kmp//:androidx_test_runner",
+        "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:kotlinx_datetime",
+    ],
+    device_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
     jvm_deps = [
         "@maven_kmp//:poi_ooxml",
         "@maven_kmp//:sqldelight_async_extensions",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    keep_deps = ["@maven_kmp//:androidx_test_runner"],
     native_targets = [
         "linuxArm64",
         "linuxX64",
