@@ -1,12 +1,23 @@
 package com.moneymanager.screens.wizard
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.unit.Density
 import com.moneymanager.core.cloud.CloudDatabases
 import com.moneymanager.core.queries.StatusQueries
 import com.moneymanager.core.session.Databases
@@ -26,12 +37,17 @@ import com.moneymanager.test.core.db.TEST_DEVICE
 import com.moneymanager.test.core.db.TestLedgers
 import com.moneymanager.test.core.db.onTestDevice
 import com.moneymanager.test.core.db.testLedgers
+import com.moneymanager.test.screens.usable.misfits
+import com.moneymanager.test.screens.usable.notReachedByTab
+import com.moneymanager.test.screens.usable.unusable
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 
 private const val SLOW = 30_000L
+private const val SCREEN = "screen"
 
 private class MapSettings : LocalSettings {
     private val values = mutableMapOf<String, String>()
@@ -52,6 +68,16 @@ private class MapSettings : LocalSettings {
 
 private fun ComposeUiTest.waitForText(text: String) =
     waitUntil(timeoutMillis = SLOW) { onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+/** Everything that is wrong with what is shown, for a keyboard, a screen reader or large type. */
+private fun ComposeUiTest.wrong(): List<String> = misfits(hasTestTag(SCREEN), largeType = true) + unusable() + notReachedByTab()
+
+private fun ComposeUiTest.onAPhoneInLargeType(content: @Composable () -> Unit) =
+    setContent {
+        CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
+            MoneyTheme { Box(Modifier.fillMaxSize().testTag(SCREEN)) { content() } }
+        }
+    }
 
 private fun ComposeUiTest.click(text: String) {
     waitForText(text)
@@ -136,6 +162,30 @@ class WizardScreensTest {
                 waitUntil(timeoutMillis = SLOW) { done }
             }
             assertTrue(runBlocking { StatusQueries(computer.ledger.database).status().setUp })
+        }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun `the start and every step can be used on a phone by keyboard in large type`() =
+        computer { computer ->
+            runDesktopComposeUiTest(360, 760) {
+                onAPhoneInLargeType { StartScreen(computer.start, computer.vault, { null }, { null }) }
+                waitForText("Start")
+                assertEquals(emptyList(), wrong())
+            }
+            runBlocking { computer.start.start() }
+            val wizard = computer.wizard()
+            var done = false
+            runDesktopComposeUiTest(360, 760) {
+                onAPhoneInLargeType { WizardScreen(wizard.first, wizard.second) { done = true } }
+                waitForText("Try again")
+                assertEquals(emptyList(), wrong())
+                click("Skip")
+                waitForText("There are no currencies yet")
+                assertEquals(emptyList(), wrong())
+                click("Finish")
+                waitUntil(timeoutMillis = SLOW) { done }
+            }
         }
 
     @Test

@@ -2,10 +2,12 @@ package com.moneymanager.screens.parts
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -13,7 +15,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -251,7 +256,8 @@ fun ListRow(
             ).then(
                 when {
                     onClick == null -> Modifier
-                    else -> Modifier.selectable(selected = chosen || ticked == true, role = Role.Button, onClick = onClick)
+                    ticked != null -> Modifier.toggleable(ticked, role = Role.Checkbox) { onClick() }
+                    else -> Modifier.selectable(selected = chosen, role = Role.Button, onClick = onClick)
                 },
             ).touchable(38.dp)
             .padding(vertical = 6.dp),
@@ -307,8 +313,37 @@ fun LinkRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Words(text, Modifier.weight(1f), Theme.type.name)
-        Words(says, style = Theme.type.small, color = Theme.colours.quiet)
+        // In large type a phone has no room for both side by side, and what is said would leave the name none.
+        if (largeType) {
+            Column(Modifier.weight(1f)) {
+                Words(text, style = Theme.type.name)
+                if (says.isNotEmpty()) Words(says, style = Theme.type.small, color = Theme.colours.quiet)
+            }
+        } else {
+            Words(text, Modifier.weight(1f), Theme.type.name)
+            Words(says, style = Theme.type.small, color = Theme.colours.quiet)
+        }
         Symbol(Icon.RIGHT, Theme.colours.quiet, size = 14.dp)
+    }
+}
+
+/** The most of a pane that what is above its list takes, before it scrolls. */
+private const val ABOVE_SHARE = 0.6f
+
+/**
+ * What stands over a list, such as its heading and filters. In large type it would take the whole pane, so it gets no
+ * more than most of it, and scrolls.
+ */
+@Composable
+fun AboveList(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    BoxWithConstraints(modifier) {
+        Column(
+            Modifier.heightIn(max = maxHeight * ABOVE_SHARE).verticalScroll(rememberScrollState()),
+            Arrangement.spacedBy(8.dp),
+            content = content,
+        )
     }
 }

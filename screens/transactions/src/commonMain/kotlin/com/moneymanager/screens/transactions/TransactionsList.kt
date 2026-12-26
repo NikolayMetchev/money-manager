@@ -37,6 +37,7 @@ import com.moneymanager.pages.transactions.filterChips
 import com.moneymanager.screens.frame.PageRead
 import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.frame.ReadContent
+import com.moneymanager.screens.parts.AboveList
 import com.moneymanager.screens.parts.AppliedFilter
 import com.moneymanager.screens.parts.Empty
 import com.moneymanager.screens.parts.FilterBar
@@ -79,28 +80,33 @@ internal fun PaneScope.TransactionsList(
     val choices by read(pages) { pages.choices() }
     val known = (choices as? PageRead.Ready)?.value ?: Choices()
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp)) {
-        val selected = picked
-        if (selected != null) {
-            SelectionBar(pages, filter, known, selected, onPick = { picked = it })
-        } else {
-            val actions =
-                if (choosing != null) {
-                    listOf(choosing.cancel)
-                } else {
-                    listOf(PageAction("Add", writes = true) { open(PaymentFormRef(null)) }, PageAction("Select") { picked = emptySet() })
-                }
-            PageHeading(choosing?.title ?: "Transactions", actions = actions, back = back)
+        AboveList {
+            val selected = picked
+            if (selected != null) {
+                SelectionBar(pages, filter, known, selected, onPick = { picked = it })
+            } else {
+                val actions =
+                    if (choosing != null) {
+                        listOf(choosing.cancel)
+                    } else {
+                        listOf(
+                            PageAction("Add", writes = true) { open(PaymentFormRef(null)) },
+                            PageAction("Select") { picked = emptySet() },
+                        )
+                    }
+                PageHeading(choosing?.title ?: "Transactions", actions = actions, back = back)
+            }
+            FilterBar(
+                chosenFilter.text,
+                onSearch = { narrow(chosenFilter.copy(text = it)) },
+                hint = "Search or filter…",
+                applied = filterChips(chosenFilter, known).map { chip -> AppliedFilter(chip.label) { narrow(chip.without) } },
+            ) {
+                FilterChoices(chosenFilter, known, ::narrow)
+            }
+            ReadContent(totals) { Words(it, style = Theme.type.small, color = Theme.colours.quiet) }
+            if (choosing == null) SaveNotices(pages)
         }
-        FilterBar(
-            chosenFilter.text,
-            onSearch = { narrow(chosenFilter.copy(text = it)) },
-            hint = "Search or filter…",
-            applied = filterChips(chosenFilter, known).map { chip -> AppliedFilter(chip.label) { narrow(chip.without) } },
-        ) {
-            FilterChoices(chosenFilter, known, ::narrow)
-        }
-        ReadContent(totals) { Words(it, style = Theme.type.small, color = Theme.colours.quiet) }
-        if (choosing == null) SaveNotices(pages)
         ReadContent(listed) { [readFor, model] ->
             // A list read for another filter starts afresh: at its top, or at the payment that it was opened at.
             key(readFor) {

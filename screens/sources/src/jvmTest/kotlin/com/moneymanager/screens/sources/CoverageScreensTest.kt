@@ -1,5 +1,7 @@
 package com.moneymanager.screens.sources
 
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
@@ -9,7 +11,10 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.moneymanager.core.strategy.FolderScanner
 import com.moneymanager.core.strategy.HttpTransport
@@ -130,5 +135,19 @@ class CoverageScreensTest {
             onNodeWithText("By account").performClick()
             onNodeWithText("By strategy").performClick()
             waitForText("to 31 March")
+        }
+
+    @Test
+    fun `a day of a bar is chosen with the arrow keys and Enter`() =
+        coverage(JANUARY, MARCH) {
+            waitForText("Marcus")
+            val bar = onNodeWithContentDescription("Bar of Marcus", substring = true)
+            bar.performSemanticsAction(SemanticsActions.RequestFocus)
+
+            bar.performKeyInput { pressKey(Key.MoveHome) }
+            waitForIdle()
+            bar.performKeyInput { pressKey(Key.Enter) }
+
+            waitForText("Sources of 1 January 2026")
         }
 }

@@ -43,6 +43,7 @@ import com.moneymanager.screens.parts.Rule
 import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.Words
+import com.moneymanager.screens.parts.forType
 
 /** How many rows are shown before and after the one that was opened, and how many more each time. */
 private const val ROWS_AROUND = 5
@@ -238,7 +239,7 @@ internal fun Named(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(Modifier.width(3.dp).fillMaxHeight().background(if (marked) Theme.colours.accent else Color.Transparent))
-            val named = if (narrow) Modifier.width(32.dp) else Modifier.weight(NAME_SHARE)
+            val named = if (narrow) Modifier.width(32.dp.forType()) else Modifier.weight(NAME_SHARE)
             Words(name, named.padding(vertical = 4.dp), Theme.type.small, Theme.colours.quiet)
             Words(value, Modifier.weight(1f - NAME_SHARE).padding(vertical = 4.dp), if (marked) Theme.type.name else Theme.type.body)
         }

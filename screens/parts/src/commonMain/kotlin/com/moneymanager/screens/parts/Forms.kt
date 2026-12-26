@@ -387,7 +387,7 @@ fun TextArea(
     Field(label, modifier, error = error, hint = hint) {
         BasicTextField(
             state,
-            Modifier.fillMaxWidth().semantics {
+            Modifier.fillMaxWidth().tabLeaves().semantics {
                 contentDescription = label
                 if (error != null) error(error)
             },

@@ -57,6 +57,7 @@ import com.moneymanager.screens.parts.TextInput
 import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.TickBox
 import com.moneymanager.screens.parts.Words
+import com.moneymanager.screens.parts.forType
 
 /** How many values of a column are offered to tick at once. */
 private const val VALUES = 50
@@ -286,7 +287,7 @@ private fun Headings(
     fun heading(column: GridColumn) {
         Words(
             column.name,
-            Modifier.width(column.wide).clickable(role = Role.Button) { narrow(column.number) },
+            Modifier.width(column.wide.forType()).clickable(role = Role.Button) { narrow(column.number) },
             Theme.type.small.copy(textAlign = if (column.atEnd) TextAlign.End else TextAlign.Start),
             if (column.number in narrowed) Theme.colours.accent else Theme.colours.quiet,
             maxLines = 1,
@@ -294,7 +295,7 @@ private fun Headings(
     }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), Arrangement.spacedBy(12.dp)) {
-            Words("Row", Modifier.width(NUMBER_WIDTH), Theme.type.small, Theme.colours.quiet)
+            Words("Row", Modifier.width(NUMBER_WIDTH.forType()), Theme.type.small, Theme.colours.quiet)
             pinned.forEach { heading(it) }
             Row(Modifier.weight(1f).horizontalScroll(scroll), Arrangement.spacedBy(12.dp)) {
                 others.forEach { heading(it) }
@@ -316,13 +317,13 @@ private fun Cells(
     fun cell(column: GridColumn) {
         Words(
             row.cells[column.number].orEmpty(),
-            Modifier.width(column.wide),
+            Modifier.width(column.wide.forType()),
             Theme.type.body.copy(textAlign = if (column.atEnd) TextAlign.End else TextAlign.Start),
             maxLines = 1,
         )
     }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-        Words(row.number, Modifier.width(NUMBER_WIDTH), Theme.type.small, Theme.colours.quiet)
+        Words(row.number, Modifier.width(NUMBER_WIDTH.forType()), Theme.type.small, Theme.colours.quiet)
         pinned.forEach { cell(it) }
         Row(Modifier.weight(1f).horizontalScroll(scroll), Arrangement.spacedBy(12.dp)) {
             others.forEach { cell(it) }

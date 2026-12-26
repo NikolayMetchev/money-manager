@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -82,7 +83,7 @@ private fun Year(year: YearPaid) {
     var open by rememberSaveable(year.year + year.amount.asset) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 5.dp),
+            Modifier.fillMaxWidth().clickable(role = Role.Button) { open = !open }.padding(vertical = 5.dp),
             Arrangement.spacedBy(10.dp),
             Alignment.CenterVertically,
         ) {

@@ -11,6 +11,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import com.moneymanager.pages.frame.ChangeRef
 import com.moneymanager.pages.frame.Opening
 import com.moneymanager.pages.frame.PageRef
@@ -37,6 +39,18 @@ fun AppContent(
     app: App,
     start: StartPages,
     outside: @Composable (Session, show: (PageRef) -> Unit) -> Modifier = { _, _ -> Modifier },
+) {
+    // The person's own size of text, on top of the device's.
+    val density = LocalDensity.current
+    val sized = Density(density.density, density.fontScale * app.textSize.factor)
+    CompositionLocalProvider(LocalDensity provides sized) { Content(app, start, outside) }
+}
+
+@Composable
+private fun Content(
+    app: App,
+    start: StartPages,
+    outside: @Composable (Session, show: (PageRef) -> Unit) -> Modifier,
 ) {
     val ledger by app.databases.current.collectAsState()
     val session by produceState<Session?>(null, ledger) { value = ledger?.let { session(app, it) } }
