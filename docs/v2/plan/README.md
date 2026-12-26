@@ -387,7 +387,16 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   change can be undone by one request (`undoRequest`).
 - [x] **U5b. An account that only a removed file named leaves the lists.** It has no name or movement left, and is still
   shown. Its id has to stay, so that restoring the file finds it.
-- [ ] **U6. Build:** Why, and what changed
+- [x] **U6. Build:** Why, and what changed. A transaction says what each amount, date and description rests on
+  (`explainTransaction`), with the records that say so and what joined them, offers "Use this", "Not the same payment"
+  and "Undo", and has its history (`WhyQueries`). A record opens its source at the row or item, with the cells that were
+  used marked. The pages are in `pages/why`, drawn by `screens/why`.
+- [ ] **U6a. The rest of a source.** A PDF's page with the line marked, an item's place among the others, all five things a
+  row can have become with the rule that left one out, and long lists of records and rows read in parts. Also in a
+  transaction: the holidays when saying what joined two records, what is in the way of one that isn't counted yet, the one
+  that replaced one that is gone, an entry of the history opened whole, and nothing offered while the database is locked.
+- [ ] **U6b. Why and history of accounts, people and assets:** each name, number and owner with the sources that give it.
+  With U10 and U22.
 - [x] **U7. Design:** [Transactions](../design/ui/transactions.md), with the form. The list, the page, one form for every
   transaction, joining two, finding a refund's purchase and changing many at once.
 - [x] **U7a. What the form decides, in the engine.** A request can say which account or asset a line is about, that a

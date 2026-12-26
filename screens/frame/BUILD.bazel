@@ -29,7 +29,6 @@ kmp_library(
         "//pages/frame",
         "//pages/parts",
         "//screens/parts",
-        "//utils/bigdecimal",
         "//utils/compose/navigation",
         "@maven_kmp//:androidx_compose_runtime",
         "@maven_kmp//:androidx_compose_runtime_runtime_saveable",

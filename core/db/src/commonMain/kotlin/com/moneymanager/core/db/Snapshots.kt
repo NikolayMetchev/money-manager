@@ -59,7 +59,7 @@ internal data class CellSnapshot(
 
 /** A transaction as it stood before a change altered it. */
 @Serializable
-internal data class TransactionVersion(
+data class TransactionVersion(
     val date: String,
     val description: String,
     val void: String?,
@@ -96,7 +96,7 @@ internal data class TransactionVersion(
 internal fun withoutEndingZeros(amount: String): String = if ('.' in amount && 'E' !in amount) amount.trimEnd('0').trimEnd('.') else amount
 
 @Serializable
-internal data class RecordSnapshot(
+data class RecordSnapshot(
     val id: Long,
     val sourceId: Long,
     val date: String,
@@ -105,13 +105,13 @@ internal data class RecordSnapshot(
 )
 
 @Serializable
-internal data class AttributeSnapshot(
+data class AttributeSnapshot(
     val name: String,
     val value: String,
 )
 
 @Serializable
-internal data class LegSnapshot(
+data class LegSnapshot(
     val id: Long,
     val account: String?,
     val asset: String?,
@@ -123,13 +123,13 @@ internal data class LegSnapshot(
 
 /** What part of a leg was for, as text: '20' of it was VAT. */
 @Serializable
-internal data class PartSnapshot(
+data class PartSnapshot(
     val description: String,
     val amount: String,
 )
 
 @Serializable
-internal data class LineSnapshot(
+data class LineSnapshot(
     val id: Long,
     val recordId: Long,
     val standing: String,
@@ -137,4 +137,16 @@ internal data class LineSnapshot(
     val asset: String?,
     val amount: String,
     val legId: Long?,
+)
+
+/** A transaction as each change that altered it found it, newest change first. */
+data class VersionKept(
+    val change: Long,
+    val before: TransactionVersion,
+)
+
+/** What a transaction was before each change that altered it, and what it is now if it still is. */
+data class TransactionVersions(
+    val kept: List<VersionKept>,
+    val now: TransactionVersion?,
 )

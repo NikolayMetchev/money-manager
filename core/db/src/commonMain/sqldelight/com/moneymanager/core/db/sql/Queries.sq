@@ -419,3 +419,75 @@ FROM import_folder_account
 JOIN account ON account.id = import_folder_account.account_id
 JOIN entity ON entity.id = account.id
 ORDER BY import_folder_account.folder_id, import_folder_account.path;
+
+-- Why one transaction is as it is: its records as matching reads them.
+explainRecords:
+SELECT transaction_record.id, transaction_record.source_id,
+    coalesce(source_file.checksum, api_download_identity.download_key, 'typed:' || source.id) AS checksum,
+    transaction_record.event_date, transaction_record.description, source.produced_at,
+    coalesce(record_matching_window.business_days, -1) AS business_days, coalesce(record_instant.instant, '') AS instant,
+    coalesce(source_strategy.strategy, '') AS strategy, coalesce(void_record.reason, '') AS void_reason
+FROM transaction_record_match
+JOIN transaction_record ON transaction_record.id = transaction_record_match.record_id
+JOIN source ON source.id = transaction_record.source_id
+LEFT JOIN source_file ON source_file.source_id = source.id
+LEFT JOIN api_download_identity ON api_download_identity.source_id = source.id
+LEFT JOIN source_strategy ON source_strategy.source_id = source.id
+LEFT JOIN record_matching_window ON record_matching_window.record_id = transaction_record.id
+LEFT JOIN record_instant ON record_instant.record_id = transaction_record.id
+LEFT JOIN void_record ON void_record.record_id = transaction_record.id
+WHERE transaction_record_match.transaction_id = ? ORDER BY transaction_record.id;
+
+explainLines:
+SELECT record_line.id, record_line.record_id, record_line.standing, record_line.account, record_line_account.account_id,
+    record_line.asset, record_line_asset.asset_id, record_line.amount,
+    coalesce(record_line_match.leg_id, 0) AS leg_id
+FROM transaction_record_match
+JOIN record_line ON record_line.record_id = transaction_record_match.record_id
+LEFT JOIN record_line_account ON record_line_account.record_line_id = record_line.id
+LEFT JOIN record_line_asset ON record_line_asset.record_line_id = record_line.id
+LEFT JOIN record_line_match ON record_line_match.line_id = record_line.id
+WHERE transaction_record_match.transaction_id = ? AND record_line.standing <> 'STATED'
+ORDER BY record_line.record_id, record_line.position;
+
+explainIdentifiers:
+SELECT transaction_record_identifier.record_id, transaction_identifier_type.name, transaction_record_identifier.value AS identifier_value
+FROM transaction_record_match
+JOIN transaction_record_identifier ON transaction_record_identifier.record_id = transaction_record_match.record_id
+JOIN transaction_identifier_type ON transaction_identifier_type.id = transaction_record_identifier.type_id
+WHERE transaction_record_match.transaction_id = ?;
+
+-- The days that a source covers for an account.
+explainCoverage:
+SELECT coalesce(min(transaction_record.event_date), '') AS first_date, coalesce(max(transaction_record.event_date), '') AS last_date
+FROM record_line_account
+JOIN record_line ON record_line.id = record_line_account.record_line_id
+JOIN transaction_record ON transaction_record.id = record_line.record_id
+WHERE record_line_account.account_id = ? AND record_line.standing = 'OWN' AND transaction_record.source_id = ?;
+
+-- The rows of a file before a place, nearest first.
+sourceRowsBefore:
+SELECT sheet_row.sheet, sheet_row.row_number
+FROM sheet_row
+WHERE sheet_row.source_id = :source
+AND (sheet_row.sheet < :sheet OR (sheet_row.sheet = :sheet AND sheet_row.row_number < :row))
+ORDER BY sheet_row.sheet DESC, sheet_row.row_number DESC LIMIT :size;
+
+sourceRowCount:
+SELECT count(*) FROM sheet_row WHERE source_id = ? AND sheet = ?;
+
+changeHeader:
+SELECT change.happened_at, device.name AS device,
+    (SELECT count(*) FROM decision WHERE decision.change_id = change.id) AS decisions
+FROM change JOIN device ON device.id = change.device_id WHERE change.id = ?;
+
+changeSourceActions:
+SELECT change_source.source_id, change_source.action, coalesce(source_file.name, api_connection.name, '') AS name
+FROM change_source
+LEFT JOIN source_file ON source_file.source_id = change_source.source_id
+LEFT JOIN download_connection ON download_connection.source_id = change_source.source_id
+LEFT JOIN api_connection ON api_connection.id = download_connection.connection_id
+WHERE change_source.change_id = ? ORDER BY change_source.source_id;
+
+changeThatMade:
+SELECT change_id FROM transaction_made WHERE transaction_id = ?;

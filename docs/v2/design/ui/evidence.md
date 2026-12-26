@@ -298,34 +298,27 @@ the amount in question unfolded.
 | For | There is | How fast |
 |---|---|---|
 | The transaction, its amounts, parts and records | `DetailQueries.transaction` | 1 second |
-| The reasons of one amount, and their places | `DetailQueries.evidence`, asked when the amount is opened | 1 second |
-| A source's rows, and what became of each | `SourceQueries.rows` | 1 second a part |
+| What each fact rests on, and what joined the records | `explainTransaction`, in the engine, so that it can't disagree with what was concluded | 1 second |
+| The places of one amount | `DetailQueries.evidence`, asked when the amount is opened | 1 second |
+| A row of a source, or an item of a download, and what became of it | `WhyQueries.row` and `.item` | 1 second |
 | "A newer one says" | `newerEvidence`, in the engine | With the transaction |
-| The history of a transaction | `HistoryQueries.transaction` | 1 second |
+| The history of a transaction, as differences | `WhyQueries.history` | 1 second |
 | One change | `HistoryQueries.change`, which lists all of it for now | 1 second a part |
 | A preview, or saving | `previewRequest`, `ImportPreview.confirm`. Each matches everything, so on 70,000 records it takes [seconds](../import-engine/README.md#full-pass-baseline). The page stays usable, and says that it is working it out | |
 
 ### What has to be added
 
-**The queries, with the page** (U6), each with a limit in `QuerySpeedTest`:
+**The queries that are still missing,** each with a limit in `QuerySpeedTest`:
 
-- **`DetailQueries.transaction`:** a reason for the date, the description, whether it happened, and each amount. It says
-  which of the kinds [above](#every-fact-says-what-it-rests-on) it is, the record that was used, what the others say, the
-  decision if there is one, and the newer value. The engine works it out with the code that concludes the transaction
-  (`conclude`), so that the two can't disagree. Also each decision in force, with its id and change, as `Withdraw` needs it.
-- **What joined the records:** a function of the engine that runs the matching steps over the records of this transaction
-  alone, with the days that their sources cover, and says which step joined which two. Nothing is stored for it. Matching
-  forgets the step now.
-- **`DetailQueries.evidence`:** the names of the columns. For a PDF, the page, the line's text, its box, and how the page
-  was read. For an API, the item alone and the paths that were used, instead of the whole response, which can hold a
-  thousand items.
-- **`SourceQueries`:** the source's `SourceKey`, which `sourceChanges` needs. Rows before a place as well as after it. The
-  same for the items of a download. The bytes of a PDF. For each row, all five of the [outcomes](#the-other-way-round): now
-  one that only names an account looks like one that was left out. The rule that left it out isn't stored, and is found by
-  reading the source again without saving.
-- **`DetailQueries.entity`:** each name, identifier and owner with the sources that give it, and their places.
-- **`HistoryQueries`:** the history of an entity. For a transaction, entries with the cause, the device, and the differences,
-  instead of the stored text. For a change, its cause, and what it made, changed and removed, counted, and listed in parts.
+- **For a PDF** (U6a): the page, the line's text, its box and how the page was read, and the bytes of the file.
+- **For a source** (U6a): items before and after a place, and for each row all five of the [outcomes](#the-other-way-round):
+  now one that only names an account looks like one that was left out. The rule that left it out isn't stored, and is
+  found by reading the source again without saving.
+- **For what joined two records** (U6a): the holidays. The engine runs its matching steps over the records of the one
+  transaction, and nothing is stored for it, as matching forgets the step.
+- **For an entity** (U6b): each name, identifier and owner with the sources that give it and their places, and its
+  history.
+- **For one change** (U20): what it made, changed and removed, counted, and listed in parts.
 
 ## What smaller front ends leave out
 

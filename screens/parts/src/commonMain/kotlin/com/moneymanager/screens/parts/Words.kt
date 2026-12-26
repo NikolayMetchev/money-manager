@@ -57,7 +57,7 @@ fun UprightRule(modifier: Modifier = Modifier) {
 
 /** At least as high as a finger needs on a phone, and as [window] elsewhere. */
 @Composable
-internal fun Modifier.touchable(window: Dp): Modifier = heightIn(min = if (Theme.smallScreen) TOUCH else window)
+fun Modifier.touchable(window: Dp): Modifier = heightIn(min = if (Theme.smallScreen) TOUCH else window)
 
 /** A length that grows with the size of the text. */
 @Composable
