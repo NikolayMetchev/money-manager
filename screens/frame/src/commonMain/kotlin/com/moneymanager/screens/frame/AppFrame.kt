@@ -25,6 +25,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -37,6 +39,7 @@ import com.moneymanager.pages.frame.Navigation
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.PersonChoice
 import com.moneymanager.pages.frame.Place
+import com.moneymanager.pages.frame.SearchRef
 import com.moneymanager.pages.frame.filteredPeople
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.screens.parts.MoneyTheme
@@ -106,10 +109,21 @@ fun AppFrame(
 
     fun goTo(place: Place) = moveTo(navigation.open(Location(place)))
 
+    // From wherever one is, so that going back returns there. A search that is already open is returned to.
+    fun search() {
+        val at = navigation.current.path.indexOf(SearchRef)
+        val here = navigation.current
+        moveTo(navigation.open(if (at < 0) here.opened(here.path.size, SearchRef) else here.copy(path = here.path.take(at + 1))))
+    }
+
     val location = navigation.current
+    val searching = !more && SearchRef in location.path
     val content: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier) {
-            val filtered = location.place.filteredByPerson || location.path.any { it is FilteredByPerson }
+            // Search ignores whose things are shown, and so does what is opened from it.
+            val filtered =
+                SearchRef !in location.path &&
+                    (location.place.filteredByPerson || location.path.any { it is FilteredByPerson })
             if (filtered && everyone.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), Arrangement.End) {
                     PeopleFilter(everyone, filter, onChoose = {
@@ -158,7 +172,7 @@ fun AppFrame(
             Modifier
                 .fillMaxSize()
                 .mouseButtonNavigation(onBack = ::back, onForward = ::forward)
-                .onPreviewKeyEvent { it.navigates(::back, ::forward) }
+                .onPreviewKeyEvent { it.navigates(::back, ::forward) || it.searches(::search) }
                 .onFocusChanged { focused = it.hasFocus }
                 .focusRequester(focus)
                 .focusable(),
@@ -169,7 +183,7 @@ fun AppFrame(
                     header()
                     Box(Modifier.weight(1f)) {
                         if (more) {
-                            PlacesList(Place.entries.filterNot { it.onSmallScreens }, location.place, counts, ::goTo)
+                            PlacesList(Place.entries.filterNot { it.onSmallScreens }, location.place, searching, counts, ::goTo, ::search)
                         } else {
                             content(Modifier.fillMaxSize())
                         }
@@ -182,7 +196,7 @@ fun AppFrame(
                 Column {
                     header()
                     Row(Modifier.weight(1f)) {
-                        PlacesList(Place.entries, location.place, counts, ::goTo)
+                        PlacesList(Place.entries, location.place, searching, counts, ::goTo, ::search)
                         UprightRule()
                         content(Modifier.weight(1f))
                     }
@@ -204,6 +218,16 @@ private fun KeyEvent.navigates(
         Key.DirectionRight -> forward()
         else -> return false
     }
+    return true
+}
+
+private val SEARCH_KEYS = setOf(Key.K, Key.F)
+
+/** Ctrl or Command with K, or with F, searches everything. */
+private fun KeyEvent.searches(search: () -> Unit): Boolean {
+    val command = type == KeyEventType.KeyDown && (isCtrlPressed || isMetaPressed)
+    if (!command || key !in SEARCH_KEYS) return false
+    search()
     return true
 }
 
