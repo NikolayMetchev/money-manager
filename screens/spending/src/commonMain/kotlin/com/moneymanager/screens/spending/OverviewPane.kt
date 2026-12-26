@@ -56,6 +56,7 @@ import com.moneymanager.screens.parts.Symbol
 import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.Words
+import com.moneymanager.screens.parts.forType
 import com.moneymanager.screens.parts.touchable
 
 /** This many currencies are in sight, and the others behind "More". */
@@ -120,8 +121,8 @@ private fun PeriodChoice(
         val first = typedDate(from, today)
         val last = typedDate(to, today)
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
-            DateInput(from, { from = it }, today, Modifier.width(140.dp), label = "From")
-            DateInput(to, { to = it }, today, Modifier.width(140.dp), label = "To")
+            DateInput(from, { from = it }, today, Modifier.width(140.dp.forType()), label = "From")
+            DateInput(to, { to = it }, today, Modifier.width(140.dp.forType()), label = "To")
             TextAction(
                 PageAction("Show", first != null && last != null) {
                     if (first != null && last != null) state.period = Period.dates(first, last)
@@ -142,7 +143,7 @@ private fun Step(
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label }
             .touchable(30.dp)
-            .width(30.dp),
+            .width(30.dp.forType()),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.moneymanager.core.queries.PageBox
 import com.moneymanager.core.queries.PageLine
@@ -36,6 +37,7 @@ import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.TextInput
 import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.Words
+import com.moneymanager.screens.parts.forType
 import com.moneymanager.screens.why.PdfPagePicture
 import com.moneymanager.screens.why.drawnPage
 
@@ -67,13 +69,13 @@ internal fun Lines(
         itemsIndexed(lines) { index, line ->
             Column(Modifier.fillMaxWidth()) {
                 Row(
-                    Modifier.fillMaxWidth().clickable { chosen = index.takeIf { it != chosen } },
+                    Modifier.fillMaxWidth().clickable(role = Role.Button) { chosen = index.takeIf { it != chosen } },
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val caught = state.list == RuleList.Text && state.rule in line.rules
                     val mark = if (line.missed) "?" else line.rules.joinToString { "${it + 1}" }
                     val marked = if (line.missed) Theme.colours.doubt else Theme.colours.accent
-                    Words(mark, Modifier.width(28.dp), Theme.type.small, marked)
+                    Words(mark, Modifier.width(28.dp.forType()), Theme.type.small, marked)
                     Words(line.text, Modifier.fillMaxWidth(), Theme.type.small, if (caught) Theme.colours.accent else Theme.colours.ink)
                 }
                 if (index == chosen) {

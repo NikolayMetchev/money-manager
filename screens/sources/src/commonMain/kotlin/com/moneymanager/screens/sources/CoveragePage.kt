@@ -2,6 +2,7 @@ package com.moneymanager.screens.sources
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,10 +23,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -64,6 +72,7 @@ import com.moneymanager.screens.parts.Rule
 import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.Words
+import com.moneymanager.screens.parts.forType
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
@@ -76,6 +85,9 @@ private val UNTIL_WIDTH = 110.dp
 private val BAR_HEIGHT = 16.dp
 private val SHORTEST_BAR = 2.dp
 private val TICK_ROOM = 48.dp
+
+/** How many presses of an arrow key take a bar from its one end to the other. */
+private const val KEY_STEPS = 50
 
 /** Narrower than this the bar goes under its name, so it keeps the whole width. */
 private val SIDE_BY_SIDE = 520.dp
@@ -163,8 +175,8 @@ private fun PaneScope.Coverage(
             view.rows
         }
     BoxWithConstraints {
-        val stacked = maxWidth < SIDE_BY_SIDE
-        val indent = if (stacked) 0.dp else NAME_WIDTH
+        val stacked = maxWidth < SIDE_BY_SIDE.forType()
+        val indent = if (stacked) 0.dp else NAME_WIDTH.forType()
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             DateLine(view, stacked)
             for (row in rows) {
@@ -249,17 +261,18 @@ private fun DateLine(
     stacked: Boolean,
 ) {
     Row(Modifier.fillMaxWidth()) {
-        if (!stacked) Words("", Modifier.width(NAME_WIDTH))
-        BoxWithConstraints(Modifier.weight(1f).height(18.dp)) {
+        if (!stacked) Words("", Modifier.width(NAME_WIDTH.forType()))
+        BoxWithConstraints(Modifier.weight(1f).height(18.dp.forType())) {
             var free: Dp = 0.dp
+            val room = TICK_ROOM.forType()
             for (tick in view.ticks) {
                 val at = maxWidth * view.along(tick.day)
-                if (at < free || at + TICK_ROOM / 2 > maxWidth) continue
-                free = at + TICK_ROOM
+                if (at < free || at + room > maxWidth) continue
+                free = at + room
                 Words(tick.label, Modifier.offset(x = at), Theme.type.small, Theme.colours.quiet, maxLines = 1)
             }
         }
-        if (!stacked) Words("", Modifier.width(UNTIL_WIDTH))
+        if (!stacked) Words("", Modifier.width(UNTIL_WIDTH.forType()))
     }
 }
 
@@ -286,9 +299,9 @@ private fun BarRow(
         }
     } else {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            name(Modifier.width(NAME_WIDTH).padding(end = 12.dp))
+            name(Modifier.width(NAME_WIDTH.forType()).padding(end = 12.dp))
             Bar(row, bars, Modifier.weight(1f))
-            Words(row.until, Modifier.width(UNTIL_WIDTH).padding(start = 12.dp), Theme.type.small, Theme.colours.quiet)
+            Words(row.until, Modifier.width(UNTIL_WIDTH.forType()).padding(start = 12.dp), Theme.type.small, Theme.colours.quiet)
         }
     }
 }
@@ -305,11 +318,51 @@ private fun Bar(
     val tapped by rememberUpdatedState(bars)
     val shown by rememberUpdatedState(row)
     val marked = bars.chosen?.takeIf { it.row == row.key }?.day
+    // The day that the arrow keys are on, while the bar has the keyboard's focus.
+    var focused by remember { mutableStateOf(false) }
+    var at by remember(view.from, view.to) { mutableStateOf<LocalDate?>(null) }
+    val pointed = at.takeIf { focused }
     Canvas(
         modifier
             .height(BAR_HEIGHT)
+            .onFocusChanged { focused = it.isFocused }
+            .onKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                val step = max(days / KEY_STEPS, 1)
+                val from = at ?: view.to
+
+                fun to(day: Long) {
+                    at = LocalDate.fromEpochDays(day.coerceIn(view.from.toEpochDays(), view.to.toEpochDays()))
+                }
+                when (event.key) {
+                    Key.DirectionLeft -> {
+                        to(from.toEpochDays() - step)
+                    }
+
+                    Key.DirectionRight -> {
+                        to(from.toEpochDays() + step)
+                    }
+
+                    Key.MoveHome -> {
+                        to(view.from.toEpochDays())
+                    }
+
+                    Key.MoveEnd -> {
+                        to(view.to.toEpochDays())
+                    }
+
+                    Key.Enter, Key.NumPadEnter, Key.Spacebar -> {
+                        at?.let { tapped.onDay(it, shown) } ?: tapped.onName()
+                    }
+
+                    else -> {
+                        return@onKeyEvent false
+                    }
+                }
+                true
+            }.focusable()
             .semantics {
-                contentDescription = "Bar of ${row.name}"
+                contentDescription = "Bar of ${row.name}" + pointed?.let { ", at ${dateText(it)}" }.orEmpty()
                 onClick {
                     tapped.onName()
                     true
@@ -336,10 +389,17 @@ private fun Bar(
         drawRoundRect(colours.chosen, cornerRadius = CornerRadius(2.dp.toPx()))
         row.holes.forEach { block(it.gap.from, it.gap.to, colours.wrongSheet) }
         row.stretches.forEach { block(it.from, it.to, if (it.depth > 1) colours.ink else colours.accent) }
-        if (marked != null) {
-            val x = (view.along(marked) * size.width).roundToInt().toFloat()
-            drawRect(colours.wrong, Offset(x, -2.dp.toPx()), Size(2.dp.toPx(), size.height + 4.dp.toPx()))
+
+        fun mark(
+            day: LocalDate,
+            colour: Color,
+        ) {
+            val x = (view.along(day) * size.width).roundToInt().toFloat()
+            drawRect(colour, Offset(x, -2.dp.toPx()), Size(2.dp.toPx(), size.height + 4.dp.toPx()))
         }
+        marked?.let { mark(it, colours.wrong) }
+        pointed?.let { mark(it, colours.ink) }
+        if (focused) drawRect(colours.accent, style = Stroke(2.dp.toPx()))
     }
 }
 

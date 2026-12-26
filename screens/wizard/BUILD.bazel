@@ -57,6 +57,10 @@ kmp_test(
         "//utils/localsettings",
         "@maven_kmp//:compose_ui_test_desktop",
         "@maven_kmp//:kotlinx_coroutines_core",
+        "//test/screens/usable",
+        "@maven_kmp//:androidx_compose_runtime",
+        "@maven_kmp//:compose_foundation_layout_desktop",
+        "@maven_kmp//:compose_ui_desktop",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

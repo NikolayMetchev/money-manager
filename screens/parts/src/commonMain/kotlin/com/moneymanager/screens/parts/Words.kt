@@ -36,7 +36,9 @@ fun Words(
     color: Color = Theme.colours.ink,
     maxLines: Int = Int.MAX_VALUE,
 ) {
-    BasicText(text, modifier, style.copy(color = color), maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+    // In large type a line that was kept to one would lose its end, so it goes on in the next.
+    val lines = if (LocalDensity.current.fontScale >= LARGE_TYPE) Int.MAX_VALUE else maxLines
+    BasicText(text, modifier, style.copy(color = color), maxLines = lines, overflow = TextOverflow.Ellipsis)
 }
 
 /** A hairline, or the black line under a heading. */
@@ -62,3 +64,7 @@ fun Modifier.touchable(window: Dp): Modifier = heightIn(min = if (Theme.smallScr
 /** A length that grows with the size of the text. */
 @Composable
 internal fun TextUnit.asDp(): Dp = with(LocalDensity.current) { toDp() }
+
+/** The room that words need: this much in type of the normal size, and more in larger. */
+@Composable
+fun Dp.forType(): Dp = this * LocalDensity.current.fontScale.coerceAtLeast(1f)

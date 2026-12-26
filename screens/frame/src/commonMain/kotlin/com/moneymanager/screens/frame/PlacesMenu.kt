@@ -12,11 +12,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moneymanager.pages.frame.Place
@@ -81,12 +83,16 @@ internal fun PlacesBar(
     onChoose: (Place) -> Unit,
     onMore: () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        Place.entries.filter { it.onSmallScreens }.forEach { place ->
-            val count = counts[place]?.takeIf { it > 0 }?.let { " $it" }.orEmpty()
-            PlaceTab(place.title + count, place.icon, !more && chosen == place) { onChoose(place) }
+    // Its names stay small in large type, as there are five of them (docs/v2/design/ui/look.md).
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, minOf(density.fontScale, 1f))) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            Place.entries.filter { it.onSmallScreens }.forEach { place ->
+                val count = counts[place]?.takeIf { it > 0 }?.let { " $it" }.orEmpty()
+                PlaceTab(place.title + count, place.icon, !more && chosen == place) { onChoose(place) }
+            }
+            PlaceTab("More", Icon.MORE, more || !chosen.onSmallScreens, onMore)
         }
-        PlaceTab("More", Icon.MORE, more || !chosen.onSmallScreens, onMore)
     }
 }
 

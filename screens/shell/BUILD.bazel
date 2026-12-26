@@ -116,6 +116,7 @@ kmp_test(
         "@maven_kmp//:compose_ui_desktop",
         "@maven_kmp//:compose_ui_test_desktop",
         "@maven_kmp//:kotlinx_coroutines_core",
+        "//test/screens/usable",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

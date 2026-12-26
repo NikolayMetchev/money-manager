@@ -8,6 +8,7 @@ import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import java.io.File
+import javax.swing.SwingUtilities
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -61,7 +62,17 @@ class PicturesTest {
         assertEquals(emptyList(), differing, "These differ from their pictures. What was drawn is in the test's outputs")
     }
 
+    /**
+     * On the thread of the windows. Once another test has shown one, changes are told to Compose from that thread, and a
+     * scene drawn on another would be measured on two at once.
+     */
     private fun Picture.draw(appearance: Appearance): ByteArray {
+        lateinit var drawn: ByteArray
+        SwingUtilities.invokeAndWait { drawn = render(appearance) }
+        return drawn
+    }
+
+    private fun Picture.render(appearance: Appearance): ByteArray {
         val scene = ImageComposeScene(width, height, Density(1f, fontScale)) { MoneyTheme(appearance, content) }
         try {
             // A few frames, so that what is measured in one and placed in the next has settled.

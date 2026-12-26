@@ -27,6 +27,7 @@ import com.moneymanager.pages.setup.ConnectionRef
 import com.moneymanager.pages.strategy.EditorSession
 import com.moneymanager.pages.strategy.EditorState
 import com.moneymanager.screens.frame.PaneScope
+import com.moneymanager.screens.parts.AboveList
 import com.moneymanager.screens.parts.Choices
 import com.moneymanager.screens.parts.Empty
 import com.moneymanager.screens.parts.Loading
@@ -146,7 +147,7 @@ internal fun PaneScope.EditorPane(
         section?.takeIf { it in sections }
             ?: if (state.draft?.api != null) EditorSection.REQUESTS else EditorSection.RULES
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.padding(horizontal = if (Theme.smallScreen) 20.dp else 36.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
+        AboveList(Modifier.padding(horizontal = if (Theme.smallScreen) 20.dp else 36.dp, vertical = 8.dp)) {
             Heading(
                 state,
                 session,

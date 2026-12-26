@@ -186,6 +186,7 @@ fun <T> Choices(
     if (upright) {
         Column(modifier) { options.forEach { one(it) } }
     } else {
-        Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp)) { options.forEach { one(it) } }
+        // They go on to the next line where large type leaves no room beside each other.
+        FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp)) { options.forEach { one(it) } }
     }
 }

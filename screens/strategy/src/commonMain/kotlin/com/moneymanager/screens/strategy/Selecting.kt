@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.Words
+import com.moneymanager.screens.parts.tabLeaves
 
 /**
  * A text in which a part is selected, to make something of it. [actions] is given the selected part's place, or null
@@ -45,6 +46,7 @@ internal fun SelectPart(
             state,
             Modifier
                 .fillMaxWidth()
+                .tabLeaves()
                 .border(1.dp, Theme.colours.rule)
                 .padding(6.dp)
                 .semantics { contentDescription = "Select the part" },

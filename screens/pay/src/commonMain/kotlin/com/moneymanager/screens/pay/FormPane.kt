@@ -16,6 +16,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.moneymanager.core.queries.PayFigures
 import com.moneymanager.core.queries.PayLineKind
@@ -351,7 +353,11 @@ private fun FormLineRow(
                 placeholder = line.figure,
             )
             AmountInput(line.amount, { update(line.copy(amount = it)) }, form.asset.symbol, Modifier.weight(1f))
-            TextAction(PageAction("×") { change(form.copy(lines = form.lines.filter { it.id != line.id })) })
+            val removes = "Remove ${line.description.ifEmpty { line.figure.ifEmpty { "this line" } }}"
+            TextAction(
+                PageAction("×") { change(form.copy(lines = form.lines.filter { it.id != line.id })) },
+                Modifier.semantics { contentDescription = removes },
+            )
         }
         if (hasAccount) {
             Row(Modifier.padding(start = 16.dp)) {

@@ -42,8 +42,12 @@ statement.
 
 - **Text has a contrast of 4.5 to 1 or more** with everything it is put on, in light and dark (WCAG AA). `PaletteTest` checks it.
 - **On a phone, what a finger touches is at least 48 high.** What is drawn may be smaller.
-- **Large type works.** From 1.3 times the normal size, a phone puts amounts under names. Only the names in the bar at the bottom
-  stay small, as there are five of them.
+- **Large type works.** From 1.3 times the normal size, a phone puts amounts under names, and words go on to the next line
+  rather than being cut. What stands over a list scrolls, so that the list keeps room. Only the names in the bar at the bottom
+  stay small, as there are five of them. Set-up has a [text size](setup.md#what-a-device-remembers) for a computer, which has none
+  of its own that reaches the app.
+- **Everything works by keyboard.** What has the focus has a ring around it, and Tab always leads on.
+- **Everything has a name** for a screen reader, also what is drawn as a sign.
 - **Fonts are free to embed on every platform.** Their licences are kept beside them.
 
 ## Statement

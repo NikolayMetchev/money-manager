@@ -39,6 +39,7 @@ import com.moneymanager.screens.parts.Section
 import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.Words
+import com.moneymanager.screens.parts.forType
 
 /** From this width on, what waits and what there is are side by side. */
 private val SIDE_BY_SIDE = 640.dp
@@ -95,7 +96,7 @@ internal fun PaneScope.OverviewPane(
                             Actions(adding)
                         }
                     }
-                    if (maxWidth >= SIDE_BY_SIDE) {
+                    if (maxWidth >= SIDE_BY_SIDE.forType()) {
                         Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                             first(Modifier.weight(1f))
                             second(Modifier.weight(1f))
@@ -170,21 +171,21 @@ private fun PaneScope.CurrencyPart(
     val both = !Theme.smallScreen
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(2.dp)) {
         SpentRow(currency.symbol) {
-            Words(month, Modifier.width(AMOUNT_COLUMN), Theme.type.small, Theme.colours.quiet)
-            if (both) Words(before, Modifier.width(AMOUNT_COLUMN), Theme.type.small, Theme.colours.quiet)
+            Words(month, Modifier.width(AMOUNT_COLUMN.forType()), Theme.type.small, Theme.colours.quiet)
+            if (both) Words(before, Modifier.width(AMOUNT_COLUMN.forType()), Theme.type.small, Theme.colours.quiet)
         }
         SpentRow("Came in") {
-            AmountText(currency.cameIn, Modifier.width(AMOUNT_COLUMN))
-            if (both) AmountText(currency.cameInBefore, Modifier.width(AMOUNT_COLUMN))
+            AmountText(currency.cameIn, Modifier.width(AMOUNT_COLUMN.forType()))
+            if (both) AmountText(currency.cameInBefore, Modifier.width(AMOUNT_COLUMN.forType()))
         }
         SpentRow("Went out") {
-            AmountText(currency.wentOut, Modifier.width(AMOUNT_COLUMN))
-            if (both) AmountText(currency.wentOutBefore, Modifier.width(AMOUNT_COLUMN))
+            AmountText(currency.wentOut, Modifier.width(AMOUNT_COLUMN.forType()))
+            if (both) AmountText(currency.wentOutBefore, Modifier.width(AMOUNT_COLUMN.forType()))
         }
         currency.lines.forEach { line ->
             SpentRow("   " + line.name, bar = line.bar) {
-                AmountText(line.now, Modifier.width(AMOUNT_COLUMN))
-                if (both) AmountText(line.before, Modifier.width(AMOUNT_COLUMN))
+                AmountText(line.now, Modifier.width(AMOUNT_COLUMN.forType()))
+                if (both) AmountText(line.before, Modifier.width(AMOUNT_COLUMN.forType()))
             }
         }
         LinkRow("All of it in Spending", onClick = { goTo(Place.SPENDING) })
@@ -198,7 +199,7 @@ private fun SpentRow(
     amounts: @Composable () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        Words(name, Modifier.width(NAME_COLUMN), maxLines = 1)
+        Words(name, Modifier.width(NAME_COLUMN.forType()), maxLines = 1)
         amounts()
         Box(Modifier.weight(1f)) {
             if (bar != null) {

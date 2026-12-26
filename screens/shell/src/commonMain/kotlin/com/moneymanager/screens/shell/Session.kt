@@ -32,6 +32,7 @@ import com.moneymanager.pages.frame.DeviceMemory
 import com.moneymanager.pages.frame.LAST_PLACE
 import com.moneymanager.pages.frame.OWNER_FILTER
 import com.moneymanager.pages.frame.Place
+import com.moneymanager.pages.frame.TEXT_SIZE
 import com.moneymanager.pages.frame.deviceName
 import com.moneymanager.pages.frame.installation
 import com.moneymanager.pages.history.ChangePages
@@ -111,6 +112,9 @@ class App(
     var appearance by mutableStateOf(memory.device[APPEARANCE])
         internal set
 
+    var textSize by mutableStateOf(memory.device[TEXT_SIZE])
+        internal set
+
     val device: () -> Device = { Device(memory.installation(), memory.deviceName(platform.deviceName)) }
 
     /** How the open database and its copy in the cloud stand, again whenever that changes. */
@@ -173,7 +177,9 @@ class Session internal constructor(
             app.vault,
             sharing,
             deviceRows::row,
-        ) { app.appearance = it }
+            onAppearance = { app.appearance = it },
+            onTextSize = { app.textSize = it },
+        )
 
     internal val people = LedgerPages(database)::people
 
