@@ -82,7 +82,6 @@ private fun storedFigure(kind: RecordStatedKinds): StatedFigure =
     }
 
 internal suspend fun MoneyManagerDatabase.prepareReplacement(
-    source: Long,
     stored: List<Record>,
     incoming: List<Record>,
     coordinatesValid: Boolean,
@@ -99,15 +98,11 @@ internal suspend fun MoneyManagerDatabase.prepareReplacement(
     val byId = stored.associateBy { it.id }
     for (record in stored) {
         if (record.id !in pairs.values) {
-            for (line in record.lines + record.stated) dropCorrectedLine(line.id, change, recordContext(record))
+            // The decisions first, while the lines that they are about are all there to be kept with them.
             for (decision in decisionsQueries.recordDecisions(record.id).awaitAsList()) {
-                decisionsQueries.linkDecisionSource(decision, source)
                 saveUnpairedRecordDecision(decision, change, recordContext(record))
-                decisionsQueries.clearRecordTarget(decision)
-                decisionsQueries.clearSameEventTarget(decision)
-                decisionsQueries.clearRefundTarget(decision)
-                decisionsQueries.clearGapAnswerTarget(decision)
             }
+            for (line in record.lines + record.stated) dropCorrectedLine(line.id, change, recordContext(record))
             ledgerQueries.removeRecord(record.id)
         }
     }

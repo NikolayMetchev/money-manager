@@ -462,16 +462,45 @@ private fun balance(
             if (unidentified.isNotEmpty()) {
                 ConcludedLeg(Movement(UNIDENTIFIED, template.asset, -total, assetId = template.assetId), unidentified)
             } else {
-                val fee = unstatedFee(ordered, assetLegs, total, feeAccounts)
-                if (fee == null) {
+                unstatedFee(ordered, assetLegs, total, feeAccounts) ?: unknownDifference(ordered, template, total) ?: run {
                     differences += Unbalanced(template.asset, total)
                     continue
                 }
-                fee
             }
     }
+    // What a person joined can leave an exchange that receives nothing, or gives nothing, once an asset of it adds up.
+    differences += oneSided(exchanged, legs)
     if (differences.isNotEmpty()) return Conclusion(ordered, emptyList(), SIDES_DISAGREE, differences)
     return Conclusion(ordered, result)
+}
+
+/** What doesn't add up if an exchange of [exchanged] assets doesn't both give and receive. */
+private fun oneSided(
+    exchanged: Set<String>,
+    legs: List<ConcludedLeg>,
+): List<Unbalanced> {
+    if (exchanged.size < 2) return emptyList()
+    val totals =
+        legs
+            .filter { it.movement.assetKey() in exchanged }
+            .groupBy { it.movement.assetKey() }
+            .values
+            .map { assetLegs -> Unbalanced(assetLegs.first().movement.asset, assetLegs.map { it.movement.amount }.total()) }
+    val both = totals.any { it.amount < BigDecimal.ZERO } && totals.any { it.amount > BigDecimal.ZERO }
+    return if (both) emptyList() else totals.filter { it.amount.compareTo(BigDecimal.ZERO) != 0 }.ifEmpty { totals }
+}
+
+/** Where the rest goes, if a person said that nobody knows what it was. */
+private fun unknownDifference(
+    ordered: List<Record>,
+    template: Movement,
+    total: BigDecimal,
+): ConcludedLeg? {
+    if (ordered.none { it.decided.differenceUnknown != null }) return null
+    return ConcludedLeg(
+        Movement(UNIDENTIFIED, template.asset, -total, assetId = template.assetId),
+        workedOut = "Nobody knows what the difference of ${total.abs().plain()} was",
+    )
 }
 
 private fun unstatedFee(

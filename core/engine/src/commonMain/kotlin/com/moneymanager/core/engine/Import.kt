@@ -249,7 +249,7 @@ private suspend fun MoneyManagerDatabase.write(
                 }
             }
             coordinatesValid = filesQueries.readingIdentity(source).awaitAsOneOrNull()?.layout == identity.layout
-            records = this.prepareReplacement(source, stored, recognise(file), coordinatesValid, change)
+            records = this.prepareReplacement(stored, recognise(file), coordinatesValid, change)
             queries.updateSourceTime(file.batch.producedAt.toString(), source)
             sourceLifecycleQueries.restoreSource(source)
             filesQueries.clearRowErrors(source)
