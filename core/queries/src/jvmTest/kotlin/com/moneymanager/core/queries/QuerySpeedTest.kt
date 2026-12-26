@@ -1,6 +1,7 @@
 package com.moneymanager.core.queries
 
 import app.cash.sqldelight.Query
+import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlCursor
@@ -44,6 +45,10 @@ private const val TRANSACTIONS = 100_000
 private const val PER_FILE = 1_000
 private const val PAYEES = 200
 private const val DAYS = 1_000
+
+/** The events of a comparison, such as a big export of Koinly. */
+private const val COMPARED = 60_000
+private const val COMPARISON = "Koinly"
 
 /** One question for each so many transactions, which is far more than a real ledger asks. */
 private const val PER_SUGGESTION = 20
@@ -187,7 +192,7 @@ class QuerySpeedTest {
 
     private suspend fun everything(database: MoneyManagerDatabase) {
         val accounts = timed("accounts", Limits.EVERYTHING) { AccountQueries(database).snapshot() }
-        assertEquals(PAYEES + 1, accounts.accounts.size)
+        assertEquals(PAYEES + 1, accounts.accounts.count { it.comparison == null })
         val spending = SpendingQueries(database)
         timed("spending, one month", Limits.EVERYTHING) { spending.period(LocalDate(2025, 3, 1), LocalDate(2025, 3, 31)) }
         timed("spending, one year", Limits.EVERYTHING) { spending.period(LocalDate(2025, 1, 1), LocalDate(2025, 12, 31)) }
@@ -197,11 +202,17 @@ class QuerySpeedTest {
         }
         timed("pay", Limits.EVERYTHING) { PayQueries(database).overview() }
         timed("checks", Limits.EVERYTHING) { CheckQueries(database).statementBalances() }
+        val checks = CheckQueries(database)
+        assertEquals(listOf(COMPARISON), timed("comparisons", Limits.PART) { checks.comparisons() })
+        val report = timed("one comparison", Limits.EVERYTHING) { checks.comparison(COMPARISON) }
+        assertEquals(emptyList(), report.unlinked)
+        timed("accounts with nothing to check", Limits.PART) { checks.withoutStatements(emptySet()) }
         timed("to do", Limits.EVERYTHING) { ToDoQueries(database).questions(LocalDate(2030, 1, 1)) }
         val questions = timed("are these one", Limits.PART) { ToDoQueries(database).areTheseOne() }
         assertEquals(TRANSACTIONS / PER_SUGGESTION, questions.matches.size)
         val setup = SetupQueries(database)
         timed("people", Limits.EVERYTHING) { setup.people() }
+        timed("totals", Limits.EVERYTHING) { checks.allTotals() }
         timed("assets", Limits.EVERYTHING) { setup.assets() }
         val account =
             (
@@ -270,8 +281,39 @@ class QuerySpeedTest {
                 if (index % PER_FILE == 0) statedBalance(database, source, record, account, date)
                 if (index % PER_SUGGESTION == 1) question(database, record - 1, record)
             }
+            comparison(database, listOf(account) + payees, pound)
             Filled(account, payees.first(), pound)
         }
+
+    /** A comparison that has the first of our payments, each through its own accounts that it links by name. */
+    private suspend fun comparison(
+        database: MoneyManagerDatabase,
+        accounts: List<Account>,
+        pound: Asset,
+    ) {
+        val queries = database.ledgerQueries
+        val reconciliation = database.reconciliationQueries
+        reconciliation.insertComparison(COMPARISON)
+        val comparison = reconciliation.comparisonId(COMPARISON).awaitAsOne()
+        accounts.forEach { reconciliation.addComparisonAccount(comparison, it.name) }
+        val theirs = reconciliation.comparisonAccounts(comparison).awaitAsList().associate { it.name to it.id }
+        queries.insertSource("2026-01-01T00:00:00Z")
+        val source = queries.lastId().awaitAsOne()
+        reconciliation.linkComparisonSource(source, comparison)
+        for (index in 0 until COMPARED) {
+            val date = LocalDate(2025, 1, 1).plus(DatePeriod(days = index / (TRANSACTIONS / DAYS))).toString()
+            val amount = "${index % 997}.25"
+            val payee = accounts[1 + index % PAYEES]
+            queries.insertRecord(source, date, "Theirs $index")
+            val record = queries.lastId().awaitAsOne()
+            for ([position, entry] in listOf(accounts.first() to "-$amount", payee to amount).withIndex()) {
+                queries.insertLine(record, source, position.toLong(), "CLAIMED", entry.first.name, "GBP", entry.second)
+                val line = queries.lastId().awaitAsOne()
+                database.assetsQueries.saveLineAsset(line, pound.id)
+                reconciliation.linkComparisonLine(line, theirs.getValue(entry.first.name))
+            }
+        }
+    }
 
     /** "Are these one?", as the engine keeps it. */
     private suspend fun question(

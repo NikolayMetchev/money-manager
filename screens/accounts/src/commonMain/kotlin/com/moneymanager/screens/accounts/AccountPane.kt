@@ -24,6 +24,7 @@ import com.moneymanager.pages.accounts.PaymentFilter
 import com.moneymanager.pages.accounts.Remedy
 import com.moneymanager.pages.accounts.Said
 import com.moneymanager.pages.frame.AccountQuestionsRef
+import com.moneymanager.pages.frame.BalanceCheckRef
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.parts.VerdictLine
@@ -200,6 +201,10 @@ private fun PaneScope.verdictLine(
 
                     Remedy.SayWhose -> {
                         PageAction("Say whose") { show(Dialog.OWNER) }
+                    }
+
+                    is Remedy.SeeCheck -> {
+                        PageAction("See where") { open(BalanceCheckRef(page.account, remedy.name, remedy.asset)) }
                     }
 
                     Remedy.SeeToDo -> {

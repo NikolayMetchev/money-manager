@@ -590,3 +590,10 @@ WHERE entity_identifier_type.name = 'Card last four';
 
 allAccountOwners:
 SELECT account_id, person_id FROM account_owner;
+
+-- Checks. Legs of ours, as the rows of a break or a comparison show them.
+checkLegs:
+SELECT leg.id, leg.transaction_id, leg.asset, leg.amount, leg.event_date, leg.timestamp, leg.date_only,
+    ledger_transaction.description
+FROM leg JOIN ledger_transaction ON ledger_transaction.id = leg.transaction_id
+WHERE leg.id IN ?;
