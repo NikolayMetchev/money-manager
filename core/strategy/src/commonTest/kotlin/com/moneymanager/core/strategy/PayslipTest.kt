@@ -149,7 +149,7 @@ class PayslipTest {
             val employer = record.lines.single { it.amount < BigDecimal.ZERO && it.standing == Standing.Claimed }
             assertEquals(
                 listOf("Salary" to "Gross pay", "Travel Expenses" to null),
-                employer.subLines.map { it.description to it.figure?.figure },
+                employer.subLines.map { it.description to it.figures.singleOrNull()?.figure },
             )
             assertTrue(record.lines.none { it.standing is Standing.Stated })
         }
@@ -165,6 +165,28 @@ class PayslipTest {
             val week = PayPeriod(LocalDate(2026, 1, 25), LocalDate(2026, 1, 31), LocalDate(2025, 4, 6))
             assertEquals(week, periodOf("Example Limited  Tax Week 43"))
             assertEquals(week, periodOf("Tax Period 43"))
+        }
+
+    @Test
+    fun `what was given up is read so far whichever sign and label it is printed with`() =
+        runTest {
+            suspend fun totalOf(
+                printed: String,
+                item: String = "SS-Harbour   -100.00",
+            ) = recordFrom(payslip(item, "2900.00") + listOf("Tax Year to Date", printed))
+                .lines
+                .mapNotNull { line ->
+                    val stated = (line.standing as? Standing.Stated)?.figure as? StatedFigure.Total
+                    stated?.let { it.figure.figure to line.amount.toString() }
+                }.filter { it.first.startsWith("Given up") }
+            val harbour = listOf("Given up for Harbour Pension" to "500")
+            assertEquals(harbour, totalOf("SS-Harbour   500.00"))
+            assertEquals(harbour, totalOf("SS-Harbour TD   -500.00"))
+            assertEquals(harbour, totalOf("Salary Exchange - Harbour YTD   500.00-"))
+            // A label that names no provider takes the one that the payslip names, and else it is just a pension.
+            assertEquals(harbour, totalOf("Salary Sacrifice   500.00"))
+            val unnamed = totalOf("Salary Sacrifice   500.00", "Salary Sacrifice   -100.00")
+            assertEquals(listOf("Given up for a pension" to "500"), unnamed)
         }
 
     @Test

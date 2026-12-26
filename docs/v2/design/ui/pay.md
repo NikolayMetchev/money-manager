@@ -147,6 +147,9 @@ What is sacrificed never reaches the person, and what the employer adds isn't pa
 │   Gross                   3,000.00    │                                            │
 ```
 
+What was given up has a total so far of its own, "Given up for Harbour Pension", which is checked like any other. It is
+also part of the gross pay, so the gross pay so far leaves it out.
+
 ### A missing payslip
 
 It has a page too, so that a link to it leads somewhere:

@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.moneymanager.core.queries.PayFigures
 import com.moneymanager.core.queries.PayLineKind
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.parts.PageAction
@@ -201,8 +202,10 @@ private fun FigurePick(
             PickerRows(
                 (form.totals.map { it.figure } + FIGURES)
                     .distinct()
-                    .filter { it != "Gross pay" && it != "Taxable pay" && it.contains(query, ignoreCase = true) }
-                    .map { figure -> PickerRow(figure) { update(line.copy(figure = figure)) } },
+                    .filter {
+                        it != "Gross pay" && it != "Taxable pay" && !it.startsWith(PayFigures.GIVEN_UP_PREFIX) &&
+                            it.contains(query, ignoreCase = true)
+                    }.map { figure -> PickerRow(figure) { update(line.copy(figure = figure)) } },
                 listOf(PickerRow("Nothing") { update(line.copy(figure = "")) }),
             )
         },

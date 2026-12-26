@@ -19,7 +19,7 @@ import kotlin.time.Instant
 private class Item(
     val description: String,
     val amount: BigDecimal,
-    val figure: String?,
+    val figures: List<String>,
     val account: AccountName,
     val leg: Long?,
     val line: Long,
@@ -72,8 +72,12 @@ internal class Payslip(
     /** What this payslip adds to [figure]. */
     fun adds(figure: String): BigDecimal =
         lines
-            .filter { it.figure == figure }
-            .addUp { if (it.kind == PayLineKind.REFUND) -it.amount else it.amount }
+            .filter { figure in it.figures }
+            .addUp {
+                // What is given up takes from the gross pay, and adds to its own figure.
+                val turned = it.kind == PayLineKind.REFUND || (it.kind == PayLineKind.GIVEN_UP && figure != PayFigures.GROSS)
+                if (turned) -it.amount else it.amount
+            }
 
     /** The total so far that it prints for [figure]. */
     fun printed(figure: String): BigDecimal? = totals.firstOrNull { !it.own && it.figure == figure }?.amount
@@ -104,6 +108,10 @@ internal class PayData(
 )
 
 internal fun <T> Iterable<T>.addUp(amount: (T) -> BigDecimal): BigDecimal = fold(BigDecimal.ZERO) { sum, item -> sum + amount(item) }
+
+/** The figures of an amount, with the one that it is shown and named by first. */
+private fun inOrder(figures: List<String>): List<String> =
+    figures.distinct().sortedWith(compareBy({ PayFigures.ORDER.indexOf(it).takeIf { at -> at >= 0 } ?: PayFigures.ORDER.size }, { it }))
 
 /** "Acme Ltd #7" as its employer and employee number. */
 internal fun jobParts(subject: String): Pair<String, String> = subject.substringBeforeLast(" #") to subject.substringAfterLast(" #", "")
@@ -168,15 +176,19 @@ internal suspend fun MoneyManagerDatabase.loadPay(): PayData {
             unusable += UnusablePayslip(record.source_id, record.description, date)
         } else if (job != null) {
             val items =
-                own.filter { it.standing != "STATED" }.flatMap { line ->
+                own.filter { it.standing != "STATED" }.distinctBy { it.id }.flatMap { line ->
                     val account = account(line.account_id, line.account)
                     val asset = asset(line.asset_id, line.asset)
-                    val split = parts[line.id]
-                    split?.map {
-                        Item(it.description, fromLedgerUnits(it.amount), it.figure, account, line.leg_id, line.id, asset, bare = false)
-                    } ?: listOf(
-                        Item("", BigDecimal(line.amount), line.figure, account, line.leg_id, line.id, asset, bare = line.figure == null),
-                    )
+                    val split = parts[line.id]?.groupBy { it.id }?.values
+                    split?.map { rows ->
+                        val part = rows.first()
+                        val figures = inOrder(rows.mapNotNull { it.figure })
+                        Item(part.description, fromLedgerUnits(part.amount), figures, account, line.leg_id, line.id, asset, bare = false)
+                    } ?: inOrder(own.filter { it.id == line.id }.mapNotNull { it.figure }).let { figures ->
+                        listOf(
+                            Item("", BigDecimal(line.amount), figures, account, line.leg_id, line.id, asset, bare = figures.isEmpty()),
+                        )
+                    }
                 }
             val employer = employerOf(items, totals)
             val net = items.firstOrNull { it.bare && it.account.key != employer && it.amount > BigDecimal.ZERO }
@@ -243,7 +255,7 @@ private fun payLines(
     employer: AccountKey?,
 ): List<PayLine> {
     // What the employer pays on top leaves the employer as well, under the same words.
-    val onTop = items.filter { it.account.key == employer && it.figure == null }.toMutableList()
+    val onTop = items.filter { it.account.key == employer && it.figures.isEmpty() }.toMutableList()
 
     fun paidOnTop(item: Item): Boolean {
         val pair = onTop.firstOrNull { it.description == item.description && it.amount.compareTo(-item.amount) == 0 }
@@ -252,18 +264,28 @@ private fun payLines(
 
     val others =
         items.filter { it.account.key != employer }.map { item ->
-            val figure = item.figure
             when {
-                figure == PayFigures.GROSS -> item.line(PayLineKind.GIVEN_UP, -item.amount)
-                paidOnTop(item) || figure?.startsWith(PayFigures.EMPLOYER_PREFIX) == true -> item.line(PayLineKind.ON_TOP, item.amount)
-                item.amount < BigDecimal.ZERO -> item.line(PayLineKind.REFUND, -item.amount)
-                else -> item.line(PayLineKind.DEDUCTION, item.amount)
+                PayFigures.GROSS in item.figures -> {
+                    item.line(PayLineKind.GIVEN_UP, -item.amount)
+                }
+
+                paidOnTop(item) || item.figures.any { it.startsWith(PayFigures.EMPLOYER_PREFIX) } -> {
+                    item.line(PayLineKind.ON_TOP, item.amount)
+                }
+
+                item.amount < BigDecimal.ZERO -> {
+                    item.line(PayLineKind.REFUND, -item.amount)
+                }
+
+                else -> {
+                    item.line(PayLineKind.DEDUCTION, item.amount)
+                }
             }
         }
     val given =
         items.filter { it.account.key == employer }.mapNotNull { item ->
             when {
-                item.figure == PayFigures.GROSS -> item.line(PayLineKind.EARNING, -item.amount)
+                PayFigures.GROSS in item.figures -> item.line(PayLineKind.EARNING, -item.amount)
                 item in onTop -> item.line(PayLineKind.NOT_PAY, -item.amount)
                 else -> null
             }
@@ -274,14 +296,14 @@ private fun payLines(
 private fun Item.line(
     kind: PayLineKind,
     shown: BigDecimal,
-) = PayLine(kind, description, shown, account, figure, leg, line)
+) = PayLine(kind, description, shown, account, figures, leg, line)
 
 /** Where the pay comes from. */
 private fun employerOf(
     items: List<Item>,
     totals: List<PrintedTotal>,
 ): AccountKey? =
-    items.firstOrNull { it.figure == PayFigures.GROSS && it.amount < BigDecimal.ZERO }?.account?.key
+    items.firstOrNull { PayFigures.GROSS in it.figures && it.amount < BigDecimal.ZERO }?.account?.key
         ?: totals.firstOrNull { it.figure == PayFigures.GROSS }?.account?.key
         ?: items
             .filter { !it.bare }

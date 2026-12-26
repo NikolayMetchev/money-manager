@@ -18,6 +18,8 @@ data class TypedPayLine(
     val account: String = "",
     val figure: String = "",
     val description: String = "",
+    /** A second figure that it counts towards, as what is given up does beside the gross pay. */
+    val also: String = "",
 )
 
 /** A total as it is printed, signed like the lines that it counts, over the days [from] to [to]. */
@@ -65,7 +67,10 @@ data class TypedPay(
                 week?.let { field("week", it.toString()) },
             ) + details.map { [name, value] -> field(name, value) }
         return header +
-            lines.map { field("line", it.account, it.currency, it.amount.toString(), it.figure, it.description) } +
+            lines.map {
+                val figures = listOf(it.figure, it.also).filter(String::isNotBlank).joinToString(" + ")
+                field("line", it.account, it.currency, it.amount.toString(), figures, it.description)
+            } +
             totals.map { field("total", it.account, it.currency, it.amount.toString(), it.figure, it.from.toString(), it.to.toString()) }
     }
 

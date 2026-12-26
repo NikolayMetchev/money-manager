@@ -163,11 +163,12 @@ income tax on each payslip, whatever words the employer uses. The app acts on th
 **figure**:
 
 ```sql
--- The line counts towards this figure of this subject: the income tax of one employment.
+-- The line counts towards this figure of this subject: the income tax of one employment. It can count towards several.
 CREATE TABLE record_line_figure (
-    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    record_line_id INTEGER NOT NULL,
     subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
     figure TEXT NOT NULL CHECK (length(trim(figure)) > 0),
+    PRIMARY KEY (record_line_id, subject, figure),
     FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
 );
 
@@ -175,9 +176,10 @@ CREATE INDEX idx_record_line_figure ON record_line_figure(subject, figure);
 
 -- The same, for part of a line.
 CREATE TABLE record_sub_line_figure (
-    record_sub_line_id INTEGER PRIMARY KEY NOT NULL,
+    record_sub_line_id INTEGER NOT NULL,
     subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
     figure TEXT NOT NULL CHECK (length(trim(figure)) > 0),
+    PRIMARY KEY (record_sub_line_id, subject, figure),
     FOREIGN KEY (record_sub_line_id) REFERENCES record_sub_line(id) ON DELETE CASCADE
 );
 
@@ -191,14 +193,18 @@ the employment `Acme #1234`:
 |---|---|---|
 | The employer pays | Claimed line, −3,000 | Gross pay |
 | Overtime, 200 of it | Part of that line | *none* |
+| 100 given up for a pension | Part of the line to the pension, +100 | Gross pay, and Given up for Harbour Pension |
 | Income tax | Part of the line to HMRC, +400 | Income tax |
 | National Insurance | Part of the line to HMRC, +200 | National Insurance |
 | A student loan repayment | Claimed line, +50 | Student loan |
 | Gross pay this month | Stated total, −3,000, for the month | Gross pay |
 | Tax paid this year | Stated total, +4,120, since 6 April | Income tax |
+| Given up this year | Stated total, +1,200, since 6 April | Given up for Harbour Pension |
 
 - **A stated total is signed like the lines it counts.** Gross pay leaves the employer, so it is negative. A tax refund makes
   the total smaller, as it should.
+- **A line can have several figures.** What is given up for a pension takes from the gross pay, and a payslip also totals it
+  by itself. So it counts towards both. It is named after the pension, so a label that a payroll changes is still one total.
 - **A line and its own part never have the same figure,** or it would count twice.
 
 ## Pay periods

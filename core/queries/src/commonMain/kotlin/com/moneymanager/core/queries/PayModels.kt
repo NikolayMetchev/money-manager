@@ -12,6 +12,9 @@ object PayFigures {
     const val EMPLOYER_PENSION = "Employer pension"
     const val EMPLOYER_PREFIX = "Employer "
 
+    /** What was given up, as in "Given up for Harbour Pension". It is part of the gross pay, and has this figure too. */
+    const val GIVEN_UP_PREFIX = "Given up for "
+
     /** The order that they are shown in. Any other comes after them, by its name. */
     val ORDER = listOf(GROSS, TAXABLE, "Income tax", "National Insurance", PENSION, "Student loan", "Postgraduate loan")
 
@@ -44,11 +47,14 @@ data class PayLine(
     val amount: BigDecimal,
     /** Who received it, or who paid an earning. */
     val account: AccountName,
-    val figure: String?,
+    /** What it counts towards, the one that it is named by first. */
+    val figures: List<String>,
     /** The amount of the transaction that it is part of, and the line that says it, to show where it was read. */
     val leg: Long?,
     val line: Long,
-)
+) {
+    val figure: String? get() = figures.firstOrNull()
+}
 
 /** What happened to the net pay. */
 sealed interface NetPay {
@@ -339,7 +345,8 @@ data class StartLine(
     val description: String,
     val amount: BigDecimal,
     val account: AccountName,
-    val figure: String,
+    /** What it counts towards, the one that it is named by first. */
+    val figures: List<String>,
 )
 
 /** A total that the form asks for, and what it would be. */

@@ -72,7 +72,7 @@ internal class LineBuild {
     var exchanged: Boolean? = null
     var partOf: String? = null
     var description: Fact<String>? = null
-    var figure: LineFigure? = null
+    var figures: List<LineFigure> = emptyList()
     var at: Fact<Instant>? = null
     var period: Pair<Instant, Instant>? = null
 }
@@ -257,11 +257,11 @@ private fun Evaluation.fillLine(
     if (line.exchanged == null) line.exchanged = part.exchanged
     if (line.partOf == null) line.partOf = part.partOf
     if (line.description == null) line.description = part.description?.let { text(it) }
-    if (line.figure == null) {
-        line.figure =
-            part.figure?.let { figure ->
-                val subject = text(figure.subject) ?: return@let null
-                val name = text(figure.figure) ?: return@let null
+    if (line.figures.isEmpty()) {
+        line.figures =
+            part.figures.mapNotNull { figure ->
+                val subject = text(figure.subject) ?: return@mapNotNull null
+                val name = text(figure.figure) ?: return@mapNotNull null
                 LineFigure(subject.value, name.value)
             }
     }

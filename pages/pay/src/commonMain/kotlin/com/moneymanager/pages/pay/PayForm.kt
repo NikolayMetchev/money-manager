@@ -22,6 +22,8 @@ data class FormLine(
     val amount: String,
     /** What was read or typed before, to mark what was changed. */
     val was: String? = null,
+    /** A second figure that it counts towards, as what is given up does beside the gross pay. */
+    val also: String = "",
 ) {
     val changed: Boolean get() = was != null && was != amount
 }

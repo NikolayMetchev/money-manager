@@ -236,8 +236,11 @@ data class ImportLine(
     val exchanged: Boolean = false,
     /** Parts of the line the document explains: a payslip's overtime, an item on a receipt. */
     val subLines: List<ImportSubLine> = emptyList(),
-    /** The figure the line counts towards. */
-    val figure: LineFigure? = null,
+    /**
+     * The figures the line counts towards. It can be more than one: what is given up for a pension is part of the gross
+     * pay, and has a figure of its own.
+     */
+    val figures: List<LineFigure> = emptyList(),
 )
 
 /** Part of a line, explained. Its amount has the line's asset and sign. */
@@ -246,7 +249,7 @@ data class ImportSubLine(
     val description: String,
     @Serializable(with = LedgerDecimalSerializer::class)
     val amount: BigDecimal,
-    val figure: LineFigure? = null,
+    val figures: List<LineFigure> = emptyList(),
 )
 
 /** A movement worked out from the source records. */

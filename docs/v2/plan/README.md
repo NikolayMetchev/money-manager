@@ -481,10 +481,11 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   about the lists and what a form starts from are U16's.
 - [x] **U15b. What pay needs from the strategies.** Deductions and contributions have figures and their totals so far are
   read, pensions are named after their provider, expenses are left out of gross pay, payslips state their period, and
-  `Typed pay` reads what a person typed on a PDF's page. A line counts towards one figure, so what was given up for a
-  pension is U15c.
-- [ ] **U15c. What was given up for a pension.** It counts as gross pay, so it has no figure of its own, and the year so far
-  that a payslip prints for it isn't checked. It takes over the running total tests of a sacrifice. Done before U16.
+  `Typed pay` reads what a person typed on a PDF's page.
+- [x] **U15c. What was given up for a pension.** A line can count towards several figures, so what was given up is part of
+  the gross pay and also "Given up for Harbour Pension", which the payslip's year so far is checked against. UK
+  Payslips reads that total, and `Typed pay` and the pay form keep both figures. It takes over the running total tests
+  of a sacrifice.
 - [x] **U16. Build:** Pay. All pay, a payslip, a year, a pension, and the form that fills in, changes or corrects, each
   saved as one change with a preview. It takes over the old tests about lists and what a form starts from that it covers;
   the rest are U16a.

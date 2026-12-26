@@ -64,12 +64,40 @@ class TypedPayTest {
                 claimed.associate { name(it.account) to it.amount.toString() },
             )
             val figures =
-                claimed.flatMap { line -> listOfNotNull(line.figure) + line.subLines.mapNotNull { it.figure } }.map { it.figure }
+                claimed.flatMap { line -> line.figures + line.subLines.flatMap { it.figures } }.map { it.figure }
             assertEquals(listOf("Gross pay", "Gross pay", "Employer NI", "Income tax", "Income tax"), figures)
             val total =
                 assertIs<StatedFigure.Total>((record.lines.single { it.standing is Standing.Stated }.standing as Standing.Stated).figure)
             assertEquals(LineFigure("Example Limited #7", "Income tax"), total.figure)
             assertEquals(Instant.parse("2025-04-06T00:00:00Z"), total.from)
+        }
+
+    @Test
+    fun `a typed line can count towards a second figure`() =
+        runTest {
+            val given = "Given up for Harbour Pension"
+            val typed =
+                TypedPay(
+                    TypedPayKind.PAYSLIP,
+                    "Example Limited",
+                    "7",
+                    LocalDate(2026, 1, 30),
+                    lines =
+                        listOf(
+                            line("-2800", "Example Limited", "Gross pay", "Salary"),
+                            line("100", "Harbour Pension", "Gross pay", "SS-Harbour").copy(also = given),
+                            line("2700", "", "", ""),
+                        ),
+                )
+            val lines = read(typed.page()).lines
+            val pension = lines.single { name(it.account) == "Harbour Pension" }
+            assertEquals(
+                listOf("Gross pay", given),
+                pension.subLines
+                    .flatMap { it.figures }
+                    .ifEmpty { pension.figures }
+                    .map { it.figure },
+            )
         }
 
     @Test

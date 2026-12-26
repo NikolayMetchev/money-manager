@@ -122,7 +122,15 @@ class PayPages(
             asset = start.asset,
             lines =
                 start.lines.mapIndexed { index, line ->
-                    FormLine(index, line.kind, line.description, line.account.name, line.figure, number(line.amount, start.asset))
+                    FormLine(
+                        index,
+                        line.kind,
+                        line.description,
+                        line.account.name,
+                        line.figures.firstOrNull().orEmpty(),
+                        number(line.amount, start.asset),
+                        also = line.figures.getOrNull(1).orEmpty(),
+                    )
                 },
             totals = start.totals.map { FormTotal(it.figure, it.account.name, "", it.wouldBe) },
             taxCode = start.taxCode.orEmpty(),
@@ -208,7 +216,8 @@ class PayPages(
             lines =
                 detail.lines.mapIndexed { index, line ->
                     val amount = number(line.amount, summary.asset)
-                    FormLine(index, line.kind, line.description, line.account.name, line.figure.orEmpty(), amount, amount)
+                    val also = line.figures.getOrNull(1).orEmpty()
+                    FormLine(index, line.kind, line.description, line.account.name, line.figure.orEmpty(), amount, amount, also)
                 },
             totals =
                 detail.soFar.mapNotNull { total ->

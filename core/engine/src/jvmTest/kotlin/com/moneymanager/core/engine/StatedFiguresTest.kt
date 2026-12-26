@@ -252,7 +252,7 @@ class StatedFiguresTest {
                                     subLines =
                                         listOf(
                                             ImportSubLine("Basic", BigDecimal("70")),
-                                            ImportSubLine("Overtime", BigDecimal("30"), overtime),
+                                            ImportSubLine("Overtime", BigDecimal("30"), listOf(overtime)),
                                         ),
                                 ),
                         ),
@@ -291,7 +291,7 @@ class StatedFiguresTest {
         lines =
             listOf(
                 line(row, "Payroll", "-20", standing = Standing.Own),
-                line(row, "HMRC", "20").copy(figure = LineFigure(SUBJECT, TAX)),
+                line(row, "HMRC", "20").copy(figures = listOf(LineFigure(SUBJECT, TAX))),
             ),
         stated = listOf(total(row, TAX, taxToDate, "2026-04-06", date)),
     )
