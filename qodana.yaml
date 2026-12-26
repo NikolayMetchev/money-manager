@@ -320,6 +320,7 @@ exclude:
       - screens/setup/src/commonMain/kotlin/com/moneymanager/screens/setup/Details.kt
       - screens/setup/src/commonMain/kotlin/com/moneymanager/screens/setup/PersonPane.kt
       - screens/todo/src/commonMain/kotlin/com/moneymanager/screens/todo/QuestionPane.kt
+      - screens/why/src/commonMain/kotlin/com/moneymanager/screens/why/PdfPageContent.kt
       - screens/why/src/commonMain/kotlin/com/moneymanager/screens/why/SourceScreen.kt
       - screens/wizard/src/jvmTest/kotlin/com/moneymanager/screens/wizard/WizardScreensTest.kt
       # [5] — each receiver is the database, whose generated queries the check runs.
@@ -1007,6 +1008,10 @@ exclude:
     paths:
       # [5] — the type argument is required: the compiler can't infer it, the linter doesn't resolve the call.
       - screens/pay/src/commonMain/kotlin/com/moneymanager/screens/pay/PayslipPane.kt
+  - name: RedundantRequireNotNullCall
+    paths:
+      # [5] — the value is nullable; the linter doesn't resolve its type.
+      - screens/why/src/commonMain/kotlin/com/moneymanager/screens/why/PdfPageContent.kt
   - name: TestFunctionName
     paths:
       # These are @Composable functions that the tests show, named as composables are, not tests.

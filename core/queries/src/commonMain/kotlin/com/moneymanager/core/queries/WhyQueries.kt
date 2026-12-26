@@ -40,6 +40,7 @@ data class RowAt(
     val count: Long,
     val previous: RowPosition?,
     val next: RowPosition?,
+    val fate: Fate,
 )
 
 /** One field of an item of a download. */
@@ -50,9 +51,19 @@ data class ItemField(
     val used: Boolean,
 )
 
+/** An item of an answer among its neighbours. */
 data class ItemAt(
     val url: String,
+    val request: Long,
+    /** Where it is in the answer. */
+    val path: String,
+    /** Which of the items of its list it is, counted from 1, and how many there are. */
+    val number: Int,
+    val count: Int,
+    val previous: String?,
+    val next: String?,
     val fields: List<ItemField>,
+    val fate: Fate,
 )
 
 enum class SourceAct { ADDED, REMOVED, RESTORED, READ_AGAIN, OTHER }
@@ -90,6 +101,33 @@ data class HistoryEntry(
     /** This change made the transaction. */
     val made: Boolean,
     val differences: List<Difference>,
+    /** The transaction as this change left it, or as it found it if it took it away. */
+    val whole: WholeVersion?,
+)
+
+/** A transaction as it was at one time. */
+data class WholeVersion(
+    val date: String,
+    val description: String,
+    /** Why it didn't happen, or null. */
+    val didNotHappen: String?,
+    val category: String,
+    /** What each account gave or got, as "Everyday account" and "-47.30 GBP". */
+    val amounts: List<Pair<String, String>>,
+    /** The source and the description of each record. */
+    val records: List<Pair<String, String>>,
+)
+
+/** What took the place of a transaction that is gone. */
+data class GonePayment(
+    val title: String,
+    val date: String,
+    /** The change that took it away. */
+    val change: ChangeCause,
+    /** The payments that its records are part of now. */
+    val replacedBy: List<FatePayment>,
+    /** Why its records aren't counted. */
+    val waiting: List<FateWaiting>,
 )
 
 /** What the pages of Why and History read, beyond [DetailQueries]. */
@@ -125,21 +163,94 @@ class WhyQueries(
                     RowPosition(it.sheet, it.row_number)
                 },
                 sources.rows(source, 1, at).singleOrNull()?.let { RowPosition(it.sheet, it.row) },
+                database.rowFate(source, at.sheet, at.row, found.error.orEmpty()),
             )
         }
 
-    /** The item of a download that a line was read from, with the fields that were used marked. */
-    suspend fun item(line: Long): List<ItemAt> =
-        database.queriesQueries
-            .itemsForLine(line)
-            .awaitAsList()
-            .groupBy { it.url to itemPath(it.path) }
-            .map { [place, paths] ->
-                val [url, path] = place
-                val used = paths.map { it.path }.toSet()
-                val item = Json.parseToJsonElement(paths.first().json).at(path)
-                ItemAt(url, item?.fields(path, used).orEmpty())
-            }
+    /** Up to [before] rows before [at], the row itself, and up to [after] after it. */
+    suspend fun around(
+        source: Long,
+        at: RowPosition,
+        before: Int,
+        after: Int,
+    ): List<SourceRowEntry> =
+        database.transactionWithResult {
+            val earlier =
+                database.queriesQueries.sourceRowsBefore(source, at.sheet, at.row, before + 1L).awaitAsList()
+            val from = earlier.getOrNull(before)?.let { RowPosition(it.sheet, it.row_number) } ?: RowPosition(-1, -1)
+            sources.rows(source, minOf(earlier.size, before) + 1 + after, from)
+        }
+
+    /** What became of the transaction [transaction]. Null if it is still there, or was never there. */
+    suspend fun gone(transaction: Long): GonePayment? =
+        database.transactionWithResult {
+            val versions = database.transactionVersions(transaction)
+            val removal = versions.kept.firstOrNull() ?: return@transactionWithResult null
+            if (versions.now != null) return@transactionWithResult null
+            val records = removal.before.records.map { it.id }
+            val now = database.queriesQueries.whereRecordsAre(records).awaitAsList()
+            val payments =
+                now.map { it.transaction_id }.filter { it != 0L && it != transaction }.distinct().mapNotNull { id ->
+                    val found = database.ledgerQueries.transaction(id).awaitAsOneOrNull() ?: return@mapNotNull null
+                    FatePayment(id, found.event_date, found.description, emptyList())
+                }
+            val waiting =
+                now
+                    .filter { it.set_aside.isNotEmpty() && it.transaction_id == 0L }
+                    .map { it.set_aside to database.queriesQueries.eventRecords(it.record_id).awaitAsList() }
+                    .distinct()
+                    .map { [reason, event] -> FateWaiting(reason, database.waitingRecords(event)) }
+            val ours = removal.before.records.mapTo(mutableSetOf()) { it.sourceId }
+            GonePayment(
+                removal.before.description,
+                removal.before.date,
+                cause(removal.change, ours),
+                payments,
+                waiting,
+            )
+        }
+
+    /** The items of a download that a line was read from, with the fields that were used marked. */
+    suspend fun items(line: Long): List<ItemAt> =
+        database.transactionWithResult {
+            database.queriesQueries
+                .itemsForLine(line)
+                .awaitAsList()
+                .groupBy { it.request_id to itemPath(it.path).ifEmpty { "$" } }
+                .mapNotNull { [place, paths] ->
+                    val [request, path] = place
+                    item(request, path, paths.map { it.path }.toSet())
+                }
+        }
+
+    /** The item at [path] of the answer to [request], with the fields at [used] marked. Null if there is none. */
+    suspend fun item(
+        request: Long,
+        path: String,
+        used: Set<String> = emptySet(),
+    ): ItemAt? =
+        database.transactionWithResult {
+            val answer =
+                database.queriesQueries.answerOfRequest(request).awaitAsOneOrNull() ?: return@transactionWithResult null
+            val json = Json.parseToJsonElement(answer.json)
+            val item = json.at(path) ?: return@transactionWithResult null
+            // The last place in a list is what moves from one item to the next.
+            val list = path.substringBeforeLast('[', "")
+            val index = if (path.endsWith(']')) path.substringAfterLast('[').dropLast(1).toIntOrNull() else null
+            val count = if (index == null) 1 else (json.at(list) as? JsonArray)?.size ?: 1
+            val number = index ?: 0
+            ItemAt(
+                answer.url,
+                request,
+                path,
+                number + 1,
+                count,
+                if (index != null && index > 0) "$list[${index - 1}]" else null,
+                if (index != null && index + 1 < count) "$list[${index + 1}]" else null,
+                item.fields(path, used),
+                database.itemFate(answer.source_id, request, path),
+            )
+        }
 
     /** Every change that made or altered a transaction, newest first, with what each altered. */
     suspend fun history(transaction: Long): List<HistoryEntry> =
@@ -154,14 +265,21 @@ class WhyQueries(
             val after = listOf(versions.now) + versions.kept.map { it.before }
             val ours =
                 (versions.kept.map { it.before } + listOfNotNull(versions.now)).flatMap { it.records }.mapTo(mutableSetOf()) { it.sourceId }
+            val names = ours.associateWith { sources.require(it).name.ifEmpty { "Typed or erased" } }
             val altered =
                 versions.kept.mapIndexed { index, kept: VersionKept ->
-                    HistoryEntry(cause(kept.change, ours), kept.change == made, differences(kept.before, after[index]))
+                    HistoryEntry(
+                        cause(kept.change, ours),
+                        kept.change == made,
+                        differences(kept.before, after[index]),
+                        (after[index] ?: kept.before).whole(names),
+                    )
                 }
             if (made == null || altered.any { it.cause.change == made }) {
                 altered
             } else {
-                altered + HistoryEntry(cause(made, ours), true, emptyList())
+                val first = versions.kept.lastOrNull()?.before ?: versions.now
+                altered + HistoryEntry(cause(made, ours), true, emptyList(), first?.whole(names))
             }
         }
 
@@ -217,6 +335,22 @@ private fun differences(
     }
     return found
 }
+
+private fun TransactionVersion.whole(sourceNames: Map<Long, String>): WholeVersion =
+    WholeVersion(
+        date,
+        description,
+        void,
+        category.orEmpty().joinToString(" / "),
+        legs
+            .groupBy { it.account.orEmpty() to it.asset.orEmpty() }
+            .map { [key, legs] ->
+                val [account, asset] = key
+                val total = legs.fold(BigDecimal.ZERO) { sum, leg -> sum + BigDecimal(leg.amount) }.toString()
+                account to "${trimmed(total)} $asset"
+            },
+        records.map { sourceNames[it.sourceId].orEmpty() to it.description },
+    )
 
 /** What each account gave or got of each asset, as "47.30 GBP". */
 private fun TransactionVersion.amounts(): Map<String, String> =

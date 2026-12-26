@@ -51,11 +51,24 @@ private fun Change(
         }
         Words(line.device, style = Theme.type.small, color = Theme.colours.quiet)
         for (difference in line.differences) Words(difference, style = Theme.type.small)
+        if (line.whole.isNotEmpty()) AsItWas(line)
         val undo = line.undo
         if (undo != null) {
-            TextAction(PageAction("Undo", !asking.busy) { asking.ask(undo) })
+            TextAction(PageAction("Undo", asking.offered) { asking.ask(undo) })
         } else {
             Words(line.whyNot, style = Theme.type.small, color = Theme.colours.quiet)
+        }
+    }
+}
+
+/** The whole payment as it was at that entry. */
+@Composable
+private fun AsItWas(line: HistoryLine) {
+    var opened by rememberSaveable(line.change) { mutableStateOf(false) }
+    TextAction(PageAction(if (opened) "Close" else "As it was") { opened = !opened })
+    if (opened) {
+        Column(Modifier.padding(start = 14.dp)) {
+            for ([name, value] in line.whole) Words("$name  $value", style = Theme.type.small)
         }
     }
 }

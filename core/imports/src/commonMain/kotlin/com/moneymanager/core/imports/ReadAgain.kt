@@ -116,7 +116,8 @@ private suspend fun ImportRun.reread(
     val candidates =
         own.map { it.copy(recognise = it.recognise?.copy(conditions = emptyList())) }.ifEmpty { strategies }
     val account =
-        accountOf(file.source)
+        database
+            .chosenOrOwnAccount(file.source)
             ?.let { AccountRecord(listOf(Fact(database.entitiesQueries.entityName(it).awaitAsOne())), emptyList()) }
     val bytes = database.filesQueries.originalFile(file.source).awaitAsOne()
     val source = SourceFile(file.name, bytes, account, database.typedPages(file.source))
@@ -135,14 +136,6 @@ private suspend fun ImportRun.reread(
         }
     return Reread.Left(leftAs(file, RunStatus.FAILED, AttentionKind.FILE, reason))
 }
-
-/** The account a person chose for the file, else the one that all its own lines are on. */
-private suspend fun ImportRun.accountOf(source: Long): Long? =
-    database.strategiesQueries.chosenAccount(source).awaitAsOneOrNull()
-        ?: database.strategiesQueries
-            .ownLineAccounts(source)
-            .awaitAsList()
-            .singleOrNull()
 
 /** Holds back a reading that would lose what was read before, and says so. */
 private suspend fun ImportRun.keptBack(

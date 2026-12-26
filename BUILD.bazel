@@ -348,6 +348,7 @@ kmp_modules(
         "//pages/wizard:test_module",
         "//screens/cloud:test_module",
         "//screens/wizard:test_module",
+        "//utils/compose/bitmap:bitmap_module",
     ],
     visibility = ["//visibility:public"],
 )
