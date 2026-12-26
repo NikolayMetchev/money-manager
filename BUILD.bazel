@@ -317,6 +317,10 @@ kmp_modules(
         "//screens/checks:checks_module",
         "//pages/checks:test_module",
         "//screens/checks:test_module",
+        "//pages/pay:pay_module",
+        "//screens/pay:pay_module",
+        "//pages/pay:test_module",
+        "//screens/pay:test_module",
     ],
     visibility = ["//visibility:public"],
 )

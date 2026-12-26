@@ -594,6 +594,12 @@ LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
 WHERE NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
 ORDER BY record_sub_line_figure.subject, record_sub_line_figure.figure, leg.id, record_line.id, record_sub_line.position;
 
+-- The transactions of payslips, rather than of every record.
+payslipMatches:
+SELECT transaction_record_match.record_id, transaction_record_match.transaction_id
+FROM record_pay_period
+JOIN transaction_record_match ON transaction_record_match.record_id = record_pay_period.record_id;
+
 -- The legs of the transactions that a payslip is part of, and of those from the accounts given: see unexplainedPay.
 payLegs:
 SELECT leg.id, leg.transaction_id, leg.account, leg.amount, leg.asset, leg_account.account_id, t.event_date,
@@ -606,6 +612,26 @@ FROM leg
 JOIN ledger_transaction AS t ON t.id = leg.transaction_id
 LEFT JOIN leg_account ON leg_account.leg_id = leg.id
 WHERE NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
+ORDER BY leg.transaction_id, leg.id;
+
+-- payLegs of the transactions of some days, and of every payslip, which say who the employers are.
+payLegsBetween:
+SELECT leg.id, leg.transaction_id, leg.account, leg.amount, leg.asset, leg_account.account_id, t.event_date,
+       EXISTS (
+           SELECT 1 FROM transaction_record_match
+           JOIN record_pay_period ON record_pay_period.record_id = transaction_record_match.record_id
+           WHERE transaction_record_match.transaction_id = leg.transaction_id
+       ) AS payslip
+FROM leg
+JOIN ledger_transaction AS t ON t.id = leg.transaction_id
+LEFT JOIN leg_account ON leg_account.leg_id = leg.id
+WHERE leg.transaction_id IN (
+    SELECT id FROM ledger_transaction WHERE event_date >= :first_date AND event_date <= :last_date
+    UNION
+    SELECT transaction_record_match.transaction_id FROM record_pay_period
+    JOIN transaction_record_match ON transaction_record_match.record_id = record_pay_period.record_id
+)
+  AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
 ORDER BY leg.transaction_id, leg.id;
 
 recordStatedTotals:

@@ -242,7 +242,7 @@ class PlacesTest {
     fun `the other places are empty when there is nothing to show`(): Unit =
         imported { database ->
             assertEquals(emptyList(), ToDoQueries(database).questions(LocalDate(2026, 3, 1)))
-            assertEquals(PayOverview(emptyList(), emptyList()), PayQueries(database).overview())
+            assertEquals(PayOverview(emptyList(), emptyList(), emptyList()), PayQueries(database).overview(LocalDate(2026, 1, 1)))
             assertEquals(emptyList(), CheckQueries(database).statementBalances())
             assertEquals(emptyList(), CheckQueries(database).statementBalances(1))
             assertEquals(emptyList(), CheckQueries(database).worth(1))

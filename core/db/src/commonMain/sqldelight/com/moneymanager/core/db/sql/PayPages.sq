@@ -1,0 +1,120 @@
+-- What the Pay place reads (ui/pay.md). Nothing is stored for it: a payslip is a record with a pay period, and a document
+-- for a whole year, such as a P60, a record with the last year that it covers.
+
+payRecords:
+SELECT transaction_record.id, transaction_record.source_id, transaction_record.event_date, transaction_record.description,
+       transaction_record_match.transaction_id, record_pay_period.first_date, record_pay_period.last_date,
+       record_pay_period.year_start,
+       EXISTS (SELECT 1 FROM record_set_aside WHERE record_set_aside.record_id = transaction_record.id) AS set_aside
+FROM transaction_record
+LEFT JOIN transaction_record_match ON transaction_record_match.record_id = transaction_record.id
+LEFT JOIN record_pay_period ON record_pay_period.record_id = transaction_record.id
+WHERE transaction_record.id IN (
+    SELECT record_id FROM record_pay_period
+    UNION
+    SELECT record_attribute.record_id FROM record_attribute
+    JOIN attribute_name ON attribute_name.id = record_attribute.attribute_name_id
+    WHERE attribute_name.name = 'Tax year end'
+)
+AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
+AND NOT EXISTS (
+    SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = transaction_record_match.transaction_id
+)
+ORDER BY transaction_record.id;
+
+payLines:
+SELECT record_line.id, record_line.record_id, record_line.standing, record_line.account, record_line_account.account_id,
+       record_line.asset, record_line_asset.asset_id, record_line.amount, record_line_figure.subject,
+       record_line_figure.figure, record_line_match.leg_id
+FROM record_line
+LEFT JOIN record_line_account ON record_line_account.record_line_id = record_line.id
+LEFT JOIN record_line_asset ON record_line_asset.record_line_id = record_line.id
+LEFT JOIN record_line_figure ON record_line_figure.record_line_id = record_line.id
+LEFT JOIN record_line_match ON record_line_match.line_id = record_line.id
+WHERE record_line.record_id IN ?
+ORDER BY record_line.record_id, record_line.position;
+
+paySubLines:
+SELECT record_sub_line.record_line_id, record_sub_line.description, record_sub_line.amount,
+       record_sub_line_figure.subject, record_sub_line_figure.figure
+FROM record_sub_line
+JOIN record_line ON record_line.id = record_sub_line.record_line_id
+LEFT JOIN record_sub_line_figure ON record_sub_line_figure.record_sub_line_id = record_sub_line.id
+WHERE record_line.record_id IN ?
+ORDER BY record_sub_line.record_line_id, record_sub_line.position;
+
+payAttributes:
+SELECT record_attribute.record_id, attribute_name.name, record_attribute.value
+FROM record_attribute JOIN attribute_name ON attribute_name.id = record_attribute.attribute_name_id
+WHERE record_attribute.record_id IN ?;
+
+-- The amounts of the transactions of payslips, each with a statement of the account that says it arrived, if one does.
+payTransactionLegs:
+SELECT leg.id, leg.transaction_id, leg.account, leg_account.account_id, leg.asset, leg_asset.asset_id, leg.amount,
+       leg.event_date,
+       coalesce((
+           SELECT record_line.record_id FROM record_line_match
+           JOIN record_line ON record_line.id = record_line_match.line_id
+           WHERE record_line_match.leg_id = leg.id AND record_line.standing = 'OWN'
+           AND record_line.record_id NOT IN (SELECT record_id FROM record_pay_period)
+           ORDER BY record_line.id LIMIT 1
+       ), 0) AS statement_record
+FROM leg
+LEFT JOIN leg_account ON leg_account.leg_id = leg.id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+WHERE leg.transaction_id IN ?
+ORDER BY leg.transaction_id, leg.id;
+
+-- Money that a statement says arrived within some days, in one asset, that no payslip is part of.
+payCandidates:
+SELECT leg.id, leg.transaction_id, leg.account, leg_account.account_id, leg.asset, leg_asset.asset_id, leg.amount,
+       leg.event_date, record_line.record_id
+FROM leg
+JOIN record_line_match ON record_line_match.leg_id = leg.id
+JOIN record_line ON record_line.id = record_line_match.line_id
+LEFT JOIN leg_account ON leg_account.leg_id = leg.id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+WHERE leg.event_date >= :fromDate AND leg.event_date <= :toDate
+AND record_line.standing = 'OWN' AND leg.amount NOT LIKE '-%'
+AND NOT EXISTS (
+    SELECT 1 FROM transaction_record_match
+    JOIN record_pay_period ON record_pay_period.record_id = transaction_record_match.record_id
+    WHERE transaction_record_match.transaction_id = leg.transaction_id
+)
+AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
+ORDER BY leg.event_date, leg.id;
+
+-- Everything that went into an account, whether or not a payslip says so.
+payAccountLegs:
+SELECT leg.id, leg.transaction_id, leg.asset, leg_asset.asset_id, leg.amount, leg.event_date
+FROM leg_account
+JOIN leg ON leg.id = leg_account.leg_id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+WHERE leg_account.account_id = ? AND leg.amount NOT LIKE '-%'
+AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
+ORDER BY leg.event_date, leg.id;
+
+-- The file of a payslip and the pages that the record was read from.
+payRecordPages:
+SELECT DISTINCT pdf_cell.page FROM record_line_row
+JOIN record_line ON record_line.id = record_line_row.line_id
+JOIN pdf_cell ON pdf_cell.source_id = record_line_row.source_id AND pdf_cell.sheet = record_line_row.sheet
+    AND pdf_cell.row_number = record_line_row.row_number
+WHERE record_line.record_id = ?
+ORDER BY pdf_cell.page;
+
+-- The lines of the latest reading of a file, and how its pages were obtained.
+payPdfLines:
+SELECT pdf_page.page, pdf_page.method, pdf_line.text
+FROM pdf_page
+JOIN pdf_line ON pdf_line.reading_id = pdf_page.reading_id AND pdf_line.page = pdf_page.page
+WHERE pdf_page.reading_id = (SELECT MAX(id) FROM pdf_reading WHERE pdf_reading.source_id = ?)
+ORDER BY pdf_page.page, pdf_line.line;
+
+paySourceName:
+SELECT source_file.name, file_blob.bytes FROM source_file
+JOIN file_blob ON file_blob.source_id = source_file.source_id
+WHERE source_file.source_id = ?;
+
+paySourceRecords:
+SELECT count(*) FROM transaction_record WHERE source_id = ?;

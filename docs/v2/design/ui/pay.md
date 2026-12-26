@@ -377,7 +377,7 @@ totals that don't agree.
 
 | For | There is | How fast |
 |---|---|---|
-| All pay | `PayQueries.overview`: each payslip's figures and each stated total | 10 seconds, on the large ledger |
+| All pay | `PayQueries.overview`: each payslip's figures and each stated total | 3 seconds, on the large ledger |
 | Every figure of every job against its totals | `CheckQueries.allTotals`, which is `checkAllTotals` | With the list |
 | A payslip's amounts and records | `DetailQueries.transaction` | 1 second |
 | Where a line was read | `DetailQueries.evidence` | 1 second |
@@ -386,11 +386,11 @@ totals that don't agree.
 
 ### What has to be added
 
-**The queries, with the page** (U16), each with a limit in `QuerySpeedTest`:
+**The queries, with the page** (U16, done), each with a limit in `QuerySpeedTest`:
 
 - **`PayQueries.overview`:** jobs with their years, payslips, documents that state a year, and problems, instead of loose
   figures. For each payslip its record, period, gross, net, the owner of the account that was paid, and whether the bank has
-  it. Its limit goes down to 3 seconds, as nobody has more than a few thousand payslips.
+  it. Its limit is 3 seconds, as nobody has more than a few thousand payslips.
 - **`PayQueries.payslip(transaction)`:** every line, also those without a figure, with its kind (earning, deduction, on top,
   given up, refund, not pay), its account, and the totals so far. 1 second.
 - **`PayQueries.year(job, year)`:** the two tables. 1 second.

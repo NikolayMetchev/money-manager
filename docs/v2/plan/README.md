@@ -485,8 +485,15 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   pension is U15c.
 - [ ] **U15c. What was given up for a pension.** It counts as gross pay, so it has no figure of its own, and the year so far
   that a payslip prints for it isn't checked. It takes over the running total tests of a sacrifice. Done before U16.
-- [ ] **U16. Build:** Pay. It takes over what is left of the old tests of the payslip and P60 planners: the lists of what needs
-  attention and what a form starts from.
+- [x] **U16. Build:** Pay. All pay, a payslip, a year, a pension, and the form that fills in, changes or corrects, each
+  saved as one change with a preview. It takes over the old tests about lists and what a form starts from that it covers;
+  the rest are U16a.
+- [ ] **U16a. What Pay still lacks** from [its design](../design/ui/pay.md): the PDF beside the payslip and the correction,
+  and the line that a figure was read from; correcting a PDF of several payslips; "This is a payslip" on a transaction;
+  Why and History on the payslip itself, which now lead to the transaction's page; the bar of where the pay went; filling
+  in a job's first payslip, which has none to start from; how much of a year's difference a missing payslip would
+  explain; and coming here from an account, To do and Checks. It takes
+  over the rest of the old tests of payslips and P60s.
 - [x] **U17. Design:** [Checks](../design/ui/checks.md). A balance that doesn't agree is shown with what could explain it, and
   a comparison starts with what doesn't agree and counts the rest.
 - [x] **U17a. What comparing needs from the engine.** One of their events agrees with several of ours, what only compares
@@ -499,8 +506,8 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   run in the background. "Add a payment" and "Add the fee" with the form filled in, and correcting a balance that was misread.
   Ticking several events, counting many at once and filtering the parts. The finding "nothing covers these days" (with
   U12a). A statement balance or an event opened at its row. Ours near an event beyond the days that the comparison covers.
-  A tax year that leads to Pay. A comparison's row in Sources saying what became of it, and its files shown alone there. The
-  day on which a person made a link. `mm checks`.
+  A comparison's row in Sources saying what became of it, and its files shown alone there. The day on which a person made
+  a link. `mm checks`.
 - [x] **U19. Design:** [History](../design/ui/history.md). One line for each save, named after its cause, never pruned. A
   change of thousands is counted by what differs, undoing previews what it will do, and what can't be undone says why.
 - [x] **U19a. What History needs from the engine.** `planUndo` gives the request that undoes a change or why there is none,

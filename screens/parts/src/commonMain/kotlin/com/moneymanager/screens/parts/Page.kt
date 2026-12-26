@@ -118,7 +118,7 @@ fun Folded(
     onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     says: String = "",
-    /** For a title that is a name, such as a folder's, which takes the room it needs. */
+    /** For a title that is a name, such as a folder's or an employer's, which takes the room it needs. */
     named: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -132,8 +132,20 @@ fun Folded(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Words(title, if (named) Modifier else Modifier.width(96.sp.asDp()), Theme.type.heading)
-            Words(says, Modifier.weight(1f), Theme.type.small, Theme.colours.quiet)
+            if (named) {
+                // The name takes what it needs and wraps when that is too much, and what it says follows it.
+                Row(
+                    Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Words(title, Modifier.weight(1f, fill = false), Theme.type.heading)
+                    Words(says, style = Theme.type.small, color = Theme.colours.quiet)
+                }
+            } else {
+                Words(title, Modifier.width(96.sp.asDp()), Theme.type.heading)
+                Words(says, Modifier.weight(1f), Theme.type.small, Theme.colours.quiet)
+            }
             Symbol(if (open) Icon.DOWN else Icon.RIGHT, Theme.colours.quiet, size = 14.dp)
         }
         if (open) content()
