@@ -201,3 +201,6 @@ ORDER BY api_download_identity.source_id;
 -- The items of the responses that records were read from.
 itemsRead:
 SELECT DISTINCT request_id, path FROM record_line_json_path WHERE source_id = ? ORDER BY request_id, path;
+
+downloadKey:
+SELECT download_key FROM api_download_identity WHERE source_id = ?;

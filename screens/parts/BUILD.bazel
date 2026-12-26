@@ -39,6 +39,7 @@ kmp_library(
     jvm_deps = [
         "@maven_kmp//:compose_material3_desktop",
         "@maven_kmp//:compose_ui_text_desktop",
+        "@maven_kmp//:compose_ui_desktop",
     ],
     jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
     metadata_deps = ["@maven_kmp//:compose_material3"],

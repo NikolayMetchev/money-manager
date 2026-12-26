@@ -1,7 +1,9 @@
 package com.moneymanager.core.strategy
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -24,48 +26,108 @@ suspend fun MoneyManagerDatabase.keptResponses(source: Long): List<Exchange> =
         )
     }
 
-/** A download as a file: its requests and their responses, which holds no secret. */
+/** A download as a file: its requests and their responses, which holds no secret. It can be added elsewhere. */
 object DownloadFile {
+    private const val FORMAT = "money-manager download"
+
     @Serializable
-    private data class Content(
+    data class Content(
+        @SerialName("format") val type: String = FORMAT,
+        /** The strategy that reads it. */
+        val strategy: String,
+        /** The connection that it was downloaded through. */
+        val connection: String,
+        /** Tells one download from another, so that the same file added twice is one download. */
+        val key: String,
+        val producedAt: String,
+        /** Up to when each kind of question was answered, so that the next download goes on from there. */
+        val coverage: Map<String, String> = emptyMap(),
+        /** What went wrong. */
+        val errors: List<String> = emptyList(),
+        /** Every request, in order. */
         val requests: List<Answered>,
     )
 
+    /** A request with its answer. It has no [body] if the answer wasn't kept, as that of a login never is. */
     @Serializable
-    private data class Answered(
+    data class Answered(
         val request: String,
-        val method: String = "GET",
+        val method: String,
         val url: String,
         val headers: Map<String, String> = emptyMap(),
         val requestedAt: String,
         val respondedAt: String,
         val scopes: Map<String, JsonElement> = emptyMap(),
-        val body: String,
+        val body: String? = null,
     )
 
-    private val json = Json { prettyPrint = true }
+    private val json =
+        Json {
+            prettyPrint = true
+            // What the file is has its default, and must be written all the same.
+            encodeDefaults = true
+        }
 
-    fun write(exchanges: List<Exchange>): String =
-        json.encodeToString(
-            Content(
-                exchanges.map {
-                    Answered(it.request, it.method, it.url, it.headers, "${it.requestedAt}", "${it.respondedAt}", it.scopes, it.body)
-                },
-            ),
-        )
+    private val tolerant = Json { ignoreUnknownKeys = true }
 
-    /** Throws [IllegalArgumentException] if [text] isn't a download file. */
-    fun read(text: String): List<Exchange> =
-        json.decodeFromString<Content>(text).requests.map {
+    fun write(content: Content): String = json.encodeToString(Content.serializer(), content)
+
+    /** Null if [text] isn't a download file. */
+    fun read(text: String): Content? =
+        // Another JSON file has no such words, and needn't be decoded to tell.
+        if (FORMAT !in text) {
+            null
+        } else {
+            runCatching { tolerant.decodeFromString(Content.serializer(), text) }.getOrNull()?.takeIf { it.type == FORMAT }
+        }
+
+    /** The requests as a download has them, to be read by the strategy. */
+    fun exchanges(content: Content): List<Exchange> =
+        content.requests.map {
             Exchange(
                 it.request,
                 it.method,
                 it.url,
                 it.headers,
                 Instant.parse(it.requestedAt),
-                it.body,
+                it.body.orEmpty(),
                 Instant.parse(it.respondedAt),
                 it.scopes,
+                keep = it.body != null,
             )
         }
 }
+
+/** The download [source] as a file. Null if it is no download, or says nothing of its connection. */
+suspend fun MoneyManagerDatabase.downloadFile(source: Long): DownloadFile.Content? =
+    transactionWithResult {
+        val download = downloadsQueries.downloadOfSource(source).awaitAsOneOrNull() ?: return@transactionWithResult null
+        val connection = connections(removed = true).firstOrNull { it.id == download.connection_id } ?: return@transactionWithResult null
+        val key = downloadsQueries.downloadKey(source).awaitAsOneOrNull() ?: return@transactionWithResult null
+        val requests =
+            downloadsQueries.storedDownloadRequests(source).awaitAsList().map { row ->
+                DownloadFile.Answered(
+                    row.request_name,
+                    row.method,
+                    row.url,
+                    downloadsQueries.requestHeaders(row.id).awaitAsList().associate { it.name to it.header_value },
+                    Instant.fromEpochMilliseconds(row.requested_at).toString(),
+                    Instant.fromEpochMilliseconds(row.responded_at ?: row.requested_at).toString(),
+                    Json.parseToJsonElement(row.scopes).jsonObject,
+                    row.json,
+                )
+            }
+        DownloadFile.Content(
+            strategy = connection.strategy.name,
+            connection = connection.name,
+            key = key,
+            producedAt = download.produced_at,
+            coverage =
+                downloadsQueries
+                    .downloadCoverage(source)
+                    .awaitAsList()
+                    .associate { it.endpoint_key to Instant.fromEpochMilliseconds(it.covers_until).toString() },
+            errors = downloadsQueries.downloadErrors(source).awaitAsList(),
+            requests = requests,
+        )
+    }
