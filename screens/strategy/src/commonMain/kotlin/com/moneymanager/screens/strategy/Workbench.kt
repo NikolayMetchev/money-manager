@@ -209,10 +209,19 @@ private fun Lines(state: EditorState) {
         return
     }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        val missed = lines.count { it.missed }
+        if (missed > 0) {
+            item {
+                val what = if (missed == 1) "1 line with an amount is" else "$missed lines with an amount are"
+                Words("? $what caught by no rule", style = Theme.type.small, color = Theme.colours.doubt)
+            }
+        }
         items(lines) { line ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val chosen = state.list == RuleList.Text && state.rule in line.rules
-                Words(line.rules.joinToString { "${it + 1}" }, Modifier.width(28.dp), Theme.type.small, Theme.colours.accent)
+                val mark = if (line.missed) "?" else line.rules.joinToString { "${it + 1}" }
+                val marked = if (line.missed) Theme.colours.doubt else Theme.colours.accent
+                Words(mark, Modifier.width(28.dp), Theme.type.small, marked)
                 Words(line.text, Modifier.fillMaxWidth(), Theme.type.small, if (chosen) Theme.colours.accent else Theme.colours.ink)
             }
         }

@@ -9,6 +9,7 @@ import com.moneymanager.core.model.Fact
 import com.moneymanager.core.queries.SetupQueries
 import com.moneymanager.core.queries.SourceQueries
 import com.moneymanager.core.strategy.Connections
+import com.moneymanager.core.strategy.FirstStrategy
 import com.moneymanager.core.strategy.HttpTransport
 import com.moneymanager.core.strategy.OpenedDownload
 import com.moneymanager.core.strategy.OpenedFile
@@ -19,6 +20,7 @@ import com.moneymanager.core.strategy.StoredStrategy
 import com.moneymanager.core.strategy.Strategy
 import com.moneymanager.core.strategy.StrategyFiles
 import com.moneymanager.core.strategy.StrategyJson
+import com.moneymanager.core.strategy.allowingColumns
 import com.moneymanager.core.strategy.builtInStrategies
 import com.moneymanager.core.strategy.connections
 import com.moneymanager.core.strategy.firstStrategy
@@ -49,6 +51,12 @@ data class OpenedStrategy(
     val samples: List<SampleChoice>,
     /** It is proposed for a file, and isn't saved yet. */
     val new: Boolean = false,
+    /** What the draft starts as, where that isn't what is saved. */
+    val draft: Strategy? = null,
+    /** A file that was chosen to try it on, which the database doesn't have. */
+    val offered: SourceFile? = null,
+    /** What a person is told of how it was made. */
+    val notes: List<String> = emptyList(),
 )
 
 /** A connection that uses a strategy, which the server can be tried with. */
@@ -67,19 +75,42 @@ class EditorPages(
     private val transport: () -> HttpTransport = { PlatformTransport() },
 ) {
     private val files = StrategyFiles(database)
+    private val offers = mutableMapOf<String, Offered>()
+
+    /** Starts a strategy called [name] on [file], which the database doesn't have. It is stored when saved. */
+    fun offer(
+        name: String,
+        file: SourceFile,
+    ) {
+        offers[name.lowercase()] = Offered(file, api = false)
+    }
+
+    /** Starts a strategy for an API called [name], with its server and one request. */
+    fun offerApi(name: String) {
+        offers[name.lowercase()] = Offered(null, api = true)
+    }
 
     /**
      * Null if there is no strategy of this name. [source] is a file to offer first, whatever read it; where there is no
-     * strategy of the name, one is proposed to read that file.
+     * strategy of the name, one is proposed to read that file, or the one that was [offered][offer] of the name. With
+     * [allowColumns], the draft also allows the file's new columns.
      */
     suspend fun open(
         name: String,
         source: Long? = null,
+        allowColumns: Boolean = false,
     ): OpenedStrategy? {
         val stored = files.stored().firstOrNull { it.name.equals(name, ignoreCase = true) }
         val builtIn = builtInStrategies.firstOrNull { it.name.equals(name, ignoreCase = true) }
         val readable = (stored as? StoredStrategy.Readable)?.strategy ?: builtIn.takeIf { stored == null }
-        if (stored == null && builtIn == null) return source?.let { propose(name, it) }
+        val offered = offers[name.lowercase()]
+        if (stored == null && builtIn == null) {
+            if (offered != null) return proposeOffered(name, offered)
+            return source?.let { propose(name, it) }
+        }
+        val sampled = offered?.file ?: source?.let { sourceFile(it) }
+        val allowed = readable?.takeIf { allowColumns && sampled != null }
+        val columns = allowed?.let { newColumns(checkNotNull(sampled), it) }.orEmpty()
         val text =
             readable?.let { StrategyJson.write(it) }
                 ?: database.strategiesQueries
@@ -104,33 +135,87 @@ class EditorPages(
             (stored as? StoredStrategy.Unreadable)?.problems.orEmpty(),
             builtIn = stored == null,
             samples,
+            draft = columns.takeIf { it.isNotEmpty() }?.let { allowed?.allowingColumns(it) },
+            offered = offered?.file,
+            notes =
+                listOfNotNull(
+                    columns
+                        .takeIf { it.isNotEmpty() }
+                        ?.let { "Added to \"May have\": ${it.joinToString()}. Nothing else changed. Save to keep it." },
+                ),
         )
+    }
+
+    private suspend fun sourceFile(source: Long): SourceFile? {
+        val file = SourceQueries(database).overview(source)?.source?.name ?: return null
+        val bytes = database.filesQueries.originalFile(source).awaitAsOneOrNull() ?: return null
+        return SourceFile(file, bytes)
     }
 
     private suspend fun propose(
         name: String,
         source: Long,
     ): OpenedStrategy? {
-        val file = SourceQueries(database).overview(source)?.source?.name ?: return null
-        val bytes = database.filesQueries.originalFile(source).awaitAsOneOrNull() ?: return null
-        val currency = SetupQueries(database).defaults().currency
-        val strategy =
-            try {
-                OpenedFile(SourceFile(file, bytes)).firstStrategy(name, others(name), currency)
-            } catch (_: IllegalArgumentException) {
-                return null
-            } catch (_: UnsupportedOperationException) {
-                return null
-            }
-        return OpenedStrategy(
-            strategy,
-            StrategyJson.write(strategy),
-            emptyList(),
-            builtIn = false,
-            samples = listOf(SampleChoice(source, file)),
-            new = true,
-        )
+        val file = sourceFile(source) ?: return null
+        val first = first(name, file) ?: return null
+        return proposed(first.strategy, notes(first), listOf(SampleChoice(source, file.name)), offered = null)
     }
+
+    private suspend fun proposeOffered(
+        name: String,
+        offered: Offered,
+    ): OpenedStrategy? {
+        if (offered.api) {
+            return proposed(
+                newApiStrategy(name),
+                listOf("Say the server's address, and what to ask it for."),
+                emptyList(),
+                offered = null,
+            )
+        }
+        val file = offered.file ?: return null
+        val first = first(name, file) ?: return null
+        return proposed(first.strategy, notes(first), emptyList(), file)
+    }
+
+    private suspend fun first(
+        name: String,
+        file: SourceFile,
+    ): FirstStrategy? {
+        val currency = SetupQueries(database).defaults().currency
+        return try {
+            OpenedFile(file).firstStrategy(name, others(name), currency)
+        } catch (_: IllegalArgumentException) {
+            null
+        } catch (_: UnsupportedOperationException) {
+            null
+        }
+    }
+
+    private fun proposed(
+        strategy: Strategy,
+        notes: List<String>,
+        samples: List<SampleChoice>,
+        offered: SourceFile?,
+    ) = OpenedStrategy(
+        strategy,
+        StrategyJson.write(strategy),
+        emptyList(),
+        builtIn = false,
+        samples = samples,
+        new = true,
+        offered = offered,
+        notes = notes,
+    )
+
+    /**
+     * The strategies that read [file] if its new columns are allowed, and the name a new strategy for it would have. For a
+     * file that the database doesn't have.
+     */
+    suspend fun nearlyRead(file: SourceFile): List<String> =
+        others("")
+            .filter { newColumns(file, it).isNotEmpty() }
+            .map { it.name }
 
     /** The responses of [sample], if it is a download. */
     suspend fun download(sample: SampleChoice): OpenedDownload? {
@@ -238,3 +323,9 @@ class EditorPages(
         files.add(StrategyJson.write(strategy))
     }
 }
+
+/** A strategy that is being made and that nothing has stored: what it is tried on, if anything. */
+internal class Offered(
+    val file: SourceFile?,
+    val api: Boolean,
+)

@@ -1,5 +1,7 @@
 package com.moneymanager.screens.strategy
 
+import androidx.compose.runtime.Composable
+import com.moneymanager.pages.frame.AddStrategyRef
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.StrategyRef
 import com.moneymanager.pages.strategy.EditorPages
@@ -22,13 +24,24 @@ class StrategyScreens(
     private val sessions = mutableMapOf<StrategyRef, EditorSession>()
 
     override fun page(ref: PageRef): PaneContent? =
-        (ref as? StrategyRef)?.let { strategy ->
-            {
-                val session = sessions.getOrPut(strategy) { EditorSession(pages, strategy.name, strategy.source, scope) }
-                EditorPane(session, strategy, made = { name ->
-                    sessions.remove(strategy)
-                    strategy.source?.let { made(it, name) }
-                }) { sessions.remove(strategy) }
-            }
+        when (ref) {
+            is StrategyRef -> ({ editor(ref) })
+            is AddStrategyRef -> ({ AddStrategyPane(pages, ::forget) })
+            else -> null
         }
+
+    /** A strategy that is started anew leaves nothing of an earlier editor of its name. */
+    private fun forget(name: String) {
+        sessions.keys.filter { it.name.equals(name, ignoreCase = true) }.forEach { sessions.remove(it) }
+    }
+
+    @Composable
+    private fun PaneScope.editor(ref: StrategyRef) {
+        val session =
+            sessions.getOrPut(ref) { EditorSession(pages, ref.name, ref.source, scope, allowColumns = ref.allowColumns) }
+        EditorPane(session, ref, made = { name ->
+            sessions.remove(ref)
+            ref.source?.let { made(it, name) }
+        }) { sessions.remove(ref) }
+    }
 }

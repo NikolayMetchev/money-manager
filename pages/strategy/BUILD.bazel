@@ -47,6 +47,7 @@ kmp_test(
         "//test/core/db",
         "@maven_kmp//:kotlinx_coroutines_core",
         "//test/utils/credentialvault",
+        "//core/queries",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
 )

@@ -1,5 +1,7 @@
 package com.moneymanager.pages.strategy
 
+import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.Fact
 import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.strategy.DownloadFile
 import com.moneymanager.core.strategy.FileKind
@@ -42,6 +44,8 @@ class EditorSession(
     private val firstSample: Long?,
     private val scope: CoroutineScope,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    /** Start with the draft also allowing the sample's new columns. */
+    private val allowColumns: Boolean = false,
 ) {
     private val mutable = MutableStateFlow(EditorState(name))
     val state: StateFlow<EditorState> = mutable.asStateFlow()
@@ -60,16 +64,17 @@ class EditorSession(
 
     init {
         scope.launch {
-            val opened = pages.open(name, firstSample)
-            val strategy = opened?.strategy
+            val opened = pages.open(name, firstSample, allowColumns)
+            val strategy = opened?.draft ?: opened?.strategy
             mutable.update {
                 it.copy(
                     loaded = true,
                     draft = strategy,
                     list = if (strategy?.api != null) RuleList.Request(0) else RuleList.Records,
-                    saved = strategy.takeUnless { opened?.new == true },
+                    saved = opened?.strategy.takeUnless { opened?.new == true },
                     new = opened?.new == true,
-                    problems = strategy?.takeIf { opened.new }?.problems().orEmpty(),
+                    notes = opened?.notes.orEmpty(),
+                    problems = strategy?.takeIf { opened?.new == true || opened?.draft != null }?.problems().orEmpty(),
                     builtIn = opened?.builtIn == true,
                     samples = opened?.samples.orEmpty(),
                     text = opened?.text.takeIf { strategy == null },
@@ -80,9 +85,17 @@ class EditorSession(
                 val connections = pages.connections(name)
                 mutable.update { it.copy(connections = connections) }
             }
-            opened?.samples?.firstOrNull()?.let { choose(it) }
+            val offered = opened?.offered
+            if (offered != null) {
+                chooseFile(offered.name, offered.bytes)
+            } else {
+                opened?.samples?.firstOrNull()?.let { choose(it) }
+            }
         }
     }
+
+    /** Puts away what was said of how the draft was made. */
+    fun dismissNotes() = mutable.update { it.copy(notes = emptyList()) }
 
     /** Tries the strategy on a file of the database. */
     fun choose(sample: SampleChoice) {
@@ -128,7 +141,9 @@ class EditorSession(
             fail("$name isn't kept, so it can't be tried")
             return
         }
-        tried = { strategy, onRow -> opened.sample(strategy, onRow = onRow) }
+        // A file that says no account is tried as one whose account was chosen.
+        val account = opened.file.account ?: AccountRecord(listOf(Fact("The chosen account")), emptyList())
+        tried = { strategy, onRow -> opened.sample(strategy, account, onRow) }
         savedSample = null
         val others =
             try {

@@ -8,6 +8,8 @@ import com.moneymanager.pages.strategy.inWords
 data class NearLine(
     val strategy: String,
     val says: String,
+    /** The file only has columns that the strategy doesn't know, so allowing them is all it takes. */
+    val onlyNewColumns: Boolean = false,
 )
 
 /** What the page of a file that isn't added says, and what can be done about it. */
@@ -61,7 +63,11 @@ fun nearLine(near: Nearness): NearLine {
         near.failed
             .takeIf { it.isNotEmpty() && near.missing.isEmpty() }
             ?.let { "no row where ${it.joinToString(" and ") { one -> one.inWords() }}" }
-    return NearLine(near.strategy.name, listOfNotNull(missing, unknown, failed).joinToString("; ").ifEmpty { "nearly fits" })
+    return NearLine(
+        near.strategy.name,
+        listOfNotNull(missing, unknown, failed).joinToString("; ").ifEmpty { "nearly fits" },
+        near.onlyNewColumns,
+    )
 }
 
 private fun named(names: List<String>): String {

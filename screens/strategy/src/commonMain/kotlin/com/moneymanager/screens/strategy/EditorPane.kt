@@ -86,7 +86,8 @@ internal fun PaneScope.EditorPane(
                 onDone()
                 close()
             }
-            TopLine(state, session) { name -> made(name) }
+            TopLine(state, session, returnsToFile = ref.allowColumns) { name -> made(name) }
+            if (state.notes.isNotEmpty()) MadeNotes(state.notes, session::dismissNotes)
             if (state.text == null) Choices(sections, shown, { section = it }, { it.title })
         }
         Rule()
@@ -150,6 +151,7 @@ private fun PaneScope.Heading(
 private fun TopLine(
     state: EditorState,
     session: EditorSession,
+    returnsToFile: Boolean,
     made: (String) -> Unit,
 ) {
     val api = state.draft?.api != null
@@ -174,9 +176,10 @@ private fun TopLine(
             state.sampleProblem?.let { Words(it, style = Theme.type.small, color = Theme.colours.wrong) }
         }
         val save = {
-            val new = state.new
+            // A strategy that was made or widened for a file returns to it.
+            val returns = state.new || returnsToFile
             val name = state.draft?.name.orEmpty()
-            session.save { if (new) made(name) }
+            session.save { if (returns) made(name) }
         }
         PrimaryButton(PageAction(state.saveLabel, enabled = state.canSave, run = save, writes = true))
     }
@@ -207,4 +210,16 @@ private fun TopLine(
     }
     if (showing) state.changes?.takeIf { it.differences.isNotEmpty() }?.let { Changes(it, session) }
     state.notice?.let { Notice(it) }
+}
+
+/** What was guessed or copied to make a first draft, until it is put away. */
+@Composable
+private fun MadeNotes(
+    notes: List<String>,
+    onDismiss: () -> Unit,
+) {
+    Column {
+        notes.forEach { Words(it, style = Theme.type.small, color = Theme.colours.quiet) }
+        TextAction(PageAction("Put this away", run = onDismiss))
+    }
 }

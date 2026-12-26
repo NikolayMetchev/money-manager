@@ -78,7 +78,12 @@ interface WholeWidth : PageRef
 data class StrategyRef(
     val name: String,
     val source: Long? = null,
+    /** Its draft also allows the columns of [source] that it doesn't know, as after a bank adds one. */
+    val allowColumns: Boolean = false,
 ) : WholeWidth
+
+/** Where a strategy is started that no file of the database asks for: a sample is chosen, or an API. */
+data object AddStrategyRef : WholeWidth
 
 /** The page of a comparison. */
 data class ComparisonRef(

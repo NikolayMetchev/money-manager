@@ -32,6 +32,8 @@ data class EditorState(
     /** It was proposed for a file and was never saved. */
     val new: Boolean = false,
     val samples: List<SampleChoice> = emptyList(),
+    /** What a person is told of how a first draft was made, until it is put away. */
+    val notes: List<String> = emptyList(),
     /** The name of the file it is tried on. */
     val sample: String? = null,
     val reading: ReadingView? = null,

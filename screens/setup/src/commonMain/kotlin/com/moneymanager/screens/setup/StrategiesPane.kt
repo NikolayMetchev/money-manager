@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.compose.filepicker.rememberFilePicker
+import com.moneymanager.pages.frame.AddStrategyRef
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.parts.Standing
 import com.moneymanager.pages.setup.SetupPage
@@ -46,11 +47,12 @@ internal fun PaneScope.StrategiesPane(pages: SetupPages) {
         rememberFilePicker(listOf("application/json", "*/*")) { picked ->
             if (picked != null) scope.launch { addition = pages.strategies.preview(picked.content) }
         }
+    val make = PageAction("Add a strategy", writes = true) { open(AddStrategyRef) }
     val add = PageAction("Add from a file", writes = true) { file.launch() }
     val catalogue = PageAction("From catalogue") { open(SetupRef(SetupPage.CATALOGUE)) }
     ReadContent(result) { strategies ->
         PageColumn {
-            PageHeading("Strategies", actions = listOfNotNull(add, catalogue.takeIf { pages.catalogue != null }), back = back)
+            PageHeading("Strategies", actions = listOfNotNull(make, add, catalogue.takeIf { pages.catalogue != null }), back = back)
             FilterBar(find, { find = it }, "Find a strategy", Modifier.padding(vertical = 4.dp))
             pages.sharing?.let { sharing -> SharingContent(sharing, pages.connections?.vault) { changed++ } }
             val found = strategies.filter { it.matches(find) }
