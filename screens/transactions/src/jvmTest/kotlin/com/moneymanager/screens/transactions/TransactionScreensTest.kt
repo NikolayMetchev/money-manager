@@ -11,7 +11,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.queries.TransactionFilter
 import com.moneymanager.core.queries.TransactionQueries
 import com.moneymanager.core.sampledata.SampleSize
@@ -23,6 +22,7 @@ import com.moneymanager.pages.why.WhyPages
 import com.moneymanager.screens.frame.AppFrame
 import com.moneymanager.screens.why.WhyScreens
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -42,7 +42,8 @@ class TransactionScreensTest {
     @Test
     fun `a payment is changed on its form from the list and the save can be undone`(): Unit =
         runBlocking {
-            withInMemoryLedger { database ->
+            withTestLedger { ledger ->
+                val database = ledger.database
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
                 // A ledger in memory has one connection, so everything reads and saves on the thread that asks.
                 val scope = CoroutineScope(Dispatchers.Unconfined)
@@ -54,7 +55,7 @@ class TransactionScreensTest {
                 runComposeUiTest {
                     setContent {
                         AppFrame(
-                            listOf(transactions, WhyScreens(WhyPages(database, stamp), transactions)),
+                            listOf(transactions, WhyScreens(WhyPages(ledger, stamp), transactions)),
                             opensWith = Place.TRANSACTIONS,
                             changes = changes,
                         )
@@ -80,7 +81,8 @@ class TransactionScreensTest {
     @Test
     fun `a payment is joined with another from its page after seeing what that does`(): Unit =
         runBlocking {
-            withInMemoryLedger { database ->
+            withTestLedger { ledger ->
+                val database = ledger.database
                 val scope = CoroutineScope(Dispatchers.Unconfined)
                 var later = NOW.toEpochMilliseconds()
                 val stamp = { Instant.fromEpochMilliseconds(++later).onTestDevice() }
@@ -112,7 +114,7 @@ class TransactionScreensTest {
                 runComposeUiTest {
                     setContent {
                         AppFrame(
-                            listOf(transactions, WhyScreens(WhyPages(database, stamp), transactions)),
+                            listOf(transactions, WhyScreens(WhyPages(ledger, stamp), transactions)),
                             opensWith = Place.TRANSACTIONS,
                             changes = changes,
                         )

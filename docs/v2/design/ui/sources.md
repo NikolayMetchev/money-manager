@@ -444,7 +444,7 @@ questions about a file. **A file can be dropped anywhere in the app,** and "Add 
 | **Phone** | Nothing. A source isn't beside the list, a row is a list of names and values, and coverage shows one account at a time. Files can also be shared to the app from another one |
 | **Browser** | Folders on a disk, which a page can't look through. Files can be dropped. Many banks refuse a download from a web page, which is said before it is tried |
 | **Terminal** | The picture of a PDF's page, and dropping files: a path is typed instead. The report is the same |
-| **Commands** | The report before. `mm import` saves at once, prints [what it did](../../cli.md#what-import-prints), and holds back what [without asking](#without-asking) would |
+| **Commands** | The report before. `mm import` saves at once, prints [what it did](../../cli.md#what-import-prints), and holds back what [without asking](#without-asking) would. A removal that was asked for isn't held: of a replaced file, or by reading again |
 
 ## Alternatives rejected
 

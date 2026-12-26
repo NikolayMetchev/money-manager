@@ -1,5 +1,6 @@
 package com.moneymanager.test.core.db
 
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.db.LedgerStore
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 
@@ -10,6 +11,16 @@ class TestLedgers(
     private val remove: suspend () -> Unit,
 ) {
     suspend fun delete(): Unit = remove()
+}
+
+/** Runs [block] on a new database of the platform's own store, for what a database in memory can't do, such as a copy of it. */
+suspend fun <T> withTestLedger(block: suspend (Ledger) -> T): T {
+    val ledgers = testLedgers()
+    return try {
+        ledgers.store.open(ledgers.location).use { block(it) }
+    } finally {
+        ledgers.delete()
+    }
 }
 
 /** Puts a database that isn't v2's at the location: version 1's when [versionOne], else some other program's. */
