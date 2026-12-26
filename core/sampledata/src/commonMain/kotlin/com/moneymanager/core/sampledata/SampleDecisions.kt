@@ -37,7 +37,8 @@ internal suspend fun SampleContext.addDecisions() {
                             AnswerLine(AnswerAccount.New("Paper Wallet"), ether, BigDecimal("0.099")),
                         ),
                     ),
-                    RequestDecision.LinkComparisonAccount(COMPARISON, "Coinvault Exchange", account("Coinvault Exchange")),
+                    RequestDecision
+                        .LinkComparisonAccount(COMPARISON, "Coinvault Exchange", AnswerAccount.Known(account("Coinvault Exchange"))),
                     RequestDecision.NothingMissing(record(EXCHANGE_FILE, "Withdrawal of BTC again"), CLOSED_GAP),
                     RequestDecision.Adopt(record(COMPARISON_FILE, "Referral reward")),
                     // The shop on each bank is a different payment.
