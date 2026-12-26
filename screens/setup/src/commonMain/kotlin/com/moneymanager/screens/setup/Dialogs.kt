@@ -30,7 +30,7 @@ internal fun TextDialog(
     val usable = text.isNotBlank() && text.trim() != initial && problem == null
     AppDialog(title, onDismiss = onClose) {
         Form(
-            PageAction(save, usable) {
+            PageAction(save, usable, writes = true) {
                 onClose()
                 onSave(text.trim())
             },
@@ -56,7 +56,7 @@ internal fun ChooseDialog(
     var picked by remember { mutableStateOf(false) }
     AppDialog(title, onDismiss = onClose) {
         Form(
-            PageAction(save, picked) {
+            PageAction(save, picked, writes = true) {
                 onClose()
                 onSave(chosen)
             },
@@ -76,6 +76,7 @@ internal fun OptionPicker(
     options: List<Option>,
     shown: String,
     none: String? = null,
+    writes: Boolean = false,
     onChosen: (Option?) -> Unit,
 ) {
     Picker(
@@ -89,5 +90,6 @@ internal fun OptionPicker(
                 listOfNotNull(none?.let { PickerRow(it) { onChosen(null) } }),
             )
         },
+        writes = writes,
     )
 }

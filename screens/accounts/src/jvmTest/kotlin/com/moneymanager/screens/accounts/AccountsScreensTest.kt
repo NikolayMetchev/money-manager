@@ -1,6 +1,8 @@
 package com.moneymanager.screens.accounts
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -21,6 +23,7 @@ import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.pages.accounts.AccountsPages
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.screens.frame.AppFrame
+import com.moneymanager.screens.parts.LocalWriteLock
 import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -33,7 +36,10 @@ private fun ComposeUiTest.waitForText(text: String) =
     waitUntil(timeoutMillis = 30_000) { onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
 
 class AccountsScreensTest {
-    private fun app(test: ComposeUiTest.() -> Unit) {
+    private fun app(
+        lock: String? = null,
+        test: ComposeUiTest.() -> Unit,
+    ) {
         runBlocking {
             withInMemoryLedger { database ->
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
@@ -43,7 +49,11 @@ class AccountsScreensTest {
                         Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice()
                     }
                 runComposeUiTest {
-                    setContent { AppFrame(listOf(AccountsScreens(pages)), Place.ACCOUNTS) }
+                    setContent {
+                        CompositionLocalProvider(LocalWriteLock provides lock) {
+                            AppFrame(listOf(AccountsScreens(pages)), Place.ACCOUNTS)
+                        }
+                    }
                     waitForText("Add an account")
                     test()
                 }
@@ -55,6 +65,18 @@ class AccountsScreensTest {
         onNode(hasSetTextAction() and hasContentDescription("Find an account")).performTextInput(name)
         waitForText(name)
     }
+
+    @Test
+    fun `a locked database can be read and nothing in it changed`() =
+        app(lock = "A newer copy is in the cloud") {
+            onNodeWithText("Add an account").assertIsNotEnabled()
+            find("Monzo")
+            onAllNodes(hasText("Monzo", substring = true) and hasClickAction() and hasSetTextAction().not()).onFirst().performClick()
+            waitForText("Merge")
+            onNodeWithText("Rename").assertIsNotEnabled()
+            onNodeWithText("Merge").assertIsNotEnabled()
+            onNodeWithText("About").assertIsEnabled()
+        }
 
     @Test
     fun `an account is found and opened on its payments and its about`() =

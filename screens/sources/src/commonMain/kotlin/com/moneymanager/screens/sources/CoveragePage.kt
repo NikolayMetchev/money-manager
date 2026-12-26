@@ -203,7 +203,7 @@ private fun PaneScope.Coverage(
                     ) {
                         Words(hole.says, Modifier.weight(1f, fill = false), Theme.type.small, Theme.colours.wrong)
                         TextAction(
-                            PageAction("Add") {
+                            PageAction("Add", writes = true) {
                                 // A download asks for what is new, so only what is missing at the end can come from it.
                                 val connection = row.download?.takeIf { hole.gap.to >= today }
                                 if (connection != null) {

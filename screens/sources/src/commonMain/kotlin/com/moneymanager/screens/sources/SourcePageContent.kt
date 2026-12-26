@@ -54,7 +54,7 @@ internal fun PaneScope.SourcePageContent(
             AskDialog(
                 "Erase ${source.name}?",
                 listOf("What it said is deleted for good. This can't be undone."),
-                PageAction("Erase") {
+                PageAction("Erase", writes = true) {
                     erasing = false
                     runs.erase(source.key)
                 },
@@ -120,15 +120,17 @@ private fun PaneScope.actions(
     return when (source.state) {
         SourceState.REMOVED -> {
             listOf(
-                PageAction("Restore…") { report { runs.restore(setOf(source.key)) } },
-                PageAction("Erase…", run = erase),
+                PageAction("Restore…", writes = true) { report { runs.restore(setOf(source.key)) } },
+                PageAction("Erase…", run = erase, writes = true),
             )
         }
 
         else -> {
             listOfNotNull(
-                PageAction("Read again") { report { runs.readAgain(setOf(source.key)) } },
-                PageAction("Remove…") { report { runs.remove(setOf(source.key)) } }.takeIf { source.state == SourceState.IN_USE },
+                PageAction("Read again", writes = true) { report { runs.readAgain(setOf(source.key)) } },
+                PageAction("Remove…", writes = true) { report { runs.remove(setOf(source.key)) } }.takeIf {
+                    source.state == SourceState.IN_USE
+                },
             )
         }
     }

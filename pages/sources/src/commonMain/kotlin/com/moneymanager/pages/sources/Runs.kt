@@ -327,7 +327,7 @@ class Runs(
                         listOf(
                             ReportRow(
                                 "${count(onlyNewRemoves, "payment")} only in the old one. Both are kept.",
-                                actions = listOf(PageAction("Use only the new one") { onlyTheNew() }),
+                                actions = listOf(PageAction("Use only the new one", writes = true) { onlyTheNew() }),
                             ),
                         ),
                         standsOut = true,
@@ -349,12 +349,12 @@ class Runs(
             toAgree = shown.adding.toAgree,
             confirm =
                 if (saved == null && shown.report != null) {
-                    PageAction(ReportKind.ADDING.confirm) { confirm() }
+                    PageAction(ReportKind.ADDING.confirm, writes = true) { confirm() }
                 } else {
                     null
                 },
             dismiss = PageAction(if (saved == null) "Not now" else "Close") { dismiss() },
-            undo = saved?.second?.let { id -> PageAction("Undo") { undo(id) } },
+            undo = saved?.second?.let { id -> PageAction("Undo", writes = true) { undo(id) } },
         )
     }
 
@@ -378,12 +378,12 @@ class Runs(
             context = reportContext(ledger.database),
             confirm =
                 if (!saved && report.status == RequestStatus.READY) {
-                    PageAction(kind.confirm) { confirm() }
+                    PageAction(kind.confirm, writes = true) { confirm() }
                 } else {
                     null
                 },
             dismiss = PageAction(if (saved) "Close" else "Not now") { dismiss() },
-            undo = change?.takeIf { saved }?.let { id -> PageAction("Undo") { undo(id) } },
+            undo = change?.takeIf { saved }?.let { id -> PageAction("Undo", writes = true) { undo(id) } },
         )
 
     private fun reset() {

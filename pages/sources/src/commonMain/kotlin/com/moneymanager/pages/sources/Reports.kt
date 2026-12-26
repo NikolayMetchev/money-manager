@@ -158,7 +158,7 @@ private fun agreement(
         "${agreement.connection} asks another server",
         "Its secrets weren't given for $servers, so nothing was sent there. Agree only if you know that this is " +
             "the provider's.",
-        listOf(PageAction("Send its secrets to $servers") { answers?.agree(agreement) }),
+        listOf(PageAction("Send its secrets to $servers", writes = true) { answers?.agree(agreement) }),
     )
 }
 
@@ -213,13 +213,15 @@ private class Words(
     ): ReportQuestion {
         val name = question.folder?.let { "$it/${question.path}" } ?: question.path
         val reading = question.reading
-        val leave = PageAction("Leave this file out") { answers?.leaveOut(question) }
+        val leave = PageAction("Leave this file out", writes = true) { answers?.leaveOut(question) }
         return when {
             reading is FileReading.CannotRead && reading.reason == ACCOUNT_NOT_CHOSEN -> {
                 ReportQuestion(
                     "Which account is $name for?",
                     question.reason(),
-                    context.accounts.map { [_, account] -> PageAction(account) { answers?.chooseAccount(question, account) } } +
+                    context.accounts.map { [_, account] ->
+                        PageAction(account, writes = true) { answers?.chooseAccount(question, account) }
+                    } +
                         leave,
                 )
             }
@@ -228,7 +230,9 @@ private class Words(
                 ReportQuestion(
                     "Which strategy reads $name?",
                     "Several fit it",
-                    reading.strategies.map { strategy -> PageAction(strategy) { answers?.chooseStrategy(question, strategy) } } +
+                    reading.strategies.map { strategy ->
+                        PageAction(strategy, writes = true) { answers?.chooseStrategy(question, strategy) }
+                    } +
                         leave,
                 )
             }
@@ -377,7 +381,7 @@ private class Words(
             context.accounts
                 .filter { it.first != account.account }
                 .take(CHOICES)
-                .map { [id, name] -> PageAction("It is $name") { answers?.same(account.account, id, yes = true) } }
+                .map { [id, name] -> PageAction("It is $name", writes = true) { answers?.same(account.account, id, yes = true) } }
         }
 
     fun alike(answers: ReportAnswers?): ReportSection? {
@@ -401,8 +405,8 @@ private class Words(
                             emptyList()
                         } else {
                             listOf(
-                                PageAction("Yes") { answers?.same(first, second, yes = true) },
-                                PageAction("No") { answers?.same(first, second, yes = false) },
+                                PageAction("Yes", writes = true) { answers?.same(first, second, yes = true) },
+                                PageAction("No", writes = true) { answers?.same(first, second, yes = false) },
                             )
                         },
                 )

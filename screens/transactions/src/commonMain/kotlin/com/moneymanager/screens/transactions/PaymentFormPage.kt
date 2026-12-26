@@ -145,7 +145,7 @@ private fun PaneScope.Fields(
         )
     }
     val adding = open.transaction == null
-    Form(PageAction(if (adding) "Add" else "Save", run = ::send), onCancel = { close() }) {
+    Form(PageAction(if (adding) "Add" else "Save", run = ::send, writes = true), onCancel = { close() }) {
         val change = { changed: PaymentForm -> form = changed }
         Amounts(open, form, choices, problems, change)
         problems.whole?.let { if (!form.more) Words(it, color = Theme.colours.wrong) }
@@ -253,9 +253,9 @@ private fun ScopeDialog(
             if (statement != null) {
                 TextAction(PageAction("Open the file") { onFile(statement.source) })
             } else {
-                TextAction(PageAction("All ${question.count} that say ${question.old.name}", run = onAll))
+                TextAction(PageAction("All ${question.count} that say ${question.old.name}", run = onAll, writes = true))
             }
-            TextAction(PageAction("Only this payment", run = onThis))
+            TextAction(PageAction("Only this payment", run = onThis, writes = true))
         },
     ) {
         if (statement != null) {

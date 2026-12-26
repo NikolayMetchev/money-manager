@@ -80,7 +80,7 @@ fun FactReasons(
                 }
                 Parts(fact.supports) { SupportLines(it, asking, onSource) }
                 fact.withdraw?.let { withdraw ->
-                    TextAction(PageAction("Take back what you decided", asking.offered) { asking.ask(withdraw) })
+                    TextAction(PageAction("Take back what you decided", !asking.busy, writes = true) { asking.ask(withdraw) })
                 }
                 if (asking.busy) Words("Working it out...", style = Theme.type.small, color = Theme.colours.quiet)
             }
@@ -104,9 +104,9 @@ private fun SupportLines(
             Parts(support.records) { record -> Line("${record.source}, \"${record.description}\"", "", record, onSource) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            support.useThis?.let { use -> TextAction(PageAction("Use this", asking.offered) { asking.ask(use) }) }
+            support.useThis?.let { use -> TextAction(PageAction("Use this", !asking.busy, writes = true) { asking.ask(use) }) }
             support.notTheSame?.let { apart ->
-                TextAction(PageAction("Not the same payment", asking.offered) { asking.ask(apart) })
+                TextAction(PageAction("Not the same payment", !asking.busy, writes = true) { asking.ask(apart) })
             }
         }
     }

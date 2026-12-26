@@ -104,7 +104,7 @@ private fun PaneScope.Event(
                 Words(selectionSays(page, selected), Modifier.padding(vertical = 6.dp))
                 missingFee(page, selected)?.let { form ->
                     TextAction(
-                        PageAction("Add the fee") {
+                        PageAction("Add the fee", writes = true) {
                             before = page.near.map { it.transaction }.distinct()
                             open(AddPaymentRef(form))
                         },
@@ -115,7 +115,7 @@ private fun PaneScope.Event(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     PrimaryButton(
-                        PageAction("These are the same", selected.isNotEmpty() && !asking.busy) {
+                        PageAction("These are the same", selected.isNotEmpty() && !asking.busy, writes = true) {
                             asking.ask(onSaved = { ticked = emptyList() }) {
                                 pages.sameEvent(listOf(page.record), selected.map { it.transaction }.distinct(), true)
                             }
@@ -123,14 +123,14 @@ private fun PaneScope.Event(
                     )
                     if (page.countable) {
                         TextAction(
-                            PageAction("Count it", !asking.busy && page.unlinked.all { it.line in accounts }) {
+                            PageAction("Count it", !asking.busy && page.unlinked.all { it.line in accounts }, writes = true) {
                                 asking.ask { pages.count(listOf(page.record), accounts) }
                             },
                         )
                     }
                     if (page.ignorable) {
                         TextAction(
-                            PageAction("Ignore it", !asking.busy) { asking.ask { pages.ignore(listOf(page.record)) } },
+                            PageAction("Ignore it", !asking.busy, writes = true) { asking.ask { pages.ignore(listOf(page.record)) } },
                         )
                     }
                 }
@@ -167,7 +167,7 @@ private fun LazyListScope.saidItems(
     items(page.said.size, { "said $it" }) { index ->
         val said = page.said[index]
         Words(said.words, Modifier.padding(top = 8.dp))
-        TextAction(PageAction("Undo", !asking.busy) { asking.ask { pages.undo(said.decisions) } })
+        TextAction(PageAction("Undo", !asking.busy, writes = true) { asking.ask { pages.undo(said.decisions) } })
     }
 }
 

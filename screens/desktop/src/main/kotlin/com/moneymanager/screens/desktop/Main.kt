@@ -3,6 +3,7 @@ package com.moneymanager.screens.desktop
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +61,7 @@ import com.moneymanager.screens.frame.ErrorScreen
 import com.moneymanager.screens.parts.AskDialog
 import com.moneymanager.screens.parts.Leaving
 import com.moneymanager.screens.parts.Loading
+import com.moneymanager.screens.parts.LocalWriteLock
 import com.moneymanager.screens.parts.MoneyTheme
 import com.moneymanager.screens.wizard.StartScreen
 import com.moneymanager.screens.wizard.WizardScreen
@@ -249,28 +251,31 @@ private fun OpenDatabase(
 ) {
     var wizard by remember(session) { mutableStateOf(session.needsWizard) }
     var opensWith by remember(session) { mutableStateOf(openingPlace(session)) }
-    if (wizard) {
-        Plain(session.app) {
-            WizardScreen(session.wizard, session.wizardContent) {
-                opensWith = Place.FIRST
-                wizard = false
+    val lock by session.ledger.writeLocks.collectAsState()
+    CompositionLocalProvider(LocalWriteLock provides lock) {
+        if (wizard) {
+            Plain(session.app) {
+                WizardScreen(session.wizard, session.wizardContent) {
+                    opensWith = Place.FIRST
+                    wizard = false
+                }
             }
+        } else {
+            val screens = remember(session) { session.screens { wizard = true } }
+            AppFrame(
+                screens,
+                opensWith,
+                session.app.appearance,
+                people = session.people,
+                rememberedPeople = session.rememberedPeople,
+                onPeople = session::rememberPeople,
+                changes = session.changes,
+                tasks = session.tasks,
+                header = { CloudHeader(cloudPages, session.app.vault) },
+                onOpen = session::opened,
+            )
         }
-        return
     }
-    val screens = remember(session) { session.screens { wizard = true } }
-    AppFrame(
-        screens,
-        opensWith,
-        session.app.appearance,
-        people = session.people,
-        rememberedPeople = session.rememberedPeople,
-        onPeople = session::rememberPeople,
-        changes = session.changes,
-        tasks = session.tasks,
-        header = { CloudHeader(cloudPages, session.app.vault) },
-        onOpen = session::opened,
-    )
 }
 
 private fun openingPlace(session: Session): Place {

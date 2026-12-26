@@ -106,7 +106,7 @@ private fun RenameDialog(
 ) {
     var name by remember { mutableStateOf(page.title) }
     AppDialog("Rename", onDismiss = onClose) {
-        Form(PageAction("Rename", name.isNotBlank() && name.trim() != page.title) { onRename(name) }, onClose) {
+        Form(PageAction("Rename", name.isNotBlank() && name.trim() != page.title, writes = true) { onRename(name) }, onClose) {
             TextInput(name, { name = it }, "Name")
         }
     }
@@ -122,7 +122,7 @@ private fun OwnerDialog(
     var newName by remember { mutableStateOf("") }
     val fact = person?.let { TypedFact.Owner(it.id) } ?: newName.trim().takeIf { it.isNotEmpty() }?.let(TypedFact::NewOwner)
     AppDialog("Whose is it?", onDismiss = onClose) {
-        Form(PageAction("Save", fact != null) { fact?.let(onOwner) }, onClose) {
+        Form(PageAction("Save", fact != null, writes = true) { fact?.let(onOwner) }, onClose) {
             ChoicePicker("Person", choices.people, person, { person = it }, none = "Somebody new")
             if (person == null) TextInput(newName, { newName = it }, "Name of a new person")
         }
@@ -146,7 +146,7 @@ private fun WorthDialog(
     val chosen = asset
     AppDialog("What is it worth?", onDismiss = onClose) {
         Form(
-            PageAction("Save", value != null && on != null && chosen != null) {
+            PageAction("Save", value != null && on != null && chosen != null, writes = true) {
                 if (value != null && on != null && chosen != null) submit { pages.typeWorth(page.account, chosen.id, value, on) }
             },
             onClose,
@@ -255,7 +255,8 @@ private fun PaneScope.AddFactDialog(
             }
         val held by read(pages, number) { number?.let { pages.holder(account, TypedFact.AccountId(it)) } }
         val holder = (held as? PageRead.Ready)?.value?.takeIf { number != null }
-        Form(PageAction("Add", request != null && holder == null && shown.problem == null) { request?.let(submit) }, onClose) {
+        val ready = request != null && holder == null && shown.problem == null
+        Form(PageAction("Add", ready, writes = true) { request?.let(submit) }, onClose) {
             Picker(
                 "What",
                 kind.label,
@@ -326,10 +327,10 @@ private fun PaneScope.AddFactDialog(
             if (holder != null && number != null) {
                 Words("${holder.name} has this number. Move it here, or merge the two?")
                 TextAction(
-                    PageAction("Move it here") { submit { pages.move(holder.id, account, TypedFact.AccountId(number)) } },
+                    PageAction("Move it here", writes = true) { submit { pages.move(holder.id, account, TypedFact.AccountId(number)) } },
                 )
                 TextAction(
-                    PageAction("Merge the two") {
+                    PageAction("Merge the two", writes = true) {
                         onClose()
                         open(MergeRef(account, holder.id))
                     },
@@ -356,7 +357,7 @@ internal fun PaneScope.MoveDialog(
     val what = (fact as? TypedFact.Name)?.name ?: line.value
     AppDialog("Move $what", onDismiss = onClose) {
         Form(
-            PageAction("Move", to != null) {
+            PageAction("Move", to != null, writes = true) {
                 val chosen = to ?: return@PageAction
                 onClose()
                 asking.ask { pages.move(page.account, chosen.id, fact) }

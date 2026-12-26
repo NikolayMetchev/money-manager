@@ -26,7 +26,7 @@ internal fun PaneScope.HomePane(
                     half.forEach { row -> LinkRow(row.label, onClick = { open(row.ref) }, says = row.says) }
                 }
             }
-            onWizard?.let { run -> TextAction(PageAction("Run the wizard again", run = run)) }
+            onWizard?.let { run -> TextAction(PageAction("Run the wizard again", run = run, writes = true)) }
         }
     }
 }

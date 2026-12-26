@@ -138,7 +138,7 @@ private fun PaneScope.Question(
             item("save") {
                 val answer = page.answers.getOrNull(chosen)
                 PrimaryButton(
-                    PageAction(if (answer?.showFirst == true) "Continue" else "Save", answer != null && !asking.busy) {
+                    PageAction(if (answer?.showFirst == true) "Continue" else "Save", answer != null && !asking.busy, writes = true) {
                         val picked = answer ?: return@PageAction
                         save(picked, shown)
                     },
@@ -151,7 +151,7 @@ private fun PaneScope.Question(
                 Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(12.dp), Alignment.Bottom) {
                     TextInput(name, { name = it }, new.label, Modifier.weight(1f))
                     val made = pages.newAnswer(new, name)
-                    TextAction(PageAction("Add it", made != null && !asking.busy) { made?.let { save(it, shown) } })
+                    TextAction(PageAction("Add it", made != null && !asking.busy, writes = true) { made?.let { save(it, shown) } })
                 }
             }
         }
@@ -200,6 +200,7 @@ private fun Answers(
             onChoose,
             { index -> page.answers[index].let { listOf(it.label, it.detail).filter(String::isNotEmpty).joinToString("  ·  ") } },
             upright = true,
+            writes = true,
         )
         if (found.size > shown.size) Remark("${found.size - shown.size} more: type to find one")
     }
@@ -229,12 +230,12 @@ private fun PutOffPart(
         val until = page.putOffUntil
         if (until != null) {
             Remark("Put off until ${dateText(until)}")
-            TextAction(PageAction("Ask again now", !busy) { change({ pages.askAgain(page.ref) }) {} })
+            TextAction(PageAction("Ask again now", !busy, writes = true) { change({ pages.askAgain(page.ref) }) {} })
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Words("Put off:")
                 for (length in PutOff.entries) {
-                    TextAction(PageAction(length.label, !busy) { change({ pages.putOff(page.ref, length) }, done) })
+                    TextAction(PageAction(length.label, !busy, writes = true) { change({ pages.putOff(page.ref, length) }, done) })
                 }
             }
         }

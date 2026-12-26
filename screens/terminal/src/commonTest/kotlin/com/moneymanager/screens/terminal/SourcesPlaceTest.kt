@@ -45,6 +45,32 @@ class SourcesPlaceTest {
     }
 
     @Test
+    fun aLockedDatabaseDoesNotOfferToSaveAReport() =
+        withLedger({ it.addStatement(listOf(Paid("2026-03-01", "Coffee", "Monzo", "Cafe", "3.50"))) }) { ledgers ->
+            terminal(ledgers) { _, controller ->
+                screen(::databaseOpen)
+                press("3")
+                screen { it.contains("statement.csv") }
+                press("Enter")
+                screen { it.contains("Read with") }
+                press("x")
+                screen { it.contains("y Remove") }
+
+                val ledger =
+                    checkNotNull(
+                        controller.database
+                            ?.opened
+                            ?.databases
+                            ?.current
+                            ?.value,
+                    )
+                ledger.lockWrites("A newer copy is in the cloud")
+
+                assertFalse(screen { it.contains("editing locked") }.contains("y Remove"))
+            }
+        }
+
+    @Test
     fun aSignInUrlStaysOnScreenUntilDismissed() =
         withLedger { ledgers ->
             terminal(ledgers) { _, controller ->

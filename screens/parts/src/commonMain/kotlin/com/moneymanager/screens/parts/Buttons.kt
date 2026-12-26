@@ -24,12 +24,13 @@ fun PrimaryButton(
     action: PageAction,
     modifier: Modifier = Modifier,
 ) {
+    val choosable = action.choosable
     Box(
         modifier
-            .alpha(if (action.enabled) 1f else DISABLED_ALPHA)
+            .alpha(if (choosable) 1f else DISABLED_ALPHA)
             .clip(RoundedCornerShape(2.dp))
             .background(Theme.colours.accent)
-            .clickable(enabled = action.enabled, role = Role.Button, onClick = action.run)
+            .clickable(enabled = choosable, role = Role.Button, onClick = action.run)
             .touchable(34.dp)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
@@ -44,10 +45,11 @@ fun TextAction(
     action: PageAction,
     modifier: Modifier = Modifier,
 ) {
+    val choosable = action.choosable
     Box(
         modifier
-            .alpha(if (action.enabled) 1f else DISABLED_ALPHA)
-            .clickable(enabled = action.enabled, role = Role.Button, onClick = action.run)
+            .alpha(if (choosable) 1f else DISABLED_ALPHA)
+            .clickable(enabled = choosable, role = Role.Button, onClick = action.run)
             .touchable(30.dp)
             .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
