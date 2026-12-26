@@ -1,11 +1,19 @@
 package com.moneymanager.screens.terminal
 
+import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.queries.TransactionFilter
 import com.moneymanager.pages.frame.Place
+import com.moneymanager.pages.parts.SaveQueues
+import com.moneymanager.pages.transactions.TransactionPages
+import com.moneymanager.test.core.db.TEST_DEVICE
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.plus
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.time.Clock
 
 private val TODAY = LocalDate.parse("2026-12-01")
 
@@ -132,6 +140,29 @@ class TransactionsSavingTest {
             menu(back, "Remove", "Kettle back")
             yes("Remove it")
             saved("the payment to go") { back !in ids() }
+        }
+
+    // A save through another handle on the file is one the page has not read, as a slow read of one's own would be.
+    @Test
+    fun theMenuOffersWhatIsSoNowThoughThePageHasNotReadIt() =
+        driven {
+            val id = add("Lamp", "9.00")
+            session.openTransaction(id)
+            see("Amounts")
+
+            host.store.open(ledger.location).use { other ->
+                coroutineScope {
+                    val saving = Job()
+                    val stamp = { ChangeStamp(Clock.System.now(), TEST_DEVICE) }
+                    TransactionPages(other, stamp, SaveQueues(this + saving)).didNotHappen(id, "Cancelled")
+                    saved("it not to have happened") { actions(id).voided }
+                    saving.cancel()
+                }
+            }
+
+            key("m")
+            pick("It did happen", title = "This payment")
+            saved("it to have happened") { !actions(id).voided }
         }
 
     @Test

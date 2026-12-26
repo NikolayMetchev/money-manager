@@ -46,8 +46,10 @@ internal data class OrdersRef(
 /** How many orders are shown at first, and how many more each time. */
 private const val ORDERS = 50
 
-/** What can be done with an account, as a menu. */
-internal fun PlaceScope.accountMenu(page: AccountPage) {
+/** What can be done with [account], read when asked for: the page may not have read the last save yet. */
+internal fun PlaceScope.openAccountMenu(account: Long) = act { pages.accounts.account(account)?.let(::accountMenu) }
+
+private fun PlaceScope.accountMenu(page: AccountPage) {
     val pages = pages.accounts
     val account = page.account
 

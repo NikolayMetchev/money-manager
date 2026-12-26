@@ -135,7 +135,7 @@ internal fun TransactionPlace(
         val amount = value?.why?.amounts?.firstOrNull { chosen == "amount ${it.leg}" }
         val account = amount?.key as? AccountKey.Linked
         if (event.key == "o" && account != null) scope.session.openAccount(account.id, transaction)
-        if (event.key == "m" && value?.actions != null) scope.transactionMenu(value.actions, value.question)
+        if (event.key == "m" && value?.actions != null) scope.openTransactionMenu(transaction)
         event.key == "o" || event.key == "m"
     }
 }
@@ -160,6 +160,13 @@ private fun MutableList<Line>.actionsSaid(
     if (actions.refunds.isNotEmpty()) add(heading("Refunded by"))
     actions.refunds.forEach(::linked)
 }
+
+// Read when it is asked for: the page may not have read the last save yet, and would offer what no longer applies.
+private fun PlaceScope.openTransactionMenu(transaction: Long) =
+    act {
+        val found = pages.payments.actions(transaction) ?: return@act
+        transactionMenu(found, pages.toDo.aboutTransaction(transaction))
+    }
 
 private fun PlaceScope.transactionMenu(
     found: TransactionActions,

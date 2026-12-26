@@ -54,7 +54,7 @@ internal class FakeHost(
     /** What the catalogue is read from. */
     private val published: HttpTransport = HttpTransport { error("No server in this test") },
 ) : TerminalHost {
-    private val store = (startup ?: testLedgers()).store
+    val store = (startup ?: testLedgers()).store
     private val settings = InMemoryLocalSettings().also { DeviceMemory(it).device[LAST_PLACE] = startsAt }
     val vault = inMemoryCredentialVault()
     val closed = mutableListOf<String>()
