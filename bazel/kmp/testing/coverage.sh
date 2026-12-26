@@ -40,7 +40,7 @@ while read -r test shards; do
   done
 done <<<"$tests"
 
-libs="attr(name, '_($platforms)\$', kind('kt_jvm_library', //app/... + //utils/... + //tools/...))
+libs="attr(name, '_($platforms)\$', kind('kt_jvm_library', //core/... + //pages/... + //screens/... + //utils/... + //tools/...))
   except attr(name, '_sqldelight_', //...)"
 bazel build "${flags[@]}" -- $(bazel query "${flags[@]}" "$libs")
 # A class both platforms compile reports the JVM jar's bytecode, which is what the JVM tests ran: the reporter keeps
@@ -54,4 +54,4 @@ done
 # The XML names files by package, and Codecov maps them onto the repository's paths. Only the HTML report reads
 # sources, but the reporter wants a source root.
 bazel run "${flags[@]}" //bazel/kmp/testing:kover_cli -- report "${reports[@]}" "${classfiles[@]}" \
-  --src "$PWD/app" --xml "$out"
+  --src "$PWD/core" --src "$PWD/pages" --src "$PWD/screens" --xml "$out"
