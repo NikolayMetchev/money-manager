@@ -55,7 +55,8 @@ import kotlinx.coroutines.flow.emptyFlow
  * each place gone to.
  *
  * [people] reads who can be filtered by, [rememberedPeople] is what was chosen last time, and [onPeople] hears what is
- * chosen now. [changes] gives a new value after every save, and pages are then read again.
+ * chosen now. [changes] gives a new value after every save, and pages are then read again. [header] is drawn above every
+ * page, such as the line that says why nothing can be changed.
  */
 @Composable
 fun AppFrame(
@@ -67,6 +68,7 @@ fun AppFrame(
     onPeople: (Set<Long>) -> Unit = {},
     changes: Flow<String> = emptyFlow(),
     tasks: TaskManager? = null,
+    header: @Composable () -> Unit = {},
     onOpen: (Place) -> Unit = {},
 ) {
     var navigation by remember(opensWith) { mutableStateOf(Navigation(Location(opensWith))) }
@@ -161,6 +163,7 @@ fun AppFrame(
             screens.forEach { it.overlay()?.invoke() }
             if (Theme.smallScreen) {
                 Column {
+                    header()
                     Box(Modifier.weight(1f)) {
                         if (more) {
                             PlacesList(Place.entries.filterNot { it.onSmallScreens }, location.place, counts, ::goTo)
@@ -174,6 +177,7 @@ fun AppFrame(
                 }
             } else {
                 Column {
+                    header()
                     Row(Modifier.weight(1f)) {
                         PlacesList(Place.entries, location.place, counts, ::goTo)
                         UprightRule()

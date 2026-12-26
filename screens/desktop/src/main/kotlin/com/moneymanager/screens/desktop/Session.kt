@@ -1,0 +1,146 @@
+package com.moneymanager.screens.desktop
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.moneymanager.computername.computersName
+import com.moneymanager.core.cloud.CloudAccount
+import com.moneymanager.core.cloud.CloudDatabases
+import com.moneymanager.core.db.Ledger
+import com.moneymanager.core.model.ChangeStamp
+import com.moneymanager.core.model.Device
+import com.moneymanager.core.queries.StatusQueries
+import com.moneymanager.core.strategy.Catalogue
+import com.moneymanager.credentialvault.CredentialVault
+import com.moneymanager.pages.accounts.AccountsPages
+import com.moneymanager.pages.checks.ChecksPages
+import com.moneymanager.pages.frame.APPEARANCE
+import com.moneymanager.pages.frame.Appearance
+import com.moneymanager.pages.frame.DeviceMemory
+import com.moneymanager.pages.frame.LAST_PLACE
+import com.moneymanager.pages.frame.OWNER_FILTER
+import com.moneymanager.pages.frame.Place
+import com.moneymanager.pages.frame.deviceName
+import com.moneymanager.pages.frame.installation
+import com.moneymanager.pages.history.ChangePages
+import com.moneymanager.pages.history.HISTORY_FILTER
+import com.moneymanager.pages.history.HistoryPages
+import com.moneymanager.pages.ledger.LedgerPages
+import com.moneymanager.pages.overview.OverviewPages
+import com.moneymanager.pages.pay.PayPages
+import com.moneymanager.pages.setup.CataloguePages
+import com.moneymanager.pages.setup.SetupPages
+import com.moneymanager.pages.spending.SpendingPages
+import com.moneymanager.pages.strategy.EditorPages
+import com.moneymanager.pages.todo.ToDoPages
+import com.moneymanager.pages.transactions.TransactionPages
+import com.moneymanager.pages.why.WhyPages
+import com.moneymanager.pages.wizard.WizardPages
+import com.moneymanager.screens.accounts.AccountsScreens
+import com.moneymanager.screens.checks.ChecksScreens
+import com.moneymanager.screens.frame.Screens
+import com.moneymanager.screens.history.HistoryScreens
+import com.moneymanager.screens.overview.OverviewScreens
+import com.moneymanager.screens.pay.PayScreens
+import com.moneymanager.screens.setup.SetupScreens
+import com.moneymanager.screens.sources.SourceScreens
+import com.moneymanager.screens.spending.SpendingScreens
+import com.moneymanager.screens.strategy.StrategyScreens
+import com.moneymanager.screens.todo.ToDoScreens
+import com.moneymanager.screens.transactions.TransactionScreens
+import com.moneymanager.screens.why.WhyScreens
+import com.moneymanager.screens.wizard.WizardContent
+import com.moneymanager.tasks.TaskManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.todayIn
+import java.util.Currency
+import java.util.Locale
+import kotlin.time.Clock
+
+/** What the app is, whichever database is open. */
+internal class App(
+    val memory: DeviceMemory,
+    val cloud: CloudDatabases,
+    val vault: CredentialVault,
+    val account: CloudAccount?,
+    val scope: CoroutineScope,
+) {
+    var appearance: Appearance by mutableStateOf(memory.device[APPEARANCE])
+
+    val device: () -> Device = { Device(memory.installation(), memory.deviceName(computersName())) }
+}
+
+/** The pages of one open database. */
+internal class Session(
+    val app: App,
+    val ledger: Ledger,
+    /** Whether the wizard has to come first. */
+    val needsWizard: Boolean,
+) {
+    private val database = ledger.database
+    private val stamp = { ChangeStamp(Clock.System.now(), app.device()) }
+    private val today = { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) }
+    private val remembered = app.memory.database(ledger.location)
+    val tasks = TaskManager(app.scope)
+    private val sources = sources(ledger, app.vault, app.device, tasks)
+    private val catalogue = CataloguePages(database, app.device) { Catalogue() }
+    private val setup = SetupPages(database, stamp, app.memory, computersName(), catalogue) { app.appearance = it }
+
+    val people = LedgerPages(database)::people
+    val changes: Flow<String> = ledger.marks()
+    val rememberedPeople get() = remembered[OWNER_FILTER]
+
+    fun rememberPeople(chosen: Set<Long>) {
+        remembered[OWNER_FILTER] = chosen
+    }
+
+    fun opened(place: Place) {
+        app.memory.device[LAST_PLACE] = place
+    }
+
+    val wizard = WizardPages(ledger, app.cloud, app.account, app.memory, setup.places)
+
+    val wizardContent =
+        WizardContent(
+            catalogue,
+            setup.places,
+            sources.pages,
+            currency = runCatching { Currency.getInstance(Locale.getDefault()).currencyCode }.getOrNull(),
+            timeZone = TimeZoneContext.System.currentTimeZone().id,
+        )
+
+    /** The places, as the frame shows them. [runWizard] starts the wizard again. */
+    fun screens(runWizard: () -> Unit): List<Screens> {
+        val toDo = ToDoScreens(ToDoPages(database, today, stamp))
+        val transactions = TransactionScreens(TransactionPages(database, stamp, app.scope))
+        val history =
+            HistoryScreens(HistoryPages(database), ChangePages(database, stamp), app.scope, remembered[HISTORY_FILTER]) {
+                remembered[HISTORY_FILTER] = it
+            }
+        return listOf(
+            OverviewScreens(OverviewPages(database, today, stamp), sources.runs),
+            transactions,
+            WhyScreens(WhyPages(database, stamp), toDo.extras(transactions)),
+            AccountsScreens(AccountsPages(database, today, stamp)),
+            ChecksScreens(ChecksPages(database, stamp)),
+            PayScreens(PayPages(database, today, stamp)),
+            StrategyScreens(EditorPages(database), app.scope),
+            SpendingScreens(SpendingPages(database, today, stamp, app.scope), remembered),
+            SourceScreens(sources.pages, sources.runs, app.vault),
+            toDo,
+            history,
+            SetupScreens(setup, runWizard),
+        )
+    }
+}
+
+internal suspend fun session(
+    app: App,
+    ledger: Ledger,
+): Session {
+    app.vault.bindToDatabase(ledger.location)
+    val locked = app.cloud.binding(ledger.location)?.behind == true
+    return Session(app, ledger, needsWizard = !StatusQueries(ledger.database).status().setUp && !locked)
+}

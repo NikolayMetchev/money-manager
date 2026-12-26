@@ -95,7 +95,8 @@ On a phone:
   forms of its own, and what a step does is saved at once.
 - **Shared strategies come first.** Someone who already has them gets their own, with their changes. The published ones that
   they replace then show as added, rather than clashing with them afterwards.
-- **Defaults are filled in from the device's country,** if what that names has been added. Without currencies, the step says so
+- **Defaults are filled in from what the device says of itself,** if what that names has been added: the currency of its
+  country, and the location of its time zone, if only one location has it. Without currencies, the step says so
   and leads back to step 2.
 - **The copy comes last,** when there is something to copy. A name that is taken offers to open that database instead, to use
   another name, or to write over it. What is written over is [set aside](#two-copies-that-differ), if the password opens it.
@@ -373,12 +374,6 @@ a page that was reached from the overview goes back to it.
 **Around the database** is there: `status` gives a `CloudState` with the word, the lock and why a look told nothing, `look`
 asks nothing, a `CloudCopy` says when and by which device, and `download` and `upload` say where they set a copy aside.
 Pages say it from the `CloudState`, not from the lock's message.
-
-**With the page** (U28):
-
-- **A place for the overview,** which becomes `Place.FIRST`.
-- **`SpendingQueries.period` for some accounts only,** for the filter by person.
-- **The countries that a published location is for,** to fill in the location in the wizard.
 
 ## What smaller front ends leave out
 

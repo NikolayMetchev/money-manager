@@ -15,8 +15,10 @@ import com.moneymanager.screens.frame.Screens
 /** The Set-up place: its list, people, assets, categories, locations, defaults and the app. */
 class SetupScreens(
     private val pages: SetupPages,
+    /** Runs the wizard again. Null where there is none. */
+    private val onWizard: (() -> Unit)? = null,
 ) : Screens {
-    override fun list(place: Place): PaneContent? = if (place == Place.SET_UP) ({ HomePane(pages) }) else null
+    override fun list(place: Place): PaneContent? = if (place == Place.SET_UP) ({ HomePane(pages, onWizard) }) else null
 
     override fun page(ref: PageRef): PaneContent? =
         when (ref) {
@@ -37,6 +39,7 @@ class SetupScreens(
             SetupPage.DEFAULTS -> ({ DefaultsPane(pages) })
             SetupPage.APP -> ({ AppInfoPane(pages) })
             SetupPage.STRATEGIES -> ({ StrategiesPane(pages) })
+            SetupPage.CATALOGUE -> pages.catalogue?.let { catalogue -> ({ CataloguePane(catalogue) }) }
             SetupPage.CONNECTIONS, SetupPage.FOLDERS -> null
         }
 }
