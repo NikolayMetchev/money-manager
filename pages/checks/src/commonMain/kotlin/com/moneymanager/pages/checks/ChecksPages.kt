@@ -5,7 +5,9 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.engine.AnswerAccount
+import com.moneymanager.core.engine.BalanceBreak
 import com.moneymanager.core.engine.BalanceCheck
+import com.moneymanager.core.engine.BalancePoint
 import com.moneymanager.core.engine.ComparisonReport
 import com.moneymanager.core.engine.ImportPreview
 import com.moneymanager.core.engine.ImportRequest
@@ -23,18 +25,32 @@ import com.moneymanager.core.queries.CheckQueries
 import com.moneymanager.core.queries.PayQueries
 import com.moneymanager.core.queries.QuestionRecord
 import com.moneymanager.core.queries.SetupQueries
+import com.moneymanager.core.queries.SourceCoverage
+import com.moneymanager.core.queries.SourceQueries
 import com.moneymanager.core.queries.ToDoQueries
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.pages.accounts.AccountRef
 import com.moneymanager.pages.frame.BalanceCheckRef
+import com.moneymanager.pages.frame.ComparisonRef
 import com.moneymanager.pages.parts.Outcome
 import com.moneymanager.pages.parts.Preview
 import com.moneymanager.pages.parts.Signs
+import com.moneymanager.pages.parts.TypedAmount
 import com.moneymanager.pages.parts.figure
+import com.moneymanager.pages.parts.typedAmount
 import com.moneymanager.pages.pay.PayYearRef
+import com.moneymanager.pages.sources.uncoveredDays
+import com.moneymanager.pages.transactions.FormAccount
+import com.moneymanager.pages.transactions.FormLine
+import com.moneymanager.pages.transactions.PaymentForm
+import com.moneymanager.pages.why.SourcePlaceRef
 import com.moneymanager.pages.why.consequences
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.days
 
@@ -59,6 +75,7 @@ class ChecksPages(
     private val pay = PayQueries(database)
     private val words = ToDoQueries(database)
     private val setup = SetupQueries(database)
+    private val sources = SourceQueries(database)
     private var reports: Map<String, ComparisonReport> = emptyMap()
     private var reportMark: String = ""
 
@@ -119,6 +136,7 @@ class ChecksPages(
                 .orEmpty()
                 .filter { it.asset == check.asset }
         val comparisons = if (check.breaks.isEmpty()) emptyList() else onlyInComparisons(check)
+        val coverage = if (check.breaks.isEmpty() || check.accountId == null) null else sources.coverage()
         val found =
             check.breaks.map { broken ->
                 val facts =
@@ -129,11 +147,22 @@ class ChecksPages(
                         uncounted,
                         comparisons,
                         check.points,
+                        coverage
+                            ?.let {
+                                val from = dayOf(broken.after.time).plus(1, DateTimeUnit.DAY)
+                                val account = checkNotNull(check.accountId)
+                                val stated = it.reaching(account, listOf(broken.after, broken.at))
+                                uncoveredDays(stated, account, from, dayOf(broken.at.time))
+                            }.orEmpty(),
                     )
                 findings(facts, amountText)
             }
-        val sources =
-            check.points.associateWith { point -> point.lines.firstOrNull()?.let { queries.sourceOfLine(it) } }
+        val assetId = setup.assets().firstOrNull { it.symbol == check.asset }?.id
+        val account = check.accountId?.let { FormAccount.Known(it, check.account) }
+        val adds =
+            check.breaks.map { broken ->
+                if (account == null || assetId == null) null else payment(broken, account, assetId)
+            }
         val later =
             check.points.lastOrNull()?.let { queries.unchecked(check.accountId, check.account, check.asset, it.time) } ?: 0
         val first =
@@ -141,7 +170,52 @@ class ChecksPages(
                 queries.firstDay(check.accountId, check.account, check.asset),
                 check.points.firstOrNull()?.let { dayOf(it.time).toString() },
             ).minOrNull()
-        return balancePage(check, BalanceRead(legs, found, sources, later, first, decimals))
+        return balancePage(check, BalanceRead(legs, found, adds, later, first, decimals))
+    }
+
+    /** A file that states a balance covers the day that it states it for, even if nothing moved since. */
+    private suspend fun SourceCoverage.reaching(
+        account: Long,
+        points: List<BalancePoint>,
+    ): SourceCoverage {
+        val days =
+            points.mapNotNull { point ->
+                point.lines
+                    .firstOrNull()
+                    ?.let { queries.sourceOfLine(it) }
+                    ?.let { it to dayOf(point.time) }
+            }
+        return copy(
+            accounts =
+                accounts.map { covered ->
+                    if (covered.id != account) return@map covered
+                    covered.copy(
+                        statements =
+                            covered.statements.map { file ->
+                                val stated = days.filter { it.first == file.source }.map { it.second }
+                                file.copy(first = (stated + file.first).min(), last = (stated + file.last).max())
+                            },
+                    )
+                },
+        )
+    }
+
+    /** A payment of what [broken] is short of or has too much, between [account] and somebody, on the day it shows. */
+    private fun payment(
+        broken: BalanceBreak,
+        account: FormAccount.Known,
+        asset: Long,
+    ): PaymentForm {
+        val amount = broken.change.abs().toString()
+        val ours = FormLine(account, amount, asset)
+        val other = FormLine(amount = amount, asset = asset)
+        // They have more than we do, so it came in.
+        val cameIn = broken.change > BigDecimal.ZERO
+        return PaymentForm(
+            date = dayOf(broken.at.time).toString(),
+            gave = listOf(if (cameIn) other else ours),
+            received = listOf(if (cameIn) ours else other),
+        )
     }
 
     private suspend fun onlyInComparisons(check: BalanceCheck): List<OnlyInComparison> {
@@ -159,18 +233,37 @@ class ChecksPages(
     private suspend fun read(
         name: String,
         people: Set<Long>,
+        filter: ComparisonFilter = ComparisonFilter(),
     ): ComparisonRead {
         val assets = setup.assets()
+        val report = report(name)
+        val decided = report.links.flatMap { it.decisions } + report.noneOfOurs.flatMap { it.decisions }
         return ComparisonRead(
             name,
-            report(name),
+            report,
             database.queriesQueries.allAccountNames().let { query ->
                 query.awaitAsList().associate { it.id to it.name }
             },
             assets.associate { it.id to it.symbol },
             assets.associate { it.id to (it.decimals?.toInt() ?: 0) },
             shownAccounts(people),
+            queries.madeAt(decided),
+            filter,
+            if (filter.narrows) ignoredThat(report, filter) else null,
         )
+    }
+
+    /** The ignored events that [filter] leaves. They have no amounts compared, so their lines are read. */
+    private suspend fun ignoredThat(
+        report: ComparisonReport,
+        filter: ComparisonFilter,
+    ): Set<Long> {
+        val links = report.links.associate { it.name to it.account }
+        return recordsById(report.ignored.map { it.record })
+            .values
+            .filter { record ->
+                record.lines.any { filter.matches(links[it.written] ?: it.account, it.asset, LocalDate.parse(record.date), it.amount) }
+            }.mapTo(mutableSetOf()) { it.id }
     }
 
     suspend fun comparisons(people: Set<Long>): CheckPart =
@@ -223,16 +316,27 @@ class ChecksPages(
     suspend fun comparison(
         name: String,
         people: Set<Long>,
+        filter: ComparisonFilter = ComparisonFilter(),
     ): ComparisonPage? {
         if (name !in queries.comparisons()) return null
-        val read = read(name, people)
+        val read = read(name, people, filter)
         val unlinked =
             read.report.notCompared
                 .filter { it.reason == NotComparedReason.NOT_LINKED }
                 .groupBy { it.account.orEmpty() }
                 .mapValues { [_, lines] -> lines.map { it.record }.distinct().size }
         val suggestions = read.report.unlinked.associateWith { suggestedAccount(it, read.accounts) }
-        return read.page(unlinked, suggestions, read.report.sources.size)
+        val symbols = setup.assets().associate { it.id to it.symbol }
+        val assets =
+            (
+                read.report.compared.onlyTheirs + read.report.compared.onlyOurs +
+                    read.report.compared.pairs
+                        .flatMap { it.theirs }
+            ).map { it.asset }
+                .distinct()
+                .map { AccountPick(it, symbols[it].orEmpty()) }
+                .sortedBy { it.name }
+        return read.page(unlinked, suggestions, read.report.sources.size).copy(assets = assets)
     }
 
     /** The first [limit] rows of one part. */
@@ -241,8 +345,9 @@ class ChecksPages(
         people: Set<Long>,
         key: BucketKey,
         limit: Int,
+        filter: ComparisonFilter = ComparisonFilter(),
     ): List<EventRow> {
-        val read = read(name, people)
+        val read = read(name, people, filter)
         val [records, legs] = read.needs(key, limit)
         return read.rows(key, limit, recordsById(records), legsById(legs))
     }
@@ -291,7 +396,7 @@ class ChecksPages(
             if (time == null) {
                 emptyList()
             } else {
-                (compared.pairs.flatMap { it.ours } + compared.onlyOurs)
+                (compared.pairs.flatMap { it.ours } + compared.onlyOurs + compared.beyond)
                     .filter {
                         it.group in groups && (allAssets || it.asset in assets) &&
                             abs((it.time - time).inWholeSeconds) <= withinDays.days.inWholeSeconds
@@ -321,7 +426,27 @@ class ChecksPages(
                     read.asset(leg.asset),
                     partner?.let { id -> partnerWords[id]?.let { "Same as theirs of ${dayText(it.date)}" } },
                     pair?.by is PairedBy.Person,
+                    leg.group,
+                    leg.asset,
+                    legs[leg.id]?.date.orEmpty(),
+                    legs[leg.id]
+                        ?.time
+                        ?.toLocalDateTime(TimeZone.UTC)
+                        ?.time
+                        ?.toString()
+                        .orEmpty(),
                 )
+            }
+
+        // A statement of the account would be better than counting theirs, where there is none for the day.
+        val uncovered =
+            if (unpaired.isEmpty()) {
+                null
+            } else {
+                val coverage = sources.coverage()
+                unpaired
+                    .firstOrNull { uncoveredDays(coverage, it.group, dayOf(it.time), dayOf(it.time)).isNotEmpty() }
+                    ?.let { "Nothing covers ${dayText(it.time)} for ${read.account(it.group)}. A file of that account is better." }
             }
 
         val missing =
@@ -363,7 +488,7 @@ class ChecksPages(
             words.lines.map {
                 EventRow(
                     "l${it.id}",
-                    null,
+                    SourcePlaceRef(null, it.id),
                     it.written,
                     "According to $name, ${words.sourceName}",
                     listOf(figure(it.amount, it.symbol ?: it.code, read.decimals[it.asset] ?: 0)),
@@ -381,6 +506,38 @@ class ChecksPages(
             ignorable = unpaired.isNotEmpty() && ignored == null && adopted == null,
             countable = unpaired.isNotEmpty() && pairs.isEmpty() && ignored == null && adopted == null,
             said,
+            uncovered,
+        )
+    }
+
+    /** What counting [records] would need first, and which of them it can't count. */
+    suspend fun countPlan(
+        name: String,
+        people: Set<Long>,
+        records: List<Long>,
+    ): CountPlan {
+        val read = read(name, people)
+        val report = read.report
+        val words = recordsById(records)
+        val agreeing = report.compared.pairs.flatMapTo(mutableSetOf()) { pair -> pair.theirs.map { it.movement } }
+        val [partly, countable] = records.partition { it in agreeing }
+        val linked = report.links.groupBy { it.name }
+        val unlinked =
+            countable
+                .asSequence()
+                .flatMap { words[it]?.lines.orEmpty() }
+                .filter { linked[it.written]?.size != 1 }
+                .groupBy({ it.written }, { it.id })
+                .map { [theirs, lines] -> UnlinkedName(theirs, lines) }
+                .sortedBy { it.theirs.lowercase() }
+        return CountPlan(
+            countable,
+            partly.map { id ->
+                val what = words[id]?.let { "${it.description}, ${dayText(it.date)}" } ?: "One of them"
+                "$what: a part agrees already, so counting it would not add what is missing"
+            },
+            unlinked,
+            read.accounts.map { AccountPick(it.key, it.value) }.sortedBy { it.name.lowercase() },
         )
     }
 
@@ -424,6 +581,17 @@ class ChecksPages(
         comparison: String,
         name: String,
     ): Outcome = save("None of ours", listOf(RequestDecision.NoComparisonAccount(comparison, name)))
+
+    /** Puts what a person reads where a statement's balance was misread. */
+    suspend fun correctBalance(
+        line: Long,
+        typed: String,
+    ): Outcome {
+        val amount =
+            typedAmount(typed, signed = true) as? TypedAmount.Amount
+                ?: return Outcome.Refused("This isn't an amount")
+        return save("Correct this balance", listOf(RequestDecision.CorrectAmounts(mapOf(line to amount.value))))
+    }
 
     suspend fun undo(decisions: Set<Long>): Outcome = save("Undo this", decisions.map { RequestDecision.Withdraw(it) })
 

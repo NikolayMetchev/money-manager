@@ -44,8 +44,8 @@ data class SourceItem(
     val places: List<SourcePlacing>,
     /** The accounts it is a statement of, by their ids. */
     val accounts: Set<Long> = emptySet(),
-    /** It is only compared with what is counted. */
-    val comparison: Boolean = false,
+    /** The comparison that it is a file of, if it is one. */
+    val comparison: String? = null,
 )
 
 /** A file of a folder that couldn't be read, so isn't a source yet. */
@@ -104,10 +104,11 @@ internal suspend fun MoneyManagerDatabase.sourceItems(only: Long): List<SourceIt
         queriesQueries.sourcePlaces().awaitAsList().groupBy({ it.source_id }) {
             SourcePlacing(it.folder_id, it.folder_name, it.path)
         }
+    val comparisons = queriesQueries.sourceComparisons().awaitAsList().associate { it.source_id to it.name }
     return queriesQueries
         .sourceListing(only)
         .awaitAsList()
-        .map { it.item(places[it.id].orEmpty()) }
+        .map { it.item(places[it.id].orEmpty()).copy(comparison = comparisons[it.id]) }
         .sortedWith(compareByDescending<SourceItem> { it.lastDate ?: it.addedAt }.thenByDescending { it.id })
 }
 
@@ -135,7 +136,6 @@ private fun SourceListing.item(places: List<SourcePlacing>): SourceItem =
         device.ifEmpty { null },
         places,
         emptySet(),
-        compares,
     )
 
 internal suspend fun MoneyManagerDatabase.sourceOverview(id: Long): SourceOverview? {

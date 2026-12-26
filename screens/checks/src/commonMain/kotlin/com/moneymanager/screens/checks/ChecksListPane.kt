@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -13,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.moneymanager.pages.checks.CheckLine
 import com.moneymanager.pages.checks.CheckPart
 import com.moneymanager.pages.checks.ChecksPages
+import com.moneymanager.pages.checks.OwnCheck
 import com.moneymanager.pages.checks.UncheckedRef
 import com.moneymanager.pages.checks.headline
 import com.moneymanager.pages.parts.Standing
@@ -34,7 +36,11 @@ private const val PAY = "Pay"
 
 /** One line for each thing that was compared, those that don't agree first. Each kind appears once it is worked out. */
 @Composable
-internal fun PaneScope.ChecksListPane(pages: ChecksPages) {
+internal fun PaneScope.ChecksListPane(
+    pages: ChecksPages,
+    ownCheck: OwnCheck?,
+) {
+    val own = ownCheck?.found?.collectAsState()?.value
     val balances by read(pages, people) { pages.balances(people) }
     val comparisons by read(pages, people) { pages.comparisons(people) }
     val totals by read(pages) { pages.totals() }
@@ -55,6 +61,7 @@ internal fun PaneScope.ChecksListPane(pages: ChecksPages) {
             val facts = if (waiting) emptyList() else listOf(headline(parts))
             PageHeading("Checks", facts = facts, back = back)
         }
+        own?.let { found -> item("own check") { OwnNotice(found) } }
         if (!waiting && parts.all { it.lines.isEmpty() } && unchecked == 0) {
             item("nothing") {
                 Empty(

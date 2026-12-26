@@ -7,13 +7,16 @@ import com.moneymanager.computername.computersName
 import com.moneymanager.core.cloud.CloudAccount
 import com.moneymanager.core.cloud.CloudDatabases
 import com.moneymanager.core.db.Ledger
+import com.moneymanager.core.db.ownCheck
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.Device
 import com.moneymanager.core.queries.StatusQueries
 import com.moneymanager.core.strategy.Catalogue
+import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.pages.accounts.AccountsPages
 import com.moneymanager.pages.checks.ChecksPages
+import com.moneymanager.pages.checks.OwnCheck
 import com.moneymanager.pages.frame.APPEARANCE
 import com.moneymanager.pages.frame.Appearance
 import com.moneymanager.pages.frame.DeviceMemory
@@ -55,6 +58,7 @@ import com.moneymanager.screens.wizard.WizardContent
 import com.moneymanager.tasks.TaskManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
 import java.util.Currency
@@ -86,6 +90,7 @@ internal class Session(
     private val today = { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) }
     private val remembered = app.memory.database(ledger.location)
     val tasks = TaskManager(app.scope)
+    private val ownCheck = OwnCheck { ledger.ownCheck() }.also { check -> app.scope.launch(ioDispatcher) { check.run() } }
     private val sources = sources(ledger, app.vault, app.device, tasks)
     private val catalogue = CataloguePages(database, app.device) { Catalogue() }
     private val setup = SetupPages(database, stamp, app.memory, computersName(), catalogue) { app.appearance = it }
@@ -127,7 +132,7 @@ internal class Session(
             transactions,
             WhyScreens(WhyPages(ledger, stamp), toDo.extras(transactions)) { ledger.writeLock },
             AccountsScreens(AccountsPages(database, today, stamp)),
-            ChecksScreens(ChecksPages(database, stamp)),
+            ChecksScreens(ChecksPages(database, stamp), ownCheck),
             PayScreens(PayPages(database, today, stamp)),
             StrategyScreens(EditorPages(database), app.scope),
             SpendingScreens(SpendingPages(database, today, stamp, app.scope), remembered),

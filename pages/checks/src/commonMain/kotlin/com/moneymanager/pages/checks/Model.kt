@@ -3,6 +3,7 @@ package com.moneymanager.pages.checks
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.parts.Figure
 import com.moneymanager.pages.parts.Standing
+import com.moneymanager.pages.transactions.PaymentForm
 
 /**
  * One thing that was compared: an account in one asset, a comparison, or a tax year of a job. [says] is how it
@@ -41,7 +42,10 @@ fun headline(parts: List<CheckPart>): String {
 data class StatedBalance(
     val title: String,
     val balance: Figure,
-    val source: Long?,
+    /** The line that states it, to open it at its row. Null if a list states it by leaving it out. */
+    val line: Long?,
+    /** Its figure as it would be typed, if one line states it, so that a misread one can be corrected. */
+    val typed: String? = null,
 )
 
 /** One of our amounts between two statements, with our balance after it. */
@@ -67,6 +71,8 @@ data class BreakView(
     val to: StatedBalance,
     val rows: List<BreakRow>,
     val findings: List<Finding>,
+    /** A payment of the difference, to be checked and saved. */
+    val add: PaymentForm? = null,
 )
 
 /** The page of the statement balances of one account in one asset. */
