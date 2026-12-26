@@ -1,0 +1,86 @@
+package com.moneymanager.pages.checks
+
+import com.moneymanager.pages.frame.PageRef
+import com.moneymanager.pages.parts.Figure
+import com.moneymanager.pages.parts.Standing
+
+/**
+ * One thing that was compared: an account in one asset, a comparison, or a tax year of a job. [says] is how it
+ * differs, and is empty if it agrees.
+ */
+data class CheckLine(
+    val ref: PageRef?,
+    val title: String,
+    val about: String,
+    val says: String = "",
+) {
+    val agrees: Boolean get() = says.isEmpty()
+}
+
+/** What was worked out of one kind, those that don't agree first. */
+data class CheckPart(
+    val lines: List<CheckLine>,
+) {
+    val differing: List<CheckLine> get() = lines.filterNot { it.agrees }
+    val agreeing: List<CheckLine> get() = lines.filter { it.agrees }
+}
+
+/** The number at the top: of what was compared, how much doesn't agree. */
+fun headline(parts: List<CheckPart>): String {
+    val all = parts.sumOf { it.lines.size }
+    val differ = parts.sumOf { it.differing.size }
+    return when {
+        all == 0 -> "Nothing to check yet"
+        differ == 0 && all == 1 -> "It agrees"
+        differ == 0 -> "All $all agree"
+        else -> "$differ of $all ${if (differ == 1) "doesn't" else "don't"} agree"
+    }
+}
+
+/** A balance that a statement states, which leads to where it was read. */
+data class StatedBalance(
+    val title: String,
+    val balance: Figure,
+    val source: Long?,
+)
+
+/** One of our amounts between two statements, with our balance after it. */
+data class BreakRow(
+    val transaction: Long,
+    val leg: Long,
+    val date: String,
+    val description: String,
+    val amount: Figure,
+    val after: String,
+)
+
+/** One thing that explains a whole difference by itself. It is only ever a hint, and leads to where it is settled. */
+data class Finding(
+    val says: String,
+    val ref: PageRef? = null,
+)
+
+/** Where the difference changed: between the last balance that was right and the first that wasn't. */
+data class BreakView(
+    val says: String,
+    val from: StatedBalance,
+    val to: StatedBalance,
+    val rows: List<BreakRow>,
+    val findings: List<Finding>,
+)
+
+/** The page of the statement balances of one account in one asset. */
+data class BalancePage(
+    val title: String,
+    val account: Long?,
+    /** Until when it agrees, and what differs since. */
+    val verdict: List<Verdicts>,
+    /** The newest first. */
+    val breaks: List<BreakView>,
+    val agreeing: List<StatedBalance>,
+)
+
+data class Verdicts(
+    val standing: Standing,
+    val says: String,
+)

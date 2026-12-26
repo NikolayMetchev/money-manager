@@ -311,6 +311,10 @@ exclude:
       - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/AccountPane.kt
       - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/OtherPanes.kt
       - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/Parts.kt
+      - screens/checks/src/commonMain/kotlin/com/moneymanager/screens/checks/BalancePane.kt
+      - screens/checks/src/commonMain/kotlin/com/moneymanager/screens/checks/ChecksListPane.kt
+      - screens/checks/src/commonMain/kotlin/com/moneymanager/screens/checks/ComparisonPane.kt
+      - screens/checks/src/commonMain/kotlin/com/moneymanager/screens/checks/EventPane.kt
       - screens/todo/src/commonMain/kotlin/com/moneymanager/screens/todo/QuestionPane.kt
       - screens/why/src/commonMain/kotlin/com/moneymanager/screens/why/SourceScreen.kt
       # [5] — each receiver is the database, whose generated queries the check runs.

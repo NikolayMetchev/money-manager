@@ -2935,9 +2935,9 @@ app/ui/imports/payslips/src/commonTest/kotlin/com/moneymanager/ui/screens/paysli
 
 == Reconciliation
 app/ui/imports/reconciliation/src/commonTest/kotlin/com/moneymanager/ui/screens/reconciliation/BalanceReconciliationScreenTest.kt
-  aDuplicatedTransactionShowsAsOneBreakWithItsSuspects
-  aSingleDiscrepancyAppearsUnderNotReconciled
-  aFullyReconciledSeriesIsHiddenUntilAskedFor
+  aDuplicatedTransactionShowsAsOneBreakWithItsSuspects -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/BalancePagesTest.kt: an amount of ours that is there twice is named
+  aSingleDiscrepancyAppearsUnderNotReconciled -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/BalancePagesTest.kt: a break lies between the last right and the first wrong statement with its payments
+  aFullyReconciledSeriesIsHiddenUntilAskedFor -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/BalancePagesTest.kt: an account that agrees is listed as agreeing and keeps its balances folded
   aStatementBalanceOpensTheRowThatReportedIt
 app/ui/imports/reconciliation/src/commonTest/kotlin/com/moneymanager/ui/screens/reconciliation/CardLast4ScreenTest.kt
   listsEachUnassignedCardOnceWithItsTransactionCount -> pages/todo/src/jvmTest/kotlin/com/moneymanager/pages/todo/ToDoPagesTest.kt: a card is asked about once with all of its payments
@@ -2946,53 +2946,53 @@ app/ui/imports/reconciliation/src/commonTest/kotlin/com/moneymanager/ui/screens/
   cardMatchedOnlyByAPatternPointsToTheAccountEditor -> differs
   explainsWhenNoStrategyReferencesCards -> differs
 app/ui/imports/reconciliation/src/commonTest/kotlin/com/moneymanager/ui/screens/reconciliation/ReconciliationBulkMatchTest.kt
-  acceptingANearMatchStoresItAsAMatch
-  aFocusRequestOpensTheWalletAndMonthItNamesAndIsConsumed
-  aFocusRequestOnASettledMovementOpensTheMatchedTab
-  aFocusRequestScrollsToTheMovementFarDownTheList
-  acceptAllAtEveryLevelStoresEveryNearMatchBeneathItInOneBatch
-  acceptAllOnTheNearSectionStoresOnlyTheNearMatchesItLists
-  acceptAllReloadsLegsOnlyAfterTheLastChunk
-  theMatchedTabOffersAcceptAllForAutoMatchedRows
-  theNearMatchesAcceptAllOffersOnlyTheNearMatchesItLists
-  theBulkButtonsAreDisabledWhileABulkRunIsInProgress
+  acceptingANearMatchStoresItAsAMatch -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: saying that a nearly agreeing pair is right keeps it as said
+  aFocusRequestOpensTheWalletAndMonthItNamesAndIsConsumed -> differs
+  aFocusRequestOnASettledMovementOpensTheMatchedTab -> differs
+  aFocusRequestScrollsToTheMovementFarDownTheList -> differs
+  acceptAllAtEveryLevelStoresEveryNearMatchBeneathItInOneBatch -> differs
+  acceptAllOnTheNearSectionStoresOnlyTheNearMatchesItLists -> differs
+  acceptAllReloadsLegsOnlyAfterTheLastChunk -> differs
+  theMatchedTabOffersAcceptAllForAutoMatchedRows -> differs
+  theNearMatchesAcceptAllOffersOnlyTheNearMatchesItLists -> differs
+  theBulkButtonsAreDisabledWhileABulkRunIsInProgress -> differs
 app/ui/imports/reconciliation/src/commonTest/kotlin/com/moneymanager/ui/screens/reconciliation/ReconciliationLinkPickerTest.kt
-  showsUnlinkedEntriesAndLinksOnlyUnambiguousSuggestions
-  thePickerOffersOnlyUnclaimedLegsAndStoresTheSelection
+  showsUnlinkedEntriesAndLinksOnlyUnambiguousSuggestions -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: the suggested account is the closest and none is taken from a tie
+  thePickerOffersOnlyUnclaimedLegsAndStoresTheSelection -> differs
   thePickerBooksTheMissingFeeAndMatchesItWithTheSelection
   thePickerLinksTheSourceMovementAndAMatchedCandidate
-  aStoredMatchCanBeUnmatched
-  matchedAcceptAllStoresOnlyTheNotAcceptedMatchesOnScreen
-  linksAWalletToAnAccountAnotherWalletAlreadyMirrors
+  aStoredMatchCanBeUnmatched -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: a person says that two are the same and later that they are not
+  matchedAcceptAllStoresOnlyTheNotAcceptedMatchesOnScreen -> differs
+  linksAWalletToAnAccountAnotherWalletAlreadyMirrors -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: two of theirs can be one account of ours and each other can be made
   showsARefusedLinkOnTheWalletItWasFor
 app/ui/imports/reconciliation/src/commonTest/kotlin/com/moneymanager/ui/screens/reconciliation/ReconciliationModelTest.kt
-  groupsByWalletNameThenMonth
-  pickerListsUnclaimedLegsOfTheWalletWithinTheWindowOldestFirst
-  pickerShowsALegASiblingWalletsNearMatchClaims
-  pickerShowsExactAndStoredMatchesWithoutAllowingReselection
-  aMovementIsEveryUnmatchedLegOfItsRowOnTheWallet
-  eachMovementIsListedOnceWithAllItsUnmatchedLegs
-  selectionTotalsArePerAsset
+  groupsByWalletNameThenMonth -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: an event is listed once with all of its amounts under our account and month
+  pickerListsUnclaimedLegsOfTheWalletWithinTheWindowOldestFirst -> differs
+  pickerShowsALegASiblingWalletsNearMatchClaims -> differs
+  pickerShowsExactAndStoredMatchesWithoutAllowingReselection -> differs
+  aMovementIsEveryUnmatchedLegOfItsRowOnTheWallet -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: an event is listed once with all of its amounts under our account and month
+  eachMovementIsListedOnceWithAllItsUnmatchedLegs -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: an event is listed once with all of its amounts under our account and month
+  selectionTotalsArePerAsset -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: what is chosen is added up for each asset
   missingFeeIsTheOutflowTheSourceTookOnTopOfTheSelection
   noMissingFeeWhenBalancedOrSelectionIsLarger
   noMissingFeeWhenTheOutflowsSpanSeveralAccounts
 app/ui/imports/reconciliation/src/commonTest/kotlin/com/moneymanager/ui/screens/reconciliation/ReconciliationWalletListTest.kt
-  explainsHowToStartWhenThereAreNoSources
-  listsAWalletItCannotLinkWithASuggestion
-  moneyManagerSourceHasDistinctSectionsForTheImportedAndLocalLedgers
-  tabsShowOnlyWalletsWithOrWithoutASuggestion
+  explainsHowToStartWhenThereAreNoSources -> screens/checks/src/jvmTest/kotlin/com/moneymanager/screens/checks/ChecksScreensTest.kt: with nothing to compare it says how to start
+  listsAWalletItCannotLinkWithASuggestion -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: an account of theirs that nothing names is asked about and linked
+  moneyManagerSourceHasDistinctSectionsForTheImportedAndLocalLedgers -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: what only one side has comes first and what agrees is counted
+  tabsShowOnlyWalletsWithOrWithoutASuggestion -> differs
   searchesUnlinkedWalletNamesAndLinkedAccountNames
   reusesWalletPlansAfterReopeningTheScreen
-  createAllCreatesAndLinksAnAccountPerWallet
-  createNewAccountOpensTheDialogPrefilledWithTheWalletName
-  anAutoLinkInterruptedByItsOwnLinkUpdateIsNotReportedAsAFailure
+  createAllCreatesAndLinksAnAccountPerWallet -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: two of theirs can be one account of ours and each other can be made
+  createNewAccountOpensTheDialogPrefilledWithTheWalletName -> differs
+  anAutoLinkInterruptedByItsOwnLinkUpdateIsNotReportedAsAFailure -> differs
   walletControlsAreDisabledWhileCreateAllRuns
 app/ui/imports/reconciliation/src/commonTest/kotlin/com/moneymanager/ui/screens/reconciliation/SourceOnlyRowsScreenTest.kt
-  ignoreAllAtTheSectionExcludesEveryMovementBeneathIt
-  ignoringASourceOnlyTradeExcludesIt
-  thePickerCopiesASourceOnlyTradeToTheLinkedAccountAndMatchesIt
-  thePickerAsksWhereACopyGoesOnAnAccountNoLinkDecides
-  thePickerCopiesToTheAccountChosenForTheSideNoLinkDecides
+  ignoreAllAtTheSectionExcludesEveryMovementBeneathIt -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: a month of theirs is ignored at once
+  ignoringASourceOnlyTradeExcludesIt -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: an ignored event can be taken back
+  thePickerCopiesASourceOnlyTradeToTheLinkedAccountAndMatchesIt -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: counting one of theirs shows what it changes before it does
+  thePickerAsksWhereACopyGoesOnAnAccountNoLinkDecides -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: an account of theirs that is not linked is asked for before the event is counted
+  thePickerCopiesToTheAccountChosenForTheSideNoLinkDecides -> pages/checks/src/jvmTest/kotlin/com/moneymanager/pages/checks/ComparisonPagesTest.kt: an account of theirs that is not linked is asked for before the event is counted
   copyAllConfirmsWhatItBooksThenCopiesEveryRowBeneathIt
   copyAllAsksWhereRowsToAnAccountNoLinkDecidesGo
 

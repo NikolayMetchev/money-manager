@@ -25,6 +25,7 @@ import com.moneymanager.files.lastModifiedEpochMs
 import com.moneymanager.files.readBytes
 import com.moneymanager.localsettings.desktopLocalSettings
 import com.moneymanager.pages.accounts.AccountsPages
+import com.moneymanager.pages.checks.ChecksPages
 import com.moneymanager.pages.frame.APPEARANCE
 import com.moneymanager.pages.frame.DeviceMemory
 import com.moneymanager.pages.frame.LAST_PLACE
@@ -36,6 +37,7 @@ import com.moneymanager.pages.todo.ToDoPages
 import com.moneymanager.pages.transactions.TransactionPages
 import com.moneymanager.pages.why.WhyPages
 import com.moneymanager.screens.accounts.AccountsScreens
+import com.moneymanager.screens.checks.ChecksScreens
 import com.moneymanager.screens.frame.AppFrame
 import com.moneymanager.screens.frame.ErrorScreen
 import com.moneymanager.screens.todo.ToDoScreens
@@ -90,6 +92,7 @@ fun main(args: Array<String>) {
                 val accounts =
                     AccountsPages(ledger.database, { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) }, stamp)
                 val why = WhyPages(ledger.database, stamp)
+                val checks = ChecksScreens(ChecksPages(ledger.database, stamp))
                 val toDo =
                     ToDoScreens(ToDoPages(ledger.database, { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) }, stamp))
                 val transactions = TransactionScreens(TransactionPages(ledger.database, stamp, this))
@@ -105,7 +108,14 @@ fun main(args: Array<String>) {
                     ) {
                         val databaseMemory = memory.database(ledger.location)
                         AppFrame(
-                            listOf(transactions, WhyScreens(why, toDo.extras(transactions)), AccountsScreens(accounts), sources, toDo),
+                            listOf(
+                                transactions,
+                                WhyScreens(why, toDo.extras(transactions)),
+                                AccountsScreens(accounts),
+                                checks,
+                                sources,
+                                toDo,
+                            ),
                             opensWith,
                             memory.device[APPEARANCE],
                             people = pages::people,
