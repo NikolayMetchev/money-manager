@@ -182,15 +182,17 @@ data class FigurePart(
 )
 
 /**
- * The days that a record pays for: the [month] or [week] of the year that it states, else its [payDay] alone. The year is
- * the one that began last on [yearStart] (MM-dd), on or before the pay day.
+ * The days that a record pays for: the [month] or [week] of the year that it states, else its [payDay] alone. A [number]
+ * that doesn't say which of the two it counts is the one that is nearer to the pay day. The year is the one that began last
+ * on [yearStart] (MM-dd), on or before the pay day, and without it the calendar year.
  */
 @Serializable
 data class PayPeriodPart(
     val payDay: Value,
-    val yearStart: String = "01-01",
+    val yearStart: Value? = null,
     val month: Value? = null,
     val week: Value? = null,
+    val number: Value? = null,
 )
 
 @Serializable

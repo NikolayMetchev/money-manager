@@ -463,9 +463,12 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   document. The list was in [the design](../design/ui/pay.md#what-has-to-be-added). The old tests of the payslip and P60
   planners that are about figures and missing payslips are taken over. Those about how labels are read are U15b's, and those
   about the lists and what a form starts from are U16's.
-- [ ] **U15b. What pay needs from the strategies.** Figures for every deduction and contribution and their totals so far,
-  pensions named after their provider, pay periods, and a strategy that reads what a person typed on a PDF's page. Done
-  after U15a and before U16.
+- [x] **U15b. What pay needs from the strategies.** Deductions and contributions have figures and their totals so far are
+  read, pensions are named after their provider, expenses are left out of gross pay, payslips state their period, and
+  `Typed pay` reads what a person typed on a PDF's page. A line counts towards one figure, so what was given up for a
+  pension is U15c.
+- [ ] **U15c. What was given up for a pension.** It counts as gross pay, so it has no figure of its own, and the year so far
+  that a payslip prints for it isn't checked. It takes over the running total tests of a sacrifice. Done before U16.
 - [ ] **U16. Build:** Pay. It takes over what is left of the old tests of the payslip and P60 planners: the lists of what needs
   attention and what a form starts from.
 - [x] **U17. Design:** [Checks](../design/ui/checks.md). A balance that doesn't agree is shown with what could explain it, and
