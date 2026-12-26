@@ -71,6 +71,7 @@ kmp_library(
         "//utils/parsers/qif",
         "//utils/parsers/xlsx",
         "//utils/regex",
+        "//utils/rest",
         "@maven_kmp//:cryptography_core",
         "@maven_kmp//:cryptography_random",
         "@maven_kmp//:kotlinx_coroutines_core",

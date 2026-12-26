@@ -194,7 +194,7 @@ Reading a strategy's 24 files again, or the first year's import, alters thousand
 | A rename | The old name is shown again | `Edit.Rename` |
 | A merge | Both are as they were | `RequestDecision.Withdraw` |
 | An account was made by hand | It goes, if nothing uses it | `Edit.Delete` |
-| A category made, renamed, moved or removed | It is as before, and so are the payments that had it | `Edit.ChangeCategory`, `RemoveCategory`, `RestoreCategory` |
+| A category made, renamed, moved or removed | It is as before, and so are the payments that had it and the categories that moved up out of it | `Edit.ChangeCategory`, `RemoveCategory`, `RestoreCategory` |
 | An undo | It is done again: "Do it again" | `RequestDecision.DecideAgain`, and the opposite of the rest |
 
 - **It reverses only what is still as that change left it.** A later change of the same fact wins, and is listed as "changed
