@@ -11,7 +11,6 @@ import kotlinx.datetime.number
 import kotlinx.datetime.plus
 import kotlinx.serialization.Serializable
 
-private const val SHORT = 3
 private const val MONTHS_OF_YEAR = 12
 private const val LAST_OF_DECEMBER = 31
 
@@ -154,5 +153,3 @@ private fun range(span: DateSpan): String {
         else -> "${dateText(from, withYear = from.year != to.year)} to ${dateText(to, withYear = from.year != to.year)}"
     }
 }
-
-internal fun shortDay(day: LocalDate): String = "${day.day} ${monthName(day).take(SHORT)}"

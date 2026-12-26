@@ -688,6 +688,11 @@ exclude:
       - app/ui/foundation/src/commonMain/kotlin/com/moneymanager/ui/navigation/Screen.kt
   - name: UnusedSymbol
     paths:
+      # [2] - only the web and Android entry points, which the scan has no modules for, use these.
+      - screens/shell/src/commonMain/kotlin/com/moneymanager/screens/shell/ImportedDatabase.kt
+      - screens/shell/src/commonMain/kotlin/com/moneymanager/screens/shell/Session.kt
+      # [5] - `reference` is read by `get` in the same class.
+      - core/engine/src/jvmAndroidMain/kotlin/com/moneymanager/core/engine/Droppable.kt
       # [5] — v2's desktop entry point: main() and the functions it calls in the same file, reported in some scans
       # only.
       - screens/desktop/src/main/kotlin/com/moneymanager/screens/desktop/Main.kt

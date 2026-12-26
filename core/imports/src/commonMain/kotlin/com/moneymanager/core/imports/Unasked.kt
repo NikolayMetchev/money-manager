@@ -134,5 +134,3 @@ private fun Adding.waitingFor(sources: Set<SourceKey>): Adding {
                 },
     )
 }
-
-private fun FolderScan.sources(): Set<SourceKey> = found + downloads.map { it.batch.source }
