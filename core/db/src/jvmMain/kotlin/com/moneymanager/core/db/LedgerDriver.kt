@@ -8,6 +8,8 @@ import app.cash.sqldelight.driver.jdbc.ConnectionManager.Transaction
 import app.cash.sqldelight.driver.jdbc.JdbcCursor
 import app.cash.sqldelight.driver.jdbc.JdbcDriver
 import app.cash.sqldelight.driver.jdbc.JdbcPreparedStatement
+import org.sqlite.SQLiteConnection
+import org.sqlite.SQLiteErrorCode
 import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.PreparedStatement
@@ -40,6 +42,22 @@ internal class LedgerDriver(
     private val broken: MutableSet<Connection> = ConcurrentHashMap.newKeySet()
     private val statements = ConcurrentHashMap<Connection, MutableMap<Int, Kept>>()
     private val listeners = linkedMapOf<String, MutableSet<Query.Listener>>()
+
+    /** Writes the database to a new file at [path], all pages in one step, so that no write comes in between. */
+    fun backupTo(path: String) {
+        val connection = getConnection()
+        try {
+            val database = connection.unwrap(SQLiteConnection::class.java).database
+            val result = database.backup("main", path, null, BUSY_PAUSE_MILLIS, BUSY_TIMEOUT_MILLIS / BUSY_PAUSE_MILLIS, ALL_PAGES)
+            if (result !=
+                SQLiteErrorCode.SQLITE_OK.code
+            ) {
+                throw SQLException("The database couldn't be copied: ${SQLiteErrorCode.getErrorCode(result)}")
+            }
+        } finally {
+            closeConnection(connection)
+        }
+    }
 
     override var transaction: Transaction?
         get() = transactions.get()
@@ -193,3 +211,6 @@ internal class LedgerDriver(
         notified.forEach(Query.Listener::queryResultsChanged)
     }
 }
+
+private const val BUSY_PAUSE_MILLIS = 100
+private const val ALL_PAGES = -1

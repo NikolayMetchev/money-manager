@@ -17,6 +17,7 @@ kmp_library(
     android = True,
     android_deps = ["@maven_kmp//:cryptography_provider_jdk"],
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    jvm_android_srcs = glob(["src/jvmAndroidMain/kotlin/**/*.kt"]),
     jvm_deps = ["@maven_kmp//:cryptography_provider_jdk"],
     keep_deps = [
         "@maven_kmp//:cryptography_provider_jdk",
@@ -30,6 +31,7 @@ kmp_library(
         "macosArm64",
         "mingwX64",
     ],
+    non_jvm_srcs = glob(["src/nonJvmMain/kotlin/**/*.kt"]),
     plugins = ["serialization"],
     visibility = ["//visibility:public"],
     web_deps = ["@maven_kmp//:cryptography_provider_webcrypto"],

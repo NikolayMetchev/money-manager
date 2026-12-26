@@ -31,6 +31,7 @@ kmp_library(
     jvm_deps = [
         "@maven_kmp//:sqldelight_sqlite_driver",
         "@maven_kmp//:sqldelight_jdbc_driver",
+        "@maven_kmp//:org_xerial_sqlite_jdbc",
     ],
     jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
     keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],

@@ -6,6 +6,7 @@ import com.moneymanager.test.core.db.testLedgers
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -25,6 +26,22 @@ class CopiesTest {
             assertFalse(ledger.database.setupDone())
             assertTrue(ledger.write(recorded.writes))
             assertTrue(ledger.database.setupDone())
+        }
+
+    @Test
+    fun a_copy_holds_what_is_saved_under_the_same_mark() =
+        withLedger { ledger ->
+            ledger.database.completeSetup()
+
+            ledger.onCopy { copy ->
+                assertTrue(copy.database.setupDone())
+                assertEquals(
+                    ledger.mark(),
+                    copy.database.ledgerQueries
+                        .mark()
+                        .awaitAsOne(),
+                )
+            }
         }
 
     @Test

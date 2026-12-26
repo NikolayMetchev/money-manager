@@ -226,7 +226,33 @@ changed:
   the rest. It is built again once more than one record in ten is another.
 
 Both are optimisations, and tests compare them with reading and indexing everything, also after another program's writes.
-They take some hundreds of megabytes on a hundred thousand payments and are let go when the database is closed.
+They take some hundreds of megabytes on a hundred thousand payments. They are let go when the database is closed, and on
+the JVM and Android before anything fails for lack of memory, after which the next change reads everything again.
+
+A preview works on a [copy of the database](../ui/sources.md#the-report). On a computer and Android it is written to a file
+without passing through memory, on a computer page by page.
+
+### What still grows with the database
+
+The rest of a preview grows with the database, as making it independent would take keeping a second record of what every
+write touched, which is more to get wrong than the time is worth. Measured on a sample of 100,000 payments, warm, on a
+computer's JVM:
+
+| | Time |
+|---|---:|
+| A merge or rename of an account with 4,800 payments | about 5.5 s |
+| Saying that one payment didn't happen | about 2.5 s |
+| Of those: the copy | 0.2 s |
+| Of those: what edits and decisions say, read before the change and again after it | 0.5 s each time |
+| Of those: recognising every account and asset again, for a merge or rename | 0.7 s |
+
+- **The first preview** after opening a database, or after a source wrote, also reads and indexes every record: about twice
+  as long as a later one, or more.
+- **What statements cover** is worked out over every record, about 0.1 s of each preview.
+- **On a phone** memory counts more than time. On an Android emulator, 20,000 payments preview within the 192 MB an app
+  gets by default, and keep 70 MB. 50,000 need the large heap (`largeHeap`), and keep 180 MB. 100,000 fit a large heap of
+  576 MB, keep 350 MB, and a merge there takes half a minute or more.
+
 
 ### Matching and summing trial
 
