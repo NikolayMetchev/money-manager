@@ -3,6 +3,7 @@ package com.moneymanager.remotestorage.googledrive.loopback
 import com.moneymanager.browser.BrowserLauncher
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.httpclient.platformHttpClient
+import com.moneymanager.remotestorage.NeedsPerson
 import com.moneymanager.remotestorage.RemoteAuthException
 import com.moneymanager.remotestorage.googledrive.DRIVE_FILE_SCOPE
 import com.moneymanager.remotestorage.googledrive.DRIVE_READONLY_SCOPE
@@ -12,6 +13,7 @@ import com.moneymanager.remotestorage.googledrive.GoogleDriveCredentials
 import com.moneymanager.remotestorage.googledrive.GoogleDriveProvider
 import com.moneymanager.remotestorage.googledrive.GoogleOAuth
 import com.moneymanager.remotestorage.googledrive.accessTokenExpiry
+import com.moneymanager.remotestorage.isUnattended
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.auth.Auth
 import io.ktor.client.plugins.auth.providers.BearerTokens
@@ -144,6 +146,8 @@ private suspend fun freshTokens(
             oauth.refresh(credentials, refresh).copy(refreshToken = refresh)
         } catch (expired: RemoteAuthException) {
             if ("invalid_grant" !in expired.message.orEmpty()) throw expired
+            // Signing in again opens a browser. The dead token stays until someone is there to replace it.
+            if (isUnattended()) throw NeedsPerson(NeedsPerson.What.SIGN_IN)
             accountStore.clear(credentials.clientId)
             performLoopbackSignIn(credentials, accountStore, browser, oauth, scopes)
         }

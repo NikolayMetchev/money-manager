@@ -1,8 +1,17 @@
 package com.moneymanager.core.db
 
+import app.cash.sqldelight.Query
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.db.SqlDriver
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /** An open database, which stays open until [close]. */
 class Ledger(
@@ -19,6 +28,9 @@ class Ledger(
     /** Why nothing can be changed, or null when it can. */
     val writeLock: String? get() = gate.locked
 
+    /** [writeLock] as it changes. */
+    val writeLocks: StateFlow<String?> = gate.locks
+
     /** From now on every write fails with [LedgerLockedException] giving [reason]. Reading goes on. */
     fun lockWrites(reason: String) {
         gate.locked = reason
@@ -30,6 +42,22 @@ class Ledger(
 
     /** The random value that every write replaces, by which two copies of the database are told apart. */
     suspend fun mark(): String = database.ledgerQueries.mark().awaitAsOne()
+
+    /**
+     * The [mark] now, and again after every save through this ledger. A save by another program isn't seen. It ends
+     * quietly when the ledger is closed.
+     */
+    fun marks(): Flow<String> =
+        callbackFlow {
+            val query = database.ledgerQueries.mark()
+            val listener = Query.Listener { val _ = trySend(Unit) }
+            query.addListener(listener)
+            val _ = trySend(Unit)
+            awaitClose { query.removeListener(listener) }
+        }.conflate()
+            .map { mark() }
+            .catch { if (!isClosed) throw it }
+            .distinctUntilChanged()
 
     /** A compacted copy of the whole database, as the bytes of a database file. It is taken under a write lock too. */
     suspend fun image(): ByteArray = takeImage()
@@ -73,4 +101,10 @@ interface LedgerStore {
 
     /** The databases that can be listed, for a platform without a file dialog. */
     suspend fun stored(): List<String> = emptyList()
+
+    /** Where a database called [name] would be, next to the one at [location]. */
+    fun beside(
+        location: String,
+        name: String,
+    ): String = name
 }

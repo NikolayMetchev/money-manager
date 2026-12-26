@@ -442,8 +442,8 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   people, assets and categories, [what comes in](../design/ui/setup-imports.md), and [the database and the
   device](../design/ui/setup-database.md), with what is done when two copies in the cloud differ.
 - [ ] **U21a. What Set-up needs from the engine.** A favourite, what an asset is shown as, removing a category with those
-  inside it, what the catalogue added, renaming and removing connections, weekend days of a location, and a cloud copy that
-  says when and where it was saved and keeps the one not chosen. The lists are in [Set-up](../design/ui/setup.md#what-has-to-be-added),
+  inside it, what the catalogue added, renaming and removing connections and weekend days of a location. What the cloud copy
+  needs came with U27a. The lists are in [Set-up](../design/ui/setup.md#what-has-to-be-added),
   [what comes in](../design/ui/setup-imports.md#what-has-to-be-added) and [the database
   page](../design/ui/setup-database.md#what-has-to-be-added). Done before U22.
 - [ ] **U22. Build:** Set-up, with people and assets. Changing a location becomes a change of the engine, which matches
@@ -462,9 +462,10 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [ ] **U26. Build:** Spending, with charts
 - [x] **U27. Design:** [The wizard, the overview and locking](../design/ui/wizard.md). The dashboard is a place called
   Overview, a locked database says so on every page in the same way, and of two copies that differ one is set aside as a file.
-- [ ] **U27a. What the cloud copy needs.** Its state is complete and watched, looking at the cloud asks nothing, two copies
-  can be told apart, and the one that isn't chosen is kept as a file. The list is in [the
-  design](../design/ui/wizard.md#what-has-to-be-added). Done before U28.
+- [x] **U27a. What the cloud copy needs.** `CloudDatabases.status` is watched and gives the word, the lock and the trouble,
+  and `look` asks nothing: what would open a browser or ask a password fails quietly. A copy says when and by which device
+  it was uploaded, the device keeps the last change that the two agreed at, and whichever copy loses is set aside as a
+  database, also for [Set-up](../design/ui/setup-database.md#two-copies-that-differ).
 - [ ] **U28. Build:** The wizard, the overview and locking
 
 **Then what goes across all of them:**

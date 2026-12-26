@@ -251,6 +251,9 @@ ORDER BY account, asset, id;
 changes:
 SELECT id FROM change ORDER BY id;
 
+lastChange:
+SELECT coalesce(max(id), 0) FROM change;
+
 transactionsForAccount:
 SELECT DISTINCT ledger_transaction.id AS id, ledger_transaction.event_date AS event_date, transaction_record.description AS description
 FROM leg JOIN ledger_transaction ON leg.transaction_id = ledger_transaction.id

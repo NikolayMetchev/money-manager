@@ -64,7 +64,7 @@ is, and a person chooses:
 │ From                  Jo's desktop             Jo's laptop                 │
 │ Size                  34 MB                    12 MB, compressed           │
 │                                                                            │
-│ The one you don't choose is kept here as a file, "Home (not chosen)".      │
+│ The one you don't choose is kept here as "Home, set aside 2026-02-05".     │
 │                                                                            │
 │        Keep this one      Take the cloud's      Decide later               │
 └────────────────────────────────────────────────────────────────────────────┘
@@ -82,7 +82,7 @@ is, and a person chooses:
 ```
 ┌─ Databases ───────────────────────────────────────────────────────────┐
 │ ● Home          /home/jo/money_manager_2.db          in the cloud     │
-│ ○ Home (not chosen)   /home/jo/home-4-february.db                     │
+│ ○ Home, set aside 2026-02-05   /home/jo/Home, set aside 2026-02-05.db │
 │ ○ Try things    /home/jo/try.db                                       │
 │                                                                       │
 │ New…   Open a file…   Open from the cloud…   New, with sample data    │
@@ -163,7 +163,7 @@ It is reached from Set-up, from the message that the database is locked, and fro
 | The file isn't a database of this app | "This file is not a Money Manager database." Nothing is changed |
 | The wrong password | "That password doesn't open it" |
 | Two databases have the name in the cloud | Both are offered, with when each was saved |
-| The name is taken | "There is one called Home already", and "Replace it" or another name |
+| The name is taken | "There is one called Home already", and "Replace it" or another name. What is replaced is set aside, if the password opens it |
 | The network goes while saving | The copy in the cloud is as it was, and it says "Changes not saved yet" |
 | The database is locked | It can be read, copied and switched away from |
 
@@ -172,17 +172,11 @@ It is reached from Set-up, from the message that the database is locked, and fro
 | For | There is | How fast |
 |---|---|---|
 | The counts and size | `StatusQueries.status`, the file's size | 10 seconds |
-| The cloud | `CloudDatabases.status`, `check`, `browse` | As the network |
+| The cloud | `CloudDatabases.status`, which is watched and asks nothing, and `look`, `check`, `browse` | `status` at once, the others as the network |
 | Databases | `Databases.known` | At once |
 | Credentials | `CredentialVault.state` | At once |
 
 ### What has to be added
-
-**Before the pages can be built** ([U21a](../../plan/README.md#u-pages)):
-
-- **A copy in the cloud says when it was saved and by which device.** `CloudCopy` has a mark and a size, which can't be told
-  apart by a person.
-- **The copy that isn't chosen is saved first,** as a database on this device, when two differ.
 
 **With the page** (U22):
 

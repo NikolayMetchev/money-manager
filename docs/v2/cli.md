@@ -40,7 +40,8 @@ credentials file when the database has none.
 The copy that was connected in the app is used as it is here. It is fetched first when the database isn't on this device,
 or with `--hydrate`. While a newer copy is known to be in the cloud nothing can be changed here: run `mm download`. A copy
 that this device never saw is only written over by `upload --replace-cloud`, and changes that are not in the cloud are only
-lost by `--discard-changes` or a person saying so. `--drop-local` keeps the database here when the cloud doesn't have it
+given up by `--discard-changes` or a person saying so. Whichever copy loses is first written to a database of its own beside
+this one, such as `books, set aside 2026-07-04.db`. `--drop-local` keeps the database here when the cloud doesn't have it
 as it is. `sql` deletes again a database that was fetched only for it.
 
 ## The envelope
@@ -201,7 +202,8 @@ connection that fails never stops the others.
 
 Replaces the database here by the cloud copy. `--copy` chooses when two devices uploaded without seeing each other; the
 marks are listed. The other copy stays in the cloud, so `standing` is then `bothChanged` and it exits 3, until
-`mm upload --replace-cloud` keeps only this one. Prints `{ database, name, standing, moved }`.
+`mm upload --replace-cloud` keeps only this one. Prints `{ database, name, standing, moved, setAside }`: `setAside` lists
+the databases on this device that now hold what was given up.
 
 ### `upload [--replace-cloud]`
 

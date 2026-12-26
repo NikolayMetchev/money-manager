@@ -629,6 +629,8 @@ exclude:
       - app/ui/foundation/src/commonMain/kotlin/com/moneymanager/ui/navigation/Screen.kt
   - name: UnusedSymbol
     paths:
+      # [2] - temporary: SIGN_IN: used only higher in the stack. This line goes with the first use.
+      - app/remotestorage/core/src/commonMain/kotlin/com/moneymanager/remotestorage/Unattended.kt
       # [2] - temporary: feeAccountsInForce: used only higher in the stack. This line goes with the first use.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/FeeAccounts.kt
       # [2] - temporary: foreignKeyProblems: used only higher in the stack. This line goes with the first use.
