@@ -126,7 +126,7 @@ private fun Waiting.fits(
         (filter.to == null || day <= filter.to.toString()) &&
         (filter.source == null || filter.source in sources) &&
         (filter.people.isEmpty() || all.any { it.account in owned }) &&
-        (text.isEmpty() || (descriptions + all.map { it.accountName }).any { it.contains(text, ignoreCase = true) }) &&
+        (text.isEmpty() || says(text, all)) &&
         all.any { line ->
             val size = line.amount.abs()
             (filter.account == null || line.isOn(filter.account)) &&
@@ -134,6 +134,15 @@ private fun Waiting.fits(
                 (filter.atLeast == null || size >= filter.atLeast) &&
                 (filter.atMost == null || size <= filter.atMost)
         }
+}
+
+private fun Waiting.says(
+    text: String,
+    all: List<Line>,
+): Boolean {
+    val size = typedSize(text)
+    return (descriptions + all.map { it.accountName }).any { it.contains(text, ignoreCase = true) } ||
+        (size != null && all.any { it.amount.abs().compareTo(size) == 0 })
 }
 
 private fun Line.isOn(key: AccountKey): Boolean =

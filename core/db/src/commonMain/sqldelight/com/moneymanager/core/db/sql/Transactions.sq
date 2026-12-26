@@ -1,7 +1,8 @@
 -- What the Transactions place reads (core/queries). A part of the list is narrowed from a part of the transactions in date
 -- order, so each of these asks about some ids.
 
--- Those of which one of the texts has :text in it: the description, what a record calls it, an account or an attribute.
+-- Those of which one of the texts has :text in it: the description, what a record calls it, an account,
+-- an attribute or an identifier that a record gives it.
 transactionsMatchingText:
 SELECT t.id FROM ledger_transaction AS t
 WHERE t.id IN :ids AND (
@@ -9,6 +10,10 @@ WHERE t.id IN :ids AND (
     OR EXISTS (
         SELECT 1 FROM transaction_record_match AS m JOIN transaction_record AS r ON r.id = m.record_id
         WHERE m.transaction_id = t.id AND instr(lower(r.description), lower(:text)) > 0
+    )
+    OR EXISTS (
+        SELECT 1 FROM transaction_record_match AS m JOIN transaction_record_identifier AS i ON i.record_id = m.record_id
+        WHERE m.transaction_id = t.id AND instr(lower(i.value), lower(:text)) > 0
     )
     OR EXISTS (
         SELECT 1 FROM leg LEFT JOIN leg_account ON leg_account.leg_id = leg.id LEFT JOIN entity ON entity.id = leg_account.account_id

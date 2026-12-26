@@ -12,12 +12,16 @@ internal class TransactionMatching private constructor(
     /** The category asked for and those below it. */
     private val categories: Set<Long>,
 ) {
+    /** The amount that the text is, which is then found too. */
+    private val amountTyped = typedSize(filter.text)
+
     suspend fun keep(positions: List<TransactionPosition>): List<TransactionPosition> {
         if (positions.isEmpty()) return positions
         var kept = positions.map { it.id }.toSet()
         val queries = database.transactionsQueries
         if (filter.text.isNotBlank()) {
-            kept = kept.narrowedBy { queries.transactionsMatchingText(it, filter.text.trim()).awaitAsList() }
+            val named = kept.narrowedBy { queries.transactionsMatchingText(it, filter.text.trim()).awaitAsList() }
+            kept = named + ofAmount(kept - named)
         }
         filter.source?.let { source ->
             kept = kept.narrowedBy { queries.transactionsOfSource(it, source).awaitAsList() }
@@ -43,6 +47,15 @@ internal class TransactionMatching private constructor(
             kept = kept.filterTo(mutableSetOf()) { fits(legs[it].orEmpty()) }
         }
         return positions.filter { it.id in kept }
+    }
+
+    /** Those of which an amount is the one that was typed, of the asset asked for if one is. */
+    private suspend fun ofAmount(ids: Set<Long>): Set<Long> {
+        val size = amountTyped ?: return emptySet()
+        return legLines(database, ids.toList())
+            .filterValues { legs ->
+                legs.any { (filter.asset == null || it.asset.key == filter.asset) && it.amount.abs().compareTo(size) == 0 }
+            }.keys
     }
 
     private fun fits(legs: List<LegLine>): Boolean {

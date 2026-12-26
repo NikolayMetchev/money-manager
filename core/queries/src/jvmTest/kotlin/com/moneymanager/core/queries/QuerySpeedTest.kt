@@ -160,6 +160,8 @@ class QuerySpeedTest {
         timed("transactions, of an amount", Limits.PART) {
             transactions.page(TransactionFilter(atLeast = BigDecimal("1000000")), 100)
         }
+        // An amount typed in the box is looked for in the amounts of what the words don't find.
+        timed("transactions, an amount as words", Limits.PART) { transactions.page(TransactionFilter(text = "1000000.00"), 100) }
         timed("what a refund may refund", Limits.PART) { LikelyQueries(database).purchases(middle) }
         timed("what a payment may be joined with", Limits.PART) { LikelyQueries(database).matches(middle) }
 
