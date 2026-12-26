@@ -23,7 +23,6 @@ kmp_library(
         "js",
     ],
     deps = [
-        "//app/tasks",
         "//core/db",
         "//core/engine",
         "//core/imports",
@@ -37,6 +36,7 @@ kmp_library(
         "//utils/coroutines",
         "//utils/credentialvault",
         "//utils/importfilesource/core",
+        "//utils/tasks",
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:kotlinx_serialization_core",
@@ -50,7 +50,7 @@ kmp_test(
     associate = ":sources",
     common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
     device_deps = [
-        "//app/tasks",
+        "//utils/tasks",
         "//bazel/kmp/deps:kotlin_test",
         "//core/db",
         "//core/engine",
@@ -88,7 +88,6 @@ kmp_test(
         "js",
     ],
     deps = [
-        "//app/tasks",
         "//bazel/kmp/deps:kotlin_test",
         "//core/db",
         "//core/engine",
@@ -103,6 +102,7 @@ kmp_test(
         "//utils/bigdecimal",
         "//utils/credentialvault",
         "//utils/importfilesource/core",
+        "//utils/tasks",
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_coroutines_test",
         "@maven_kmp//:kotlinx_datetime",

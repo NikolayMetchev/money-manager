@@ -4,7 +4,7 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_export //core/db
 # gazelle:kmp_export //core/queries
-# gazelle:kmp_export //app/tasks
+# gazelle:kmp_export //utils/tasks
 # gazelle:kmp_keep_dep //pages/parts
 
 kmp_library(
@@ -24,9 +24,9 @@ kmp_library(
         "js",
     ],
     exports = [
-        "//app/tasks",
         "//core/db",
         "//core/queries",
+        "//utils/tasks",
     ],
     deps = [
         "//core/cloud",

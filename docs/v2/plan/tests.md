@@ -28,12 +28,8 @@ Each group has a box, which is ticked when all of its cases are covered.
 the old test -> core/engine/src/commonTest/kotlin/com/moneymanager/core/engine/SomeTest.kt: the new test
 ```
 
-A check compares the list with the code and with this page. It fails when
-
-- a test is added to the old app and isn't listed, such as one that comes with a fix from `main`,
-- a test is deleted and nothing covers it,
-- what covers a test doesn't exist,
-- a box is ticked too early, or not when it should be, or a number is wrong.
+The old tests went with the old app (X6), and with them the check that compared the list with the code. Read one on
+`main`, and keep the list and this page in step by hand.
 
 ### Kept as they are
 

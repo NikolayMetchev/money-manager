@@ -9,11 +9,11 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 # gazelle:kmp_export //pages/cloud
 # gazelle:kmp_export //core/cloud
 # gazelle:kmp_export //pages/parts
-# gazelle:kmp_export //app/tasks
+# gazelle:kmp_export //utils/tasks
 # gazelle:kmp_export //pages/frame
 # gazelle:kmp_export //pages/wizard
 # gazelle:kmp_export //core/session
-# gazelle:kmp_export //app/remotestorage/core
+# gazelle:kmp_export //utils/remotestorage
 # gazelle:kmp_export //utils/googledrive
 # gazelle:kmp_export //utils/importfilesource/core
 # gazelle:kmp_keep_dep //bazel/kmp/deps:compose_desktop_current_os jvmTest
@@ -35,8 +35,6 @@ kmp_library(
         "js",
     ],
     exports = [
-        "//app/remotestorage/core",
-        "//app/tasks",
         "//core/cloud",
         "//core/session",
         "//pages/cloud",
@@ -45,6 +43,8 @@ kmp_library(
         "//pages/wizard",
         "//utils/googledrive",
         "//utils/importfilesource/core",
+        "//utils/remotestorage",
+        "//utils/tasks",
     ],
     deps = [
         "//core/db",

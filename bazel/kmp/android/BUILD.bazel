@@ -7,7 +7,7 @@ load(":apk.bzl", "stamp_setting")
 
 # The Kotlin tools below run on AGP's classpath, whose Kotlin stdlib (2.2) comes before the toolchain's. They compile at the
 # toolchain's API version (2.5), so the compile does not stop a stdlib call newer than 2.2: that fails when the tool runs,
-# which //app/main/android:debug exercises. The rest is //bazel/kmp:kotlinc_options, which a target's own options replace.
+# which //screens/android:debug exercises. The rest is //bazel/kmp:kotlinc_options, which a target's own options replace.
 kt_kotlinc_options(
     name = "agp_kotlinc_options",
     warn = "error",

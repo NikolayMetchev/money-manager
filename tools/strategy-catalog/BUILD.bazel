@@ -7,19 +7,10 @@ load("//bazel/pages:pages.bzl", "tool_output_dir")
 kmp_library(
     name = "strategy-catalog",
     jvm_deps = [
-        "//app/db/read",
-        "//app/model/apistrategy",
-        "//app/model/core",
-        "//app/model/csvstrategy",
-        "//app/model/passthrough",
-        "//app/strategies",
-        "//app/strategycatalog",
-        "//app/model/calendar",
-        "@maven_kmp//:kotlinx_datetime",
-        "@maven_kmp//:strata_basics",
-        "//app/cryptodata",
         "//core/model",
         "//core/strategy",
+        "//tools/crypto-dataset",
+        "@maven_kmp//:strata_basics",
     ],
     jvm_srcs = glob(["src/main/kotlin/**/*.kt"]),
     visibility = ["//visibility:public"],
@@ -29,18 +20,10 @@ kmp_test(
     name = "test",
     associate = ":strategy-catalog",
     jvm_deps = [
-        "//app/db/read",
-        "//app/model/csvstrategy",
-        "//app/strategycatalog",
         "//bazel/kmp/deps:kotlin_test",
-        "@maven_kmp//:kotlinx_serialization_json",
-        "//app/model/calendar",
-        "@maven_kmp//:kotlinx_datetime",
-        "//app/model/core",
-        "//test/app/model/calendar",
-        "//app/cryptodata",
         "//core/model",
         "//core/strategy",
+        "//tools/crypto-dataset",
     ],
     jvm_srcs = glob(["src/test/kotlin/**/*.kt"]),
 )
@@ -53,7 +36,7 @@ java_binary(
     runtime_deps = [":strategy-catalog_jvm"],
 )
 
-# The strategy library, at strategy-library/ in this directory, for the Pages site.
+# The catalogue, at v2-catalogue/ in this directory, for the Pages site.
 tool_output_dir(
     name = "catalog_site",
     tool = ":tool",

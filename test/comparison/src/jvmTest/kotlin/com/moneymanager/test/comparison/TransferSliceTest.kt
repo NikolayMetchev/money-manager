@@ -9,7 +9,6 @@ import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.queries.DetailQueries
 import com.moneymanager.pages.ledger.LedgerPages
 import com.moneymanager.test.core.db.onTestDevice
-import com.moneymanager.test.reimportoracle.OracleCorpus
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -22,7 +21,7 @@ class TransferSliceTest {
     @Test
     fun `the Monzo and Marcus transfer has the same legs and evidence in every import order`() =
         runTest {
-            val files = assertNotNull(OracleCorpus.MONZO_MARCUS.gift().readFiles())
+            val files = assertNotNull(Corpus.MONZO_MARCUS.gift().readFiles())
             val [monzo, marcus] = files
             val routes = listOf(listOf(files), listOf(listOf(monzo), listOf(marcus)), listOf(listOf(marcus), listOf(monzo)))
             for (route in routes) {

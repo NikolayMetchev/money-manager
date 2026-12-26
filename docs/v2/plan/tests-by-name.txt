@@ -1,11 +1,10 @@
-# Every test of the old app, by name, in the groups of tests.md. `//bazel/checks:old_tests_listed_test` compares this with the
-# code. A test that is covered in v2 says by what:
+# Every test of the old app, by name, in the groups of tests.md. The tests are on `main`. One that is covered in v2 says by
+# what:
 #
 #   the old test -> core/engine/src/commonTest/kotlin/com/moneymanager/core/engine/SomeTest.kt: the new test
 #   the old test -> differs
 #
-# "differs" is for one that would fail in v2 on purpose, and needs a row in tests.md, "When the outcome differs". Once a test is
-# covered, it can be deleted with the code that it tests. Its line stays.
+# "differs" is for one that would fail in v2 on purpose, and needs a row in tests.md, "When the outcome differs". 
 
 == Kept as they are
 app/importfilesource/

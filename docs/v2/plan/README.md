@@ -13,30 +13,18 @@ Status: **for review**. How the [design](../design/) becomes the app, one pull r
 
 ## How it is built
 
-**The new app is built beside the old one, and the old one is deleted at the end.** Nearly every table changes, so moving
-screen by screen would need a translation between the two designs, which is thrown away afterwards.
+**The new app was built beside the old one, which was then deleted** (X6). The old one is on `main`.
 
-- **New modules get their final names at once,** in three new directories. Nothing has to be renamed later:
+- **The modules:**
 
   | Directory | Holds |
   |---|---|
   | `core/` | The model, database, engine, strategies, queries and services. Nothing that draws |
   | `pages/` | What each page shows and what can be done there, for every front end |
-  | `screens/` | How it looks: windows, phone and browser |
+  | `screens/` | How it looks, and the programs |
 
-- **New code never uses old code that will go,** and old code never uses new code. A check in the build sees to it. What
-  doesn't know about transactions, such as `utils/`, the cloud storage and background tasks, is kept and used by both.
-- **The old app works until the switch.** So it can always be asked what it would have done with the same file.
-
-```mermaid
-flowchart LR
-    F["The same files"] --> O["<b>Old app</b><br/>app/"] --> B1["Balances"]
-    F --> N["<b>New app</b><br/>core/, pages/, screens/"] --> B2["Balances"]
-    B1 --> C{"Equal?"}
-    B2 --> C
-    C -- yes --> T["Tick the box"]
-    C -- no --> Q["One of them is wrong.<br/>Find out which, and write it down"]
-```
+- **What `main` gives is kept as text:** `//test/comparison` gives the same files to v2 and checks the balances against
+  those the old app gave.
 
 ## Order
 
@@ -89,8 +77,8 @@ regularly, and a fix to something that v2 replaces brings its test.
 At least once for each part of this plan, and whenever `main` fixes something that v2 needs:
 
 1. Make a branch from `v2.0.0`, and merge `main` into it: `git merge origin/main`.
-2. Where they conflict, keep both. Outside `docs/v2` and the new directories, the result should be `main` and what v2 changed
-   on purpose. `git diff origin/main HEAD` shows whether it is.
+2. A fix to the old app conflicts, as its files are gone here: keep them deleted, and make the same fix in v2.
+   Elsewhere the result should be `main` and what v2 changed on purpose. `git diff origin/main HEAD` shows whether it is.
 3. Open a pull request into `v2.0.0`, and merge it **with a merge commit**. If it is squashed, git forgets that `main` was
    merged, and later ones bring up the same conflicts again.
 
@@ -102,19 +90,19 @@ protected. It would also break every branch and pull request that started from i
 - [ ] **G1. Settings of the branch.** `CI Passed` is required on `v2.0.0`. Merge commits are allowed, so that bringing in
   `main`, and the last merge, keep their history. *Only the owner can do this.*
 - [x] **G2. [Bring in `main`](#bringing-in-main)** for the first time, and write down how it is done.
-- [x] **G3. An empty new app.** The three directories with their first modules, the check that they don't use old code
+- [x] **G3. An empty new app.** (Its check went with the old app, in X6.) The three directories with their first modules, the check that they don't use old code
   (`//bazel/checks:old_and_new_apart_test`), and a second desktop program that opens an empty window (`bazel run
   //screens/desktop:app`). Its database is another file, so that it can't touch a real one.
-- [x] **G4. The comparison.** A test (`//test/comparison`) gives the same files to both apps and compares the [balance of
+- [x] **G4. The comparison.** A test (`//test/comparison`) gave the same files to both apps and compared the [balance of
   every account and asset](../differences/database/README.md#what-must-not-change). Differences that are intended are listed,
-  each with its reason. So are the files that v2 can't read yet, each with the item that changes that. It grows out of
-  `test/app/reimportoracle`, which has the files and reads the balances.
-- [x] **G5. The comparison on real files.** The same, for a folder and an old database on one's own computer: a program, which
-  [`RealFiles.kt`](../../../test/comparison/src/jvmMain/kotlin/com/moneymanager/test/comparison/RealFiles.kt) says how to
-  start. It also reads the API downloads that the old database kept. The old balances are the ones in that database, so they
-  have in them what was done there by hand. It only prints, and nothing of it is ever committed.
-- [x] **G6. No test gets lost.** A check (`//bazel/checks:old_tests_listed_test`) that fails when a test of the old app is
-  added, or is deleted before something covers it, without that being in [the list](tests-by-name.txt).
+  each with its reason. So are the files that v2 can't read yet, each with the item that changes that. Since X6 it compares with the old app's balances, kept as
+  text.
+- [x] **G5. The comparison on real files.** The same, for a folder and an old database on one's own computer: a program,
+  `//test/comparison:real_files` at commit `2b754c5ca`. It also reads the API downloads that the old database kept. The old
+  balances are the ones in that database, so they have in them what was done there by hand. It only prints, and nothing of
+  it is ever committed.
+- [x] **G6. No test gets lost.** A check failed when a test of the old app was added, or was deleted before something
+  covered it, without that being in [the list](tests-by-name.txt). It went with the old app, in X6.
 
 ## T. Trials
 
@@ -726,17 +714,22 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 
 ## X. The switch
 
-- [ ] **X1. Every real file gives the same balances,** or the owner agreed to the difference.
+- [ ] **X1. Every real file gives the same balances,** or the owner agreed to the difference. The program that compares
+  them went with the old app: run it from commit `2b754c5ca`, with `bazel run //test/comparison:real_files`.
 - [ ] **X2. Every box is ticked** in [features](features.md) and [tests](tests.md).
 - [ ] **X3. The programs start the new app:** desktop, Android, browser, `mm` and its terminal. The desktop installer's
   runtime includes `jdk.accessibility`, without which a screen reader on Windows hears nothing. With the installed app,
   try Narrator on Windows, VoiceOver on a Mac, TalkBack on a phone and one in the browser.
 - [ ] **X4. Every platform:** all labels on one pull request, with installers, the smoke test, and a start no slower than on
-  `main`.
+  `main`. The installer's AOT caches and the startup tracking on the Pages site went with the old app: give the new one
+  both (`jpackage_app_image`'s AOT training is still in `bazel/kmp/jpackage`).
 - [ ] **X5. Lived with.** The owner uses it for real, beside the old one, until nothing is missing. What comes up becomes an
   item here.
-- [ ] **X6. The old app is deleted,** with its tests, the comparison, the list of its tests, and the checks from G3 and G6.
-  What the comparison expected is kept as text, so later changes are still checked against it.
+- [x] **X6. The old app is deleted,** with its tests and the checks from G3 and G6. What the comparison expected is kept as
+  text, so later changes are still checked against it. [The list of old tests](tests-by-name.txt) stays until X2 is
+  ticked. The programs were pointed at v2 with it; what X3 still asks for is the screen readers.
+- [ ] **X10. What only the old app used in the build goes:** the Metro, Mappie and Mokkery compiler plugins, the
+  SchemaSpy rules and the libraries no module names any more.
 - [ ] **X7. The documentation:** `CLAUDE.md`, `README.md`, the website, the guide to `mm`, its JSON and the documentation of
   the tables. `docs/v2/design` becomes the app's documentation. The differences and this plan go.
 - [ ] **X8. Moving over.** What someone with an old database sees, and [what they have to

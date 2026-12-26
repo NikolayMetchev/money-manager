@@ -1,9 +1,5 @@
 package com.moneymanager.rest
 
-import com.moneymanager.domain.model.apistrategy.ApiRequestSigningConfig
-import com.moneymanager.domain.model.apistrategy.JwtAlgorithm
-import com.moneymanager.domain.model.apistrategy.JwtField
-import com.moneymanager.domain.model.apistrategy.JwtSigningConfig
 import dev.whyoleg.cryptography.CryptographyProvider
 import dev.whyoleg.cryptography.algorithms.EC
 import dev.whyoleg.cryptography.algorithms.ECDSA

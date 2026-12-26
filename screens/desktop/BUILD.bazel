@@ -1,18 +1,11 @@
 load("@rules_java//java:java_binary.bzl", "java_binary")
+load("@rules_java//java:java_test.bzl", "java_test")
 load("//bazel/kmp:defs.bzl", "kmp_library")
+load("//bazel/kmp/jpackage:jpackage.bzl", "jlink_runtime", "jpackage_app_image", "jpackage_installer")
+load("//bazel/kmp/r8:r8.bzl", "r8_jars")
 
 # gazelle:kmp_generate true
 # gazelle:kmp_plugins compose
-
-# The v2 app (docs/v2/plan), beside `//app/main/jvm:app` until it takes its place: bazel run //screens/desktop:app
-java_binary(
-    name = "app",
-    main_class = "com.moneymanager.screens.desktop.MainKt",
-    runtime_deps = [
-        ":desktop_jvm",
-        "//bazel/kmp/deps:compose_desktop_current_os_jvm",
-    ],
-)
 
 kmp_library(
     name = "desktop",
@@ -45,8 +38,189 @@ kmp_library(
         "@maven_kmp//:compose_foundation",
         "//screens/database",
         "//screens/shell",
+        "@maven_kmp//:kermit",
     ],
     jvm_srcs = glob(["src/main/kotlin/**/*.kt"]),
     plugins = ["compose"],
     visibility = ["//visibility:public"],
+)
+
+# The app's runtime classpath: Gradle's runtimeOnly deps besides the module's own.
+_RUNTIME = [
+    ":desktop_jvm",
+    "//bazel/kmp/deps:compose_desktop_current_os_jvm",
+    "@maven_kmp//:log4j_core_jvm",
+    "@maven_kmp//:log4j_slf4j2_impl_jvm",
+]
+
+# The release jars also carry the CLI: the installer's mm-jvm launcher starts from them.
+_RELEASE_RUNTIME = _RUNTIME + [
+    "//screens/cli:cli_jvm",
+    "//screens/cli:mm_jvm_logging",
+]
+
+_MAIN_CLASS = "com.moneymanager.screens.desktop.MainKt"
+
+_JVM_FLAGS = [
+    "--add-modules",
+    "java.sql",
+    # PDF imports call pdfium through the foreign function API (//utils/parsers/pdf), which the JDK otherwise warns
+    # about on first use and a later JDK will refuse.
+    "--enable-native-access=ALL-UNNAMED",
+]
+
+# `bazel run //screens/desktop:app` runs it; `:app_deploy.jar` is the app in one jar.
+java_binary(
+    name = "app",
+    jvm_flags = _JVM_FLAGS,
+    main_class = _MAIN_CLASS,
+    runtime_deps = _RUNTIME,
+)
+
+# `bazel run //screens/desktop:app_jfr` is the app recorded by Java Flight Recorder with method sampling on, dumped to
+# profile.jfr in the workspace root on exit (open it in JDK Mission Control or IntelliJ). The launcher expands
+# BUILD_WORKSPACE_DIRECTORY, which `bazel run` sets.
+java_binary(
+    name = "app_jfr",
+    jvm_flags = _JVM_FLAGS + [
+        "-XX:StartFlightRecording=settings=profile,filename=$${BUILD_WORKSPACE_DIRECTORY:-.}/profile.jfr,dumponexit=true",
+    ],
+    main_class = _MAIN_CLASS,
+    tags = ["manual"],
+    runtime_deps = _RUNTIME,
+)
+
+# The release jars, shrunk by R8: not part of `bazel build //...`.
+# `--define=r8_optimize=false` skips the optimizer, as CI's Build and Test does.
+r8_jars(
+    name = "release_jars",
+    out = "desktop.jar",
+    # sqlite-jdbc carries its JNI library for ~24 OS/CPU pairs; the app only ever runs on its own.
+    jar_filters = select({
+        "//bazel/kmp/deps:desktop_linux_arm64": {"sqlite-jdbc-": "org/sqlite/native/Linux/aarch64/**,!org/sqlite/native/**"},
+        "//bazel/kmp/deps:desktop_linux_x64": {"sqlite-jdbc-": "org/sqlite/native/Linux/x86_64/**,!org/sqlite/native/**"},
+        "//bazel/kmp/deps:desktop_macos_arm64": {"sqlite-jdbc-": "org/sqlite/native/Mac/aarch64/**,!org/sqlite/native/**"},
+        "//bazel/kmp/deps:desktop_macos_x64": {"sqlite-jdbc-": "org/sqlite/native/Mac/x86_64/**,!org/sqlite/native/**"},
+        "//bazel/kmp/deps:desktop_windows_x64": {"sqlite-jdbc-": "org/sqlite/native/Windows/x86_64/**,!org/sqlite/native/**"},
+    }),
+    main_class = _MAIN_CLASS,
+    optimize = select({
+        "//bazel/kmp/r8:no_optimize": False,
+        "//conditions:default": True,
+    }),
+    rules = ["r8-rules.pro"],
+    tags = ["manual"],
+    deps = _RELEASE_RUNTIME,
+)
+
+# Gradle's `runRelease`: the shrunk app.
+java_binary(
+    name = "release",
+    jvm_flags = _JVM_FLAGS,
+    main_class = _MAIN_CLASS,
+    tags = ["manual"],
+    runtime_deps = [":release_jars"],
+)
+
+# Every ServiceLoader provider the release jars name survived shrinking.
+java_test(
+    name = "release_service_providers_test",
+    size = "small",
+    args = ["$(rootpaths :release_jars)"],
+    data = [":release_jars"],
+    main_class = "com.moneymanager.bazel.kmp.r8.ServiceProviderCheckKt",
+    tags = ["manual"],
+    use_testrunner = False,
+    runtime_deps = ["//bazel/kmp/r8:service_provider_check"],
+)
+
+# Compose's native distributions (#1020): `:runtime` is createRuntimeImage, `:app_image` createReleaseDistributable,
+# `:installer` packageReleaseDeb/Dmg/Msi, for the host (jpackage packages only for its own OS). The release
+# workflow packages the prebuilt JVM image and mm. For local builds, --define=bundle_native_cli=true bundles mm.
+jlink_runtime(
+    name = "runtime",
+    # Compose's defaults plus `modules(…)`: java.sql, and jdk.unsupported for mm-jvm's Ctrl-C handler (sun.misc.Signal).
+    modules = [
+        "java.base",
+        "java.desktop",
+        "java.logging",
+        "jdk.crypto.ec",
+        "java.sql",
+        "jdk.unsupported",
+    ],
+    tags = ["manual"],
+)
+
+jpackage_app_image(
+    name = "app_image",
+    package_name = "MoneyManager",
+    app_content = select({
+        "//bazel/kmp/jpackage:bundle_native_cli": "//screens/cli:mm",
+        "//conditions:default": None,
+    }),
+    args = select({
+        "@platforms//os:windows": ["--win-console"],  # Show console window to see error output
+        "//conditions:default": [],
+    }),
+    bundle_id = "com.moneymanager.app",
+    description = "Personal Finance Management Application",
+    jars = ":release_jars",
+    java_options = _JVM_FLAGS,
+    launchers = {"mm-jvm.properties": "mm-jvm"},
+    main_class = _MAIN_CLASS,
+    main_jar = "desktop.jar",
+    runtime = ":runtime",
+    tags = ["manual"],
+    vendor = "MoneyManager",
+    version_file = "//:VERSION",
+)
+
+# CI downloads the two production artifacts into ci-inputs before selecting this configuration.
+config_setting(
+    name = "prebuilt_desktop",
+    define_values = {"prebuilt_desktop": "true"},
+)
+
+config_setting(
+    name = "prebuilt_desktop_windows",
+    constraint_values = ["@platforms//os:windows"],
+    define_values = {"prebuilt_desktop": "true"},
+)
+
+jpackage_installer(
+    name = "installer",
+    app_image = ":app_image",
+    args = select({
+        "@platforms//os:windows": [
+            "--win-dir-chooser",
+            "--win-per-user-install",
+            "--win-shortcut",
+            "--win-menu",
+            "--win-menu-group",
+            "MoneyManager",
+            # IMPORTANT: Keep this UUID constant across versions to allow upgrades/reinstalls
+            "--win-upgrade-uuid",
+            "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+        ],
+        "//conditions:default": [],
+    }),
+    image_archive = select({
+        ":prebuilt_desktop": "ci-inputs/image.tar",
+        "//conditions:default": None,
+    }),
+    native_cli = select({
+        ":prebuilt_desktop_windows": "ci-inputs/mm.exe",
+        ":prebuilt_desktop": "ci-inputs/mm",
+        "//conditions:default": None,
+    }),
+    tags = ["manual"],
+    type = select({
+        "@platforms//os:macos": "dmg",
+        "@platforms//os:windows": "msi",
+        "//conditions:default": "deb",
+    }),
+    wix = select({
+        "@platforms//os:windows": "@wix",
+        "//conditions:default": None,
+    }),
 )

@@ -1,6 +1,6 @@
 package com.moneymanager.tools.strategycatalog
 
-import com.moneymanager.domain.model.CurrencyExportEntry
+import com.moneymanager.core.model.AssetKind
 import java.util.Locale
 import java.util.Currency as JavaCurrency
 
@@ -9,13 +9,14 @@ import java.util.Currency as JavaCurrency
  * whatever locale the build runs under. A code with no minor unit (gold, SDR, testing codes: -1 to the JDK) has no
  * fraction digits. Each code carries its [currencyNameAliases].
  */
-internal fun jdkIsoCurrencies(): List<CurrencyExportEntry> =
+internal fun jdkIsoCurrencies(): List<ListedAsset> =
     JavaCurrency
         .getAvailableCurrencies()
         .map {
-            CurrencyExportEntry(
+            ListedAsset(
                 code = it.currencyCode,
                 name = it.getDisplayName(Locale.ENGLISH),
+                kind = AssetKind.CURRENCY,
                 fractionDigits = it.defaultFractionDigits.takeIf { d -> d >= 0 },
                 aliases = currencyNameAliases[it.currencyCode].orEmpty(),
             )

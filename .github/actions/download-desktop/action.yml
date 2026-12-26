@@ -10,7 +10,7 @@ runs:
     - uses: actions/download-artifact@v8
       with:
         name: jvm-${{ inputs.platform }}
-        path: app/main/jvm/ci-inputs
+        path: screens/desktop/ci-inputs
 
     - uses: actions/download-artifact@v8
       with:
@@ -19,7 +19,7 @@ runs:
 
     - shell: bash
       run: |
-        dir=app/main/jvm/ci-inputs
+        dir=screens/desktop/ci-inputs
         if [ "$RUNNER_OS" = Windows ]; then
           mv cli-dist/mm-windows-x64.exe "$dir/mm.exe"
         else

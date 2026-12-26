@@ -1,7 +1,5 @@
 package com.moneymanager.test.comparison
 
-import com.moneymanager.test.reimportoracle.OracleScenario
-
 /**
  * A balance that v2 gives differently on purpose, with the [reason]. The amounts are part of it, so that a second change to
  * the same balance doesn't go unnoticed.
@@ -13,25 +11,25 @@ data class IntendedDifference(
 )
 
 /**
- * Gives every scenario to both apps and says what is wrong. [notYet] names the scenarios that v2 can't read yet, each with the
+ * Gives every scenario to v2 and says what is wrong. [notYet] names the scenarios that v2 can't read yet, each with the
  * items of the plan (docs/v2/plan) that will change that. [intended] lists the differences that are right.
  *
  * Both lists have to be exact: a scenario that can be read by now, or a difference that is gone, is wrong too. So neither can
  * hide something that it wasn't written for.
  */
 class Comparison(
-    private val oldBalances: suspend (OracleScenario) -> Balances,
+    private val oldBalances: suspend (Scenario) -> Balances,
     private val newApp: NewApp,
     private val notYet: Map<String, String>,
     private val intended: List<IntendedDifference>,
 ) {
-    suspend fun problems(scenarios: List<OracleScenario>): List<String> {
+    suspend fun problems(scenarios: List<Scenario>): List<String> {
         val names = scenarios.map { it.name }.toSet()
         val unknown = (notYet.keys + intended.map { it.scenario } - names).map { "$it: there is no such scenario" }
         return unknown + scenarios.flatMap { problems(it) }
     }
 
-    private suspend fun problems(scenario: OracleScenario): List<String> {
+    private suspend fun problems(scenario: Scenario): List<String> {
         val name = scenario.name
         val new =
             newApp.balances(scenario.gift())

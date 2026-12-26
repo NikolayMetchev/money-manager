@@ -49,7 +49,7 @@ kmp_test(
     name = "test",
     associate = ":sources",
     jvm_deps = [
-        "//app/tasks",
+        "//utils/tasks",
         "//bazel/kmp/deps:compose_desktop_current_os",
         "//bazel/kmp/deps:kotlin_test",
         "//core/strategy",

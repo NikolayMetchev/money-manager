@@ -20,6 +20,7 @@
       "androidx-compose-ui-text": "androidx.compose.ui:ui-text:1.13.1",
       "androidx-compose-ui-tooling": "androidx.compose.ui:ui-tooling:1.13.1",
       "androidx-compose-ui-unit": "androidx.compose.ui:ui-unit:1.13.1",
+      "androidx-core": "androidx.core:core:1.19.0",
       "androidx-navigation3-runtime": "androidx.navigation3:navigation3-runtime:1.2.2",
       "androidx-navigation3-runtime-desktop": "androidx.navigation3:navigation3-runtime-desktop:1.2.2",
       "androidx-navigation3-ui": "androidx.navigation3:navigation3-ui:1.2.2",
@@ -233,6 +234,9 @@
         "android"
       ],
       "androidx-compose-ui-unit": [
+        "android"
+      ],
+      "androidx-core": [
         "android"
       ],
       "androidx-navigation3-runtime-desktop": [
@@ -451,7 +455,7 @@
     "androidx.compose.ui:ui-util": "androidx_compose_ui_ui_util",
     "androidx.concurrent:concurrent-futures": "androidx_concurrent_concurrent_futures",
     "androidx.concurrent:concurrent-futures-ktx": "androidx_concurrent_concurrent_futures_ktx",
-    "androidx.core:core": "androidx_core_core",
+    "androidx.core:core": "androidx_core",
     "androidx.core:core-ktx": "androidx_core_core_ktx",
     "androidx.core:core-viewtree": "androidx_core_core_viewtree",
     "androidx.customview:customview": "androidx_customview_customview",

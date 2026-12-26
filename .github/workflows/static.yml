@@ -3,20 +3,19 @@ name: Deploy static content to Pages
 
 on:
   # Runs on pushes targeting the default branch, but only when the published
-  # content, the database schema (which drives the generated schema docs), or the
-  # module structure (which drives the generated module graph) changes
+  # content or the module structure (which drives the generated module graph) changes
   push:
     branches: ["main"]
     paths:
       - 'webpage/**'
-      - 'app/strategies/**'
       - 'tools/strategy-catalog/**'
-      - 'app/db/core/src/commonMain/sqldelight/**'
       - '.github/workflows/static.yml'
       - '.github/actions/bazel-setup/**'
       - '.github/actions/build-pages-site/**'
-      - 'app/**/src/**'
-      - 'app/main/web/site/**'
+      - 'core/**/src/**'
+      - 'pages/**/src/**'
+      - 'screens/**/src/**'
+      - 'screens/web/site/**'
       - 'utils/**/src/**'
       - '**/BUILD.bazel'
       - 'MODULE.bazel'

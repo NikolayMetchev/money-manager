@@ -38,9 +38,6 @@ kmp_library(
     plugins = ["serialization"],
     visibility = ["//visibility:public"],
     deps = [
-        "//app/remotestorage/core",
-        "//app/tasks",
-        "//app/terminal",
         "//core/cloud",
         "//core/db",
         "//core/engine",
@@ -66,6 +63,9 @@ kmp_library(
         "//utils/importfilesource/core",
         "//utils/importfilesource/localfolder",
         "//utils/localsettings",
+        "//utils/remotestorage",
+        "//utils/tasks",
+        "//utils/terminal",
         "@maven_kmp//:clikt",
         "@maven_kmp//:clikt_core",
         "@maven_kmp//:kermit",
@@ -79,7 +79,7 @@ kmp_library(
     ],
 )
 
-# `mm`, release-linked for every native target. No release assets until it takes the old one's place.
+# `mm`, release-linked for every native target.
 kmp_native_executable(
     name = "mm",
     base_name = "mm",
@@ -91,6 +91,15 @@ kmp_native_executable(
         "macosArm64",
         "mingwX64",
     ],
+    # The release workflow's assets.
+    release_assets = {
+        "linuxArm64": "mm-linux-arm64",
+        "linuxX64": "mm-linux-x64",
+        "macosArm64": "mm-macos-arm64",
+        "mingwX64": "mm-windows-x64",
+    },
+    # The desktop installer bundles the host's mm (`--define=bundle_native_cli=true`).
+    visibility = ["//screens/desktop:__pkg__"],
 )
 
 # SLF4J's provider for mm on the JVM, so libraries that log through SLF4J reach only errors on stderr.
@@ -98,6 +107,7 @@ java_library(
     name = "mm_jvm_logging",
     resource_strip_prefix = "screens/cli",
     resources = ["log4j2-mm.xml"],
+    visibility = ["//screens/desktop:__pkg__"],
     runtime_deps = [
         "@maven_kmp//:log4j_core_jvm",
         "@maven_kmp//:log4j_slf4j2_impl_jvm",
@@ -135,7 +145,6 @@ kmp_test(
     ],
     plugins = ["serialization"],
     deps = [
-        "//app/terminal",
         "//bazel/kmp/deps:kotlin_test",
         "//core/cloud",
         "//core/db",
@@ -151,6 +160,7 @@ kmp_test(
         "//utils/browser",
         "//utils/credentialvault",
         "//utils/files",
+        "//utils/terminal",
         "@maven_kmp//:clikt",
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_coroutines_test",

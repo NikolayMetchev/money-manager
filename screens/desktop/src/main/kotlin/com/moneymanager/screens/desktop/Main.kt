@@ -12,6 +12,7 @@ import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import co.touchlab.kermit.Logger
 import com.moneymanager.core.cloud.CloseQuestion
 import com.moneymanager.core.db.LedgerOpenException
 import com.moneymanager.core.engine.ImportRequest
@@ -48,11 +49,24 @@ import kotlin.time.Instant
 
 private const val TITLE = "Money Manager 2"
 
+private val logger = Logger.withTag("Main")
+
 /**
  * CSV files can be supplied at startup, with their account first. `--db <file>` before them opens, or
  * creates, that database rather than the one opened last.
  */
 fun main(args: Array<String>) {
+    // On Linux, AWT's FileDialog uses an in-process GTK file chooser whose text rendering breaks when the JDK's bundled
+    // libfreetype clashes with the system GTK's (blank labels, libfreetype errors). Fall back to AWT's own dialog. Must be
+    // set before AWT initialises.
+    if (System
+            .getProperty("os.name")
+            .orEmpty()
+            .lowercase()
+            .contains("linux")
+    ) {
+        System.setProperty("sun.awt.disableGtkFileDialogs", "true")
+    }
     val named = args.getOrNull(1).takeIf { args.firstOrNull() == "--db" }
     val imports = if (named == null) args.toList() else args.drop(2)
     try {
@@ -91,6 +105,8 @@ private suspend fun run(
             val ledger = checkNotNull(app.databases.current.value) { "Files are added to a database that is open. Name one with --db." }
             ledger.database.applyRequest(ImportRequest(files, ChangeStamp(Clock.System.now(), app.device()))).requireSaved()
         }
+        // The installer's smoke test waits for this line.
+        logger.i { "Money Manager started" }
         application(exitProcessOnExit = false) { MainWindow(app, start) }
     } finally {
         // The save queues wait for more for as long as they are let, which would keep the app running without a window.

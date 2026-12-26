@@ -1,18 +1,5 @@
 package com.moneymanager.rest
 
-import com.moneymanager.domain.model.apistrategy.ApiRequestSigningConfig
-import com.moneymanager.domain.model.apistrategy.BodyFormat
-import com.moneymanager.domain.model.apistrategy.FieldPlacement
-import com.moneymanager.domain.model.apistrategy.NonceFormat
-import com.moneymanager.domain.model.apistrategy.NonceSpec
-import com.moneymanager.domain.model.apistrategy.ParamStringFormat
-import com.moneymanager.domain.model.apistrategy.RequestIdFormat
-import com.moneymanager.domain.model.apistrategy.RequestIdSpec
-import com.moneymanager.domain.model.apistrategy.SecretEncoding
-import com.moneymanager.domain.model.apistrategy.SigFieldLocation
-import com.moneymanager.domain.model.apistrategy.SigPart
-import com.moneymanager.domain.model.apistrategy.SignatureEncoding
-import com.moneymanager.domain.model.apistrategy.SigningAlgorithm
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
