@@ -8,6 +8,7 @@ import com.moneymanager.core.strategy.FolderScanner
 import com.moneymanager.core.strategy.HttpTransport
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.pages.frame.DeviceMemory
+import com.moneymanager.pages.sources.FolderSources
 
 /** An open database and what the terminal needs beside it. */
 class OpenDatabase(
@@ -19,6 +20,8 @@ class OpenDatabase(
     val http: () -> HttpTransport,
     /** Looks through the import folders, on this device and on Google Drive. */
     val scanner: (Ledger, Device) -> FolderScanner,
+    /** Opens folders to browse and to find files in. */
+    val folders: FolderSources,
     /** Takes the password of the copy in the cloud until one opens it. */
     val unlockCloud: suspend () -> Unit,
 )

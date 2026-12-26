@@ -14,6 +14,7 @@ import com.moneymanager.credentialvault.testing.InMemoryLocalSettings
 import com.moneymanager.credentialvault.testing.inMemoryCredentialVault
 import com.moneymanager.importfilesource.localfolder.LocalFolderImportFileSource
 import com.moneymanager.pages.frame.DeviceMemory
+import com.moneymanager.pages.sources.FolderSources
 import com.moneymanager.test.core.cloud.InMemoryCloud
 import com.moneymanager.test.core.db.TEST_DEVICE
 import com.moneymanager.test.core.db.TestLedgers
@@ -70,6 +71,7 @@ internal class FakeHost(
                         { ledger, device ->
                             FolderScanner(ledger.database, { LocalFolderImportFileSource(it) }, { error("No Drive in this test") }, device)
                         },
+                        FolderSources({ LocalFolderImportFileSource(it) }),
                         { },
                     ),
                 )

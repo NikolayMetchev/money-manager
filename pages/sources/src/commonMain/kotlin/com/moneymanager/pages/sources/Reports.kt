@@ -90,6 +90,8 @@ fun reportView(
     context: ReportContext = ReportContext(),
     answers: ReportAnswers? = null,
     extra: List<ReportSection> = emptyList(),
+    /** What is told besides, and folded. */
+    quiet: List<ReportSection> = emptyList(),
     confirm: PageAction? = null,
     dismiss: PageAction,
     undo: PageAction? = null,
@@ -144,7 +146,7 @@ fun reportView(
         problems > 0,
         asked,
         balances,
-        standsOut + folded,
+        standsOut + folded + quiet,
         confirm,
         dismiss,
         undo,

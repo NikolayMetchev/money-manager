@@ -692,14 +692,10 @@ exclude:
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Transfer.kt
       # [2] - temporary: Origin, PreparedConnection, changing: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Adding.kt
-      # [2] - temporary: ELSEWHERE, SET_ASIDE: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: SET_ASIDE: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ImportOutcome.kt
-      # [2] - temporary: Previewed, notes: used only higher in the stack. This line goes with the first use.
-      - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Preview.kt
       # [2] - temporary: ownAccount: used only higher in the stack. This line goes with the first use.
       - core/queries/src/jvmTest/kotlin/com/moneymanager/core/queries/SpendingQueriesTest.kt
-      # [2] - temporary: visit, visited: used only higher in the stack. This line goes with the first use.
-      - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/FolderScanner.kt
       # [2] - temporary: compareReadings: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/ReadingDifferences.kt
       # [2] - temporary: tryServer: used only higher in the stack. This line goes with the first use.
@@ -708,7 +704,7 @@ exclude:
       - screens/desktop/src/main/kotlin/com/moneymanager/screens/desktop/Session.kt
       # [2] - temporary: insertTestChange: used only higher in the stack. This line goes with the first use.
       - test/core/db/src/commonMain/kotlin/com/moneymanager/test/core/db/TestChanges.kt
-      # [2] - temporary: saveSecrets, setUnasked, makeSigningKey: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: saveSecrets, makeSigningKey: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Connections.kt
       # [2] - temporary: otherDateFormats: used only higher in the stack. This line goes with the first use.
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Guess.kt

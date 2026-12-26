@@ -365,6 +365,7 @@ folderList:
 SELECT import_folder.id, import_folder.name,
     coalesce(import_folder_local.path, '') AS local_path,
     coalesce(device.name, '') AS device,
+    coalesce(device.installation, '') AS installation,
     coalesce(import_folder_drive.drive_id, '') AS drive_id,
     import_folder_unasked.folder_id IS NOT NULL AS unasked,
     (SELECT count(*) FROM import_folder_file WHERE import_folder_file.folder_id = import_folder.id) AS files,
@@ -534,7 +535,7 @@ JOIN import_folder ON import_folder.id = import_folder_file.folder_id
 ORDER BY import_folder.name, import_folder_file.path;
 
 waitingFolderFiles:
-SELECT import_folder.name AS folder_name, import_folder_not_added.path, import_folder_not_added.reason
+SELECT import_folder.id AS folder_id, import_folder.name AS folder_name, import_folder_not_added.path, import_folder_not_added.reason
 FROM import_folder_not_added JOIN import_folder ON import_folder.id = import_folder_not_added.folder_id
 ORDER BY import_folder.name, import_folder_not_added.path;
 

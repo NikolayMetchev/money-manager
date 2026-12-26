@@ -21,6 +21,7 @@ import com.moneymanager.core.imports.answer
 import com.moneymanager.core.imports.confirm
 import com.moneymanager.core.imports.prepareDownloads
 import com.moneymanager.core.imports.prepareFiles
+import com.moneymanager.core.imports.prepareFolderAgain
 import com.moneymanager.core.imports.prepareFolders
 import com.moneymanager.core.imports.prepareReadAgain
 import com.moneymanager.core.imports.preview
@@ -105,6 +106,11 @@ class Runs(
     private var change: Change? = null
     private var kind = ReportKind.ADDING
 
+    private var onlyWhatDiffers = false
+
+    /** What was added without asking, and not yet shown. */
+    private var unasked: Unasked? = null
+
     /** Whether files that take the place of others are kept beside them. Chosen at first if any payment would disappear. */
     private var keepBoth = true
     private var onlyNewRemoves = 0
@@ -117,10 +123,26 @@ class Runs(
         gather("Reading ${count(files.size, "file")}") { run, scope -> run.prepareFiles(scope, files) }
     }
 
-    /** Looks through the folders of this device, and Google Drive's, for what is new. */
-    fun lookForNew() {
+    /**
+     * Looks through the folders of this device, and Google Drive's, for what is new; with [folders], through those only.
+     * [again] has the paths of files that couldn't be read and are tried once more.
+     */
+    fun lookForNew(
+        folders: Set<Long>? = null,
+        again: Set<String> = emptySet(),
+    ) {
         gather("Looking through folders") { run, scope ->
-            run.prepareFolders(scope, outside.scanner(device()), SetupQueries(ledger.database).folders())
+            val all = SetupQueries(ledger.database).folders()
+            val chosen = all.filter { folders == null || it.id in folders }
+            run.prepareFolders(scope, outside.scanner(device()), chosen, again)
+        }
+    }
+
+    /** Fetches every file of [folder] again, and reads again what was read before. */
+    fun downloadAgain(folder: Long) {
+        gather("Downloading again", onlyWhatDiffers = true) { run, scope ->
+            val entry = checkNotNull(SetupQueries(ledger.database).folders().firstOrNull { it.id == folder }) { "The folder is gone" }
+            run.prepareFolderAgain(scope, outside.scanner(device()), entry)
         }
     }
 
@@ -242,7 +264,7 @@ class Runs(
         val run = run ?: return
         val current = adding ?: return
         work("Downloading from ${agreement.connection}") { scope ->
-            val next = run.addUnasked(run.agree(scope, current, agreement, outside.vault, outside.http()))
+            val next = addUnasked(run, run.agree(scope, current, agreement, outside.vault, outside.http()))
             adding = next
             shown(run, next, scope)
         }
@@ -262,6 +284,8 @@ class Runs(
         what: String,
         /** The file that what is read takes the place of in the open report, if it is there. */
         replaces: () -> SourceKey? = { null },
+        /** Says that nothing is new, rather than show a report, when no payment would differ. */
+        onlyWhatDiffers: Boolean = false,
         read: suspend (ImportRun, TaskScope) -> Adding,
     ) = work(what) { scope ->
         // Any number are added together, so what comes while a report is open goes into it.
@@ -269,13 +293,25 @@ class Runs(
         val current = open ?: ImportRun.start(ledger, device())
         val found = read(current, scope)
         val before = if (open != null) adding?.let { old -> replaces()?.let { old.without(it) } ?: old } else null
-        val all = current.addUnasked(if (before == null) found else before + found)
+        unasked = null
+        val all = addUnasked(current, if (before == null) found else before + found)
         run = current
         adding = all
         change = null
         kind = ReportKind.ADDING
         keepBoth = true
+        this.onlyWhatDiffers = onlyWhatDiffers && open == null
         shown(current, all, scope)
+    }
+
+    private suspend fun addUnasked(
+        run: ImportRun,
+        all: Adding,
+    ): Adding {
+        val before = latestChange()
+        return run.addUnasked(all) { previewed, report ->
+            unasked = Unasked(previewed, report, latestChange().takeIf { it > before })
+        }
     }
 
     private suspend fun shown(
@@ -294,9 +330,12 @@ class Runs(
         }
         previewed = replaced
         val report = replaced.report
-        if (report?.changed != true && replaced.adding.questions.isEmpty() && replaced.notes.isEmpty()) {
+        val differs = report?.changed == true && !(onlyWhatDiffers && report.samePayments())
+        if (!differs && replaced.adding.questions.isEmpty() && replaced.notes.isEmpty()) {
+            val added = unasked
+            val done = added?.let { view(it.shown, saved = it.report to it.change) }
             reset()
-            mutableState.value = RunState.Message("Nothing is new")
+            mutableState.value = done?.let(RunState::Shown) ?: RunState.Message("Nothing is new")
             return
         }
         mutableState.value = RunState.Shown(view(replaced, saved = null))
@@ -417,6 +456,7 @@ class Runs(
             context = context.copy(questionSources = kept),
             answers = this,
             extra = only,
+            quiet = if (saved == null) unaskedSections() else emptyList(),
             toAgree = shown.adding.toAgree,
             confirm =
                 if (saved == null && shown.report != null) {
@@ -426,6 +466,20 @@ class Runs(
                 },
             dismiss = PageAction(if (saved == null) "Not now" else "Close") { dismiss() },
             undo = saved?.second?.let { id -> PageAction("Undo", writes = true) { undo(id) } },
+        )
+    }
+
+    private fun unaskedSections(): List<ReportSection> {
+        val added = unasked ?: return emptyList()
+        val payments =
+            added.report.transactionsMade.size
+                .takeIf { it > 0 } ?: return emptyList()
+        return listOf(
+            ReportSection(
+                "unasked",
+                "Added without asking",
+                listOf(ReportRow("${count(payments, "payment")} added without asking. History has it, to undo.")),
+            ),
         )
     }
 
@@ -463,6 +517,7 @@ class Runs(
         previewed = null
         change = null
         keepBoth = true
+        unasked = null
     }
 
     private fun stamp() = ChangeStamp(Clock.System.now(), device())
@@ -503,6 +558,15 @@ class Runs(
         }
     }
 }
+
+private fun ImportReport.samePayments(): Boolean =
+    transactionsMade.isEmpty() && transactionsChanged.isEmpty() && transactionsRemoved.isEmpty() && decisionsForReview.isEmpty()
+
+private class Unasked(
+    val shown: Previewed,
+    val report: ImportReport,
+    val change: Long?,
+)
 
 private suspend fun Ledger.applyOnly(request: ImportRequest) {
     previewOnCopy(request).confirm().requireSaved()
