@@ -111,8 +111,12 @@ class Runs(
         }
     }
 
-    fun download(full: Boolean = false) {
-        gather("Downloading") { run, scope -> run.prepareDownloads(scope, outside.vault, outside.http(), emptySet(), full) }
+    /** Downloads what is new, or everything again; with [strategies], of those connections only. */
+    fun download(
+        full: Boolean = false,
+        strategies: Set<String> = emptySet(),
+    ) {
+        gather("Downloading") { run, scope -> run.prepareDownloads(scope, outside.vault, outside.http(), strategies, full) }
     }
 
     fun readAgain(sources: Set<SourceKey>) {

@@ -5,6 +5,7 @@ import com.moneymanager.core.engine.addLocalFolder
 import com.moneymanager.core.model.Device
 import com.moneymanager.core.queries.CheckQueries
 import com.moneymanager.core.queries.RowPosition
+import com.moneymanager.core.queries.SetupQueries
 import com.moneymanager.core.queries.SourceKind
 import com.moneymanager.core.queries.SourceList
 import com.moneymanager.core.queries.SourceOverview
@@ -53,6 +54,13 @@ class SourcePages(
     private val sources = SourceQueries(database)
 
     suspend fun list(): SourceList = sources.listing()
+
+    suspend fun coverage(): CoverageData =
+        CoverageData(
+            sources.coverage(),
+            CheckQueries(database).statementBalances(),
+            SetupQueries(database).assets().associate { it.symbol to (it.decimals?.toInt() ?: 0) },
+        )
 
     /** Null if it is gone, as when it was erased. */
     suspend fun source(id: Long): SourcePage? {

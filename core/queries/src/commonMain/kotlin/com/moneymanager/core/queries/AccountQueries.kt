@@ -368,13 +368,13 @@ internal suspend fun accountsOwnedBy(
         .mapTo(mutableSetOf()) { survivor(it.account_id, merges) }
 }
 
-private suspend fun merges(database: MoneyManagerDatabase): Map<Long, Long> =
+internal suspend fun merges(database: MoneyManagerDatabase): Map<Long, Long> =
     database.entitiesQueries
         .activeMerges()
         .awaitAsList()
         .associate { it.entity_id to it.into_entity_id }
 
-private fun survivor(
+internal fun survivor(
     id: Long,
     merges: Map<Long, Long>,
 ): Long = generateSequence(id) { merges[it] }.take(merges.size + 1).last()

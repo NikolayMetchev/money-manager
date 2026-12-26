@@ -51,6 +51,9 @@ data class BalanceCheckRef(
     val asset: String,
 ) : PageRef
 
+/** A page that the filter by person applies to, though its place as a whole has none. */
+interface FilteredByPerson : PageRef
+
 /** The page of one change in History. */
 data class ChangeRef(
     val change: Long,
