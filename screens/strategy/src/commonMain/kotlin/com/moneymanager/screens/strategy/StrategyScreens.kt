@@ -1,6 +1,7 @@
 package com.moneymanager.screens.strategy
 
 import androidx.compose.runtime.Composable
+import com.moneymanager.core.model.SourceKey
 import com.moneymanager.pages.frame.AddStrategyRef
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.StrategyRef
@@ -19,6 +20,8 @@ import kotlinx.coroutines.CoroutineScope
 class StrategyScreens(
     private val pages: EditorPages,
     private val scope: CoroutineScope,
+    /** Reads again the files that a saved strategy read. */
+    private val readAgain: PaneScope.(Set<SourceKey>) -> Unit = {},
     private val made: PaneScope.(source: Long, strategy: String) -> Unit = { _, _ -> },
 ) : Screens {
     private val sessions = mutableMapOf<StrategyRef, EditorSession>()
@@ -39,9 +42,15 @@ class StrategyScreens(
     private fun PaneScope.editor(ref: StrategyRef) {
         val session =
             sessions.getOrPut(ref) { EditorSession(pages, ref.name, ref.source, scope, allowColumns = ref.allowColumns) }
-        EditorPane(session, ref, made = { name ->
-            sessions.remove(ref)
-            ref.source?.let { made(it, name) }
-        }) { sessions.remove(ref) }
+        EditorPane(
+            session,
+            ref,
+            made = { name ->
+                sessions.remove(ref)
+                ref.source?.let { made(it, name) }
+            },
+            readAgain = readAgain,
+            ledger = pages.ledger,
+        ) { sessions.remove(ref) }
     }
 }

@@ -7,7 +7,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.frame.StrategyRef
@@ -15,6 +14,7 @@ import com.moneymanager.pages.strategy.EditorPages
 import com.moneymanager.screens.frame.AppFrame
 import com.moneymanager.screens.frame.PaneContent
 import com.moneymanager.screens.frame.Screens
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -34,8 +34,8 @@ class StrategyScreensTest {
         test: ComposeUiTest.() -> Unit,
     ) {
         runBlocking {
-            withInMemoryLedger { database ->
-                val editor = StrategyScreens(EditorPages(database), CoroutineScope(Dispatchers.Unconfined))
+            withTestLedger { ledger ->
+                val editor = StrategyScreens(EditorPages(ledger, TEST_STAMP), CoroutineScope(Dispatchers.Unconfined))
                 // The editor is a page, so it stands in for a list here.
                 val screens =
                     object : Screens {

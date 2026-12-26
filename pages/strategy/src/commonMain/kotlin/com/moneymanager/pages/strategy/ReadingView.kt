@@ -47,6 +47,10 @@ data class TextLineView(
     val number: Int,
     val text: String,
     val rules: List<Int>,
+    /** The page of a PDF, counted from 1. */
+    val page: Int = 1,
+    /** Each value that a rule gave on it, by name. */
+    val captured: List<Pair<String, String>> = emptyList(),
 ) {
     /** It has something written as money, so a rule that misses it may miss a payment. */
     val looksPaid: Boolean get() = MONEY.containsMatchIn(text)
@@ -257,7 +261,9 @@ internal fun Sample.view(what: String = "row"): ReadingView {
         output.trace
             ?.lines
             .orEmpty()
-            .map { TextLineView(it.line.line, it.line.text, it.applied) }
+            .map { line ->
+                TextLineView(line.line.line, line.line.text, line.applied, line.line.page, line.captured.map { it.name to it.value })
+            }
     return ReadingView(columns, rows, output.records.size, lines, output, results, this, what = what)
 }
 

@@ -24,7 +24,7 @@ internal fun EditorState.sections(): List<EditorSection> {
         when (it) {
             EditorSection.WHICH_FILES -> kind != null
             EditorSection.SERVER, EditorSection.REQUESTS -> strategy.api != null
-            EditorSection.TEXT -> kind == FileKind.PDF || strategy.text.isNotEmpty()
+            EditorSection.TEXT -> kind == FileKind.PDF || strategy.text.isNotEmpty() || !reading?.lines.isNullOrEmpty()
             EditorSection.QUERY -> kind == FileKind.SQLITE
             EditorSection.RULES -> strategy.api == null
             else -> true

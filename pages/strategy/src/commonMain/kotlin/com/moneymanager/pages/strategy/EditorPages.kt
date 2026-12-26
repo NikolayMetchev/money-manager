@@ -2,10 +2,12 @@ package com.moneymanager.pages.strategy
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.imports.typedPages
 import com.moneymanager.core.model.AccountRecord
+import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.Fact
+import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.queries.SetupQueries
 import com.moneymanager.core.queries.SourceQueries
 import com.moneymanager.core.strategy.Connections
@@ -28,6 +30,7 @@ import com.moneymanager.core.strategy.keptResponses
 import com.moneymanager.core.strategy.secretServers
 import com.moneymanager.core.strategy.tryServer
 import com.moneymanager.credentialvault.CredentialVault
+import com.moneymanager.pages.frame.Memory
 
 /** How many of the files that were read with a strategy are offered to try it on. */
 private const val OFFERED_FILES = 20
@@ -49,6 +52,10 @@ data class OpenedStrategy(
     val builtIn: Boolean,
     /** The files that were read with it, the newest first. */
     val samples: List<SampleChoice>,
+    /** This database holds its own copy of it, which can be renamed. */
+    val ownCopy: Boolean = false,
+    /** It is a built-in strategy that this database changed, and the built-in one can be taken again. */
+    val changedBuiltIn: Boolean = false,
     /** It is proposed for a file, and isn't saved yet. */
     val new: Boolean = false,
     /** What the draft starts as, where that isn't what is saved. */
@@ -69,12 +76,18 @@ data class ConnectionChoice(
 
 /** The reading and saving side of the strategy editor. */
 class EditorPages(
-    private val database: MoneyManagerDatabase,
+    val ledger: Ledger,
+    /** The time and device of a change, for the report of what a draft would add. */
+    internal val stamp: () -> ChangeStamp,
     /** For the secrets of a connection. Without it a try is given typed ones alone. */
     internal val vault: CredentialVault? = null,
+    /** What this device keeps for this database, such as drafts that weren't saved. */
+    drafts: Memory? = null,
     private val transport: () -> HttpTransport = { PlatformTransport() },
 ) {
-    private val files = StrategyFiles(database)
+    private val database = ledger.database
+    internal val drafts = Drafts(drafts)
+    internal val files = StrategyFiles(database)
     private val offers = mutableMapOf<String, Offered>()
 
     /** Starts a strategy called [name] on [file], which the database doesn't have. It is stored when saved. */
@@ -118,23 +131,17 @@ class EditorPages(
                     .awaitAsOneOrNull()
                     ?.definition
                     .orEmpty()
-        val read =
-            database.strategiesQueries
-                .sourcesReadWithStrategy(stored?.name ?: checkNotNull(builtIn).name)
-                .awaitAsList()
-                .asReversed()
-        val queries = SourceQueries(database)
-        val samples =
-            (listOfNotNull(source) + read)
-                .distinct()
-                .take(OFFERED_FILES)
-                .mapNotNull { id -> queries.overview(id)?.let { SampleChoice(id, it.source.name) } }
+        val read = readWith(stored?.name ?: checkNotNull(builtIn).name)
+        val offeredFirst = source?.let { id -> choice(id) }
+        val samples = (listOfNotNull(offeredFirst) + read).distinct().take(OFFERED_FILES)
         return OpenedStrategy(
             readable,
             text,
             (stored as? StoredStrategy.Unreadable)?.problems.orEmpty(),
             builtIn = stored == null,
             samples,
+            ownCopy = stored is StoredStrategy.Readable,
+            changedBuiltIn = differsFromBuiltIn(name),
             draft = columns.takeIf { it.isNotEmpty() }?.let { allowed?.allowingColumns(it) },
             offered = offered?.file,
             notes =
@@ -144,6 +151,26 @@ class EditorPages(
                         ?.let { "Added to \"May have\": ${it.joinToString()}. Nothing else changed. Save to keep it." },
                 ),
         )
+    }
+
+    private suspend fun choice(source: Long): SampleChoice? =
+        SourceQueries(database).overview(source)?.let { SampleChoice(source, it.source.name) }
+
+    /** Every file and download that was read with the strategy [name], the newest first. */
+    suspend fun readWith(name: String): List<SampleChoice> =
+        database.strategiesQueries
+            .sourcesReadWithStrategy(name)
+            .awaitAsList()
+            .asReversed()
+            .mapNotNull { choice(it) }
+
+    /** What the sources in [samples] are known by, to read them again. */
+    suspend fun keys(samples: List<SampleChoice>): Set<SourceKey> =
+        samples.mapNotNull { SourceQueries(database).overview(it.source)?.source?.key }.toSet()
+
+    /** Goes back to the strategy [name] as it came with the app. */
+    suspend fun backToBuiltIn(name: String) {
+        files.backToBuiltIn(name)
     }
 
     private suspend fun sourceFile(source: Long): SourceFile? {
