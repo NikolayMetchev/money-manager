@@ -96,24 +96,24 @@ CREATE VIEW transaction_attribute AS
 SELECT transaction_id, attribute_name_id, attribute_value FROM (
     SELECT transaction_id, attribute_name_id, attribute_value, removed,
         ROW_NUMBER() OVER (
-            PARTITION BY transaction_id, attribute_name_id ORDER BY is_decided DESC, decision_id DESC, produced_at DESC, record_id DESC
+            PARTITION BY transaction_id, attribute_name_id ORDER BY is_decided DESC, age DESC, decision_id DESC, produced_at DESC, record_id DESC
         ) AS position
     FROM (
         SELECT transaction_record_match.transaction_id, record_attribute.attribute_name_id, record_attribute.value AS attribute_value,
-            0 AS removed, 0 AS is_decided, 0 AS decision_id, source.produced_at, transaction_record.id AS record_id
+            0 AS removed, 0 AS is_decided, 0 AS age, 0 AS decision_id, source.produced_at, transaction_record.id AS record_id
         FROM record_attribute
         JOIN transaction_record ON transaction_record.id = record_attribute.record_id
         JOIN source ON source.id = transaction_record.source_id
         JOIN transaction_record_match ON transaction_record_match.record_id = transaction_record.id
         UNION ALL
         SELECT transaction_record_match.transaction_id, decision_attribute.attribute_name_id, decision_attribute.value,
-            0, 1, decision_attribute.decision_id, '', decision_transaction_record.record_id
+            0, 1, decision_in_force.age, decision_attribute.decision_id, '', decision_transaction_record.record_id
         FROM decision_attribute JOIN decision_in_force ON decision_in_force.decision_id = decision_attribute.decision_id
         JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_attribute.decision_id
         JOIN transaction_record_match ON transaction_record_match.record_id = decision_transaction_record.record_id
         UNION ALL
         SELECT transaction_record_match.transaction_id, decision_attribute_removed.attribute_name_id, '',
-            1, 1, decision_attribute_removed.decision_id, '', decision_transaction_record.record_id
+            1, 1, decision_in_force.age, decision_attribute_removed.decision_id, '', decision_transaction_record.record_id
         FROM decision_attribute_removed JOIN decision_in_force ON decision_in_force.decision_id = decision_attribute_removed.decision_id
         JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_attribute_removed.decision_id
         JOIN transaction_record_match ON transaction_record_match.record_id = decision_transaction_record.record_id

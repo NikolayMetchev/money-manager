@@ -91,10 +91,12 @@ CREATE TABLE decision_unpaired (
     FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
 );
 
--- Decisions still applicable.
+-- Decisions still applicable. Of two that settle the same fact, the one with the greater age has the last word.
 CREATE VIEW decision_in_force AS
-SELECT decision.id AS decision_id, decision.change_id
+SELECT decision.id AS decision_id, decision.change_id,
+       coalesce(decision_carried.origin_decision_id, decision.id) AS age
 FROM decision
+LEFT JOIN decision_carried ON decision_carried.decision_id = decision.id
 WHERE NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision.id)
   AND NOT EXISTS (SELECT 1 FROM decision_unpaired WHERE decision_unpaired.decision_id = decision.id);
 
@@ -287,8 +289,8 @@ assets](entities.md#what-a-person-decided), and those that [reconciliation](reco
   transaction. Undoing one adds a withdrawal. Nothing is overwritten.
 - **Removing a source keeps its decisions where it can.** If another record still supports the same leg, the decision is
   made again for that record, in the same change. If none does, it stays with the removed record, and applies again if the
-  source is restored. The new decision remembers which one it says again, so that [undoing](#undoing-a-change) the change that made
-  that one takes both back.
+  source is restored. The new decision remembers which one it says again, and **is as old as that one,** so it
+  replaces nothing that was said since. [Undoing](#undoing-a-change) the change that made that one takes both back.
 
 ### When a reading loses a target
 

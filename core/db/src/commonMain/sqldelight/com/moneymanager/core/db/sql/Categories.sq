@@ -110,14 +110,15 @@ WHERE NOT EXISTS (SELECT 1 FROM category_removed WHERE category_removed.category
 CREATE VIEW transaction_category_choice AS
 SELECT transaction_id, category_id, has_category FROM (
     SELECT transaction_id, category_id, has_category,
-        ROW_NUMBER() OVER (PARTITION BY transaction_id ORDER BY decision_id DESC) AS position
+        ROW_NUMBER() OVER (PARTITION BY transaction_id ORDER BY age DESC, decision_id DESC) AS position
     FROM (
-        SELECT transaction_record_match.transaction_id, decision_category.category_id, 1 AS has_category, decision_category.decision_id
+        SELECT transaction_record_match.transaction_id, decision_category.category_id, 1 AS has_category, decision_category.decision_id,
+            decision_in_force.age
         FROM decision_category JOIN decision_in_force ON decision_in_force.decision_id = decision_category.decision_id
         JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_category.decision_id
         JOIN transaction_record_match ON transaction_record_match.record_id = decision_transaction_record.record_id
         UNION ALL
-        SELECT transaction_record_match.transaction_id, 0, 0, decision_category_none.decision_id
+        SELECT transaction_record_match.transaction_id, 0, 0, decision_category_none.decision_id, decision_in_force.age
         FROM decision_category_none JOIN decision_in_force ON decision_in_force.decision_id = decision_category_none.decision_id
         JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_category_none.decision_id
         JOIN transaction_record_match ON transaction_record_match.record_id = decision_transaction_record.record_id

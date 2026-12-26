@@ -304,9 +304,13 @@ BEGIN
     );
 END;
 
+-- The decisions that still hold. Of two that settle the same fact, the one with the greater age has the last word: a copy
+-- that a removal made is as old as the decision it says again.
 CREATE VIEW decision_in_force AS
-SELECT decision.id AS decision_id, decision.change_id
+SELECT decision.id AS decision_id, decision.change_id,
+    coalesce(decision_carried.origin_decision_id, decision.id) AS age
 FROM decision
+LEFT JOIN decision_carried ON decision_carried.decision_id = decision.id
 WHERE NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision.id)
   AND NOT EXISTS (SELECT 1 FROM decision_unpaired WHERE decision_unpaired.decision_id = decision.id);
 
@@ -626,40 +630,40 @@ lineRecord:
 SELECT record_id FROM record_line WHERE id = ?;
 
 amountsInForce:
-SELECT decision_amount.decision_id, decision_amount.record_line_id, decision_amount.amount
+SELECT decision_amount.decision_id, decision_in_force.age, decision_amount.record_line_id, decision_amount.amount
 FROM decision_amount JOIN decision_in_force ON decision_in_force.decision_id = decision_amount.decision_id
-ORDER BY decision_amount.decision_id;
+ORDER BY decision_in_force.age, decision_amount.decision_id;
 
 timestampsInForce:
-SELECT decision_timestamp.decision_id, decision_transaction_record.record_id, decision_timestamp.timestamp,
+SELECT decision_timestamp.decision_id, decision_in_force.age, decision_transaction_record.record_id, decision_timestamp.timestamp,
     decision_timestamp.date_only
 FROM decision_timestamp JOIN decision_in_force ON decision_in_force.decision_id = decision_timestamp.decision_id
 JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_timestamp.decision_id
-ORDER BY decision_timestamp.decision_id;
+ORDER BY decision_in_force.age, decision_timestamp.decision_id;
 
 descriptionsInForce:
-SELECT decision_description.decision_id, decision_transaction_record.record_id, decision_description.description
+SELECT decision_description.decision_id, decision_in_force.age, decision_transaction_record.record_id, decision_description.description
 FROM decision_description JOIN decision_in_force ON decision_in_force.decision_id = decision_description.decision_id
 JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_description.decision_id
-ORDER BY decision_description.decision_id;
+ORDER BY decision_in_force.age, decision_description.decision_id;
 
 useLinesInForce:
-SELECT decision_use_line.decision_id, decision_use_line.record_line_id, decision_use_line.fact
+SELECT decision_use_line.decision_id, decision_in_force.age, decision_use_line.record_line_id, decision_use_line.fact
 FROM decision_use_line JOIN decision_in_force ON decision_in_force.decision_id = decision_use_line.decision_id
-ORDER BY decision_use_line.decision_id;
+ORDER BY decision_in_force.age, decision_use_line.decision_id;
 
 sameEventsInForce:
-SELECT decision_same_event.decision_id, decision_transaction_record.record_id, decision_same_event.other_record_id,
+SELECT decision_same_event.decision_id, decision_in_force.age, decision_transaction_record.record_id, decision_same_event.other_record_id,
        decision_same_event.same
 FROM decision_same_event JOIN decision_in_force ON decision_in_force.decision_id = decision_same_event.decision_id
 JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_same_event.decision_id
-ORDER BY decision_same_event.decision_id;
+ORDER BY decision_in_force.age, decision_same_event.decision_id;
 
 voidsInForce:
-SELECT decision_void.decision_id, decision_transaction_record.record_id, decision_void.reason
+SELECT decision_void.decision_id, decision_in_force.age, decision_transaction_record.record_id, decision_void.reason
 FROM decision_void JOIN decision_in_force ON decision_in_force.decision_id = decision_void.decision_id
 JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_void.decision_id
-ORDER BY decision_void.decision_id;
+ORDER BY decision_in_force.age, decision_void.decision_id;
 
 recordDecisionsInForce:
 SELECT decision_transaction_record.decision_id FROM decision_transaction_record
@@ -736,40 +740,40 @@ insertHappenedDecision:
 INSERT INTO decision_happened (decision_id) VALUES (?);
 
 happenedInForce:
-SELECT decision_happened.decision_id, decision_transaction_record.record_id
+SELECT decision_happened.decision_id, decision_in_force.age, decision_transaction_record.record_id
 FROM decision_happened JOIN decision_in_force ON decision_in_force.decision_id = decision_happened.decision_id
 JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_happened.decision_id
-ORDER BY decision_happened.decision_id;
+ORDER BY decision_in_force.age, decision_happened.decision_id;
 
 lineAssetsInForce:
-SELECT decision_asset.decision_id, decision_asset.record_line_id, decision_asset.asset_id FROM decision_asset
+SELECT decision_asset.decision_id, decision_in_force.age, decision_asset.record_line_id, decision_asset.asset_id FROM decision_asset
 JOIN decision_in_force ON decision_in_force.decision_id = decision_asset.decision_id
-ORDER BY decision_asset.decision_id;
+ORDER BY decision_in_force.age, decision_asset.decision_id;
 
 attributesDecidedInForce:
-SELECT decision_attribute.decision_id, decision_transaction_record.record_id, decision_attribute.attribute_name_id,
+SELECT decision_attribute.decision_id, decision_in_force.age, decision_transaction_record.record_id, decision_attribute.attribute_name_id,
     decision_attribute.value AS decided_value
 FROM decision_attribute JOIN decision_in_force ON decision_in_force.decision_id = decision_attribute.decision_id
 JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_attribute.decision_id
-ORDER BY decision_attribute.decision_id;
+ORDER BY decision_in_force.age, decision_attribute.decision_id;
 
 attributesRemovedInForce:
-SELECT decision_attribute_removed.decision_id, decision_transaction_record.record_id, decision_attribute_removed.attribute_name_id
+SELECT decision_attribute_removed.decision_id, decision_in_force.age, decision_transaction_record.record_id, decision_attribute_removed.attribute_name_id
 FROM decision_attribute_removed JOIN decision_in_force ON decision_in_force.decision_id = decision_attribute_removed.decision_id
 JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_attribute_removed.decision_id
-ORDER BY decision_attribute_removed.decision_id;
+ORDER BY decision_in_force.age, decision_attribute_removed.decision_id;
 
 categoriesDecidedInForce:
-SELECT decision_category.decision_id, decision_transaction_record.record_id, decision_category.category_id
+SELECT decision_category.decision_id, decision_in_force.age, decision_transaction_record.record_id, decision_category.category_id
 FROM decision_category JOIN decision_in_force ON decision_in_force.decision_id = decision_category.decision_id
 JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_category.decision_id
-ORDER BY decision_category.decision_id;
+ORDER BY decision_in_force.age, decision_category.decision_id;
 
 noCategoriesInForce:
-SELECT decision_category_none.decision_id, decision_transaction_record.record_id
+SELECT decision_category_none.decision_id, decision_in_force.age, decision_transaction_record.record_id
 FROM decision_category_none JOIN decision_in_force ON decision_in_force.decision_id = decision_category_none.decision_id
 JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_category_none.decision_id
-ORDER BY decision_category_none.decision_id;
+ORDER BY decision_in_force.age, decision_category_none.decision_id;
 
 -- A category, a detail and what something refunds are only shown: nothing that matching reads.
 decisionOnlyShows:
@@ -787,11 +791,11 @@ differenceUnknown:
 INSERT INTO decision_difference_unknown (decision_id) VALUES (?);
 
 differencesUnknownInForce:
-SELECT decision_difference_unknown.decision_id, decision_transaction_record.record_id
+SELECT decision_difference_unknown.decision_id, decision_in_force.age, decision_transaction_record.record_id
 FROM decision_difference_unknown
 JOIN decision_in_force ON decision_in_force.decision_id = decision_difference_unknown.decision_id
 JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_difference_unknown.decision_id
-ORDER BY decision_difference_unknown.decision_id;
+ORDER BY decision_in_force.age, decision_difference_unknown.decision_id;
 
 isUnpaired:
 SELECT EXISTS (SELECT 1 FROM decision_unpaired WHERE decision_id = :decision
@@ -851,6 +855,6 @@ markExchanged:
 INSERT INTO decision_exchanged (decision_id, record_line_id) VALUES (?, ?);
 
 exchangesInForce:
-SELECT decision_exchanged.decision_id, decision_exchanged.record_line_id FROM decision_exchanged
+SELECT decision_exchanged.decision_id, decision_in_force.age, decision_exchanged.record_line_id FROM decision_exchanged
 JOIN decision_in_force ON decision_in_force.decision_id = decision_exchanged.decision_id
-ORDER BY decision_exchanged.decision_id;
+ORDER BY decision_in_force.age, decision_exchanged.decision_id;

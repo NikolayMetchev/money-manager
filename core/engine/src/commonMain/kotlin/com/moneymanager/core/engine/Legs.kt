@@ -69,10 +69,10 @@ internal data class Conclusion(
      */
     val void: String?
         get() {
-            val typed = said.mapNotNull { record -> record.decided.void?.let { Decided<String?>(it.value, it.decision) } }
+            val typed = said.mapNotNull { record -> record.decided.void?.let { Decided<String?>(it.value, it.word) } }
             val chosen = said.flatMap { record -> record.chosen(ChosenFact.VOID) { it.voidReason } }
             val happened = said.mapNotNull { record -> record.decided.happened?.let { Decided<String?>(null, it) } }
-            (typed + chosen + happened).maxByOrNull { it.decision }?.let { return it.value }
+            (typed + chosen + happened).maxByOrNull { it.word }?.let { return it.value }
             val accounts = said.flatMap { record -> record.ownLines().map { it.movement.accountKey() } }.distinct()
             val believed =
                 if (accounts.isEmpty()) {
@@ -95,7 +95,7 @@ private fun decidedTime(records: List<Record>): Moment? =
 private fun earliest(records: List<Record>): Moment? =
     records.filter { it.timeRange == null }.ifEmpty { records }.minOfOrNull { it.occurred }
 
-private fun <T> latest(decided: List<Decided<T>>): T? = decided.maxByOrNull { it.decision }?.value
+private fun <T> latest(decided: List<Decided<T>>): T? = decided.maxByOrNull { it.word }?.value
 
 private fun <T> Record.chosen(
     fact: ChosenFact,
@@ -193,12 +193,12 @@ private fun List<Record>.asSaid(): List<Record> {
         lines
             .mapNotNull { line -> line.accountCorrection?.let { line.movement.side() to it } }
             .groupBy({ it.first }, { it.second })
-            .mapValues { [_, said] -> said.maxBy { it.decision }.value }
+            .mapValues { [_, said] -> said.maxBy { it.word }.value }
     val assets =
         lines
             .mapNotNull { line -> line.assetCorrection?.let { line.movement.side() to it } }
             .groupBy({ it.first }, { it.second })
-            .mapValues { [_, said] -> said.maxBy { it.decision }.value }
+            .mapValues { [_, said] -> said.maxBy { it.word }.value }
     if (accounts.isEmpty() && assets.isEmpty()) return this
     return map { record ->
         record.copy(
@@ -540,9 +540,9 @@ internal fun checkTransactions(conclusions: List<Conclusion>): List<Conclusion> 
 
 /** A typed amount holds for the whole leg, whichever of its records it is about, unless a record was chosen since. */
 private fun corrected(leg: ConcludedLeg): ConcludedLeg {
-    val correction = leg.lines.mapNotNull { it.correction }.maxByOrNull { it.decision } ?: return leg
+    val correction = leg.lines.mapNotNull { it.correction }.maxByOrNull { it.word } ?: return leg
     val choice = leg.lines.mapNotNull { it.chosen[ChosenFact.AMOUNT] }.maxOrNull()
-    if (choice != null && choice > correction.decision) return leg
+    if (choice != null && choice > correction.word) return leg
     return leg.copy(movement = leg.movement.copy(amount = correction.value))
 }
 

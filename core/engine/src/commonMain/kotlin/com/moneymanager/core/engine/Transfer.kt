@@ -142,7 +142,7 @@ internal data class Line(
     /** A person said that this line is one side of an exchange. */
     val decidedExchange: Boolean = false,
     /** The facts a person chose to believe this line for, and the decision for each. */
-    val chosen: Map<ChosenFact, Long> = emptyMap(),
+    val chosen: Map<ChosenFact, Word> = emptyMap(),
     /** The figures it counts towards. */
     val figures: List<LineFigure> = emptyList(),
     val jsonPaths: List<Place.JsonPath> = emptyList(),
@@ -417,11 +417,22 @@ internal fun Movement.sameAmountAs(other: Movement): Boolean =
         (if (assetId != null && other.assetId != null) assetId == other.assetId else asset == other.asset) &&
         amount.compareTo(other.amount) == 0
 
-/** A value a person decided, and the decision, so the latest one wins. */
+/** A value a person decided, and the word that decided it, so the latest one wins. */
 internal data class Decided<T>(
     val value: T,
-    val decision: Long,
+    val word: Word,
 )
+
+/**
+ * A person's word: the decision, and how old what it says is. A copy that a removal made is as old as the decision it says
+ * again, so it replaces nothing that was said since.
+ */
+internal data class Word(
+    val decision: Long,
+    val age: Long,
+) : Comparable<Word> {
+    override fun compareTo(other: Word): Int = compareValuesBy(this, other, Word::age, Word::decision)
+}
 
 /**
  * When something happened: the date the source wrote, and the instant if it gave a time of day. The earliest is the
@@ -450,7 +461,7 @@ internal data class RecordDecisions(
     val sameEvent: Map<Long, Decided<Boolean>> = emptyMap(),
     val void: Decided<String>? = null,
     /** A person said that it did happen, by this decision. */
-    val happened: Long? = null,
+    val happened: Word? = null,
     /** A person said that nobody knows what the difference between the amounts of its event was, by this decision. */
     val differenceUnknown: Long? = null,
 )
@@ -461,7 +472,7 @@ internal fun sameEvent(
     second: Record,
 ): Boolean? =
     listOfNotNull(first.decided.sameEvent[second.id], second.decided.sameEvent[first.id])
-        .maxByOrNull { it.decision }
+        .maxByOrNull { it.word }
         ?.value
 
 /** The last second of [date], in UTC. */

@@ -22,10 +22,10 @@ suspend fun MoneyManagerDatabase.newerEvidence(transaction: Long): List<NewerEvi
     val found = mutableListOf<NewerEvidence>()
     for (leg in this.ledgerQueries.transactionLegsWithAccounts(transaction).awaitAsList()) {
         val lines = this.ledgerQueries.legLines(leg.id).awaitAsList()
-        val corrections = lines.mapNotNull { decided.amounts[it.id]?.let { amount -> Decision(amount.decision, null) } }
+        val corrections = lines.mapNotNull { decided.amounts[it.id]?.let { amount -> Decision(amount.word, null) } }
         val choices =
             lines.mapNotNull { line -> this.choiceOf(decided, line.record_id, ChosenFact.AMOUNT)?.let { Decision(it, line.source_id) } }
-        val winning = (corrections + choices).maxByOrNull { it.id } ?: continue
+        val winning = (corrections + choices).maxByOrNull { it.word } ?: continue
         val amount = BigDecimal(leg.amount)
         lines
             .filter { BigDecimal(it.amount).compareTo(amount) != 0 && this.newer(it.source_id, winning) }
@@ -37,10 +37,10 @@ suspend fun MoneyManagerDatabase.newerEvidence(transaction: Long): List<NewerEvi
         val typed =
             records.mapNotNull { record ->
                 val facts = decided.records[record.id]
-                (if (fact == ChosenFact.DATE) facts?.time else facts?.description)?.let { Decision(it.decision, null) }
+                (if (fact == ChosenFact.DATE) facts?.time else facts?.description)?.let { Decision(it.word, null) }
             }
         val chosen = records.mapNotNull { record -> this.choiceOf(decided, record.id, fact)?.let { Decision(it, record.source_id) } }
-        val winning = (typed + chosen).maxByOrNull { it.id } ?: continue
+        val winning = (typed + chosen).maxByOrNull { it.word } ?: continue
         val value = if (fact == ChosenFact.DATE) stored.event_date else stored.description
         records
             .map { it.source_id to if (fact == ChosenFact.DATE) it.event_date else it.description }
@@ -52,7 +52,7 @@ suspend fun MoneyManagerDatabase.newerEvidence(transaction: Long): List<NewerEvi
 
 /** A decision, and the source of the record it chose, if it chose one. */
 private class Decision(
-    val id: Long,
+    val word: Word,
     val reliedOn: Long?,
 )
 
@@ -60,7 +60,7 @@ private suspend fun MoneyManagerDatabase.newer(
     source: Long,
     decision: Decision,
 ): Boolean {
-    val decidedAt = this.decisionsQueries.decisionChange(decision.id).awaitAsOne()
+    val decidedAt = this.decisionsQueries.decisionChange(decision.word.age).awaitAsOne()
     val changed =
         this.ledgerQueries
             .sourceLastChange(source)
@@ -78,7 +78,7 @@ private suspend fun MoneyManagerDatabase.choiceOf(
     decided: DecisionsInForce,
     record: Long,
     fact: ChosenFact,
-): Long? =
+): Word? =
     this.ledgerQueries
         .recordLines(record)
         .awaitAsList()
