@@ -44,6 +44,7 @@ import com.moneymanager.pages.parts.Outcome
 import com.moneymanager.pages.parts.Preview
 import com.moneymanager.pages.parts.Signs
 import com.moneymanager.pages.parts.figure
+import com.moneymanager.pages.parts.largest
 import kotlinx.coroutines.withContext
 
 /** Where one line says what it says. */
@@ -384,6 +385,12 @@ private fun whyModel(
         explanation.happened
             .takeIf { detail.voidReason != null || it.decision != null }
             ?.let { part("Didn't happen", detail.voidReason.orEmpty(), ChosenFact.VOID, it, null) { said -> said } }
+    val [exchange, price] = exchangeSentences(detail)
+    val dated =
+        detail.legs
+            .map { it.leg.date.take(ISO_DATE_LENGTH) }
+            .distinct()
+            .size > 1
     return TransactionWhy(
         id = detail.id,
         title = detail.description.ifBlank { "A payment" },
@@ -409,8 +416,12 @@ private fun whyModel(
                     leg.parts.map { it.description to figure(it.amount.abs(), symbol, signs = Signs.NONE) },
                     part("Amount", figure(amount, symbol).toString(), ChosenFact.AMOUNT, reason, leg.leg.id, shown)
                         .let { fact -> fact.copy(rests = leg.workedOut ?: fact.unlessCommon().rests) },
+                    if (dated) day(leg.leg.date) else "",
                 )
             },
+        exchange = exchange,
+        price = price,
+        largest = largest(detail.legs, { it.leg.asset.symbol }, { it.leg.amount }),
     )
 }
 

@@ -21,6 +21,17 @@ private fun partProblem(part: FormPart): String? =
         else -> null
     }
 
+/** What is wrong with the date of an amount that has its own. */
+private fun dateProblem(
+    line: FormLine,
+    today: LocalDate,
+): String? =
+    when {
+        line.date != null && typedDate(line.date, today) == null -> "This isn't a date"
+        line.time.isNotBlank() && typedTime(line.time) == null -> "This isn't a time"
+        else -> null
+    }
+
 /**
  * Why [form] can't be saved, as far as the form can tell before it closes. What [open] showed and the person didn't touch
  * isn't checked, so a payment that a source says oddly can still be given a category.
@@ -35,6 +46,7 @@ internal fun formProblems(
     val accounts = mutableMapOf<Pair<Side, Int>, String>()
     val amounts = mutableMapOf<Pair<Side, Int>, String>()
     val assets = mutableMapOf<Pair<Side, Int>, String>()
+    val dates = mutableMapOf<Pair<Side, Int>, String>()
     for (side in Side.entries) {
         for ([index, line] in form.lines(side).withIndex()) {
             val was = line.leg?.let { leg -> before.firstOrNull { it.leg == leg } }
@@ -44,6 +56,7 @@ internal fun formProblems(
             }
             if (line.amount != was?.amount) amountProblem(line.amount)?.let { amounts[at] = it }
             if (line.asset == null && (was == null || was.asset != null)) assets[at] = "Choose what it was in"
+            dateProblem(line, today)?.let { dates[at] = it }
         }
     }
     if (!form.more && form.to != null && form.to == form.from) accounts[Side.RECEIVED to 0] = "It can't go to where it came from"
@@ -53,8 +66,7 @@ internal fun formProblems(
         if (fee == was) continue
         val problem =
             when {
-                fee.account == null -> "Choose the account that paid the fee"
-                fee.account !is FormAccount.Known -> "Save the payment before adding a fee to a new account"
+                fee.account == null || fee.account == FormAccount.Nobody -> "Choose the account that paid the fee"
                 fee.asset == null -> "Choose what the fee was in"
                 else -> amountProblem(fee.amount)
             }
@@ -79,6 +91,7 @@ internal fun formProblems(
         assets = assets,
         fees = fees,
         parts = parts,
+        dates = dates,
         whole = if (touched || open.transaction == null) wholeProblem(form, symbol) else null,
     )
 }

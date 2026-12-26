@@ -169,7 +169,7 @@ internal class PageContext(
                 val where =
                     when (val account = line.account) {
                         is AnswerAccount.Known -> named[account.account].orEmpty()
-                        is AnswerAccount.Fees -> "the fees"
+                        is AnswerAccount.Fees, is AnswerAccount.NewFees -> "the fees"
                         is AnswerAccount.New -> account.name
                         AnswerAccount.Unknown -> "Unidentified"
                     }

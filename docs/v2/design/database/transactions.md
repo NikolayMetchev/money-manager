@@ -368,7 +368,9 @@ A card bill leaves the bank on 5 January, and the card's statement says it arriv
 own account, so each leg keeps its own statement's date:
 
 - **An account's running balance** uses its legs' dates, so it agrees with that account's statement line by line.
-- **A person's date** is about one record. It dates the amounts that this record knows about, and no others.
+- **A person's date** is about one record. It dates the amounts that this record knows about, and no others. A date on the
+  record that is the account's own statement wins over one on a record that only names the account, so each side of a
+  payment can be given its own.
 - **A list of one account** places each transaction by the earliest of that account's amounts in it.
 - **Total worth over time** uses the transaction's date for every leg, which is the earliest of them. Otherwise the total
   would be £640 too high from 2 to 5 January.

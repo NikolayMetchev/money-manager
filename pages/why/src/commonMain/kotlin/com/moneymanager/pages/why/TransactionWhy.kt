@@ -77,6 +77,8 @@ data class AmountPartModel(
     val figure: Figure,
     val parts: List<Pair<String, Figure>>,
     val fact: FactPart,
+    /** Its own date, said only where the amounts of the transaction differ in it. */
+    val date: String = "",
 )
 
 /** Why a transaction looks as it does now. */
@@ -92,4 +94,10 @@ data class TransactionWhy(
     val descriptionFact: FactPart,
     val happenedFact: FactPart?,
     val amounts: List<AmountPartModel>,
+    /** "Gave 100.00 GBP for 115.00 EUR" of an exchange, else empty. */
+    val exchange: String = "",
+    /** "1 GBP was 1.15 EUR" of an exchange of one thing for one other, else empty. */
+    val price: String = "",
+    /** The places in [amounts] that are shown before the rest are asked for. */
+    val largest: List<Int> = amounts.indices.toList(),
 )

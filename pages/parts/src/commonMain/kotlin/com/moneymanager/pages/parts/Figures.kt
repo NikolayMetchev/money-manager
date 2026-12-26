@@ -50,6 +50,9 @@ fun figure(
     return Figure(sign + digits(value.abs(), decimals), asset, comesIn = signs == Signs.CHANGE && !out && !zero)
 }
 
+/** "1,204" */
+fun counted(number: Int): String = digits(BigDecimal(number.toString()), 0)
+
 /** The digits of a value that isn't below zero: thousands are apart, and it has at least [decimals] places. */
 private fun digits(
     value: BigDecimal,

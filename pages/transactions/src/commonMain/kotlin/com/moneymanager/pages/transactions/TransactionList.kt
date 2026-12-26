@@ -10,6 +10,7 @@ import com.moneymanager.core.queries.TransactionRow
 import com.moneymanager.core.queries.ids
 import com.moneymanager.core.queries.notCounted
 import com.moneymanager.core.queries.totals
+import com.moneymanager.pages.parts.counted
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
@@ -164,6 +165,14 @@ class TransactionList(
     /** "7 transactions  Went out 87.30 GBP", of all that fit. */
     suspend fun totals(filter: TransactionFilter): String =
         withContext(dispatcher) { totalsSentence(queries.totals(filter), queries.notCounted(filter).size) }
+
+    /** "Without the filters there are 1,204", for when nothing fits them. [people] is no filter of the list. */
+    suspend fun unfiltered(people: Set<Long> = emptySet()): String =
+        withContext(dispatcher) {
+            val everything = TransactionFilter(people = people)
+            val count = queries.totals(everything).count + queries.notCounted(everything).size
+            "Without the filters there ${if (count == 1) "is" else "are"} ${counted(count)}"
+        }
 
     /** Every payment that fits, to choose all of them. */
     suspend fun all(filter: TransactionFilter): Set<Long> = withContext(dispatcher) { queries.ids(filter) }

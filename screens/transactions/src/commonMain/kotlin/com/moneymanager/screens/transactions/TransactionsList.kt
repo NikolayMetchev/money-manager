@@ -166,7 +166,12 @@ private fun PaneScope.Rows(
     }
     if (model.rows.isEmpty() && model.older == null && model.lookedTo == null) {
         if (narrowed) {
-            Empty("Nothing fits", actions = listOf(PageAction("Show everything", run = onClear)))
+            val without by read(pages, people) { pages.list.unfiltered(people) }
+            val count = (without as? PageRead.Ready)?.value
+            Empty(
+                listOfNotNull("Nothing fits", count).joinToString(". "),
+                actions = listOf(PageAction("Show everything", run = onClear)),
+            )
         } else {
             Empty("Nothing has been added", actions = listOf(PageAction("Add a payment", writes = true) { open(PaymentFormRef(null)) }))
         }

@@ -5,9 +5,11 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.model.EventTime
 import com.moneymanager.core.model.Outcome
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.model.TransactionIdentifier
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -51,6 +53,40 @@ class FormDecisionsTest {
             val theirs = database.lineIds(database.records().single())[1]
             database.decide(RequestDecision.CorrectAccount(theirs, AnswerAccount.Fees(current)))
             assertEquals(setOf("Current" to "-10", "Current Fees" to "10"), database.legs())
+        }
+
+    @Test
+    fun `a fee can be paid by an account that is typed with it`() =
+        changes { database ->
+            database.save(ImportRequest(listOf(file("Current", "Shop", "-10")), TIME))
+            val asset =
+                database.entitiesQueries
+                    .entitiesOfKind("ASSET")
+                    .awaitAsList()
+                    .single()
+                    .id
+            val record =
+                TypedRecord(
+                    EventTime.DateOnly(LocalDate(2026, 12, 1)),
+                    "",
+                    listOf(
+                        TypedLine(AnswerAccount.New("Holiday card"), asset, BigDecimal("-2")),
+                        TypedLine(AnswerAccount.NewFees("Holiday card"), asset, BigDecimal("2"), feeOf = 0),
+                    ),
+                )
+            database.save(ImportRequest(time = TIME, typed = listOf(record)))
+            assertEquals(
+                setOf("Current" to "-10", "Shop" to "10", "Holiday card" to "-2", "Holiday card Fees" to "2"),
+                database.legs(),
+            )
+            // One account, which the fee account is that of.
+            val names =
+                database.entitiesQueries
+                    .entitiesOfKind("ACCOUNT")
+                    .awaitAsList()
+                    .map { it.name }
+            assertEquals(1, names.count { it == "Holiday card" })
+            assertEquals(1, names.count { it == "Holiday card Fees" })
         }
 
     @Test

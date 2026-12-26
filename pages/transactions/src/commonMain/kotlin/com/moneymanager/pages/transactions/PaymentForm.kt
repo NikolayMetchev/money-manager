@@ -3,6 +3,8 @@ package com.moneymanager.pages.transactions
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.queries.UNIDENTIFIED_ACCOUNT
 import com.moneymanager.pages.parts.TypedAmount
+import com.moneymanager.pages.parts.largest
+import com.moneymanager.pages.parts.priceSentence
 import com.moneymanager.pages.parts.typedAmount
 
 /** An account as a form holds it: one that is there, one that is typed and made with the save, or nobody. */
@@ -46,6 +48,10 @@ data class FormLine(
     /** The amount of the transaction that it is, or null for one that is added. */
     val leg: Long? = null,
     val parts: List<FormPart> = emptyList(),
+    /** Its own date, or null where the form has one date for every amount. */
+    val date: String? = null,
+    /** Blank if only its date is known. */
+    val time: String = "",
 )
 
 /** A fee that the account [account] paid. */
@@ -192,6 +198,8 @@ data class FormProblems(
     val assets: Map<Pair<Side, Int>, String> = emptyMap(),
     val fees: Map<Int, String> = emptyMap(),
     val parts: String? = null,
+    /** By the side and place of the line, where each amount has its own date. */
+    val dates: Map<Pair<Side, Int>, String> = emptyMap(),
     /** What is wrong with the whole: it doesn't add up, or an exchange of one thing. */
     val whole: String? = null,
 ) {
@@ -218,3 +226,28 @@ fun PaymentForm.withPart(
 
 /** The part that takes what the others of an amount leave over. */
 fun FormLine.rest(): FormPart? = notItemised().takeIf { it.compareTo(BigDecimal.ZERO) != 0 }?.let { FormPart("The rest", it.toString()) }
+
+/** The amounts were counted on different days, so each has its own date in place of the form's one. */
+val PaymentForm.dated: Boolean get() = (gave + received).any { it.date != null }
+
+/** "1 BTC was 15 ETH", while one thing is given for one other and both amounts are typed. */
+fun PaymentForm.price(symbol: (Long) -> String): String? {
+    if (!exchange) return null
+
+    fun side(lines: List<FormLine>): Pair<Long, BigDecimal>? {
+        val asset = lines.map { it.asset }.distinct().singleOrNull() ?: return null
+        return asset to lines.fold(BigDecimal.ZERO) { total, line -> total + text(line.amount) }
+    }
+    val [gaveAsset, gaveAmount] = side(gave) ?: return null
+    val [gotAsset, gotAmount] = side(received) ?: return null
+    if (gaveAsset == gotAsset) return null
+    return priceSentence(gaveAmount, symbol(gaveAsset), gotAmount, symbol(gotAsset))
+}
+
+/** The amounts that are shown of a form that has hundreds, by side and place: the largest. */
+fun PaymentForm.largestLines(): Set<Pair<Side, Int>> {
+    val places = Side.entries.flatMap { side -> lines(side).indices.map { side to it } }
+
+    fun line(at: Pair<Side, Int>) = lines(at.first)[at.second]
+    return largest(places, { line(it).asset }, { text(line(it).amount) }).mapTo(mutableSetOf()) { places[it] }
+}
