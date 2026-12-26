@@ -53,6 +53,7 @@ kmp_library(
         "//pages/frame",
         "//pages/history",
         "//pages/sources",
+        "//pages/wizard",
         "//screens/terminal",
         "//utils/archive",
         "//utils/browser",

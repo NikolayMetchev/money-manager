@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import co.touchlab.kermit.Logger
+import com.moneymanager.core.queries.StatusQueries
 import com.moneymanager.tasks.TaskManager
 import com.moneymanager.terminal.TasksInterruptedException
 import kotlinx.coroutines.CancellationException
@@ -12,6 +13,7 @@ import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 
 private val logger = Logger.withTag("TerminalController")
@@ -87,10 +89,17 @@ class TerminalController(
                                 opened.databases.current.value
                                     ?.location
                             coroutineScope {
-                                val session = Session(opened, TaskManager(this))
+                                val session = Session(opened, TaskManager(this), this, ::open)
+                                val ledger = checkNotNull(opened.databases.current.value)
+                                val locked = opened.cloud.binding(ledger.location)?.behind == true
+                                if (!locked && !StatusQueries(ledger.database).status().setUp) session.open(WizardRef)
                                 database = TerminalDatabase(opened, session)
                                 busy = null
                                 leave = leaving.receive()
+                                // What is still being saved is written before the database closes.
+                                session.saves.dropAsking()
+                                busy = "Saving"
+                                val _ = session.saves.changes().first { !it.busy }
                                 database = null
                                 choice = null
                                 busy = "Closing"

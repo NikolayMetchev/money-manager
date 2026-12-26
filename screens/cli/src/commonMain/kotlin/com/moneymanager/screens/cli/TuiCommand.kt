@@ -6,10 +6,16 @@ import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.UsageError
 import com.github.ajalt.clikt.core.requireObject
 import com.github.ajalt.clikt.core.terminal
+import com.moneymanager.computername.computersName
+import com.moneymanager.core.cloud.CloudAccount
 import com.moneymanager.core.session.defaultDatabaseFile
+import com.moneymanager.core.strategy.Catalogue
 import com.moneymanager.core.strategy.FolderScanner
 import com.moneymanager.pages.frame.DeviceMemory
 import com.moneymanager.pages.sources.FolderSources
+import com.moneymanager.pages.wizard.AppFolderPlaces
+import com.moneymanager.remotestorage.googledrive.GOOGLE_DRIVE_PROVIDER_ID
+import com.moneymanager.remotestorage.googledrive.GoogleOAuthDefaults
 import com.moneymanager.screens.terminal.DialogPrompter
 import com.moneymanager.screens.terminal.NotATerminalException
 import com.moneymanager.screens.terminal.OpenDatabase
@@ -72,6 +78,11 @@ internal class CliTerminalHost(
                     },
                     FolderSources(platform.localFolder, platform.driveFolder(session.vault, browser)),
                     { session.unlockCloud() },
+                    CloudAccount(GOOGLE_DRIVE_PROVIDER_ID).takeIf { GoogleOAuthDefaults.isConfigured },
+                    platform.cloud(session.vault, browser),
+                    { Catalogue(platform.http()) },
+                    AppFolderPlaces,
+                    computersName(),
                 ),
             )
         }

@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import com.jakewharton.mosaic.layout.KeyEvent
 import com.moneymanager.pages.accounts.AccountItem
 import com.moneymanager.pages.accounts.AccountList
-import com.moneymanager.pages.accounts.AccountRef
 import com.moneymanager.pages.frame.PersonChoice
 import com.moneymanager.pages.frame.filteredPeople
 import com.moneymanager.pages.frame.leftOutByPerson
@@ -23,6 +22,7 @@ internal val ACCOUNTS_KEYS =
         KeyBinding("e", "Show empty, unused and other people's accounts"),
         KeyBinding("x", "Clear the filters"),
         KeyBinding("Enter", "Open the account"),
+        KeyBinding("n", "Add an account"),
     )
 
 @Composable
@@ -43,11 +43,10 @@ internal fun AccountsPlace(scope: PlaceScope) {
     fun lineOf(item: AccountItem): Line {
         val amounts = item.amounts.joinToString("  ") + if (item.more > 0) "  and ${item.more} more" else ""
         val name = listOf(item.name, item.told).filter(String::isNotEmpty).joinToString(" ")
-        val account = item.ref as? AccountRef
         return Line(
             columns("  $name  ${item.says}".trimEnd(), amounts, width),
             key = item.ref,
-            open = account?.let { { scope.session.open(it) } },
+            open = { scope.session.open(item.ref) },
         )
     }
 
@@ -124,6 +123,10 @@ internal fun AccountsPlace(scope: PlaceScope) {
 
             "e" -> {
                 state.everything = !state.everything
+            }
+
+            "n" -> {
+                if (!scope.locked) scope.addAccount()
             }
 
             "x" -> {

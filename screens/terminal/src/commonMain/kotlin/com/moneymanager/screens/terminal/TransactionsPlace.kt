@@ -9,6 +9,7 @@ import com.moneymanager.core.queries.AssetKey
 import com.moneymanager.core.queries.TransactionFilter
 import com.moneymanager.pages.frame.PersonChoice
 import com.moneymanager.pages.frame.filteredPeople
+import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.transactions.ListModel
 import com.moneymanager.pages.transactions.RowModel
 
@@ -23,6 +24,9 @@ internal val TRANSACTIONS_KEYS =
         KeyBinding("p", "Filter by person"),
         KeyBinding("x", "Clear the filters"),
         KeyBinding("Enter", "Open the transaction"),
+        KeyBinding("n", "Add a payment"),
+        KeyBinding("Space", "Mark, to change many at once"),
+        KeyBinding("m", "Change what is marked"),
     )
 
 private class TransactionsRead(
@@ -33,8 +37,10 @@ private class TransactionsRead(
 )
 
 @Composable
-internal fun TransactionsPlace(scope: PlaceScope) {
-    val state = scope.session.transactionsState
+internal fun TransactionsPlace(
+    scope: PlaceScope,
+    state: TransactionsState = scope.session.transactionsState,
+) {
     val pages = scope.pages
     val chosen = pages.chosenPeople
     val read =
@@ -48,7 +54,8 @@ internal fun TransactionsPlace(scope: PlaceScope) {
     val width = scope.width
 
     fun lineOf(row: RowModel): Line {
-        val left = "  ${row.name}" + if (row.note.isEmpty()) "" else " · ${row.note}"
+        val marked = if (row.waiting || row.id !in state.marked) "  " else "● "
+        val left = "$marked${row.name}" + if (row.note.isEmpty()) "" else " · ${row.note}"
         val open: () -> Unit = {
             if (row.waiting) {
                 scope.prompter.warn("It isn't counted yet: answer it in To do, in the app")
@@ -106,7 +113,8 @@ internal fun TransactionsPlace(scope: PlaceScope) {
                 value.people.filter { it.id in ids }.joinToString(" and ") { it.name }
             },
         ).joinToString(" · ")
-    val header = listOf(heading(columns("Transactions", filters, width)), note(value?.totals.orEmpty()))
+    val selected = if (state.marked.isEmpty()) value?.totals.orEmpty() else "${state.marked.size} marked: m changes them · Esc lets them go"
+    val header = listOf(heading(columns("Transactions", filters, width)), note(selected))
 
     fun keys(event: KeyEvent): Boolean {
         when (event.key) {
@@ -149,6 +157,24 @@ internal fun TransactionsPlace(scope: PlaceScope) {
                 state.narrow(TransactionFilter())
             }
 
+            "n" -> {
+                if (!scope.locked) scope.session.open(PaymentFormRef(null))
+            }
+
+            " " -> {
+                val id = lines.getOrNull(state.cursor.chosen(lines))?.key as? Long
+                if (id != null && id > 0) state.marked = if (id in state.marked) state.marked - id else state.marked + id
+            }
+
+            "m" -> {
+                scope.markedMenu(state, value?.let { state.filter.copy(people = it.chosen) })
+            }
+
+            "Escape" -> {
+                if (state.marked.isEmpty()) return false
+                state.marked = emptySet()
+            }
+
             "PageDown" -> {
                 if (list?.further != null && state.cursor.nearness(lines, fromStart = false) < NEAR) {
                     state.window = checkNotNull(list.further)
@@ -164,4 +190,41 @@ internal fun TransactionsPlace(scope: PlaceScope) {
     }
 
     Page(header, lines, state.cursor, width, scope.height, ::keys)
+}
+
+/** What can be changed of all that is marked, each change saved as one. */
+private fun PlaceScope.markedMenu(
+    state: TransactionsState,
+    filter: TransactionFilter?,
+) {
+    val payments = pages.payments
+    val chosen = state.marked
+
+    fun done(change: () -> Unit) {
+        change()
+        state.marked = emptySet()
+    }
+    menu(
+        "${chosen.size} marked",
+        listOfNotNull(
+            filter?.let { PageAction("Mark all that fit") { act { state.marked = pages.transactions.all(it).toSet() } } },
+            PageAction("Give a category", writes = true) { pickCategory { done { payments.categoriseAll(chosen, it) } } }
+                .takeIf { chosen.isNotEmpty() },
+            PageAction("Give the suggested category", writes = true) {
+                act {
+                    val suggested = payments.suggestedFor(chosen)
+                    if (suggested == null) prompter.warn("Nothing is suggested") else done { payments.categoriseAll(chosen, suggested) }
+                }
+            }.takeIf { chosen.isNotEmpty() },
+            PageAction("Set a detail", writes = true) {
+                ask("Detail") { name ->
+                    val value = prompter.text("Value of $name", "")
+                    if (name.isNotBlank() && !value.isNullOrBlank()) done { payments.detailAll(chosen, name, value) }
+                }
+            }.takeIf { chosen.isNotEmpty() },
+            PageAction("They didn't happen", writes = true) {
+                ask("Why they didn't happen") { reason -> if (reason.isNotBlank()) done { payments.didNotHappenAll(chosen, reason) } }
+            }.takeIf { chosen.isNotEmpty() },
+        ),
+    )
 }

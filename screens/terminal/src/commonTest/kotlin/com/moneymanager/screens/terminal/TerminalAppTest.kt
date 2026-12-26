@@ -26,8 +26,8 @@ class TerminalAppTest {
             terminal(ledgers) { _, _ ->
                 val screen = screen(::databaseOpen)
 
-                assertContains(screen, "1 Accounts")
-                assertContains(screen, "5 Set-up")
+                assertContains(screen, "2 Accounts")
+                assertContains(screen, "0 Set-up")
                 assertContains(screen, ledgers.location)
                 assertContains(screen, "? help · q quit")
             }
@@ -39,8 +39,9 @@ class TerminalAppTest {
             terminal(ledgers) { _, _ ->
                 screen(::databaseOpen)
 
-                press("2")
+                press("3")
                 screen { it.contains("0 transactions") }
+                press("6")
                 press("Tab")
                 screen { it.contains("No sources.") }
 

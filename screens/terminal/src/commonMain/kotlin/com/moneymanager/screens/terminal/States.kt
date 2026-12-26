@@ -6,8 +6,10 @@ import androidx.compose.runtime.setValue
 import com.moneymanager.core.queries.AssetKey
 import com.moneymanager.core.queries.TransactionFilter
 import com.moneymanager.core.queries.TransactionPosition
+import com.moneymanager.core.strategy.DifferingPart
 import com.moneymanager.pages.accounts.PaymentFilter
 import com.moneymanager.pages.accounts.PaymentWindow
+import com.moneymanager.pages.setup.CatalogueLine
 import com.moneymanager.pages.transactions.ListWindow
 import kotlinx.datetime.LocalDate
 
@@ -48,6 +50,9 @@ internal class TransactionsState {
         private set
     var window by mutableStateOf(ListWindow())
 
+    /** The payments that are marked, to be changed together. */
+    var marked by mutableStateOf(emptySet<Long>())
+
     fun narrow(to: TransactionFilter) {
         filter = to
         window = ListWindow()
@@ -82,4 +87,11 @@ internal class SourcesState {
 
     /** The source whose PDF text is being typed. */
     var typing by mutableStateOf<Long?>(null)
+}
+
+/** What was last read of the catalogue, and the last word of the shared strategies. */
+internal class CatalogueState {
+    var refreshes by mutableStateOf(0)
+    var differences by mutableStateOf<Pair<CatalogueLine, List<DifferingPart>>?>(null)
+    var shared by mutableStateOf<String?>(null)
 }

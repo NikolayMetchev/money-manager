@@ -26,6 +26,7 @@ internal fun SetUpPlace(scope: PlaceScope) {
     val ledger = scope.pages.ledger
     val width = scope.width
     val cursor = scope.session.setUpCursor
+    val home = read(ledger, vaultState) { scope.pages.setupPages.home() }
     val lines =
         buildList {
             add(heading("Database"))
@@ -49,6 +50,20 @@ internal fun SetUpPlace(scope: PlaceScope) {
                     is VaultState.Unlocked -> "Unlocked: ${vault.path}"
                 }
             wrap(path, width).forEach { add(Line(it)) }
+            add(heading("Set up"))
+            home.value?.forEach { row ->
+                add(
+                    Line(
+                        columns("  ${row.label}", row.says, width),
+                        key = row.label,
+                        color = if (row.attention) Color.Yellow else Color.Unspecified,
+                        open = {
+                            scope.session.open(row.ref)
+                        },
+                    ),
+                )
+            }
+            add(Line("Run the setup wizard", key = "wizard", open = { scope.session.open(WizardRef) }))
         }
 
     fun inCloud(block: suspend () -> Unit) {

@@ -409,7 +409,7 @@ totals that don't agree.
 |---|---|
 | **Phone** | Nothing. The PDF is above the form instead of beside it |
 | **Browser** | Nothing |
-| **Terminal** | The picture of the PDF. The form is beside the text that was read. The bar is left out too |
+| **Terminal** | The picture of the PDF. The form has the text that was read with it. The bar is left out too |
 | **Commands** | The whole place, for now. `mm transaction` prints a payslip like any other transaction |
 
 ## Alternatives rejected

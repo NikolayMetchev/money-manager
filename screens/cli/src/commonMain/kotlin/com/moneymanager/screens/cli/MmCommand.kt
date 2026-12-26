@@ -84,6 +84,7 @@ internal class MmCommand(
             ImportDirsCommand(),
             SqlCommand(),
             PdfLinesCommand(),
+            TryStrategyCommand(),
             ImportCommand(),
             DownloadCommand(),
             UploadCommand(),

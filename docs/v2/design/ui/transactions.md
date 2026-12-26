@@ -464,7 +464,7 @@ rows that are on the screen or near it are kept: at most 500, which move with th
 |---|---|
 | **Phone** | Nothing. The comparison is one above the other, and only what differs is shown at first |
 | **Browser** | Nothing |
-| **Terminal** | Adding and changing an exchange or more than two accounts, and choosing many. It has the list, the page, and the form for two accounts |
+| **Terminal** | Nothing. Many are chosen by marking them, and what can be done with them is a list |
 | **Commands** | Everything that is done here. `mm transactions` lists by account, dates and asset, and `mm transaction` prints one |
 
 ## Alternatives rejected
