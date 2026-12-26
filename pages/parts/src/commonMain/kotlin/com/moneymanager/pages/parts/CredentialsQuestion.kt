@@ -24,7 +24,7 @@ sealed interface CredentialsQuestion {
     ) : CredentialsQuestion
 }
 
-/** The question that [vault] waits on, if any. */
+/** The question the vault waits on, if any. */
 fun credentialsQuestion(
     reason: String?,
     state: VaultState,
