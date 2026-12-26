@@ -2,6 +2,7 @@ package com.moneymanager.core.engine
 
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.core.db.dropUnalteredVersions
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.ChangeStamp
 
@@ -123,6 +124,7 @@ private suspend fun MoneyManagerDatabase.workOutAgain(
     decisionsQueries.saveChangeRules(change, rules.toLong())
     if (worked.counted.isNotEmpty() || before.transactions.isNotEmpty()) decisionsQueries.insertAppVersionChange(change, appVersion)
     replaceConclusions(worked.counted, change)
+    dropUnalteredVersions(change)
     keepSuggestions(worked)
     ledgerQueries.renewMark()
     return report(status, before, snapshot(), ImportRequest(time = at))

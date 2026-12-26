@@ -108,6 +108,8 @@ data class ImportRequest(
     val keepReplacedSources: Set<SourceKey> = emptySet(),
     /** Payments, exchanges, fees and parts that a person typed, saved before the new decisions, which can be about them. */
     val typed: List<TypedRecord> = emptyList(),
+    /** The change that this request undoes, which is kept with the change that saving it makes. */
+    val undoes: Long? = null,
 )
 
 internal data class Movement(

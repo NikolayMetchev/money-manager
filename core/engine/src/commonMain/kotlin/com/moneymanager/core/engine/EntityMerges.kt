@@ -37,9 +37,7 @@ suspend fun MoneyManagerDatabase.mergeEntity(
     val kind = kindOf(entity)
     require(kind == kindOf(into)) { "Only two of one kind can be merged" }
     settleWaiting()
-    val merges = activeMerges()
-    require(followEntityMerge(into, merges) != followEntityMerge(entity, merges)) { "They are already one" }
-    val met = transactionsBetween(kind, entity, into, merges)
+    val met = transactionsMergingWouldJoin(entity, into)
     if (met.isNotEmpty()) return MergeOutcome.Refused(met)
     return MergeOutcome.Merged(entityEdit(at) { change -> entityDecision(change) { this.decisionsQueries.mergeEntity(it, entity, into) } })
 }
@@ -211,6 +209,16 @@ private fun pair(
 ): Pair<Long, Long> {
     val [a, b] = listOf(followEntityMerge(first, merges), followEntityMerge(second, merges)).sorted()
     return a to b
+}
+
+/** The transactions that would be from an entity to itself if the two were one. Refused if they are one already. */
+internal suspend fun MoneyManagerDatabase.transactionsMergingWouldJoin(
+    entity: Long,
+    into: Long,
+): List<Long> {
+    val merges = activeMerges()
+    require(followEntityMerge(into, merges) != followEntityMerge(entity, merges)) { "They are already one" }
+    return transactionsBetween(kindOf(entity), entity, into, merges)
 }
 
 /** The transactions in which the two entities, and those merged into them, both have a leg. */

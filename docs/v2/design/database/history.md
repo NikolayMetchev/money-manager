@@ -15,6 +15,8 @@ something kept.
 - A **decision** is something a person decided, which overrules what the sources say.
 - An **earlier version** is how a transaction looked before a change altered it.
 
+**A save that alters nothing and adds no source is no change,** as when a form is saved as it was.
+
 **One save is one change**, however much it does. A form with a new date, a new amount and another name for the account is
 one change, with one earlier version of each transaction that it altered.
 
@@ -211,6 +213,46 @@ CREATE TABLE transaction_made (
 
 CREATE INDEX idx_transaction_made_change ON transaction_made(change_id);
 
+-- The change that a change undid.
+CREATE TABLE change_undo (
+    change_id INTEGER PRIMARY KEY NOT NULL,
+    undone_change_id INTEGER NOT NULL,
+    CHECK (change_id > undone_change_id),
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE CASCADE,
+    FOREIGN KEY (undone_change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_change_undo_undone ON change_undo(undone_change_id);
+
+-- How many of a change's sources have been erased since, by what it did to them. ERASED counts those it erased itself.
+CREATE TABLE change_erased (
+    change_id INTEGER NOT NULL,
+    action TEXT NOT NULL CHECK (action IN ('ADDED', 'READ_AGAIN', 'REMOVED', 'RESTORED', 'ERASED')),
+    sources INTEGER NOT NULL CHECK (sources > 0),
+    PRIMARY KEY (change_id, action),
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE CASCADE
+);
+
+-- The accounts of the payments that a change altered, before and after it. An account may be gone.
+CREATE TABLE change_account (
+    account_id INTEGER NOT NULL,
+    change_id INTEGER NOT NULL,
+    PRIMARY KEY (account_id, change_id),
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX idx_change_account_change ON change_account(change_id);
+
+-- A decision that says again what a withdrawn one said. Writing the row copies all that it said (a trigger).
+CREATE TABLE decision_again (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    of_decision_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (of_decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_decision_again_of ON decision_again(of_decision_id);
+
 -- How a transaction looked before a change altered or deleted it: its legs, sub-legs, attributes, category, refunds and
 -- records, as JSON. No foreign key to the transaction, which may be gone. Ids are never reused.
 CREATE TABLE transaction_version (
@@ -317,19 +359,24 @@ values too, where any source added since counts.
 
 ## Undoing a change
 
-**A whole change is undone by one request**, which is a change itself. Nothing is taken out of the history.
+**A whole change is undone by one request**, which is a change itself. Nothing is taken out of the history, and `change_undo`
+says what it undid.
 
-- Its decisions that are still in force are withdrawn.
+- Its decisions that are still in force are withdrawn, and those that it withdrew are decided again, as new decisions.
 - A source it added or restored is removed, and one it removed is restored. This holds for what a person typed too, as that
-  is a source. If a later change did something to that source, it stays as that left it.
+  is a source.
 - A typed record that it changed is changed back to what it said before.
 - A name, identifier or owner that a person took away is typed again.
 - An account or person that it created goes, unless something needs it by now.
+- A category it made, renamed, moved, removed or restored is as before, unless something needs a new one by now.
 
-**It is refused where there is nothing to go back to:** reading a file again replaced what was read before, and a newer
-version of the app replaced its rules. Withdrawing a decision, deleting an account and editing the categories are done again
-by hand. A decision that [lost its target](#when-a-reading-loses-a-target) is the exception: undoing what made it again
-withdraws the new one, and the old one waits as it did.
+**It reverses only what is still as that change left it.** A later change of the same fact wins: a source that was removed
+or restored since, another description, a setting that was changed again. Each is listed with the change that replaced it.
+
+**It is refused where there is nothing to go back to:** nothing is left of it, reading a file again replaced what was read
+before, a newer version of the app replaced its rules, a source was erased, or something was deleted that nothing used.
+A decision that [lost its target](#when-a-reading-loses-a-target) is kept: undoing what made it again withdraws the new one,
+and the old one waits as it did.
 
 ## When the app improves
 
@@ -363,12 +410,13 @@ existed and when it went. Explicitly adding the same file restores it.
 A [folder scan](folders.md#looking-through-a-folder) leaves it removed.
 
 **Erasing** also deletes its [content](content.md), for privacy. It is a separate action, and can't be undone. The source's
-name, its records and the earlier versions they appear in have to go too, or the private details would still be there.
+name, its records and the earlier versions they appear in have to go too, or the private details would still be there. The
+changes that did something to it keep how many sources there were, in `change_erased`.
 
 ## The rest of the database
 
 [Accounts, people and assets](entities.md#history) have a history of each fact that was added or removed.
-[Categories](categories.md#changing-the-tree) keep earlier versions, and an [order's](orders.md#how-it-works) older records
+[Categories](categories.md#changing-the-tree) keep what each change did to them, and an [order's](orders.md#how-it-works) older records
 are its history. [Strategies](strategies.md#no-history) have none. Everything points at the same `change`, so "what did this
 import do?" has one answer for all of it.
 
