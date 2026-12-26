@@ -17,6 +17,7 @@ import com.moneymanager.core.queries.TransactionTotals
 import com.moneymanager.core.queries.WhyQueries
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
+import com.moneymanager.pages.parts.SaveQueues
 import com.moneymanager.pages.parts.Saves
 import com.moneymanager.test.core.db.onTestDevice
 import kotlinx.coroutines.CoroutineScope
@@ -40,7 +41,7 @@ class TransactionPagesTest {
         scope: CoroutineScope,
     ) {
         private var later = NOW.toEpochMilliseconds()
-        val pages = TransactionPages(database, { Instant.fromEpochMilliseconds(++later).onTestDevice() }, scope, TimeZone.UTC)
+        val pages = TransactionPages(database, { Instant.fromEpochMilliseconds(++later).onTestDevice() }, SaveQueues(scope), TimeZone.UTC)
         val details = DetailQueries(database)
 
         /** Waits for every save, answers yes to a question and says why one was refused. */

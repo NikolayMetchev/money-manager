@@ -58,11 +58,14 @@ import com.moneymanager.screens.cloud.CloudHeader
 import com.moneymanager.screens.frame.AppFrame
 import com.moneymanager.screens.frame.ErrorScreen
 import com.moneymanager.screens.parts.AskDialog
+import com.moneymanager.screens.parts.Leaving
 import com.moneymanager.screens.parts.Loading
 import com.moneymanager.screens.parts.MoneyTheme
 import com.moneymanager.screens.wizard.StartScreen
 import com.moneymanager.screens.wizard.WizardScreen
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.files.Path
@@ -150,9 +153,14 @@ private suspend fun run(
             ledger.database.applyRequest(ImportRequest(files, ChangeStamp(Clock.System.now(), app.device()))).requireSaved()
         }
         val start = StartPages(databases, cloud, DesktopPlaces, account, gone)
-        val cloudPages = CloudPages(databases, cloud, memory, scope)
-        application(exitProcessOnExit = false) { MainWindow(app, databases, start, cloudPages) }
+        val leaving = Leaving()
+        val cloudPages = CloudPages(databases, cloud, memory, scope, leaving::settle)
+        application(exitProcessOnExit = false) { MainWindow(app, databases, start, cloudPages, leaving) }
     } finally {
+        // The save queues wait for more for as long as they are let, which would keep the app running without a window.
+        scope.coroutineContext.job.children
+            .toList()
+            .forEach { it.cancelAndJoin() }
         databases.close()
     }
 }
@@ -164,18 +172,21 @@ private fun ApplicationScope.MainWindow(
     databases: Databases,
     start: StartPages,
     cloudPages: CloudPages,
+    leaving: Leaving,
 ) {
     val ledger by databases.current.collectAsState()
     val session by produceState<Session?>(null, ledger) { value = ledger?.let { session(app, it) } }
     var closing by remember { mutableStateOf<CloseQuestion?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
-    var leaving by remember { mutableStateOf(false) }
+    var closed by remember { mutableStateOf(false) }
     var everOpened by remember { mutableStateOf(ledger != null) }
     if (ledger != null) everOpened = true
     val scope = rememberCoroutineScope()
     Window(
         onCloseRequest = {
             scope.launch {
+                // First, as a save that is waited for is one more change that the cloud hasn't.
+                if (!leaving.settle()) return@launch
                 val question = if (ledger == null) null else cloudPages.closeQuestion()
                 if (question == null) exitApplication() else closing = question
             }
@@ -184,8 +195,9 @@ private fun ApplicationScope.MainWindow(
         state = rememberWindowState(width = 1000.dp, height = 700.dp),
     ) {
         val open = session?.takeIf { it.ledger === ledger }
+        leaving.queues = session?.saves
         when {
-            leaving -> {
+            closed -> {
                 Plain(app) { Loading(what = "Closing") }
                 problem?.let { says ->
                     Plain(app) {
@@ -213,6 +225,7 @@ private fun ApplicationScope.MainWindow(
                 OpenDatabase(open, cloudPages)
             }
         }
+        Plain(app, filled = false) { leaving.Question() }
         closing?.let { question ->
             Plain(app, filled = false) {
                 CloseDialog(cloudPages, question, onCancel = { closing = null }) { says ->
@@ -221,7 +234,7 @@ private fun ApplicationScope.MainWindow(
                         exitApplication()
                     } else {
                         problem = says
-                        leaving = true
+                        closed = true
                     }
                 }
             }

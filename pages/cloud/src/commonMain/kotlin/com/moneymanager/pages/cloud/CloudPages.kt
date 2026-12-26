@@ -77,6 +77,8 @@ class CloudPages(
     private val memory: DeviceMemory,
     /** Outlives the pages: a download replaces the database under them, and must not be cut short by that. */
     private val scope: CoroutineScope,
+    /** Asked before the database is replaced under what is being saved. False leaves it as it is. */
+    private val beforeReplacing: suspend () -> Boolean = { true },
 ) {
     /** How the open database and its copy stand, again whenever that changes. Null when it has no copy. */
     fun status(): Flow<CloudState?> = cloud.status(databases)
@@ -119,6 +121,7 @@ class CloudPages(
         val ledger = ledger ?: return CloudDone.Done
         return attempt {
             password?.let { cloud.unlock(ledger.location, it) }
+            if (!beforeReplacing()) return@attempt CloudDone.Done
             val _ = cloud.download(databases, onProgress = onProgress)
             CloudDone.Done
         }
@@ -172,6 +175,7 @@ class CloudPages(
         val ledger = ledger ?: return CloudDone.Done
         return attempt {
             password?.let { cloud.unlock(ledger.location, it) }
+            if (!beforeReplacing()) return@attempt CloudDone.Done
             val downloaded = cloud.download(databases, copy, discardChanges = true, onProgress)
             // With several in the cloud, uploading the taken one leaves only it.
             if (several) {

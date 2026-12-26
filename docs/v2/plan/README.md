@@ -507,8 +507,11 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [ ] **U14b. What [To do](../design/ui/todo.md) still lacks:** questions for pay that isn't complete, and for connections
   that failed, which need their reason kept; "Which account is this file for?" answered here; pairs between the same two
   accounts as one question with ticks; "One account?" before the payments that led to it; putting off until a date;
-  "Something else …", which opens the form; "what by" on a question that was answered meanwhile; and finishing what is being
-  saved before the database is closed.
+  "Something else …", which opens the form; and "what by" on a question that was answered meanwhile.
+- [x] **U14c. Closing waits for pending saves.** Closing the app, or replacing the database with the copy in the cloud, waits
+  for what the pages are still saving, asks before it drops one that waits for an answer, and does so before the question
+  about the cloud. Every queue is made by `SaveQueues` (`pages/parts`), so none is forgotten. The app now also ends when its
+  window is closed: the queues that waited for more kept it running.
 - [x] **U15. Design:** [Pay](../design/ui/pay.md): all pay, a payslip, a year with its P60, and a pension, also without P60s.
 - [x] **U15a. What pay needs from the engine.** Totals count their own payday, a year that starts half way and a missing payslip
   explain a difference, pay periods are stored, missing payslips and unexplained pay are found, and a person can type a

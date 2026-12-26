@@ -29,6 +29,7 @@ import com.moneymanager.pages.history.HISTORY_FILTER
 import com.moneymanager.pages.history.HistoryPages
 import com.moneymanager.pages.ledger.LedgerPages
 import com.moneymanager.pages.overview.OverviewPages
+import com.moneymanager.pages.parts.SaveQueues
 import com.moneymanager.pages.pay.PayPages
 import com.moneymanager.pages.setup.CataloguePages
 import com.moneymanager.pages.setup.SetupPages
@@ -90,6 +91,13 @@ internal class Session(
     private val remembered = app.memory.database(ledger.location)
     val tasks = TaskManager(app.scope)
     private val ownCheck = OwnCheck { ledger.ownCheck() }.also { check -> app.scope.launch(ioDispatcher) { check.run() } }
+
+    /** Every save that nobody waits for, which closing waits for. */
+    val saves = SaveQueues(app.scope)
+    private val toDoPages = ToDoPages(database, today, stamp)
+    private val toDoSaves = ToDoSaves(toDoPages, saves)
+    private val transactionPages = TransactionPages(database, stamp, saves)
+    private val spendingPages = SpendingPages(database, today, stamp, saves)
     private val sources = sources(ledger, app.vault, app.device, tasks)
     private val catalogue = CataloguePages(database, app.device) { Catalogue() }
     private val setup = SetupPages(database, stamp, app.memory, computersName(), catalogue) { app.appearance = it }
@@ -119,9 +127,8 @@ internal class Session(
 
     /** The places, as the frame shows them. [runWizard] starts the wizard again. */
     fun screens(runWizard: () -> Unit): List<Screens> {
-        val toDoPages = ToDoPages(database, today, stamp)
-        val toDo = ToDoScreens(toDoPages, ToDoSaves(toDoPages, app.scope))
-        val transactions = TransactionScreens(TransactionPages(database, stamp, app.scope))
+        val toDo = ToDoScreens(toDoPages, toDoSaves)
+        val transactions = TransactionScreens(transactionPages)
         val history =
             HistoryScreens(HistoryPages(database), ChangePages(database, stamp), app.scope, remembered[HISTORY_FILTER]) {
                 remembered[HISTORY_FILTER] = it
@@ -134,7 +141,7 @@ internal class Session(
             ChecksScreens(ChecksPages(database, stamp), ownCheck),
             PayScreens(PayPages(database, today, stamp)),
             StrategyScreens(EditorPages(database), app.scope),
-            SpendingScreens(SpendingPages(database, today, stamp, app.scope), remembered),
+            SpendingScreens(spendingPages, remembered),
             SourceScreens(sources.pages, sources.runs, app.vault, remembered = remembered[SOURCE_FILTER]) {
                 remembered[SOURCE_FILTER] = it
             },

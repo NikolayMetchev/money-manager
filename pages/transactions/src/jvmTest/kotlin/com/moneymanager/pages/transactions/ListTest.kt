@@ -15,6 +15,7 @@ import com.moneymanager.core.queries.TransactionFilter
 import com.moneymanager.core.queries.TransactionQueries
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
+import com.moneymanager.pages.parts.SaveQueues
 import com.moneymanager.pages.parts.Saves
 import com.moneymanager.test.core.db.PAID_TIME
 import com.moneymanager.test.core.db.PaidFile
@@ -37,7 +38,7 @@ class ListTest {
         scope: CoroutineScope,
     ) {
         private var later = PAID_TIME.time.toEpochMilliseconds()
-        val pages = TransactionPages(database, { Instant.fromEpochMilliseconds(++later).onTestDevice() }, scope, TimeZone.UTC)
+        val pages = TransactionPages(database, { Instant.fromEpochMilliseconds(++later).onTestDevice() }, SaveQueues(scope), TimeZone.UTC)
 
         suspend fun import(vararg files: PaidFile) = apply(ImportRequest(files.map { it.batch() }, PAID_TIME))
 
