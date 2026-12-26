@@ -1,20 +1,36 @@
 package com.moneymanager.core.cloud
 
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import co.touchlab.kermit.Logger
 import com.moneymanager.archive.ArchiveCodec
+import com.moneymanager.archive.ArchiveDecryptionException
 import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.db.LedgerStore
 import com.moneymanager.core.session.DatabaseHooks
 import com.moneymanager.core.session.Databases
+import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.localsettings.KEY_ARCHIVE_COMPRESSION_LEVEL
 import com.moneymanager.localsettings.LocalSettings
+import com.moneymanager.remotestorage.NeedsPerson
+import com.moneymanager.remotestorage.RemoteAuthException
 import com.moneymanager.remotestorage.RemoteStorageProviderFactory
+import com.moneymanager.remotestorage.isUnattended
+import com.moneymanager.remotestorage.unattended
 import com.moneymanager.tasks.Progress
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
+import kotlin.time.Clock
+
+private val logger = Logger.withTag("CloudDatabases")
 
 private const val NEWER_COPY = "A newer copy of this database is in the cloud. Download it before changing anything."
 private const val REPLACING = "The database is being replaced by the copy in the cloud."
@@ -26,12 +42,6 @@ private const val DOWNLOAD_AT = 0.1f
 private const val DECRYPT_AT = 0.5f
 private const val WRITE_AT = 0.8f
 
-/** What the last comparison of the database at [location] found. */
-data class CloudStatus(
-    val location: String,
-    val comparison: Comparison,
-)
-
 /** A database found in the cloud, to be opened on this device. */
 data class CloudDatabase(
     val name: String,
@@ -40,9 +50,13 @@ data class CloudDatabase(
 )
 
 sealed interface UploadResult {
-    /** [after] is how things stand now: not [Standing.SAME] when another device uploaded at the same time. */
+    /**
+     * [after] is how things stand now: not [Standing.SAME] when another device uploaded at the same time. [setAside] is
+     * where the copies that were written over are now kept on this device.
+     */
     data class Uploaded(
         val after: Comparison,
+        val setAside: List<String> = emptyList(),
     ) : UploadResult
 
     data object AlreadyThere : UploadResult
@@ -53,24 +67,105 @@ sealed interface UploadResult {
     ) : UploadResult
 }
 
+/** The database as it is after [CloudDatabases.download]. */
+data class Downloaded(
+    val ledger: Ledger,
+    /** Where the database that was here is kept now, when it had changes that are lost by taking the copy. */
+    val setAside: String? = null,
+)
+
+// What was seen of one database's copy since it was opened.
+private data class Look(
+    val copies: List<CloudCopy>? = null,
+    val trouble: CloudTrouble? = null,
+    val downloading: Boolean = false,
+)
+
 /**
  * Databases that are also kept in the cloud, compressed and encrypted. The database here is what is used; the copy is
  * uploaded and downloaded as a whole. Pass this to [Databases] as its hooks, so that a database that is bound to a copy is
  * fetched when it isn't here, and locked when the copy is newer.
  *
- * A password is kept in memory only, for as long as this object lives.
+ * A password is kept in memory only, for as long as this object lives. [deviceName] is what this device is called, which
+ * each upload says.
  */
 class CloudDatabases(
     private val store: LedgerStore,
     private val settings: LocalSettings,
     private val providers: RemoteStorageProviderFactory,
+    private val deviceName: () -> String,
+    private val clock: Clock = Clock.System,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : DatabaseHooks {
-    private val bindings = CloudBindings(settings)
+    private val bindingChanges = MutableStateFlow(0L)
+    private val looks = MutableStateFlow(emptyMap<String, Look>())
+    private val bindings = CloudBindings(settings) { bindingChanges.update { it + 1 } }
     private val passwords = mutableMapOf<String, String>()
-    private val found = MutableStateFlow<CloudStatus?>(null)
+    private val setAside = SetAside(store, settings, clock)
 
-    val status: StateFlow<CloudStatus?> = found.asStateFlow()
+    /**
+     * How the open database and its copy stand, again whenever that changes: after a save, a look, an upload and while
+     * downloading. Null when none is open or it has no copy. It asks the cloud nothing.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun status(databases: Databases): Flow<CloudState?> =
+        databases.current
+            .flatMapLatest { ledger ->
+                if (ledger == null) {
+                    flowOf(null)
+                } else {
+                    combine(ledger.marks(), looks, bindingChanges) { mark, seen, _ -> state(ledger.location, mark, seen) }
+                }
+            }.distinctUntilChanged()
+
+    /**
+     * Looks at the cloud without asking anyone anything: no browser is opened and no password asked. When that isn't
+     * enough, or the cloud can't be reached, nothing fails: the state says why in [CloudState.trouble].
+     */
+    suspend fun look(ledger: Ledger): CloudState {
+        val binding = bound(ledger)
+        runCatchingCancellable {
+            unattended { note(ledger, binding, copies(binding.account).files(binding.name).current()) }
+        }.onFailure { failure ->
+            logger.i(failure) { "Couldn't look at the cloud" }
+            see(ledger.location) { it.copy(trouble = troubleOf(failure)) }
+        }
+        return checkNotNull(state(ledger.location, ledger.mark(), looks.value))
+    }
+
+    private fun state(
+        location: String,
+        mark: String,
+        seen: Map<String, Look>,
+    ): CloudState? {
+        val binding = bindings.of(location) ?: return null
+        val look = seen[location] ?: Look()
+        val comparison =
+            look.copies?.let { copies -> Comparison(standing(mark, binding.syncedMark, copies.map { it.mark }), copies) }
+        val lock =
+            when {
+                look.downloading -> CloudLock.DOWNLOADING
+                comparison == null -> CloudLock.SEEN_BEFORE.takeIf { binding.behind }
+                comparison.standing == Standing.DOWNLOAD -> CloudLock.NEWER_COPY
+                comparison.standing != Standing.BOTH_CHANGED -> null
+                comparison.copies.size > 1 -> CloudLock.UPLOADED_TWICE
+                else -> CloudLock.BOTH_CHANGED
+            }
+        val changed = mark != binding.syncedMark
+        return CloudState(location, binding.name, changed, binding.agreed, comparison, lock, look.trouble)
+    }
+
+    private fun see(
+        location: String,
+        change: (Look) -> Look,
+    ) = looks.update { it + (location to change(it[location] ?: Look())) }
+
+    private fun troubleOf(failure: Throwable): CloudTrouble =
+        when (failure) {
+            is NeedsPerson if failure.what == NeedsPerson.What.CREDENTIALS_PASSWORD -> CloudTrouble.CREDENTIALS_LOCKED
+            is NeedsPerson, is RemoteAuthException -> CloudTrouble.SIGN_IN_AGAIN
+            else -> CloudTrouble.UNREACHABLE
+        }
 
     /** zlib's level, 1 (fastest) to 9 (smallest), that uploads are compressed at. */
     var compressionLevel: Int
@@ -124,11 +219,11 @@ class CloudDatabases(
         val copies = copies(binding.account)
         val copy = choose(copies.files(binding.name).current())
         fetch(copies, copy, binding.location, password, onProgress)
-        bindings.save(binding.copy(syncedMark = copy.mark, behind = false))
+        bindings.save(binding.copy(agreed = agreedAt(binding.location), behind = false))
     }
 
     override suspend fun afterOpening(ledger: Ledger) {
-        found.value = null
+        looks.update { it - ledger.location }
         if (bindings.of(ledger.location)?.behind == true) ledger.lockWrites(NEWER_COPY)
     }
 
@@ -142,7 +237,8 @@ class CloudDatabases(
 
     /**
      * Gives the open database a copy in the cloud under [name], and uploads it. A name that is taken is refused with
-     * [CloudNameTaken] unless [replace] says to write over what is there.
+     * [CloudNameTaken] unless [replace] says to write over what is there. What is written over is set aside on this device
+     * first, when [password] opens it.
      */
     suspend fun connect(
         ledger: Ledger,
@@ -158,7 +254,8 @@ class CloudDatabases(
         val there = copies.files(name)
         if (there.isNotEmpty() && !replace) throw CloudNameTaken(there.current())
         val binding = CloudBinding(ledger.location, account, name)
-        val result = push(ledger, binding, password, copies, there.mapTo(mutableSetOf()) { it.mark }, onProgress)
+        val replacing = there.mapTo(mutableSetOf()) { it.mark }
+        val result = push(ledger, binding, password, copies, replacing, sameDatabase = false, onProgress)
         // Another device uploaded under this name while this one was packing.
         if (result is UploadResult.Refused) {
             disconnect(ledger.location, ledger)
@@ -181,7 +278,7 @@ class CloudDatabases(
         val target = store.canonical(location)
         require(!store.exists(target)) { "There is already a database at $target." }
         fetch(copies(account), copy, target, password, onProgress)
-        bindings.save(CloudBinding(target, account, copy.database, syncedMark = copy.mark))
+        bindings.save(CloudBinding(target, account, copy.database, agreedAt(target)))
         passwords[target] = password
         return target
     }
@@ -218,10 +315,13 @@ class CloudDatabases(
         bindings.remove(at)
         passwords -= at
         open?.unlockWrites()
-        if (found.value?.location == at) found.value = null
+        looks.update { it - at }
     }
 
-    /** Compares the open database with its copy, and locks or unlocks it accordingly. Needs no password. */
+    /**
+     * Compares the open database with its copy, and locks or unlocks it accordingly. Needs no password of the copy, but
+     * signs in if need be: [look] is the one that asks nothing.
+     */
     suspend fun check(ledger: Ledger): Comparison {
         val binding = bound(ledger)
         return note(ledger, binding, copies(binding.account).files(binding.name).current())
@@ -229,7 +329,8 @@ class CloudDatabases(
 
     /**
      * Uploads the open database. It is refused when the cloud holds a copy that this device never saw, unless its mark is
-     * among [replacing]: what a person was shown and chose to write over.
+     * among [replacing]: what a person was shown and chose to write over. Each copy that is lost by it is set aside on
+     * this device first.
      */
     suspend fun upload(
         ledger: Ledger,
@@ -244,25 +345,27 @@ class CloudDatabases(
             note(ledger, binding, current)
             return UploadResult.AlreadyThere
         }
-        return push(ledger, binding, password, copies, replacing, onProgress)
+        return push(ledger, binding, password, copies, replacing, sameDatabase = true, onProgress)
     }
 
     /**
      * Replaces the open database with [copy], or with the only one there is, and opens it again. Changes that aren't in the
-     * cloud are only thrown away when [discardChanges] says so. A failure at any point leaves the database as it was.
+     * cloud are only given up when [discardChanges] says so, and the database that has them is then set aside first. A
+     * failure at any point leaves the database as it was.
      */
     suspend fun download(
         databases: Databases,
         copy: CloudCopy? = null,
         discardChanges: Boolean = false,
         onProgress: (Progress) -> Unit = {},
-    ): Ledger {
+    ): Downloaded {
         val ledger = checkNotNull(databases.current.value) { "No database is open" }
         val binding = bound(ledger)
         val password = passwords[ledger.location] ?: throw CloudPasswordNeeded(ledger.location)
         val before = ledger.writeLock
         // Nothing may be written between looking for changes and putting the other file in place.
         ledger.lockWrites(REPLACING)
+        see(ledger.location) { it.copy(downloading = true) }
         var replaced = false
         try {
             val copies = copies(binding.account)
@@ -270,31 +373,53 @@ class CloudDatabases(
             val wanted = copy ?: only(current)
             val here = ledger.mark()
             if (wanted.mark == here) {
+                see(ledger.location) { it.copy(downloading = false) }
                 note(ledger, binding, current)
                 replaced = true
-                return ledger
+                return Downloaded(ledger)
             }
             if (here != binding.syncedMark && !discardChanges) throw ChangesNotInCloud()
             onProgress(Progress("Downloading from the cloud", DOWNLOAD_AT))
             val image = unpack(copies, wanted, password, onProgress)
+            // One that the cloud holds as well isn't lost yet. The upload that deletes it there sets it aside.
+            val losing = here != binding.syncedMark && current.none { it.mark == here }
+            var kept: String? = null
             val opened =
                 databases.replaceOpen {
                     // Another program may have saved to it during the download, which this one's lock doesn't stop.
                     if (!discardChanges) requireUnchanged(ledger.location, here)
+                    if (losing) kept = setAsideOpenFile(ledger.location, binding.name)
                     onProgress(Progress("Writing the database", WRITE_AT))
                     store.replace(ledger.location, image)
-                    bindings.save(binding.copy(syncedMark = wanted.mark, behind = false))
+                    bindings.save(binding.copy(agreed = agreedAt(ledger.location), behind = false))
                 }
             replaced = true
-            found.value = CloudStatus(opened.location, Comparison(Standing.SAME, listOf(wanted)))
+            // With two in the cloud the other is still there, and it stays locked until an upload leaves one.
+            note(opened, bound(opened), current)
             onProgress(Progress("Downloaded", 1f))
-            return opened
+            return Downloaded(opened, kept)
         } finally {
+            see(ledger.location) { it.copy(downloading = false) }
             if (!replaced) {
                 if (before == null) ledger.unlockWrites() else ledger.lockWrites(before)
             }
         }
     }
+
+    // Read from the file, as it is now that it is closed here.
+    private suspend fun setAsideOpenFile(
+        location: String,
+        database: String,
+    ): String {
+        val [mark, image] = store.open(location).use { it.mark() to it.image() }
+        return setAside.write(location, database, mark, image)
+    }
+
+    private suspend fun agreedAt(location: String): Agreed = store.open(location).use { agreed(it) }
+
+    private suspend fun agreed(ledger: Ledger): Agreed = Agreed(ledger.mark(), ledger.lastChange(), clock.now().toEpochMilliseconds())
+
+    private suspend fun Ledger.lastChange(): Long = database.ledgerQueries.lastChange().awaitAsOne()
 
     internal suspend fun marksInCloud(binding: CloudBinding): List<String> =
         copies(binding.account).files(binding.name).current().map { it.mark }
@@ -319,7 +444,10 @@ class CloudDatabases(
 
     private suspend fun copies(account: CloudAccount): CloudCopies {
         val provider = providers.create(account.providerId, account.config, CLOUD_FOLDER)
-        if (!provider.isSignedIn()) provider.signIn()
+        if (!provider.isSignedIn()) {
+            if (isUnattended()) throw NeedsPerson(NeedsPerson.What.SIGN_IN)
+            provider.signIn()
+        }
         return CloudCopies(provider)
     }
 
@@ -361,14 +489,17 @@ class CloudDatabases(
         password: String,
         copies: CloudCopies,
         replacing: Set<String>,
+        sameDatabase: Boolean,
         onProgress: (Progress) -> Unit,
     ): UploadResult {
         onProgress(Progress("Compacting the database", SNAPSHOT_AT))
         var mark: String
+        var change: Long
         var image: ByteArray
         // The mark has to be the one that is inside the image, so a write in between means taking it again.
         do {
             mark = ledger.mark()
+            change = ledger.lastChange()
             image = ledger.image()
         } while (ledger.mark() != mark)
         onProgress(Progress("Encrypting", ENCRYPT_AT))
@@ -378,13 +509,26 @@ class CloudDatabases(
         val current = files.current()
         val unseen = current.filter { it.mark != mark && it.mark != binding.syncedMark && it.mark !in replacing }
         if (unseen.isNotEmpty()) return UploadResult.Refused(note(ledger, binding, current))
+        val lost = current.filter { it.mark != mark && it.mark != binding.syncedMark }
+        val kept =
+            lost.mapNotNull { copy ->
+                try {
+                    val theirs = unpack(copies, copy, password, onProgress)
+                    setAside.write(ledger.location, binding.name, copy.mark, theirs)
+                } catch (wrong: ArchiveDecryptionException) {
+                    // Writing over another database of this name, whose password nobody here may know.
+                    if (sameDatabase) throw wrong
+                    null
+                }
+            }
         onProgress(Progress("Uploading to the cloud", UPLOAD_AT))
-        copies.upload(binding.name, mark, packed, files)
-        val synced = binding.copy(syncedMark = mark, behind = false)
+        copies.upload(binding.name, mark, deviceName(), clock.now(), packed, files)
+        val agreed = Agreed(mark, change, clock.now().toEpochMilliseconds())
+        val synced = binding.copy(agreed = agreed, behind = false)
         bindings.save(synced)
         val after = note(ledger, synced, copies.files(binding.name).current())
         onProgress(Progress("Uploaded", 1f))
-        return UploadResult.Uploaded(after)
+        return UploadResult.Uploaded(after, kept)
     }
 
     private suspend fun note(
@@ -394,11 +538,14 @@ class CloudDatabases(
     ): Comparison {
         val here = ledger.mark()
         val standing = standing(here, binding.syncedMark, current.map { it.mark })
-        val synced = if (standing == Standing.SAME) here else binding.syncedMark
-        bindings.save(binding.copy(syncedMark = synced, behind = standing.locksWrites))
-        if (standing.locksWrites) ledger.lockWrites(NEWER_COPY) else ledger.unlockWrites()
-        val comparison = Comparison(standing, current)
-        found.value = CloudStatus(ledger.location, comparison)
-        return comparison
+        // The same as the cloud, which this device hadn't heard: an upload whose answer got lost, say.
+        val synced = if (standing == Standing.SAME && here != binding.syncedMark) agreed(ledger) else binding.agreed
+        bindings.save(binding.copy(agreed = synced, behind = standing.locksWrites))
+        // A look while a download is under way must not undo its lock.
+        if (looks.value[ledger.location]?.downloading != true) {
+            if (standing.locksWrites) ledger.lockWrites(NEWER_COPY) else ledger.unlockWrites()
+        }
+        see(ledger.location) { it.copy(copies = current, trouble = null) }
+        return Comparison(standing, current)
     }
 }

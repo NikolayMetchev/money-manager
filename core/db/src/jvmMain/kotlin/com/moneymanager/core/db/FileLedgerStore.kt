@@ -39,6 +39,11 @@ class FileLedgerStore(
     }
 
     override suspend fun delete(location: String) = deleteLedgerFiles(Path(canonical(location)))
+
+    override fun beside(
+        location: String,
+        name: String,
+    ): String = besideFile(canonical(location), name)
 }
 
 suspend fun <T> withFileLedger(

@@ -255,7 +255,7 @@ SELECT change.id, change.happened_at, coalesce(device.name, '') AS device,
 FROM change
 LEFT JOIN change_device ON change_device.change_id = change.id
 LEFT JOIN device ON device.id = change_device.device_id
-WHERE change.id < :before ORDER BY change.id DESC LIMIT :size;
+WHERE change.id < :before AND change.id > :after ORDER BY change.id DESC LIMIT :size;
 
 changeSourceNames:
 SELECT change_source.change_id, coalesce(source_file.name, api_connection.name, '') AS name

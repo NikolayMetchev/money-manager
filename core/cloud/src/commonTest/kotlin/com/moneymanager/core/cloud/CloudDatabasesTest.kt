@@ -152,9 +152,10 @@ class CloudDatabasesTest {
                 second.add("Travel")
                 second.clouds.upload(second.ledger)
 
-                first.clouds.download(first.databases, discardChanges = true)
+                val downloaded = first.clouds.download(first.databases, discardChanges = true)
 
                 assertEquals(listOf("Travel"), first.categories())
+                assertEquals(listOf("Food"), first.categoriesAt(checkNotNull(downloaded.setAside)))
             }
         }
 
@@ -169,7 +170,7 @@ class CloudDatabasesTest {
                 // Files that have the name of a newer copy and are none.
                 for (content in listOf("rubbish".encodeToByteArray(), ArchiveCodec.pack("rubbish".encodeToByteArray(), PASSWORD))) {
                     folder.list().forEach { folder.delete(it.id) }
-                    folder.upload(null, "$NAME~${"f".repeat(32)}.mm2", content)
+                    folder.upload(null, "$NAME~${"f".repeat(32)}~0~elsewhere.mm2", content)
 
                     assertFailsWith<Exception> { first.clouds.download(first.databases) }
 
@@ -346,7 +347,7 @@ class CloudDatabasesTest {
                 second.create()
                 // The first upload to arrive is made to wait for the other device to take the name.
                 val folder = cloud.folder(CLOUD_FOLDER)
-                val other = "$NAME~${"f".repeat(32)}.mm2"
+                val other = "$NAME~${"f".repeat(32)}~0~elsewhere.mm2"
                 var looked = false
                 folder.beforeList = {
                     if (looked) {
