@@ -1,5 +1,6 @@
 package com.moneymanager.screens.transactions
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -19,6 +20,7 @@ import com.moneymanager.core.queries.TransactionQueries
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.pages.frame.Place
+import com.moneymanager.pages.transactions.AddPaymentRef
 import com.moneymanager.pages.transactions.FormAccount
 import com.moneymanager.pages.transactions.FormFee
 import com.moneymanager.pages.transactions.FormLine
@@ -28,6 +30,8 @@ import com.moneymanager.pages.transactions.TransactionPages
 import com.moneymanager.pages.transactions.withPart
 import com.moneymanager.pages.why.WhyPages
 import com.moneymanager.screens.frame.AppFrame
+import com.moneymanager.screens.frame.PaneContent
+import com.moneymanager.screens.frame.Screens
 import com.moneymanager.screens.why.WhyScreens
 import com.moneymanager.test.core.db.onTestDevice
 import com.moneymanager.test.core.db.withTestLedger
@@ -52,7 +56,7 @@ private class App(
     val pages: TransactionPages,
     val changes: MutableStateFlow<String>,
     private val why: WhyScreens,
-    private val transactions: TransactionScreens,
+    val transactions: TransactionScreens,
 ) {
     fun ComposeUiTest.show() {
         setContent { AppFrame(listOf(transactions, why), opensWith = Place.TRANSACTIONS, changes = changes) }
@@ -95,6 +99,21 @@ class PaymentFormScreensTest {
 
     private suspend fun App.matching(text: String): Int =
         TransactionQueries(database).page(TransactionFilter(text = text), limit = 10).rows.size
+
+    @Test
+    fun `a form that a page offers opens filled in`() =
+        app {
+            val offered = PaymentForm(date = "2026-12-01", description = "Held before")
+            val link =
+                object : Screens {
+                    override fun list(place: Place): PaneContent = { LaunchedEffect(Unit) { open(AddPaymentRef(offered)) } }
+                }
+            runComposeUiTest {
+                setContent { AppFrame(listOf(link, transactions), opensWith = Place.TRANSACTIONS) }
+                awaitText("Add a payment")
+                awaitText("Held before")
+            }
+        }
 
     @Test
     fun `an exchange opens on its form with its fee and saves a new description`() =

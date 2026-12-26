@@ -127,6 +127,9 @@ The drawing above has its parts:
   the balance of its own asset.
 - **A fee is shown under the amount that includes it.** What the amount was [made
   of](../database/transactions.md#leg-or-sub-leg) is there too, folded.
+- **Words find payments,** by what they say and who the other side is. What is found isn't one after another, so no balance
+  is beside it and no statement line is between. A search of a very long account stops after a while, says how far back it
+  looked, and can look further.
 - **What didn't happen is listed and struck through,** and doesn't move the balance. It can be filtered away.
 - **The newest statement balance that agrees is a line of its own,** in its place between the payments, and so is one that
   doesn't. The others are only a `✓` beside our balance, as some statements give one with every payment.
@@ -374,6 +377,7 @@ Each is part of one [`ImportRequest`](../import-engine/README.md#ways-in). **Eve
 - **"This payment was for another account" has two meanings, and both are offered.** If it was this payment only, the account is
   changed in the [form of the transaction](transactions.md). If it is every payment that says so, the name moves to the other
   account: "Always, when it says JO SAVINGS".
+- **A name that moves doesn't rename the account it goes to.** It is shown by the name it had, and is also called the other.
 - **All of it can be undone as one change,** with `undoRequest`.
 - **The preview comes first** whenever transactions, or other accounts, change: "14 payments move here from AMZN MKTP A1 and 6
   others. Those 7 accounts are then gone". The report says which balances change (`balanceChanges`), which accounts go

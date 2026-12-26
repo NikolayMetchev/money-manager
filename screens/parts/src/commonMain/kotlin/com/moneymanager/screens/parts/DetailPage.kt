@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,12 +38,14 @@ fun DetailPage(
     verdict: List<VerdictLine> = emptyList(),
     why: FoldedPart? = null,
     history: FoldedPart? = null,
+    state: LazyListState = rememberLazyListState(),
     details: LazyListScope.() -> Unit = {},
 ) {
     val small = Theme.smallScreen
     val apart = if (small) 16.dp else 14.dp
     LazyColumn(
         modifier,
+        state = state,
         contentPadding =
             PaddingValues(horizontal = if (small) 20.dp else 36.dp, vertical = if (small) 8.dp else 12.dp),
     ) {

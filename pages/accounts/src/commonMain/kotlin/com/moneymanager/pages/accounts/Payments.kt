@@ -5,11 +5,11 @@ import com.moneymanager.core.engine.BalanceCheck
 import com.moneymanager.core.queries.AccountKey
 import com.moneymanager.core.queries.AssetKey
 import com.moneymanager.core.queries.AssetName
-import com.moneymanager.core.queries.MAX_PAGE_ROWS
 import com.moneymanager.core.queries.PageAnchor
 import com.moneymanager.core.queries.TransactionFilter
 import com.moneymanager.core.queries.TransactionQueries
 import com.moneymanager.core.queries.TransactionRow
+import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.pages.parts.Figure
 import com.moneymanager.pages.parts.Signs
 import com.moneymanager.pages.parts.Standing
@@ -57,6 +57,10 @@ data class Payments(
     val lines: List<PaymentLine>,
     /** There are older ones than these. */
     val more: Boolean,
+    /** There are newer ones, when the list was opened at one transaction. */
+    val newer: Boolean = false,
+    /** A search stopped before it had its rows: the day it has looked back to. */
+    val lookedTo: String? = null,
 )
 
 /** Which of an account's payments are listed. */
@@ -64,35 +68,71 @@ data class PaymentFilter(
     val asset: AssetKey? = null,
     val from: LocalDate? = null,
     val to: LocalDate? = null,
+    /** Words that the payment has in it. A search has no balance after each row. */
+    val text: String = "",
+    /** Those that didn't happen are left out. */
+    val hideVoided: Boolean = false,
 )
 
-/** The newest [count] payments of [account], with the newest statement balance and those that differ between them. */
+/**
+ * Which part of the list is read: [older] parts more than the first towards the oldest, and, when it is opened at the
+ * transaction [at], [newer] parts more towards the newest.
+ */
+data class PaymentWindow(
+    val older: Int = 0,
+    val newer: Int = 0,
+    val at: Long? = null,
+)
+
+/** How many payments are read at a time. */
+const val PAYMENTS_PART = 100
+
+/** The payments of [account] in [window], with the newest statement balance and those that differ between them. */
 internal suspend fun payments(
     queries: TransactionQueries,
     account: AccountKey,
     feeAccount: AccountKey?,
     checks: List<BalanceCheck>,
     filter: PaymentFilter,
-    count: Int,
+    window: PaymentWindow,
 ): Payments {
-    val rows = mutableListOf<TransactionRow>()
-    var anchor: PageAnchor = PageAnchor.Newest
-    var more = false
-    val wanted = TransactionFilter(account, filter.from, filter.to, filter.asset)
-    do {
-        val page = queries.page(wanted, minOf(count - rows.size, MAX_PAGE_ROWS), anchor)
+    val wanted = TransactionFilter(account, filter.from, filter.to, filter.asset, text = filter.text.trim())
+    val first =
+        window.at?.let {
+            // A transaction that the filter leaves out can't be opened at, so the list starts at the newest.
+            runCatchingCancellable { queries.page(wanted, PAYMENTS_PART, PageAnchor.At(it)) }.getOrNull()
+        } ?: queries.page(wanted, PAYMENTS_PART)
+    val rows = first.rows.toMutableList()
+    var older = first.older
+    var newer = first.newer
+    var lookedTo = first.lookedTo
+    var parts = window.older
+    // A narrowed list that stopped looking goes on only when it is asked to.
+    while (older != null && parts > 0) {
+        val page = queries.page(wanted, PAYMENTS_PART, PageAnchor.Older(older))
         rows += page.rows
-        val older = page.older
-        more = older != null
-        if (older != null) anchor = PageAnchor.Older(older)
-    } while (more && rows.size < count)
+        older = page.older
+        lookedTo = page.lookedTo
+        parts--
+    }
+    parts = window.newer
+    while (newer != null && parts > 0) {
+        val page = queries.page(wanted, PAYMENTS_PART, PageAnchor.Newer(newer))
+        rows.addAll(0, page.rows)
+        newer = page.newer
+        parts--
+    }
+    val shown = if (filter.hideVoided) rows.filter { it.voidReason == null } else rows
     val assets = rows.flatMap { it.legs }.associate { it.asset.symbol to it.asset }
     val statements =
         checks
+            // Statements between the rows of a search would say nothing about them.
+            .takeIf { wanted.text.isEmpty() }
+            .orEmpty()
             .flatMap { check ->
                 val asset = assets[check.asset]
-                val shown = (check.breaks.map { it.at } + check.points.takeLast(1)).distinct()
-                shown.mapNotNull { point ->
+                val points = (check.breaks.map { it.at } + check.points.takeLast(1)).distinct()
+                points.mapNotNull { point ->
                     if (asset == null || (filter.asset != null && asset.key != filter.asset)) return@mapNotNull null
                     val agrees = check.breaks.isEmpty()
                     val date = dayOf(point.time)
@@ -105,11 +145,21 @@ internal suspend fun payments(
                 }
             }.distinctBy { it.key }
     val oldest = rows.lastOrNull()?.date
-    val lines: List<PaymentLine> =
-        rows.map { payment(it, account, feeAccount) } +
-            statements.filter { oldest != null && (!more || it.date >= oldest) && (filter.to == null || it.date <= filter.to.toString()) }
+    val newest = rows.firstOrNull()?.date
+    val between =
+        statements.filter { statement ->
+            oldest != null && (older == null || statement.date >= oldest) &&
+                (newer == null || statement.date <= newest.orEmpty()) &&
+                (filter.to == null || statement.date <= filter.to.toString())
+        }
+    val lines: List<PaymentLine> = shown.map { payment(it, account, feeAccount) } + between
     // A statement says what was held once its day was over, so it stands above the payments of its day.
-    return Payments(lines.sortedWith(compareByDescending<PaymentLine> { it.date }.thenBy { it is Payment }), more)
+    return Payments(
+        lines.sortedWith(compareByDescending<PaymentLine> { it.date }.thenBy { it is Payment }),
+        older != null,
+        newer != null,
+        lookedTo?.let(::dayText),
+    )
 }
 
 private fun payment(

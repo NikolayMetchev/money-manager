@@ -5,12 +5,25 @@ import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.Setting
 import com.moneymanager.core.engine.TypedFact
 import com.moneymanager.core.model.AccountIdentifier
+import com.moneymanager.core.queries.DetailQueries
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.pages.parts.Outcome
+import com.moneymanager.pages.transactions.FormAccount
+import com.moneymanager.pages.transactions.OpenForm
+import com.moneymanager.pages.transactions.PaymentForm
+import com.moneymanager.pages.transactions.TransactionPages
 import com.moneymanager.test.core.db.onTestDevice
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -22,18 +35,20 @@ import kotlin.time.Instant
 private val NOW = Instant.parse("2026-12-20T00:00:00Z")
 
 class AccountsPagesTest {
-    private fun sample(test: suspend (MoneyManagerDatabase, AccountsPages) -> Unit) =
-        runTest {
-            withInMemoryLedger { database ->
-                generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
-                var later = 0L
-                val pages =
-                    AccountsPages(database, { LocalDate(2026, 12, 20) }) {
-                        Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice()
-                    }
-                test(database, pages)
-            }
+    private fun sample(
+        size: Int = 0,
+        test: suspend (MoneyManagerDatabase, AccountsPages) -> Unit,
+    ) = runTest {
+        withInMemoryLedger { database ->
+            generateSampleData(database, SampleSize(size), seed = 1, now = NOW)
+            var later = 0L
+            val pages =
+                AccountsPages(database, { LocalDate(2026, 12, 20) }) {
+                    Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice()
+                }
+            test(database, pages)
         }
+    }
 
     private suspend fun AccountsPages.everyItem(): List<AccountItem> {
         val list = list(emptySet())
@@ -105,11 +120,10 @@ class AccountsPagesTest {
             val page = assertNotNull(pages.account(id))
             assertTrue(page.ours)
             assertTrue(page.balances.isNotEmpty())
-            val payments = pages.payments(id, PaymentFilter(), 20)
+            val payments = pages.payments(id, PaymentFilter())
             val rows = payments.lines.filterIsInstance<Payment>()
-            assertEquals(20, rows.size)
+            assertEquals(rows.size, rows.map { it.transaction }.distinct().size)
             assertTrue(rows.all { it.after.isNotEmpty() || page.assets.size > 1 })
-            assertTrue(payments.more)
             assertNotNull(pages.chart(id, page.assets.first().key))
         }
 
@@ -220,7 +234,7 @@ class AccountsPagesTest {
     fun `a trade inside one account is one line`() =
         sample { _, pages ->
             val id = pages.id("Coinvault Exchange")
-            val rows = pages.payments(id, PaymentFilter(), 500).lines.filterIsInstance<Payment>()
+            val rows = pages.payments(id, PaymentFilter(), PaymentWindow(older = 4)).lines.filterIsInstance<Payment>()
             assertTrue(rows.any { it.amounts.size > 1 })
             assertEquals(rows.size, rows.map { it.transaction }.distinct().size)
         }
@@ -235,5 +249,172 @@ class AccountsPagesTest {
             assertEquals("Paid there", paid.title)
             assertTrue(paid.years.isNotEmpty())
             assertTrue(paid.years.all { it.months.isNotEmpty() })
+        }
+
+    private suspend fun AccountsPages.allPayments(account: Long): List<Payment> =
+        payments(account, PaymentFilter(), PaymentWindow(older = 100)).lines.filterIsInstance<Payment>()
+
+    @Test
+    fun `payments are found by words and a search has no statement lines`() =
+        sample(2000) { _, pages ->
+            val id = pages.id("Monzo")
+            val every = pages.allPayments(id)
+            val word = "Bakery"
+            val found = pages.payments(id, PaymentFilter(text = word))
+            val rows = found.lines.filterIsInstance<Payment>()
+            assertTrue(rows.isNotEmpty())
+            assertTrue(rows.size < every.size)
+            assertTrue(rows.all { word in it.name })
+            assertEquals(found.lines, rows)
+        }
+
+    @Test
+    fun `the list opens at one payment with those around it and reads on both ways`() =
+        sample(2000) { _, pages ->
+            val id = pages.id("Monzo")
+            val all = pages.allPayments(id)
+            val middle = all[all.size / 2].transaction
+            val opened = pages.payments(id, PaymentFilter(), PaymentWindow(at = middle))
+            val rows = opened.lines.filterIsInstance<Payment>()
+            assertTrue(rows.any { it.transaction == middle })
+            assertTrue(opened.newer)
+            val further = pages.payments(id, PaymentFilter(), PaymentWindow(newer = 1, at = middle))
+            assertTrue(further.lines.filterIsInstance<Payment>().size > rows.size)
+            val gone = pages.payments(id, PaymentFilter(), PaymentWindow(at = -1))
+            assertEquals(
+                all.first().transaction,
+                gone.lines
+                    .filterIsInstance<Payment>()
+                    .first()
+                    .transaction,
+            )
+        }
+
+    @Test
+    fun `a number that another account has is offered to be moved and takes its payments along`() =
+        sample { _, pages ->
+            assertEquals(Outcome.Saved, pages.add("One", null, ""))
+            assertEquals(Outcome.Saved, pages.add("Two", null, ""))
+            val one = pages.id("One")
+            val two = pages.id("Two")
+            val number = TypedFact.AccountId(AccountIdentifier.BankAccount("GB", "000000", "55555555"))
+            assertEquals(Outcome.Saved, pages.addFact(one, number))
+            assertEquals(one, assertNotNull(pages.holder(two, number)).id)
+            assertNull(pages.holder(one, number))
+            assertNull(pages.holder(two, TypedFact.AccountId(AccountIdentifier.CardLastFour("1234"))))
+            confirm(pages.move(one, two, number))
+            assertEquals(two, assertNotNull(pages.holder(one, number)).id)
+        }
+
+    @Test
+    fun `a name is moved to another account`() =
+        sample { _, pages ->
+            assertEquals(Outcome.Saved, pages.add("One", null, ""))
+            assertEquals(Outcome.Saved, pages.add("Two", null, ""))
+            val one = pages.id("One")
+            val two = pages.id("Two")
+            assertEquals(Outcome.Saved, pages.addFact(one, TypedFact.Name("Jo Savings")))
+            confirm(pages.move(one, two, TypedFact.Name("Jo Savings")))
+
+            suspend fun names(account: Long) =
+                assertNotNull(pages.about(account))
+                    .sections
+                    .filter { it.title == "Also called" }
+                    .flatMap { it.lines }
+                    .map { it.value }
+            assertEquals(listOf("Jo Savings"), names(two))
+            assertEquals(emptyList(), names(one))
+        }
+
+    @Test
+    fun `a pattern shows the names that it fits and says why it can not be used`() =
+        sample { _, pages ->
+            val id = pages.id("Monzo")
+            val fitted = pages.examples(id, "Home.*", through = false)
+            assertTrue(fitted.lines.any { it == "Home Store: now Home Store" })
+            assertNull(fitted.problem)
+            assertTrue(pages.examples(id, "Home", through = false).lines.isEmpty())
+            assertNotNull(pages.examples(id, "(", through = false).problem)
+            assertEquals(PatternExamples(), pages.examples(id, " ", through = false))
+        }
+
+    @Test
+    fun `an order says how much was filled and at what price for one`() =
+        sample { _, pages ->
+            val id = pages.id("Coinvault Exchange")
+            val done = pages.orders(id, OrderChoice.DONE, 100).first()
+            val filled = assertNotNull(pages.order(done.order)).filled
+            assertTrue(filled.first().startsWith("Filled"), filled.toString())
+            assertTrue("each on average" in filled.last(), filled.toString())
+        }
+
+    @Test
+    fun `unexplained money is grouped by what is missing and never set off`() =
+        sample { _, pages ->
+            val unexplained = pages.unexplained("Unidentified")
+            assertEquals(unexplained.payments, unexplained.groups.sumOf { it.payments })
+            assertEquals(
+                pages
+                    .unidentified("Unidentified", PaymentWindow(older = 100))
+                    .lines
+                    .filterIsInstance<Payment>()
+                    .count { !it.struck },
+                unexplained.payments,
+            )
+        }
+
+    @Test
+    fun `what was held before the first payment is added by a form and offered to be removed when it no longer fits`() =
+        sample { database, pages ->
+            val id = pages.id("Marcus")
+            val first = LocalDate.parse(pages.allPayments(id).last().date)
+            val saving = CoroutineScope(currentCoroutineContext() + Job())
+            run {
+                var later = 1_000_000L
+                val transactions =
+                    TransactionPages(
+                        database,
+                        { Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice() },
+                        saving,
+                        TimeZone.UTC,
+                    )
+
+                suspend fun type(form: PaymentForm) {
+                    transactions.save(OpenForm(null, form), form, LocalDate(2026, 12, 20))
+                    var state = transactions.saves.state.first { !it.busy || it.asking != null }
+                    while (state.asking != null) {
+                        transactions.saves.answer(true)
+                        state = transactions.saves.state.first { !it.busy }
+                    }
+                    assertEquals(emptyMap(), state.refused)
+                }
+
+                suspend fun remedies() = assertNotNull(pages.account(id)).verdict.flatMap { it.remedies }
+                val gbp =
+                    transactions
+                        .choices()
+                        .assets
+                        .first { it.symbol == "GBP" }
+                        .id
+                val stray =
+                    PaymentForm(date = first.minus(DatePeriod(days = 30)).toString(), description = "Stray")
+                        .from(FormAccount.Typed("Somebody"))
+                        .to(FormAccount.Known(id, "Marcus"))
+                        .amount("10")
+                        .asset(gbp)
+                type(stray)
+                val add = remedies().filterIsInstance<Remedy.AddOpening>().single()
+                assertEquals("10", add.form.amount)
+                type(add.form)
+                assertTrue(remedies().none { it is Remedy.AddOpening || it is Remedy.RemoveOpening })
+                val typed =
+                    pages.allPayments(id).single { it.name == "Somebody" }.transaction
+                val key = DetailQueries(database).transaction(typed)?.typed?.firstNotNullOfOrNull { it.content.key }
+                confirm(pages.removeTyped(assertNotNull(key)))
+                val remove = remedies().filterIsInstance<Remedy.RemoveOpening>().single()
+                confirm(pages.removeTyped(remove.source))
+                assertTrue(remedies().none { it is Remedy.AddOpening || it is Remedy.RemoveOpening })
+            }
+            saving.cancel()
         }
 }

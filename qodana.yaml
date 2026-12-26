@@ -309,6 +309,7 @@ exclude:
       # [5] — each receiver is a LazyListScope or a ComposeUiTest whose item or setContent the body calls; the linter doesn't resolve them.
       - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/AccountListPane.kt
       - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/AccountPane.kt
+      - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/Holdings.kt
       - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/OtherPanes.kt
       - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/Parts.kt
       - screens/checks/src/commonMain/kotlin/com/moneymanager/screens/checks/BalancePane.kt

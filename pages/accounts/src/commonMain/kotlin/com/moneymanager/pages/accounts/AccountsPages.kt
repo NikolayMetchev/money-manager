@@ -25,6 +25,7 @@ import com.moneymanager.core.queries.SetupQueries
 import com.moneymanager.core.queries.TransactionQueries
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.pages.parts.Outcome
+import com.moneymanager.pages.todo.ToDoPages
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -55,17 +56,18 @@ data class Merging(
 
 /** The pages of Accounts. They read through `core/queries`, and hand the engine one request for each action. */
 class AccountsPages(
-    private val database: MoneyManagerDatabase,
+    internal val database: MoneyManagerDatabase,
     private val today: () -> LocalDate,
-    private val stamp: () -> ChangeStamp,
+    internal val stamp: () -> ChangeStamp,
 ) {
-    private val accounts = AccountQueries(database)
+    internal val accounts = AccountQueries(database)
     private val checks = CheckQueries(database)
-    private val details = DetailQueries(database)
-    private val transactions = TransactionQueries(database)
+    internal val details = DetailQueries(database)
+    internal val transactions = TransactionQueries(database)
     private val orderQueries = OrderQueries(database)
-    private val setup = SetupQueries(database)
+    internal val setup = SetupQueries(database)
     private val saving = Saving(database)
+    internal val toDo = ToDoPages(database, today, stamp)
 
     suspend fun list(people: Set<Long>): AccountList {
         val favourites =
@@ -108,6 +110,7 @@ class AccountsPages(
                 .map { it.record_id }
                 .distinct()
                 .size
+        val before = named(BEFORE_FIRST_FILE)
         val read =
             AccountRead(
                 entry,
@@ -118,15 +121,17 @@ class AccountsPages(
                 if (entry.own) emptyList() else accounts.periods(entry.account.key, PeriodLength.MONTH),
                 setAside,
                 orderQueries.count(account),
+                before,
+                if (before == null || before == account) emptyList() else typedOpenings(account, before),
             )
         return accountPage(read, setup.defaults().currency)
     }
 
-    /** The newest [count] payments of an account, or of one that isn't known. */
+    /** The payments of an account in [window]. */
     suspend fun payments(
         account: Long,
         filter: PaymentFilter,
-        count: Int,
+        window: PaymentWindow = PaymentWindow(),
     ): Payments =
         payments(
             transactions,
@@ -134,13 +139,14 @@ class AccountsPages(
             accounts.account(account)?.feeAccount?.key,
             checks.statementBalances(account),
             filter,
-            count,
+            window,
         )
 
+    /** The payments to or from one that isn't known. */
     suspend fun unidentified(
         name: String,
-        count: Int,
-    ): Payments = payments(transactions, AccountKey.Named(name), null, emptyList(), PaymentFilter(), count)
+        window: PaymentWindow = PaymentWindow(),
+    ): Payments = payments(transactions, AccountKey.Named(name), null, emptyList(), PaymentFilter(), window)
 
     /** Null with fewer than two days to draw a line between. */
     suspend fun chart(
@@ -155,7 +161,7 @@ class AccountsPages(
     suspend fun about(account: Long): About? {
         val entry = accounts.account(account) ?: return null
         val about = details.entity(account) ?: return null
-        return aboutPage(about, entry)
+        return aboutPage(about, entry, throughCount(about.id))
     }
 
     suspend fun orders(
@@ -164,7 +170,10 @@ class AccountsPages(
         count: Int,
     ): List<OrderRow> = orderQueries.orders(account, choice.states, count).map(::orderRow)
 
-    suspend fun order(id: Long): OrderPage? = orderQueries.order(id)?.let(::orderPage)
+    suspend fun order(id: Long): OrderPage? {
+        val detail = orderQueries.order(id) ?: return null
+        return orderPage(detail, setup.assets().associate { it.symbol to (it.decimals?.toInt() ?: 0) })
+    }
 
     suspend fun choices(): Choices {
         val snapshot = accounts.snapshot()
@@ -307,7 +316,7 @@ class AccountsPages(
 
     private suspend fun save(request: ImportRequest): Outcome = saving.save(request)
 
-    private suspend fun preview(
+    internal suspend fun preview(
         title: String,
         request: ImportRequest,
         note: String = "",

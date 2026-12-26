@@ -23,7 +23,13 @@ private const val PAIR_PREFERENCES = 4
 internal fun matchingWindow(
     first: Int?,
     second: Int?,
-): Int = listOfNotNull(first, second).maxOrNull() ?: DEFAULT_WINDOW
+): Int =
+    // Asked for every pair that matching tries, so without a list of the two.
+    when {
+        first == null -> second ?: DEFAULT_WINDOW
+        second == null -> first
+        else -> maxOf(first, second)
+    }
 
 internal fun businessDaysApart(
     first: LocalDate,
@@ -31,12 +37,14 @@ internal fun businessDaysApart(
     limit: Int,
     holidays: Set<LocalDate> = emptySet(),
     weekend: Int = SATURDAY_SUNDAY,
+    /** Closed too: kept apart so that no set is made of the two for every pair that matching tries. */
+    alsoClosed: Set<LocalDate> = emptySet(),
 ): Int {
     val from = minOf(first, second).toEpochDays()
     val to = maxOf(first, second).toEpochDays()
     var count = 0
     for (day in from + 1..to) {
-        if (!rests(day, weekend) && (holidays.isEmpty() || LocalDate.fromEpochDays(day) !in holidays)) {
+        if (!rests(day, weekend) && !closedOn(day, holidays, alsoClosed)) {
             count++
             if (count > limit) break
         }
@@ -53,6 +61,16 @@ internal fun rests(
     weekend: Int,
 ): Boolean = weekend and (1 shl (epochDay + THURSDAY).mod(DAYS_A_WEEK).toInt()) != 0
 
+private fun closedOn(
+    day: Long,
+    holidays: Set<LocalDate>,
+    alsoClosed: Set<LocalDate>,
+): Boolean {
+    if (holidays.isEmpty() && alsoClosed.isEmpty()) return false
+    val date = LocalDate.fromEpochDays(day)
+    return date in holidays || date in alsoClosed
+}
+
 internal fun weekendOf(isoDays: Collection<Int>): Int = isoDays.fold(0) { bits, day -> bits or (1 shl (day - 1)) }
 
 internal fun recordsFitWindow(
@@ -61,10 +79,11 @@ internal fun recordsFitWindow(
 ): Boolean {
     if (first.timeRange != null || second.timeRange != null) return first.sharesDate(second)
     val limit = matchingWindow(first.window, second.window)
-    val holidays = if (second.holidays.isEmpty()) first.holidays else first.holidays + second.holidays
     // A day is open only if it is at both places.
     val weekend = first.weekend or second.weekend
-    return first.days.any { a -> second.days.any { b -> businessDaysApart(a, b, limit, holidays, weekend) <= limit } }
+    return first.days.any { a ->
+        second.days.any { b -> businessDaysApart(a, b, limit, first.holidays, weekend, second.holidays) <= limit }
+    }
 }
 
 internal data class AccountKey(

@@ -26,8 +26,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.moneymanager.pages.accounts.About
+import com.moneymanager.pages.accounts.AboutLine
 import com.moneymanager.pages.accounts.AccountPage
-import com.moneymanager.pages.accounts.AccountRef
 import com.moneymanager.pages.accounts.AccountsPages
 import com.moneymanager.pages.accounts.BalanceChart
 import com.moneymanager.pages.accounts.Payment
@@ -44,6 +44,7 @@ import com.moneymanager.screens.parts.Empty
 import com.moneymanager.screens.parts.Folded
 import com.moneymanager.screens.parts.LinkRow
 import com.moneymanager.screens.parts.ListRow
+import com.moneymanager.screens.parts.Notice
 import com.moneymanager.screens.parts.Remark
 import com.moneymanager.screens.parts.Section
 import com.moneymanager.screens.parts.TextAction
@@ -145,12 +146,19 @@ private fun ChartDrawing(chart: BalanceChart) {
     }
 }
 
+/** What a list of payments can be asked for beyond what it shows. */
+internal class ReadMore(
+    val older: () -> Unit,
+    val newer: () -> Unit,
+)
+
 internal fun LazyListScope.paymentLines(
     scope: PaneScope,
     read: PageRead<Payments>,
-    onOlder: () -> Unit,
+    more: ReadMore,
 ) {
     val payments = (read as? PageRead.Ready)?.value ?: return
+    if (payments.newer) item("newer") { TextAction(PageAction("Show newer", run = more.newer)) }
     if (payments.lines.isEmpty()) item("no payments") { Empty("No payments") }
     items(payments.lines.size, { payments.lines[it].key }) { index ->
         when (val line = payments.lines[index]) {
@@ -175,7 +183,16 @@ internal fun LazyListScope.paymentLines(
             }
         }
     }
-    if (payments.more) item("older") { TextAction(PageAction("Show older", run = onOlder)) }
+    val looked = payments.lookedTo
+    if (payments.more) {
+        item("older") {
+            if (looked == null) {
+                TextAction(PageAction("Show older", run = more.older))
+            } else {
+                Notice("Looked back to $looked", action = PageAction("Look further", run = more.older))
+            }
+        }
+    }
 }
 
 internal fun LazyListScope.aboutPart(
@@ -183,6 +200,7 @@ internal fun LazyListScope.aboutPart(
     pages: AccountsPages,
     about: PageRead<About?>,
     asking: Asking,
+    onMove: (AboutLine) -> Unit,
     onAdd: () -> Unit,
 ) {
     val shown = (about as? PageRead.Ready)?.value ?: return
@@ -190,18 +208,21 @@ internal fun LazyListScope.aboutPart(
         item("about ${section.title}") {
             Section(section.title, Modifier.padding(bottom = 10.dp)) {
                 for (line in section.lines) {
-                    val link = line.link
-                    if (link != null) {
-                        LinkRow(line.value, onClick = { scope.open(AccountRef(link)) })
+                    val opens = line.opens
+                    if (opens != null) {
+                        LinkRow(line.value, onClick = { scope.open(opens) })
                     } else {
                         ListRow(line.value, about = line.says)
                     }
-                    line.removal?.let { removal ->
-                        TextAction(
-                            PageAction(if (section.title == "Merged into it") "Undo" else "Take away", !asking.busy) {
-                                asking.ask { pages.remove(shown.account, removal) }
-                            },
-                        )
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        line.removal?.let { removal ->
+                            TextAction(
+                                PageAction(if (section.title == "Merged into it") "Undo" else "Take away", !asking.busy) {
+                                    asking.ask { pages.remove(shown.account, removal) }
+                                },
+                            )
+                        }
+                        line.move?.let { TextAction(PageAction("Move", !asking.busy) { onMove(line) }) }
                     }
                 }
             }
