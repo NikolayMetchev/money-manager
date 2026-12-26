@@ -32,6 +32,7 @@ internal suspend fun MoneyManagerDatabase.refreshAccountRecognition(change: Long
             }
         }
     }
+    nameFeeAccounts(change)
     val reportsById = accounts.reports.associateBy { it.id }
     for (owner in entitiesQueries.identityReportOwners().awaitAsList()) {
         val account = accounts.entities[owner.entity_record_id]
@@ -327,9 +328,10 @@ private suspend fun MoneyManagerDatabase.addIdentityHistory(
     entitiesQueries.linkEntityHistorySource(ledgerQueries.lastId().awaitAsOne(), source)
 }
 
-internal suspend fun MoneyManagerDatabase.cleanupUnusedAccountPeople() {
+internal suspend fun MoneyManagerDatabase.cleanupUnusedAccountPeople(change: Long) {
     val queries = this.entitiesQueries
     for (id in queries.unusedAccountPeople().awaitAsList()) {
+        removeFeeAccountLinks(id, change)
         queries.deleteEntity(id)
     }
 }

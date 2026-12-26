@@ -198,6 +198,7 @@ suspend fun MoneyManagerDatabase.deleteEntity(
             }
             this.decisionsQueries.deleteDecision(decision)
         }
+        removeFeeAccountLinks(entity, change)
         for (record in queries.typedRecordsOf(entity).awaitAsList()) queries.removeEntityRecord(record)
         queries.addNameHistory(change, entity, "REMOVED", name)
         queries.deleteEntity(entity)
@@ -216,7 +217,7 @@ internal suspend fun <T> MoneyManagerDatabase.entityEdit(
         refreshAssetRecognition(change)
         val worked = concludeAll()
         replaceConclusions(worked.counted, change)
-        cleanupUnusedAccountPeople()
+        cleanupUnusedAccountPeople(change)
         cleanupUnusedAssets()
         keepSuggestions(worked)
         this@entityEdit.ledgerQueries.renewMark()
@@ -255,7 +256,7 @@ private suspend fun MoneyManagerDatabase.refuse(
 internal suspend fun MoneyManagerDatabase.kindOf(entity: Long): EntityKind =
     EntityKind.valueOf(this.entitiesQueries.entityKind(entity).awaitAsOne())
 
-/** The names and identifiers that the entity has now, which an edit saves as typed. */
+/** The names and identifiers that the entity has now, which an edit saves as typed. Of a fee account, the name the app gave it. */
 private suspend fun MoneyManagerDatabase.confirmed(entity: Long): List<TypedFact> {
     val queries = this.entitiesQueries
     val names =
@@ -264,6 +265,7 @@ private suspend fun MoneyManagerDatabase.confirmed(entity: Long): List<TypedFact
             .awaitAsList()
             .distinctBy { it.name_key }
             .map { TypedFact.Name(it.name) }
+            .ifEmpty { queries.givenFeeAccountName(entity).awaitAsList().map { TypedFact.Name(it) } }
     val identifiers =
         queries.identifiersOf(entity).awaitAsList().distinctBy { it.type_id to it.identifier_value }.map {
             SavedIdentifier(it.type_id, it.identifier_value)

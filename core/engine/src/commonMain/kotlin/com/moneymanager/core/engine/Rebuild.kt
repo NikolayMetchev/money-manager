@@ -30,11 +30,12 @@ internal fun keptIds(
 }
 
 internal suspend fun MoneyManagerDatabase.replaceConclusions(
-    conclusions: List<Conclusion>,
+    workedOut: List<Conclusion>,
     change: Long,
     previousSets: Map<Set<Long>, Long>? = null,
     changedTransactions: Set<Long> = emptySet(),
 ) {
+    val conclusions = this.openFeeAccounts(workedOut, change)
     val queries = this.ledgerQueries
     val existing = previousSets ?: this.matchedRecordSets()
     val kept = keptIds(conclusions, existing)

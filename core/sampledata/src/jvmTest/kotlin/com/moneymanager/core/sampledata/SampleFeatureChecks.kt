@@ -30,6 +30,9 @@ internal val FEATURE_CHECKS: List<Pair<String, suspend MoneyManagerDatabase.() -
         "several currencies" to { assetSymbols().containsAll(listOf("GBP", "EUR", "JPY")) },
         "several coins" to { assetSymbols().containsAll(listOf("BTC", "ETH", "DOGE")) },
         "money on a fee account" to { legs().any { it.account == "Santander Fees" } },
+        "one fee account for the fees of an exchange and an answer" to {
+            entitiesOfKind("ACCOUNT").count { it.name == "Coinvault Exchange Fees" } == 1
+        },
         "a fee of a trade" to { legs().any { it.account == "Coinvault Exchange Fees" && it.asset == "GBP" } },
         "one payment recorded by two banks" to { sharesTransaction(MONZO_FILE, SANTANDER_FILE) },
         "a card payment through another account" to { sharesTransaction(MONZO_FILE, CURVE_FILE) },

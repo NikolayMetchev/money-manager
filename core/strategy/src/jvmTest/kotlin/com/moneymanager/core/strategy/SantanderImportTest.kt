@@ -27,7 +27,15 @@ class SantanderImportTest {
                 val queries = database.entitiesQueries
                 val accounts = queries.entitiesOfKind("ACCOUNT").awaitAsList()
                 assertEquals(
-                    setOf("Santander", "VANGUARD", "AMERICAN EXPRESS", "ZAKHARENKO O", "NIKOLAY METCHEV", "JASMINA KRUMOVA"),
+                    setOf(
+                        "Santander",
+                        "VANGUARD",
+                        "AMERICAN EXPRESS",
+                        "ZAKHARENKO O",
+                        "NIKOLAY METCHEV",
+                        "JASMINA KRUMOVA",
+                        "Santander Fees",
+                    ),
                     accounts.map { it.name }.toSet(),
                 )
                 assertEquals(

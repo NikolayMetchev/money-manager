@@ -10,7 +10,7 @@ import kotlin.time.Instant
  * other questions about them, so that a database is worked out again, once, by the first version that has it (history.md,
  * "When the app improves").
  */
-const val MATCHING_RULES: Int = 1
+const val MATCHING_RULES: Int = 2
 
 /** What opening a database for writing finds. */
 sealed interface Opening {

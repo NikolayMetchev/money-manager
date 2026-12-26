@@ -29,6 +29,11 @@ sealed interface AnswerAccount {
         val name: String,
     ) : AnswerAccount
 
+    /** Where the fees of this account go. If it has no fee account yet, the answer opens it. */
+    data class Fees(
+        val account: Long,
+    ) : AnswerAccount
+
     /** Nobody knows where it went. It stays on Unidentified. */
     data object Unknown : AnswerAccount
 }
@@ -119,7 +124,7 @@ suspend fun MoneyManagerDatabase.answerGap(
     lines.forEach { requireFitsLedger(it.amount) }
     val kind = this.openGapKind(record, gap)
     return decide(at, listOf(record)) { change ->
-        val answer = this.typedAnswer(record, gap, lines, at)
+        val answer = this.typedAnswer(record, gap, lines, at, change)
         this.refreshAccountRecognition(change)
         this.refreshAssetRecognition(change)
         if (kind == GapKind.PART) {
@@ -167,6 +172,7 @@ private suspend fun MoneyManagerDatabase.typedAnswer(
     gap: String,
     lines: List<AnswerLine>,
     at: Instant,
+    change: Long,
 ): Long {
     val ledger = this.ledgerQueries
     val entities = this.entitiesQueries
@@ -181,17 +187,22 @@ private suspend fun MoneyManagerDatabase.typedAnswer(
     val writer = ReportedEntityWriter(this, source)
     lines.forEachIndexed { position, line ->
         val symbol = this.assetsQueries.assetSymbol(line.asset).awaitAsOne()
+        val chosen =
+            when (val given = line.account) {
+                is AnswerAccount.Fees -> AnswerAccount.Known(this.feeAccountOf(given.account, change))
+                else -> given
+            }
         val account =
-            when (val chosen = line.account) {
+            when (chosen) {
                 is AnswerAccount.Known -> entities.entityName(chosen.account).awaitAsOne()
                 is AnswerAccount.New -> chosen.name.trim().also { require(it.isNotEmpty()) { "A new account needs a name" } }
-                AnswerAccount.Unknown -> UNIDENTIFIED
+                else -> UNIDENTIFIED
             }
         ledger.insertLine(answer, source, position.toLong(), "CLAIMED", account, symbol, line.amount.toString())
         val lineId = ledger.lastId().awaitAsOne()
         if (half) ledger.markLineExchanged(lineId)
         this.assetsQueries.saveLineAssetRecord(lineId, this.typedRecord(source, line.asset, EntityKind.ASSET))
-        when (val chosen = line.account) {
+        when (chosen) {
             is AnswerAccount.Known -> {
                 entities.saveLineAccountRecord(lineId, this.typedRecord(source, chosen.account, EntityKind.ACCOUNT))
             }
@@ -200,7 +211,7 @@ private suspend fun MoneyManagerDatabase.typedAnswer(
                 writer.storeAccount(AccountRecord(listOf(Fact(account)), emptyList()))?.let { entities.saveLineAccountRecord(lineId, it) }
             }
 
-            AnswerAccount.Unknown -> {}
+            else -> {}
         }
     }
     return answer
@@ -213,11 +224,6 @@ private suspend fun MoneyManagerDatabase.typedAnswer(
 suspend fun MoneyManagerDatabase.suggestedAnswers(): List<GapSuggestion> {
     val open = this.openGaps().filter { it.kind == GapKind.PART }
     if (open.isEmpty()) return emptyList()
-    val feeAccounts =
-        this.entitiesQueries
-            .feeAccounts()
-            .awaitAsList()
-            .associate { it.account_id to it.fee_account_id }
     val groups = match(this.recordsForMatching())
     val records = groups.flatten().associateBy { it.id }
     val alone = groups.filter { it.size == 1 }.map { it.single() }.filter { it.speaks && !it.trade }
@@ -235,13 +241,12 @@ suspend fun MoneyManagerDatabase.suggestedAnswers(): List<GapSuggestion> {
             }.sortedBy { timeDistance(record, it) }
             .map { candidate ->
                 val arrived = candidate.own.movement
-                val fee = sent.accountId?.let(feeAccounts::get)
                 GapSuggestion(
                     gap,
                     listOf(
                         AnswerLine(AnswerAccount.Known(checkNotNull(arrived.accountId)), asset, arrived.amount),
                         AnswerLine(
-                            fee?.let { AnswerAccount.Known(it) } ?: AnswerAccount.New(feeAccountName(sent.account)),
+                            sent.accountId?.let { AnswerAccount.Fees(it) } ?: AnswerAccount.New(feeAccountName(sent.account)),
                             asset,
                             -(sent.amount + arrived.amount),
                         ),

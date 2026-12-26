@@ -57,7 +57,7 @@ suspend fun MoneyManagerDatabase.changeFileSource(
         replaceConclusions(worked.counted, change)
         if (action == SourceChange.ERASE) {
             this@changeFileSource.eraseSourceWithHistory(source, change)
-            this@changeFileSource.cleanupUnusedAccountPeople()
+            this@changeFileSource.cleanupUnusedAccountPeople(change)
             this@changeFileSource.cleanupUnusedAssets()
         }
         this@changeFileSource.keepSuggestions(worked)

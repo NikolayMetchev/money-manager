@@ -28,6 +28,7 @@ suspend fun MoneyManagerDatabase.integrityProblems(): List<String> =
         for (id in integrity.categoryCycles().awaitAsList()) add("Category cycle: $id")
         for (id in integrity.unmatchedOwnLines().awaitAsList()) add("Own line $id is not matched")
         for (id in integrity.shownNameHistoryIssues().awaitAsList()) add("Entity $id has a shown name that does not match its history")
+        for (id in integrity.feeAccountHistoryIssues().awaitAsList()) add("Account $id has a fee account that does not match its history")
         for (id in integrity.invalidActiveDecisionDetails().awaitAsList()) add("Decision $id has no or multiple active details")
         val exchanges = integrity.exchangeDeclarations().awaitAsList().groupBy { it.transaction_id }
         val legs = integrity.allLegsForIntegrity().awaitAsList().groupBy { it.transaction_id }
