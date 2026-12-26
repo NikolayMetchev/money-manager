@@ -116,7 +116,7 @@ What people get that `main` doesn't have:
 
 - [ ] A list of all transactions: U8
 - [ ] One search over everything: U29
-- [ ] Every figure leads to the place in the file where it was read: U6, U6a
+- [x] Every figure leads to the place in the file where it was read: U6, U6a
 - [x] What an import will change is shown before it happens: E10, U12
 - [ ] Everything that a person did can be undone: E8, U20
 - [x] Spending by category, given to payments: U26

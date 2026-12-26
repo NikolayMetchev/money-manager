@@ -4,10 +4,8 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.core.db.accountLocationsInForce
 import com.moneymanager.core.db.preserveTransactionVersion
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.db.survivorOf
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.AssetRecord
 import com.moneymanager.core.model.ChangeStamp
@@ -22,9 +20,6 @@ import com.moneymanager.core.model.SourceRow
 import com.moneymanager.core.model.Standing
 import com.moneymanager.core.model.StatedFigure
 import com.moneymanager.core.model.TransactionIdentifier
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
@@ -62,12 +57,6 @@ internal suspend fun MoneyManagerDatabase.applyImport(
     }
 }
 
-private data class MatchingCalendar(
-    val zone: TimeZone,
-    val holidays: Set<LocalDate>,
-    val weekend: Int,
-)
-
 internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
     val identifiers = matchingEvidenceQueries.allIdentifiers().awaitAsList().groupBy { it.record_id }
     val orders = ordersQueries.recordOrders().awaitAsList().associate { it.record_id to OrderNumber(it.name, it.number) }
@@ -85,10 +74,7 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
             .awaitAsList()
             .groupBy({ it.record_line_id }, { SubLine(it.description, fromLedgerUnits(it.amount)) })
     val ranges = attributesQueries.eventTimeRanges().awaitAsList().groupBy({ it.record_id }, { it.name to it.time_bound })
-    val calendars = mutableMapOf<Long, MatchingCalendar>()
-    val locations = accountLocationsInForce()
-    val merges = activeMerges()
-    val default = settingsQueries.defaultLocation().awaitAsOneOrNull()
+    val calendars = matchingCalendars()
     val voids = ledgerQueries.voidRecords().awaitAsList().associate { it.record_id to it.reason }
     val adoptions = this.adoptions()
     val accountNames = entitiesQueries.entitiesOfKind("ACCOUNT").awaitAsList().associate { it.id to it.name }
@@ -99,22 +85,7 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
         val first = lines.first()
         val own = lines.firstOrNull { it.standing == "OWN" }
         val ownAccount = own?.let { decisions.accounts[it.line_id]?.value ?: it.account_id }
-        val calendarId = ownAccount?.let { locations[survivorOf(it, merges)] } ?: default
-        val calendar =
-            calendarId?.let { calendar ->
-                calendars.getOrPut(calendar) {
-                    val info = settingsQueries.calendarById(calendar).awaitAsOne()
-                    MatchingCalendar(
-                        TimeZoneContext.System.get(info.time_zone),
-                        settingsQueries
-                            .calendarHolidays(calendar)
-                            .awaitAsList()
-                            .map(LocalDate::parse)
-                            .toSet(),
-                        weekendOf(settingsQueries.calendarWeekend(calendar).awaitAsList().map { it.toInt() }),
-                    )
-                }
-            }
+        val calendar = calendars.of(ownAccount)
         val instant = first.instant?.let(Instant::parse)
         // A record is chosen as a whole, so its choice holds for every line.
         val chosen =

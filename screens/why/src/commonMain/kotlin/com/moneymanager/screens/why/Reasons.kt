@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -25,6 +29,8 @@ import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.Words
 import com.moneymanager.screens.parts.touchable
+
+private const val PART = 10
 
 /**
  * A fact of a page that opens its reasons in place. Closed, it shows its [name] and [figure] or value, and what it
@@ -72,9 +78,9 @@ fun FactReasons(
                 if (fact.supports.isEmpty()) {
                     Words("No record states it", style = Theme.type.small, color = Theme.colours.quiet)
                 }
-                for (support in fact.supports) SupportLines(support, asking, onSource)
+                Parts(fact.supports) { SupportLines(it, asking, onSource) }
                 fact.withdraw?.let { withdraw ->
-                    TextAction(PageAction("Take back what you decided", !asking.busy) { asking.ask(withdraw) })
+                    TextAction(PageAction("Take back what you decided", asking.offered) { asking.ask(withdraw) })
                 }
                 if (asking.busy) Words("Working it out...", style = Theme.type.small, color = Theme.colours.quiet)
             }
@@ -95,17 +101,27 @@ private fun SupportLines(
         Line("${if (support.used) "●" else "○"} ${support.title}", support.says, first, onSource.takeIf { support.records.size == 1 })
         Words(support.note, style = Theme.type.small, color = Theme.colours.quiet)
         if (support.records.size > 1) {
-            for (record in support.records) {
-                Line("${record.source}, \"${record.description}\"", "", record, onSource)
-            }
+            Parts(support.records) { record -> Line("${record.source}, \"${record.description}\"", "", record, onSource) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            support.useThis?.let { use -> TextAction(PageAction("Use this", !asking.busy) { asking.ask(use) }) }
+            support.useThis?.let { use -> TextAction(PageAction("Use this", asking.offered) { asking.ask(use) }) }
             support.notTheSame?.let { apart ->
-                TextAction(PageAction("Not the same payment", !asking.busy) { asking.ask(apart) })
+                TextAction(PageAction("Not the same payment", asking.offered) { asking.ask(apart) })
             }
         }
     }
+}
+
+/** A long list is read in parts: the first [PART], and then the rest. */
+@Composable
+private fun <T> Parts(
+    all: List<T>,
+    one: @Composable (T) -> Unit,
+) {
+    var shown by rememberSaveable { mutableStateOf(PART) }
+    for (item in all.take(shown)) one(item)
+    val more = all.size - shown
+    if (more > 0) TextAction(PageAction("$more more") { shown = all.size })
 }
 
 /** A record, which leads to its source where it has a place in one. */

@@ -16,7 +16,7 @@ import kotlin.time.Instant
 private const val ISO_DATE_LENGTH = 10
 
 /** "8 May 2026", or what was given if it isn't a date. */
-internal fun day(text: String): String = runCatching { dateText(LocalDate.parse(text.take(ISO_DATE_LENGTH))) }.getOrDefault(text)
+fun day(text: String): String = runCatching { dateText(LocalDate.parse(text.take(ISO_DATE_LENGTH))) }.getOrDefault(text)
 
 /** "8 May 2026, 09:14". */
 internal fun moment(
@@ -96,13 +96,30 @@ internal fun joinedSentence(join: Join): String =
         JoinedBy.EACH_NAMES_THE_OTHER -> "Each says that it was the other"
         JoinedBy.ONE_NAMES_THE_OTHER -> "One names the other, and the other says nothing of where it went"
         JoinedBy.EXCHANGE -> "Two halves of one exchange"
-        JoinedBy.AMOUNT_AND_TIME -> "The same amount, ${apart(join.detail)}, and nothing else fits"
+        JoinedBy.AMOUNT_AND_TIME -> "The same amount, ${apart(join)}, and nothing else fits"
         JoinedBy.UNKNOWN -> "The app takes these for one payment"
     }
 
-private fun apart(days: String): String =
-    when (days) {
-        "0" -> "the same day"
-        "1" -> "one day apart"
-        else -> "$days days apart"
+/** How far apart two dates are, as matching counts them: it says so where it left out weekends or holidays. */
+private fun apart(join: Join): String {
+    val days = join.detail.toLongOrNull() ?: 0
+    val working = join.workingDays.toLong()
+    val apart =
+        when {
+            days == 0L -> "the same day"
+            working != days && working == 0L -> "with no working day between"
+            working != days -> "${counted(working, "working day")} apart"
+            else -> "${counted(days, "day")} apart"
+        }
+    val holidays = join.holidays.map { dateText(it) }
+    return when (holidays.size) {
+        0 -> apart
+        1 -> "$apart, ${holidays.single()} being a holiday"
+        else -> "$apart, ${holidays.dropLast(1).joinToString()} and ${holidays.last()} being holidays"
     }
+}
+
+private fun counted(
+    count: Long,
+    what: String,
+): String = if (count == 1L) "one $what" else "$count ${what}s"

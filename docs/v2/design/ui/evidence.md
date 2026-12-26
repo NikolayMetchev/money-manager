@@ -280,10 +280,10 @@ the amount in question unfolded.
 | | Is shown |
 |---|---|
 | Still loading | The transaction at once, with room kept for its reasons. The source's page or rows after it |
-| It isn't counted yet | That it isn't, and why, before anything else: "Two records of 8 May disagree: 47.30 and 50.00". Both are open, each with "Use this" |
+| A record isn't counted yet | Its row or item says what is in the way, such as two records that disagree, and leads to where it is answered. So does the page of a transaction it used to be part of |
 | It didn't happen | "Didn't happen, according to Monzo: declined", and the amounts struck through |
 | Dozens of records of one amount, as of a trade filled in 60 goes | The first ten, and "50 more" |
-| A source with 50,000 rows | The rows around this one, and more as it is scrolled |
+| A source with 50,000 rows | The rows around this one, and more of those before or after when asked |
 | A record's source was removed | The transaction has been worked out without it, so it isn't in Why. History says when it went |
 | It was erased | "A source that has been erased", with no name and nothing to open |
 | A PDF's page can't be drawn | The text that was read, with the line marked, and why there is no picture |
@@ -300,7 +300,11 @@ the amount in question unfolded.
 | The transaction, its amounts, parts and records | `DetailQueries.transaction` | 1 second |
 | What each fact rests on, and what joined the records | `explainTransaction`, in the engine, so that it can't disagree with what was concluded | 1 second |
 | The places of one amount | `DetailQueries.evidence`, asked when the amount is opened | 1 second |
-| A row of a source, or an item of a download, and what became of it | `WhyQueries.row` and `.item` | 1 second |
+| A row of a source, or an item of a download, and what became of it | `WhyQueries.row`, `.item` and `.items` | 1 second |
+| The rows around one | `WhyQueries.around` | 1 second |
+| A PDF's page, its lines, their boxes and how it was read | `PdfQueries.place` | 1 second |
+| The rule that left a row out, which isn't stored | `leftOutOf`, in `core/imports`, which reads the source again without saving | As long as reading the source |
+| A transaction that is gone, and what took its place | `WhyQueries.gone` | 1 second |
 | "A newer one says" | `newerEvidence`, in the engine | With the transaction |
 | The history of a transaction, as differences | `WhyQueries.history` | 1 second |
 | One change | `HistoryQueries.change`, which lists all of it for now | 1 second a part |
@@ -310,12 +314,6 @@ the amount in question unfolded.
 
 **The queries that are still missing,** each with a limit in `QuerySpeedTest`:
 
-- **For a PDF** (U6a): the page, the line's text, its box and how the page was read, and the bytes of the file.
-- **For a source** (U6a): items before and after a place, and for each row all five of the [outcomes](#the-other-way-round):
-  now one that only names an account looks like one that was left out. The rule that left it out isn't stored, and is
-  found by reading the source again without saving.
-- **For what joined two records** (U6a): the holidays. The engine runs its matching steps over the records of the one
-  transaction, and nothing is stored for it, as matching forgets the step.
 - **For an entity** (U6b): each name, identifier and owner with the sources that give it and their places, and its
   history.
 - **For one change** (U20): what it made, changed and removed, counted, and listed in parts.

@@ -12,6 +12,8 @@ data class HistoryLine(
     /** Null where it can't be undone: [whyNot] says why. */
     val undo: WhyAction.Undo?,
     val whyNot: String,
+    /** The payment as it was then: names and values. */
+    val whole: List<Pair<String, String>> = emptyList(),
 )
 
 /** What a history is shown as: the latest [SHOWN] changes, and how many there are before them. */
