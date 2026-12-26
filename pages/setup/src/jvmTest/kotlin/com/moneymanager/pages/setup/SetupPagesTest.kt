@@ -1,6 +1,5 @@
 package com.moneymanager.pages.setup
 
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.TypedFact
 import com.moneymanager.core.model.AssetKind
 import com.moneymanager.core.sampledata.SampleSize
@@ -11,6 +10,7 @@ import com.moneymanager.pages.frame.Appearance
 import com.moneymanager.pages.frame.DeviceMemory
 import com.moneymanager.pages.parts.Outcome
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DayOfWeek.SATURDAY
 import kotlinx.datetime.DayOfWeek.SUNDAY
@@ -51,14 +51,15 @@ private class Arranging(
 
 private fun arranging(test: suspend Arranging.() -> Unit) =
     runTest {
-        withInMemoryLedger { database ->
+        withTestLedger { ledger ->
+            val database = ledger.database
             generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
             var later = 0L
             val memory = DeviceMemory(Remembered())
             val looks = mutableListOf<Appearance>()
             val pages =
                 SetupPages(
-                    database,
+                    ledger,
                     { Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice() },
                     memory,
                     "desk",
@@ -87,8 +88,8 @@ class SetupPagesTest {
     @Test
     fun `a new database has no people or assets or categories`() =
         runTest {
-            withInMemoryLedger { database ->
-                val pages = SetupPages(database, { NOW.onTestDevice() }, DeviceMemory(Remembered()), "desk") {}
+            withTestLedger { ledger ->
+                val pages = SetupPages(ledger, { NOW.onTestDevice() }, DeviceMemory(Remembered()), "desk") {}
                 assertEquals(emptyList(), pages.people.list())
                 assertEquals(emptyList(), pages.assets.list())
                 assertEquals(emptyList(), pages.categories.tree().lines)

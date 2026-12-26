@@ -1,9 +1,8 @@
 package com.moneymanager.pages.transactions
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.db.integrityProblems
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.engine.EntityKind
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.applyRequest
@@ -17,6 +16,7 @@ import com.moneymanager.pages.parts.Saves
 import com.moneymanager.test.core.db.PAID_TIME
 import com.moneymanager.test.core.db.PaidFile
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -32,12 +32,13 @@ import kotlin.time.Instant
 private val TODAY = LocalDate(2026, 12, 20)
 
 private class FormWorld(
-    val database: MoneyManagerDatabase,
+    ledger: Ledger,
     scope: CoroutineScope,
 ) {
+    val database = ledger.database
     private var later = Instant.parse("2026-12-20T00:00:00Z").toEpochMilliseconds()
     private val stamp = { Instant.fromEpochMilliseconds(++later).onTestDevice() }
-    val pages = TransactionPages(database, stamp, SaveQueues(scope), TimeZone.UTC)
+    val pages = TransactionPages(ledger, stamp, SaveQueues(scope), TimeZone.UTC)
     val details = DetailQueries(database)
     var refusals = emptyMap<Long, String>()
 
@@ -107,8 +108,9 @@ private fun TransactionDetail.ends() =
 class FormTest {
     private fun world(test: suspend FormWorld.() -> Unit) =
         runTest {
-            withInMemoryLedger { database ->
-                FormWorld(database, backgroundScope).test()
+            withTestLedger { ledger ->
+                val database = ledger.database
+                FormWorld(ledger, backgroundScope).test()
                 assertEquals(emptyList(), database.integrityProblems())
             }
         }

@@ -1,7 +1,7 @@
 package com.moneymanager.pages.setup
 
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.Edit
 import com.moneymanager.core.model.AssetKind
 import com.moneymanager.core.model.ChangeStamp
@@ -15,9 +15,10 @@ import kotlinx.datetime.TimeZoneContext
 
 /** Locations, and what is used where nothing else says. */
 class PlacePages internal constructor(
-    private val database: MoneyManagerDatabase,
+    ledger: Ledger,
     stamp: () -> ChangeStamp,
-) : Requests(Saving(database), stamp) {
+) : Requests(Saving(ledger), stamp) {
+    private val database = ledger.database
     private val queries = SetupQueries(database)
 
     suspend fun list(): List<LocationRow> = locationRows(queries.locations())

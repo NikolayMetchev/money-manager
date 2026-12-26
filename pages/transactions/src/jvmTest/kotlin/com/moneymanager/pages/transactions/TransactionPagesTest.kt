@@ -2,9 +2,8 @@ package com.moneymanager.pages.transactions
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.db.integrityProblems
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.queries.AccountKey
 import com.moneymanager.core.queries.AccountQueries
 import com.moneymanager.core.queries.AssetKey
@@ -20,6 +19,7 @@ import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.pages.parts.SaveQueues
 import com.moneymanager.pages.parts.Saves
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -37,11 +37,12 @@ private val TODAY = LocalDate(2026, 12, 20)
 
 class TransactionPagesTest {
     private class World(
-        val database: MoneyManagerDatabase,
+        ledger: Ledger,
         scope: CoroutineScope,
     ) {
+        val database = ledger.database
         private var later = NOW.toEpochMilliseconds()
-        val pages = TransactionPages(database, { Instant.fromEpochMilliseconds(++later).onTestDevice() }, SaveQueues(scope), TimeZone.UTC)
+        val pages = TransactionPages(ledger, { Instant.fromEpochMilliseconds(++later).onTestDevice() }, SaveQueues(scope), TimeZone.UTC)
         val details = DetailQueries(database)
 
         /** Waits for every save, answers yes to a question and says why one was refused. */
@@ -105,9 +106,10 @@ class TransactionPagesTest {
 
     private fun sample(test: suspend World.() -> Unit) =
         runTest {
-            withInMemoryLedger { database ->
+            withTestLedger { ledger ->
+                val database = ledger.database
                 generateSampleData(database, SampleSize(20), seed = 1, now = NOW)
-                World(database, backgroundScope).test()
+                World(ledger, backgroundScope).test()
                 assertEquals(emptyList(), database.integrityProblems())
             }
         }

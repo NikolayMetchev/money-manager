@@ -44,7 +44,6 @@ kmp_test(
     associate = ":overview",
     jvm_deps = [
         "//bazel/kmp/deps:kotlin_test",
-        "//core/db",
         "//core/sampledata",
         "//test/core/db",
         "@maven_kmp//:kotlinx_coroutines_core",

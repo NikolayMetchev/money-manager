@@ -1,7 +1,7 @@
 package com.moneymanager.pages.setup
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.Edit
 import com.moneymanager.core.engine.EntityKind
 import com.moneymanager.core.engine.Setting
@@ -16,9 +16,10 @@ import com.moneymanager.pages.parts.Outcome
 
 /** The list of people and the page of each. */
 class PeoplePages internal constructor(
-    private val database: MoneyManagerDatabase,
+    ledger: Ledger,
     stamp: () -> ChangeStamp,
-) : EntityPages(Saving(database), stamp) {
+) : EntityPages(Saving(ledger), stamp) {
+    private val database = ledger.database
     private val queries = SetupQueries(database)
 
     suspend fun list(): List<PersonRow> = personRows(queries.peopleToArrange())

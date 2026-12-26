@@ -1,13 +1,13 @@
 package com.moneymanager.pages.accounts
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.engine.ImportPreview
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.ImportReport
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestStatus
-import com.moneymanager.core.engine.applyUnlessMore
-import com.moneymanager.core.engine.previewRequest
+import com.moneymanager.core.imports.Change
+import com.moneymanager.core.imports.applyUnlessMoreOnCopy
+import com.moneymanager.core.imports.previewOnCopy
 import com.moneymanager.core.queries.SetupQueries
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.pages.parts.Outcome
@@ -21,15 +21,15 @@ import kotlinx.coroutines.withContext
  * that alters no payment is saved at once, and any other says what it would do first.
  */
 class Saving(
-    private val database: MoneyManagerDatabase,
+    private val ledger: Ledger,
     private val metWords: (Int) -> String = { "They paid each other in ${counted(it.toLong(), "payment")}, so they can't be one." },
 ) {
-    private val setup = SetupQueries(database)
+    private val setup = SetupQueries(ledger.database)
 
     /** Saves at once what changes no payment, and otherwise shows what it would do. */
     suspend fun save(request: ImportRequest): Outcome =
         work {
-            database.applyUnlessMore(request, emptySet())
+            ledger.applyUnlessMoreOnCopy(request, emptySet())
         }
 
     /** Shows what [request] would do, and saves it after a yes. [note] is said under what changes. */
@@ -39,14 +39,14 @@ class Saving(
         note: String = "",
     ): Outcome =
         work(title, note) {
-            database.previewRequest(request)
+            ledger.previewOnCopy(request)
         }
 
     // Working out what changes can take seconds, so it is never done on the thread that draws.
     private suspend fun work(
         title: String = "Save",
         note: String = "",
-        run: suspend () -> ImportPreview,
+        run: suspend () -> Change,
     ): Outcome =
         withContext(ioDispatcher) {
             val preview =

@@ -1,17 +1,18 @@
 package com.moneymanager.pages.transactions
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.engine.ImportPreview
+import com.moneymanager.core.db.Ledger
+import com.moneymanager.core.engine.ImportReport
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestDecision
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.SourceChange
 import com.moneymanager.core.engine.applyRequest
-import com.moneymanager.core.engine.applyUnlessMore
 import com.moneymanager.core.engine.explainTransaction
-import com.moneymanager.core.engine.previewRequest
 import com.moneymanager.core.engine.undoRequest
+import com.moneymanager.core.imports.Change
+import com.moneymanager.core.imports.applyUnlessMoreOnCopy
+import com.moneymanager.core.imports.previewOnCopy
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.queries.AccountKey
 import com.moneymanager.core.queries.AccountQueries
@@ -51,6 +52,7 @@ import kotlinx.datetime.toLocalDateTime
 private const val MOST_SOURCES = 500
 private const val SAME_DAYS = 3
 private const val MOST_SAME = 3
+private const val NEW_PAYMENT_TRIES = 3
 
 /** How many of the chosen payments, and of those they went to, a category is suggested from. */
 private const val SUGGEST_FROM = 500
@@ -120,18 +122,19 @@ data class Purchase(
  * hands the engine one request for each action. Saves are done one after another in one of [queues], and nothing waits for them.
  */
 class TransactionPages(
-    private val database: MoneyManagerDatabase,
+    private val ledger: Ledger,
     private val stamp: () -> ChangeStamp,
     queues: SaveQueues,
     private val zone: TimeZone = TimeZoneContext.System.currentTimeZone(),
     private val dispatcher: CoroutineDispatcher = ioDispatcher,
 ) {
+    private val database = ledger.database
     private val queries = TransactionQueries(database)
     private val details = DetailQueries(database)
 
     val list = TransactionList(queries, dispatcher)
 
-    val joining = Joining(database, stamp, dispatcher)
+    val joining = Joining(ledger, stamp, dispatcher)
 
     /** By the transaction, or [ADDING]. What a question shows is what else would change. */
     val saves = queues.queue<Long, List<String>>()
@@ -334,31 +337,51 @@ class TransactionPages(
     private suspend fun outcome(
         request: ImportRequest,
         ids: Set<Long>,
+        tries: Int = 1,
     ): SaveOutcome<List<String>> =
         withContext(dispatcher) {
             val preview =
-                if (ids.isNotEmpty()) database.applyUnlessMore(request, ids) else database.previewRequest(request)
+                if (ids.isNotEmpty()) ledger.applyUnlessMoreOnCopy(request, ids) else ledger.previewOnCopy(request)
             val report = preview.report
             val id = ids.firstOrNull()
             when {
-                report.status == RequestStatus.SAVED -> saved(id)
-                report.status != RequestStatus.READY -> refused(report.problems)
-                id == null && report.transactionsChanged.isEmpty() && report.transactionsRemoved.isEmpty() -> confirm(preview, null)
-                else -> SaveOutcome.Asks(consequences(report)) { confirm(preview, id) }
+                report.status == RequestStatus.SAVED -> {
+                    saved(id)
+                }
+
+                report.status != RequestStatus.READY -> {
+                    refused(report.problems)
+                }
+
+                id == null && report.transactionsChanged.isEmpty() && report.transactionsRemoved.isEmpty() -> {
+                    val report = preview.confirm()
+                    // Nobody is asked, so what was saved meanwhile only means working it out again.
+                    if (report.status == RequestStatus.STALE && tries < NEW_PAYMENT_TRIES) {
+                        outcome(request, ids, tries + 1)
+                    } else {
+                        finished(report, null)
+                    }
+                }
+
+                else -> {
+                    SaveOutcome.Asks(consequences(report)) { confirm(preview, id) }
+                }
             }
         }
 
     private suspend fun confirm(
-        preview: ImportPreview,
+        preview: Change,
+        id: Long?,
+    ): SaveOutcome<List<String>> = withContext(dispatcher) { finished(preview.confirm(), id) }
+
+    private suspend fun finished(
+        report: ImportReport,
         id: Long?,
     ): SaveOutcome<List<String>> =
-        withContext(dispatcher) {
-            val report = preview.confirm()
-            if (report.status == RequestStatus.SAVED) {
-                saved(id ?: report.transactionsMade.singleOrNull())
-            } else {
-                refused(report.problems.ifEmpty { listOf("Something was saved meanwhile. Try again") })
-            }
+        if (report.status == RequestStatus.SAVED) {
+            saved(id ?: report.transactionsMade.singleOrNull())
+        } else {
+            refused(report.problems.ifEmpty { listOf("Something was saved meanwhile. Try again") })
         }
 
     private fun refused(problems: List<String>) = SaveOutcome.Refused(problems.joinToString(" ").ifEmpty { "It could not be done" })

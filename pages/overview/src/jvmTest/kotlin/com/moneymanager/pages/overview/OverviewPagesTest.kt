@@ -1,9 +1,9 @@
 package com.moneymanager.pages.overview
 
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -21,9 +21,10 @@ class OverviewPagesTest {
         sample: Boolean,
         test: suspend (OverviewPages) -> Unit,
     ) = runBlocking {
-        withInMemoryLedger { database ->
+        withTestLedger { ledger ->
+            val database = ledger.database
             if (sample) generateSampleData(database, SampleSize(200), seed = 1, now = NOW)
-            test(OverviewPages(database, { TODAY }) { NOW.onTestDevice() })
+            test(OverviewPages(ledger, { TODAY }) { NOW.onTestDevice() })
         }
     }
 

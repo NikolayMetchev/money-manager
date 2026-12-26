@@ -1,6 +1,6 @@
 package com.moneymanager.pages.setup
 
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.Edit
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.queries.SetupQueries
@@ -9,10 +9,10 @@ import com.moneymanager.pages.parts.Outcome
 
 /** The tree of categories and what can be done with one. */
 class CategoryPages internal constructor(
-    database: MoneyManagerDatabase,
+    ledger: Ledger,
     stamp: () -> ChangeStamp,
-) : Requests(Saving(database), stamp) {
-    private val queries = SetupQueries(database)
+) : Requests(Saving(ledger), stamp) {
+    private val queries = SetupQueries(ledger.database)
 
     suspend fun tree(): CategoryTree = categoryTree(queries.categories())
 

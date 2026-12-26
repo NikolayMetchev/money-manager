@@ -3,21 +3,21 @@ package com.moneymanager.pages.checks
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.engine.AnswerAccount
 import com.moneymanager.core.engine.BalanceBreak
 import com.moneymanager.core.engine.BalanceCheck
 import com.moneymanager.core.engine.BalancePoint
 import com.moneymanager.core.engine.ComparisonReport
-import com.moneymanager.core.engine.ImportPreview
 import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.NotComparedReason
 import com.moneymanager.core.engine.PairedBy
 import com.moneymanager.core.engine.RequestDecision
 import com.moneymanager.core.engine.RequestStatus
 import com.moneymanager.core.engine.TotalPoint
-import com.moneymanager.core.engine.applyUnlessMore
-import com.moneymanager.core.engine.previewRequest
+import com.moneymanager.core.imports.Change
+import com.moneymanager.core.imports.applyUnlessMoreOnCopy
+import com.moneymanager.core.imports.previewOnCopy
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.queries.AccountKey
 import com.moneymanager.core.queries.CheckLeg
@@ -68,9 +68,10 @@ data class BalanceList(
  * worked out as a whole, so it is kept until the database's mark changes.
  */
 class ChecksPages(
-    private val database: MoneyManagerDatabase,
+    private val ledger: Ledger,
     private val stamp: () -> ChangeStamp,
 ) {
+    private val database = ledger.database
     private val queries = CheckQueries(database)
     private val pay = PayQueries(database)
     private val words = ToDoQueries(database)
@@ -605,7 +606,7 @@ class ChecksPages(
             val request = ImportRequest(time = stamp(), decisions = decisions)
             val preview =
                 try {
-                    if (showFirst) database.previewRequest(request) else database.applyUnlessMore(request, emptySet())
+                    if (showFirst) ledger.previewOnCopy(request) else ledger.applyUnlessMoreOnCopy(request, emptySet())
                 } catch (refused: IllegalArgumentException) {
                     return@withContext Outcome.Refused(refused.message.orEmpty())
                 }
@@ -614,7 +615,7 @@ class ChecksPages(
 
     private fun outcome(
         title: String,
-        preview: ImportPreview,
+        preview: Change,
     ): Outcome =
         when (preview.report.status) {
             RequestStatus.SAVED -> {

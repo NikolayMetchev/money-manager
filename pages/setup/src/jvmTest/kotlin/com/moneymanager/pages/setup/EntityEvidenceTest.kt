@@ -2,8 +2,8 @@ package com.moneymanager.pages.setup
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.db.integrityProblems
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.engine.TypedFact
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
@@ -46,10 +46,12 @@ private class Kept : LocalSettings {
 }
 
 private class Evidence(
-    val database: MoneyManagerDatabase,
+    val ledger: Ledger,
     val pages: SetupPages,
     val why: WhyPages,
-)
+) {
+    val database = ledger.database
+}
 
 /** Who says what about people, and what changed about them. */
 class EntityEvidenceTest {
@@ -60,8 +62,8 @@ class EntityEvidenceTest {
                 generateSampleData(database, SampleSize(20), seed = 1, now = NOW)
                 var later = NOW.toEpochMilliseconds()
                 val stamp = { Instant.fromEpochMilliseconds(++later).onTestDevice() }
-                val pages = SetupPages(database, stamp, DeviceMemory(Kept()), "desk") {}
-                Evidence(database, pages, WhyPages(ledger, stamp)).test()
+                val pages = SetupPages(ledger, stamp, DeviceMemory(Kept()), "desk") {}
+                Evidence(ledger, pages, WhyPages(ledger, stamp)).test()
                 assertEquals(emptyList(), database.integrityProblems())
             }
         }
@@ -147,7 +149,7 @@ class EntityEvidenceTest {
     @Test
     fun `a name that a source gives opens at the place where it says it`() =
         evidence {
-            val accounts = AccountsPages(database, { LocalDate(2026, 12, 20) }) { NOW.onTestDevice() }
+            val accounts = AccountsPages(ledger, { LocalDate(2026, 12, 20) }) { NOW.onTestDevice() }
             var placed = 0
             for (account in database.entitiesQueries.entitiesOfKind("ACCOUNT").awaitAsList()) {
                 assertTrue(why.entityHistory(account.id).lines.isNotEmpty())

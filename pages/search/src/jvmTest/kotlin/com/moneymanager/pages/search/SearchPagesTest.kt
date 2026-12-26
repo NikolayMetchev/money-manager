@@ -1,11 +1,10 @@
 package com.moneymanager.pages.search
 
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.pages.accounts.AccountsPages
 import com.moneymanager.test.core.db.onTestDevice
+import com.moneymanager.test.core.db.withTestLedger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
@@ -21,9 +20,10 @@ private val NOW = Instant.parse("2026-12-20T00:00:00Z")
 class SearchPagesTest {
     private fun search(test: suspend (SearchPages) -> Unit) =
         runTest {
-            withInMemoryLedger { database: MoneyManagerDatabase ->
+            withTestLedger { ledger ->
+                val database = ledger.database
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
-                val accounts = AccountsPages(database, { LocalDate(2026, 12, 20) }, { NOW.onTestDevice() })
+                val accounts = AccountsPages(ledger, { LocalDate(2026, 12, 20) }, { NOW.onTestDevice() })
                 test(SearchPages(database, accounts, Dispatchers.Unconfined))
             }
         }
