@@ -11,6 +11,11 @@ fi
 # during sync, so reusing the base revision's project model hides newly added Kotlin files.
 # Drop the IDE's per-project state before each import and keep the shared indexes.
 rm -rf /data/cache/idea/*/projects
+# Manual targets are synced for the IDE's sake: `:<name>_ide_native` is what owns the native sources. It holds the
+# module's commonMain files too, so with both synced every such file is in two modules, references are counted against
+# one and declarations reported on the other (hundreds of false "unused" symbols). The scan leaves them out, and so
+# doesn't analyse native-only sources.
+sed -i 's/^allow_manual_targets_sync: true$/allow_manual_targets_sync: false/' .bazelproject
 # The Android modules' model needs the SDK platform, which Bazel only downloads once its license is accepted.
 sh bazel/ci/accept_android_license.sh
 

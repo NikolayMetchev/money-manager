@@ -142,7 +142,7 @@ class PayPlannerTest {
     fun `a payslip is started from one that adds up and not from a badly read one`() =
         payLedger {
             add(payslip(1, totals = true), payslip(2, totals = true, taxSoFar = 999))
-            val form = assertNotNull(pages.fillPayslip(SUBJECT, payDay(3)))
+            val form = pages.fillPayslip(SUBJECT, payDay(3))
             assertEquals("Started from 28 April 2025", form.from)
         }
 
@@ -150,7 +150,7 @@ class PayPlannerTest {
     fun `a payslip is started from one of its own tax year`() =
         payLedger {
             add(payslip(1).copy(date = LocalDate(2024, 5, 28)), payslip(2))
-            val form = assertNotNull(pages.fillPayslip(SUBJECT, LocalDate(2025, 4, 10)))
+            val form = pages.fillPayslip(SUBJECT, LocalDate(2025, 4, 10))
             assertEquals("Started from 28 May 2025", form.from)
         }
 
@@ -158,14 +158,14 @@ class PayPlannerTest {
     fun `a period counted past the end of the tax year is left for a person to say`() =
         payLedger {
             add(payslip(12))
-            assertEquals("", assertNotNull(pages.fillPayslip(SUBJECT, LocalDate(2026, 4, 2))).period)
+            assertEquals("", pages.fillPayslip(SUBJECT, LocalDate(2026, 4, 2)).period)
         }
 
     @Test
     fun `totals that a payslip would print count every period since the last one`() =
         payLedger {
             add(payslip(1, totals = true))
-            val form = assertNotNull(pages.fillPayslip(SUBJECT, payDay(4)))
+            val form = pages.fillPayslip(SUBJECT, payDay(4))
             assertEquals("4000", form.grossWouldBe()?.substringBefore('.'))
         }
 
@@ -173,7 +173,7 @@ class PayPlannerTest {
     fun `totals that a payslip would print are worked back from a later one`() =
         payLedger {
             add(payslip(3, totals = true))
-            val form = assertNotNull(pages.fillPayslip(SUBJECT, payDay(1)))
+            val form = pages.fillPayslip(SUBJECT, payDay(1))
             assertEquals("1000", form.grossWouldBe()?.substringBefore('.'))
         }
 
@@ -239,7 +239,7 @@ class PayPlannerTest {
     fun `what the employer adds cannot be negative`() =
         payLedger {
             add(payslip(1, onTop = 50))
-            val form = assertNotNull(pages.fillPayslip(SUBJECT, payDay(2)))
+            val form = pages.fillPayslip(SUBJECT, payDay(2))
             val negative = form.copy(lines = form.lines.map { if (it.kind == PayLineKind.ON_TOP) it.copy(amount = "-50") else it })
             assertEquals("What the employer adds can't be negative", negative.problem(TODAY))
         }
@@ -266,7 +266,7 @@ class PayPlannerTest {
         payLedger {
             paid(1)
             add(listOf(received(payDay(2), 900)))
-            val form = assertNotNull(pages.fillPayslip(SUBJECT, payDay(2)))
+            val form = pages.fillPayslip(SUBJECT, payDay(2))
             assertTrue("which is the net pay" in form.receivedSays)
             val more =
                 form.copy(lines = form.lines.map { if (it.description == "Salary") it.copy(amount = "1,010") else it })
@@ -277,7 +277,7 @@ class PayPlannerTest {
     fun `a payslip with no period can still be corrected`() =
         payLedger {
             paid(1)
-            val form = assertNotNull(pages.fillPayslip(SUBJECT, payDay(2)))
+            val form = pages.fillPayslip(SUBJECT, payDay(2))
             save(pages.save(form.copy(period = "")))
             val row = rows().filterIsInstance<PayRow.Payslip>().single { it.payslip.date == payDay(2) }
             assertEquals("", pages.correct(row.payslip.transaction).single().period)

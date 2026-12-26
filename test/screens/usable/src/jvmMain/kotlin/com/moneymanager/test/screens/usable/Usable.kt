@@ -131,11 +131,9 @@ fun ComposeUiTest.misfits(
 private fun SemanticsNode.isCutOff(): Boolean {
     val layouts = mutableListOf<TextLayoutResult>()
     val read = config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
-    if (read != true) {
-        return false
-    }
     // Not `hasVisualOverflow`, which also says so of words that only had to be wrapped.
-    return layouts.any { layout -> layout.didOverflowHeight || (0 until layout.lineCount).any(layout::isLineEllipsized) }
+    return read == true &&
+        layouts.any { layout -> layout.didOverflowHeight || (0 until layout.lineCount).any(layout::isLineEllipsized) }
 }
 
 private fun SemanticsNode.scrollsSideways(): Boolean =

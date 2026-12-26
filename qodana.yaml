@@ -183,6 +183,8 @@ exclude:
       - utils/importfilesource/localfolder/src/commonMain/kotlin/com/moneymanager/importfilesource/localfolder/LocalFolderImportFileSource.kt
       - utils/googledrive/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/DriveImportFileSource.kt
       - utils/googledrive/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/GoogleDriveProvider.kt
+      - utils/googledrive/loopback/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/loopback/LoopbackGoogleAccessTokenSource.kt
+      - utils/googledrive/loopback/src/commonMain/kotlin/com/moneymanager/remotestorage/googledrive/loopback/LoopbackRedirectReceiver.kt
       # [5] — native-only sources belong to no module, so the kotlinx.cinterop imports don't resolve.
       - utils/parsers/pdf/src/nativeMain
       # [5] — the native SQLite callback indexes CPointer with the kotlinx.cinterop.get extension.
@@ -320,6 +322,9 @@ exclude:
   # "never used". Bazel evaluates every one of these files on each build.
   - name: Annotator
     paths:
+      # The Pages and Dokka rules, loaded and called by BUILD files outside the sync.
+      - bazel/kmp/dokka/dokka.bzl
+      - bazel/pages/pages.bzl
       - bazel/kmp/android/aar.bzl
       - bazel/kmp/android/extensions.bzl
       - bazel/kmp/checks/checks.bzl
@@ -402,6 +407,11 @@ exclude:
 
   - name: UnusedSymbol
     paths:
+      # [2] - only the web and Android entry points, which the scan has no modules for, use these.
+      - screens/shell/src/commonMain/kotlin/com/moneymanager/screens/shell/ImportedDatabase.kt
+      - screens/shell/src/commonMain/kotlin/com/moneymanager/screens/shell/Session.kt
+      # [5] - `reference` is read by `get` in the same class.
+      - core/engine/src/jvmAndroidMain/kotlin/com/moneymanager/core/engine/Droppable.kt
       # [5] — v2's desktop entry point: main() and the functions it calls in the same file, reported in some scans
       # only.
       - screens/desktop/src/main/kotlin/com/moneymanager/screens/desktop/Main.kt
@@ -497,6 +507,9 @@ exclude:
       # other looks unused, and so does whatever only it calls (a private helper of an actual fun). Listed
       # whole because the flips are random: BigDecimal.ONE/TEN, movePointLeft, toBigDecimal,
       # getDefaultCurrencyCode and FileSaverLauncher's openSaveDialog have each flipped, all used.
+      - utils/compose/navigation/src/androidMain/kotlin/com/moneymanager/compose/navigation/MouseButtonNavigation.android.kt
+      - utils/compose/navigation/src/commonMain/kotlin/com/moneymanager/compose/navigation/MouseButtonNavigation.kt
+      - utils/compose/navigation/src/jvmMain/kotlin/com/moneymanager/compose/navigation/MouseButtonNavigation.jvm.kt
       - utils/archive/src/commonMain/kotlin/com/moneymanager/archive/Compression.kt
       - utils/archive/src/jvmAndroidMain/kotlin/com/moneymanager/archive/Compression.jvmAndroid.kt
       - utils/bigdecimal/src/commonMain/kotlin/com/moneymanager/bigdecimal/BigDecimal.kt

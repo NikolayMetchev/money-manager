@@ -6,7 +6,6 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.db.preserveTransactionVersion
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.model.Place
-import com.moneymanager.core.model.SourceKey
 import kotlinx.serialization.json.Json
 
 private val publicHeaders =
@@ -150,5 +149,3 @@ internal suspend fun MoneyManagerDatabase.storedJsonPaths(source: Long): Map<Lon
         .awaitAsList()
         .groupBy({ it.line_id }, { Place.JsonPath(requests.getValue(it.request_id), it.path) })
 }
-
-internal fun SourceKey.isDownload(): Boolean = value.startsWith("download:")

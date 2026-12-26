@@ -335,6 +335,5 @@ private fun readStrategy(
 class PreparedDownload(
     val batch: DownloadBatch,
     // The download caller displays provider errors.
-    @Suppress("unused")
     val errors: List<String>,
 )
