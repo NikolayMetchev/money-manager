@@ -134,6 +134,33 @@ sealed interface RequestDecision {
         val decision: Long,
     ) : RequestDecision
 
+    /** Nobody knows what the difference between the amounts of the event of [record] was. */
+    data class DifferenceUnknown(
+        val record: Long,
+    ) : RequestDecision
+
+    /**
+     * Makes a decision that lost its target again, about [record], and withdraws the old one. A decision about an amount or
+     * an account takes the [line] of the record that it is about, else the one like the line it was about. One about two
+     * records takes the [other], else the one it was about, if that is still there.
+     */
+    data class Reapply(
+        val decision: Long,
+        val record: Long,
+        val line: Long? = null,
+        val other: Long? = null,
+    ) : RequestDecision
+
+    /** A decision that was forgotten or made again lost its target, and waits for a person as it did. Only an undo asks it. */
+    data class LoseAgain(
+        val content: String,
+    ) : RequestDecision
+
+    /** Leaves a question as it is: nothing is wrong. */
+    data class CloseQuestion(
+        val question: QuestionRef,
+    ) : RequestDecision
+
     /** The event of [refund] refunds (or doesn't) the event of [purchase]. */
     data class Refund(
         val refund: Long,
@@ -340,6 +367,8 @@ private suspend fun MoneyManagerDatabase.canChangeMatches(decision: RequestDecis
         is RequestDecision.SetAttribute,
         is RequestDecision.RemoveAttribute,
         is RequestDecision.Refund,
+        is RequestDecision.LoseAgain,
+        is RequestDecision.CloseQuestion,
         -> false
 
         is RequestDecision.Withdraw -> !this.decisionOnlyShows(decision.decision)
@@ -413,6 +442,10 @@ private suspend fun MoneyManagerDatabase.decide(
         is RequestDecision.SameEvent -> this.decideSameEvent(decision.record, decision.other, decision.same, at)
         is RequestDecision.Void -> this.voidRecord(decision.record, decision.reason, at)
         is RequestDecision.Withdraw -> this.withdrawDecision(decision.decision, at)
+        is RequestDecision.DifferenceUnknown -> this.decideDifferenceUnknown(decision.record, at)
+        is RequestDecision.Reapply -> this.reapplyDecision(decision, at)
+        is RequestDecision.LoseAgain -> this.loseAgain(decision.content, at)
+        is RequestDecision.CloseQuestion -> this.closeQuestion(decision.question, at)
         is RequestDecision.Refund -> this.decideRefund(decision.refund, decision.purchase, decision.refunds, at)
         is RequestDecision.AnswerGap -> this.answerGap(decision.record, decision.gap, decision.lines, at)
         is RequestDecision.NothingMissing -> this.nothingMissing(decision.record, decision.gap, at)

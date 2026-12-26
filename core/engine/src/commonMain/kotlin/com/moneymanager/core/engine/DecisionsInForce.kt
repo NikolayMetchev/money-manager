@@ -45,6 +45,7 @@ internal suspend fun MoneyManagerDatabase.decisionsInForce(): DecisionsInForce {
             .mapValues { [_, decided] -> decided.associate { it.other_record_id to Decided(it.same == 1L, it.decision_id) } }
     val voids = queries.voidsInForce().awaitAsList().associate { it.record_id to Decided(it.reason, it.decision_id) }
     val happened = queries.happenedInForce().awaitAsList().associate { it.record_id to it.decision_id }
+    val unknown = queries.differencesUnknownInForce().awaitAsList().associate { it.record_id to it.decision_id }
     val merges = entitiesQueries.activeMerges().awaitAsList().associate { it.entity_id to it.into_entity_id }
     val accounts =
         reconciliationQueries
@@ -57,8 +58,8 @@ internal suspend fun MoneyManagerDatabase.decisionsInForce(): DecisionsInForce {
             .awaitAsList()
             .associate { it.record_line_id to Decided(followEntityMerge(it.asset_id, merges), it.decision_id) }
     val records =
-        (times.keys + descriptions.keys + same.keys + voids.keys + happened.keys).associateWith {
-            RecordDecisions(times[it], descriptions[it], same[it].orEmpty(), voids[it], happened[it])
+        (times.keys + descriptions.keys + same.keys + voids.keys + happened.keys + unknown.keys).associateWith {
+            RecordDecisions(times[it], descriptions[it], same[it].orEmpty(), voids[it], happened[it], unknown[it])
         }
     val exchanged =
         queries

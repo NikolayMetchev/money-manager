@@ -22,36 +22,84 @@ data class IdentifierSnapshot(
     val value: String,
 )
 
-/** A line a new reading dropped, kept with every decision about it. */
+/**
+ * All that a decision said, and what it was about, kept when a new reading lost its target. Nothing in it refers to a row that
+ * can go, so it can be shown, and be decided again about another target.
+ */
 @Serializable
-internal data class DroppedLine(
+data class LostDecision(
+    /** The record it was about, as it was. */
+    val record: RecordContext,
+    val source: Long,
+    /** The lines of that record, as they were. */
+    val lines: List<LostLine>,
+    /** Which of them it was about, for a decision about a line. */
+    val line: Long? = null,
+    val decided: List<DecidedDetail>,
+    /** The other record of two, such as "these are one". */
+    val other: LostRecord? = null,
+    /** The sources it is about, so erasing one of them takes this away. */
+    val sources: List<Long>,
+)
+
+@Serializable
+data class LostRecord(
+    val record: RecordContext,
+    val source: Long,
+    val lines: List<LostLine>,
+)
+
+@Serializable
+data class LostLine(
     val lineId: Long,
-    val recordId: Long,
     val account: String?,
     val asset: String?,
     val originalAmount: String,
     val standing: String,
-    val context: RecordContext,
-    val sources: List<Long>,
-    val details: List<DetailSnapshot>,
     val rows: List<RowSnapshot>,
     val cells: List<CellSnapshot>,
 )
 
+/** What a decision is, what it says, and the name of what it says it of, such as a detail or a gap. */
 @Serializable
-internal data class DetailSnapshot(
-    val kind: String,
-    val value: String?,
+data class DecidedDetail(
+    val kind: DecisionKind,
+    val value: String,
+    val name: String = "",
 )
 
+/** What a decision about records can say. */
 @Serializable
-internal data class RowSnapshot(
+enum class DecisionKind {
+    AMOUNT,
+    ACCOUNT,
+    ASSET,
+    EXCHANGED,
+    USE_LINE,
+    DATE,
+    DESCRIPTION,
+    VOID,
+    HAPPENED,
+    DIFFERENCE_UNKNOWN,
+    ADOPT,
+    ATTRIBUTE,
+    ATTRIBUTE_REMOVED,
+    CATEGORY,
+    NO_CATEGORY,
+    NOTHING_MISSING,
+    ANSWER,
+    SAME_EVENT,
+    REFUND,
+}
+
+@Serializable
+data class RowSnapshot(
     val sheet: Long,
     val row: Long,
 )
 
 @Serializable
-internal data class CellSnapshot(
+data class CellSnapshot(
     val sheet: Long,
     val row: Long,
     val column: Long,

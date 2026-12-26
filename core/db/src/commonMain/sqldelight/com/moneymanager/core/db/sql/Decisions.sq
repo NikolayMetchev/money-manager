@@ -205,6 +205,12 @@ CREATE TABLE decision_account_not_through (
 
 CREATE INDEX idx_decision_account_not_through ON decision_account_not_through(account_id, pattern);
 
+-- Nobody knows what the difference between the amounts of the event was. It stays on Unidentified.
+CREATE TABLE decision_difference_unknown (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
 -- The event did happen, though every record of it says otherwise.
 CREATE TABLE decision_happened (
     decision_id INTEGER PRIMARY KEY NOT NULL,
@@ -269,6 +275,7 @@ BEGIN
     DELETE FROM decision_void WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_happened WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_exchanged WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_difference_unknown WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_asset WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_asset_symbol WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_refund WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
@@ -769,7 +776,73 @@ SELECT EXISTS (SELECT 1 FROM decision_category WHERE decision_id = :decision)
     OR EXISTS (SELECT 1 FROM decision_category_none WHERE decision_id = :decision)
     OR EXISTS (SELECT 1 FROM decision_attribute WHERE decision_id = :decision)
     OR EXISTS (SELECT 1 FROM decision_attribute_removed WHERE decision_id = :decision)
-    OR EXISTS (SELECT 1 FROM decision_refund WHERE decision_id = :decision);
+    OR EXISTS (SELECT 1 FROM decision_refund WHERE decision_id = :decision)
+    -- Neither is about anything that counts: one has lost its target, the other only says that a question is closed.
+    OR EXISTS (SELECT 1 FROM decision_unpaired WHERE decision_id = :decision)
+    OR EXISTS (SELECT 1 FROM decision_question_closed WHERE decision_id = :decision);
+
+differenceUnknown:
+INSERT INTO decision_difference_unknown (decision_id) VALUES (?);
+
+differencesUnknownInForce:
+SELECT decision_difference_unknown.decision_id, decision_transaction_record.record_id
+FROM decision_difference_unknown
+JOIN decision_in_force ON decision_in_force.decision_id = decision_difference_unknown.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_difference_unknown.decision_id
+ORDER BY decision_difference_unknown.decision_id;
+
+isUnpaired:
+SELECT EXISTS (SELECT 1 FROM decision_unpaired WHERE decision_id = :decision
+    AND NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = :decision));
+
+unpairedDecision:
+SELECT decision_unpaired.decision_id, decision.change_id AS made, decision_unpaired.change_id AS lost, decision_unpaired.content
+FROM decision_unpaired JOIN decision ON decision.id = decision_unpaired.decision_id
+WHERE decision_unpaired.decision_id = ?;
+
+openUnpairedDecisions:
+SELECT decision_unpaired.decision_id, decision.change_id AS made, decision_unpaired.change_id AS lost, decision_unpaired.content
+FROM decision_unpaired JOIN decision ON decision.id = decision_unpaired.decision_id
+WHERE NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision_unpaired.decision_id)
+ORDER BY decision_unpaired.decision_id;
+
+-- What a change took back, and whether what it took back had lost its target.
+withdrawnByChange:
+SELECT decision_withdrawal.decision_id, decision_unpaired.content
+FROM decision_withdrawal LEFT JOIN decision_unpaired ON decision_unpaired.decision_id = decision_withdrawal.decision_id
+WHERE decision_withdrawal.change_id = ? ORDER BY decision_withdrawal.decision_id;
+
+decisionsMadeByChange:
+SELECT EXISTS (SELECT 1 FROM decision WHERE change_id = ?);
+
+decisionTarget:
+SELECT record_id FROM decision_transaction_record WHERE decision_id = ?;
+
+-- All that a decision says, whatever it decides: the kind, what it says, the name of what it says it of (for a date,
+-- whether it has no time), and the other
+-- record or line it is about (0 if none).
+decisionDetails:
+SELECT 'AMOUNT' AS kind, amount AS detail, '' AS name, record_line_id AS target FROM decision_amount WHERE decision_id = :decision
+UNION ALL SELECT 'ACCOUNT', CAST(account_id AS TEXT), '', record_line_id FROM decision_account WHERE decision_id = :decision
+UNION ALL SELECT 'ASSET', CAST(asset_id AS TEXT), '', record_line_id FROM decision_asset WHERE decision_id = :decision
+UNION ALL SELECT 'USE_LINE', fact, '', record_line_id FROM decision_use_line WHERE decision_id = :decision
+UNION ALL SELECT 'EXCHANGED', '', '', record_line_id FROM decision_exchanged WHERE decision_id = :decision
+UNION ALL SELECT 'DATE', CAST(timestamp AS TEXT), CAST(date_only AS TEXT), 0 FROM decision_timestamp WHERE decision_id = :decision
+UNION ALL SELECT 'DESCRIPTION', description, '', 0 FROM decision_description WHERE decision_id = :decision
+UNION ALL SELECT 'VOID', reason, '', 0 FROM decision_void WHERE decision_id = :decision
+UNION ALL SELECT 'HAPPENED', '', '', 0 FROM decision_happened WHERE decision_id = :decision
+UNION ALL SELECT 'DIFFERENCE_UNKNOWN', '', '', 0 FROM decision_difference_unknown WHERE decision_id = :decision
+UNION ALL SELECT 'ADOPT', '', '', 0 FROM decision_adopt WHERE decision_id = :decision
+UNION ALL SELECT 'ATTRIBUTE', decision_attribute.value, attribute_name.name, 0 FROM decision_attribute
+    JOIN attribute_name ON attribute_name.id = decision_attribute.attribute_name_id WHERE decision_id = :decision
+UNION ALL SELECT 'ATTRIBUTE_REMOVED', '', attribute_name.name, 0 FROM decision_attribute_removed
+    JOIN attribute_name ON attribute_name.id = decision_attribute_removed.attribute_name_id WHERE decision_id = :decision
+UNION ALL SELECT 'CATEGORY', CAST(category_id AS TEXT), '', 0 FROM decision_category WHERE decision_id = :decision
+UNION ALL SELECT 'NO_CATEGORY', '', '', 0 FROM decision_category_none WHERE decision_id = :decision
+UNION ALL SELECT 'NOTHING_MISSING', '', gap_name, 0 FROM decision_gap_nothing WHERE decision_id = :decision
+UNION ALL SELECT 'ANSWER', '', gap_name, answer_record_id FROM decision_gap_answer WHERE decision_id = :decision
+UNION ALL SELECT 'SAME_EVENT', CAST(same AS TEXT), '', other_record_id FROM decision_same_event WHERE decision_id = :decision
+UNION ALL SELECT 'REFUND', CAST(refund AS TEXT), '', purchase_record_id FROM decision_refund WHERE decision_id = :decision;
 
 markExchanged:
 INSERT INTO decision_exchanged (decision_id, record_line_id) VALUES (?, ?);

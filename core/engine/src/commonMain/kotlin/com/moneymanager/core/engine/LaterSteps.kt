@@ -44,15 +44,24 @@ enum class SuggestionKind {
     LINES_ADD_UP,
 }
 
+/** Whether a person said that two records are not one event. Such a pair is neither joined nor asked about again. */
+internal fun interface Refused {
+    fun between(
+        first: Record,
+        second: Record,
+    ): Boolean
+}
+
 internal fun laterSteps(
     all: List<Record>,
     unmatched: List<Record>,
+    refused: Refused,
 ): LaterSteps {
     val suggestions = mutableListOf<Suggestion>()
-    val [summed, afterSums] = sums(unmatched, suggestions)
-    val [alone, afterAlone] = amountAndTimeAlone(all, afterSums, suggestions)
-    val [exchanges, left] = exchangeHalves(afterAlone, suggestions)
-    suggestions += namedButDifferent(left)
+    val [summed, afterSums] = sums(unmatched, suggestions, refused)
+    val [alone, afterAlone] = amountAndTimeAlone(all, afterSums, suggestions, refused)
+    val [exchanges, left] = exchangeHalves(afterAlone, suggestions, refused)
+    suggestions += namedButDifferent(left, refused)
     return LaterSteps(summed + alone + exchanges, left, suggestions)
 }
 
@@ -104,6 +113,7 @@ private fun <T> subsetsWithin(
 private fun sums(
     records: List<Record>,
     suggestions: MutableList<Suggestion>,
+    refused: Refused,
 ): Pair<List<List<Record>>, List<Record>> {
     val used = mutableSetOf<Record>()
     val groups = mutableListOf<List<Record>>()
@@ -116,7 +126,7 @@ private fun sums(
         val others =
             neighbours.of(target, own.accountKeys()).map(records::get).filter {
                 it !in used && it != target && it.source != target.source && recordsFitWindow(it, target) &&
-                    (it.strategy == null || it.strategy != target.strategy)
+                    !refused.between(it, target) && (it.strategy == null || it.strategy != target.strategy)
             }
         for ([_, fromSource] in others.groupBy { it.source }) {
             val claims =
@@ -140,10 +150,12 @@ private fun sums(
             }
             found += matchingOrderFills(fromSource, target)
         }
-        val distinct = found.map { it.toSet() }.distinct()
+        // Two of the parts that are not one event can't be in one.
+        val allowed = found.filter { parts -> parts.none { part -> parts.any { it != part && refused.between(it, part) } } }
+        val distinct = allowed.map { it.toSet() }.distinct()
         when {
             distinct.size == 1 -> {
-                val parts = found.first()
+                val parts = allowed.first()
                 used += parts + target
                 groups += listOf(target) + parts
             }
@@ -253,6 +265,7 @@ private fun amountAndTimeAlone(
     all: List<Record>,
     records: List<Record>,
     suggestions: MutableList<Suggestion>,
+    refused: Refused,
 ): Pair<List<List<Record>>, List<Record>> {
     val statements = all.map { it.own.movement.statementKey() }.toSet()
     // Only amounts of one size can fit: each one's own, or what it says arrived.
@@ -265,7 +278,7 @@ private fun amountAndTimeAlone(
             neighbours
                 .of(record, sizes(record))
                 .map(records::get)
-                .filter { aloneFits(record, it, statements) }
+                .filter { aloneFits(record, it, statements) && !refused.between(record, it) }
         }
     val clear =
         records.filter { record ->
@@ -317,9 +330,10 @@ private fun halvesFit(
 private fun exchangeHalves(
     records: List<Record>,
     suggestions: MutableList<Suggestion>,
+    refused: Refused,
 ): Pair<List<List<Record>>, List<Record>> {
     val halves = records.filter { it.exchangeHalf }
-    val candidates = halves.associateWith { half -> halves.filter { halvesFit(half, it) } }
+    val candidates = halves.associateWith { half -> halves.filter { halvesFit(half, it) && !refused.between(half, it) } }
     val groups = mutableListOf<List<Record>>()
     for (half in halves) {
         val fits = candidates.getValue(half)
@@ -339,7 +353,10 @@ private fun exchangeHalves(
 }
 
 /** Records that name each other but don't add up, which only a person can join. */
-private fun namedButDifferent(records: List<Record>): List<Suggestion> {
+private fun namedButDifferent(
+    records: List<Record>,
+    refused: Refused,
+): List<Suggestion> {
     // One names the other only if one's claim is about the other's account.
     val neighbours = Neighbours(records) { it.own.movement.accountKeys() + it.claim.landing.accountKeys() }
     return records.withIndex().flatMap { [index, first] ->
@@ -348,6 +365,7 @@ private fun namedButDifferent(records: List<Record>): List<Suggestion> {
             .filter { it > index }
             .map(records::get)
             .filter { first.source != it.source && recordsFitWindow(first, it) && !first.trade && !it.trade }
+            .filterNot { refused.between(first, it) }
             .mapNotNull { second ->
                 listOf(first to second, second to first)
                     .firstOrNull { [namer, named] -> names(namer, named) }

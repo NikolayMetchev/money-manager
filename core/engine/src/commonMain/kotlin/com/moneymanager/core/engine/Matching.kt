@@ -293,8 +293,8 @@ private fun withLaterSteps(
             }.filterValues { it.size == 1 }
             .mapValues { it.value.single() }
     val unmatched = existing.filter { it.size == 1 }.flatten() + repeatable.keys
-    val later = laterSteps(ordered, unmatched)
     val whole = { record: Record -> repeatable[record] ?: listOf(record) }
+    val later = laterSteps(ordered, unmatched) { first, second -> refusedBetween(whole(first), whole(second)) }
     val [kept, refused] = later.groups.partition { !refusedBetween(it, it) }
     return Matched(
         existing.filter { group -> group.size > 1 && group !in repeatable.values } + kept.map { group -> group.flatMap(whole) } +

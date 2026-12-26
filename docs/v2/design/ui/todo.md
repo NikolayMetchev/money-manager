@@ -376,29 +376,15 @@ from an account. Going back from any of them returns to the question, with what 
 | Gaps, events set aside, rows and items that can't be read | `ToDoQueries.open`: the first of each, without counts or groups | 10 seconds |
 | "Are these one?", for payments | `ToDoQueries.possibleMatches`, which matches everything again. U13a keeps the answer | 90 seconds, and much less after U13a |
 | "Are these one account?" | `accountSuggestions`, in the engine, from the same matching | The same |
-| Suggested answers to gaps | `suggestedAnswers`, in the engine. It matches everything again | |
-| Decisions that lost their target | `decisionsForReview`, as stored text | |
+| Suggested answers to gaps | `suggestedAnswers`, in the engine, from the stored transactions and the comparisons. It matches nothing again | |
+| Decisions that lost their target | `unpairedDecisions`, with `lostDecisionCandidates`, in `core/db` and the engine | |
 | A preview, or saving | `previewRequest`, `ImportPreview.confirm`, `applyRequest` | Seconds, in the background |
 
 ### What has to be added
 
-**The engine, before the page can be built** (U13b):
-
-- **A "no" ends the question.** `matchSuggestions` offers a pair again after `SameEvent` with `same = false`, for every kind of
-  suggestion. Pairs that a person took apart have to be left out of steps 5 to 7, and of what they suggest.
-- **A "yes" says what the difference was.** `SameEvent` for 101.00 and 100.00 is refused with "The transaction would not add
-  up" if both sides name each other, and otherwise leaves 1.00 on Unidentified. It needs the fee as a typed record in the same
-  request, and for two currencies, both amounts marked as exchanged. [Transactions](transactions.md) needs the same for
-  joining two by hand, so it comes from U7b. Added here: "I don't know" puts the rest on Unidentified in both cases.
-- **A decision that lost its target can be answered.** `Withdraw` refuses one now, as it isn't in force. Giving it a
-  new target makes the same decision there and withdraws the old one, in one request.
-- **What was decided is kept whole.** When a record goes, `saveUnpairedRecordDecision` keeps only what the record was. The
-  other record of "these are one", the purchase of a refund, and the answer to a gap are deleted. The
-  [design](../database/history.md#when-a-reading-loses-a-target) wants both ends.
-- **Closing a question, and putting it off:** the two [tables](../database/reconciliation.md#closing-and-putting-off), a
-  `RequestDecision` for the first, and a setting for the second that renews the database's mark.
-- **Suggested answers without matching everything again,** from what U13a keeps. They also have to come from comparison
-  sources, and to give the other half of an exchange. Now they do neither.
+**The engine is ready for a "yes" that says what the difference was:** the fee as a typed record in the same request, two
+currencies with both amounts marked as exchanged, and `DifferenceUnknown` for "I don't know", which puts the rest on
+Unidentified.
 
 From earlier items: a new account and its card in one request, by `Edit.Create` with facts (U9a), and which records of an
 event that isn't counted belong together (U7a).
