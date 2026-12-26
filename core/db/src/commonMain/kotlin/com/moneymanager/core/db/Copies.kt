@@ -52,7 +52,7 @@ suspend fun <T> Ledger.onCopy(block: suspend (LedgerCopy) -> T): T {
     val mark = mark()
     val at = "$location$COPY_MARKER${Random.nextLong().toULong()}"
     try {
-        store.replace(at, image())
+        store.copy(this, at)
         return store.open(at).use { block(LedgerCopy(it, written, mark)) }
     } finally {
         runCatchingCancellable { store.delete(at) }

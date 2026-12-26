@@ -98,6 +98,15 @@ interface LedgerStore {
         image: ByteArray,
     )
 
+    /**
+     * Writes a copy of the open [ledger] to [location], where there is nothing yet. A store that keeps files writes it there
+     * without holding the database in memory.
+     */
+    suspend fun copy(
+        ledger: Ledger,
+        location: String,
+    ) = replace(location, ledger.image())
+
     /** Deletes the database at [location], which must not be open. */
     suspend fun delete(location: String)
 
