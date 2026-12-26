@@ -65,7 +65,7 @@ private fun p60Total(
         account = named(account),
         asset = AssetPart(currency = text("GBP")),
         amount = text(amount),
-        figure = FigurePart(subject = text("{employer} #{employee}"), figure = text(figure)),
+        figures = listOf(FigurePart(subject = text("{employer} #{employee}"), figure = text(figure))),
         period = PeriodPart(from = p60Time(true), to = p60Time()),
     )
 

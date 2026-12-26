@@ -167,8 +167,8 @@ data class LinePart(
     /** It isn't a line but part of the line of this name: a sub-leg. */
     val partOf: String? = null,
     val description: Value? = null,
-    /** What a line counts towards, in the words of a stated total. */
-    val figure: FigurePart? = null,
+    /** What a line counts towards, in the words of a stated total. A total is of one figure. */
+    val figures: List<FigurePart> = emptyList(),
     /** For a balance or a worth, when it held. */
     val at: Value? = null,
     /** For a total, the period it covers. */

@@ -20,7 +20,8 @@ private fun typedLine(standing: LineIs) =
         account = described(AccountPart(name = text("{account}"))),
         asset = AssetPart(currency = text("{currency}")),
         amount = text("{amount}"),
-        figure = FigurePart(subject = text("{employer} #{employee}"), figure = text("{figure}")),
+        figures =
+            listOf("{figure}", "{also}").map { FigurePart(subject = text("{employer} #{employee}"), figure = text(it)) },
     )
 
 private fun employment(): Value = text("{employer} #{employee}")
@@ -60,7 +61,7 @@ internal val TYPED_PAY: Strategy
                             Then(
                                 capture =
                                     """^line$END(?<account>$FIELD)$END(?<currency>$FIELD)$END(?<amount>$FIELD)""" +
-                                        """$END(?<figure>$FIELD)$END(?<item>.*?)\s*$""",
+                                        """$END(?<figure>$FIELD)(?: \+ (?<also>$FIELD))?$END(?<item>.*?)\s*$""",
                                 row = TextRow.NEW,
                                 set = mapOf("typed" to text("line")),
                             ),

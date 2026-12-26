@@ -59,7 +59,7 @@ internal fun yearFigures(
     val inOrder = payslips.sortedBy { it.date }
     val names =
         (
-            inOrder.flatMap { slip -> slip.totals.map { it.figure } + slip.lines.mapNotNull { it.figure } } +
+            inOrder.flatMap { slip -> slip.totals.map { it.figure } + slip.lines.flatMap { it.figures } } +
                 document?.totals.orEmpty().map { it.figure }
         ).filterNot { it.startsWith(PayFigures.EMPLOYER_PREFIX) }
             .toMutableSet()

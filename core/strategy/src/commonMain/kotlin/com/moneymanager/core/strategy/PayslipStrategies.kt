@@ -46,6 +46,8 @@ private val IN_ITEMS =
         Condition(value = text("{ended}"), blank = true),
     )
 
+private fun payFigure(figure: Value): FigurePart = FigurePart(subject = text("{employer} #{employee}"), figure = figure)
+
 private fun payLine(
     name: String,
     value: String,
@@ -57,7 +59,7 @@ private fun payLine(
         asset = AssetPart(currency = text("GBP")),
         amount = text(value),
         description = text("{item}"),
-        figure = figure?.let { FigurePart(subject = text("{employer} #{employee}"), figure = text(it)) },
+        figures = listOfNotNull(figure?.let { payFigure(text(it)) }),
     )
 
 /** The number of the [kind] of period, "month" or "week", that a payslip says it is. */
@@ -71,6 +73,25 @@ private fun toDateRule(
     Rule(
         conditions = listOf(Condition(value = text("{kind}"), isAny = listOf(text(kind)))),
         then = Then(lines = mapOf(kind to total)),
+    )
+
+/** A total so far of what was given up, which is printed with either sign. */
+private fun sacrificeToDate(): Rule =
+    Rule(
+        conditions = listOf(Condition(value = text("{kind}"), isAny = listOf(text("sacrifice ytd")))),
+        then =
+            Then(
+                set =
+                    mapOf(
+                        "givenUp" to
+                            Value.Cases(read = text("{signed}"), cases = listOf(Case(matches = "^-?(.*)$", gives = text("$1")))),
+                    ),
+                lines =
+                    mapOf(
+                        "given up" to
+                            pensionTotal("Gross pay", "{givenUp}").copy(figures = listOf(payFigure(GIVEN_UP))),
+                    ),
+            ),
     )
 
 private fun payTime(yearToDate: Boolean = false) =
@@ -106,8 +127,25 @@ private fun pensionLine(
     figure: String,
 ): LinePart = payLine("Pension", value, figure).copy(account = described(AccountPart(name = PENSION_ACCOUNT)))
 
-private fun pensionTotal(figure: String): LinePart =
-    payTotal(figure, "Pension", "{signed}", true).copy(account = described(AccountPart(name = PENSION_ACCOUNT)))
+private fun pensionTotal(
+    figure: String,
+    amount: String,
+): LinePart = payTotal(figure, "Pension", amount, true).copy(account = described(AccountPart(name = PENSION_ACCOUNT)))
+
+/**
+ * What was given up for a pension counts towards the gross pay, which it takes from, and has this figure of its own, by
+ * the pension's name, so that a label that the payroll changes is still one total.
+ */
+private val GIVEN_UP: Value
+    get() =
+        Value.Cases(
+            read = PENSION_ACCOUNT,
+            cases =
+                listOf(
+                    Case(matches = "^Pension$", gives = text("Given up for a pension")),
+                    Case(matches = "^(.*)$", gives = text("Given up for $1")),
+                ),
+        )
 
 /** A total so far that a payroll prints in its column of them, which [kind] names for the rules. */
 private fun captureToDate(
@@ -134,7 +172,7 @@ private fun payTotal(
         account = named(account),
         asset = AssetPart(currency = text("GBP")),
         amount = text(amount),
-        figure = FigurePart(subject = text("{employer} #{employee}"), figure = text(figure)),
+        figures = listOf(payFigure(text(figure))),
         period = PeriodPart(from = payTime(yearToDate), to = payTime()),
     )
 
@@ -409,6 +447,14 @@ internal val UK_PAYSLIP_PDF: Strategy
                     ),
                     captureToDate("""(?:Employee(?:'s|s)? )?Pension(?: TD| YTD)?""", "pension ytd"),
                     captureToDate("""Employer(?:'s|s)? Pension (?:TD|YTD)""", "employer pension ytd"),
+                    capturePay(
+                        """^(?!$DEDUCTION)(?<item>(?i:SS-|salary (?:sacrifice|exchange))(?:(?! {2}).)*?)(?i: TD| YTD)? {2,}(?<amount>$MONEY)(?: {2,}.*)?$""",
+                        "sacrifice ytd",
+                        listOf(
+                            Condition(value = text("{running}"), blank = false),
+                            Condition(value = text("{runningEnd}"), blank = true),
+                        ),
+                    ),
                     captureToDate("""Student Loan(?: TD| YTD)?""", "student ytd"),
                     captureToDate("""Postgraduate Loan(?: TD| YTD)?""", "postgraduate ytd"),
                     capturePay("""\b(?<contributions>Employer(?:'s|s)? +Contributions)\b""", row = TextRow.EVERY),
@@ -509,7 +555,13 @@ internal val UK_PAYSLIP_PDF: Strategy
                                                 cases = listOf(Case(matches = "^-(.+)$", gives = text("$1"))),
                                             ),
                                     ),
-                                lines = mapOf("pension" to pensionLine("{refund}", "Gross pay")),
+                                lines =
+                                    mapOf(
+                                        "pension" to
+                                            pensionLine("{refund}", "Gross pay").let {
+                                                it.copy(figures = it.figures + payFigure(GIVEN_UP))
+                                            },
+                                    ),
                             ),
                     ),
                     Rule(
@@ -637,8 +689,9 @@ internal val UK_PAYSLIP_PDF: Strategy
                     ),
                     toDateRule("ni ytd", payTotal("National Insurance", "HMRC", "{signed}", true)),
                     toDateRule("employer ni ytd", payTotal("Employer NI", "HMRC", "{signed}", true)),
-                    toDateRule("pension ytd", pensionTotal("Pension")),
-                    toDateRule("employer pension ytd", pensionTotal("Employer pension")),
+                    toDateRule("pension ytd", pensionTotal("Pension", "{signed}")),
+                    toDateRule("employer pension ytd", pensionTotal("Employer pension", "{signed}")),
+                    sacrificeToDate(),
                     toDateRule("student ytd", payTotal("Student loan", "HMRC", "{signed}", true)),
                     toDateRule("postgraduate ytd", payTotal("Postgraduate loan", "HMRC", "{signed}", true)),
                     Rule(

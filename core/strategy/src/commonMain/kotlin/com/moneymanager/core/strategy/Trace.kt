@@ -110,7 +110,7 @@ internal fun Piece.parts(): List<String> =
                 "exchanged" to line.exchanged,
                 "partOf" to line.partOf,
                 "description" to line.description,
-                "figure" to line.figure,
+                "figures" to line.figures.ifEmpty { null },
                 "at" to line.at,
                 "period" to line.period,
             ).forEach { [part, value] -> if (value != null) add("lines.$name.$part") }

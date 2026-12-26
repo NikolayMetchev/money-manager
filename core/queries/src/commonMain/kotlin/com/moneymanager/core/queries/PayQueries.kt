@@ -94,7 +94,7 @@ class PayQueries(
     ): List<SoFar> {
         val totals = checks.totals.of(payslip.subject)
         val figures =
-            (payslip.totals.filter { !it.own }.map { it.figure } + payslip.lines.mapNotNull { it.figure })
+            (payslip.totals.filter { !it.own }.map { it.figure } + payslip.lines.flatMap { it.figures })
                 .filterNot { it.startsWith(PayFigures.EMPLOYER_PREFIX) && payslip.printed(it) == null }
                 .distinct()
                 .sortedWith(compareBy({ PayFigures.ORDER.indexOf(it).takeIf { at -> at >= 0 } ?: PayFigures.ORDER.size }, { it }))
@@ -312,7 +312,7 @@ class PayQueries(
         val number = period.substringAfter(' ', "").toIntOrNull()
         val lines =
             from.lines.map {
-                StartLine(it.kind, it.description, it.amount, it.account, it.figure.orEmpty())
+                StartLine(it.kind, it.description, it.amount, it.account, it.figures)
             }
         val printed = job.flatMap { slip -> slip.totals.filter { !it.own } }.distinctBy { it.figure }
         val earlier = job.filter { data.yearStartOf(it) == yearStart && it.date < date }
@@ -320,10 +320,7 @@ class PayQueries(
             printed
                 .sortedBy { PayFigures.ORDER.indexOf(it.figure) }
                 .map { total ->
-                    val added =
-                        from.lines
-                            .filter { it.figure == total.figure }
-                            .addUp { if (it.kind == PayLineKind.REFUND) -it.amount else it.amount }
+                    val added = from.adds(total.figure)
                     // Only what follows from payslips is offered: a year that we don't have from its start says nothing.
                     val before = earlier.lastOrNull()?.printed(total.figure)
                     val wouldBe = before?.plus(added) ?: added.takeIf { earlier.isEmpty() && yearStart >= date.minusDays(DAYS_PER_WEEK) }
@@ -375,7 +372,7 @@ class PayQueries(
                 payslips
                     .flatMap { slip ->
                         slip.totals.map { it.figure to it.account } +
-                            slip.lines.mapNotNull { line -> line.figure?.let { it to line.account } }
+                            slip.lines.flatMap { line -> line.figures.map { it to line.account } }
                     }.toMap()
             val employerAccount =
                 payslips.flatMap { it.lines }.firstOrNull { it.kind == PayLineKind.EARNING }?.account

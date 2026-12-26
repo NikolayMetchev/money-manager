@@ -418,11 +418,11 @@ internal suspend fun MoneyManagerDatabase.storeRecord(
         attributesQueries.clearSubLines(lineId)
         line.subLines.forEachIndexed { index, sub ->
             attributesQueries.saveSubLine(lineId, index.toLong(), sub.description, sub.amount.toLedgerUnits())
-            sub.figure?.let { attributesQueries.saveSubLineFigure(queries.lastId().awaitAsOne(), it.subject.trim(), it.figure.trim()) }
+            attributesQueries.saveSubLineFigures(queries.lastId().awaitAsOne(), sub.figures)
         }
         if (line.exchanged) queries.markLineExchanged(lineId)
         attributesQueries.clearLineFigure(lineId)
-        line.figure?.let { attributesQueries.saveLineFigure(lineId, it.subject.trim(), it.figure.trim()) }
+        attributesQueries.saveLineFigures(lineId, line.figures)
         this.storeStatedFigure(lineId, line.standing, record.moment)
         if (responses == null) {
             for (row in line.rows) queries.linkRow(lineId, source, row.sheet.toLong(), row.row.toLong())
