@@ -1,8 +1,13 @@
 package com.moneymanager.core.strategy
 
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.core.model.ImportRecord
 import com.moneymanager.core.model.LineAccount
+import com.moneymanager.core.model.PayPeriod
 import com.moneymanager.core.model.Standing
+import com.moneymanager.core.model.StatedFigure
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -110,6 +115,117 @@ class PayslipTest {
                 assertEquals(CONTRIBUTED, claimedFrom(TWO_COLUMNS.take(9) + "$label   105.00" + "Employers Pension   260.00"), label)
             }
         }
+
+    @Test
+    fun `a pension is named after the provider that the payslip prints`() =
+        runTest {
+            val labels =
+                listOf(
+                    Triple("Harbour Pension   100.00", "2900.00", "Harbour Pension"),
+                    Triple("Employees Pension   100.00", "2900.00", "Pension"),
+                    Triple("Salary Exchange - Harbour   -100.00", "2900.00", "Harbour Pension"),
+                    Triple("SS-Harbour   -100.00", "2900.00", "Harbour Pension"),
+                    Triple("Company Pension   100.00", "2900.00", "Pension"),
+                )
+            for ([line, net, account] in labels) {
+                val claimed = claimedFrom(payslip(line, net))
+                assertTrue(account in claimed.keys, "$line gave $claimed")
+            }
+        }
+
+    @Test
+    fun `a sacrifice and an employer pension are one pension however the payroll labels them`() =
+        runTest {
+            val text =
+                payslip("SS-Harbour Life Employee   -100.00", "2900.00") +
+                    listOf("Employer's Contributions", "ER-Harbour Life Employer   60.00")
+            assertEquals("160", claimedFrom(text)["Harbour Life Pension"])
+        }
+
+    @Test
+    fun `expenses that were paid back are not part of the gross pay`() =
+        runTest {
+            val record = recordFrom(payslip("Travel Expenses   50.00", "3050.00"))
+            val employer = record.lines.single { it.amount < BigDecimal.ZERO && it.standing == Standing.Claimed }
+            assertEquals(
+                listOf("Salary" to "Gross pay", "Travel Expenses" to null),
+                employer.subLines.map { it.description to it.figure?.figure },
+            )
+            assertTrue(record.lines.none { it.standing is Standing.Stated })
+        }
+
+    @Test
+    fun `a payslip states its month or week and the tax year that it is in`() =
+        runTest {
+            suspend fun periodOf(heading: String) = recordFrom(payslip("Tax   420.00", "2580.00", heading)).payPeriod
+            val month = PayPeriod(LocalDate(2026, 1, 6), LocalDate(2026, 2, 5), LocalDate(2025, 4, 6))
+            assertEquals(month, periodOf("Example Limited  Tax Month 10"))
+            assertEquals(month, periodOf("Month No 10"))
+            assertEquals(month, periodOf("Tax Period 10"))
+            val week = PayPeriod(LocalDate(2026, 1, 25), LocalDate(2026, 1, 31), LocalDate(2025, 4, 6))
+            assertEquals(week, periodOf("Example Limited  Tax Week 43"))
+            assertEquals(week, periodOf("Tax Period 43"))
+        }
+
+    @Test
+    fun `every figure that is printed for the year so far is read`() =
+        runTest {
+            val text =
+                payslip("Tax   420.00", "2580.00") +
+                    listOf(
+                        "Tax Year to Date",
+                        "Gross Pay   28,000.00",
+                        "Tax   2,460.00",
+                        "National Insurance   1,380.00",
+                        "Employer's NI   1,500.00",
+                        "Employee Pension   1,240.00",
+                        "Employers Pension YTD   1,860.00",
+                        "Student Loan   300.00",
+                        "Postgraduate Loan   90.00",
+                    )
+            val totals =
+                recordFrom(text).lines.mapNotNull { line ->
+                    val stated = (line.standing as? Standing.Stated)?.figure as? StatedFigure.Total
+                    stated?.let { it.figure.figure to line.amount.toString() }
+                }
+            assertEquals(
+                listOf(
+                    "Gross pay" to "-3050",
+                    "Gross pay" to "-28000",
+                    "Income tax" to "2460",
+                    "National Insurance" to "1380",
+                    "Employer NI" to "1500",
+                    "Pension" to "1240",
+                    "Employer pension" to "1860",
+                    "Student loan" to "300",
+                    "Postgraduate loan" to "90",
+                ),
+                totals,
+            )
+        }
+
+    private fun payslip(
+        item: String,
+        net: String,
+        heading: String = "Example Limited  Tax Month 10",
+    ) = listOf(
+        "Example Limited",
+        "Employee No. 1234",
+        "Pay Day 31/01/2026",
+        heading,
+        "Earnings   Rate   Amount   Deductions   Amount",
+        "Salary   3000.00",
+        item,
+        "Total Earnings 3050.00",
+        "Net Pay   $net",
+    )
+
+    private suspend fun recordFrom(text: List<String>): ImportRecord {
+        val file = SourceFile("payslip.pdf", ByteArray(0), typed = mapOf(0 to text))
+        val batch = assertIs<FileReading.Read>(readFile(file, NOW)).file.batch
+        assertTrue(batch.unread.isEmpty(), batch.unread.toString())
+        return batch.records.single()
+    }
 
     private suspend fun claimedFrom(text: List<String>): Map<String?, String> {
         val file = SourceFile("payslip.pdf", ByteArray(0), typed = mapOf(0 to text))

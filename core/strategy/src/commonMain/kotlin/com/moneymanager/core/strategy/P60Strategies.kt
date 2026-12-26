@@ -3,6 +3,8 @@ package com.moneymanager.core.strategy
 private const val P60_MONEY = """-?[\d,]+ ?[.,] ?\d\d"""
 private const val P60_PAIR = """^{pay} {3,}{tax}(?: {3,}\d+)?\s*$"""
 private const val P60_NI_BANDS = """\d+ {2,}\d+ {2,}\d+(?: {2,}\d+)? {2,}(?:$P60_MONEY {2,})?"""
+private const val P60_NI_EARNINGS =
+    """(?<niLower>\d+) {2,}(?<niPrimary>\d+) {2,}(?<niUpper>\d+)(?: {2,}\d+)? {2,}(?:$P60_MONEY {2,})?"""
 private const val P60_EMPLOYER =
     """(?i)(?:^|(?<= {5}))(?<employer>[A-Z0-9][^ |\[\]]*(?: {1,4}[^ |\[\]]+)*?""" +
         """ {1,4}(?:LTD|LIMITED|PLC|LLP)\.?)(?= {5,}|\s*$)"""
@@ -122,7 +124,7 @@ internal val UK_P60_PDF: Strategy
                     ),
                     p60Capture("""(?i)(?<taxCodeFollows>\bFinal Tax Code\b)"""),
                     p60Capture(
-                        """^(?:(?<niLetter>[A-Z]) {2,})?$P60_NI_BANDS(?<amount>$P60_MONEY)\b""",
+                        """^(?:(?<niLetter>[A-Z]) {2,})?$P60_NI_EARNINGS(?<amount>$P60_MONEY)\b""",
                         "National Insurance",
                         absent("niRead"),
                     ),
@@ -171,6 +173,9 @@ internal val UK_P60_PDF: Strategy
                                         "Tax year end" to text("{endYear}"),
                                         "Tax code" to firstOf(text("{taxCode}{taxBasis}"), text("{taxCode}")),
                                         "NI category" to text("{niLetter}"),
+                                        "NI earnings at the lower limit" to text("{niLower}"),
+                                        "NI earnings to the primary threshold" to text("{niPrimary}"),
+                                        "NI earnings to the upper limit" to text("{niUpper}"),
                                     ),
                                 set =
                                     mapOf(
