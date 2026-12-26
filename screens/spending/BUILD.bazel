@@ -56,6 +56,7 @@ kmp_test(
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:compose_ui_desktop",
+        "//pages/parts",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

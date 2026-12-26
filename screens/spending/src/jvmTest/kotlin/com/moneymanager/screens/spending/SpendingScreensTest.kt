@@ -14,6 +14,7 @@ import com.moneymanager.core.db.withInMemoryLedger
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.pages.frame.Place
+import com.moneymanager.pages.parts.SaveQueues
 import com.moneymanager.pages.spending.SpendingPages
 import com.moneymanager.screens.frame.AppFrame
 import com.moneymanager.test.core.db.onTestDevice
@@ -48,7 +49,7 @@ class SpendingScreensTest {
                 val pages =
                     SpendingPages(database, { LocalDate(2026, 12, 20) }, {
                         Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice()
-                    }, scope, dispatcher = Dispatchers.Unconfined)
+                    }, SaveQueues(scope), dispatcher = Dispatchers.Unconfined)
                 runComposeUiTest {
                     setContent { AppFrame(listOf(SpendingScreens(pages)), Place.SPENDING, changes = changes) }
                     waitForText("Went out")

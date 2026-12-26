@@ -9,6 +9,7 @@ import com.moneymanager.core.queries.DetailQueries
 import com.moneymanager.core.sampledata.SampleSize
 import com.moneymanager.core.sampledata.generateSampleData
 import com.moneymanager.pages.parts.Outcome
+import com.moneymanager.pages.parts.SaveQueues
 import com.moneymanager.pages.transactions.FormAccount
 import com.moneymanager.pages.transactions.OpenForm
 import com.moneymanager.pages.transactions.PaymentForm
@@ -375,7 +376,7 @@ class AccountsPagesTest {
                     TransactionPages(
                         database,
                         { Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice() },
-                        saving,
+                        SaveQueues(saving),
                         TimeZone.UTC,
                     )
 
