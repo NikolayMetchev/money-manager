@@ -101,6 +101,8 @@ data class Then(
     val void: Value? = null,
     val gaps: List<GapPart> = emptyList(),
     val allBalances: Boolean? = null,
+    /** The days that the record pays for, as a payslip states them. */
+    val payPeriod: PayPeriodPart? = null,
     val account: AccountPart? = null,
     val person: PersonPart? = null,
     val order: OrderPart? = null,
@@ -177,6 +179,18 @@ data class LinePart(
 data class FigurePart(
     val subject: Value,
     val figure: Value,
+)
+
+/**
+ * The days that a record pays for: the [month] or [week] of the year that it states, else its [payDay] alone. The year is
+ * the one that began last on [yearStart] (MM-dd), on or before the pay day.
+ */
+@Serializable
+data class PayPeriodPart(
+    val payDay: Value,
+    val yearStart: String = "01-01",
+    val month: Value? = null,
+    val week: Value? = null,
 )
 
 @Serializable

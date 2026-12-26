@@ -1,6 +1,7 @@
 package com.moneymanager.core.strategy
 
 import com.moneymanager.regex.compileRegex
+import kotlinx.datetime.LocalDate
 
 /**
  * What is wrong with this strategy, each saying where: a pattern that isn't valid, a column that the file can't have, a line
@@ -143,6 +144,7 @@ private class StrategyChecker(
             .forEach { [part, values] -> values.forEach { [name, value] -> checkValue("$at.$part.$name", value) } }
         if (then.fillOf.size > 1) fail("$at.fillOf", "a trade fills one order")
         then.lines.forEach { [name, line] -> checkLine("$at.lines.$name", line) }
+        then.payPeriod?.let { checkPayPeriod("$at.payPeriod", it) }
         then.account?.let { checkAccount("$at.account", it) }
         then.person?.let { checkPerson("$at.person", it) }
         then.order?.let { checkOrder("$at.order", it) }
@@ -151,6 +153,25 @@ private class StrategyChecker(
             if (record.within != null && record.within <= 0) fail("$at.record.within", "a number of seconds above zero")
         }
         named = null
+    }
+
+    private fun checkPayPeriod(
+        where: String,
+        part: PayPeriodPart,
+    ) {
+        checkTime("$where.payDay", part.payDay)
+        checkYearStart("$where.yearStart", part.yearStart)
+        part.month?.let { checkValue("$where.month", it) }
+        part.week?.let { checkValue("$where.week", it) }
+    }
+
+    private fun checkYearStart(
+        where: String,
+        date: String,
+    ) {
+        if (runCatching { LocalDate.parse("2001-$date") }.isFailure) {
+            fail(where, "use a month and day that occur every year (MM-dd)")
+        }
     }
 
     private fun checkLine(
@@ -294,11 +315,7 @@ private class StrategyChecker(
         }
         value.zone?.let { checkValue("$where.zone", it) }
         value.yearFrom?.let { checkTime("$where.yearFrom", it) }
-        value.yearStart?.let { date ->
-            if (runCatching { kotlinx.datetime.LocalDate.parse("2001-$date") }.isFailure) {
-                fail("$where.yearStart", "use a month and day that occur every year (MM-dd)")
-            }
-        }
+        value.yearStart?.let { checkYearStart("$where.yearStart", it) }
     }
 
     private fun checkAmount(

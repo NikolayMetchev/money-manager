@@ -116,6 +116,9 @@ private suspend fun MoneyManagerDatabase.keepRecordDecisions(
     for (decided in decisions.noCategoriesInForce().awaitAsList()) {
         moved(decided.record_id)?.let { categoriesQueries.categoryNoneDecision(newDecision(change, it)) }
     }
+    for (decided in reconciliationQueries.noPayslipsInForce().awaitAsList()) {
+        moved(decided.record_id)?.let { reconciliationQueries.sayNoPayslip(newDecision(change, it), decided.first_date, decided.last_date) }
+    }
     for (decided in decisions.sameEventsInForce().awaitAsList()) {
         val record = moved(decided.record_id) ?: continue
         if (record != decided.other_record_id) decisions.decideSameEvent(newDecision(change, record), decided.other_record_id, decided.same)

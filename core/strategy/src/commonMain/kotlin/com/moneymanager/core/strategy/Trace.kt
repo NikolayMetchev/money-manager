@@ -118,6 +118,7 @@ internal fun Piece.parts(): List<String> =
         if (void != null) add("void")
         gaps.forEach { add("gaps.${it.name}") }
         if (allBalances != null) add("allBalances")
+        if (payPeriod != null) add("payPeriod")
         mapOf(
             "number" to order.number,
             "account" to order.account,
