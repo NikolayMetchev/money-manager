@@ -221,7 +221,7 @@ internal suspend fun MoneyManagerDatabase.snapshot(
 
     fun fingerprints(source: Long) =
         records[source].orEmpty().associate { record ->
-            record.id to "${record.event_date}|${record.description}|${lines[record.id].orEmpty().joinToString(";")}"
+            record.id to "${record.event_date}|${record.instant}|${record.description}|${lines[record.id].orEmpty().joinToString(";")}"
         }
     val read =
         queries.reportSources().awaitAsList().associate { source ->

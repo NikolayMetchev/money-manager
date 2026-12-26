@@ -155,7 +155,8 @@ private fun pairLines(
     ): Boolean = supports(old, new) && (old.jsonPaths.isEmpty() || old.movement.sameAmount(new.movement))
     return next.map { line ->
         val old = previous.singleOrNull { supports(it, line) } ?: previous.singleOrNull { it.jsonPaths.isNotEmpty() && alike(it, line) }
-        if (old != null && next.count { alike(old, it) } == 1) line.copy(id = old.id) else line
+        // Only the line that is alike takes the id, so that two never share one.
+        if (old != null && alike(old, line) && next.count { alike(old, it) } == 1) line.copy(id = old.id) else line
     }
 }
 

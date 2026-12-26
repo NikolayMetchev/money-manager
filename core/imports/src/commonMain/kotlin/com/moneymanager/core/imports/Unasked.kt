@@ -28,7 +28,9 @@ suspend fun ImportRun.addUnasked(adding: Adding): Adding {
         }
     }
     val previewed = accepted ?: return adding
-    confirm(previewed)
+    // A refused save, as after another write, leaves everything to be shown.
+    val status = confirm(previewed)?.status
+    if (status != null && status != RequestStatus.SAVED) return adding
     var rest = adding.found
     previewed.adding.sources().forEach { rest = rest.leaving(it) }
     return adding.with(found = rest)

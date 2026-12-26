@@ -25,8 +25,10 @@ AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = so
 ORDER BY source.id;
 
 reportRecords:
-SELECT transaction_record.id, transaction_record.source_id, transaction_record.event_date, transaction_record.description
+SELECT transaction_record.id, transaction_record.source_id, transaction_record.event_date, transaction_record.description,
+    CAST(coalesce(record_instant.instant, '') AS TEXT) AS instant
 FROM transaction_record
+LEFT JOIN record_instant ON record_instant.record_id = transaction_record.id
 WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
 ORDER BY transaction_record.id;
 

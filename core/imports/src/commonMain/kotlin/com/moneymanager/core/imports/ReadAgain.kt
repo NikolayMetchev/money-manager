@@ -198,13 +198,12 @@ private suspend fun ImportRun.downloadsAgain(
             .filter { if (sources == null) it.was_read else SourceKey(it.download_key) in sources }
             .filter { strategy == null || it.strategy_name.equals(strategy, ignoreCase = true) }
     if (stored.isEmpty()) return nothing()
-    val connections = database.connections().associateBy { it.id }
     var adding = nothing()
     for ([index, download] in stored.withIndex()) {
         scope.report("Download ${index + 1} of ${stored.size}", index.toFloat() / stored.size)
         val name = download.connection_name
         runCatchingCancellable {
-            val connection = connections.getValue(download.connection_id)
+            val connection = database.connections(download.connection_id).single()
             val key = SourceKey(download.download_key)
             val batch = database.readStoredDownload(connection, download.source_id, key.value, Instant.parse(download.produced_at))
             val lost = database.lostItems(download.source_id, batch)

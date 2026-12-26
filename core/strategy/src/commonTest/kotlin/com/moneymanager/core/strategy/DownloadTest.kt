@@ -4,6 +4,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
@@ -235,6 +236,22 @@ class DownloadTest {
                     .getValue("accounts"),
             )
         }
+
+    @Test
+    fun `a request whose every item is read has to be kept`() {
+        val refused =
+            assertFailsWith<StrategyException> {
+                apiStrategy(
+                    """[
+                      { "name": "deposits", "path": "/deposits", "items": "deposits", "keep": false, "rules": $FETCH_ONLY },
+                      { "name": "trades", "path": "/trades", "query": { "coin": "{@deposits[*].coin}" }, "items": "trades",
+                        "rules": $FETCH_ONLY }
+                    ]""",
+                )
+            }
+
+        assertTrue("requests[0].keep" in refused.message.orEmpty())
+    }
 
     @Test
     fun `a list reads everything a request returned`() =

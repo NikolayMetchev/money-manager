@@ -396,7 +396,7 @@ questions about a file. **A file can be dropped anywhere in the app,** and "Add 
 | Folders and connections | `SetupQueries.folders`, `connections` | 1 second |
 | Looking through folders | `FolderScanner.scanLocal`, `scanDrive`, through `ImportRun.prepareFolders` | As fast as the disk or Drive, showing how far it is |
 | Downloading, reading again | `ImportRun.prepareDownloads`, `prepareReadAgain` | The same |
-| The report | `previewRequest`, `ImportPreview.confirm` | On 70,000 records, about [6 seconds](../import-engine/README.md#full-pass-baseline) for a month's file, on a computer. Confirming only writes |
+| The report | `ImportRun.preview`, `ImportRun.confirm` | On 70,000 records, about [6 seconds](../import-engine/README.md#full-pass-baseline) for a month's file, on a computer. Confirming only writes |
 | Whether balances agree | `checkBalances` | With the report |
 
 ### What has to be added
