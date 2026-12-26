@@ -103,12 +103,15 @@ private fun PlaceScope.keepCopy(state: DatabaseState) =
             return@act
         }
         var done = cloud.keep(account, name, password)
-        if (done !is Connected.Done &&
-            prompter.confirm("$name can't be used as it is. Write over what is there", default = false)
-        ) {
+        if (done is Connected.NameTaken && prompter.confirm("$name is there already. Write over it", default = false)) {
             done = cloud.keep(account, name, password, replace = true)
         }
-        state.said = if (done is Connected.Done) "Kept a copy in the cloud" else "It wasn't kept"
+        state.said =
+            when (val kept = done) {
+                Connected.Done -> "Kept a copy in the cloud"
+                Connected.NameTaken -> "It wasn't kept"
+                is Connected.Failed -> kept.says
+            }
         state.refreshes++
     }
 
@@ -368,7 +371,7 @@ private fun PlaceScope.step(step: WizardStep) {
         }
 
         WizardStep.CLOUD -> {
-            keepCopy(session.databaseState)
+            if (locked) prompter.warn("Editing is locked") else keepCopy(session.databaseState)
         }
     }
 }

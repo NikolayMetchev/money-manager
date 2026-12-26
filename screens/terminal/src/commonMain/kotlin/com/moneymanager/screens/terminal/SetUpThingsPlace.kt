@@ -125,9 +125,11 @@ internal fun PersonPlace(
                 }
                 offer(scope, "Rename") { scope.ask("Name", page.name) { scope.settle(people.rename(page.id, it)) } }
                 add(
-                    tick("Favourite", page.favourite, key = "favourite") { value ->
-                        scope.act { scope.settle(people.favourite(page.id, value)) }
-                    },
+                    scope.saves(
+                        tick("Favourite", page.favourite, key = "favourite") { value ->
+                            scope.act { scope.settle(people.favourite(page.id, value)) }
+                        },
+                    ),
                 )
                 add(heading("Names"))
                 nameLines(scope, page.names) { scope.settle(people.removeFact(page.id, it)) }
@@ -237,27 +239,31 @@ internal fun AssetPlace(
                 page.verdict?.let { add(Line(it)) }
                 offer(scope, "Rename") { scope.ask("Name", page.name) { scope.settle(assets.rename(page.id, it)) } }
                 add(
-                    scope
-                        .choiceField(
-                            "Kind",
-                            page.kind?.name?.lowercase() ?: "unknown",
-                            AssetKind.entries.map { it to it.name.lowercase() },
-                            page.kind,
-                        ) {
-                            scope.act { scope.settle(assets.setKind(page.id, it)) }
-                        },
+                    scope.saves(
+                        scope
+                            .choiceField(
+                                "Kind",
+                                page.kind?.name?.lowercase() ?: "unknown",
+                                AssetKind.entries.map { it to it.name.lowercase() },
+                                page.kind,
+                            ) {
+                                scope.act { scope.settle(assets.setKind(page.id, it)) }
+                            },
+                    ),
                 )
                 add(
-                    scope.field("Decimal places", page.decimals?.toString().orEmpty(), key = "decimals") { typed ->
-                        val number = typed.toIntOrNull()
-                        if (number ==
-                            null
-                        ) {
-                            scope.prompter.error("That is not a number")
-                        } else {
-                            scope.settle(assets.setDecimals(page.id, number))
-                        }
-                    },
+                    scope.saves(
+                        scope.field("Decimal places", page.decimals?.toString().orEmpty(), key = "decimals") { typed ->
+                            val number = typed.toIntOrNull()
+                            if (number ==
+                                null
+                            ) {
+                                scope.prompter.error("That is not a number")
+                            } else {
+                                scope.settle(assets.setDecimals(page.id, number))
+                            }
+                        },
+                    ),
                 )
                 add(heading("Holdings"))
                 (page.holdings + page.emptied).forEachIndexed { index, holding ->
@@ -332,7 +338,11 @@ internal fun CategoriesPlace(
             tree?.lines?.forEach { line ->
                 add(
                     Line(
-                        columns("  ${"  ".repeat(line.depth)}${line.name}", "${line.payments} payments", scope.width),
+                        columns(
+                            "  ${"  ".repeat(line.depth)}${line.name}",
+                            if (line.payments == 1) "1 payment" else "${line.payments} payments",
+                            scope.width,
+                        ),
                         key = line.id,
                         open = {
                             scope.session.open(CategoryRef(line.id))
@@ -359,7 +369,7 @@ internal fun CategoryPlace(
         } else {
             buildList {
                 add(Line(tree.path(line.id)))
-                add(note("${line.payments} payments"))
+                add(note(if (line.payments == 1) "1 payment" else "${line.payments} payments"))
                 offer(scope, "Rename") { scope.ask("Name", line.name) { scope.settle(categories.change(line.id, it, line.parent)) } }
                 offer(scope, "Put it inside another") {
                     val places = listOf<Pair<Long?, String>>(null to "At the top") + tree.places(line.id).map { it.id to tree.path(it.id) }
@@ -432,18 +442,23 @@ internal fun LocationPlace(
                 weekend: Set<DayOfWeek> = page.weekend,
             ) = scope.act { scope.settle(places.save(page.name, zone, holidays, weekend)) }
             buildList {
-                add(scope.field("Time zone", page.zone, key = "zone") { save(zone = it) })
+                add(scope.saves(scope.field("Time zone", page.zone, key = "zone") { save(zone = it) }))
                 add(
-                    tick("The default location", page.isDefault, key = "default") {
-                        if (it) scope.act { scope.settle(places.defaultLocation(page.id)) }
-                    },
+                    scope.saves(
+                        tick("The default location", page.isDefault, key = "default") {
+                            if (it) scope.act { scope.settle(places.defaultLocation(page.id)) }
+                        },
+                    ),
                 )
                 add(heading("Weekend"))
                 DayOfWeek.entries.forEach { day ->
+                    val name = day.name.lowercase().replaceFirstChar { it.uppercase() }
                     add(
-                        tick(day.name.lowercase().replaceFirstChar { it.uppercase() }, day in page.weekend, key = "day $day") {
-                            save(weekend = if (it) page.weekend + day else page.weekend - day)
-                        },
+                        scope.saves(
+                            tick(name, day in page.weekend, key = "day $day") {
+                                save(weekend = if (it) page.weekend + day else page.weekend - day)
+                            },
+                        ),
                     )
                 }
                 page.kept?.let { add(note(it)) }
@@ -497,7 +512,7 @@ internal fun DefaultsPlace(
                     ) {
                         scope.act { scope.settle(places.defaultLocation(it)) }
                     },
-            )
+            ).map(scope::saves)
         }
     Page(listOf(heading("Defaults")), lines, scope.session.cursor(ref), scope.width, scope.height)
 }

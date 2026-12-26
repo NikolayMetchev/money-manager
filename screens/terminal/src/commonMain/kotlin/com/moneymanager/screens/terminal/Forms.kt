@@ -58,18 +58,27 @@ internal fun <T> PlaceScope.choiceField(
     apply: (T) -> Unit,
 ): Line =
     Line("$label: $shown", key = key, open = {
-        pickOne(label, options, chosen, apply)
+        pickOne(label, options, chosen, apply = apply)
     })
 
 internal fun <T> PlaceScope.pickOne(
     title: String,
     options: List<Pair<T, String>>,
     chosen: T?,
+    pinned: Int = 0,
     apply: (T) -> Unit,
 ) {
     val labels = options.map { it.second }
     val at = options.indexOfFirst { it.first == chosen }
-    session.pick(title, labels.indices.map { it to labels[it] }, if (at >= 0) setOf(at) else emptySet(), single = true) { picked ->
+    session.pick(
+        title,
+        labels.indices.map {
+            it to labels[it]
+        },
+        if (at >= 0) setOf(at) else emptySet(),
+        single = true,
+        pinned = pinned,
+    ) { picked ->
         picked.singleOrNull()?.let { apply(options[it].first) }
     }
 }
@@ -81,8 +90,20 @@ internal fun PlaceScope.pickOrType(
     typedLabel: String = "Type another",
     apply: (String) -> Unit,
 ) {
-    pickOne(title, listOf("" to "$typedLabel …") + names.map { it to it }, null) { picked ->
-        if (picked.isEmpty()) ask(title) { if (it.isNotBlank()) apply(it.trim()) } else apply(picked)
+    pickOne(title, listOf("" to "$typedLabel …") + names.map { it to it }, null, pinned = 1) { picked ->
+        if (picked.isNotEmpty()) {
+            apply(picked)
+        } else {
+            // What was typed to look for it is most likely the new name.
+            val looked =
+                session.picker
+                    ?.select
+                    ?.filter
+                    ?.text
+                    .orEmpty()
+                    .takeUnless { typedLabel.contains(it, ignoreCase = true) }
+            ask(title, looked.orEmpty()) { if (it.isNotBlank()) apply(it.trim()) }
+        }
     }
 }
 
@@ -94,6 +115,9 @@ internal fun tick(
     indent: String = "",
     toggle: (Boolean) -> Unit,
 ): Line = Line("$indent${if (on) "[x]" else "[ ]"} $label", key = key, open = { toggle(!on) })
+
+/** [line], which saves when it is chosen: only to be read while the database is locked. */
+internal fun PlaceScope.saves(line: Line): Line = if (locked) line.copy(key = null, open = null) else line
 
 /** Saved, or what has to be agreed to first, or why not. */
 internal fun PlaceScope.settle(

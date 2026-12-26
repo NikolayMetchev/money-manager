@@ -76,6 +76,28 @@ class WidgetsTest {
     }
 
     @Test
+    fun aListThatGotShorterIsShownFromItsStart() {
+        fun lines(count: Int) = List(count) { Line("$it", key = it) }
+        val cursor = Cursor()
+        cursor.choose(lines(20), 4)
+
+        assertEquals(3, cursor.first(lines(20), rows = 10))
+        assertEquals(0, cursor.first(lines(5), rows = 10))
+    }
+
+    @Test
+    fun aPinnedChoiceStaysWhileWhatIsTypedChoosesAmongTheRest() {
+        val picker = MultiSelect("Name", listOf("" to "Type another", "Jo" to "Jo", "Alex" to "Alex"), emptySet(), true, pinned = 1)
+
+        "al".forEach { picker.handle(KeyEvent(it.toString()), pageRows = 5) }
+        assertEquals(listOf("", "Alex"), picker.shown.map { it.first })
+        assertEquals(PickResult.Apply(setOf("Alex")), picker.handle(KeyEvent("Enter"), pageRows = 5))
+
+        picker.handle(KeyEvent("x"), pageRows = 5)
+        assertEquals(PickResult.Apply(setOf("")), picker.handle(KeyEvent("Enter"), pageRows = 5))
+    }
+
+    @Test
     fun aSecretIsAnsweredFromTheKeysTypedIntoItsDialog() =
         runTest {
             val prompter = DialogPrompter()

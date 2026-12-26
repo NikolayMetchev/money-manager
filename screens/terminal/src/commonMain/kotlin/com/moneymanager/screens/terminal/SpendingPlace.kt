@@ -308,7 +308,15 @@ internal fun UncategorisedPlace(
                 if (model.count == 0) {
                     add(note("Everything that ${if (state.wentOut) "went out" else "came in"} has a category"))
                 } else {
-                    add(Line(columns("${model.count} payments", model.totals.joinToString("  "), width)))
+                    add(
+                        Line(
+                            columns(
+                                if (model.count == 1) "1 payment" else "${model.count} payments",
+                                model.totals.joinToString("  "),
+                                width,
+                            ),
+                        ),
+                    )
                 }
 
                 fun give(
@@ -355,7 +363,7 @@ internal fun UncategorisedPlace(
                         offer(scope, "Give a category …", "give ${group.key}") {
                             val options =
                                 listOf<Pair<Long?, String>>(null to "A new category …") + categories.map { it.id to it.name }
-                            scope.pickOne("Category of ${group.name}", options, null) { id ->
+                            scope.pickOne("Category of ${group.name}", options, null, pinned = 1) { id ->
                                 if (id != null) {
                                     give(group, CategoryChoice.Existing(id))
                                 } else {

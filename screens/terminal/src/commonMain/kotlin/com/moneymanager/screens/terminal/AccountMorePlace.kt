@@ -248,7 +248,7 @@ private fun PlaceScope.chooseFor(
     title: String,
     choices: List<Choice>,
     apply: (Choice) -> Unit,
-) = pickOne(title, choices.map { it to listOf(it.name, it.told).filter(String::isNotEmpty).joinToString(" ") }, null, apply)
+) = pickOne(title, choices.map { it to listOf(it.name, it.told).filter(String::isNotEmpty).joinToString(" ") }, null, apply = apply)
 
 @Composable
 internal fun AboutPlace(

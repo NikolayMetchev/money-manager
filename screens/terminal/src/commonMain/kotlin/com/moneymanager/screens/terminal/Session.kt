@@ -55,9 +55,12 @@ import com.moneymanager.pages.wizard.StartPages
 import com.moneymanager.pages.wizard.WizardPages
 import com.moneymanager.tasks.TaskManager
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Clock
 
 /** The places that the terminal has, in tab order. */
@@ -86,6 +89,12 @@ internal class Session(
     /** Closes this database and opens the one at a location, making it if it isn't there. */
     val switchDatabase: (String) -> Unit,
 ) {
+    /** What the pages have running, which closing the database ends and waits for. */
+    private val pageWork = SupervisorJob(scope.coroutineContext[Job])
+
+    /** A scope for the pages' work, run in [context]. */
+    fun work(context: CoroutineContext = scope.coroutineContext): CoroutineScope = CoroutineScope(context + pageWork)
+
     /** Every save that nobody waits for, which closing waits for. */
     val saves = SaveQueues(scope)
 
@@ -138,9 +147,10 @@ internal class Session(
         items: List<Pair<T, String>>,
         chosen: Set<T>,
         single: Boolean = false,
+        pinned: Int = 0,
         apply: (Set<T>) -> Unit,
     ) {
-        picker = OpenPicker(MultiSelect(title, items, chosen, single), apply)
+        picker = OpenPicker(MultiSelect(title, items, chosen, single, pinned), apply)
     }
 
     private var made: Pages? = null

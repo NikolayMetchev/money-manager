@@ -50,12 +50,13 @@ internal fun TypingPlace(
         listOf(
             heading("Type what ${typing?.name.orEmpty()} says"),
             note("Page ${page + 1} of ${typing?.pages?.size ?: 1} · Enter change · + add · - delete · n, p page"),
-            note("y read it · u read the pages by themselves again · Esc back"),
+            note(if (scope.locked) "Esc back (editing is locked)" else "y read it · u read the pages by themselves again · Esc back"),
         )
 
     fun keys(event: KeyEvent): Boolean {
         val current = typing ?: return false
         val chosen = lines.getOrNull(cursor.chosen(lines))?.key as? Int
+        if (scope.locked && event.key in setOf("y", "u")) return true
         when (event.key) {
             "+" -> {
                 scope.ask("The new line") { typed ->

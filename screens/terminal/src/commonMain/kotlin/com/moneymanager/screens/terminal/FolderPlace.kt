@@ -73,13 +73,15 @@ internal fun FolderPlacePage(
     val header =
         listOfNotNull(
             page?.let { heading(it.name) },
-            note("n look · a download again · l leave out · c account · u without asking · m moved · x remove"),
+            note("n look · a download again · l leave out · c account · u without asking · m moved · x remove").takeUnless { scope.locked },
         )
 
     fun keys(event: KeyEvent): Boolean {
         val current = page ?: return false
         val runs = pages.runs
         val folders = pages.sources.folders
+        // What these keys do saves, so none of them is offered while the database is locked.
+        if (scope.locked && event.key in setOf("n", "a", "r", "l", "i", "c", "u", "m", "x")) return true
         when (event.key) {
             "n", "a", "r" -> {
                 if (!current.canLook) return false
