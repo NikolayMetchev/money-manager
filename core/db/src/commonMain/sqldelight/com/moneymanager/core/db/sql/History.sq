@@ -31,6 +31,14 @@ CREATE TABLE decision_again (
 );
 CREATE INDEX idx_decision_again_of ON decision_again(of_decision_id);
 
+-- A decision made again for another record when the source of its own was removed. The origin is the one that was decided,
+-- never a copy, so that undoing it takes back every copy.
+CREATE TABLE decision_carried (
+    decision_id INTEGER PRIMARY KEY NOT NULL REFERENCES decision(id) ON DELETE CASCADE,
+    origin_decision_id INTEGER NOT NULL REFERENCES decision(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_decision_carried_origin ON decision_carried(origin_decision_id);
+
 CREATE TRIGGER copy_decision AFTER INSERT ON decision_again
 BEGIN
     INSERT INTO decision_transaction_record (decision_id, record_id)
@@ -256,21 +264,52 @@ SELECT account_id FROM change_account WHERE change_id = ? ORDER BY account_id;
 copyDecision:
 INSERT INTO decision_again (decision_id, of_decision_id) VALUES (?, ?);
 
+-- A copy of a copy is a copy of the first.
+saveCarried:
+INSERT INTO decision_carried (decision_id, origin_decision_id)
+SELECT :decision, coalesce((SELECT origin_decision_id FROM decision_carried WHERE decision_id = :of_decision), :of_decision);
+
+-- A copy that is decided again stays one: of its original, or of what says the original again.
+saveCarriedAgain:
+INSERT INTO decision_carried (decision_id, origin_decision_id)
+SELECT :decision, coalesce(
+    (SELECT max(decision_again.decision_id) FROM decision_again
+        JOIN decision_in_force ON decision_in_force.decision_id = decision_again.decision_id
+        WHERE decision_again.of_decision_id = decision_carried.origin_decision_id),
+    decision_carried.origin_decision_id)
+FROM decision_carried WHERE decision_carried.decision_id = :of_decision;
+
+-- The copies, not taken back, of what a change decided or took back.
+copiesOfChange:
+SELECT decision_carried.decision_id, decision_carried.origin_decision_id, decision.change_id = :change AS made
+FROM decision_carried JOIN decision ON decision.id = decision_carried.origin_decision_id
+WHERE (decision.change_id = :change OR decision.id IN (
+    SELECT decision_id FROM decision_withdrawal WHERE decision_withdrawal.change_id = :change
+)) AND NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision_carried.decision_id)
+ORDER BY decision_carried.decision_id;
+
 -- What a decision settles. Empty once all it said has gone.
 decisionSettles:
 SELECT fact, subject FROM decision_settles WHERE decision_id = ?;
 
--- Of what a change decided or took back, what a later change has decided otherwise, and which.
+-- Of what a change decided or took back, and the copies of it, what a later change has decided otherwise, and which. A
+-- copy that a removal made says nothing new: it is as old as its original.
 replacedSince:
-SELECT mine.decision_id, max(later.change_id) AS since
+SELECT mine.decision_id, max(first.change_id) AS since
 FROM decision_settles AS mine
 JOIN decision_settles AS theirs
     ON theirs.fact = mine.fact AND theirs.subject = mine.subject AND theirs.decision_id > mine.decision_id
 JOIN decision_in_force AS later ON later.decision_id = theirs.decision_id
+LEFT JOIN decision_carried ON decision_carried.decision_id = theirs.decision_id
+JOIN decision AS first ON first.id = coalesce(decision_carried.origin_decision_id, theirs.decision_id)
 WHERE mine.decision_id IN (
     SELECT id FROM decision WHERE decision.change_id = :change
     UNION SELECT decision_id FROM decision_withdrawal WHERE decision_withdrawal.change_id = :change
-) AND later.change_id > :change
+    UNION SELECT copy.decision_id FROM decision_carried AS copy
+        JOIN decision AS origin ON origin.id = copy.origin_decision_id
+        WHERE origin.change_id = :change
+        AND NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = copy.decision_id)
+) AND first.change_id > :change
 GROUP BY mine.decision_id;
 
 -- What a change kept as waiting for a new target as it made it.

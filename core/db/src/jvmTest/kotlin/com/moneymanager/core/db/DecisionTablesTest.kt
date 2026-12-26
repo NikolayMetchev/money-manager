@@ -30,7 +30,7 @@ class DecisionTablesTest {
                 val tables =
                     names(
                         "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'decision\\_%' ESCAPE '\\' ORDER BY name",
-                    ) - setOf("decision_again", "decision_source", "decision_unpaired", "decision_withdrawal")
+                    ) - setOf("decision_again", "decision_carried", "decision_source", "decision_unpaired", "decision_withdrawal")
                 assertTrue(tables.size > 30)
                 assertEquals(emptyList(), tables.filterNot { "INSERT INTO $it (" in trigger })
                 // The record that a decision is about isn't something that it says.
