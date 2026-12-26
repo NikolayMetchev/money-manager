@@ -20,6 +20,8 @@ internal data class Conclusion(
     val legs: List<ConcludedLeg>,
     /** Why the event is set aside for a person instead of counted. */
     val setAside: String? = null,
+    /** By how much, and in which assets, a set-aside event does not add up. */
+    val unbalanced: List<Unbalanced> = emptyList(),
 ) {
     val movements: List<Movement> get() = legs.map { it.movement }
 
@@ -50,7 +52,8 @@ internal data class Conclusion(
         get() {
             val typed = records.mapNotNull { record -> record.decided.void?.let { Decided<String?>(it.value, it.decision) } }
             val chosen = records.flatMap { record -> record.chosen(ChosenFact.VOID) { it.voidReason } }
-            (typed + chosen).maxByOrNull { it.decision }?.let { return it.value }
+            val happened = records.mapNotNull { record -> record.decided.happened?.let { Decided<String?>(null, it) } }
+            (typed + chosen + happened).maxByOrNull { it.decision }?.let { return it.value }
             val accounts = records.flatMap { record -> record.ownLines().map { it.movement.accountKey() } }.distinct()
             val believed =
                 if (accounts.isEmpty()) {
@@ -108,7 +111,7 @@ internal fun conclude(
     records: List<Record>,
     feeAccounts: Map<Long, FeeAccount> = emptyMap(),
 ): Conclusion {
-    val ordered = records.sortedWith(age)
+    val ordered = records.sortedWith(age).asSaid()
     val owned =
         ordered.flatMap { record -> record.lines.filter { it.standing == Standing.Own }.map { Entry(record, it.movement, it) } }
     val legs = mutableListOf<ConcludedLeg>()
@@ -138,6 +141,43 @@ internal fun conclude(
     }
     val met = legs.mapIndexed { index, leg -> meetings[index]?.let { leg.copy(lines = leg.lines + it) } ?: leg }
     return balance(ordered, met.map(::corrected), feeAccounts)
+}
+
+/** Which side of an event a line is on: what a person says about one line holds for every line that says the same. */
+private fun Movement.side(): Triple<String, String, Int> = Triple(accountKey(), assetKey(), amount.compareTo(BigDecimal.ZERO))
+
+/** The records with each account and asset as a person said it is, the latest decision winning. */
+private fun List<Record>.asSaid(): List<Record> {
+    val lines = flatMap { it.lines }
+    val accounts =
+        lines
+            .mapNotNull { line -> line.accountCorrection?.let { line.movement.side() to it } }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { [_, said] -> said.maxBy { it.decision }.value }
+    val assets =
+        lines
+            .mapNotNull { line -> line.assetCorrection?.let { line.movement.side() to it } }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { [_, said] -> said.maxBy { it.decision }.value }
+    if (accounts.isEmpty() && assets.isEmpty()) return this
+    return map { record ->
+        record.copy(
+            lines =
+                record.lines.map { line ->
+                    val account = accounts[line.movement.side()]
+                    val asset = assets[line.movement.side()]
+                    line.copy(
+                        movement =
+                            line.movement.copy(
+                                account = account?.name ?: line.movement.account,
+                                accountId = account?.id ?: line.movement.accountId,
+                                asset = asset?.name ?: line.movement.asset,
+                                assetId = asset?.id ?: line.movement.assetId,
+                            ),
+                    )
+                },
+        )
+    }
 }
 
 /** A balanced document can itemise the other side of an account's net receipt, such as an employer's payslip. */
@@ -364,6 +404,7 @@ private fun balance(
     val allLines = ordered.flatMap { it.lines }
     val exchanged = allLines.filter { it.exchanged }.map { it.movement.assetKey() }.toSet()
     val result = legs.toMutableList()
+    val differences = mutableListOf<Unbalanced>()
     val unbalanced =
         legs
             .groupBy { it.movement.assetKey() }
@@ -381,9 +422,15 @@ private fun balance(
             if (unidentified.isNotEmpty()) {
                 ConcludedLeg(Movement(UNIDENTIFIED, template.asset, -total, assetId = template.assetId), unidentified)
             } else {
-                unstatedFee(ordered, assetLegs, total, feeAccounts) ?: return Conclusion(ordered, emptyList(), SIDES_DISAGREE)
+                val fee = unstatedFee(ordered, assetLegs, total, feeAccounts)
+                if (fee == null) {
+                    differences += Unbalanced(template.asset, total)
+                    continue
+                }
+                fee
             }
     }
+    if (differences.isNotEmpty()) return Conclusion(ordered, emptyList(), SIDES_DISAGREE, differences)
     return Conclusion(ordered, result)
 }
 

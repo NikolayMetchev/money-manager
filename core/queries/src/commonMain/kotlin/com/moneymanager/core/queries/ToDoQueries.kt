@@ -21,6 +21,8 @@ data class SetAside(
     val date: String,
     val description: String,
     val reason: String,
+    /** The oldest record of the event, the same for all of its records. */
+    val event: Long,
 )
 
 data class ToDo(
@@ -40,7 +42,7 @@ class ToDoQueries(
             val queries = database.queriesQueries
             val setAside =
                 queries.setAsideList(limit.toLong()).awaitAsList().map {
-                    SetAside(it.record_id, it.source_id, it.event_date, it.description, it.reason)
+                    SetAside(it.record_id, it.source_id, it.event_date, it.description, it.reason, it.event_record_id)
                 }
             val rows =
                 queries.unreadRows(limit.toLong()).awaitAsList().map {

@@ -151,7 +151,7 @@ class OneChangeTest {
             database.save(ImportRequest(listOf(file("Current", "Shop", "-10")), TIME))
             val transaction = database.transactions().single()
             val food = database.createCategory("Food", null, TIME)
-            database.assignCategories(setOf(transaction), food, TIME)
+            database.categorise(listOf(database.recordIn(transaction)), food, TIME)
             val decision =
                 database.decisionsQueries
                     .decisionsOfChangeInForce(database.changes().last())
@@ -237,3 +237,10 @@ internal suspend fun MoneyManagerDatabase.legs(): Set<Pair<String, String>> =
         .awaitAsList()
         .map { it.account to BigDecimal(it.amount).toString() }
         .toSet()
+
+internal suspend fun MoneyManagerDatabase.recordIn(transaction: Long): Long =
+    ledgerQueries
+        .transactionRecords(transaction)
+        .awaitAsList()
+        .first()
+        .id

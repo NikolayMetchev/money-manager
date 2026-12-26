@@ -204,6 +204,12 @@ CREATE TABLE decision_account_not_through (
 
 CREATE INDEX idx_decision_account_not_through ON decision_account_not_through(account_id, pattern);
 
+-- The event did happen, though every record of it says otherwise.
+CREATE TABLE decision_happened (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
 CREATE TABLE decision_asset (
     decision_id INTEGER PRIMARY KEY NOT NULL,
     record_line_id INTEGER NOT NULL,
@@ -250,6 +256,7 @@ BEGIN
     DELETE FROM decision_use_line WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_same_event WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_void WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
+    DELETE FROM decision_happened WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_asset WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_asset_symbol WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
     DELETE FROM decision_refund WHERE decision_id IN (SELECT decision_id FROM decision_source WHERE source_id = old.id);
@@ -686,3 +693,50 @@ refusedOwners:
 SELECT decision_account_not_owner.decision_id FROM decision_account_not_owner
 JOIN decision_in_force ON decision_in_force.decision_id = decision_account_not_owner.decision_id
 WHERE decision_account_not_owner.account_id = ? AND decision_account_not_owner.person_id = ?;
+
+insertHappenedDecision:
+INSERT INTO decision_happened (decision_id) VALUES (?);
+
+happenedInForce:
+SELECT decision_happened.decision_id, decision_transaction_record.record_id
+FROM decision_happened JOIN decision_in_force ON decision_in_force.decision_id = decision_happened.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_happened.decision_id
+ORDER BY decision_happened.decision_id;
+
+lineAssetsInForce:
+SELECT decision_asset.decision_id, decision_asset.record_line_id, decision_asset.asset_id FROM decision_asset
+JOIN decision_in_force ON decision_in_force.decision_id = decision_asset.decision_id
+ORDER BY decision_asset.decision_id;
+
+attributesDecidedInForce:
+SELECT decision_attribute.decision_id, decision_transaction_record.record_id, decision_attribute.attribute_name_id,
+    decision_attribute.value AS decided_value
+FROM decision_attribute JOIN decision_in_force ON decision_in_force.decision_id = decision_attribute.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_attribute.decision_id
+ORDER BY decision_attribute.decision_id;
+
+attributesRemovedInForce:
+SELECT decision_attribute_removed.decision_id, decision_transaction_record.record_id, decision_attribute_removed.attribute_name_id
+FROM decision_attribute_removed JOIN decision_in_force ON decision_in_force.decision_id = decision_attribute_removed.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_attribute_removed.decision_id
+ORDER BY decision_attribute_removed.decision_id;
+
+categoriesDecidedInForce:
+SELECT decision_category.decision_id, decision_transaction_record.record_id, decision_category.category_id
+FROM decision_category JOIN decision_in_force ON decision_in_force.decision_id = decision_category.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_category.decision_id
+ORDER BY decision_category.decision_id;
+
+noCategoriesInForce:
+SELECT decision_category_none.decision_id, decision_transaction_record.record_id
+FROM decision_category_none JOIN decision_in_force ON decision_in_force.decision_id = decision_category_none.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_category_none.decision_id
+ORDER BY decision_category_none.decision_id;
+
+-- A category, a detail and what something refunds are only shown: nothing that matching reads.
+decisionOnlyShows:
+SELECT EXISTS (SELECT 1 FROM decision_category WHERE decision_id = :decision)
+    OR EXISTS (SELECT 1 FROM decision_category_none WHERE decision_id = :decision)
+    OR EXISTS (SELECT 1 FROM decision_attribute WHERE decision_id = :decision)
+    OR EXISTS (SELECT 1 FROM decision_attribute_removed WHERE decision_id = :decision)
+    OR EXISTS (SELECT 1 FROM decision_refund WHERE decision_id = :decision);

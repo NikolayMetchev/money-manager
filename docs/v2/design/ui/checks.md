@@ -237,7 +237,7 @@ Each is one [`ImportRequest`](../import-engine/README.md#ways-in):
 | Says "these are the same", or "it's right" | `RequestDecision.SameEvent` with `same = true`, between their record and one record of each of our transactions that were chosen | `Withdraw` of all of them: "Undo" on the pair |
 | Says "not the same" | The same with `same = false`. Both are then looked at again, and may find other partners | `Withdraw`. The event says "you said that it isn't Trade, 6 March", with "Undo" |
 | Ignores theirs | `RequestDecision.Void` on their record, with the reason "Ignored" | `Withdraw`. What their own program says was deleted can't be brought back here |
-| Counts theirs | `RequestDecision.Adopt`, with a `ChooseAccount` for each amount whose account has no single link | `Withdraw` |
+| Counts theirs | `RequestDecision.Adopt`, with a `CorrectAccount` for each amount whose account has no single link | `Withdraw` |
 | Says which account it is | `RequestDecision.LinkComparisonAccount` | `Withdraw` of that link |
 | Says that it is none of ours | `RequestDecision.NoComparisonAccount`. This also undoes a link by name | `Withdraw`, or linking it |
 | Corrects a balance that was misread | `RequestDecision.CorrectAmounts` on its line | `Withdraw` |
@@ -313,8 +313,8 @@ are read for the rows in view.
   300 times. A request has to do it once, after its last decision.
 - **What only compares matches nothing again.** Ignoring, pairing and linking can't change a transaction, unless the event
   was adopted. Only then is there something to work out.
-- **An account that is made by the answer:** `LinkComparisonAccount` and `ChooseAccount` take an `AnswerAccount`, as
-  `AnswerGap` does, so that "a new one with that name" is one request.
+- **An account that is made by the answer:** `LinkComparisonAccount` takes an `AnswerAccount`, as `CorrectAccount`
+  and `AnswerGap` do, so that "a new one with that name" is one request.
 - **`ComparisonReport` says what it did.** How each pair was found, which [the page](#how-sure-it-is) puts in words. Every
   decision with its id: those of a pair, "not the same", each link, "none of ours", ignored, and adopted. Links that were
   made by name. Who ignored an event, a person or its source. Which pairs are adopted events with themselves. What wasn't

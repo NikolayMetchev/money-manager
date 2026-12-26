@@ -27,6 +27,14 @@ internal suspend fun MoneyManagerDatabase.keepDecisionsOf(
         val other = this.choiceTarget(use.record_line_id, use.fact, source) ?: continue
         decisions.useLine(newDecision(change, other.record_id), other.id, use.fact)
     }
+    for (decided in reconciliationQueries.lineAccountsInForce().awaitAsList()) {
+        val other = this.amountTarget(decided.record_line_id, source, sameAmount = false) ?: continue
+        reconciliationQueries.chooseLineAccount(newDecision(change, other.record_id), other.id, decided.account_id)
+    }
+    for (decided in decisions.lineAssetsInForce().awaitAsList()) {
+        val other = this.amountTarget(decided.record_line_id, source, sameAmount = false) ?: continue
+        decisions.correctAsset(newDecision(change, other.record_id), other.id, decided.asset_id)
+    }
     keepRecordDecisions(source, change)
 }
 
@@ -81,6 +89,25 @@ private suspend fun MoneyManagerDatabase.keepRecordDecisions(
     }
     for (decided in decisions.voidsInForce().awaitAsList()) {
         moved(decided.record_id)?.let { decisions.insertVoidDecision(newDecision(change, it), decided.reason) }
+    }
+    for (decided in decisions.happenedInForce().awaitAsList()) {
+        moved(decided.record_id)?.let { decisions.insertHappenedDecision(newDecision(change, it)) }
+    }
+    for (decided in decisions.attributesDecidedInForce().awaitAsList()) {
+        moved(decided.record_id)?.let {
+            attributesQueries.setAttributeDecision(newDecision(change, it), decided.attribute_name_id, decided.decided_value)
+        }
+    }
+    for (decided in decisions.attributesRemovedInForce().awaitAsList()) {
+        moved(decided.record_id)?.let {
+            attributesQueries.removeAttributeDecision(newDecision(change, it), decided.attribute_name_id)
+        }
+    }
+    for (decided in decisions.categoriesDecidedInForce().awaitAsList()) {
+        moved(decided.record_id)?.let { categoriesQueries.categoryDecision(newDecision(change, it), decided.category_id) }
+    }
+    for (decided in decisions.noCategoriesInForce().awaitAsList()) {
+        moved(decided.record_id)?.let { categoriesQueries.categoryNoneDecision(newDecision(change, it)) }
     }
     for (decided in decisions.sameEventsInForce().awaitAsList()) {
         val record = moved(decided.record_id) ?: continue

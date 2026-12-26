@@ -82,12 +82,14 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
     val voids = ledgerQueries.voidRecords().awaitAsList().associate { it.record_id to it.reason }
     val adoptions = this.adoptions()
     val accountNames = entitiesQueries.entitiesOfKind("ACCOUNT").awaitAsList().associate { it.id to it.name }
+    val assetSymbols = mutableMapOf<Long, String>()
     val fees = ledgerQueries.feeLines().awaitAsList().associate { it.record_line_id to it.charged_line_id }
     val feeAccounts = this.feeAccounts()
     return ledgerQueries.recordsForMatching(WORKED_OUT_SET_ASIDE, adoptions.records).awaitAsList().groupBy { it.id }.map { [id, lines] ->
         val first = lines.first()
         val own = lines.firstOrNull { it.standing == "OWN" }
-        val calendarId = own?.account_id?.let { locations[survivorOf(it, merges)] } ?: default
+        val ownAccount = own?.let { decisions.accounts[it.line_id]?.value ?: it.account_id }
+        val calendarId = ownAccount?.let { locations[survivorOf(it, merges)] } ?: default
         val calendar =
             calendarId?.let { calendar ->
                 calendars.getOrPut(calendar) {
@@ -116,6 +118,15 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
                 .map {
                     val adopted = it.line_id.takeIf { id in adoptions.records }?.let { line -> adoptions.accounts[line] }
                     val account = if (id in adoptions.records) adopted?.let(accountNames::get) ?: UNIDENTIFIED else it.account
+                    val correctedAccount =
+                        decisions.accounts[it.line_id]?.let { said ->
+                            Decided(Named(said.value, accountNames.getValue(said.value)), said.decision)
+                        }
+                    val correctedAsset =
+                        decisions.assets[it.line_id]?.let { said ->
+                            val symbol = assetSymbols.getOrPut(said.value) { assetsQueries.assetSymbol(said.value).awaitAsOne() }
+                            Decided(Named(said.value, symbol), said.decision)
+                        }
                     Line(
                         if (it.standing == "OWN") Standing.Own else Standing.Claimed,
                         Movement(
@@ -132,10 +143,12 @@ internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> {
                                 .toSet(),
                         id = it.line_id,
                         exchanged = it.line_id in exchanged,
-                        namesOwner = it.line_id in namingOwner,
+                        namesOwner = it.line_id in namingOwner && correctedAccount == null,
                         subLines = subLines[it.line_id].orEmpty(),
                         through = through[it.line_id].orEmpty(),
                         correction = decisions.amounts[it.line_id],
+                        accountCorrection = correctedAccount,
+                        assetCorrection = correctedAsset,
                         chosen = chosen,
                     )
                 }.chargingFees(fees, feeAccounts),
@@ -163,7 +176,10 @@ internal suspend fun MoneyManagerDatabase.concludeAll(): WorkedOut {
     ledgerQueries.clearWorkedOutSetAside(WORKED_OUT_SET_ASIDE)
     val worked = workOut()
     for (conclusion in worked.conclusions) {
-        conclusion.setAside?.let { reason -> conclusion.records.forEach { ledgerQueries.setAside(it.id, reason) } }
+        conclusion.setAside?.let { reason ->
+            val event = conclusion.records.minOf { it.id }
+            conclusion.records.forEach { ledgerQueries.setAside(it.id, reason, event) }
+        }
     }
     checkTransactions(worked.counted)
     return worked
@@ -565,7 +581,7 @@ private fun List<Line>.chargingFees(
 ): List<Line> =
     map { line ->
         val charged = fees[line.id]?.let { id -> indexOfFirst { it.id == id } }?.takeIf { it >= 0 } ?: return@map line
-        val chargedTo = this[charged].movement
+        val chargedTo = this[charged].decidedVariants.single()
         val fee = feeAccounts.feesOf(chargedTo)
         line.copy(
             movement = line.movement.copy(account = fee.name, accountId = fee.accountId),

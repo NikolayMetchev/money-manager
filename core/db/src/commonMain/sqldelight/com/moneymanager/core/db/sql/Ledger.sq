@@ -317,17 +317,21 @@ deleteTransactionLegs:
 DELETE FROM leg WHERE transaction_id = ?;
 
 
+-- The records of one event that isn't counted have its oldest record, by which the event is found.
 CREATE TABLE record_set_aside (
     record_id INTEGER PRIMARY KEY NOT NULL REFERENCES transaction_record(id) ON DELETE CASCADE,
-    reason TEXT NOT NULL CHECK (length(trim(reason)) > 0)
+    reason TEXT NOT NULL CHECK (length(trim(reason)) > 0),
+    event_record_id INTEGER NOT NULL REFERENCES transaction_record(id) ON DELETE CASCADE
 );
+
+CREATE INDEX idx_record_set_aside_event ON record_set_aside(event_record_id);
 
 clearAssetSetAside:
 DELETE FROM record_set_aside WHERE reason = 'Unresolved asset';
 
 setAsideUnresolvedAssets:
-INSERT OR IGNORE INTO record_set_aside (record_id, reason)
-SELECT DISTINCT transaction_record.id, 'Unresolved asset' FROM transaction_record
+INSERT OR IGNORE INTO record_set_aside (record_id, reason, event_record_id)
+SELECT DISTINCT transaction_record.id, 'Unresolved asset', transaction_record.id FROM transaction_record
 JOIN record_line ON record_line.record_id = transaction_record.id
 JOIN record_line_asset_record ON record_line_asset_record.record_line_id = record_line.id
 WHERE record_line.standing <> 'STATED' AND NOT EXISTS (
@@ -481,7 +485,7 @@ SELECT leg_worked_out.leg_id, leg_worked_out.explanation FROM leg_worked_out JOI
 WHERE leg.transaction_id = ? ORDER BY leg.id;
 
 setAside:
-INSERT OR REPLACE INTO record_set_aside (record_id, reason) VALUES (?, ?);
+INSERT OR REPLACE INTO record_set_aside (record_id, reason, event_record_id) VALUES (?, ?, ?);
 
 clearWorkedOutSetAside:
 DELETE FROM record_set_aside WHERE reason IN ?;
