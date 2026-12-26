@@ -37,6 +37,8 @@ data class JoinRef(
 internal data class Sent(
     val open: OpenForm,
     val form: PaymentForm,
+    /** It was left to look at another payment, and is to be found as it was. */
+    val left: Boolean = false,
 )
 
 /** The list as another page asked for it. What is changed of the filter here stays here. */

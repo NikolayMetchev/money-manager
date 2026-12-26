@@ -65,7 +65,7 @@ class TransactionScreensTest {
                     waitForText("It didn't happen")
                     onNodeWithText("Change").performClick()
                     waitForText("Change the payment")
-                    waitForText("Add a detail")
+                    waitForText("A detail")
                     onNode(hasSetTextAction() and hasText("Plants", substring = true)).performTextReplacement("Seeds")
                     onNodeWithText("Save").performScrollTo().performClick()
 
@@ -99,14 +99,12 @@ class TransactionScreensTest {
                 for (date in listOf("2026-11-01", "2026-11-22")) {
                     val open = checkNotNull(pages.openForm(null, today))
                     val form =
-                        open.form.copy(
-                            date = date,
-                            description = "Rent for the studio",
-                            from = FormAccount.Typed("Studio savings"),
-                            to = FormAccount.Typed("Studio landlord"),
-                            amount = "1234",
-                            asset = asset,
-                        )
+                        open.form
+                            .copy(date = date, description = "Rent for the studio")
+                            .from(FormAccount.Typed("Studio savings"))
+                            .to(FormAccount.Typed("Studio landlord"))
+                            .amount("1234")
+                            .asset(asset)
                     pages.save(open, form, today)
                 }
                 val changes = MutableStateFlow("0")

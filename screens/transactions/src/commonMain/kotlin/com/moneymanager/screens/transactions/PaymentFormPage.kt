@@ -1,31 +1,47 @@
 package com.moneymanager.screens.transactions
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.core.queries.AccountKey
+import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.parts.PageAction
+import com.moneymanager.pages.sources.SourceRef
+import com.moneymanager.pages.transactions.ADDING
 import com.moneymanager.pages.transactions.AccountChoice
+import com.moneymanager.pages.transactions.AccountScope
+import com.moneymanager.pages.transactions.AlreadyThere
 import com.moneymanager.pages.transactions.Choices
+import com.moneymanager.pages.transactions.FieldAt
 import com.moneymanager.pages.transactions.FormAccount
 import com.moneymanager.pages.transactions.FormDetail
 import com.moneymanager.pages.transactions.FormProblems
 import com.moneymanager.pages.transactions.OpenForm
 import com.moneymanager.pages.transactions.PaymentForm
+import com.moneymanager.pages.transactions.Side
 import com.moneymanager.pages.transactions.TransactionPages
+import com.moneymanager.pages.transactions.withFee
+import com.moneymanager.pages.transactions.withLine
+import com.moneymanager.pages.transactions.withPart
 import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.frame.ReadContent
-import com.moneymanager.screens.parts.AmountInput
+import com.moneymanager.screens.parts.AppDialog
 import com.moneymanager.screens.parts.DateInput
 import com.moneymanager.screens.parts.DetailPage
 import com.moneymanager.screens.parts.Form
+import com.moneymanager.screens.parts.Notice
 import com.moneymanager.screens.parts.Picker
 import com.moneymanager.screens.parts.PickerRow
 import com.moneymanager.screens.parts.PickerRows
@@ -34,6 +50,7 @@ import com.moneymanager.screens.parts.TextInput
 import com.moneymanager.screens.parts.Theme
 import com.moneymanager.screens.parts.TimeInput
 import com.moneymanager.screens.parts.Words
+import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
 /** The form of a payment: to add one, or to change [transaction]. */
@@ -45,69 +62,99 @@ internal fun PaneScope.PaymentFormPage(
     sent: Sent?,
     onSend: (Sent) -> Unit,
 ) {
+    val saves by pages.saves.state.collectAsState()
+    // What was sent is kept only for a form that couldn't be saved, or was left to look at another payment.
+    val kept = remember(transaction) { sent?.takeIf { it.left || (transaction ?: ADDING) in saves.refused } }
     // Read once: what is typed stays, whatever is saved meanwhile.
-    var opened by remember(transaction) { mutableStateOf<OpenForm?>(sent?.open) }
+    var opened by remember(transaction) { mutableStateOf(kept?.open) }
     val result by read(pages, transaction) { pages.openForm(transaction, today) to pages.choices() }
-    val title = if (transaction == null) "Add a payment" else "Change the payment"
     ReadContent(result) { [open, choices] ->
         LaunchedEffect(open) { if (opened == null) opened = open }
         val shown = opened
-        if (shown == null) {
+        // Held here, as the title says which of the two forms this is.
+        val typed = remember(shown) { shown?.let { mutableStateOf(kept?.form ?: it.form) } }
+        val title = title(transaction, typed?.value)
+        if (shown == null || typed == null) {
             DetailPage(title, back = back) { if (open == null) item { Words("This payment is gone") } }
         } else {
             DetailPage(title, back = back) {
-                item { Fields(pages, shown, sent?.form ?: shown.form, choices, today, onSend) }
+                item { Fields(pages, shown, typed, choices, today, onSend) }
             }
         }
     }
+}
+
+private fun title(
+    transaction: Long?,
+    form: PaymentForm?,
+): String {
+    val what = if (form?.exchange == true) "exchange" else "payment"
+    return if (transaction == null) "Add ${if (form?.exchange == true) "an" else "a"} $what" else "Change the $what"
 }
 
 @Composable
 private fun PaneScope.Fields(
     pages: TransactionPages,
     open: OpenForm,
-    start: PaymentForm,
+    typed: MutableState<PaymentForm>,
     choices: Choices,
     today: LocalDate,
     onSend: (Sent) -> Unit,
 ) {
-    var form by remember(open) { mutableStateOf(start) }
+    var form by typed
     var problems by remember(open) { mutableStateOf(FormProblems()) }
+    var asked by remember(open) { mutableStateOf<AccountScope?>(null) }
+    val scope = rememberCoroutineScope()
+
+    fun symbol(asset: Long): String =
+        choices.assets
+            .firstOrNull { it.id == asset }
+            ?.symbol
+            .orEmpty()
+
+    fun saved(everywhere: AccountScope? = null) {
+        onSend(Sent(open, form))
+        pages.save(open, form, today, everywhere)
+        close()
+    }
 
     fun send() {
-        problems = pages.problems(open, form, today)
+        problems = pages.problems(open, form, today, ::symbol)
         if (!problems.none) return
-        onSend(Sent(open, form))
-        pages.save(open, form, today)
-        close()
+        scope.launch {
+            val question = pages.accountScope(open, form)
+            if (question == null) saved() else asked = question
+        }
+    }
+    asked?.let { question ->
+        ScopeDialog(
+            question,
+            onThis = {
+                asked = null
+                saved()
+            },
+            onAll = {
+                asked = null
+                saved(question)
+            },
+            onFile = { source ->
+                asked = null
+                open(SourceRef(source))
+            },
+            onCancel = { asked = null },
+        )
     }
     val adding = open.transaction == null
     Form(PageAction(if (adding) "Add" else "Save", run = ::send), onCancel = { close() }) {
-        open.locked?.let { Words(it, style = Theme.type.small, color = Theme.colours.quiet) }
-        if (open.locked == null) {
-            AccountPicker("From", form.from, choices.accounts, problems.from) { form = form.copy(from = it) }
-            AccountPicker("To", form.to, choices.accounts, problems.to) {
-                form = form.copy(to = it)
-            }
-            val symbol = choices.assets.firstOrNull { it.id == form.asset }?.symbol
-            AmountInput(form.amount, { form = form.copy(amount = it) }, symbol.orEmpty(), problem = problems.amount)
-            Picker(
-                "In",
-                symbol.orEmpty(),
-                { query ->
-                    PickerRows(
-                        choices.assets.matching(query) { it.symbol }.mapNotNull { asset ->
-                            asset.id?.let { id -> PickerRow(asset.symbol) { form = form.copy(asset = id) } }
-                        },
-                    )
-                },
-                error = problems.asset,
-            )
-        }
+        val change = { changed: PaymentForm -> form = changed }
+        Amounts(open, form, choices, problems, change)
+        problems.whole?.let { if (!form.more) Words(it, color = Theme.colours.wrong) }
+        SaidUnder(open, form, FieldAt.Date, change)
         DateInput(form.date, { form = form.copy(date = it) }, today)
         TimeInput(form.time, { form = form.copy(time = it) })
         problems.date?.let { Words(it, color = Theme.colours.wrong) }
         TextInput(form.description, { form = form.copy(description = it) }, "Description", error = problems.description)
+        SaidUnder(open, form, FieldAt.Description, change)
         CategoryPicker(form.category, choices) { form = form.copy(category = it) }
         // A new payment to someone takes the category that the last one to them was given.
         val payee = (form.to as? FormAccount.Known)?.id
@@ -117,7 +164,106 @@ private fun PaneScope.Fields(
                 if (form.category == null) form = form.copy(category = suggested)
             }
         }
+        if (adding) {
+            SamePayment(pages, form, today) { found ->
+                onSend(Sent(open, form, left = true))
+                open(TransactionRef(found))
+            }
+        }
         Details(form.details) { form = form.copy(details = it) }
+        AddMore(open, form, change)
+    }
+}
+
+/** What turns the form of two accounts into the one of more, and what an amount was made of. */
+@Composable
+private fun AddMore(
+    open: OpenForm,
+    form: PaymentForm,
+    onChange: (PaymentForm) -> Unit,
+) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        Words("Add", style = Theme.type.small, color = Theme.colours.quiet)
+        if (!form.more) {
+            TextAction(PageAction("Another account") { onChange(form.copy(more = true).withLine(Side.RECEIVED)) })
+        }
+        TextAction(PageAction("A fee") { onChange(form.withFee()) })
+        if (!form.more &&
+            form.received
+                .firstOrNull()
+                ?.parts
+                .isNullOrEmpty()
+        ) {
+            TextAction(PageAction("What it was made of") { onChange(form.withPart()) })
+        }
+        TextAction(PageAction("A detail") { onChange(form.copy(details = form.details + FormDetail("", ""))) })
+        // What a source says was an exchange stays one; what a person typed can be taken back.
+        if (!form.exchange) {
+            TextAction(PageAction("It is an exchange") { onChange(form.copy(more = true, exchange = true)) })
+        } else if (open.transaction == null) {
+            TextAction(PageAction("It is a payment") { onChange(form.copy(exchange = false)) })
+        }
+    }
+}
+
+/** What the source says under a field that a person changed, and the way back to it. */
+@Composable
+internal fun SaidUnder(
+    open: OpenForm,
+    form: PaymentForm,
+    at: FieldAt,
+    onChange: (PaymentForm) -> Unit,
+) {
+    open.corrections.filter { it.at == at && !form.putBack.containsAll(it.decisions) }.forEach { correction ->
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Words(correction.says, style = Theme.type.small, color = Theme.colours.quiet)
+            TextAction(PageAction("Put back") { onChange(correction.putBack(form)) })
+        }
+    }
+}
+
+@Composable
+private fun SamePayment(
+    pages: TransactionPages,
+    form: PaymentForm,
+    today: LocalDate,
+    onSee: (Long) -> Unit,
+) {
+    var found by remember { mutableStateOf(emptyList<AlreadyThere>()) }
+    LaunchedEffect(form.date, form.from, form.to, form.amount, form.asset, form.more) {
+        found = pages.alreadyThere(form, today)
+    }
+    found.forEach { same -> Notice(same.words, action = PageAction("See it") { onSee(same.transaction) }) }
+}
+
+@Composable
+private fun ScopeDialog(
+    question: AccountScope,
+    onThis: () -> Unit,
+    onAll: () -> Unit,
+    onFile: (Long) -> Unit,
+    onCancel: () -> Unit,
+) {
+    val statement = question.statement
+    AppDialog(
+        "How far does this go?",
+        onDismiss = onCancel,
+        buttons = {
+            TextAction(PageAction("Cancel", run = onCancel))
+            if (statement != null) {
+                TextAction(PageAction("Open the file") { onFile(statement.source) })
+            } else {
+                TextAction(PageAction("All ${question.count} that say ${question.old.name}", run = onAll))
+            }
+            TextAction(PageAction("Only this payment", run = onThis))
+        },
+    ) {
+        if (statement != null) {
+            Words("${question.old.name}'s own statement, ${statement.name}, lists this payment.")
+            Words("If the whole file was for another account, change that at the file.")
+        } else {
+            Words("${question.old.name} becomes ${question.new.name}.")
+        }
     }
 }
 
@@ -128,6 +274,7 @@ internal fun AccountPicker(
     accounts: List<AccountChoice>,
     error: String?,
     onChoose: (FormAccount) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Picker(
         label,
@@ -147,6 +294,7 @@ internal fun AccountPicker(
                 if (new) listOf(PickerRow("+ New account: $typed") { onChoose(FormAccount.Typed(typed)) }) else emptyList(),
             )
         },
+        modifier,
         error = error,
     )
 }
@@ -190,5 +338,4 @@ private fun Details(
             TextAction(PageAction("Remove") { onChange(details.filterIndexed { at, _ -> at != index }) })
         }
     }
-    TextAction(PageAction("Add a detail") { onChange(details + FormDetail("", "")) })
 }

@@ -2417,10 +2417,10 @@ app/ui/foundation/src/commonTest/kotlin/com/moneymanager/ui/util/PasswordFieldTe
 
 == Transactions: the list, the form, links and orders
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/BreakdownTest.kt
-  aWholesItemsAreItsBreakdownLinksPrimaryEnds
-  aBreakdownIsImportedWhenAnItemCameFromAnImport
-  theBreakdownPillOpensTheItemsUnderTheRow
-  theDialogTotalsTheItemsAndAddsTheRemainder
+  aWholesItemsAreItsBreakdownLinksPrimaryEnds -> pages/transactions/src/jvmTest/kotlin/com/moneymanager/pages/transactions/FormTest.kt: what an amount was made of is typed apart from what a file says
+  aBreakdownIsImportedWhenAnItemCameFromAnImport -> differs
+  theBreakdownPillOpensTheItemsUnderTheRow -> screens/transactions/src/jvmTest/kotlin/com/moneymanager/screens/transactions/PaymentFormScreensTest.kt: what an amount was made of is shown under it on the page
+  theDialogTotalsTheItemsAndAddsTheRemainder -> pages/transactions/src/jvmTest/kotlin/com/moneymanager/pages/transactions/FormTest.kt: what an amount was made of is typed apart from what a file says
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/ManualEntriesScreenTest.kt
   taking the suggested other side of an unnamed exchange books it and stores the match -> core/engine/src/jvmTest/kotlin/com/moneymanager/core/engine/ToDoDecisionsTest.kt: the other half of an exchange is suggested
   reopening Manual Entries shows the suggestions found before without looking again -> differs
@@ -2454,11 +2454,11 @@ app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactio
   pickerWithNoMatchingTransferSaysSo
   existingReversalShowsItsOtherSideAndUnlinkDeletesIt
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/TradeEditorTest.kt
-  tradeEditor_displaysAssociatedFees
-  tradeRow_editButtonOpensTradeEditorForTradeId
-  deleteButton_reportsTheRowItWasClickedOn
-  tradeEditor_savesEditedDescriptionThroughImportEngine
-  transactionEditDialog_keepsCryptoAssetWhenEditingDescription
+  tradeEditor_displaysAssociatedFees -> screens/transactions/src/jvmTest/kotlin/com/moneymanager/screens/transactions/PaymentFormScreensTest.kt: an exchange opens on its form with its fee and saves a new description
+  tradeRow_editButtonOpensTradeEditorForTradeId -> screens/transactions/src/jvmTest/kotlin/com/moneymanager/screens/transactions/PaymentFormScreensTest.kt: an exchange opens on its form with its fee and saves a new description
+  deleteButton_reportsTheRowItWasClickedOn -> screens/transactions/src/jvmTest/kotlin/com/moneymanager/screens/transactions/PaymentFormScreensTest.kt: a typed payment is removed only once the person agrees
+  tradeEditor_savesEditedDescriptionThroughImportEngine -> screens/transactions/src/jvmTest/kotlin/com/moneymanager/screens/transactions/PaymentFormScreensTest.kt: an exchange opens on its form with its fee and saves a new description
+  transactionEditDialog_keepsCryptoAssetWhenEditingDescription -> pages/transactions/src/jvmTest/kotlin/com/moneymanager/pages/transactions/FormTest.kt: an exchange is added with a fee in a third coin and is shown as one
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/TradeRowTest.kt
   tradeRow_showsBothLegs_andTransferRowShowsOne
   tradeAndTransferRows_lineUpTheirAmountAndBalanceColumns
@@ -2490,11 +2490,11 @@ app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactio
   passThroughBadges_distinguishFundingAndSpend_andEachLinksToTheOther
   clickingFeeBadge_whenLinkedTransferAlreadyInList_doesNotNavigate
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/TransactionRemovalTest.kt
-  deleteTransaction_confirmingDeletesTheTransferThroughImportEngine
-  deleteTransaction_cancellingLeavesTheTransferAlone
+  deleteTransaction_confirmingDeletesTheTransferThroughImportEngine -> screens/transactions/src/jvmTest/kotlin/com/moneymanager/screens/transactions/PaymentFormScreensTest.kt: a typed payment is removed only once the person agrees
+  deleteTransaction_cancellingLeavesTheTransferAlone -> screens/transactions/src/jvmTest/kotlin/com/moneymanager/screens/transactions/PaymentFormScreensTest.kt: a typed payment is removed only once the person agrees
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/TransactionScreenActionsTest.kt
   accountTransactionsScreen_reportsTransactionsReady_onceTheFirstPageLoads
-  breakDownButton_booksTheItemsTypedThroughTheImportEngine
+  breakDownButton_booksTheItemsTypedThroughTheImportEngine -> pages/transactions/src/jvmTest/kotlin/com/moneymanager/pages/transactions/FormTest.kt: what an amount was made of is typed apart from what a file says
   auditOfATransferWhoseAccountWasMergedAway_drawsThatAccountStruckThrough
 
 == Accounts, categories, assets
