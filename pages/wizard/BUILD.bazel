@@ -32,6 +32,7 @@ kmp_library(
         "//core/cloud",
         "//core/engine",
         "//core/session",
+        "//core/strategy",
         "//pages/frame",
         "//pages/parts",
         "//pages/setup",

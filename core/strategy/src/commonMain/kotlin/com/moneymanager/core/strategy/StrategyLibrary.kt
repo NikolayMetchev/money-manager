@@ -30,6 +30,8 @@ data class LibraryItem(
     /** For a conflict, where the cloud's copy differs from this database's. */
     val differences: List<String> = emptyList(),
     val problems: List<String> = emptyList(),
+    /** [differences] with what each side has there. */
+    val parts: List<DifferingPart> = emptyList(),
 )
 
 /**
@@ -177,13 +179,13 @@ class StrategyLibrary(
                 hereSum == baseline -> if (thereSum == null) LibraryState.REMOVED_THERE else LibraryState.CHANGED_THERE
                 else -> LibraryState.CONFLICT
             }
-        val differences =
+        val parts =
             if (state == LibraryState.CONFLICT && here != null && remote != null) {
-                differences(here.strategy, remote.strategy)
+                differingParts(here.strategy, remote.strategy)
             } else {
                 emptyList()
             }
-        return Entry(name, LibraryItem(name, state, differences), here, remote, file)
+        return Entry(name, LibraryItem(name, state, parts.map { it.path }, parts = parts), here, remote, file)
     }
 
     private companion object {

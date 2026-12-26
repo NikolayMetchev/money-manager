@@ -35,6 +35,7 @@ import com.moneymanager.pages.pay.PayPages
 import com.moneymanager.pages.search.SearchPages
 import com.moneymanager.pages.setup.CataloguePages
 import com.moneymanager.pages.setup.SetupPages
+import com.moneymanager.pages.setup.SharingPages
 import com.moneymanager.pages.sources.ReportRef
 import com.moneymanager.pages.sources.SOURCE_FILTER
 import com.moneymanager.pages.spending.SpendingPages
@@ -44,6 +45,7 @@ import com.moneymanager.pages.todo.ToDoSaves
 import com.moneymanager.pages.transactions.TransactionPages
 import com.moneymanager.pages.why.WhyPages
 import com.moneymanager.pages.wizard.WizardPages
+import com.moneymanager.remotestorage.RemoteStorageProviderFactory
 import com.moneymanager.screens.accounts.AccountsScreens
 import com.moneymanager.screens.checks.ChecksScreens
 import com.moneymanager.screens.frame.Screens
@@ -51,6 +53,7 @@ import com.moneymanager.screens.history.HistoryScreens
 import com.moneymanager.screens.overview.OverviewScreens
 import com.moneymanager.screens.pay.PayScreens
 import com.moneymanager.screens.search.SearchScreens
+import com.moneymanager.screens.setup.SetupOutside
 import com.moneymanager.screens.setup.SetupScreens
 import com.moneymanager.screens.sources.SourceScreens
 import com.moneymanager.screens.spending.SpendingScreens
@@ -66,6 +69,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.todayIn
+import java.awt.Toolkit
+import java.awt.datatransfer.StringSelection
 import java.util.Currency
 import java.util.Locale
 import kotlin.time.Clock
@@ -76,6 +81,7 @@ internal class App(
     val cloud: CloudDatabases,
     val vault: CredentialVault,
     val account: CloudAccount?,
+    val providers: RemoteStorageProviderFactory,
     val scope: CoroutineScope,
 ) {
     var appearance by mutableStateOf(memory.device[APPEARANCE])
@@ -107,7 +113,16 @@ internal class Session(
     private val why = WhyPages(ledger, stamp)
     private val evidence = EntityEvidence(why)
     private val catalogue = CataloguePages(ledger, app.device) { Catalogue() }
-    private val setup = SetupPages(ledger, stamp, app.memory, computersName(), catalogue) { app.appearance = it }
+    private val sharing = SharingPages(database, remembered, app.account, app.providers)
+    private val setup =
+        SetupPages(ledger, stamp, app.memory, computersName(), catalogue, app.vault, sharing) { app.appearance = it }
+
+    private val setupOutside =
+        SetupOutside(
+            download = { sources.runs.download(connections = setOf(it)) },
+            review = sources.runs::review,
+            copy = { Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(it), null) },
+        )
 
     val people = LedgerPages(database)::people
 
@@ -136,6 +151,8 @@ internal class Session(
             sources.pages,
             currency = runCatching { Currency.getInstance(Locale.getDefault()).currencyCode }.getOrNull(),
             timeZone = TimeZoneContext.System.currentTimeZone().id,
+            connections = setup.connections,
+            sharing = sharing,
         )
 
     /** The places, as the frame shows them. [runWizard] starts the wizard again. */
@@ -166,7 +183,7 @@ internal class Session(
             },
             toDo,
             history,
-            SetupScreens(setup, evidence, runWizard),
+            SetupScreens(setup, evidence, runWizard, setupOutside),
         )
     }
 }

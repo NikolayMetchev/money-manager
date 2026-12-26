@@ -5,11 +5,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.moneymanager.core.queries.CategoryFilter
+import com.moneymanager.core.queries.TransactionFilter
 import com.moneymanager.pages.setup.CategoryLine
 import com.moneymanager.pages.setup.CategoryRef
 import com.moneymanager.pages.setup.CategoryTree
 import com.moneymanager.pages.setup.Option
 import com.moneymanager.pages.setup.SetupPages
+import com.moneymanager.pages.spending.SpendingCategoryRef
+import com.moneymanager.pages.transactions.TransactionListRef
 import com.moneymanager.screens.frame.PaneScope
 import com.moneymanager.screens.frame.ReadContent
 import com.moneymanager.screens.parts.Asking
@@ -37,13 +41,14 @@ internal fun PaneScope.CategoryPane(
             return@ReadContent
         }
         PageColumn {
-            PageHeading(
-                line.name,
-                facts = listOf(if (line.payments == 1) "1 payment" else "${line.payments} payments"),
-                back = back,
-            )
+            PageHeading(line.name, back = back)
             if (asking.busy) WorkingOut()
             line.parent?.let { parent -> LinkRow("In ${tree.path(parent)}", onClick = { open(CategoryRef(parent)) }) }
+            LinkRow(
+                if (line.payments == 1) "1 payment" else "${line.payments} payments",
+                onClick = { open(TransactionListRef(TransactionFilter(category = CategoryFilter.Of(line.id)))) },
+            )
+            LinkRow("What was spent", onClick = { open(SpendingCategoryRef(line.id)) })
             LinkRow("Rename", onClick = { dialog = CategoryDialog.RENAME }, writes = true)
             LinkRow("Move to…", onClick = { dialog = CategoryDialog.MOVE }, writes = true)
             LinkRow("Add one inside", onClick = { dialog = CategoryDialog.ADD }, writes = true)

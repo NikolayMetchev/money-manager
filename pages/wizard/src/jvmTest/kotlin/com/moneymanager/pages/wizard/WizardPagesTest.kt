@@ -100,7 +100,8 @@ class WizardPagesTest {
             assertEquals(Opened.Done, first.start().start())
             val pages = first.wizard()
             val wizard = pages.wizard()
-            assertEquals(WizardStep.entries, wizard.steps)
+            // Nothing downloads yet, so there is no step for connections.
+            assertEquals(WizardStep.entries - WizardStep.CONNECTIONS, wizard.steps)
             assertEquals(setOf(WizardStep.DATABASE), wizard.done)
             assertFalse(StatusQueries(first.ledger.database).status().setUp)
             first.memory.device[LAST_PLACE] = Place.ACCOUNTS

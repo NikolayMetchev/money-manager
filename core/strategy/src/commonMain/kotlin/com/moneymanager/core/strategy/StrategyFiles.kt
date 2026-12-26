@@ -8,8 +8,6 @@ import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.credentialvault.VaultState
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -140,40 +138,3 @@ internal fun stored(
     } catch (e: StrategyException) {
         StoredStrategy.Unreadable(name, e.problems)
     }
-
-/** The paths at which two strategies differ, read from their canonical JSON. A rule's position is part of its path. */
-fun differences(
-    old: Strategy,
-    new: Strategy,
-): List<String> {
-    val found = mutableListOf<String>()
-    compare("", Json.parseToJsonElement(StrategyJson.write(old)), Json.parseToJsonElement(StrategyJson.write(new)), found)
-    return found
-}
-
-private fun compare(
-    path: String,
-    old: JsonElement?,
-    new: JsonElement?,
-    found: MutableList<String>,
-) {
-    if (old == new) return
-    when (old) {
-        is JsonObject -> {
-            if (new is JsonObject) {
-                for (key in (old.keys + new.keys).distinct()) compare(if (path.isEmpty()) key else "$path.$key", old[key], new[key], found)
-                return
-            }
-        }
-
-        is JsonArray -> {
-            if (new is JsonArray && old.size == new.size) {
-                for (index in old.indices) compare("$path[$index]", old[index], new[index], found)
-                return
-            }
-        }
-
-        else -> {}
-    }
-    found += path.ifEmpty { "the strategy" }
-}

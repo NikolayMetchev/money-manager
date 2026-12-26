@@ -119,16 +119,17 @@ private suspend fun run(
     val vault = CredentialVaultImpl(FileVaultStorage(), ::vaultPathBesideDatabaseFile, settings)
     vault.bindToDatabase(defaultDatabaseFile().toString())
     val store = FileLedgerStore()
+    val providers = loopbackRemoteStorageProviderFactory(vault, SystemBrowserLauncher())
     val cloud =
         CloudDatabases(
             store,
             settings,
-            loopbackRemoteStorageProviderFactory(vault, SystemBrowserLauncher()),
+            providers,
             { memory.deviceName(computersName()) },
         )
     val databases = Databases(store, settings, cloud)
     val account = CloudAccount(GOOGLE_DRIVE_PROVIDER_ID).takeIf { GoogleOAuthDefaults.isConfigured }
-    val app = App(memory, cloud, vault, account, scope)
+    val app = App(memory, cloud, vault, account, providers, scope)
 
     // What can be opened without asking is opened before the window; anything else is chosen in it.
     var gone: String? = null
