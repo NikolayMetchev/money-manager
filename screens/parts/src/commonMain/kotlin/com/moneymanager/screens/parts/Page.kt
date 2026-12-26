@@ -2,6 +2,7 @@ package com.moneymanager.screens.parts
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -37,22 +39,44 @@ fun PageColumn(
     )
 }
 
-/** What a page is about: its name, the facts that tell it from others, and what can be done with it. */
+/**
+ * What a page is about: its name, the facts that tell it from others, and what can be done with it. [back] is drawn
+ * before the name, where there is somewhere to go back to.
+ */
 @Composable
 fun PageHeading(
     title: String,
     modifier: Modifier = Modifier,
     facts: List<String> = emptyList(),
     actions: List<PageAction> = emptyList(),
+    back: PageAction? = null,
 ) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-            Words(title, Modifier.semantics { heading() }, Theme.type.title)
-            if (facts.isNotEmpty()) {
-                Words(facts.joinToString("  ·  "), style = Theme.type.small, color = Theme.colours.quiet)
+        Row(Modifier.weight(1f)) {
+            if (back != null) BackMark(back)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Words(title, Modifier.semantics { heading() }, Theme.type.title)
+                if (facts.isNotEmpty()) {
+                    Words(facts.joinToString("  ·  "), style = Theme.type.small, color = Theme.colours.quiet)
+                }
             }
         }
         Actions(actions)
+    }
+}
+
+@Composable
+private fun BackMark(back: PageAction) {
+    Box(
+        Modifier
+            .clickable(enabled = back.enabled, role = Role.Button, onClick = back.run)
+            .semantics { contentDescription = back.label }
+            .touchable(34.dp)
+            .width(32.dp),
+        contentAlignment = Alignment.TopStart,
+    ) {
+        // Level with the middle of the name's first line.
+        Symbol(Icon.LEFT, Theme.colours.accent, Modifier.padding(top = 7.dp), size = 20.dp)
     }
 }
 

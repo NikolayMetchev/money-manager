@@ -2360,60 +2360,60 @@ app/tui/src/commonTest/kotlin/com/moneymanager/tui/TuiWidgetsTest.kt
 
 == Shared parts: pickers, dialogs, going back, passwords
 app/ui/components/src/commonTest/kotlin/com/moneymanager/ui/components/DateTimePickerFieldTest.kt
-  anEmptyField_showsNothingAndItsClearButtonIsDisabled
-  aValue_isShownAndClearResetsIt
-  withoutOnClear_thereIsNoClearButton
-  confirmingTheDatePicker_keepsTheValueAndItsSeconds
-  cancellingThePickers_changesNothing
-  confirmingTheTimePicker_keepsTheValue
-  aPickBeyondTheLimits_isClampedIntoThem
-  anEmptyField_startsFromTodayClampedIntoTheLimits
-  anEmptyEndBound_keepsTheEndOfTheDayDownToTheNanosecond
+  anEmptyField_showsNothingAndItsClearButtonIsDisabled -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/FormTest.kt: an_empty_date_shows_nothing_and_its_clear_is_disabled
+  aValue_isShownAndClearResetsIt -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/FormTest.kt: a_date_is_shown_and_clear_empties_it
+  withoutOnClear_thereIsNoClearButton -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/FormTest.kt: without_on_clear_there_is_no_clear
+  confirmingTheDatePicker_keepsTheValueAndItsSeconds -> differs
+  cancellingThePickers_changesNothing -> differs
+  confirmingTheTimePicker_keepsTheValue -> differs
+  aPickBeyondTheLimits_isClampedIntoThem -> differs
+  anEmptyField_startsFromTodayClampedIntoTheLimits -> differs
+  anEmptyEndBound_keepsTheEndOfTheDayDownToTheNanosecond -> differs
 app/ui/components/src/commonTest/kotlin/com/moneymanager/ui/components/SearchableDropdownTest.kt
-  typingNarrowsTheOptionsAndKeepsTheCreateRow
-  aLongListIsCappedAndScrollsUnderTheCreateRow
-  enterPicksTheFirstMatchOfTheTypedText
-  arrowKeysMoveThroughTheRows
-  enterOnAClosedDropdownSubmits
-  enterAroundAnOpenMenuLeavesTheKeyToTheMenu
-  escapeClosesTheMenuAndNotTheDialog
+  typingNarrowsTheOptionsAndKeepsTheCreateRow -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/PickerTest.kt: typing_narrows_the_options_and_keeps_the_create_row
+  aLongListIsCappedAndScrollsUnderTheCreateRow -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/PickerTest.kt: a_long_list_is_capped_and_scrolls_under_the_create_row
+  enterPicksTheFirstMatchOfTheTypedText -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/PickerTest.kt: enter_picks_the_first_match_of_the_typed_text
+  arrowKeysMoveThroughTheRows -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/PickerTest.kt: arrow_keys_move_through_the_rows
+  enterOnAClosedDropdownSubmits -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/PickerTest.kt: enter_on_a_closed_picker_submits
+  enterAroundAnOpenMenuLeavesTheKeyToTheMenu -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/PickerTest.kt: enter_in_a_form_is_the_menus_while_it_is_open_and_the_forms_after
+  escapeClosesTheMenuAndNotTheDialog -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/PickerTest.kt: escape_closes_the_menu_and_not_the_dialog
 app/ui/foundation/src/commonTest/kotlin/com/moneymanager/ui/foundation/CredentialVaultPromptHostTest.kt
-  a_locked_vault_prompts_for_the_password_and_rejects_a_wrong_one
-  cancelling_the_prompt_fails_the_request_and_leaves_the_vault_locked
-  without_a_file_the_prompt_creates_one_at_the_default_location
+  a_locked_vault_prompts_for_the_password_and_rejects_a_wrong_one -> screens/parts/src/jvmTest/kotlin/com/moneymanager/screens/parts/CredentialsPromptTest.kt: a_locked_file_asks_for_the_password_and_refuses_a_wrong_one
+  cancelling_the_prompt_fails_the_request_and_leaves_the_vault_locked -> screens/parts/src/jvmTest/kotlin/com/moneymanager/screens/parts/CredentialsPromptTest.kt: cancelling_fails_the_request_and_leaves_no_file
+  without_a_file_the_prompt_creates_one_at_the_default_location -> screens/parts/src/jvmTest/kotlin/com/moneymanager/screens/parts/CredentialsPromptTest.kt: without_a_file_one_is_made_where_it_is_offered
 app/ui/foundation/src/commonTest/kotlin/com/moneymanager/ui/foundation/NamedDatabaseDialogTest.kt
-  open lists only databases and returns the one picked
-  open says so when there are no databases
-  create gives a new name the db extension
-  create keeps an extension already typed and refuses a blank name
-  open or create opens an existing database
-  open or create creates the default database when there are none
-  open or create can be cancelled
+  open lists only databases and returns the one picked -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/DialogTest.kt: only_those_with_the_suffix_are_offered_and_the_one_picked_is_returned
+  open says so when there are no databases -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/DialogTest.kt: it_says_so_when_there_is_none
+  create gives a new name the db extension -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/DialogTest.kt: a_new_name_gets_the_suffix
+  create keeps an extension already typed and refuses a blank name -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/DialogTest.kt: a_suffix_already_typed_is_kept_and_a_blank_name_is_refused
+  open or create opens an existing database -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/DialogTest.kt: with_both_one_that_is_there_can_be_opened
+  open or create creates the default database when there are none -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/DialogTest.kt: with_none_there_the_proposed_one_can_be_made
+  open or create can be cancelled -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/DialogTest.kt: it_can_be_cancelled
 app/ui/foundation/src/commonTest/kotlin/com/moneymanager/ui/navigation/NavigationHistoryTest.kt
-  backStackStartsWithInitialScreenAsCurrent
-  navigateToPushesScreenAndKeepsCurrentAsLastElement
-  navigateToSameScreenIsNoOp
-  navigateBackMovesCurrentToForwardStack
-  navigateBackAtStartReturnsFalseAndKeepsBackStackNonEmpty
-  navigateForwardRestoresScreenAfterBack
-  navigateForwardWithoutHistoryReturnsFalse
-  navigateToClearsForwardStack
-  replaceCurrentScreenSwapsLastEntryWithoutTouchingHistory
-  aLinkToAnotherSubTabIsAStepBackReturnsFrom
+  backStackStartsWithInitialScreenAsCurrent -> pages/frame/src/commonTest/kotlin/com/moneymanager/pages/frame/NavigationTest.kt: it_starts_where_it_is_told_to_with_nowhere_to_go
+  navigateToPushesScreenAndKeepsCurrentAsLastElement -> pages/frame/src/commonTest/kotlin/com/moneymanager/pages/frame/NavigationTest.kt: opening_a_page_can_be_gone_back_from
+  navigateToSameScreenIsNoOp -> pages/frame/src/commonTest/kotlin/com/moneymanager/pages/frame/NavigationTest.kt: opening_the_page_that_is_open_changes_nothing
+  navigateBackMovesCurrentToForwardStack -> pages/frame/src/commonTest/kotlin/com/moneymanager/pages/frame/NavigationTest.kt: going_back_leaves_the_way_forward
+  navigateBackAtStartReturnsFalseAndKeepsBackStackNonEmpty -> pages/frame/src/commonTest/kotlin/com/moneymanager/pages/frame/NavigationTest.kt: going_back_at_the_start_changes_nothing
+  navigateForwardRestoresScreenAfterBack -> pages/frame/src/commonTest/kotlin/com/moneymanager/pages/frame/NavigationTest.kt: going_forward_returns_to_what_was_left
+  navigateForwardWithoutHistoryReturnsFalse -> pages/frame/src/commonTest/kotlin/com/moneymanager/pages/frame/NavigationTest.kt: going_forward_with_nothing_ahead_changes_nothing
+  navigateToClearsForwardStack -> pages/frame/src/commonTest/kotlin/com/moneymanager/pages/frame/NavigationTest.kt: opening_something_new_forgets_the_way_forward
+  replaceCurrentScreenSwapsLastEntryWithoutTouchingHistory -> differs
+  aLinkToAnotherSubTabIsAStepBackReturnsFrom -> pages/frame/src/commonTest/kotlin/com/moneymanager/pages/frame/NavigationTest.kt: closing_a_page_reached_from_elsewhere_opens_what_is_under_it
 app/ui/foundation/src/commonTest/kotlin/com/moneymanager/ui/navigation/ScreenSerializationTest.kt
-  everyScreenSubtypeRoundTripsThroughTheNavKeySerializer
+  everyScreenSubtypeRoundTripsThroughTheNavKeySerializer -> differs
 app/ui/foundation/src/commonTest/kotlin/com/moneymanager/ui/tasks/TaskPanelTest.kt
-  taskPanel_showsElapsedTimeOnlyForRunningTasks
-  taskPanel_showsRunningChildrenUnderTheirParent
-  taskPanel_keepsFailedChildrenAndIssuesVisibleAfterTheParentFinishes
-  taskPanel_keepsAnOldRunningTaskVisibleBehindNewerFinishedOnes
+  taskPanel_showsElapsedTimeOnlyForRunningTasks -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/TaskStripTest.kt: only_a_running_task_says_how_long_it_has_taken_so_far
+  taskPanel_showsRunningChildrenUnderTheirParent -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/TaskStripTest.kt: the_running_parts_of_a_task_are_shown_under_it
+  taskPanel_keepsFailedChildrenAndIssuesVisibleAfterTheParentFinishes -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/TaskStripTest.kt: what_failed_stays_in_sight_after_the_task_has_finished
+  taskPanel_keepsAnOldRunningTaskVisibleBehindNewerFinishedOnes -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/TaskStripTest.kt: an_old_running_task_stays_in_sight_behind_newer_finished_ones
 app/ui/foundation/src/commonTest/kotlin/com/moneymanager/ui/util/ExposedDropdownMenuTest.kt
-  theWrapperShowsItsItems
+  theWrapperShowsItsItems -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/PickerTest.kt: it_shows_its_rows_when_opened
 app/ui/foundation/src/commonTest/kotlin/com/moneymanager/ui/util/PasswordFieldTest.kt
-  typingReportsTheTextToTheCaller
-  aValueSetByTheCallerReachesTheField
-  theHintsAndTheLabelAreShown
-  enterSubmitsWhenAnActionIsGiven
+  typingReportsTheTextToTheCaller -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/FormTest.kt: typing_a_password_reports_it_to_the_caller
+  aValueSetByTheCallerReachesTheField -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/FormTest.kt: a_password_set_by_the_caller_reaches_the_field
+  theHintsAndTheLabelAreShown -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/FormTest.kt: the_label_and_the_hints_of_a_password_are_shown
+  enterSubmitsWhenAnActionIsGiven -> screens/parts/src/commonTest/kotlin/com/moneymanager/screens/parts/FormTest.kt: enter_in_a_password_submits_when_something_is_given_to_do
 
 == Transactions: the list, the form, links and orders
 app/ui/transactions/src/commonTest/kotlin/com/moneymanager/ui/screens/transactions/BreakdownTest.kt
@@ -3013,12 +3013,12 @@ app/ui/settings/src/commonTest/kotlin/com/moneymanager/ui/screens/settings/Strat
 
 == Whole journeys through the app, the wizard, errors
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/ErrorScreenTest.kt
-  errorScreen_displaysErrorMessage
-  errorScreen_displaysFullException_whenProvided
-  errorScreen_doesNotDisplayExceptionDetails_whenNotProvided
-  errorScreen_truncatesLongExceptions
-  errorScreen_displaysMultilineErrorMessage
-  errorScreen_handlesEmptyErrorMessage
+  errorScreen_displaysErrorMessage -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/ErrorScreenTest.kt: it_says_why_the_app_could_not_start
+  errorScreen_displaysFullException_whenProvided -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/ErrorScreenTest.kt: what_the_error_said_of_itself_is_shown
+  errorScreen_doesNotDisplayExceptionDetails_whenNotProvided -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/ErrorScreenTest.kt: it_says_why_the_app_could_not_start
+  errorScreen_truncatesLongExceptions -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/ErrorScreenTest.kt: a_long_error_is_shortened
+  errorScreen_displaysMultilineErrorMessage -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/ErrorScreenTest.kt: a_message_of_several_lines_is_shown_whole
+  errorScreen_handlesEmptyErrorMessage -> screens/frame/src/commonTest/kotlin/com/moneymanager/screens/frame/ErrorScreenTest.kt: an_empty_message_still_says_that_it_could_not_start
 app/ui/core/src/commonTest/kotlin/com/moneymanager/ui/PasswordDialogsTest.kt
   closeDialog_asksForThePasswordOnlyToEncryptTheUpload
   closeDialog_focusesThePasswordField

@@ -291,6 +291,7 @@ kmp_modules(
         "//pages/parts:test_module",
         "//screens/parts:parts_module",
         "//screens/parts:test_module",
+        "//utils/compose/navigation:navigation_module",
     ],
     visibility = ["//visibility:public"],
 )

@@ -85,7 +85,7 @@ A check compares the list with the code and with this page. It fails when
 
 - [ ] What screens show, apart from how it looks: **29**. U6 to U28
 - [ ] The terminal: **24**. U30
-- [ ] Shared parts: pickers, dialogs, going back, passwords: **46**. U2, U3
+- [x] Shared parts: pickers, dialogs, going back, passwords: **46**. U2, U3
 - [ ] Transactions: the list, the form, links and orders: **62**. U8, U10, U14
 - [ ] Accounts, categories, assets: **82**. U10, U22, U26
 - [ ] Audit screens: **8**. U6, U20
@@ -179,3 +179,6 @@ differently](../differences/import-engine/README.md#what-will-behave-differently
 | Crypto.com: re-importing an order whose status changed updates it in place and bumps the revision | The order is updated in place and its revision goes up | Every record of the order is kept, and the newest says what it is | [Orders](../design/import-engine/strategies.md#orders) keep what each download said |
 | Crypto.com: a value with more precision than the asset's scale fails the import instead of rounding | The import fails | Its item is unread, and the rest are imported | [An amount with more than 18 decimals](../design/database/assets.md#amounts) is never rounded, and one item that cannot be read does not stop the others |
 | Crypto.com: reconciles an App to Exchange transfer into one internal transfer | A deposit from a blockchain address meets the app's record of a transfer to the exchange by amount and time | It is from that address; a deposit the exchange says came from the app meets the app's record | The exchange says where a deposit came from, and a match by amount and time paired movements that weren't one ([Crypto.com](../differences/import-engine/strategies.md#cryptocom-settled)) |
+| Date field: confirmingTheDatePicker_keepsTheValueAndItsSeconds; cancellingThePickers_changesNothing; confirmingTheTimePicker_keepsTheValue; aPickBeyondTheLimits_isClampedIntoThem; anEmptyField_startsFromTodayClampedIntoTheLimits; anEmptyEndBound_keepsTheEndOfTheDayDownToTheNanosecond | A date and a time are picked from a calendar and a clock, and a pick outside the limits is moved into them | A date is typed; one outside the limits is said to be, and left as typed | A transaction has a date and no time, and a form never changes what a person typed |
+| replaceCurrentScreenSwapsLastEntryWithoutTouchingHistory | A screen can be swapped for another without a step being remembered | Every page that is opened is a step that can be gone back from | Going back then always goes to what was in sight before |
+| everyScreenSubtypeRoundTripsThroughTheNavKeySerializer | The pages that were open are saved and restored | Only the place that was open is remembered | A page is one thing in a database that may have changed since; the place opens fresh |
