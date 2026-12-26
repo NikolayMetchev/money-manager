@@ -64,6 +64,8 @@ enum class ReportKind(
     ADDING("What this will do", "What this did", "Add"),
     REMOVING("What removing it will do", "What removing it did", "Remove"),
     RESTORING("What restoring it will do", "What restoring it did", "Restore"),
+    REMOVING_SEVERAL("What removing them will do", "What removing them did", "Remove"),
+    RESTORING_SEVERAL("What restoring them will do", "What restoring them did", "Restore"),
     UNDOING("What undoing it will do", "What undoing it did", "Undo"),
 }
 

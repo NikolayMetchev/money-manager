@@ -26,28 +26,37 @@ data class SourceGroup(
     val open: Boolean = true,
     /** Files of a folder that couldn't be read, so aren't sources yet. */
     val waiting: List<Pair<String, String>> = emptyList(),
+    /** How many it holds, such as `312 files`. */
+    val count: String = "",
+    /** How it stands, such as `Up to date until 1 July`. */
+    val standing: String = "",
 )
 
-/** The list as it is shown: grouped by where each comes from, newest first. [query] narrows it by name. */
+/** The list as it is shown: grouped by where each comes from, newest first, narrowed by [query] and [filter]. */
 fun sourceGroups(
     list: SourceList,
     query: String = "",
+    filter: SourceFilter = SourceFilter(),
 ): List<SourceGroup> {
-    val [removed, there] =
-        list.sources
-            .filter { matchesQuery(query, it.name, *it.places.map { place -> place.path }.toTypedArray()) }
-            .partition { it.state == SourceState.REMOVED }
-    val folderNames = (there.flatMap { source -> source.places.map { it.folderName } } + list.waiting.map { it.folder }).distinct()
+    val [removed, there] = list.sources.filter { list.shows(it, query, filter) }.partition { it.state == SourceState.REMOVED }
+    // A file that was never read is only known by its path, so most filters have nothing to say of it.
+    val unreadFiles =
+        list.waiting.filter {
+            matchesQuery(query, it.path) && filter.copy(state = null) == SourceFilter() &&
+                (filter.state == null || filter.state == ListState.NOT_ADDED)
+        }
+    val folderNames = (there.flatMap { source -> source.places.map { it.folderName } } + unreadFiles.map { it.folder }).distinct()
     val folders =
         folderNames.sorted().map { folder ->
+            val files = there.filter { source -> source.places.any { it.folderName == folder } }
+            val waiting = unreadFiles.filter { it.folder == folder }.map { it.path to it.reason }
             SourceGroup(
                 "folder:$folder",
                 folder,
-                there.filter { source -> source.places.any { it.folderName == folder } }.map(::line),
-                waiting =
-                    list.waiting
-                        .filter { it.folder == folder && matchesQuery(query, it.path) }
-                        .map { it.path to it.reason },
+                files.map(::line),
+                waiting = waiting,
+                count = count(files.size + waiting.size, "file"),
+                standing = if (waiting.isEmpty()) "" else "${waiting.size} can't be read",
             )
         }
     val alone = there.filter { it.places.isEmpty() }
@@ -57,12 +66,30 @@ fun sourceGroups(
             .groupBy { it.name }
             .entries
             .sortedBy { it.key }
-            .map { [name, downloads] -> SourceGroup("connection:$name", name, downloads.map(::line)) }
+            .map { [name, downloads] ->
+                val reached = downloads.mapNotNull { list.reaches[it.id] }.maxOrNull()
+                SourceGroup(
+                    "connection:$name",
+                    name,
+                    downloads.map(::line),
+                    count = count(downloads.size, "download"),
+                    standing = reached?.let { "Up to date until ${dateText(it)}" }.orEmpty(),
+                )
+            }
+
+    fun group(
+        key: String,
+        title: String,
+        sources: List<SourceItem>,
+        what: String,
+        open: Boolean = true,
+    ) = SourceGroup(key, title, sources.map(::line), open, count = count(sources.size, what))
+
     return folders + connections +
         listOf(
-            SourceGroup("by hand", "Added by hand", alone.filter { it.kind == SourceKind.FILE }.map(::line)),
-            SourceGroup("typed", "Typed by you", alone.filter { it.kind == SourceKind.TYPED }.map(::line), open = false),
-            SourceGroup("removed", "Removed", removed.map(::line), open = false),
+            group("by hand", "Added by hand", alone.filter { it.kind == SourceKind.FILE }, "file"),
+            group("typed", "Typed by you", alone.filter { it.kind == SourceKind.TYPED }, "source", open = false),
+            group("removed", "Removed", removed, "source", open = false),
         ).filter { it.lines.isNotEmpty() }
 }
 

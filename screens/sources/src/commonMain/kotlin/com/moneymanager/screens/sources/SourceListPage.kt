@@ -22,8 +22,10 @@ import com.moneymanager.pages.sources.CoverageRef
 import com.moneymanager.pages.sources.ReportRef
 import com.moneymanager.pages.sources.RunState
 import com.moneymanager.pages.sources.Runs
+import com.moneymanager.pages.sources.SourceFilter
 import com.moneymanager.pages.sources.SourcePages
 import com.moneymanager.pages.sources.SourceRef
+import com.moneymanager.pages.sources.chosenSources
 import com.moneymanager.pages.sources.sourceGroups
 import com.moneymanager.pages.sources.waitingCount
 import com.moneymanager.screens.frame.PaneScope
@@ -31,7 +33,6 @@ import com.moneymanager.screens.frame.ReadContent
 import com.moneymanager.screens.parts.AskDialog
 import com.moneymanager.screens.parts.CredentialsPrompt
 import com.moneymanager.screens.parts.Empty
-import com.moneymanager.screens.parts.FilterBar
 import com.moneymanager.screens.parts.Folded
 import com.moneymanager.screens.parts.LinkRow
 import com.moneymanager.screens.parts.ListRow
@@ -41,6 +42,8 @@ import com.moneymanager.screens.parts.PageHeading
 import com.moneymanager.screens.parts.PrimaryButton
 import com.moneymanager.screens.parts.Rule
 import com.moneymanager.screens.parts.TextAction
+import com.moneymanager.screens.parts.Theme
+import com.moneymanager.screens.parts.Words
 import kotlinx.coroutines.launch
 
 @Composable
@@ -49,6 +52,8 @@ internal fun PaneScope.SourceListPage(
     runs: Runs,
     vault: CredentialVault,
     folders: Boolean,
+    filter: SourceFilter,
+    onFilter: (SourceFilter) -> Unit,
 ) {
     val run by runs.state.collectAsState()
     var changed by rememberSaveable { mutableStateOf(0) }
@@ -107,7 +112,7 @@ internal fun PaneScope.SourceListPage(
         }
         RunLine(run) { open(ReportRef) }
         LinkRow("What is covered", { open(CoverageRef) })
-        ReadContent(result) { list -> Sources(list) }
+        ReadContent(result) { list -> Sources(list, runs, filter.stillIn(list), onFilter) }
     }
 }
 
@@ -125,26 +130,45 @@ internal fun RunLine(
 }
 
 @Composable
-private fun PaneScope.Sources(list: SourceList) {
+private fun PaneScope.Sources(
+    list: SourceList,
+    runs: Runs,
+    filter: SourceFilter,
+    onFilter: (SourceFilter) -> Unit,
+) {
     var search by rememberSaveable { mutableStateOf("") }
     var turned by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    var ticked by rememberSaveable { mutableStateOf(emptyList<Long>()) }
     if (list.sources.isEmpty() && list.waiting.isEmpty()) {
         Empty("Nothing has been added yet. Add a file that your bank gave you.")
         return
     }
-    FilterBar(search, { search = it }, "Search sources")
+    SourceFilterBar(list, search, { search = it }, filter, onFilter)
     val waiting = waitingCount(list)
     if (waiting > 0) Notice("$waiting waiting to be added")
-    for (group in sourceGroups(list, search)) {
-        val open = (group.open != (group.key in turned)) || search.isNotEmpty()
+    val groups = sourceGroups(list, search, filter)
+    val shown = groups.flatMap { group -> group.lines.map { it.source } }
+    if (choosing) {
+        Chosen(list, runs, shown, ticked, { ticked = it }) {
+            choosing = false
+            ticked = emptyList()
+        }
+    } else if (shown.isNotEmpty()) {
+        TextAction(PageAction("Choose several") { choosing = true })
+    }
+    if (groups.isEmpty()) Empty("No source is like that")
+    for (group in groups) {
+        val open = (group.open != (group.key in turned)) || search.isNotEmpty() || filter != SourceFilter()
         Folded(
             group.title,
             open,
             { turned = if (group.key in turned) turned - group.key else turned + group.key },
-            says = "${group.lines.size + group.waiting.size}",
+            says = group.count,
             named = true,
         ) {
             Column {
+                if (group.standing.isNotEmpty()) Words(group.standing, style = Theme.type.small, color = Theme.colours.quiet)
                 for ([path, reason] in group.waiting) {
                     ListRow(path, about = reason, standing = Standing.DIFFERS)
                     Rule()
@@ -155,12 +179,46 @@ private fun PaneScope.Sources(list: SourceList) {
                         line.name,
                         about = line.about,
                         standing = Standing.DIFFERS.takeIf { line.wrong },
-                        chosen = chosen == ref,
-                        onClick = { open(ref) },
+                        chosen = !choosing && chosen == ref,
+                        ticked = (line.source in ticked).takeIf { choosing },
+                        onClick = {
+                            if (choosing) {
+                                ticked = if (line.source in ticked) ticked - line.source else ticked + line.source
+                            } else {
+                                open(ref)
+                            }
+                        },
                     )
                     Rule()
                 }
             }
         }
+    }
+}
+
+/** What can be done with the sources that are ticked. */
+@Composable
+private fun PaneScope.Chosen(
+    list: SourceList,
+    runs: Runs,
+    shown: List<Long>,
+    ticked: List<Long>,
+    tick: (List<Long>) -> Unit,
+    done: () -> Unit,
+) {
+    val chosen = chosenSources(list, ticked.toSet())
+
+    fun act(start: () -> Unit) {
+        start()
+        done()
+        open(ReportRef)
+    }
+    Words("${chosen.count} chosen", style = Theme.type.heading)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        TextAction(PageAction("All that are shown") { tick((ticked + shown).distinct()) })
+        TextAction(PageAction("Read again", chosen.readAgain.isNotEmpty()) { act { runs.readAgain(chosen.readAgain) } })
+        TextAction(PageAction("Remove…", chosen.remove.isNotEmpty()) { act { runs.remove(chosen.remove) } })
+        TextAction(PageAction("Restore…", chosen.restore.isNotEmpty()) { act { runs.restore(chosen.restore) } })
+        TextAction(PageAction("Done", run = done))
     }
 }

@@ -1,11 +1,15 @@
 package com.moneymanager.screens.sources
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.sources.CoverageRef
 import com.moneymanager.pages.sources.ReportRef
 import com.moneymanager.pages.sources.Runs
+import com.moneymanager.pages.sources.SourceFilter
 import com.moneymanager.pages.sources.SourcePages
 import com.moneymanager.pages.sources.SourceRef
 import com.moneymanager.screens.frame.PaneContent
@@ -18,8 +22,19 @@ class SourceScreens(
     private val vault: CredentialVault,
     /** Whether this device has folders that can be looked through. */
     private val folders: Boolean = true,
+    /** What narrowed the list last time. */
+    remembered: SourceFilter = SourceFilter(),
+    private val remember: (SourceFilter) -> Unit = {},
 ) : Screens {
-    override fun list(place: Place): PaneContent? = if (place == Place.SOURCES) ({ SourceListPage(pages, runs, vault, folders) }) else null
+    private var filter by mutableStateOf(remembered)
+
+    private fun narrow(to: SourceFilter) {
+        filter = to
+        remember(to)
+    }
+
+    override fun list(place: Place): PaneContent? =
+        if (place == Place.SOURCES) ({ SourceListPage(pages, runs, vault, folders, filter, ::narrow) }) else null
 
     override fun page(ref: PageRef): PaneContent? =
         when (ref) {

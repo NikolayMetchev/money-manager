@@ -5,6 +5,10 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.db.sql.SourceListing
 import com.moneymanager.core.model.SourceKey
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 enum class SourceState {
     IN_USE,
@@ -38,6 +42,10 @@ data class SourceItem(
     val addedAt: String,
     val device: String?,
     val places: List<SourcePlacing>,
+    /** The accounts it is a statement of, by their ids. */
+    val accounts: Set<Long> = emptySet(),
+    /** It is only compared with what is counted. */
+    val comparison: Boolean = false,
 )
 
 /** A file of a folder that couldn't be read, so isn't a source yet. */
@@ -47,10 +55,23 @@ data class WaitingFolderFile(
     val reason: String,
 )
 
+/** An account that the list of sources can be narrowed to. */
+data class ListedAccount(
+    val id: Long,
+    val name: String,
+    val owners: Set<Long>,
+)
+
 data class SourceList(
     /** Newest first, by the days they cover. */
     val sources: List<SourceItem>,
     val waiting: List<WaitingFolderFile>,
+    /** The accounts of one's own that the sources are statements of, by name. */
+    val accounts: List<ListedAccount> = emptyList(),
+    /** Those who own one of [accounts], by their ids. */
+    val people: Map<Long, String> = emptyMap(),
+    /** Up to when each download fetched everything, by its source. */
+    val reaches: Map<Long, LocalDate> = emptyMap(),
 )
 
 data class SourceEvent(
@@ -113,6 +134,8 @@ private fun SourceListing.item(places: List<SourcePlacing>): SourceItem =
         added_at,
         device.ifEmpty { null },
         places,
+        emptySet(),
+        compares,
     )
 
 internal suspend fun MoneyManagerDatabase.sourceOverview(id: Long): SourceOverview? {
@@ -126,3 +149,46 @@ internal suspend fun MoneyManagerDatabase.sourceOverview(id: Long): SourceOvervi
         queriesQueries.sourceHistory(id).awaitAsList().map { SourceEvent(it.id, it.happened_at, it.device, it.action) },
     )
 }
+
+/** Everything the app has been told, with what the list can be narrowed by. */
+internal suspend fun MoneyManagerDatabase.sourceList(): SourceList {
+    val merges = merges(this)
+    val statements =
+        queriesQueries
+            .sourceStatementAccounts()
+            .awaitAsList()
+            .groupBy({ it.source_id }) { survivor(it.account_id, merges) }
+    val items = sourceItems(only = 0).map { it.copy(accounts = statements[it.id].orEmpty().toSet()) }
+    val named = queriesQueries.allAccountNames().awaitAsList().associate { it.id to it.name }
+    val owners =
+        queriesQueries
+            .everyOwner()
+            .awaitAsList()
+            .groupBy({ survivor(it.account_id, merges) }, { survivor(it.person_id, merges) })
+    // An account that a source is a statement of is one of ours.
+    val accounts =
+        items
+            .flatMapTo(mutableSetOf()) { it.accounts }
+            .mapNotNull { id -> named[id]?.let { ListedAccount(id, it, owners[id].orEmpty().toSet()) } }
+            .sortedWith(compareBy({ it.name.lowercase() }, { it.id }))
+    val owning = accounts.flatMapTo(mutableSetOf()) { it.owners }
+    return SourceList(
+        items,
+        queriesQueries.waitingFolderFiles().awaitAsList().map { WaitingFolderFile(it.folder_name, it.path, it.reason) },
+        accounts,
+        queriesQueries
+            .everyPerson()
+            .awaitAsList()
+            .filter { it.id in owning }
+            .associate { it.id to it.name },
+        reaches(),
+    )
+}
+
+internal suspend fun MoneyManagerDatabase.reaches(): Map<Long, LocalDate> =
+    queriesQueries
+        .downloadReach()
+        .awaitAsList()
+        .mapNotNull { reach ->
+            reach.covers_until?.let { reach.source_id to Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.UTC).date }
+        }.toMap()

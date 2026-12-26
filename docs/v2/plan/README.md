@@ -474,10 +474,19 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U12a. Build:** Sources, [what is covered](../design/ui/sources.md#what-is-covered): which days each account has a
   statement or a download for, and the holes. A bar for each account or strategy, a line for each kind of source, the
   sources of a day, what a balance says is missing, and "Add" for it. It takes over the old tests of the import timeline.
-- [ ] **U12b. Build:** the rest of [Sources](../design/ui/sources.md). Filters and choosing several, the groups' counts, a PDF's
-  pages and text, a SQLite file's tables, a whole answer of a download, choosing or making a strategy for a file nothing
-  reads, typing what can't be read, a download saved as a file, a folder's page and settings, Google Drive folders, adding
-  without asking, dropping files, and merging a new account into any of one's own.
+- [x] **U12b. Build:** Sources, [all sources](../design/ui/sources.md#all-sources) and [a source](../design/ui/sources.md#a-source).
+  The list is narrowed by kind, strategy, account, owner, days and state, which is remembered, each group says how many it
+  holds and how it stands, and several can be chosen and removed, restored or read again. A source shows its rows by what
+  became of them and by words, a PDF's pages and text, the tables of a SQLite file, and each request of a download with its
+  whole answer.
+- [ ] **U12c. A [file that nothing reads](../design/ui/sources.md#when-nothing-recognises-a-file).** How near it is to each
+  strategy, "Read it as", making a strategy from it, leaving it out, typing what can't be read, merging a new account into
+  any of one's own, and dropping files on the window.
+- [ ] **U12d. [Folders](../design/ui/sources.md#folders):** a folder's page and settings, Google Drive folders, downloading a
+  folder again, adding without asking, and leaving a file or a folder out.
+- [ ] **U12e. The rest of a [source's page](../design/ui/sources.md#a-source).** A file's rows under its columns, with an
+  Excel file's sheets and filters on a column, a download's items with what became of each, copying why one failed, a
+  download saved as a file and read back, and exporting files, several at once too.
 - [x] **U13. Design:** [To do](../design/ui/todo.md). One list in three parts, one answer for all that share a question, the
   form of each kind, refusing and putting off, and the same question on the transaction and the account.
 - [x] **U13a. "Are these one?" without matching everything again.** Every change matches everything anyway, so it keeps the
