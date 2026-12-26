@@ -66,7 +66,8 @@ internal class Cursor {
         if (line < 0) return top.coerceIn(0, (lines.size - rows).coerceAtLeast(0))
         // What stands above the first choosable line, such as its heading, is shown with it.
         if (line < rows && choosable(lines).firstOrNull() == line) return 0
-        return (line - down.coerceIn(0, (rows - 1).coerceAtLeast(0))).coerceAtLeast(0)
+        // A list that got shorter leaves no room empty below it while lines are hidden above.
+        return (line - down.coerceIn(0, (rows - 1).coerceAtLeast(0))).coerceIn(0, (lines.size - rows).coerceAtLeast(0))
     }
 
     /** How near the end (or with [fromStart] the start) the chosen line is, in choosable lines. */

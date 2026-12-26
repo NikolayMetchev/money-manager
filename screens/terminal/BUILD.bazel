@@ -3,6 +3,7 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 # gazelle:kmp_generate true
 # gazelle:kmp_targets linuxArm64 linuxX64 macosArm64 mingwX64
 # gazelle:kmp_plugins compose
+# gazelle:kmp_test_size large
 
 kmp_library(
     name = "terminal",
@@ -61,6 +62,7 @@ kmp_library(
 
 kmp_test(
     name = "test",
+    size = "large",
     associate = ":terminal",
     common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
     native_targets = [
@@ -87,6 +89,7 @@ kmp_test(
         "//pages/setup",
         "//pages/sources",
         "//pages/spending",
+        "//pages/todo",
         "//pages/wizard",
         "//test/core/cloud",
         "//test/core/db",

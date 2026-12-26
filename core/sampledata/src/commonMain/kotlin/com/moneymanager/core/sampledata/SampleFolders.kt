@@ -8,9 +8,14 @@ import com.moneymanager.core.engine.ImportRequest
 internal suspend fun SampleContext.addFolder() {
     val queries = database.importFoldersQueries
     val device = queries.deviceByInstallation(SAMPLE_DEVICE.installation).awaitAsOne().id
-    queries.insertFolder("Statements")
-    val folder = database.ledgerQueries.lastId().awaitAsOne()
-    queries.saveLocalFolder(folder, device, "/sample/Statements")
+    // In one transaction: the native driver reads on another connection, which knows no last id.
+    val folder =
+        database.transactionWithResult {
+            queries.insertFolder("Statements")
+            val made = database.ledgerQueries.lastId().awaitAsOne()
+            queries.saveLocalFolder(made, device, "/sample/Statements")
+            made
+        }
     queries.setFolderAccount(folder, "Monzo", account("Monzo"))
     val source = read(MARCUS_FILE, marcusCsv()).batch.source
     apply(

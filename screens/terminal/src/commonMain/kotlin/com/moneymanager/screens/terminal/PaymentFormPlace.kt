@@ -376,7 +376,11 @@ private suspend fun PlaceScope.send(
         }
     }
     pages.payments.save(open, state.form, pages.currentDay(), everywhere)
-    session.paymentForms.values.removeAll { it === state }
+    // A form opened again starts at its top, not at the line that saved the last one.
+    session.paymentForms.filterValues { it === state }.keys.toList().forEach {
+        session.paymentForms.remove(it)
+        session.cursors.remove(it)
+    }
     session.back()
 }
 

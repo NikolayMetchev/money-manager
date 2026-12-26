@@ -1,6 +1,7 @@
 package com.moneymanager.screens.terminal
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -127,7 +128,10 @@ fun TerminalApp(controller: TerminalController) {
             }
 
             picker != null -> {
-                if (!picker.handle(event, multiSelectRows(bodyHeight))) controller.database?.session?.picker = null
+                val done = !picker.handle(event, multiSelectRows(bodyHeight))
+                // What was chosen may have opened the next list, which stays.
+                val session = controller.database?.session
+                if (done && session?.picker === picker) session.picker = null
                 true
             }
 
@@ -209,10 +213,20 @@ private fun Body(
     val ledger by database.opened.databases.current
         .collectAsState()
     val open = ledger ?: return
-    val coroutines = rememberCoroutineScope()
+    val frames = rememberCoroutineScope()
     val locked by open.writeLocks.collectAsState()
     val pages = session.pages(open)
+    // What a key starts runs where the frames do, and as work of the database, which closing waits for.
+    val coroutines = remember(session) { session.work(frames.coroutineContext) }
     val scope = PlaceScope(session, pages, prompter, width, height, coroutines, locked != null)
+    CompositionLocalProvider(LocalDatabaseWork provides coroutines) { Pages(scope) }
+}
+
+/** The page that is shown, with what waits to be agreed to over it. */
+@Composable
+private fun Pages(scope: PlaceScope) {
+    val session = scope.session
+    val pages = scope.pages
     SaveWatch(scope, pages.payments.saves, "This changes more than this payment") { it }
     SaveWatch(scope, pages.spending.saves, "This changes more than these payments") { emptyList() }
     val proposal = session.proposal

@@ -134,7 +134,9 @@ private fun SourceList(
             buildList {
                 readable.forEach { now ->
                     add(
-                        Line(now.says, key = "read ${now.strategy}", open = { pages.runs.readAgain(now.sources) }),
+                        scope.saves(
+                            Line(now.says, key = "read ${now.strategy}", open = { pages.runs.readAgain(now.sources) }),
+                        ),
                     )
                 }
                 for (group in sourceGroups(list, state.query)) {
@@ -179,6 +181,8 @@ private fun SourceList(
 
     fun keys(event: KeyEvent): Boolean {
         val runs = pages.runs
+        // What these keys do saves, so none of them is offered while the database is locked.
+        if (scope.locked && event.key in setOf("n", "d", "a", "f", "g")) return true
         when (event.key) {
             "n" -> {
                 runs.lookForNew()
@@ -287,13 +291,17 @@ internal fun SourcePlace(
             }
         }
     val waiting = page?.overview?.source?.state == SourceState.NOT_ADDED
-    val offers =
+    val changes =
         listOfNotNull(
             if (!waiting) "r read again" else "r add it".takeIf { page.unread?.fits != false },
             "s read it as".takeIf { page?.unread?.readAs?.isNotEmpty() == true },
             if (waiting) "x leave it out" else "x remove",
             "t type what it says".takeIf { page?.pdf == true },
-            "p type it as a payslip or P60".takeIf { page?.typedAsPay == true && !scope.locked },
+            "p type it as a payslip or P60".takeIf { page?.typedAsPay == true },
+        )
+    val offers =
+        listOfNotNull(
+            *changes.takeUnless { scope.locked }.orEmpty().toTypedArray(),
             "e export".takeIf { page?.overview?.source?.kind in EXPORTED },
         )
     val header = listOfNotNull(page?.let { heading(it.overview.source.name) }, note(offers.joinToString(" · ")))
@@ -302,6 +310,7 @@ internal fun SourcePlace(
         val current = page ?: return false
         val runs = pages.runs
         val key = current.overview.source.key
+        if (scope.locked && event.key in setOf("r", "s", "x", "t", "p")) return true
         when (event.key) {
             "r" -> {
                 runs.readAgain(setOf(key))
@@ -349,7 +358,7 @@ private fun PlaceScope.typeFrom(
     key: String,
 ): Boolean {
     val typing = key == "t" && page.pdf
-    val asPay = key == "p" && page.typedAsPay && !locked
+    val asPay = key == "p" && page.typedAsPay
     if (typing) session.sourcesState.typing = source
     if (asPay) session.open(TypePayRef(source))
     return typing || asPay

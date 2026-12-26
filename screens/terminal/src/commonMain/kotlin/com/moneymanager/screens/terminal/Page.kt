@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import com.jakewharton.mosaic.layout.KeyEvent
 import com.jakewharton.mosaic.layout.onKeyEvent
 import com.jakewharton.mosaic.layout.size
@@ -16,7 +17,14 @@ import com.jakewharton.mosaic.ui.Column
 import com.moneymanager.core.db.Ledger
 import com.moneymanager.coroutines.ioDispatcher
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+
+/**
+ * What the open database's work is a child of. The database is closed only once all of it has ended: closing under a
+ * query that is still running crashes the native driver.
+ */
+internal val LocalDatabaseWork = staticCompositionLocalOf<CoroutineScope> { error("No database is open") }
 
 /** Reads for a page, and again after every change of the database and of [keys]. What was read stays while it is. */
 @Composable
@@ -27,11 +35,13 @@ internal fun <T> read(
 ): Read<T> {
     val marks = remember(ledger) { ledger.marks() }
     val mark by marks.collectAsState(initial = null)
+    val work = LocalDatabaseWork.current
     var result by remember { mutableStateOf(Read<T>()) }
     LaunchedEffect(ledger, mark, *keys) {
         result =
             try {
-                Read(withContext(ioDispatcher) { block() }, done = true)
+                val reading = work.async(ioDispatcher) { runCatching { block() } }
+                Read(reading.await().getOrThrow(), done = true)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (expected: Exception) {
