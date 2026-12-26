@@ -1,5 +1,10 @@
 package com.moneymanager.screens.accounts
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -7,12 +12,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.moneymanager.core.queries.UNIDENTIFIED_ACCOUNT
 import com.moneymanager.pages.accounts.AccountRef
 import com.moneymanager.pages.accounts.AccountsPages
 import com.moneymanager.pages.accounts.Choice
 import com.moneymanager.pages.accounts.MergeRef
 import com.moneymanager.pages.accounts.OrderRef
+import com.moneymanager.pages.accounts.PaymentWindow
+import com.moneymanager.pages.accounts.Unexplained
 import com.moneymanager.pages.accounts.UnidentifiedRef
+import com.moneymanager.pages.accounts.unexplained
 import com.moneymanager.pages.frame.TransactionRef
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.screens.frame.PageRead
@@ -22,6 +33,7 @@ import com.moneymanager.screens.parts.Choices
 import com.moneymanager.screens.parts.DetailPage
 import com.moneymanager.screens.parts.Empty
 import com.moneymanager.screens.parts.Form
+import com.moneymanager.screens.parts.LinkRow
 import com.moneymanager.screens.parts.ListRow
 import com.moneymanager.screens.parts.PageColumn
 import com.moneymanager.screens.parts.PageHeading
@@ -39,11 +51,42 @@ internal fun PaneScope.UnidentifiedPane(
     pages: AccountsPages,
     ref: UnidentifiedRef,
 ) {
-    var count by rememberSaveable(ref.name) { mutableStateOf(PAGE) }
-    val result by read(pages, ref, count) { pages.unidentified(ref.name, count) }
+    var older by rememberSaveable(ref.name) { mutableStateOf(0) }
+    val window = PaymentWindow(older)
+    val result by read(pages, ref, window) { pages.unidentified(ref.name, window) }
+    // Only what is on no account at all is something to explain. A name that no account has yet is not.
+    val missing by read(pages, ref) { ref.name.takeIf { it == UNIDENTIFIED_ACCOUNT }?.let { pages.unexplained(it) } }
+    val scrolling = rememberLazyListState()
+    OlderAsScrolled(scrolling, (result as? PageRead.Ready)?.value) { older++ }
     ReadContent(result) { payments ->
-        DetailPage(ref.name, facts = listOf("Not identified"), back = back) {
-            paymentLines(this@UnidentifiedPane, PageRead.Ready(payments)) { count += PAGE }
+        val unexplained = (missing as? PageRead.Ready)?.value
+        val facts = unexplained?.let { "${it.payments} payments to explain" } ?: "Not identified"
+        DetailPage(ref.name, facts = listOf(facts), back = back, state = scrolling) {
+            if (unexplained != null) unexplainedPart(this@UnidentifiedPane, unexplained)
+            paymentLines(this@UnidentifiedPane, PageRead.Ready(payments), ReadMore({ older++ }, {}))
+        }
+    }
+}
+
+private fun LazyListScope.unexplainedPart(
+    scope: PaneScope,
+    unexplained: Unexplained,
+) {
+    item("unexplained") {
+        Column(Modifier.padding(bottom = 10.dp)) {
+            if (unexplained.came.isNotEmpty()) {
+                ListRow("Money that came, from nobody knows where", amounts = unexplained.came)
+            }
+            if (unexplained.went.isNotEmpty()) ListRow("Money that went, nobody knows where", amounts = unexplained.went)
+            for (group in unexplained.groups) {
+                val count = if (group.payments == 1) "1 payment" else "${group.payments} payments"
+                val question = group.question
+                if (question == null) {
+                    ListRow(group.title, about = count)
+                } else {
+                    LinkRow(group.title, onClick = { scope.open(question) }, says = count)
+                }
+            }
         }
     }
 }
@@ -58,7 +101,9 @@ internal fun PaneScope.OrderPane(
         if (order == null) {
             DetailPage("This order is gone", back = back)
         } else {
-            DetailPage(order.title, facts = order.facts, back = back) {
+            val answer: (@Composable ColumnScope.() -> Unit)? =
+                order.filled.takeIf { it.isNotEmpty() }?.let { lines -> { lines.forEach { Words(it) } } }
+            DetailPage(order.title, facts = order.facts, back = back, answer = answer) {
                 if (order.onlyTrades) item("only trades") { Remark("Only its trades are known") }
                 item("trades") { Section("Trades") {} }
                 if (order.trades.isEmpty()) item("no trades") { Empty("No trades") }

@@ -233,3 +233,23 @@ LEFT JOIN order_record_limit ON order_record_limit.order_record_id = order_recor
 WHERE order_record.order_id = ?
 AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = order_record.source_id)
 ORDER BY source.produced_at DESC, order_record.id DESC;
+
+-- The records behind the transactions with an amount on an account that isn't known.
+recordsOnUnlinkedAccount:
+SELECT DISTINCT leg.transaction_id, transaction_record_match.record_id FROM leg
+JOIN transaction_record_match ON transaction_record_match.transaction_id = leg.transaction_id
+WHERE leg.account = ? AND NOT EXISTS (SELECT 1 FROM leg_account WHERE leg_account.leg_id = leg.id)
+AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id);
+
+-- Every name that each account was met under.
+everyAccountName:
+SELECT entity_name.entity_id, entity_name.name FROM entity_name JOIN account ON account.id = entity_name.entity_id
+ORDER BY entity_name.name, entity_name.entity_id;
+
+-- The accounts that have an identifier, as it is stored.
+accountsWithIdentifier:
+SELECT DISTINCT entity_identifier.entity_id FROM entity_identifier
+JOIN entity_identifier_type ON entity_identifier_type.id = entity_identifier.type_id
+JOIN account ON account.id = entity_identifier.entity_id
+WHERE entity_identifier_type.name = ? AND entity_identifier.value = ?
+ORDER BY entity_identifier.entity_id;

@@ -5,6 +5,7 @@ import com.moneymanager.core.engine.AccountSuggestion
 import com.moneymanager.core.engine.AccountWorth
 import com.moneymanager.core.engine.BalanceCheck
 import com.moneymanager.core.engine.SameAccountReason
+import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.queries.AccountEntry
 import com.moneymanager.core.queries.AccountKey
 import com.moneymanager.core.queries.AccountPeriod
@@ -14,12 +15,23 @@ import com.moneymanager.pages.parts.Figure
 import com.moneymanager.pages.parts.Signs
 import com.moneymanager.pages.parts.Standing
 import com.moneymanager.pages.parts.dateText
+import com.moneymanager.pages.transactions.PaymentForm
 import kotlin.time.Instant
 
 /** Something that can be done about a line of the verdict. The screen says how. */
 sealed interface Remedy {
     data class Merge(
         val with: Long,
+    ) : Remedy
+
+    /** Opens the form with what the account held before its first file, filled in. */
+    data class AddOpening(
+        val form: PaymentForm,
+    ) : Remedy
+
+    /** Removes what a person added for before the first file. */
+    data class RemoveOpening(
+        val source: SourceKey,
     ) : Remedy
 
     data class NotSame(
@@ -73,8 +85,10 @@ data class AccountPage(
     val title: String,
     val facts: List<String>,
     val ours: Boolean,
-    /** What it holds, if it is ours. */
+    /** What it holds, if it is ours: of many assets only the first. */
     val balances: List<Figure>,
+    /** Of an account of ours that holds many assets, or once did. */
+    val holdings: Holdings,
     val after: String,
     val verdict: List<Said>,
     val worth: List<Worth>,
@@ -100,6 +114,9 @@ internal class AccountRead(
     val months: List<AccountPeriod>,
     val uncounted: Int,
     val orders: Int,
+    /** The account that stands for where money was before the first files, if there is one. */
+    val before: Long?,
+    val added: List<TypedOpening>,
 )
 
 internal fun accountPage(
@@ -120,9 +137,10 @@ internal fun accountPage(
         entry.account.name,
         facts,
         entry.own,
-        if (entry.own) balances.map { it.written() } else emptyList(),
+        if (entry.own) answered(balances) else emptyList(),
+        if (entry.own) holdings(balances, read.checks) else Holdings(emptyList(), emptyList(), emptyList()),
         entry.lastDate?.let { "After ${dayText(it)}" }.orEmpty(),
-        verdict(entry, read.checks, read.same, read.uncounted),
+        verdict(read),
         read.worths.map { worthOf(it, assets) },
         if (entry.own) emptyList() else paid(read.months, defaultCurrency),
         assets,
@@ -133,12 +151,11 @@ internal fun accountPage(
     )
 }
 
-private fun verdict(
-    entry: AccountEntry,
-    checks: List<BalanceCheck>,
-    same: List<Pair<AccountSuggestion, String>>,
-    uncounted: Int,
-): List<Said> {
+private fun verdict(read: AccountRead): List<Said> {
+    val entry = read.entry
+    val checks = read.checks
+    val same = read.same
+    val uncounted = read.uncounted
     val lines = mutableListOf<Said>()
     val assets = entry.balances.associate { it.asset.symbol to it.asset }
 
@@ -175,12 +192,8 @@ private fun verdict(
                         listOf(Remedy.SeeCheck(check.account, check.asset)),
                     )
             }
-            val opening = check.opening
-            if (opening != null && opening.compareTo(BigDecimal.ZERO) != 0) {
-                val before = entry.firstDate?.let { " before ${dayText(it)}, the first payment here" }.orEmpty()
-                lines += Said(Standing.UNEXPLAINED, "It held ${amount(opening, check.asset)}$before")
-            }
         }
+        lines += openingLines(entry, checks, read.before, read.added)
     }
     if (entry.own && entry.owners.isEmpty()) {
         lines +=

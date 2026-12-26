@@ -343,6 +343,7 @@ exclude:
       # [5] — each receiver is a LazyListScope or a ComposeUiTest whose item or setContent the body calls; the linter doesn't resolve them.
       - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/AccountListPane.kt
       - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/AccountPane.kt
+      - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/Holdings.kt
       - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/OtherPanes.kt
       - screens/accounts/src/commonMain/kotlin/com/moneymanager/screens/accounts/Parts.kt
       - screens/checks/src/commonMain/kotlin/com/moneymanager/screens/checks/BalancePane.kt
@@ -680,7 +681,7 @@ exclude:
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/Comparisons.kt
       # [2] - temporary: dateOf: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/DecisionsInForce.kt
-      # [2] - temporary: NewOwner, Through, confirmed, refuse, removeEntityFact, reportedIdentifier: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: NewOwner, confirmed, refuse, removeEntityFact: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/EntityEdits.kt
       # [2] - temporary: ShownTransaction: used only higher in the stack. This line goes with the first use.
       - core/engine/src/commonMain/kotlin/com/moneymanager/core/engine/ImportReport.kt
@@ -696,7 +697,7 @@ exclude:
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Change.kt
       # [2] - temporary: ADDED, AttentionKind, CONNECTION, ELSEWHERE, HELD, REMOVED, RunStatus, SET_ASIDE, UNREAD: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/ImportOutcome.kt
-      # [2] - temporary: Previewed, Refusal, Try, attempt, notes, preview: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: Previewed, Refusal, Try, attempt, notes: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Preview.kt
       # [2] - temporary: addUnasked: used only higher in the stack. This line goes with the first use.
       - core/imports/src/commonMain/kotlin/com/moneymanager/core/imports/Unasked.kt
@@ -716,13 +717,13 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Trace.kt
       # [2] - temporary: History, HistoryLine, SHOWN, latest: used only higher in the stack. This line goes with the first use.
       - pages/why/src/commonMain/kotlin/com/moneymanager/pages/why/HistoryLine.kt
-      # [2] - temporary: counted, moment: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: moment: used only higher in the stack. This line goes with the first use.
       - pages/why/src/commonMain/kotlin/com/moneymanager/pages/why/Sentences.kt
       # [2] - temporary: SourcePlace, around, historyLine, pdfBytes, pdfs: used only higher in the stack. This line goes with the first use.
       - pages/why/src/commonMain/kotlin/com/moneymanager/pages/why/WhyPages.kt
       # [2] - temporary: driveFolder, localFolder: used only higher in the stack. This line goes with the first use.
       - screens/cli/src/commonMain/kotlin/com/moneymanager/screens/cli/CliPlatform.kt
-      # [2] - temporary: Session, appearance, catalogue, cloud, memory, remembered, session, setup, tasks, wizard: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: Session, appearance, catalogue, cloud, memory, remembered, session, tasks, wizard: used only higher in the stack. This line goes with the first use.
       - screens/desktop/src/main/kotlin/com/moneymanager/screens/desktop/Session.kt
       # [2] - temporary: insertTestChange: used only higher in the stack. This line goes with the first use.
       - test/core/db/src/commonMain/kotlin/com/moneymanager/test/core/db/TestChanges.kt

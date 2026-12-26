@@ -20,6 +20,7 @@ import com.moneymanager.pages.accounts.AccountList
 import com.moneymanager.pages.accounts.AccountRef
 import com.moneymanager.pages.accounts.AccountsPages
 import com.moneymanager.pages.accounts.AddAccountRef
+import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.leftOutByPerson
 import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.screens.frame.PaneScope
@@ -159,7 +160,11 @@ private fun AccountRow(
         standing = item.standing,
         amounts = item.amounts,
         note = if (item.more > 0) "${item.more} more" else "",
-        chosen = scope.chosen == item.ref,
+        chosen = item.ref.isPageOf(scope.chosen),
         onClick = { scope.open(item.ref) },
     )
 }
+
+/** Whether [chosen] is this account's page, however it was opened. */
+private fun PageRef.isPageOf(chosen: PageRef?): Boolean =
+    if (this is AccountRef) (chosen as? AccountRef)?.account == account else this == chosen

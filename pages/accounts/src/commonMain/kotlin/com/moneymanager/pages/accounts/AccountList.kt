@@ -89,7 +89,8 @@ internal fun accountList(
 
     fun item(entry: AccountEntry): AccountItem {
         val id = (entry.account.key as? AccountKey.Linked)?.id
-        val balances = entry.balances.ordered(defaultCurrency)
+        val every = entry.balances.ordered(defaultCurrency)
+        val balances = every.filter { it.value.compareTo(BigDecimal.ZERO) != 0 }.ifEmpty { every.take(1) }
         val verdict = id?.let { standingOf(byAccount[it].orEmpty()) }
         return AccountItem(
             id?.let(::AccountRef) ?: UnidentifiedRef(entry.account.name),

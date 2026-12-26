@@ -7,3 +7,8 @@ import com.moneymanager.pages.frame.PageRef
 data class TransactionListRef(
     val filter: TransactionFilter,
 ) : PageRef
+
+/** The form that adds a payment, filled in with [form] by the page that offers it. */
+data class AddPaymentRef(
+    val form: PaymentForm,
+) : PageRef

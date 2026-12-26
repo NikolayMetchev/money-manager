@@ -9,6 +9,7 @@ import com.moneymanager.core.queries.TransactionFilter
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.pages.transactions.ADDING
+import com.moneymanager.pages.transactions.AddPaymentRef
 import com.moneymanager.pages.transactions.OpenForm
 import com.moneymanager.pages.transactions.PaymentForm
 import com.moneymanager.pages.transactions.TransactionListRef
@@ -66,6 +67,9 @@ class TransactionScreens(
     private var filter by mutableStateOf(TransactionFilter())
     private val sent = mutableMapOf<Long, Sent>()
 
+    // The form that a page offered filled in, as it was left to look at another payment.
+    private var offered: Pair<AddPaymentRef, Sent>? = null
+
     override fun list(place: Place): PaneContent? =
         if (place == Place.TRANSACTIONS) {
             ({ TransactionsList(pages, filter, onFilter = { filter = it }) })
@@ -74,21 +78,44 @@ class TransactionScreens(
         }
 
     override fun page(ref: PageRef): PaneContent? =
-        if (ref is TransactionListRef) {
-            ({ FilteredList(pages, ref) })
-        } else if (ref is JoinRef) {
-            ({ JoinPage(pages, ref.transaction) })
-        } else if (ref is PaymentFormRef) {
-            (
-                {
-                    PaymentFormPage(pages, ref.transaction, today(), sent[ref.transaction ?: ADDING]) {
-                        sent[it.open.transaction ?: ADDING] = it
+        when (ref) {
+            is TransactionListRef -> {
+                ({ FilteredList(pages, ref) })
+            }
+
+            is JoinRef -> {
+                ({ JoinPage(pages, ref.transaction) })
+            }
+
+            is AddPaymentRef -> {
+                ({ OfferedForm(ref) })
+            }
+
+            is PaymentFormRef -> {
+                (
+                    {
+                        PaymentFormPage(pages, ref.transaction, today(), sent[ref.transaction ?: ADDING]) {
+                            sent[it.open.transaction ?: ADDING] = it
+                        }
                     }
-                }
-            )
-        } else {
-            null
+                )
+            }
+
+            else -> {
+                null
+            }
         }
+
+    /** The form filled in with what [ref] offers, whatever was typed into another one. */
+    @Composable
+    private fun PaneScope.OfferedForm(ref: AddPaymentRef) {
+        val start = offered?.takeIf { it.first == ref && it.second.left }?.second
+        val filled = Sent(OpenForm(null, PaymentForm(date = today().toString())), ref.form, left = true)
+        PaymentFormPage(pages, null, today(), start ?: filled) {
+            sent[ADDING] = it
+            offered = ref to it
+        }
+    }
 
     override fun overlay(): (@Composable () -> Unit) = { SaveQuestion(pages) }
 
