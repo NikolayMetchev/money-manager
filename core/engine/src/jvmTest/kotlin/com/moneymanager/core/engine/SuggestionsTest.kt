@@ -81,6 +81,22 @@ class SuggestionsTest {
         }
 
     @Test
+    fun `a question that was there before is not one that a request causes`() =
+        runTest {
+            withInMemoryLedger { database ->
+                val first = database.applyRequest(ImportRequest(vague(), TIME)).requireSaved()
+
+                val report =
+                    database
+                        .applyRequest(ImportRequest(listOf(statement("Other", listOf(record("Other", "Shop", "-3", 20)))), TIME))
+                        .requireSaved()
+
+                assertEquals(emptyList(), report.matchSuggestions)
+                assertEquals(first.matchSuggestions, report.waiting.matchSuggestions)
+            }
+        }
+
+    @Test
     fun `a preview keeps nothing`() =
         runTest {
             withInMemoryLedger { database ->

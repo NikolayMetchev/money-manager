@@ -144,7 +144,7 @@ class FreetradeTest {
         runTest {
             val read = assertIs<FileReading.Read>(readFreetrade(GIA, listOf(STATEMENT)))
             assertEquals(emptyList(), read.file.batch.records)
-            assertEquals(1, read.skipped.size)
+            assertEquals(1, read.file.skipped.size)
             withInMemoryLedger { database ->
                 database.import(read.file)
                 assertEquals(emptyMap(), database.balances())

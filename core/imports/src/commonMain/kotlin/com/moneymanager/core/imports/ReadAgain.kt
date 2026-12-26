@@ -4,15 +4,14 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.core.engine.FileBatch
-import com.moneymanager.core.engine.ImportRequest
-import com.moneymanager.core.engine.RequestStatus
-import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.model.AccountRecord
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.Fact
+import com.moneymanager.core.model.SourceKey
 import com.moneymanager.core.queries.FolderEntry
 import com.moneymanager.core.strategy.ACCOUNT_NOT_CHOSEN
 import com.moneymanager.core.strategy.FileReading
+import com.moneymanager.core.strategy.FolderScan
 import com.moneymanager.core.strategy.SourceFile
 import com.moneymanager.core.strategy.Strategy
 import com.moneymanager.core.strategy.readFile
@@ -29,74 +28,83 @@ private data class StoredFile(
 )
 
 /**
- * Reads the stored files again with the strategies as they are now, each with the strategy and the account it had. Only
- * what changed is written. [folders] limits it to the files found in them, and is every file when null.
+ * Reads the stored files again with the strategies as they are now, each with the strategy and the account it had, and
+ * saves none of it. Only what changed will be written. [folders] limits it to the files found in them, [sources] to those
+ * files and [strategy] to the files that strategy read; each is all when null.
  */
-suspend fun ImportRun.readAgain(
+suspend fun ImportRun.prepareReadAgain(
     scope: TaskScope,
-    folders: List<FolderEntry>?,
+    folders: List<FolderEntry>? = null,
+    sources: Set<SourceKey>? = null,
+    strategy: String? = null,
     clock: () -> Instant = { Clock.System.now() },
-) {
+): Adding {
     val wanted = folders?.flatMap { sourcesIn(it.id) }?.toSet()
+    val used =
+        database.ledgerQueries
+            .sourceStrategies()
+            .awaitAsList()
+            .associate { it.checksum to it.strategy }
     val stored =
         database.filesQueries
             .filesToReadAgain()
             .awaitAsList()
             .map { StoredFile(it.source_id, it.name, it.checksum, Instant.parse(it.produced_at)) }
             .filter { wanted == null || it.source in wanted }
+            .filter { sources == null || SourceKey(it.checksum) in sources }
+            .filter { strategy == null || used[it.checksum].equals(strategy, ignoreCase = true) }
     val strategies = fileStrategies()
-    val used =
-        database.ledgerQueries
-            .sourceStrategies()
-            .awaitAsList()
-            .associate { it.checksum to it.strategy }
     val read = mutableListOf<FileBatch>()
+    val left = mutableListOf<Adding>()
     for ([index, file] in stored.withIndex()) {
         scope.report("File ${index + 1} of ${stored.size}", index.toFloat() / stored.size)
         runCatchingCancellable {
-            reread(file, used[file.checksum], strategies)?.let { read += it }
+            when (val reading = reread(file, used[file.checksum], strategies)) {
+                is Reread.Read -> read += reading.file
+                is Reread.Left -> left += reading.why
+            }
         }.onFailure { failed ->
-            files += FileOutcome(null, file.name, RunStatus.FAILED)
-            needs(AttentionKind.FILE, file.name, failed.message ?: "It can't be read")
+            left += leftAs(file, RunStatus.FAILED, AttentionKind.FILE, failed.message ?: "It can't be read")
         }
     }
-    scope.report("Saving")
-    saveAgain(read, ChangeStamp(clock(), device))
+    val adding =
+        Adding(
+            FolderScan.of(database, ChangeStamp(clock(), device), files = read),
+            read.associate { it.batch.source to Origin(null, it.fileName) },
+        )
+    return left.fold(adding) { all, one -> all + one }
 }
 
-private suspend fun ImportRun.saveAgain(
-    read: List<FileBatch>,
-    time: ChangeStamp,
-) {
-    if (read.isEmpty()) return
-    val together = database.applyRequest(ImportRequest(files = read, time = time))
-    if (together.status == RequestStatus.SAVED) {
-        saved(together)
-        together.sources.forEach { fileRead(null, it) }
-        return
-    }
-    for (file in read) {
-        val alone = database.applyRequest(ImportRequest(files = listOf(file), time = time))
-        if (alone.status == RequestStatus.SAVED) {
-            saved(alone)
-            alone.sources.forEach { fileRead(null, it) }
-        } else {
-            files += FileOutcome(null, file.fileName, RunStatus.FAILED)
-            needs(AttentionKind.FAILED, file.fileName, problemsOf(alone) ?: "It was refused")
-        }
-    }
+/** What reading one stored file again came to. */
+private sealed interface Reread {
+    class Read(
+        val file: FileBatch,
+    ) : Reread
+
+    class Left(
+        val why: Adding,
+    ) : Reread
 }
+
+private fun ImportRun.leftAs(
+    file: StoredFile,
+    status: RunStatus,
+    kind: AttentionKind?,
+    reason: String,
+    unread: Int = 0,
+) = Adding(
+    nothing().found,
+    files = listOf(FileOutcome(null, file.name, status, unread = unread)),
+    attention = listOfNotNull(kind?.let { Attention(it, file.name, reason) }),
+)
 
 private suspend fun ImportRun.reread(
     file: StoredFile,
     strategyName: String?,
     strategies: List<Strategy>,
-): FileBatch? {
+): Reread {
     val own = strategies.filter { it.name.equals(strategyName, ignoreCase = true) }
-    if (strategyName != null && own.isEmpty()) {
-        files += FileOutcome(null, file.name, RunStatus.NO_STRATEGY)
-        return null
-    }
+    if (strategyName != null && own.isEmpty()) return Reread.Left(leftAs(file, RunStatus.NO_STRATEGY, null, ""))
     // A person may have chosen it among several, so its own strategy isn't asked whether it still fits best.
     val candidates =
         own.map { it.copy(recognise = it.recognise?.copy(conditions = emptyList())) }.ifEmpty { strategies }
@@ -107,25 +115,12 @@ private suspend fun ImportRun.reread(
     val source = SourceFile(file.name, bytes, account, typedPages(file.source))
     val reason =
         when (val reading = readFile(source, file.producedAt, candidates)) {
-            is FileReading.Read -> {
-                return reading.file.takeUnless { keptBack(file, it) }
-            }
-
-            is FileReading.CannotRead -> {
-                reading.reason
-            }
-
-            FileReading.NotRecognised -> {
-                "No strategy fits it any more"
-            }
-
-            is FileReading.Several -> {
-                "Several strategies fit: ${reading.strategies.joinToString()}"
-            }
+            is FileReading.Read -> return keptBack(file, reading.file)
+            is FileReading.CannotRead -> reading.reason
+            FileReading.NotRecognised -> "No strategy fits it any more"
+            is FileReading.Several -> "Several strategies fit: ${reading.strategies.joinToString()}"
         }
-    files += FileOutcome(null, file.name, RunStatus.FAILED)
-    needs(AttentionKind.FILE, file.name, reason)
-    return null
+    return Reread.Left(leftAs(file, RunStatus.FAILED, AttentionKind.FILE, reason))
 }
 
 /** The account a person chose for the file, else the one that all its own lines are on. */
@@ -140,17 +135,16 @@ private suspend fun ImportRun.accountOf(source: Long): Long? =
 private suspend fun ImportRun.keptBack(
     file: StoredFile,
     read: FileBatch,
-): Boolean {
-    val lost = database.lostRows(file.source, read) ?: return false
+): Reread {
+    val lost = database.lostRows(file.source, read) ?: return Reread.Read(read)
     val unknown =
         if (read.batch.unread.any { it.reason == ACCOUNT_NOT_CHOSEN }) {
             " The account that was chosen for it isn't recorded."
         } else {
             ""
         }
-    files += FileOutcome(null, file.name, RunStatus.HELD, unread = read.batch.unread.size)
-    needs(AttentionKind.UNREAD, file.name, "$lost. Nothing of it was changed.$unknown")
-    return true
+    val reason = "$lost. Nothing of it was changed.$unknown"
+    return Reread.Left(leftAs(file, RunStatus.HELD, AttentionKind.UNREAD, reason, read.batch.unread.size))
 }
 
 private suspend fun ImportRun.typedPages(source: Long): Map<Int, List<String>> {

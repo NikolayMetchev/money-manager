@@ -291,6 +291,7 @@ kmp_modules(
         "//pages/parts:test_module",
         "//screens/parts:parts_module",
         "//screens/parts:test_module",
+        "//core/imports:test_module",
         "//utils/compose/navigation:navigation_module",
         "//pages/why:why_module",
         "//screens/why:why_module",

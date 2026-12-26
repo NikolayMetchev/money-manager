@@ -1,12 +1,9 @@
 package com.moneymanager.core.imports
 
-import com.moneymanager.core.engine.ImportReport
-import com.moneymanager.core.engine.ImportRequest
-import com.moneymanager.core.engine.RequestStatus
-import com.moneymanager.core.engine.applyRequest
 import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.strategy.Connection
 import com.moneymanager.core.strategy.Connections
+import com.moneymanager.core.strategy.FolderScan
 import com.moneymanager.core.strategy.HttpTransport
 import com.moneymanager.core.strategy.MissingSecretException
 import com.moneymanager.core.strategy.PreparedDownload
@@ -23,25 +20,26 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 /**
- * Downloads each connection and reads what came, one after the other. [strategies] limits it to those strategies'
- * connections, and is all of them when empty. Connections that the credentials file knows and this database doesn't are
- * made first. One that fails never stops the rest, and no message has a secret in it.
+ * Downloads each connection and reads what came, one after the other, saving none of it. [strategies] limits it to those
+ * strategies' connections, and is all of them when empty. Connections that the credentials file knows and this database
+ * doesn't are made first. One that fails never stops the rest, and no message has a secret in it.
  */
-suspend fun ImportRun.download(
+suspend fun ImportRun.prepareDownloads(
     scope: TaskScope,
     vault: CredentialVault,
     http: HttpTransport,
     strategies: Set<String>,
     full: Boolean,
     clock: () -> Instant = { Clock.System.now() },
-) {
+): Adding {
+    var adding = nothing()
     val apis =
         StrategyFiles(database)
             .stored()
             .filterIsInstance<StoredStrategy.Readable>()
             .filter { it.strategy.api != null }
             .map { it.name }
-    if (apis.isEmpty()) return
+    if (apis.isEmpty()) return adding
     val connections = Connections(database, vault, clock)
     // Without a file there is nothing to restore, and asking for one would offer to make an empty one.
     val locked =
@@ -51,15 +49,27 @@ suspend fun ImportRun.download(
     val wanted = connections.list().filter { strategies.isEmpty() || it.strategy.name in strategies }
     // One that needs its secrets says so itself.
     if (locked && wanted.none { it.requiredSecrets.isNotEmpty() }) {
-        needs(AttentionKind.CONNECTION, "credentials file", "It is locked, so connections that only it knows weren't downloaded")
+        adding +=
+            Adding(
+                nothing().found,
+                attention =
+                    listOf(
+                        Attention(
+                            AttentionKind.CONNECTION,
+                            "credentials file",
+                            "It is locked, so connections that only it knows weren't downloaded",
+                        ),
+                    ),
+            )
     }
     for ([index, connection] in wanted.withIndex()) {
         scope.report("Connection ${index + 1} of ${wanted.size}", index.toFloat() / wanted.size)
-        downloadOne(scope, connections, connection, vault, http, full, locked, clock)
+        adding += prepareOne(scope, connections, connection, vault, http, full, locked, clock)
     }
+    return adding
 }
 
-private suspend fun ImportRun.downloadOne(
+private suspend fun ImportRun.prepareOne(
     scope: TaskScope,
     connections: Connections,
     connection: Connection,
@@ -68,14 +78,21 @@ private suspend fun ImportRun.downloadOne(
     full: Boolean,
     vaultLocked: Boolean,
     clock: () -> Instant,
-) {
+): Adding {
     val name = connection.name
     val strategy = connection.strategy.name
 
-    fun held(reason: String) {
-        downloads += DownloadOutcome(name, strategy, RunStatus.HELD)
-        needs(AttentionKind.CONNECTION, name, reason)
-    }
+    fun outcome(
+        status: RunStatus,
+        kind: AttentionKind,
+        reason: String,
+    ) = Adding(
+        nothing().found,
+        downloadOutcomes = listOf(DownloadOutcome(name, strategy, status)),
+        attention = listOf(Attention(kind, name, reason)),
+    )
+
+    fun held(reason: String) = outcome(RunStatus.HELD, AttentionKind.CONNECTION, reason)
     if (connection.requiredSecrets.isNotEmpty()) {
         if (vaultLocked) return held("The credentials file is locked")
         if (vault.state.value is VaultState.NoFile) return held("It has no secrets: there is no credentials file yet")
@@ -94,6 +111,7 @@ private suspend fun ImportRun.downloadOne(
         if (secrets.any { it.length < MINIMUM_SECRET }) return "It failed, and why isn't shown as it may have a secret in it"
         return secrets.sortedByDescending { it.length }.fold(text) { result, secret -> result.replace(secret, "***") }
     }
+    var adding = nothing()
     runCatchingCancellable {
         scope.child("connection:${connection.id}", name, "Downloading") {
             // The task logs what it fails with, so the message is cleaned before it leaves.
@@ -104,55 +122,45 @@ private suspend fun ImportRun.downloadOne(
                         else -> DownloadFailed(clean(failed.message ?: "The download failed"))
                     }
                 }
-            report("Reading")
-            val saved = database.applyRequest(ImportRequest(time = ChangeStamp(clock(), device), downloads = listOf(prepared.batch)))
-            check(saved.status == RequestStatus.SAVED) { problemsOf(saved) ?: "It was refused" }
-            read(connection, prepared, saved, ::clean)
+            adding = downloaded(connection, prepared, clock(), ::clean)
+            "${prepared.batch.batch.records.size} read"
         }
     }.onFailure { failed ->
-        when (failed) {
-            is MissingSecretException -> {
-                held(clean(failed.message ?: "A secret is missing"))
+        adding =
+            when (failed) {
+                is MissingSecretException -> held(clean(failed.message ?: "A secret is missing"))
+                is ServerNotAllowedException -> held(clean(failed.message ?: "Its secrets weren't given for that server"))
+                is CredentialVaultLockedException -> held("The credentials file is locked")
+                else -> outcome(RunStatus.FAILED, AttentionKind.FAILED, clean(failed.message ?: "The download failed"))
             }
-
-            is ServerNotAllowedException -> {
-                held(clean(failed.message ?: "Its secrets weren't given for that server"))
-            }
-
-            is CredentialVaultLockedException -> {
-                held("The credentials file is locked")
-            }
-
-            else -> {
-                downloads += DownloadOutcome(name, strategy, RunStatus.FAILED)
-                needs(AttentionKind.FAILED, name, clean(failed.message ?: "The download failed"))
-            }
-        }
     }
+    return adding
 }
 
-private fun ImportRun.read(
+private fun ImportRun.downloaded(
     connection: Connection,
     prepared: PreparedDownload,
-    saved: ImportReport,
+    time: Instant,
     clean: (String) -> String,
-): String {
-    val name = connection.name
-    saved(saved)
-    val source = saved.sources.firstOrNull { it.source == prepared.batch.batch.source }
-    val status = if (prepared.errors.isEmpty()) RunStatus.ADDED else RunStatus.FAILED
-    downloads += DownloadOutcome(name, connection.strategy.name, status, source?.new ?: 0)
-    if ((source?.unreadRows ?: 0) > 0) {
-        needs(AttentionKind.UNREAD, name, "${source?.unreadRows} item(s) couldn't be read")
-    }
+): Adding {
+    val source = prepared.batch.batch.source
     val page =
         connection.strategy.api
             ?.connect
             ?.page
-    prepared.errors.forEach {
-        needs(AttentionKind.CONNECTION, name, clean(it) + page?.let { url -> " (sign in again at $url)" }.orEmpty())
-    }
-    return "${source?.new ?: 0} new"
+    return Adding(
+        FolderScan.of(database, ChangeStamp(time, device), downloads = listOf(prepared.batch)),
+        mapOf(source to Origin(connection.strategy.name, connection.name)),
+        downloads =
+            listOf(
+                PreparedConnection(
+                    connection.name,
+                    connection.strategy.name,
+                    source,
+                    prepared.errors.map { clean(it) + page?.let { url -> " (sign in again at $url)" }.orEmpty() },
+                ),
+            ),
+    )
 }
 
 private class DownloadFailed(

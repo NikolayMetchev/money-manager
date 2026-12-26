@@ -3,7 +3,11 @@ package com.moneymanager.core.strategy
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import com.moneymanager.core.db.withInMemoryLedger
+import com.moneymanager.core.engine.ImportRequest
 import com.moneymanager.core.engine.RequestStatus
+import com.moneymanager.core.engine.SourceChange
+import com.moneymanager.core.engine.applyRequest
+import com.moneymanager.core.model.ChangeStamp
 import com.moneymanager.core.model.Device
 import com.moneymanager.core.model.SourceKey
 import com.moneymanager.importfilesource.source.ImportFileEntry
@@ -113,6 +117,37 @@ class FolderScannerTest {
                 assertFalse(database.sourceLifecycleQueries.isSourceRemoved(old).awaitAsOne())
                 assertEquals(old, fixture.source(drive, "copy.csv"))
                 assertEquals(fixture.source(drive, "known.csv"), fixture.source(local, "statement.csv"))
+            }
+        }
+
+    @Test
+    fun `an erased file is not added again from its folder`() =
+        runTest {
+            withInMemoryLedger { database ->
+                val fixture = Folders(database)
+                val folder = fixture.addLocal("laptop")
+                val files = fixture.backend.files("laptop")
+                files["statement.csv"] = A
+                fixture.local(folder).preview().confirm()
+                val key = SourceKey(fileChecksum(A.encodeToByteArray()))
+                val stamp = ChangeStamp(Instant.parse("2026-06-02T00:00:00Z"), LAPTOP)
+                database.applyRequest(ImportRequest(time = stamp, sourceChanges = mapOf(key to SourceChange.REMOVE)))
+                database.applyRequest(ImportRequest(time = stamp, sourceChanges = mapOf(key to SourceChange.ERASE)))
+
+                val again = fixture.local(folder).preview().report
+                assertFalse(again.changed)
+                assertEquals(emptySet(), fixture.local(folder).found)
+                files["renamed.csv"] = A
+                assertEquals(emptySet(), fixture.local(folder).found)
+
+                files["statement.csv"] = B
+                assertEquals(
+                    1,
+                    fixture
+                        .local(folder)
+                        .preview()
+                        .report.transactionsMade.size,
+                )
             }
         }
 

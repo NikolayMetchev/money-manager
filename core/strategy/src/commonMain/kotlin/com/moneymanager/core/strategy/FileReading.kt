@@ -30,8 +30,6 @@ class SourceFile(
 sealed interface FileReading {
     data class Read(
         val file: FileBatch,
-        /** Rows a rule left out, with the reason it gave. They are not imported. */
-        val skipped: Map<SourceRow, String>,
     ) : FileReading
 
     /** No strategy fits it. */
@@ -86,8 +84,8 @@ suspend fun readFile(
                 sheets.associate { sheet ->
                     sheet.sheet to SheetContent(sheet.sheetName ?: file.name, read[sheet]?.let { sheet.rows[it] }.orEmpty())
                 },
+            skipped = output.skipped,
         ),
-        output.skipped,
     )
 }
 
@@ -125,8 +123,8 @@ private suspend fun readPdf(
             original = file.bytes,
             sheets = mapOf(PDF_SHEET to SheetContent(file.name, sheet.columns)),
             pdf = PdfContent(pages, sheet.origins),
+            skipped = output.skipped,
         ),
-        output.skipped,
     )
 }
 
@@ -171,8 +169,8 @@ private suspend fun readSqlite(
             original = file.bytes,
             sheets = mapOf(SQLITE_SHEET to SheetContent(file.name, sheet.columns)),
             databaseRows = sheet.databaseRows,
+            skipped = output.skipped,
         ),
-        output.skipped,
     )
 }
 

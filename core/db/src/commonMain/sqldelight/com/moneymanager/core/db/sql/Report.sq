@@ -42,3 +42,25 @@ ORDER BY leg.transaction_id, leg.account, leg.asset, leg.amount;
 
 reportEntities:
 SELECT entity.id, entity.kind, entity.name FROM entity WHERE entity.kind IN ('ACCOUNT', 'ASSET') ORDER BY entity.id;
+
+-- Which source each record of a transaction is of.
+reportTransactionSources:
+SELECT transaction_record_match.transaction_id, transaction_record.source_id
+FROM transaction_record_match JOIN transaction_record ON transaction_record.id = transaction_record_match.record_id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
+GROUP BY transaction_record_match.transaction_id, transaction_record.source_id;
+
+-- The accounts that each source names, and whether it is a statement of them.
+reportAccountSources:
+SELECT record_line_account.account_id, transaction_record.source_id, max(record_line.standing = 'OWN') > 0 AS statement
+FROM record_line_account
+JOIN record_line ON record_line.id = record_line_account.record_line_id
+JOIN transaction_record ON transaction_record.id = record_line.record_id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
+GROUP BY record_line_account.account_id, transaction_record.source_id;
+
+reportAccountIdentifiers:
+SELECT entity_identifier.entity_id, entity_identifier_type.name, entity_identifier.value AS identifier_value
+FROM entity_identifier JOIN entity_identifier_type ON entity_identifier_type.id = entity_identifier.type_id
+WHERE entity_identifier.entity_id = ?
+GROUP BY entity_identifier_type.name, entity_identifier.value;
