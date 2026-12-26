@@ -64,7 +64,7 @@ internal fun PaneScope.FormPane(
             DetailPage(current.title, facts = listOf(current.employer, current.from).filter { it.isNotEmpty() }, back = back) {
                 item("form") {
                     Form(
-                        PageAction("Preview", problem.isEmpty() && !asking.busy) {
+                        PageAction("Preview", problem.isEmpty() && !asking.busy, writes = true) {
                             asking.ask({ close() }) { pages.save(current) }
                         },
                         onCancel = { close() },

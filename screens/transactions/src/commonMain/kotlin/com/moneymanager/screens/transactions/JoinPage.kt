@@ -187,7 +187,7 @@ private fun PaneScope.Compared(
                         TextAction(cancel)
                         TextAction(PageAction("Choose another", run = onOther))
                         PrimaryButton(
-                            PageAction("They are one", enabled = comparison.ready(answer) && !asking.busy) {
+                            PageAction("They are one", enabled = comparison.ready(answer) && !asking.busy, writes = true) {
                                 asking.ask(onSaved = { onJoined(record) }) { pages.joining.ask(first, second, answer) }
                             },
                         )

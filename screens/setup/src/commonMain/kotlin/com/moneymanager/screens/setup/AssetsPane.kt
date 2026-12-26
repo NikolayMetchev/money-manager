@@ -41,7 +41,7 @@ internal fun PaneScope.AssetsPane(pages: SetupPages) {
     val scope = rememberCoroutineScope()
     ReadContent(result) { groups ->
         PageColumn {
-            PageHeading("Assets", actions = listOf(PageAction("Add") { adding = true }), back = back)
+            PageHeading("Assets", actions = listOf(PageAction("Add", writes = true) { adding = true }), back = back)
             FilterBar(find, { find = it }, "Find an asset, by any name or code", Modifier.padding(vertical = 4.dp))
             val found = groups.map { it.copy(rows = it.rows.filter { row -> row.matches(find) }) }.filter { it.rows.isNotEmpty() }
             if (found.isEmpty()) Empty(if (groups.isEmpty()) "Add a file, and what it names is here" else "No asset is called that")
@@ -78,7 +78,7 @@ private fun AddAssetDialog(
     var kind by remember { mutableStateOf(AssetKind.CURRENCY) }
     AppDialog("Add an asset", onDismiss = onClose) {
         Form(
-            PageAction("Add", code.isNotBlank()) {
+            PageAction("Add", code.isNotBlank(), writes = true) {
                 onClose()
                 onAdd(code, name, kind)
             },
@@ -94,10 +94,12 @@ private fun AddAssetDialog(
 @Composable
 internal fun KindButton(
     kind: AssetKind?,
+    writes: Boolean = false,
     onKind: (AssetKind) -> Unit,
 ) {
     PickerButton(
         "Kind: ${kind?.label ?: "not known"}",
         { PickerRows(AssetKind.entries.map { entry -> PickerRow(entry.label, marked = entry == kind) { onKind(entry) } }) },
+        writes = writes,
     )
 }

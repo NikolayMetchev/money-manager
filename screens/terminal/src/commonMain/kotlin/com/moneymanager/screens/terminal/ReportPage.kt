@@ -1,6 +1,7 @@
 package com.moneymanager.screens.terminal
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -11,12 +12,16 @@ import com.moneymanager.pages.parts.PageAction
 import com.moneymanager.pages.sources.ReportSection
 import com.moneymanager.pages.sources.ReportView
 
+/** What writes can't be chosen while the database is locked, which the footer says. */
+private fun PageAction.choosable(locked: Boolean): Boolean = enabled && !(writes && locked)
+
 /** Chooses one of [actions], and does it. */
 private fun PlaceScope.choose(
     title: String,
     actions: List<PageAction>,
+    locked: Boolean,
 ) {
-    val offered = actions.filter { it.enabled }
+    val offered = actions.filter { it.choosable(locked) }
     if (offered.isEmpty()) return
     session.pick(title, offered.indices.map { it to offered[it].label }, emptySet(), single = true) { picked ->
         picked.singleOrNull()?.let { offered[it].run() }
@@ -31,6 +36,11 @@ internal fun ReportPage(
     cursor: Cursor,
 ) {
     val width = scope.width
+    val lock by scope.pages.ledger.writeLocks
+        .collectAsState()
+    val locked = lock != null
+    val confirm = view.confirm?.takeIf { it.choosable(locked) }
+    val undo = view.undo?.takeIf { it.choosable(locked) }
     var unfolded by remember(view.title) { mutableStateOf(emptySet<String>()) }
 
     fun section(section: ReportSection): List<Line> {
@@ -52,7 +62,7 @@ internal fun ReportPage(
                 Line(
                     columns("  $left$choices", right, width),
                     key = "${section.key} $index",
-                    open = { scope.choose(row.text, row.actions) },
+                    open = { scope.choose(row.text, row.actions, locked) },
                 )
             }
     }
@@ -67,7 +77,7 @@ internal fun ReportPage(
                     Line(
                         "  " + question.answers.joinToString("") { "[${it.label}] " },
                         key = "question $index",
-                        open = { scope.choose(question.title, question.answers) },
+                        open = { scope.choose(question.title, question.answers, locked) },
                     ),
                 )
             }
@@ -83,8 +93,8 @@ internal fun ReportPage(
         }
     val offers =
         listOfNotNull(
-            view.confirm?.let { "y ${it.label}" },
-            view.undo?.let { "z ${it.label}" },
+            confirm?.let { "y ${it.label}" },
+            undo?.let { "z ${it.label}" },
             "Esc ${view.dismiss.label}",
         ).joinToString(" · ")
     val header = listOf(heading(columns(view.title, view.subtitle, width)), note(offers))
@@ -92,8 +102,8 @@ internal fun ReportPage(
     fun keys(event: KeyEvent): Boolean {
         val action =
             when (event.key) {
-                "y" -> view.confirm
-                "z" -> view.undo
+                "y" -> confirm
+                "z" -> undo
                 "Escape" -> view.dismiss
                 else -> return false
             }

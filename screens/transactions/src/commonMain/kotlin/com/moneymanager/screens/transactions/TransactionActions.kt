@@ -51,7 +51,7 @@ internal fun PaneScope.transactionActions(
                 "Remove this payment?",
                 listOf("Only you typed it. It can be undone."),
                 confirm =
-                    PageAction("Remove") {
+                    PageAction("Remove", writes = true) {
                         asked = null
                         pages.remove(transaction)
                         close()
@@ -64,16 +64,16 @@ internal fun PaneScope.transactionActions(
     }
     val actions =
         listOfNotNull(
-            PageAction("Change") { open(PaymentFormRef(transaction)) },
+            PageAction("Change", writes = true) { open(PaymentFormRef(transaction)) },
             if (found.voided) {
-                PageAction("It did happen") { pages.happened(transaction) }
+                PageAction("It did happen", writes = true) { pages.happened(transaction) }
             } else {
-                PageAction("It didn't happen") { asked = Asked.DIDNT_HAPPEN }
+                PageAction("It didn't happen", writes = true) { asked = Asked.DIDNT_HAPPEN }
             },
-            PageAction("Join with another") { open(JoinRef(transaction)) }.takeIf { !found.voided },
-            PageAction("Find the refund") { asked = Asked.REFUND }.takeIf { found.mayRefund && found.refundOf == null },
-            PageAction("Category") { asked = Asked.CATEGORY },
-            PageAction("Remove") { asked = Asked.REMOVE }.takeIf { found.typed },
+            PageAction("Join with another", writes = true) { open(JoinRef(transaction)) }.takeIf { !found.voided },
+            PageAction("Find the refund", writes = true) { asked = Asked.REFUND }.takeIf { found.mayRefund && found.refundOf == null },
+            PageAction("Category", writes = true) { asked = Asked.CATEGORY },
+            PageAction("Remove", writes = true) { asked = Asked.REMOVE }.takeIf { found.typed },
         )
     return PageExtras(actions) {
         if (transaction in saves.saving) item { Words("Saving") }
@@ -81,13 +81,13 @@ internal fun PaneScope.transactionActions(
             item { Notice("Couldn't save: $reason", action = PageAction("Dismiss") { pages.saves.reopened(transaction) }) }
         }
         if (saves.saved?.key == transaction && saves.saved?.undo != null) {
-            item { Notice("Saved", action = PageAction("Undo") { pages.saves.undo() }) }
+            item { Notice("Saved", action = PageAction("Undo", writes = true) { pages.saves.undo() }) }
         }
         found.category?.let { item { Words("Category: $it") } }
         found.refundOf?.let { purchase ->
             item { Words("Refunds") }
             item { Linked(purchase) }
-            item { TextAction(PageAction("It isn't a refund") { pages.refund(transaction, purchase.id, refunds = false) }) }
+            item { TextAction(PageAction("It isn't a refund", writes = true) { pages.refund(transaction, purchase.id, refunds = false) }) }
         }
         if (found.refunds.isNotEmpty()) item { Words("Refunded by") }
         items(found.refunds.size) { Linked(found.refunds[it]) }
@@ -130,7 +130,7 @@ internal fun DidNotHappenDialog(
         buttons = {
             TextAction(PageAction("Cancel", run = onDone))
             TextAction(
-                PageAction("Save", enabled = reason.isNotBlank()) {
+                PageAction("Save", enabled = reason.isNotBlank(), writes = true) {
                     onSave(reason)
                     onDone()
                 },
@@ -175,7 +175,7 @@ internal fun SaveQuestion(pages: TransactionPages) {
     AskDialog(
         "This changes more than this payment",
         asking.preview,
-        confirm = PageAction("Save") { pages.saves.answer(true) },
+        confirm = PageAction("Save", writes = true) { pages.saves.answer(true) },
         cancel = PageAction("Don't save") { pages.saves.answer(false) },
     )
 }

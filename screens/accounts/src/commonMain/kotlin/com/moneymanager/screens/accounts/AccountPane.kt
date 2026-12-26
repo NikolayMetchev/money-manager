@@ -127,10 +127,12 @@ private fun PaneScope.AccountDetail(
     val orders = read(pages, ref, choice) { pages.orders(ref.account, choice, ORDERS_SHOWN) }
     val actions =
         listOfNotNull(
-            PageAction("Rename") { show(Dialog.RENAME) },
-            PageAction("Merge") { open(MergeRef(page.account)) },
-            PageAction("Delete", !asking.busy) { asking.ask { pages.delete(listOf(page.account)) } }.takeIf { page.deletable },
-            PageAction("Say what it is worth") { show(Dialog.WORTH) }.takeIf { page.ours && page.assets.isNotEmpty() },
+            PageAction("Rename", writes = true) { show(Dialog.RENAME) },
+            PageAction("Merge", writes = true) { open(MergeRef(page.account)) },
+            PageAction("Delete", !asking.busy, writes = true) { asking.ask { pages.delete(listOf(page.account)) } }.takeIf {
+                page.deletable
+            },
+            PageAction("Say what it is worth", writes = true) { show(Dialog.WORTH) }.takeIf { page.ours && page.assets.isNotEmpty() },
         )
     DetailPage(
         page.title,
@@ -221,17 +223,17 @@ private fun PaneScope.verdictLine(
             said.remedies.map { remedy ->
                 when (remedy) {
                     is Remedy.Merge -> {
-                        PageAction("Merge") { open(MergeRef(page.account, remedy.with)) }
+                        PageAction("Merge", writes = true) { open(MergeRef(page.account, remedy.with)) }
                     }
 
                     is Remedy.NotSame -> {
-                        PageAction("They are two", !asking.busy) {
+                        PageAction("They are two", !asking.busy, writes = true) {
                             asking.ask { pages.notSame(page.account, remedy.other) }
                         }
                     }
 
                     Remedy.SayWhose -> {
-                        PageAction("Say whose") { show(Dialog.OWNER) }
+                        PageAction("Say whose", writes = true) { show(Dialog.OWNER) }
                     }
 
                     is Remedy.SeeCheck -> {
@@ -239,11 +241,11 @@ private fun PaneScope.verdictLine(
                     }
 
                     is Remedy.AddOpening -> {
-                        PageAction("Add it") { open(AddPaymentRef(remedy.form)) }
+                        PageAction("Add it", writes = true) { open(AddPaymentRef(remedy.form)) }
                     }
 
                     is Remedy.RemoveOpening -> {
-                        PageAction("Remove it", !asking.busy) { asking.ask { pages.removeTyped(remedy.source) } }
+                        PageAction("Remove it", !asking.busy, writes = true) { asking.ask { pages.removeTyped(remedy.source) } }
                     }
 
                     Remedy.SeeToDo -> {

@@ -71,7 +71,7 @@ internal class GapEntry(
                     label = "The ${form.name.lowercase()}",
                 )
                 line.suggestion?.let { suggestion ->
-                    TextAction(PageAction(suggestion.label) { save(suggestion, shown) })
+                    TextAction(PageAction(suggestion.label, writes = true) { save(suggestion, shown) })
                 }
             }
             if (form.lines.size > shownLines) {
@@ -85,11 +85,12 @@ internal class GapEntry(
                     PageAction(
                         if (answer == null) "Save" else "Save ${answer.decisions.size}",
                         answer != null,
+                        writes = true,
                     ) {
                         answer?.let { save(it, shown) }
                     },
                 )
-                TextAction(PageAction("None had one") { save(pages.nothingMissing(form), shown) })
+                TextAction(PageAction("None had one", writes = true) { save(pages.nothingMissing(form), shown) })
             }
         }
     }

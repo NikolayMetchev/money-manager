@@ -128,7 +128,7 @@ private fun LazyListScope.breakItems(
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 broken.add?.let { form ->
-                    TextAction(PageAction("Add a payment") { scope.open(AddPaymentRef(form)) })
+                    TextAction(PageAction("Add a payment", writes = true) { scope.open(AddPaymentRef(form)) })
                 }
                 TextAction(PageAction("Add a file") { scope.goTo(Place.SOURCES) })
             }
@@ -157,11 +157,11 @@ private fun PaneScope.StatedRow(
     val typed = stated.typed ?: return
     if (line == null) return
     if (correction.line != line) {
-        TextAction(PageAction("Correct this balance") { correction.start(line) })
+        TextAction(PageAction("Correct this balance", writes = true) { correction.start(line) })
         return
     }
     var text by rememberSaveable(line) { mutableStateOf(typed) }
-    Form(PageAction("Save", text != typed) { correction.save(line, text) }, { correction.start(null) }) {
+    Form(PageAction("Save", text != typed, writes = true) { correction.save(line, text) }, { correction.start(null) }) {
         TextInput(text, { text = it }, "The balance that it says")
     }
 }

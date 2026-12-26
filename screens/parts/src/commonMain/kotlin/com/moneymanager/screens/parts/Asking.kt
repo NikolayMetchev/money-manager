@@ -88,7 +88,7 @@ fun rememberAsking(thing: Any?): Asking {
         AskDialog(
             preview.title,
             preview.lines,
-            PageAction(preview.title) { asking.confirm() },
+            PageAction(preview.title, writes = true) { asking.confirm() },
             PageAction("Cancel") { asking.close() },
         )
     }

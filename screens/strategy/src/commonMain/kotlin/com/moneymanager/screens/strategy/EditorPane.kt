@@ -122,7 +122,7 @@ private fun PaneScope.Heading(
                 },
                 PageAction("Undo", enabled = state.canUndo, run = session::undo),
                 PageAction("Redo", enabled = state.canRedo, run = session::redo),
-                PageAction("Save as a copy", enabled = draft != null && state.toFix == 0, run = onCopy),
+                PageAction("Save as a copy", enabled = draft != null && state.toFix == 0, run = onCopy, writes = true),
                 PageAction("Cancel", run = onCancel),
             ),
     )
@@ -154,7 +154,7 @@ private fun TopLine(
             }
             state.sampleProblem?.let { Words(it, style = Theme.type.small, color = Theme.colours.wrong) }
         }
-        PrimaryButton(PageAction(state.saveLabel, enabled = state.canSave, run = session::save))
+        PrimaryButton(PageAction(state.saveLabel, enabled = state.canSave, run = session::save, writes = true))
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         if (state.draft?.api == null) {

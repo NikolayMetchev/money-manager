@@ -38,6 +38,7 @@ import com.moneymanager.screens.parts.PageHeading
 import com.moneymanager.screens.parts.Remark
 import com.moneymanager.screens.parts.TextAction
 import com.moneymanager.screens.parts.WorkingOut
+import com.moneymanager.screens.parts.offered
 import com.moneymanager.screens.parts.rememberAsking
 
 private val INDENT = 22.dp
@@ -79,7 +80,7 @@ internal fun PaneScope.CategoriesPane(pages: SetupPages) {
     val drag = remember { Drag() }
     ReadContent(result) { tree ->
         PageColumn {
-            PageHeading("Categories", actions = listOf(PageAction("Add a category") { adding = true }), back = back)
+            PageHeading("Categories", actions = listOf(PageAction("Add a category", writes = true) { adding = true }), back = back)
             if (asking.busy) WorkingOut()
             if (tree.lines.isEmpty()) Empty("There are no categories yet")
             tree.shown(closed.toSet()).forEach { line ->
@@ -108,6 +109,7 @@ private fun CategoryRow(
     onToggle: () -> Unit,
 ) {
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val movable = offered(writes = true)
     val target = drag.category?.let { moved -> drag.over() == line.id && tree.canMove(moved, line.id) } == true
     Row(
         Modifier
@@ -115,7 +117,8 @@ private fun CategoryRow(
             .onGloballyPositioned {
                 coordinates = it
                 drag.rows[line.id] = it.boundsInRoot()
-            }.pointerInput(line.id, tree) {
+            }.pointerInput(line.id, tree, movable) {
+                if (!movable) return@pointerInput
                 detectDragGestures(
                     onDragStart = { start ->
                         drag.category = line.id

@@ -60,7 +60,9 @@ internal fun PaneScope.AccountListPane(pages: AccountsPages) {
         val chosenAsset = asset?.let { key -> every.together.firstOrNull { it.asset == key } }
         val list = chosenAsset?.let { every.holding(it.asset) } ?: every
         LazyColumn(Modifier.padding(horizontal = if (Theme.smallScreen) 20.dp else 24.dp), verticalArrangement = Arrangement.Top) {
-            item("heading") { PageHeading("Accounts", actions = listOf(PageAction("Add an account") { open(AddAccountRef) })) }
+            item("heading") {
+                PageHeading("Accounts", actions = listOf(PageAction("Add an account", writes = true) { open(AddAccountRef) }))
+            }
             item("find") { FilterBar(find, { find = it }, "Find an account", Modifier.padding(vertical = 8.dp)) }
             if (chosenAsset != null) {
                 item("only") {
@@ -118,7 +120,7 @@ private fun LazyListScope.wholeList(
             val ids = list.unused.mapNotNull { (it.ref as? AccountRef)?.account }
             Section("${list.unused.size} of ours that are empty and unused", Modifier.padding(top = 18.dp)) {
                 list.unused.forEach { AccountRow(scope, it) }
-                LinkRow("Delete them", onClick = { onDelete(ids) })
+                LinkRow("Delete them", onClick = { onDelete(ids) }, writes = true)
             }
         }
     }

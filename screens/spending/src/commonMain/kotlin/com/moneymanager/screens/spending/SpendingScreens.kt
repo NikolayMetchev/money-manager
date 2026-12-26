@@ -78,5 +78,5 @@ internal fun SaveNotices(pages: SpendingPages) {
         Notice("Couldn't save $key: $reason", action = PageAction("Dismiss") { pages.saves.reopened(key) })
     }
     val saved = saves.saved
-    if (saved?.undo != null) Notice("Saved ${saved.key}", action = PageAction("Undo") { pages.saves.undo() })
+    if (saved?.undo != null) Notice("Saved ${saved.key}", action = PageAction("Undo", writes = true) { pages.saves.undo() })
 }

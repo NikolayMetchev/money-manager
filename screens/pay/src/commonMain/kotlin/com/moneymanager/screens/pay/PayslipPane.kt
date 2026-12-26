@@ -69,8 +69,10 @@ private fun PaneScope.PayslipDetails(
     val disagrees = page.soFar.any { !it.agrees }
     val actions =
         listOfNotNull(
-            PageAction("Correct") { open(CorrectPayslipRef(page.transaction)) }.takeIf { page.correctable || page.changeable },
-            PageAction("Go back to what the PDF says", !asking.busy) {
+            PageAction("Correct", writes = true) { open(CorrectPayslipRef(page.transaction)) }.takeIf {
+                page.correctable || page.changeable
+            },
+            PageAction("Go back to what the PDF says", !asking.busy, writes = true) {
                 asking.ask { pages.readAsPdfSays(page.transaction) }
             }.takeIf { page.typed && page.correctable },
         )
@@ -194,7 +196,7 @@ private fun LazyListScope.netPay(
                 ListRow(choice.says, amounts = listOf(choice.amount))
                 if (choice.right) {
                     TextAction(
-                        PageAction("This is the net pay", !asking.busy) {
+                        PageAction("This is the net pay", !asking.busy, writes = true) {
                             asking.ask { pages.netPay(page.record, choice.record, true) }
                         },
                     )
@@ -219,16 +221,16 @@ private fun PaneScope.verdictLine(
             }
 
             PayFix.FILL_MISSING -> {
-                page.missingBefore?.let { ref -> PageAction("Fill in") { open(ref) } }
+                page.missingBefore?.let { ref -> PageAction("Fill in", writes = true) { open(ref) } }
             }
 
             PayFix.CORRECT -> {
-                PageAction("Correct it") { open(CorrectPayslipRef(page.transaction)) }
+                PageAction("Correct it", writes = true) { open(CorrectPayslipRef(page.transaction)) }
             }
 
             PayFix.NOT_NET_PAY -> {
                 page.bankRecord?.let { bank ->
-                    PageAction("It isn't", !asking.busy) { asking.ask { pages.netPay(page.record, bank, false) } }
+                    PageAction("It isn't", !asking.busy, writes = true) { asking.ask { pages.netPay(page.record, bank, false) } }
                 }
             }
         }

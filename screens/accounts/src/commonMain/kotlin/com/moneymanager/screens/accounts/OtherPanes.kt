@@ -153,7 +153,7 @@ internal fun PaneScope.MergePane(
                     Choices(names, shown, { shown = it }, { it }, upright = true)
                 }
                 Form(
-                    PageAction("Merge", !asking.busy) {
+                    PageAction("Merge", !asking.busy, writes = true) {
                         asking.ask(onSaved = { open(AccountRef(merging.survivor.id)) }) {
                             pages.merge(merging.survivor, merging.other, shown)
                         }
@@ -199,7 +199,7 @@ internal fun PaneScope.AddAccountPane(pages: AccountsPages) {
         PageColumn {
             PageHeading("Add an account", back = back)
             Form(
-                PageAction("Add", name.isNotBlank() && !asking.busy) {
+                PageAction("Add", name.isNotBlank() && !asking.busy, writes = true) {
                     val added = name
                     asking.ask(onSaved = { scope.launch { pages.named(added)?.let { open(AccountRef(it)) } } }) {
                         pages.add(added, owner?.id, newOwner)

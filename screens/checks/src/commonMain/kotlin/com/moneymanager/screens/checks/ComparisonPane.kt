@@ -164,7 +164,7 @@ private fun PaneScope.Comparison(
                         ListRow(link.name, about = "${link.account ?: "None of ours"}, ${link.says}")
                         if (link.decisions.isNotEmpty()) {
                             TextAction(
-                                PageAction("Undo", !asking.busy) { asking.ask { pages.undo(link.decisions) } },
+                                PageAction("Undo", !asking.busy, writes = true) { asking.ask { pages.undo(link.decisions) } },
                             )
                         }
                     }
@@ -183,8 +183,8 @@ private fun Many(
     choosing: Choosing,
 ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        TextAction(PageAction("Ignore ${records.size} $which", !asking.busy) { choosing.ignore(records) })
-        TextAction(PageAction("Count ${records.size} $which", !asking.busy) { choosing.count(records) })
+        TextAction(PageAction("Ignore ${records.size} $which", !asking.busy, writes = true) { choosing.ignore(records) })
+        TextAction(PageAction("Count ${records.size} $which", !asking.busy, writes = true) { choosing.count(records) })
     }
 }
 
@@ -199,7 +199,7 @@ private fun LazyListScope.whoseItems(
             val suggested = page.whose.filter { it.suggested != null }
             if (suggested.size > 1) {
                 TextAction(
-                    PageAction("Yes to all ${suggested.size}", !asking.busy) {
+                    PageAction("Yes to all ${suggested.size}", !asking.busy, writes = true) {
                         val links =
                             suggested
                                 .mapNotNull { whose -> whose.suggested?.let { whose.name to AnswerAccount.Known(it.id) } }
@@ -210,7 +210,7 @@ private fun LazyListScope.whoseItems(
             }
             if (page.whose.size > 1) {
                 TextAction(
-                    PageAction("Make an account for each of the ${page.whose.size}", !asking.busy) {
+                    PageAction("Make an account for each of the ${page.whose.size}", !asking.busy, writes = true) {
                         val links = page.whose.associate { it.name to AnswerAccount.New(it.name) }
                         asking.ask { pages.link(page.comparison, links) }
                     },
@@ -235,7 +235,7 @@ private fun WhoseRow(
             val suggested = whose.suggested
             if (suggested != null) {
                 TextAction(
-                    PageAction("${suggested.name}? Yes", !asking.busy) {
+                    PageAction("${suggested.name}? Yes", !asking.busy, writes = true) {
                         asking.ask { pages.link(page.comparison, mapOf(whose.name to AnswerAccount.Known(suggested.id))) }
                     },
                 )
@@ -255,14 +255,15 @@ private fun WhoseRow(
                             },
                     )
                 },
+                writes = true,
             )
             TextAction(
-                PageAction("A new one", !asking.busy) {
+                PageAction("A new one", !asking.busy, writes = true) {
                     asking.ask { pages.link(page.comparison, mapOf(whose.name to AnswerAccount.New(whose.name))) }
                 },
             )
             TextAction(
-                PageAction("None of ours", !asking.busy) {
+                PageAction("None of ours", !asking.busy, writes = true) {
                     asking.ask { pages.noneOfOurs(page.comparison, whose.name) }
                 },
             )
@@ -388,7 +389,7 @@ private fun PaneScope.Compared(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             row.deeds.forEach { deed ->
                 TextAction(
-                    PageAction(deed.label, !asking.busy) {
+                    PageAction(deed.label, !asking.busy, writes = true) {
                         asking.ask {
                             when (deed) {
                                 is RowDeed.ItsRight -> pages.sameEvent(deed.records, deed.transactions, true)

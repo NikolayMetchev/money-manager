@@ -99,7 +99,7 @@ private fun PaneScope.Change(
     DetailPage(
         page.title,
         facts = page.facts,
-        actions = listOfNotNull(page.undo?.let { label -> PageAction(label) { screens.undo(page.change) } }),
+        actions = listOfNotNull(page.undo?.let { label -> PageAction(label, writes = true) { screens.undo(page.change) } }),
         back = back,
         answer = {
             Words(page.answer)

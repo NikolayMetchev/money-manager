@@ -49,7 +49,7 @@ internal fun CategoryPicker(
                     },
                 if (wanted.isEmpty() || exists) emptyList() else listOf(PickerRow("+ Make \"$wanted\"") { typed = wanted }),
             )
-        }, modifier)
+        }, modifier, writes = true)
         return
     }
     FlowRow(
@@ -67,7 +67,7 @@ internal fun CategoryPicker(
             )
         })
         TextAction(
-            PageAction("Give it") {
+            PageAction("Give it", writes = true) {
                 onChoose(CategoryChoice.Named(name, parent?.id))
                 typed = null
             },
