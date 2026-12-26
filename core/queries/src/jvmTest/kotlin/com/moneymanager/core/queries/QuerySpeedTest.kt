@@ -193,6 +193,9 @@ class QuerySpeedTest {
         timed("questions about one transaction", Limits.PART) {
             ToDoQueries(database).aboutTransaction(detail.id, LocalDate(2030, 1, 1))
         }
+        timed("payments with one person", Limits.PART) {
+            database.queriesQueries.paymentsTouching(listOf((ledger.payee.key as AccountKey.Linked).id)).awaitAsList()
+        }
 
         val scans =
             driver.statements.flatMap { [sql, parameters] ->
@@ -250,6 +253,12 @@ class QuerySpeedTest {
         timed("people", Limits.EVERYTHING) { setup.people() }
         timed("totals", Limits.EVERYTHING) { checks.allTotals() }
         timed("assets", Limits.EVERYTHING) { setup.assets() }
+        timed("people to arrange", Limits.EVERYTHING) { setup.peopleToArrange() }
+        timed("assets held", Limits.EVERYTHING) { setup.assetsHeld() }
+        timed("categories", Limits.EVERYTHING) { setup.categories() }
+        timed("locations", Limits.PART) { setup.locations() }
+        val asset = setup.assets().first().id
+        timed("one asset", Limits.EVERYTHING) { setup.asset(asset)!! }
         val account =
             (
                 accounts.accounts

@@ -333,6 +333,10 @@ kmp_modules(
         "//screens/spending:spending_module",
         "//pages/spending:test_module",
         "//screens/spending:test_module",
+        "//pages/setup:setup_module",
+        "//screens/setup:setup_module",
+        "//pages/setup:test_module",
+        "//screens/setup:test_module",
     ],
     visibility = ["//visibility:public"],
 )

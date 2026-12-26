@@ -1,5 +1,8 @@
 package com.moneymanager.screens.desktop
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -37,6 +40,7 @@ import com.moneymanager.pages.history.HISTORY_FILTER
 import com.moneymanager.pages.history.HistoryPages
 import com.moneymanager.pages.ledger.LedgerPages
 import com.moneymanager.pages.pay.PayPages
+import com.moneymanager.pages.setup.SetupPages
 import com.moneymanager.pages.spending.SpendingPages
 import com.moneymanager.pages.strategy.EditorPages
 import com.moneymanager.pages.todo.ToDoPages
@@ -48,6 +52,7 @@ import com.moneymanager.screens.frame.AppFrame
 import com.moneymanager.screens.frame.ErrorScreen
 import com.moneymanager.screens.history.HistoryScreens
 import com.moneymanager.screens.pay.PayScreens
+import com.moneymanager.screens.setup.SetupScreens
 import com.moneymanager.screens.spending.SpendingScreens
 import com.moneymanager.screens.strategy.StrategyScreens
 import com.moneymanager.screens.todo.ToDoScreens
@@ -110,6 +115,9 @@ fun main(args: Array<String>) {
                 val spendingPages =
                     SpendingPages(ledger.database, { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) }, stamp, this)
                 val spending = SpendingScreens(spendingPages, memory.database(ledger.location))
+                var appearance by mutableStateOf(memory.device[APPEARANCE])
+                val setup =
+                    SetupScreens(SetupPages(ledger.database, stamp, memory, computersName()) { appearance = it })
                 val changes = ledger.marks()
                 val tasks = TaskManager(this)
                 val sources = sourceScreens(ledger, device, tasks)
@@ -142,9 +150,10 @@ fun main(args: Array<String>) {
                                 sources,
                                 toDo,
                                 history,
+                                setup,
                             ),
                             opensWith,
-                            memory.device[APPEARANCE],
+                            appearance,
                             people = pages::people,
                             rememberedPeople = databaseMemory[OWNER_FILTER],
                             onPeople = { databaseMemory[OWNER_FILTER] = it },
@@ -177,7 +186,7 @@ private fun couldNotStart(
 }
 
 /**
- * Until Set-up has its Databases page (U22), the choice a person has to make here is only whether to carry on with the
+ * Until Set-up has its Databases page (U22b), the choice a person has to make here is only whether to carry on with the
  * default database. Null when they don't.
  */
 private suspend fun openAtStart(

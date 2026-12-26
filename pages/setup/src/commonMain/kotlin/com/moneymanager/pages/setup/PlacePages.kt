@@ -1,0 +1,75 @@
+package com.moneymanager.pages.setup
+
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.engine.Edit
+import com.moneymanager.core.model.AssetKind
+import com.moneymanager.core.model.ChangeStamp
+import com.moneymanager.core.queries.AssetEntry
+import com.moneymanager.core.queries.SetupQueries
+import com.moneymanager.pages.accounts.Saving
+import com.moneymanager.pages.parts.Outcome
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZoneContext
+
+/** Locations, and what is used where nothing else says. */
+class PlacePages internal constructor(
+    private val database: MoneyManagerDatabase,
+    stamp: () -> ChangeStamp,
+) : Requests(Saving(database), stamp) {
+    private val queries = SetupQueries(database)
+
+    suspend fun list(): List<LocationRow> = locationRows(queries.locations())
+
+    suspend fun page(id: Long): LocationPage? = queries.locations().firstOrNull { it.id == id }?.let(::locationPage)
+
+    /** Adds a location, or changes the days of the one of this name, and matches everything again. */
+    suspend fun save(
+        name: String,
+        zone: String,
+        holidays: Set<LocalDate>,
+        weekend: Set<DayOfWeek>,
+    ): Outcome {
+        val timeZone =
+            try {
+                TimeZoneContext.System.get(zone.trim())
+            } catch (_: IllegalArgumentException) {
+                return Outcome.Refused("There is no time zone ${zone.trim()}. One is like Europe/London")
+            }
+        return save(Edit.SaveLocation(name.trim(), timeZone, holidays, weekend))
+    }
+
+    /** The location that has [name], to open what was just added. */
+    suspend fun named(name: String): Long? =
+        database.settingsQueries
+            .calendarByName(name.trim())
+            .awaitAsOneOrNull()
+            ?.id
+
+    suspend fun remove(location: Long): Outcome = save(Edit.RemoveLocation(location))
+
+    suspend fun defaults(): DefaultsPage {
+        val currencies =
+            queries
+                .assetsHeld()
+                .filter { held -> held.asset.isCurrency() }
+                .map { Option(it.asset.id, it.asset.symbol, it.asset.name) }
+                .sortedBy { it.name }
+        val locations = queries.locations()
+        val symbol = queries.defaults().currency
+        return DefaultsPage(
+            currencies.firstOrNull { it.name == symbol },
+            locations.firstOrNull { it.isDefault }?.let { Option(it.id, it.name, it.zone) },
+            currencies,
+            locations.map { Option(it.id, it.name, it.zone) },
+        )
+    }
+
+    // A file names a currency by its code, and may not say that it is one.
+    private fun AssetEntry.isCurrency(): Boolean = kind == AssetKind.CURRENCY.name || identifiers.any { it.type == "Currency code" }
+
+    suspend fun defaultCurrency(asset: Long): Outcome = save(Edit.DefaultCurrency(asset))
+
+    suspend fun defaultLocation(location: Long): Outcome = save(Edit.DefaultLocation(location))
+}

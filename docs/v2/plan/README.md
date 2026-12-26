@@ -344,7 +344,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 
 - [x] **A1. Opening, creating and switching databases.** `LedgerStore` (`core/db`) opens a database on every platform and
   `Databases` (`core/session`) decides which one, switches, and remembers it on the device under its own keys. Until Set-up has
-  its Databases page (U22), the desktop app offers the default database when the last one is gone.
+  its Databases page (U22b), the desktop app offers the default database when the last one is gone.
 - [x] **A2. A database in the cloud,** encrypted, with its sign-in and the choices when closing. `CloudDatabases` (`core/cloud`)
   uploads, downloads, compares by the [mark](../design/database/history.md#the-copy-in-the-cloud), locks writes while a newer
   copy exists and decides what closing may delete. Asking the person is U28's.
@@ -374,7 +374,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U2. The parts,** built: amounts, lists, filters, pickers, forms, the verdict, with pictures that tests compare.
 - [x] **U3. The frame:** places, going back, list and page side by side, the phone's "More", background work, errors, and the
   filter by person. A place's pages are `Screens` handed to `AppFrame`, which shows the list and the page beside it, reads
-  them again after a save, and says what failed to be read. The database's own backup and fresh start belong to U22.
+  them again after a save, and says what failed to be read. The database's own backup and fresh start belong to U22b.
 - [x] **U4. [What every page has](../design/ui/README.md#what-every-page-has),** once. `DetailPage` draws what a thing is, the
   answer, the verdict worst first, the details, and Why and History folded. What Why and History hold is U6's.
 
@@ -396,7 +396,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   transaction: the holidays when saying what joined two records, what is in the way of one that isn't counted yet, the one
   that replaced one that is gone, an entry of the history opened whole, and nothing offered while the database is locked.
 - [ ] **U6b. Why and history of accounts, people and assets:** each name, number and owner with the sources that give it.
-  With U10 and U22.
+  With U10. The pages of people and assets are there since U22, and say who says each name and code.
 - [x] **U7. Design:** [Transactions](../design/ui/transactions.md), with the form. The list, the page, one form for every
   transaction, joining two, finding a refund's purchase and changing many at once.
 - [x] **U7a. What the form decides, in the engine.** A request can say which account or asset a line is about, that a
@@ -533,9 +533,17 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   removed, and a location has weekend days, which matching counts with, and can be removed. Details of people and assets came
   with U9a, and what the cloud copy needs with U27a. See [Set-up](../design/ui/setup.md#what-has-to-be-added) and [what comes
   in](../design/ui/setup-imports.md#what-has-to-be-added). What [the database
-  page](../design/ui/setup-database.md#what-has-to-be-added) lists is all with the page (U22).
-- [ ] **U22. Build:** Set-up, with people and assets. Changing a location becomes a change of the engine, which matches
-  everything again: today it is saved without, so transactions follow it only at the next change.
+  page](../design/ui/setup-database.md#what-has-to-be-added) lists is all with the page (U22b).
+- [x] **U22. Build:** Set-up, with people and assets. `pages/setup` and `screens/setup`: the list, people and their pages,
+  assets and theirs, the tree of categories, locations, defaults and this device. Locations and defaults are now changes of
+  the engine (`Edit.SaveLocation` and the like), which matches everything again. What comes in and the database are U22a
+  and U22b.
+- [ ] **U22a. Build:** [What comes in](../design/ui/setup-imports.md): the page of each strategy (the list is there, and
+  opens the editor), the catalogue (with
+  "From catalogue" on assets and locations, whose installer then matches again), sharing, connections, folders, and names
+  taken to another database or added from one. The assets' and categories' counts lead to their payments.
+- [ ] **U22b. Build:** [The database and the device](../design/ui/setup-database.md): the database's card with its copy in
+  the cloud, its check, what takes up space and saving a copy, then databases and credentials.
 - [x] **U23. Design:** [The strategy editor](../design/ui/strategy-editor.md). One editor for files and APIs, on a real file,
   with the row, the rules and the record in view, and what each change does to the whole file.
 - [x] **U23a. What the strategy editor needs of the readers.** Which rule gave each part, where a problem is, reading a file

@@ -2,7 +2,11 @@ package com.moneymanager.core.queries
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
 
 data class PersonEntry(
     val id: Long,
@@ -80,6 +84,75 @@ class SetupQueries(
             )
         }
     }
+
+    /** Those not merged into another, favourites first, then by name, with the accounts that each owns. */
+    suspend fun peopleToArrange(): List<PersonEntry> =
+        database.transactionWithResult {
+            val merged = mergesInForce()
+            people()
+                .filter { it.id !in merged }
+                .sortedWith(compareByDescending<PersonEntry> { it.favourite }.thenBy { it.name.lowercase() })
+        }
+
+    /** Null if there is no such person. One merged into another is that one. */
+    suspend fun person(id: Long): PersonDetail? = database.transactionWithResult { personDetail(database, id) }
+
+    /** Those not merged into another, with what our accounts hold of each together. */
+    suspend fun assetsHeld(): List<AssetHeld> =
+        database.transactionWithResult {
+            val merged = mergesInForce()
+            val own = AccountQueries(database).snapshot().accounts.filter { it.own }
+            val held =
+                own
+                    .flatMap { it.balances }
+                    .groupingBy { it.asset.key }
+                    .fold(BigDecimal.ZERO) { total, amount -> total + amount.value }
+            assets()
+                .filter { it.id !in merged }
+                .map { AssetHeld(it, held[AssetKey.Linked(it.id)] ?: BigDecimal.ZERO) }
+        }
+
+    /** Null if there is no such asset. One merged into another is that one. */
+    suspend fun asset(id: Long): AssetDetail? = database.transactionWithResult { assetDetail(database, id) }
+
+    /** The tree of categories, in the order of their names. */
+    suspend fun categories(): List<CategoryEntry> =
+        database.transactionWithResult {
+            val nodes = SpendingQueries(database).categories()
+            val given =
+                database.queriesQueries
+                    .everyTransactionCategory()
+                    .awaitAsList()
+                    .groupingBy { it.category_id }
+                    .eachCount()
+            val inside = nodes.groupBy { it.parent }
+
+            fun payments(category: Long): Int = (given[category] ?: 0) + inside[category].orEmpty().sumOf { payments(it.id) }
+            nodes.map { CategoryEntry(it.id, it.name, it.parent, payments(it.id)) }
+        }
+
+    suspend fun locations(): List<LocationEntry> =
+        database.transactionWithResult {
+            val queries = database.settingsQueries
+            val default = queries.defaultLocation().awaitAsOneOrNull()
+            queries.holidayCalendars().awaitAsList().map { calendar ->
+                LocationEntry(
+                    calendar.id,
+                    calendar.name,
+                    calendar.time_zone,
+                    queries.calendarWeekend(calendar.id).awaitAsList().mapTo(mutableSetOf()) { DayOfWeek(it.toInt()) },
+                    queries.calendarHolidays(calendar.id).awaitAsList().map(LocalDate::parse),
+                    queries.accountNamesAt(calendar.id).awaitAsList(),
+                    calendar.id == default,
+                )
+            }
+        }
+
+    private suspend fun mergesInForce(): Set<Long> =
+        database.entitiesQueries
+            .activeMerges()
+            .awaitAsList()
+            .mapTo(mutableSetOf()) { it.entity_id }
 
     suspend fun assets(): List<AssetEntry> =
         database.transactionWithResult {
