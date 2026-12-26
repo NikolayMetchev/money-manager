@@ -667,7 +667,7 @@ exclude:
       - core/strategy/src/commonMain/kotlin/com/moneymanager/core/strategy/Trace.kt
       # [2] - temporary: driveFolder, http, localFolder: used only higher in the stack. This line goes with the first use.
       - screens/cli/src/commonMain/kotlin/com/moneymanager/screens/cli/CliPlatform.kt
-      # [2] - temporary: insertTestChange, onTestDevice: used only higher in the stack. This line goes with the first use.
+      # [2] - temporary: insertTestChange: used only higher in the stack. This line goes with the first use.
       - test/core/db/src/commonMain/kotlin/com/moneymanager/test/core/db/TestChanges.kt
       # [2] - temporary: foreignKeyProblems: used only higher in the stack. This line goes with the first use.
       - core/db/src/commonMain/kotlin/com/moneymanager/core/db/Integrity.kt
