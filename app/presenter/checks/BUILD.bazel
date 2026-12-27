@@ -27,6 +27,7 @@ kmp_library(
         "//app/query",
     ],
     deps = [
+        "//app/db/di",
         "//app/importdirectory",
         "//app/importengineapi",
         "//app/model/accounts",

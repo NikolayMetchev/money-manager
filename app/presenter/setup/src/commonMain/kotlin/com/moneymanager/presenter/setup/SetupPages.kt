@@ -2,6 +2,7 @@ package com.moneymanager.presenter.setup
 
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.database.Ledger
+import com.moneymanager.database.di.repositories
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.importer.addLocalFolder
 import com.moneymanager.importer.folderName
@@ -75,6 +76,9 @@ class SetupPages(
     private val onAppearance: (Appearance) -> Unit = {},
 ) {
     private val queries = SetupQueries(ledger.database)
+    private val assetsRead = ledger.database.repositories.assets
+    private val categoriesRead = ledger.database.repositories.categories
+    private val peopleRead = ledger.database.repositories.people
     val people = PeoplePages(ledger, stamp)
     val assets = AssetPages(ledger, stamp)
     val categories = CategoryPages(ledger, stamp)
@@ -116,9 +120,9 @@ class SetupPages(
 
         suspend fun filled(page: SetupPage) = deviceRows(page)?.let { row(page, it.says, it.says.takeIf { _ -> it.attention }) }
         return listOfNotNull(
-            row(SetupPage.PEOPLE, count(queries.peopleToArrange().size)),
-            row(SetupPage.ASSETS, count(queries.assetsHeld().size)),
-            row(SetupPage.CATEGORIES, count(queries.categories().size)),
+            row(SetupPage.PEOPLE, count(peopleRead.peopleToArrange().size)),
+            row(SetupPage.ASSETS, count(assetsRead.assetsHeld().size)),
+            row(SetupPage.CATEGORIES, count(categoriesRead.categories().size)),
             row(SetupPage.STRATEGIES, count(strategies.usable()), strategyNeeds()),
             row(SetupPage.CONNECTIONS, count(queries.connections().size), connectionNeeds()),
             row(SetupPage.FOLDERS, count(queries.folders().size), folderNeeds()),

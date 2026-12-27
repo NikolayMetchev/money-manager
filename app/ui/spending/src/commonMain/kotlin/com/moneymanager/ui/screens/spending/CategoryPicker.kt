@@ -10,9 +10,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.moneymanager.domain.model.setup.CategoryNode
 import com.moneymanager.importengineapi.CategoryChoice
 import com.moneymanager.presenter.parts.PageAction
-import com.moneymanager.query.CategoryNode
 import com.moneymanager.ui.components.PickerButton
 import com.moneymanager.ui.components.PickerRow
 import com.moneymanager.ui.components.PickerRows

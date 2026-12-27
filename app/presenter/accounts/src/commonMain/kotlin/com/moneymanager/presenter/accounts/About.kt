@@ -3,6 +3,7 @@ package com.moneymanager.presenter.accounts
 import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.accounts.AccountEntry
 import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.Said
 import com.moneymanager.importengineapi.Setting
 import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.core.PageRef
@@ -11,7 +12,6 @@ import com.moneymanager.presenter.why.according
 import com.moneymanager.presenter.why.day
 import com.moneymanager.presenter.why.sourcesOf
 import com.moneymanager.query.AccountAbout
-import com.moneymanager.query.Said
 
 /** How one line of About is taken away. */
 sealed interface Removal {

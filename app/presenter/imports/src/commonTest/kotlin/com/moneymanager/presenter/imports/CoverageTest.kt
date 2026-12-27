@@ -5,6 +5,7 @@ import com.moneymanager.apiimporter.HttpReply
 import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.csvimporter.SourceFile
+import com.moneymanager.database.di.repositories
 import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.domain.model.EventTime
 import com.moneymanager.importengineapi.AnswerAccount
@@ -15,7 +16,6 @@ import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.requireSaved
 import com.moneymanager.query.CoveredAccount
 import com.moneymanager.query.CoveringSource
-import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.SourceCoverage
 import com.moneymanager.query.SourceKind
 import com.moneymanager.query.StatementDays
@@ -439,7 +439,7 @@ class CoverageOfDatabaseTest {
         sources {
             add(SAVINGS)
             val pound =
-                SetupQueries(ledger.database)
+                ledger.database.repositories.assets
                     .assets()
                     .single { it.symbol == "GBP" }
                     .id

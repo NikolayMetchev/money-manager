@@ -5,6 +5,7 @@ import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.domain.model.accounts.AccountPeriod
 import com.moneymanager.domain.model.accounts.AccountSnapshot
 import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.domain.model.accounts.FactsSaid
 import com.moneymanager.domain.model.accounts.PeriodLength
 
 /** The Accounts place: what do I have, and where? */
@@ -42,4 +43,7 @@ interface AccountReadRepository {
      * in the answer. It is worked out in one place, so that rows, pickers and commands say the same.
      */
     suspend fun toldApart(): Map<Long, String>
+
+    /** Who says each fact of these entities. */
+    suspend fun factsSaid(entities: List<Long>): FactsSaid
 }

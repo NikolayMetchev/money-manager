@@ -136,7 +136,7 @@ internal fun TransactionsPlace(
 
             "a" -> {
                 scope.act {
-                    val assets = pages.setup.assets().map { it.id to it.symbol }
+                    val assets = pages.assets.assets().map { it.id to it.symbol }
                     val chosenAsset = (state.filter.asset as? AssetKey.Linked)?.id
                     scope.session.pick("Asset", assets, setOfNotNull(chosenAsset), single = true) { picked ->
                         state.narrow(state.filter.copy(asset = picked.singleOrNull()?.let { AssetKey.Linked(it) }))

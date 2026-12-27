@@ -1,7 +1,7 @@
 package com.moneymanager.presenter.setup
 
+import com.moneymanager.domain.model.setup.CategoryEntry
 import com.moneymanager.presenter.parts.matchesQuery
-import com.moneymanager.query.CategoryEntry
 
 /** A category as a line of the tree. */
 data class CategoryLine(

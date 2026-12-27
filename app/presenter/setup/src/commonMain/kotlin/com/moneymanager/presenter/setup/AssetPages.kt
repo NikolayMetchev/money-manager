@@ -1,6 +1,7 @@
 package com.moneymanager.presenter.setup
 
 import com.moneymanager.database.Ledger
+import com.moneymanager.database.di.repositories
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.AssetKind
 import com.moneymanager.domain.model.ChangeStamp
@@ -21,11 +22,12 @@ class AssetPages internal constructor(
         stamp,
     ) {
     private val queries = SetupQueries(ledger.database)
+    private val assetsRead = ledger.database.repositories.assets
 
-    suspend fun list(): List<AssetGroup> = assetGroups(queries.assetsHeld(), queries.defaults().currency)
+    suspend fun list(): List<AssetGroup> = assetGroups(assetsRead.assetsHeld(), queries.defaults().currency)
 
     /** Null if there is no such asset. */
-    suspend fun page(id: Long): AssetPage? = queries.asset(id)?.let(::assetPage)
+    suspend fun page(id: Long): AssetPage? = assetsRead.asset(id)?.let(::assetPage)
 
     suspend fun add(
         code: String,
@@ -40,7 +42,7 @@ class AssetPages internal constructor(
 
     /** The asset shown as [code], to open what was just added. */
     suspend fun named(code: String): Long? =
-        queries
+        assetsRead
             .assetsHeld()
             .lastOrNull { held -> held.asset.symbol.equals(code.trim(), ignoreCase = true) }
             ?.asset
@@ -63,7 +65,7 @@ class AssetPages internal constructor(
 
     /** Those that [asset] can be merged with. */
     suspend fun others(asset: Long): List<Option> =
-        queries
+        assetsRead
             .assetsHeld()
             .filter { it.asset.id != asset }
             .map { Option(it.asset.id, it.asset.symbol, it.asset.name) }
@@ -75,7 +77,7 @@ class AssetPages internal constructor(
         other: Long,
     ): Outcome {
         val note =
-            queries.asset(other)?.let { gone ->
+            assetsRead.asset(other)?.let { gone ->
                 val held = gone.holdings.map { it.account.name }
                 val where = if (held.isEmpty()) "no account of ours" else held.joinToString()
                 "${gone.symbol} is held by $where. Its amounts, names and codes move here. This can be undone on this page."

@@ -80,6 +80,7 @@ kmp_test(
         "//app/strategies",
         "//app/strategycatalog",
         "//app/importengineapi",
+        "//app/db/di",
     ],
     device_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
     jvm_deps = [
@@ -103,6 +104,7 @@ kmp_test(
         "//app/apiimporter",
         "//app/csvimporter",
         "//app/db/core",
+        "//app/db/di",
         "//app/importengineapi",
         "//app/importer",
         "//app/importfilesource/core",

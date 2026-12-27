@@ -7,6 +7,8 @@ import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.domain.model.accounts.Amount
 import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.domain.model.accounts.AssetName
+import com.moneymanager.domain.model.setup.AssetDetail
+import com.moneymanager.domain.model.setup.AssetHeld
 import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.accounts.AccountRef
 import com.moneymanager.presenter.accounts.dayText
@@ -16,8 +18,6 @@ import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.matchesQuery
 import com.moneymanager.presenter.why.according
 import com.moneymanager.presenter.why.sourcesOf
-import com.moneymanager.query.AssetDetail
-import com.moneymanager.query.AssetHeld
 
 data class AssetRow(
     val id: Long,

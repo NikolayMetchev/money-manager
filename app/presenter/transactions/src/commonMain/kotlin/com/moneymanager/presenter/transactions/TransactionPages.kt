@@ -7,6 +7,7 @@ import com.moneymanager.database.di.repositories
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.domain.model.setup.CategoryNode
 import com.moneymanager.importdirectory.Change
 import com.moneymanager.importdirectory.applyUnlessMoreOnCopy
 import com.moneymanager.importdirectory.previewOnCopy
@@ -28,12 +29,9 @@ import com.moneymanager.presenter.parts.typedDate
 import com.moneymanager.presenter.why.called
 import com.moneymanager.presenter.why.consequences
 import com.moneymanager.query.CategoryName
-import com.moneymanager.query.CategoryNode
 import com.moneymanager.query.DetailQueries
 import com.moneymanager.query.LikelyQueries
-import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.SourceQueries
-import com.moneymanager.query.SpendingQueries
 import com.moneymanager.query.TransactionDetail
 import com.moneymanager.query.TransactionFilter
 import com.moneymanager.query.TransactionQueries
@@ -153,8 +151,13 @@ class TransactionPages(
                     .sortedBy { it.name.lowercase() }
             Choices(
                 accounts,
-                SetupQueries(database).assets().map { AssetChoice(AssetKey.Linked(it.id), it.symbol) }.sortedBy { it.symbol },
-                SpendingQueries(database).categories().sortedBy { it.name.lowercase() },
+                database.repositories.assets
+                    .assets()
+                    .map { AssetChoice(AssetKey.Linked(it.id), it.symbol) }
+                    .sortedBy { it.symbol },
+                database.repositories.categories
+                    .nodes()
+                    .sortedBy { it.name.lowercase() },
                 SourceQueries(database)
                     .list(MOST_SOURCES)
                     .filter { it.name.isNotEmpty() && !it.removed }
@@ -182,7 +185,10 @@ class TransactionPages(
                     ?.toLocalDateTime(zone)
                     ?.time
             val lines = detail.records.flatMap { record -> record.lines.map { it.id } }
-            val symbols = SetupQueries(database).assets().associate { it.symbol to it.id }
+            val symbols =
+                database.repositories.assets
+                    .assets()
+                    .associate { it.symbol to it.id }
             openForm(detail, time, details.corrections(detail.records.map { it.id }, lines), symbols, zone)
         }
 

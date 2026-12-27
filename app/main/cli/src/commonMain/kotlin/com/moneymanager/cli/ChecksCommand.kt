@@ -17,7 +17,6 @@ import com.moneymanager.presenter.checks.ChecksPages
 import com.moneymanager.presenter.checks.headline
 import com.moneymanager.presenter.core.BalanceCheckRef
 import com.moneymanager.query.CheckQueries
-import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.ToDoQueries
 import com.moneymanager.reconciliation.ComparedLeg
 import kotlinx.datetime.TimeZone
@@ -201,7 +200,10 @@ internal class ChecksCommand : SuspendingCliktCommand(name = "checks") {
                 .allAccountNames()
                 .awaitAsList()
                 .associate { it.id to it.name }
-        val assets = SetupQueries(database).assets().associate { it.id to it.symbol }
+        val assets =
+            database.repositories.assets
+                .assets()
+                .associate { it.id to it.symbol }
 
         fun line(
             leg: ComparedLeg,

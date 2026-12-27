@@ -49,7 +49,7 @@ class SetupDetailsTest {
                 ),
             )
             val sam =
-                SetupQueries(database)
+                database.repositories.people
                     .peopleToArrange()
                     .single()
                     .id
@@ -60,7 +60,7 @@ class SetupDetailsTest {
                     .first { it.account.name == "Sam Bloggs" }
                     .account.key
 
-            val person = assertNotNull(SetupQueries(database).person(sam))
+            val person = assertNotNull(database.repositories.people.person(sam))
             assertEquals(listOf(theirs), person.accounts.map { it.account.key })
             assertEquals(listOf("-120", "280"), person.payments.map { it.amount.toString() })
             assertEquals(listOf("2025-04-01", "2025-03-01"), person.payments.map { it.date })
@@ -70,8 +70,10 @@ class SetupDetailsTest {
     fun `an asset has what our accounts hold of it and one merged into another is that one`() =
         engineLedger { database ->
             database.import(statement("bank", listOf(payment("2025-03-01", "Shop", "12.50"))))
-            val setup = SetupQueries(database)
-            val pounds = setup.assetsHeld().single()
+            val pounds =
+                database.repositories.assets
+                    .assetsHeld()
+                    .single()
             assertEquals(0, pounds.held.compareTo(BigDecimal("-12.50")))
 
             val other = database.createEntity(EntityKind.ASSET, "Sterling", NOW.onTestDevice())
@@ -79,8 +81,13 @@ class SetupDetailsTest {
                 .applyRequest(
                     ImportRequest(time = NOW.onTestDevice(), edits = listOf(Edit.Merge(other, pounds.asset.id))),
                 ).requireSaved()
-            assertEquals(listOf(pounds.asset.id), setup.assetsHeld().map { it.asset.id })
-            val detail = assertNotNull(setup.asset(other))
+            assertEquals(
+                listOf(pounds.asset.id),
+                database.repositories.assets
+                    .assetsHeld()
+                    .map { it.asset.id },
+            )
+            val detail = assertNotNull(database.repositories.assets.asset(other))
             assertEquals(pounds.asset.id, detail.id)
             assertEquals(listOf("Sterling"), detail.names.map { it.name })
             assertEquals(listOf("Sterling"), detail.merged.map { it.name })
@@ -91,7 +98,7 @@ class SetupDetailsTest {
         engineLedger { database ->
             val spending = database.createCategory("Spending", null, NOW.onTestDevice())
             database.createCategory("Food", spending, NOW.onTestDevice())
-            val categories = SetupQueries(database).categories()
+            val categories = database.repositories.categories.categories()
             assertEquals(listOf(0, 0), categories.map { it.payments })
             assertEquals(spending, categories.first { it.name == "Food" }.parent)
         }

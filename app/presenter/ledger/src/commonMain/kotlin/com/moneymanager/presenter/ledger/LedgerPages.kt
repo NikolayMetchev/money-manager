@@ -8,7 +8,6 @@ import com.moneymanager.domain.model.accounts.AccountCriteria
 import com.moneymanager.domain.model.accounts.OwnerRef
 import com.moneymanager.presenter.core.PersonChoice
 import com.moneymanager.query.PageAnchor
-import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.TransactionFilter
 import com.moneymanager.query.TransactionPosition
 import com.moneymanager.query.TransactionQueries
@@ -40,7 +39,10 @@ class LedgerPages(
     private val accountQueries = database.repositories.accounts
     private val transactionQueries = TransactionQueries(database)
 
-    suspend fun people(): List<PersonChoice> = SetupQueries(database).people().map { PersonChoice(it.id, it.name, it.favourite) }
+    suspend fun people(): List<PersonChoice> =
+        database.repositories.people
+            .people()
+            .map { PersonChoice(it.id, it.name, it.favourite) }
 
     suspend fun accounts(): List<AccountBalance> = accountBalances(emptySet()).rows
 

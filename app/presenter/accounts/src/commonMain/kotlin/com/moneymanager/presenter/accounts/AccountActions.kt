@@ -3,6 +3,7 @@ package com.moneymanager.presenter.accounts
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.coroutines.ioDispatcher
+import com.moneymanager.database.di.repositories
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.importengineapi.Edit
@@ -32,7 +33,10 @@ suspend fun AccountsPages.unexplained(name: String): Unexplained =
                 .recordsOnUnlinkedAccount(name)
                 .awaitAsList()
                 .groupBy({ it.transaction_id }, { it.record_id })
-        val assets = setup.assets().associateBy { it.id }
+        val assets =
+            database.repositories.assets
+                .assets()
+                .associateBy { it.id }
 
         // An amount that went to the unknown account is money that went, and one that came from it is money that came.
         fun sum(went: Boolean): List<Figure> =

@@ -1,11 +1,23 @@
-package com.moneymanager.query
+package com.moneymanager.domain.model.setup
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.domain.model.accounts.AboutMerge
+import com.moneymanager.domain.model.accounts.AboutName
 import com.moneymanager.domain.model.accounts.AccountEntry
+import com.moneymanager.domain.model.accounts.AccountName
 import com.moneymanager.domain.model.accounts.AssetName
 import com.moneymanager.domain.model.accounts.Identifier
-import kotlinx.datetime.DayOfWeek
-import kotlinx.datetime.LocalDate
+import com.moneymanager.domain.model.accounts.Said
+
+data class PersonEntry(
+    val id: Long,
+    val name: String,
+    val favourite: Boolean,
+    val accounts: List<AccountName>,
+    /** What else they have been called, old names among them. */
+    val otherNames: List<String> = emptyList(),
+    val identifiers: List<Identifier> = emptyList(),
+)
 
 /** One payment between an account of a person that isn't ours and an account of ours. */
 data class PersonPayment(
@@ -38,47 +50,4 @@ data class PersonDetail(
     val merged: List<AboutMerge>,
     /** Nothing but what a person typed says anything about them, so they can be deleted. */
     val deletable: Boolean,
-)
-
-/** An asset and what our accounts hold of it. */
-data class AssetHeld(
-    val asset: AssetEntry,
-    val held: BigDecimal,
-)
-
-/** Everything about an asset that its page shows. */
-data class AssetDetail(
-    val id: Long,
-    val symbol: String,
-    val name: String,
-    val kind: String?,
-    val decimals: Long?,
-    val shownName: Said,
-    /** Other than [name]. */
-    val names: List<AboutName>,
-    val codes: List<AboutIdentifier>,
-    /** The accounts of ours that have had an amount in it, each with that balance alone. */
-    val holdings: List<AccountEntry>,
-    val details: List<Identifier>,
-    val merged: List<AboutMerge>,
-    val deletable: Boolean,
-)
-
-/** A category, with how many payments it and those inside it were given to. */
-data class CategoryEntry(
-    val id: Long,
-    val name: String,
-    val parent: Long?,
-    val payments: Int,
-)
-
-data class LocationEntry(
-    val id: Long,
-    val name: String,
-    val zone: String,
-    val weekend: Set<DayOfWeek>,
-    val holidays: List<LocalDate>,
-    /** The accounts that are at it, by their own setting. */
-    val accounts: List<String>,
-    val isDefault: Boolean,
 )

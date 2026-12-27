@@ -5,6 +5,7 @@ import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.CategoryChange
 import com.moneymanager.database.Ledger
 import com.moneymanager.database.TransactionVersion
+import com.moneymanager.database.di.repositories
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.importdirectory.Change
 import com.moneymanager.importdirectory.previewOnCopy
@@ -29,7 +30,6 @@ import com.moneymanager.query.ChangeQueries
 import com.moneymanager.query.ChangedSourceKind
 import com.moneymanager.query.EntityChange
 import com.moneymanager.query.HistoryQueries
-import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.SourceAct
 import kotlinx.coroutines.withContext
 
@@ -174,7 +174,7 @@ class ChangePages(
     private suspend fun wordingOf(facts: ChangeFacts): Wording = wording(facts, facts.undid?.let { facts(it) })
 
     private suspend fun decimals(): Map<String, Int> =
-        SetupQueries(database)
+        database.repositories.assets
             .assets()
             .flatMap { asset -> asset.decimals?.let { listOf(asset.symbol to it.toInt(), asset.name to it.toInt()) }.orEmpty() }
             .toMap()

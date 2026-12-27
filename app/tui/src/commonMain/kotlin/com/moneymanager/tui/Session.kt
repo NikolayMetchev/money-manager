@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.Ledger
+import com.moneymanager.database.di.repositories
 import com.moneymanager.database.ownCheck
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.accounts.AccountKey
@@ -199,6 +200,7 @@ internal class Pages(
     val accounts = AccountsPages(ledger, today, stamp)
     val transactions = TransactionList(TransactionQueries(database), ioDispatcher)
     val setup = SetupQueries(database)
+    val assets = database.repositories.assets
     val why = WhyPages(ledger, stamp)
     val people = LedgerPages(database)
     val sources = SourcePages(database, opened.folders, opened.device)

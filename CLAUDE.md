@@ -171,7 +171,7 @@ The layers depend downwards only: `app/main`, `app/ui` and `app/tui` → `app/pr
 
 | Directory | Holds |
 |---|---|
-| `model/` | The types: `model/core`, `model/rules` (the vocabulary a strategy is written in), `model/accounts`, and the repository interfaces in `model/repository` |
+| `model/` | The types: `model/core`, `model/rules` (the vocabulary a strategy is written in), `model/accounts`, `model/setup`, and the repository interfaces in `model/repository` |
 | `db/schema`, `db/read`, `db/write` | The `.sq` files: tables, views and triggers; `SELECT`s; and modifications, each divided by area ([layout](docs/v2/design/database/code.md)) |
 | `db/core` | `LedgerStore`, and `LedgerDatabase`: the queries of an open database, as `read` and `write` |
 | `db/repository`, `db/di` | The repository implementations, and the repositories over an open database |

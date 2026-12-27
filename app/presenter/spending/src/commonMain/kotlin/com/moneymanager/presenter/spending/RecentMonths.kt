@@ -2,11 +2,12 @@ package com.moneymanager.presenter.spending
 
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.di.repositories
 import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.domain.model.setup.withAllIn
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.SpendingQueries
-import com.moneymanager.query.withAllIn
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 
@@ -57,7 +58,7 @@ suspend fun recentMonths(
         val month = Period.month(newest)
         val before = month.previous()
         val [now, then] = queries.periods(listOf(month.span, before.span), people)
-        val categories = queries.categories()
+        val categories = database.repositories.categories.nodes()
         val defaultCurrency = SetupQueries(database).defaults().currency
         val currencies =
             currenciesOf(listOf(now, then), defaultCurrency).map { asset ->

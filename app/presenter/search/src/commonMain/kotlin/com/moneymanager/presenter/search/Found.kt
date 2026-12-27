@@ -1,6 +1,7 @@
 package com.moneymanager.presenter.search
 
 import com.moneymanager.domain.model.accounts.Identifier
+import com.moneymanager.domain.model.setup.PersonEntry
 import com.moneymanager.presenter.accounts.AccountItem
 import com.moneymanager.presenter.accounts.isFoundBy
 import com.moneymanager.presenter.core.PageRef
@@ -10,7 +11,6 @@ import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.Standing
 import com.moneymanager.presenter.parts.matchesQuery
 import com.moneymanager.presenter.setup.PersonRef
-import com.moneymanager.query.PersonEntry
 import com.moneymanager.query.SourceList
 
 /** How well a name matches the words searched for; smaller comes first. */

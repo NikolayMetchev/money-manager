@@ -8,7 +8,6 @@ import com.moneymanager.database.accountLocationsInForce
 import com.moneymanager.database.feeAccountsInForce
 import com.moneymanager.database.sql.read.ledger.AccountActivity
 import com.moneymanager.database.sql.read.ledger.ActivityOfAccount
-import com.moneymanager.database.sql.read.ledger.EveryIdentifier
 import com.moneymanager.database.sql.read.ledger.EveryPerson
 import com.moneymanager.database.sql.read.ledger.accountPages.AccountCountedLegs
 import com.moneymanager.database.sql.read.ledger.accountPages.UnlinkedCountedLegs
@@ -20,6 +19,7 @@ import com.moneymanager.domain.model.accounts.AccountSnapshot
 import com.moneymanager.domain.model.accounts.Amount
 import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.domain.model.accounts.AssetName
+import com.moneymanager.domain.model.accounts.FactsSaid
 import com.moneymanager.domain.model.accounts.Identifier
 import com.moneymanager.domain.model.accounts.PeriodLength
 import com.moneymanager.domain.model.accounts.PersonName
@@ -337,10 +337,6 @@ class AccountReadRepositoryImpl(
     }
 
     // Written out: in Kotlin/Wasm, Mappie cannot map between two types of other modules.
-    private object EveryIdentifierMapper {
-        fun map(from: EveryIdentifier): Identifier = Identifier(from.type, from.value_)
-    }
-
     private object PersonNameMapper {
         fun map(from: EveryPerson): PersonName = PersonName(from.id, from.name)
     }
@@ -400,4 +396,15 @@ class AccountReadRepositoryImpl(
             .associate { it.entity_id to it.into_entity_id }
 
     override suspend fun toldApart(): Map<Long, String> = namesToldApart(database)
+
+    override suspend fun factsSaid(entities: List<Long>): FactsSaid =
+        FactsSaid(
+            entities
+                .chunked(IN_LIMIT)
+                .flatMap {
+                    database.read.accountPagesQueries
+                        .factSources(it)
+                        .awaitAsList()
+                }.groupBy({ it.fact }, GiverMapper::map),
+        )
 }

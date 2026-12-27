@@ -4,6 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.Ledger
+import com.moneymanager.database.di.repositories
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.importdirectory.Change
 import com.moneymanager.importdirectory.applyUnlessMoreOnCopy
@@ -36,7 +37,6 @@ import com.moneymanager.query.HistoryQueries
 import com.moneymanager.query.Question
 import com.moneymanager.query.QuestionRecord
 import com.moneymanager.query.QuestionSubject
-import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.ToDoQueries
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.DatePeriod
@@ -69,7 +69,6 @@ class ToDoPages(
 ) {
     private val database = ledger.database
     private val queries = ToDoQueries(database)
-    private val setup = SetupQueries(database)
 
     private val joining = Joining(ledger, stamp, ioDispatcher)
 
@@ -142,7 +141,7 @@ class ToDoPages(
         val at = open.indexOfFirst { it.ref == ref }
         val next = (open.drop(at + 1) + open.take(maxOf(at, 0))).firstOrNull { it.ref != ref }
         val records = queries.records(question.records)
-        val assets = setup.assets()
+        val assets = database.repositories.assets.assets()
         val decimals = assets.associate { it.id to (it.decimals?.toInt() ?: 0) }
         val owned = queries.owners().keys
         val suggested = if (question.subject is QuestionSubject.Gap) database.suggestedAnswers() else emptyList()
@@ -379,7 +378,10 @@ class ToDoPages(
 
     private suspend fun lines(questions: List<Question>): List<ToDoLine> {
         val records = queries.records(questions.mapNotNull { it.records.firstOrNull() }).associateBy(QuestionRecord::id)
-        val decimals = setup.assets().associate { it.id to (it.decimals?.toInt() ?: 0) }
+        val decimals =
+            database.repositories.assets
+                .assets()
+                .associate { it.id to (it.decimals?.toInt() ?: 0) }
         return questions.map { ToDoLine(QuestionPageRef(it.ref), title(it, records, decimals), about(it, records)) }
     }
 }
