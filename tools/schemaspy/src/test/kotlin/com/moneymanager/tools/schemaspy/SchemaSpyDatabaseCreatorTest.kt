@@ -5,6 +5,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.DriverManager
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class SchemaSpyDatabaseCreatorTest {
@@ -18,6 +19,12 @@ class SchemaSpyDatabaseCreatorTest {
 
             val tables = tableCountOfSidecarFreeCopy(dir, created)
             assertTrue(tables > 0, "Expected the schema's tables in the database file, found $tables")
+        }
+
+    @Test
+    fun `it says how it is used when no path is given`() =
+        runTest {
+            assertFailsWith<IllegalArgumentException> { main(emptyArray()) }
         }
 
     private fun newTempDirectory(): Path = Files.createTempDirectory("schemaspy")
