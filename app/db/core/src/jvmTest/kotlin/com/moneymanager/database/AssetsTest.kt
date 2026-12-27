@@ -4,7 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.sql.schema.MoneyManagerDatabase
 import com.moneymanager.test.database.insertTestChange
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -19,22 +19,25 @@ class AssetsTest {
             JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { driver ->
                 driver.execute(null, "PRAGMA foreign_keys = ON", 0)
                 MoneyManagerDatabase.Schema.create(driver).await()
-                val database = MoneyManagerDatabase(driver)
-                val ledger = database.ledgerQueries
-                val entities = database.entitiesQueries
-                val assets = database.assetsQueries
+                val database = LedgerDatabase(driver)
+                val ledgerReads = database.read.ledgerQueries
+                val ledgerWrites = database.write.ledgerQueries
+                val entitiesReads = database.read.entitiesQueries
+                val entitiesWrites = database.write.entitiesQueries
+                val assetsReads = database.read.assetsQueries
+                val assetsWrites = database.write.assetsQueries
 
-                entities.insertEntity("ASSET", "Pound sterling")
-                val pound = ledger.lastId().awaitAsOne()
-                assets.insertAsset(pound, "GBP")
-                entities.insertEntity("ACCOUNT", "Bank")
-                val bank = ledger.lastId().awaitAsOne()
-                assertFails { assets.insertAsset(bank, "Bank") }
-                entities.insertAccount(bank)
-                entities.insertIdentifierType("ASSET", "Currency code", 0)
-                val currency = ledger.lastId().awaitAsOne()
-                entities.insertIdentifierType("ASSET", "Ticker", 1)
-                val ticker = ledger.lastId().awaitAsOne()
+                entitiesWrites.insertEntity("ASSET", "Pound sterling")
+                val pound = ledgerReads.lastId().awaitAsOne()
+                assetsWrites.insertAsset(pound, "GBP")
+                entitiesWrites.insertEntity("ACCOUNT", "Bank")
+                val bank = ledgerReads.lastId().awaitAsOne()
+                assertFails { assetsWrites.insertAsset(bank, "Bank") }
+                entitiesWrites.insertAccount(bank)
+                entitiesWrites.insertIdentifierType("ASSET", "Currency code", 0)
+                val currency = ledgerReads.lastId().awaitAsOne()
+                entitiesWrites.insertIdentifierType("ASSET", "Ticker", 1)
+                val ticker = ledgerReads.lastId().awaitAsOne()
 
                 suspend fun report(
                     date: String,
@@ -42,34 +45,34 @@ class AssetsTest {
                     decimals: Long,
                     typed: Boolean,
                 ): Long {
-                    ledger.insertSource(date)
-                    val source = ledger.lastId().awaitAsOne()
-                    entities.insertEntityRecord(source, "ASSET")
-                    val record = ledger.lastId().awaitAsOne()
-                    entities.putRecordEntity(record, pound)
-                    if (typed) entities.insertTypedRecord(record, pound)
-                    entities.insertEntityFact(record)
-                    assets.insertAssetKind(ledger.lastId().awaitAsOne(), kind)
-                    entities.insertEntityFact(record)
-                    assets.insertAssetDecimals(ledger.lastId().awaitAsOne(), decimals)
-                    entities.insertEntityFact(record)
-                    entities.insertReportedIdentifier(ledger.lastId().awaitAsOne(), currency, "GBP")
-                    entities.insertEntityFact(record)
-                    entities.insertReportedIdentifier(ledger.lastId().awaitAsOne(), ticker, "POUND")
+                    ledgerWrites.insertSource(date)
+                    val source = ledgerReads.lastId().awaitAsOne()
+                    entitiesWrites.insertEntityRecord(source, "ASSET")
+                    val record = ledgerReads.lastId().awaitAsOne()
+                    entitiesWrites.putRecordEntity(record, pound)
+                    if (typed) entitiesWrites.insertTypedRecord(record, pound)
+                    entitiesWrites.insertEntityFact(record)
+                    assetsWrites.insertAssetKind(ledgerReads.lastId().awaitAsOne(), kind)
+                    entitiesWrites.insertEntityFact(record)
+                    assetsWrites.insertAssetDecimals(ledgerReads.lastId().awaitAsOne(), decimals)
+                    entitiesWrites.insertEntityFact(record)
+                    entitiesWrites.insertReportedIdentifier(ledgerReads.lastId().awaitAsOne(), currency, "GBP")
+                    entitiesWrites.insertEntityFact(record)
+                    entitiesWrites.insertReportedIdentifier(ledgerReads.lastId().awaitAsOne(), ticker, "POUND")
                     return source
                 }
 
                 val oldest = report("2026-12-01T00:00:00Z", "SECURITY", 3, false)
                 val newer = report("2026-12-03T00:00:00Z", "CRYPTO", 8, false)
-                assertEquals("CRYPTO", assets.kindOf(pound).awaitAsOne())
-                assertEquals(8L, assets.decimalsOf(pound).awaitAsOne())
+                assertEquals("CRYPTO", assetsReads.kindOf(pound).awaitAsOne())
+                assertEquals(8L, assetsReads.decimalsOf(pound).awaitAsOne())
                 val typed = report("2026-12-02T00:00:00Z", "CURRENCY", 2, true)
-                assertEquals("CURRENCY", assets.kindOf(pound).awaitAsOne())
-                assertEquals(2L, assets.decimalsOf(pound).awaitAsOne())
-                assertEquals(pound, entities.findEntityIdentifier(currency, "GBP").awaitAsOne())
+                assertEquals("CURRENCY", assetsReads.kindOf(pound).awaitAsOne())
+                assertEquals(2L, assetsReads.decimalsOf(pound).awaitAsOne())
+                assertEquals(pound, entitiesReads.findEntityIdentifier(currency, "GBP").awaitAsOne())
                 assertEquals(
                     setOf("GBP", "POUND"),
-                    entities
+                    entitiesReads
                         .identifiersOf(pound)
                         .awaitAsList()
                         .map { it.identifier_value }
@@ -77,21 +80,21 @@ class AssetsTest {
                 )
 
                 val change = database.insertTestChange("2026-12-04T00:00:00Z")
-                val decisions = database.decisionsQueries
+                val decisions = database.write.decisionsQueries
                 decisions.insertDecision(change)
-                val choose = ledger.lastId().awaitAsOne()
+                val choose = ledgerReads.lastId().awaitAsOne()
                 decisions.chooseAssetSymbol(choose, pound, ticker, "POUND")
-                assertEquals("POUND", assets.chosenSymbol(pound).awaitAsOne())
+                assertEquals("POUND", assetsReads.chosenSymbol(pound).awaitAsOne())
                 decisions.withdrawDecision(choose, change)
-                assertNull(assets.chosenSymbol(pound).awaitAsOneOrNull())
+                assertNull(assetsReads.chosenSymbol(pound).awaitAsOneOrNull())
 
-                database.sourceLifecycleQueries.removeSource(typed, change)
-                assertEquals("CRYPTO", assets.kindOf(pound).awaitAsOne())
-                database.sourceLifecycleQueries.removeSource(newer, change)
-                assertEquals("SECURITY", assets.kindOf(pound).awaitAsOne())
-                database.sourceLifecycleQueries.removeSource(oldest, change)
-                assertNull(assets.kindOf(pound).awaitAsOneOrNull())
-                assertNull(assets.decimalsOf(pound).awaitAsOneOrNull())
+                database.write.sourceLifecycleQueries.removeSource(typed, change)
+                assertEquals("CRYPTO", assetsReads.kindOf(pound).awaitAsOne())
+                database.write.sourceLifecycleQueries.removeSource(newer, change)
+                assertEquals("SECURITY", assetsReads.kindOf(pound).awaitAsOne())
+                database.write.sourceLifecycleQueries.removeSource(oldest, change)
+                assertNull(assetsReads.kindOf(pound).awaitAsOneOrNull())
+                assertNull(assetsReads.decimalsOf(pound).awaitAsOneOrNull())
                 assertNoProblems(database.integrityProblems() + foreignKeyProblems(driver))
             }
         }

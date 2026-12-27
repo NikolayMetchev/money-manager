@@ -3,7 +3,7 @@ package com.moneymanager.presenter.todo
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.unpairedDecisions
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.EventTime
@@ -135,7 +135,7 @@ class ToDoPagesTest : ToDoWorld() {
             val spent = own("Card", "-50") + claimed("Hotel", "50")
             database.import(statement("Card", listOf(spent)))
             val record =
-                database.reportQueries
+                database.read.reportQueries
                     .reportRecords()
                     .awaitAsList()
                     .single()
@@ -253,13 +253,13 @@ class ToDoPagesTest : ToDoWorld() {
         ledger { database, pages ->
             database.addLocalFolder("Statements", "/statements", TEST_DEVICE)
             val folder =
-                database.queriesQueries
+                database.read.queriesQueries
                     .folderList()
                     .awaitAsList()
                     .single()
                     .id
             for (name in listOf("a.csv", "b.csv")) {
-                database.importFoldersQueries
+                database.write.importFoldersQueries
                     .rememberNotAdded(folder, name, name, "1", "c".repeat(64), "r".repeat(64), "Two strategies fit it")
             }
             val group = pages.list(emptySet()).groups.single()
@@ -331,7 +331,7 @@ class ToDoPagesTest : ToDoWorld() {
             assertEquals("Which LUNA is it?", page.title)
             // The list of transactions shows the event at its date, and leads to the same question.
             val waiting =
-                database.queriesQueries
+                database.read.queriesQueries
                     .setAsideList(Long.MAX_VALUE)
                     .awaitAsList()
                     .first()
@@ -422,24 +422,24 @@ class ToDoPagesTest : ToDoWorld() {
             assertEquals(60, more.lines.size)
         }
 
-    private suspend fun MoneyManagerDatabase.account(name: String): Long =
-        queriesQueries
+    private suspend fun LedgerDatabase.account(name: String): Long =
+        read.queriesQueries
             .allAccountNames()
             .awaitAsList()
             .single { it.name == name }
             .id
 
-    private suspend fun MoneyManagerDatabase.pound(): Long =
-        queriesQueries
+    private suspend fun LedgerDatabase.pound(): Long =
+        read.queriesQueries
             .everyAsset()
             .awaitAsList()
             .first { it.symbol == "GBP" }
             .id
 
-    private suspend fun MoneyManagerDatabase.cashTransactionId(): Long? =
-        reportQueries
+    private suspend fun LedgerDatabase.cashTransactionId(): Long? =
+        read.reportQueries
             .reportRecords()
             .awaitAsList()
             .firstOrNull { it.description == "Cash" }
-            ?.let { ledgerQueries.recordTransaction(it.id).awaitAsOneOrNull() }
+            ?.let { read.ledgerQueries.recordTransaction(it.id).awaitAsOneOrNull() }
 }

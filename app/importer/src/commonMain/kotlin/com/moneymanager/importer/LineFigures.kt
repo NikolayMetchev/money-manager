@@ -1,6 +1,6 @@
 package com.moneymanager.importer
 
-import com.moneymanager.database.sql.AttributesQueries
+import com.moneymanager.database.sql.write.entities.AttributesQueries
 import com.moneymanager.domain.model.LineFigure
 
 internal suspend fun AttributesQueries.saveLineFigures(

@@ -4,8 +4,8 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.database.CategoryChange
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.TransactionVersion
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.transactionVersionOf
 import com.moneymanager.database.transactionVersions
 import kotlinx.serialization.json.Json
@@ -131,7 +131,7 @@ private val categoryJson = Json { ignoreUnknownKeys = true }
 
 /** The History place: all changes, and what one of them did. */
 class ChangeQueries(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
 ) {
     /** Newest first, up to [limit] changes before the one with id [before]. */
     suspend fun before(
@@ -141,7 +141,7 @@ class ChangeQueries(
     ): List<ChangeFacts> =
         database.transactionWithResult {
             val headers =
-                database.historyQueries
+                database.read.historyQueries
                     .changesBefore(
                         before = before,
                         from_date = filter.from,
@@ -166,7 +166,7 @@ class ChangeQueries(
     ): List<ChangeFacts> =
         database.transactionWithResult {
             val headers =
-                database.historyQueries
+                database.read.historyQueries
                     .changesAfter(
                         after = after,
                         from_date = filter.from,
@@ -184,7 +184,7 @@ class ChangeQueries(
         }
 
     suspend fun matching(filter: ChangeFilter): Long =
-        database.historyQueries
+        database.read.historyQueries
             .changesMatching(
                 from_date = filter.from,
                 until_date = filter.untilOrEnd(),
@@ -196,30 +196,33 @@ class ChangeQueries(
                 category = filter.category,
             ).awaitAsOne()
 
-    suspend fun total(): Long = database.historyQueries.changeCount().awaitAsOne()
+    suspend fun total(): Long =
+        database.read.historyQueries
+            .changeCount()
+            .awaitAsOne()
 
     /** The months that have a change, as `2026-07`, the newest first. */
     suspend fun months(): List<String> =
-        database.historyQueries
+        database.read.historyQueries
             .changeMonths()
             .awaitAsList()
 
     /** The accounts, people and assets that were deleted or merged away, by the name that each had. */
     suspend fun goneEntities(): List<Pair<Long, String>> =
-        database.historyQueries
+        database.read.historyQueries
             .goneEntities()
             .awaitAsList()
             .filter { it.name.isNotEmpty() }
             .map { it.entity_id to it.name }
 
     suspend fun removedCategories(): List<Pair<Long, String>> =
-        database.historyQueries
+        database.read.historyQueries
             .removedCategories()
             .awaitAsList()
             .map { it.id to it.name }
 
     suspend fun devices(): List<ChangeDevice> =
-        database.historyQueries
+        database.read.historyQueries
             .changeDevices()
             .awaitAsList()
             .map { ChangeDevice(it.id, it.name) }
@@ -229,7 +232,7 @@ class ChangeQueries(
         database.transactionWithResult {
             facts(
                 ids.chunked(IN_LIMIT).flatMap { some ->
-                    database.historyQueries
+                    database.read.historyQueries
                         .changesById(some)
                         .awaitAsList()
                         .map { Header(it.id, it.happened_at, it.device_id, it.device) }
@@ -240,7 +243,7 @@ class ChangeQueries(
     /** What [change] altered, each payment before and after it. All of them, so it can take seconds. */
     suspend fun altered(change: Long): List<AlteredPayment> =
         database.transactionWithResult {
-            database.historyQueries.changeVersions(change).awaitAsList().map { row ->
+            database.read.historyQueries.changeVersions(change).awaitAsList().map { row ->
                 val after =
                     row.after.takeIf { it.isNotEmpty() }?.let(::transactionVersionOf)
                         ?: if (row.exists_now) database.transactionVersions(row.transaction_id).now else null
@@ -257,21 +260,24 @@ class ChangeQueries(
     ): List<MadePayment> =
         database.transactionWithResult {
             val rows =
-                database.historyQueries
+                database.read.historyQueries
                     .changeMade(change = change, account = account, search = search.trim(), size = limit.toLong())
                     .awaitAsList()
             val legs =
                 rows
                     .map { it.id }
                     .chunked(IN_LIMIT)
-                    .flatMap { database.historyQueries.madeLegs(it).awaitAsList() }
-                    .groupBy({ it.transaction_id }, { MadeLeg(it.account, it.account_id, it.asset, it.amount) })
+                    .flatMap {
+                        database.read.historyQueries
+                            .madeLegs(it)
+                            .awaitAsList()
+                    }.groupBy({ it.transaction_id }, { MadeLeg(it.account, it.account_id, it.asset, it.amount) })
             rows.map { MadePayment(it.id, it.event_date, it.description, legs[it.id].orEmpty()) }
         }
 
     /** The accounts that [change] altered a payment of, by name. */
     suspend fun accounts(change: Long): List<Pair<Long, String>> =
-        database.historyQueries
+        database.read.historyQueries
             .changeAccountNames(change)
             .awaitAsList()
             .map { it.account_id to it.name }
@@ -284,7 +290,7 @@ class ChangeQueries(
     )
 
     private suspend fun facts(headers: List<Header>): List<ChangeFacts> {
-        val queries = database.historyQueries
+        val queries = database.read.historyQueries
         val ids = headers.map { it.id }
         val sources =
             ids
@@ -355,13 +361,16 @@ class ChangeQueries(
     }
 
     private suspend fun entities(change: Long): List<ChangedEntityFact> {
-        val rows = database.historyQueries.lineEntities(change, FACTS_OF_A_LINE).awaitAsList()
+        val rows =
+            database.read.historyQueries
+                .lineEntities(change, FACTS_OF_A_LINE)
+                .awaitAsList()
         if (rows.isEmpty()) return emptyList()
         val names = mutableMapOf<Long, String>()
 
         suspend fun nameOf(entity: Long): String =
             names.getOrPut(entity) {
-                database.historyQueries
+                database.read.historyQueries
                     .entityNameWas(entity)
                     .awaitAsOneOrNull()
                     .orEmpty()
@@ -388,7 +397,10 @@ class ChangeQueries(
     }
 
     private suspend fun onePayment(change: Long): OnePayment? {
-        val row = database.historyQueries.onePayment(change).awaitAsOneOrNull() ?: return null
+        val row =
+            database.read.historyQueries
+                .onePayment(change)
+                .awaitAsOneOrNull() ?: return null
         val description = row.description ?: row.content.takeIf { it.isNotEmpty() }?.let { transactionVersionOf(it).description }
         return OnePayment(row.transaction_id, description.orEmpty())
     }

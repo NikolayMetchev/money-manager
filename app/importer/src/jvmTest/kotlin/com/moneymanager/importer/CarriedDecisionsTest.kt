@@ -2,7 +2,7 @@ package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.importengineapi.FileBatch
 import com.moneymanager.importengineapi.ImportRequest
@@ -88,7 +88,7 @@ class CarriedDecisionsTest {
             val described = database.changes().last()
             database.change("Statement", SourceChange.REMOVE)
             val copy =
-                database.decisionsQueries
+                database.read.decisionsQueries
                     .decisionsOfChangeInForce(database.changes().last())
                     .awaitAsList()
                     .single()
@@ -148,7 +148,7 @@ class CarriedDecisionsTest {
         }
 
     /** The same payment in a file for each of [sources], so that any of them keeps it. A correction goes to the first. */
-    private suspend fun MoneyManagerDatabase.addCopies(vararg sources: String) {
+    private suspend fun LedgerDatabase.addCopies(vararg sources: String) {
         for (name in sources) save(ImportRequest(listOf(copy(name)), TIME))
         assertEquals(1, transactions().size)
     }
@@ -164,27 +164,42 @@ class CarriedDecisionsTest {
     }
 
     /** Describes the payment by one of its records, the first unless said otherwise. */
-    private suspend fun MoneyManagerDatabase.describe(
+    private suspend fun LedgerDatabase.describe(
         description: String,
         of: Int = 0,
     ) {
-        val record = ledgerQueries.transactionRecords(transactions().single()).awaitAsList()[of].id
+        val record =
+            read.ledgerQueries
+                .transactionRecords(transactions().single())
+                .awaitAsList()[of]
+                .id
         save(ImportRequest(time = TIME, decisions = listOf(RequestDecision.CorrectDescription(record, description))))
     }
 
-    private suspend fun MoneyManagerDatabase.recordShown(): Long = recordIn(transactions().single())
+    private suspend fun LedgerDatabase.recordShown(): Long = recordIn(transactions().single())
 
-    private suspend fun MoneyManagerDatabase.description(): String =
-        ledgerQueries.transaction(transactions().single()).awaitAsOne().description
+    private suspend fun LedgerDatabase.description(): String =
+        read.ledgerQueries
+            .transaction(transactions().single())
+            .awaitAsOne()
+            .description
 
-    private suspend fun MoneyManagerDatabase.voided(): String? = ledgerQueries.transaction(transactions().single()).awaitAsOne().void_reason
+    private suspend fun LedgerDatabase.voided(): String? =
+        read.ledgerQueries
+            .transaction(transactions().single())
+            .awaitAsOne()
+            .void_reason
 
-    private suspend fun MoneyManagerDatabase.change(
+    private suspend fun LedgerDatabase.change(
         source: String,
         change: SourceChange,
     ) = save(ImportRequest(time = TIME, sourceChanges = mapOf(SourceKey(source) to change)))
 
-    private suspend fun MoneyManagerDatabase.undo(change: Long) = save(undoRequest(change, TIME))
+    private suspend fun LedgerDatabase.undo(change: Long) = save(undoRequest(change, TIME))
 
-    private suspend fun MoneyManagerDatabase.decisionsInForce(): Int = decisionsQueries.descriptionsInForce().awaitAsList().size
+    private suspend fun LedgerDatabase.decisionsInForce(): Int =
+        read.decisionsQueries
+            .descriptionsInForce()
+            .awaitAsList()
+            .size
 }

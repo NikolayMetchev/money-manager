@@ -147,7 +147,7 @@ class ToDoPages(
         val owned = queries.owners().keys
         val suggested = if (question.subject is QuestionSubject.Gap) database.suggestedAnswers() else emptyList()
         // The accounts that are ours are the likely answers, so they come first.
-        val accounts = accountPicks(database.queriesQueries.allAccountNames()).sortedBy { it.id !in owned }
+        val accounts = accountPicks(database.read.queriesQueries.allAccountNames()).sortedBy { it.id !in owned }
         val context = PageContext(records, decimals, assets.map { Pick(it.id, it.symbol) }, accounts, suggested, database, joining)
         return context
             .page(question, records.take(payments))
@@ -220,7 +220,10 @@ class ToDoPages(
 
     /** With the undo of the change that was just saved. */
     private suspend fun saved(): SaveOutcome<List<String>> {
-        val change = database.ledgerQueries.lastChange().awaitAsOne()
+        val change =
+            database.read.ledgerQueries
+                .lastChange()
+                .awaitAsOne()
         return SaveOutcome.Saved(
             undo = {
                 withContext(ioDispatcher) {
@@ -318,7 +321,10 @@ class ToDoPages(
         )
 
     /** The last change, to say later what has answered a question since. */
-    suspend fun latestChange(): Long = database.ledgerQueries.lastChange().awaitAsOne()
+    suspend fun latestChange(): Long =
+        database.read.ledgerQueries
+            .lastChange()
+            .awaitAsOne()
 
     /** What answered a question, if anything was saved after [since]. */
     suspend fun answeredBy(since: Long): String? {

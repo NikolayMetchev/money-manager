@@ -4,7 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.importer.MissingPayslip
 import com.moneymanager.importer.checkAllTotals
 import com.moneymanager.importer.missingPayslips
@@ -24,7 +24,7 @@ private const val DAYS_PER_WEEK = 7
 
 /** The Pay place. Nothing is stored for it: it is a view of transactions and stated totals, found by their figures. */
 class PayQueries(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
 ) {
     private suspend fun checks(): PayChecks = PayChecks(database.missingPayslips(), database.unexplainedPay(), database.checkAllTotals())
 
@@ -41,7 +41,7 @@ class PayQueries(
 
     /** The first day of the tax year of each payslip, by its record. */
     suspend fun yearStarts(): Map<Long, LocalDate> =
-        database.payPagesQueries
+        database.read.payPagesQueries
             .payRecords()
             .awaitAsList()
             .mapNotNull { record -> record.year_start?.let { record.id to LocalDate.parse(it) } }
@@ -115,17 +115,17 @@ class PayQueries(
         sourceId: Long,
     ): PaySource {
         val pages =
-            database.payPagesQueries
+            database.read.payPagesQueries
                 .payRecordPages(record)
                 .awaitAsList()
                 .map { it.toInt() }
         val typed =
-            database.payPagesQueries
+            database.read.payPagesQueries
                 .payPdfLines(sourceId)
                 .awaitAsList()
                 .any { it.method == "TYPED" && it.page.toInt() in pages }
         val name =
-            database.payPagesQueries
+            database.read.payPagesQueries
                 .paySourceName(sourceId)
                 .awaitAsOneOrNull()
                 ?.name
@@ -171,7 +171,7 @@ class PayQueries(
         pensionAccounts(data).map { account ->
             val id = (account.key as AccountKey.Linked).id
             val paid =
-                database.payPagesQueries
+                database.read.payPagesQueries
                     .payAccountLegs(id)
                     .awaitAsList()
                     .groupBy { it.asset_id to it.asset }
@@ -209,7 +209,7 @@ class PayQueries(
             val name = pensionAccounts(data).firstOrNull { it.key == AccountKey.Linked(account) } ?: return@transactionWithResult null
             val day = data.payslips.firstOrNull { it.yearStart != null }?.yearStart ?: LocalDate(2000, 1, 1)
             val legs =
-                database.payPagesQueries
+                database.read.payPagesQueries
                     .payAccountLegs(account)
                     .awaitAsList()
             val slips = data.payslips.associateBy { it.transaction }
@@ -260,7 +260,7 @@ class PayQueries(
         data: PayData,
         day: LocalDate,
     ): List<PossiblePayment> =
-        database.payPagesQueries
+        database.read.payPagesQueries
             .payCandidates(
                 day.minus(PAYMENT_DAYS, DateTimeUnit.DAY).toString(),
                 day.plus(PAYMENT_DAYS, DateTimeUnit.DAY).toString(),
@@ -381,7 +381,7 @@ class PayQueries(
     suspend fun at(transaction: Long): PayAt? =
         database.transactionWithResult {
             val record =
-                database.payPagesQueries
+                database.read.payPagesQueries
                     .payRecordOfTransaction(transaction)
                     .awaitAsList()
                     .firstOrNull() ?: return@transactionWithResult null
@@ -393,7 +393,12 @@ class PayQueries(
     /** Where [account] is in Pay, or null if no payslip has it as an employer or a pension. */
     suspend fun ofAccount(account: Long): PayOfAccount? =
         database.transactionWithResult {
-            if (!database.payPagesQueries.payAccountUsed(account).awaitAsOne()) return@transactionWithResult null
+            if (!database.read.payPagesQueries
+                    .payAccountUsed(account)
+                    .awaitAsOne()
+            ) {
+                return@transactionWithResult null
+            }
             val data = database.loadPay()
             val key = AccountKey.Linked(account)
             if (pensionAccounts(data).any { it.key == key }) return@transactionWithResult PayOfAccount.Pension
@@ -412,7 +417,7 @@ class PayQueries(
             val data = database.loadPay()
 
             suspend fun on(record: Long) =
-                database.payPagesQueries
+                database.read.payPagesQueries
                     .payRecordPages(record)
                     .awaitAsList()
                     .any { it.toInt() in pages }
@@ -431,7 +436,7 @@ class PayQueries(
             val data = database.loadPay()
             val found = data.documentOf(subject, start) ?: return@transactionWithResult null
             val pages =
-                database.payPagesQueries
+                database.read.payPagesQueries
                     .payRecordPages(found.record)
                     .awaitAsList()
                     .map { it.toInt() }
@@ -453,18 +458,18 @@ class PayQueries(
     suspend fun blank(): PayBlank =
         database.transactionWithResult {
             val assets =
-                database.queriesQueries
+                database.read.queriesQueries
                     .everyAsset()
                     .awaitAsList()
                     .map { AssetName(AssetKey.Linked(it.id), it.symbol) }
             val own =
-                database.settingsQueries
+                database.read.settingsQueries
                     .defaultCurrency()
                     .awaitAsOneOrNull()
             PayBlank(
                 assets.firstOrNull { (it.key as AssetKey.Linked).id == own },
                 assets,
-                database.queriesQueries
+                database.read.queriesQueries
                     .allAccountNames()
                     .awaitAsList()
                     .map { AccountName(AccountKey.Linked(it.id), it.name) },
@@ -474,8 +479,17 @@ class PayQueries(
     /** The file that a payslip or a document was read from, or null for one that has none. */
     suspend fun file(sourceId: Long): PayFile? =
         database.transactionWithResult {
-            val file = database.payPagesQueries.paySourceName(sourceId).awaitAsOneOrNull() ?: return@transactionWithResult null
-            PayFile(file.name, file.bytes, database.payPagesQueries.paySourceRecords(sourceId).awaitAsOne())
+            val file =
+                database.read.payPagesQueries
+                    .paySourceName(sourceId)
+                    .awaitAsOneOrNull() ?: return@transactionWithResult null
+            PayFile(
+                file.name,
+                file.bytes,
+                database.read.payPagesQueries
+                    .paySourceRecords(sourceId)
+                    .awaitAsOne(),
+            )
         }
 
     /** What the document of the year from [start] starts from. */

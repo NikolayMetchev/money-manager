@@ -5,7 +5,6 @@ package com.moneymanager.database
 import app.cash.sqldelight.SuspendingTransacter
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.use
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.sqlite3.driver.SqliteChannel
 import com.moneymanager.sqlite3.driver.SqliteException
 import com.moneymanager.sqlite3.driver.WebSqliteDriver
@@ -17,7 +16,7 @@ import kotlin.js.ExperimentalWasmJsInterop
 /** Databases in the browser's SQLite worker, by name.  `onCreate` fills a new one. */
 class WebLedgerStore(
     private val channel: SqliteChannel,
-    private val onCreate: suspend (MoneyManagerDatabase) -> Unit = {},
+    private val onCreate: suspend (LedgerDatabase) -> Unit = {},
 ) : LedgerStore {
     override suspend fun exists(location: String): Boolean = channel.send(sqliteRequest("exists", location)).exists == true
 

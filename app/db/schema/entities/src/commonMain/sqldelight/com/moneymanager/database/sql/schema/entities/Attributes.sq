@@ -1,0 +1,15 @@
+CREATE TABLE attribute_name (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0)
+);
+
+CREATE TABLE entity_attribute (
+    entity_id INTEGER NOT NULL,
+    attribute_name_id INTEGER NOT NULL,
+    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    PRIMARY KEY (entity_id, attribute_name_id),
+    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE CASCADE,
+    FOREIGN KEY (attribute_name_id) REFERENCES attribute_name(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+CREATE INDEX idx_entity_attribute_name ON entity_attribute(attribute_name_id);

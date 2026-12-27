@@ -4,8 +4,8 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.DecisionKind
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.unpairedDecisions
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountRecord
@@ -88,7 +88,10 @@ class ToDoDecisionsTest {
         ledger { database ->
             database.import(statement("Card", own("Card", "-50") + claimed("Hotel", "50")))
             val record = database.recordIn("Card")
-            val lines = database.ledgerQueries.recordLines(record).awaitAsList()
+            val lines =
+                database.read.ledgerQueries
+                    .recordLines(record)
+                    .awaitAsList()
             database.decide(*lines.map { RequestDecision.CorrectAmounts(mapOf(it.id to BigDecimal(it.amount).scaled())) }.toTypedArray())
             database.decide(RequestDecision.CorrectDescription(record, "A night away"))
             // Two rows that look the same: nothing says which of them the decisions were about.
@@ -136,7 +139,7 @@ class ToDoDecisionsTest {
             database.import(statement("Card", own("Card", "-50") + claimed("Hotel", "50")))
             val record = database.recordIn("Card")
             val line =
-                database.ledgerQueries
+                database.read.ledgerQueries
                     .recordLines(record)
                     .awaitAsList()
                     .first()
@@ -159,7 +162,7 @@ class ToDoDecisionsTest {
             database.decide(*lost.map { RequestDecision.Reapply(it.decision, target) }.toTypedArray())
             assertEquals(emptyList(), database.unpairedDecisions())
             val moved =
-                database.decisionsQueries
+                database.read.decisionsQueries
                     .timestampsInForce()
                     .awaitAsList()
                     .single()
@@ -167,7 +170,7 @@ class ToDoDecisionsTest {
             assertEquals(0L, moved.date_only)
             assertEquals(
                 1,
-                database.decisionsQueries
+                database.read.decisionsQueries
                     .exchangesInForce()
                     .awaitAsList()
                     .size,
@@ -202,10 +205,18 @@ class ToDoDecisionsTest {
             assertEquals(emptySet(), database.closedQuestions())
 
             val gap = QuestionRef(QuestionKind.GAP, "Withdrawal fee\nExchange")
-            val mark = database.ledgerQueries.mark().awaitAsOne()
+            val mark =
+                database.read.ledgerQueries
+                    .mark()
+                    .awaitAsOne()
             val today = LocalDate(2026, 12, 1)
             database.putOffQuestion(gap, LocalDate(2026, 12, 8), today)
-            assertNotEquals(mark, database.ledgerQueries.mark().awaitAsOne())
+            assertNotEquals(
+                mark,
+                database.read.ledgerQueries
+                    .mark()
+                    .awaitAsOne(),
+            )
             assertEquals(mapOf(gap to LocalDate(2026, 12, 8)), database.putOffQuestions(today))
             assertEquals(emptyMap(), database.putOffQuestions(LocalDate(2026, 12, 8)))
             database.askQuestionAgain(gap)
@@ -308,7 +319,7 @@ class ToDoDecisionsTest {
         source.encodeToByteArray(),
     )
 
-    private fun ledger(test: suspend (MoneyManagerDatabase) -> Unit) =
+    private fun ledger(test: suspend (LedgerDatabase) -> Unit) =
         runTest {
             withInMemoryLedger { database ->
                 test(database)
@@ -316,37 +327,36 @@ class ToDoDecisionsTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.import(vararg files: FileBatch) =
-        applyRequest(ImportRequest(files.toList(), TIME)).requireSaved()
+    private suspend fun LedgerDatabase.import(vararg files: FileBatch) = applyRequest(ImportRequest(files.toList(), TIME)).requireSaved()
 
-    private suspend fun MoneyManagerDatabase.decide(vararg decisions: RequestDecision) =
+    private suspend fun LedgerDatabase.decide(vararg decisions: RequestDecision) =
         applyRequest(ImportRequest(time = TIME, decisions = decisions.toList())).requireSaved()
 
-    private suspend fun MoneyManagerDatabase.recordIn(file: String): Long {
+    private suspend fun LedgerDatabase.recordIn(file: String): Long {
         val source =
-            reportQueries
+            read.reportQueries
                 .reportSources()
                 .awaitAsList()
                 .single { it.name == "$file.csv" }
                 .source_id
-        return reportQueries
+        return read.reportQueries
             .reportRecords()
             .awaitAsList()
             .single { it.source_id == source }
             .id
     }
 
-    private suspend fun MoneyManagerDatabase.lastChange() =
-        queriesQueries
+    private suspend fun LedgerDatabase.lastChange() =
+        read.queriesQueries
             .changeList(Long.MAX_VALUE, 0, 1)
             .awaitAsList()
             .single()
             .id
 
-    private suspend fun MoneyManagerDatabase.transactionOf(record: Long) = ledgerQueries.recordTransaction(record).awaitAsOne()
+    private suspend fun LedgerDatabase.transactionOf(record: Long) = read.ledgerQueries.recordTransaction(record).awaitAsOne()
 
-    private suspend fun MoneyManagerDatabase.legsOf(record: Long): Map<String, String> =
-        ledgerQueries
+    private suspend fun LedgerDatabase.legsOf(record: Long): Map<String, String> =
+        read.ledgerQueries
             .transactionLegsWithAccounts(transactionOf(record))
             .awaitAsList()
             .groupBy({ it.account }, { BigDecimal(it.amount) })

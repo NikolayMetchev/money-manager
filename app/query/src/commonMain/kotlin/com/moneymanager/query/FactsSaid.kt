@@ -1,7 +1,7 @@
 package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 
 /** The sources of the facts of some entities, to say who says each. */
 internal class FactsSaid(
@@ -26,12 +26,15 @@ internal class FactsSaid(
 }
 
 internal suspend fun factsSaid(
-    database: MoneyManagerDatabase,
+    database: LedgerDatabase,
     entities: List<Long>,
 ): FactsSaid =
     FactsSaid(
         entities
             .chunked(IN_LIMIT)
-            .flatMap { database.accountPagesQueries.factSources(it).awaitAsList() }
-            .groupBy({ it.fact }, GiverMapper::map),
+            .flatMap {
+                database.read.accountPagesQueries
+                    .factSources(it)
+                    .awaitAsList()
+            }.groupBy({ it.fact }, GiverMapper::map),
     )

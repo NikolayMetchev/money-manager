@@ -3,8 +3,8 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
-import com.moneymanager.database.sql.StatedAccountFigures
+import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.sql.read.decisions.StatedAccountFigures
 import com.moneymanager.database.survivorOf
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.SourceKey
@@ -23,19 +23,27 @@ import kotlin.time.Instant
  * at the time its record states the balance, else when it happened. One mistake is one break, not one for every balance
  * after it. A list that is all the account holds states every other asset it has to be zero.
  */
-suspend fun MoneyManagerDatabase.checkBalances(account: Long): List<BalanceCheck> {
+suspend fun LedgerDatabase.checkBalances(account: Long): List<BalanceCheck> {
     val target = survivorOf(account, activeMerges())
     return balanceChecks { it == target }
 }
 
 /** [checkBalances] of every account that states a balance, reading what they share once. */
-suspend fun MoneyManagerDatabase.checkAllBalances(): List<BalanceCheck> = balanceChecks { true }
+suspend fun LedgerDatabase.checkAllBalances(): List<BalanceCheck> = balanceChecks { true }
 
-private suspend fun MoneyManagerDatabase.balanceChecks(wanted: (Long?) -> Boolean): List<BalanceCheck> {
+private suspend fun LedgerDatabase.balanceChecks(wanted: (Long?) -> Boolean): List<BalanceCheck> {
     val all = statedFigures().mapNotNull { line -> line.balanceAt?.let { line to it } }.filter { wanted(it.first.accountId) }
     if (all.isEmpty()) return emptyList()
-    val recordsOf = ledgerQueries.matchedRecords().awaitAsList().groupBy({ it.transaction_id }, { it.record_id })
-    val complete = reconciliationQueries.allBalancesRecords().awaitAsList().toSet()
+    val recordsOf =
+        read.ledgerQueries
+            .matchedRecords()
+            .awaitAsList()
+            .groupBy({ it.transaction_id }, { it.record_id })
+    val complete =
+        read.reconciliationQueries
+            .allBalancesRecords()
+            .awaitAsList()
+            .toSet()
     return all
         .groupBy { AccountOf(it.first.accountId, it.first.account) }
         .entries
@@ -48,13 +56,13 @@ private data class AccountOf(
     val name: String,
 )
 
-private suspend fun MoneyManagerDatabase.checkAccount(
+private suspend fun LedgerDatabase.checkAccount(
     account: AccountOf,
     stated: List<Pair<StatedFigureLine, Instant>>,
     recordsOf: Map<Long, List<Long>>,
     complete: Set<Long>,
 ): List<BalanceCheck> {
-    val legs = reconciliationQueries.countedLegs(account.id, account.name).awaitAsList()
+    val legs = read.reconciliationQueries.countedLegs(account.id, account.name).awaitAsList()
     val balanceTimes = stated.groupBy({ it.first.recordId }, { it.second }).mapValues { [_, times] -> times.min() }
     val counted =
         legs.map { leg ->
@@ -105,12 +113,12 @@ data class AccountWorth(
  * What each asset of [account] is said to be worth. It is never added to a balance or a total (reconciliation.md, "What an
  * account is worth").
  */
-suspend fun MoneyManagerDatabase.accountWorth(account: Long): List<AccountWorth> {
+suspend fun LedgerDatabase.accountWorth(account: Long): List<AccountWorth> {
     val target = survivorOf(account, activeMerges())
     val worths = statedFigures().filter { it.accountId == target }.mapNotNull { line -> line.worthAt?.let { line to it } }
     if (worths.isEmpty()) return emptyList()
     val name = worths.first().first.account
-    val legs = reconciliationQueries.countedLegs(target, name).awaitAsList()
+    val legs = read.reconciliationQueries.countedLegs(target, name).awaitAsList()
     return worths.groupBy { it.first.asset }.entries.sortedBy { it.key }.map { [asset, lines] ->
         val ordered =
             lines
@@ -129,7 +137,7 @@ suspend fun MoneyManagerDatabase.accountWorth(account: Long): List<AccountWorth>
  * Says what an account is worth, as a person can of a house. It is a record of its own, from a source of kind PERSON, that
  * moves nothing. Returns the record.
  */
-suspend fun MoneyManagerDatabase.typeWorth(
+suspend fun LedgerDatabase.typeWorth(
     account: Long,
     asset: Long,
     amount: BigDecimal,
@@ -138,17 +146,18 @@ suspend fun MoneyManagerDatabase.typeWorth(
 ): Long {
     requireFitsLedger(amount)
     return decide(at, emptyList()) { change ->
-        val ledger = ledgerQueries
+        val ledgerReads = read.ledgerQueries
+        val ledgerWrites = write.ledgerQueries
         val source = newTypedSource(change, at)
-        ledger.insertRecord(source, worthAt.toLocalDateTime(TimeZone.UTC).date.toString(), "Worth")
-        val record = ledger.lastId().awaitAsOne()
-        matchingEvidenceQueries.saveInstant(record, worthAt.toString())
-        val name = entitiesQueries.entityName(account).awaitAsOne()
-        ledger.insertLine(record, source, 0, "STATED", name, assetsQueries.assetSymbol(asset).awaitAsOne(), amount.toString())
-        val line = ledger.lastId().awaitAsOne()
-        reconciliationQueries.saveStatedWorth(line, worthAt.epochSeconds)
-        assetsQueries.saveLineAssetRecord(line, typedRecord(source, asset, EntityKind.ASSET))
-        entitiesQueries.saveLineAccountRecord(line, typedRecord(source, account, EntityKind.ACCOUNT))
+        ledgerWrites.insertRecord(source, worthAt.toLocalDateTime(TimeZone.UTC).date.toString(), "Worth")
+        val record = ledgerReads.lastId().awaitAsOne()
+        write.matchingEvidenceQueries.saveInstant(record, worthAt.toString())
+        val name = read.entitiesQueries.entityName(account).awaitAsOne()
+        ledgerWrites.insertLine(record, source, 0, "STATED", name, read.assetsQueries.assetSymbol(asset).awaitAsOne(), amount.toString())
+        val line = ledgerReads.lastId().awaitAsOne()
+        write.reconciliationQueries.saveStatedWorth(line, worthAt.epochSeconds)
+        write.assetsQueries.saveLineAssetRecord(line, typedRecord(source, asset, EntityKind.ASSET))
+        write.entitiesQueries.saveLineAccountRecord(line, typedRecord(source, account, EntityKind.ACCOUNT))
         refreshAccountRecognition(change)
         refreshAssetRecognition(change)
         record
@@ -182,10 +191,10 @@ private data class StatedFigureLine(
     val worthAt: Instant?,
 )
 
-private suspend fun MoneyManagerDatabase.statedFigures(): List<StatedFigureLine> {
+private suspend fun LedgerDatabase.statedFigures(): List<StatedFigureLine> {
     val amounts = decisionsInForce().amounts
     val merges = activeMerges()
-    return reconciliationQueries.statedAccountFigures().awaitAsList().map {
+    return read.reconciliationQueries.statedAccountFigures().awaitAsList().map {
         it.withAmount(amounts[it.id]?.value, it.account_id?.let { account -> survivorOf(account, merges) })
     }
 }

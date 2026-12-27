@@ -1,0 +1,68 @@
+answerGap:
+INSERT INTO decision_gap_answer (decision_id, gap_name, answer_record_id) VALUES (?, ?, ?);
+
+dismissGap:
+INSERT INTO decision_gap_nothing (decision_id, gap_name) VALUES (?, ?);
+
+insertGap:
+INSERT INTO record_gap (record_id, name, kind) VALUES (?, ?, ?);
+
+insertComparison:
+INSERT OR IGNORE INTO comparison (name) VALUES (?);
+
+linkComparisonSource:
+INSERT INTO source_comparison (source_id, comparison_id) VALUES (?, ?);
+
+addComparisonAccount:
+INSERT OR IGNORE INTO comparison_account (comparison_id, name) VALUES (?, ?);
+
+linkComparisonAccount:
+INSERT INTO decision_comparison_account (decision_id, comparison_account_id, account_id) VALUES (?, ?, ?);
+
+rejectComparisonAccount:
+INSERT INTO decision_comparison_account_none (decision_id, comparison_account_id) VALUES (?, ?);
+
+linkComparisonLine:
+INSERT OR REPLACE INTO record_line_comparison_account (record_line_id, comparison_account_id) VALUES (?, ?);
+
+clearComparisonLine:
+DELETE FROM record_line_comparison_account WHERE record_line_id = ?;
+
+adoptComparisonRecord:
+INSERT INTO decision_adopt (decision_id) VALUES (?);
+
+saveStatedBalance:
+INSERT INTO stated_balance (record_line_id, timestamp) VALUES (?, ?);
+
+saveStatedWorth:
+INSERT INTO stated_worth (record_line_id, timestamp) VALUES (?, ?);
+
+saveStatedTotal:
+INSERT INTO stated_total (record_line_id, subject, figure, from_timestamp, to_timestamp) VALUES (?, ?, ?, ?, ?);
+
+saveAllBalances:
+INSERT INTO record_all_balances (record_id) VALUES (?);
+
+clearRecordGaps:
+DELETE FROM record_gap WHERE record_id = ?;
+
+chooseLineAccount:
+INSERT INTO decision_account (decision_id, record_line_id, account_id) VALUES (?, ?, ?);
+
+clearStatedBalance:
+DELETE FROM stated_balance WHERE record_line_id = ?;
+
+clearStatedWorth:
+DELETE FROM stated_worth WHERE record_line_id = ?;
+
+clearStatedTotal:
+DELETE FROM stated_total WHERE record_line_id = ?;
+
+clearAllBalances:
+DELETE FROM record_all_balances WHERE record_id = ?;
+
+closeQuestion:
+INSERT INTO decision_question_closed (decision_id, kind, subject) VALUES (?, ?, ?);
+
+sayNoPayslip:
+INSERT INTO decision_no_payslip (decision_id, first_date, last_date) VALUES (?, ?, ?);

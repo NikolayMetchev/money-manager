@@ -2,7 +2,7 @@ package com.moneymanager.presenter.setup
 
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.coroutines.runCatchingCancellable
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.presenter.core.Memory
 import com.moneymanager.presenter.core.Remembered
 import com.moneymanager.remotestorage.RemoteStorageProvider
@@ -55,7 +55,7 @@ data class Synced(
  * [account] means that this build has no cloud.
  */
 class SharingPages(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
     private val memory: Memory,
     private val account: CloudAccount?,
     private val providers: RemoteStorageProviderFactory,

@@ -3,9 +3,9 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.feeAccountsInForce
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
@@ -51,7 +51,7 @@ class FeeAccountsTest {
             assertEquals(mapOf(exchange to fees), database.feeAccountsInForce())
             assertEquals(mapOf(fees to "2"), database.feeLegs())
             val other = database.createEntity(EntityKind.ACCOUNT, "Other", TIME)
-            assertFails { database.entitiesQueries.insertFeeAccountLink(exchange, other) }
+            assertFails { database.write.entitiesQueries.insertFeeAccountLink(exchange, other) }
         }
 
     @Test
@@ -228,7 +228,7 @@ class FeeAccountsTest {
             val exchange = database.accountNamed("exchange")
             val change = database.insertTestChange(TIME.time.toString())
             database.removeFeeAccountLinks(exchange, change)
-            database.decisionsQueries.saveChangeRules(change, MATCHING_RULES - 1L)
+            database.write.decisionsQueries.saveChangeRules(change, MATCHING_RULES - 1L)
             assertTrue(database.feeAccountsInForce().isEmpty())
             assertEquals(Opening.Ready, database.openForWriting("2.0.0", TIME))
             assertEquals(mapOf(database.feeAccountsInForce().getValue(exchange) to "1"), database.feeLegs())
@@ -282,7 +282,7 @@ class FeeAccountsTest {
             assertTrue(database.feeAccountsInForce().isEmpty())
         }
 
-    private fun fees(test: suspend (MoneyManagerDatabase) -> Unit) =
+    private fun fees(test: suspend (LedgerDatabase) -> Unit) =
         runTest {
             withInMemoryLedger { database ->
                 test(database)
@@ -290,38 +290,38 @@ class FeeAccountsTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.import(file: FileBatch) =
+    private suspend fun LedgerDatabase.import(file: FileBatch) =
         assertTrue(applyRequest(ImportRequest(listOf(file), TIME)).requireSaved().changed)
 
-    private suspend fun MoneyManagerDatabase.accountNamed(key: String): Long = entitiesQueries.findEntityNames("ACCOUNT", key).awaitAsOne()
+    private suspend fun LedgerDatabase.accountNamed(key: String): Long = read.entitiesQueries.findEntityNames("ACCOUNT", key).awaitAsOne()
 
-    private suspend fun MoneyManagerDatabase.nameOf(account: Long): String = entitiesQueries.entityName(account).awaitAsOne()
+    private suspend fun LedgerDatabase.nameOf(account: Long): String = read.entitiesQueries.entityName(account).awaitAsOne()
 
-    private suspend fun MoneyManagerDatabase.accountNames(): List<String> =
-        entitiesQueries
+    private suspend fun LedgerDatabase.accountNames(): List<String> =
+        read.entitiesQueries
             .entitiesOfKind("ACCOUNT")
             .awaitAsList()
             .map { it.name }
             .sorted()
 
-    private suspend fun MoneyManagerDatabase.feeAccountHistory(account: Long): List<String> =
-        entitiesQueries
+    private suspend fun LedgerDatabase.feeAccountHistory(account: Long): List<String> =
+        read.entitiesQueries
             .historyForEntity(account)
             .awaitAsList()
             .filter { it.fact == "FEE_ACCOUNT" }
             .map { "${it.action} ${it.fact} ${it.value_}" }
 
-    private suspend fun MoneyManagerDatabase.shownNames(account: Long): List<String> =
-        entitiesQueries
+    private suspend fun LedgerDatabase.shownNames(account: Long): List<String> =
+        read.entitiesQueries
             .historyForEntity(account)
             .awaitAsList()
             .filter { it.fact == "SHOWN_NAME" }
             .map { "${it.action} ${it.value_}" }
 
     /** What each fee account holds. */
-    private suspend fun MoneyManagerDatabase.feeLegs(): Map<Long, String> {
+    private suspend fun LedgerDatabase.feeLegs(): Map<Long, String> {
         val fees = feeAccountsInForce().values.toSet()
-        return integrityChecksQueries
+        return read.integrityChecksQueries
             .allLegsForIntegrity()
             .awaitAsList()
             .filter { it.account_id in fees }

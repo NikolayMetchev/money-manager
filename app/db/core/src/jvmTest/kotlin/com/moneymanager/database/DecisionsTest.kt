@@ -22,35 +22,38 @@ class DecisionsTest {
                     val [source, change, decision] =
                         withCheckedFileLedger(path) { database ->
                             database.transactionWithResult {
-                                val ledger = database.ledgerQueries
-                                val decisions = database.decisionsQueries
-                                ledger.insertSource("2026-12-01T00:00:00Z")
-                                val source = ledger.lastId().awaitAsOne()
-                                ledger.insertRecord(source, "2026-12-01", "Transfer")
-                                val record = ledger.lastId().awaitAsOne()
-                                ledger.insertLine(record, source, 0, "OWN", "Monzo", "GBP", "-25")
-                                val line = ledger.lastId().awaitAsOne()
+                                val ledgerReads = database.read.ledgerQueries
+                                val ledgerWrites = database.write.ledgerQueries
+                                val decisionsReads = database.read.decisionsQueries
+                                val decisionsWrites = database.write.decisionsQueries
+                                ledgerWrites.insertSource("2026-12-01T00:00:00Z")
+                                val source = ledgerReads.lastId().awaitAsOne()
+                                ledgerWrites.insertRecord(source, "2026-12-01", "Transfer")
+                                val record = ledgerReads.lastId().awaitAsOne()
+                                ledgerWrites.insertLine(record, source, 0, "OWN", "Monzo", "GBP", "-25")
+                                val line = ledgerReads.lastId().awaitAsOne()
                                 val change = database.insertTestChange("2026-12-01T00:00:00Z")
-                                decisions.insertDecision(change)
-                                val decision = ledger.lastId().awaitAsOne()
-                                decisions.correctAmount(decision, line, "-2400")
-                                assertEquals(listOf(source), decisions.decisionSources(decision).awaitAsList())
-                                assertEquals(listOf(decision), decisions.activeDecisions().awaitAsList())
+                                decisionsWrites.insertDecision(change)
+                                val decision = ledgerReads.lastId().awaitAsOne()
+                                decisionsWrites.correctAmount(decision, line, "-2400")
+                                assertEquals(listOf(source), decisionsReads.decisionSources(decision).awaitAsList())
+                                assertEquals(listOf(decision), decisionsReads.activeDecisions().awaitAsList())
                                 database.dropCorrectedLine(line, change, RecordContext(record, "2026-12-01", "Coffee", emptyList()))
                                 assertNoProblems(database.integrityProblems())
                                 Triple(source, change, decision)
                             }
                         }
                     withCheckedFileLedger(path) { database ->
-                        val decisions = database.decisionsQueries
-                        val review = decisions.decisionsForReview().awaitAsOne()
+                        val decisionsReads = database.read.decisionsQueries
+                        val decisionsWrites = database.write.decisionsQueries
+                        val review = decisionsReads.decisionsForReview().awaitAsOne()
                         assertEquals(decision, review.decision_id)
                         assertTrue(review.content.contains("-2400"))
                         assertTrue(review.content.contains("-25"))
-                        assertTrue(decisions.activeDecisions().awaitAsList().isEmpty())
+                        assertTrue(decisionsReads.activeDecisions().awaitAsList().isEmpty())
                         if (withdrawBeforeErasure) {
-                            decisions.withdrawDecision(decision, change)
-                            assertTrue(decisions.decisionsForReview().awaitAsList().isEmpty())
+                            decisionsWrites.withdrawDecision(decision, change)
+                            assertTrue(decisionsReads.decisionsForReview().awaitAsList().isEmpty())
                         }
                         val erasure =
                             database.transactionWithResult {
@@ -58,10 +61,10 @@ class DecisionsTest {
                                 database.eraseSourceWithHistory(source, erasure)
                                 erasure
                             }
-                        assertTrue(decisions.storedDecision(decision).awaitAsOne())
-                        assertEquals(if (withdrawBeforeErasure) change else erasure, decisions.withdrawalChange(decision).awaitAsOne())
-                        assertTrue(decisions.activeDecisions().awaitAsList().isEmpty())
-                        assertTrue(decisions.decisionsForReview().awaitAsList().isEmpty())
+                        assertTrue(decisionsReads.storedDecision(decision).awaitAsOne())
+                        assertEquals(if (withdrawBeforeErasure) change else erasure, decisionsReads.withdrawalChange(decision).awaitAsOne())
+                        assertTrue(decisionsReads.activeDecisions().awaitAsList().isEmpty())
+                        assertTrue(decisionsReads.decisionsForReview().awaitAsList().isEmpty())
                         assertNoProblems(database.integrityProblems())
                     }
                 } finally {
@@ -74,24 +77,26 @@ class DecisionsTest {
     fun `erasing a source withdraws an active correction and removes its target`() =
         runTest {
             withCheckedInMemoryLedger { database ->
-                val ledger = database.ledgerQueries
-                val decisions = database.decisionsQueries
-                ledger.insertSource("2026-12-01T00:00:00Z")
-                val source = ledger.lastId().awaitAsOne()
-                ledger.insertRecord(source, "2026-12-01", "Payment")
-                val record = ledger.lastId().awaitAsOne()
-                ledger.insertLine(record, source, 0, "OWN", "Bank", "GBP", "-25")
-                val line = ledger.lastId().awaitAsOne()
+                val ledgerReads = database.read.ledgerQueries
+                val ledgerWrites = database.write.ledgerQueries
+                val decisionsReads = database.read.decisionsQueries
+                val decisionsWrites = database.write.decisionsQueries
+                ledgerWrites.insertSource("2026-12-01T00:00:00Z")
+                val source = ledgerReads.lastId().awaitAsOne()
+                ledgerWrites.insertRecord(source, "2026-12-01", "Payment")
+                val record = ledgerReads.lastId().awaitAsOne()
+                ledgerWrites.insertLine(record, source, 0, "OWN", "Bank", "GBP", "-25")
+                val line = ledgerReads.lastId().awaitAsOne()
                 val change = database.insertTestChange("2026-12-01T00:00:00Z")
-                decisions.insertDecision(change)
-                val decision = ledger.lastId().awaitAsOne()
-                decisions.correctAmount(decision, line, "-24")
-                assertEquals(listOf(decision), decisions.activeDecisions().awaitAsList())
+                decisionsWrites.insertDecision(change)
+                val decision = ledgerReads.lastId().awaitAsOne()
+                decisionsWrites.correctAmount(decision, line, "-24")
+                assertEquals(listOf(decision), decisionsReads.activeDecisions().awaitAsList())
                 database.eraseSourceWithHistory(source, change)
-                assertEquals(change, decisions.withdrawalChange(decision).awaitAsOne())
-                assertTrue(decisions.activeDecisions().awaitAsList().isEmpty())
-                assertTrue(decisions.decisionsForReview().awaitAsList().isEmpty())
-                assertTrue(decisions.amountCorrectionsForLine(line).awaitAsList().isEmpty())
+                assertEquals(change, decisionsReads.withdrawalChange(decision).awaitAsOne())
+                assertTrue(decisionsReads.activeDecisions().awaitAsList().isEmpty())
+                assertTrue(decisionsReads.decisionsForReview().awaitAsList().isEmpty())
+                assertTrue(decisionsReads.amountCorrectionsForLine(line).awaitAsList().isEmpty())
                 assertNoProblems(database.integrityProblems())
             }
         }

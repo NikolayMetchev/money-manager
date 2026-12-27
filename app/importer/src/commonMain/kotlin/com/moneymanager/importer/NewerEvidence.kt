@@ -3,7 +3,7 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.observationmatcher.ChosenFact
 import com.moneymanager.observationmatcher.Word
 import com.moneymanager.observationmatcher.plain
@@ -20,11 +20,16 @@ data class NewerEvidence(
  * is stored: it is worked out from the winning decision's change, the sources' latest changes and, for a chosen record,
  * whether the newer source was produced after the chosen one. Deciding again starts from a later change, which clears it.
  */
-suspend fun MoneyManagerDatabase.newerEvidence(transaction: Long): List<NewerEvidence> {
+suspend fun LedgerDatabase.newerEvidence(transaction: Long): List<NewerEvidence> {
     val decided = this.decisionsInForce()
     val found = mutableListOf<NewerEvidence>()
-    for (leg in this.ledgerQueries.transactionLegsWithAccounts(transaction).awaitAsList()) {
-        val lines = this.ledgerQueries.legLines(leg.id).awaitAsList()
+    for (leg in this.read.ledgerQueries
+        .transactionLegsWithAccounts(transaction)
+        .awaitAsList()) {
+        val lines =
+            this.read.ledgerQueries
+                .legLines(leg.id)
+                .awaitAsList()
         val corrections = lines.mapNotNull { decided.amounts[it.id]?.let { amount -> Decision(amount.word, null) } }
         val choices =
             lines.mapNotNull { line -> this.choiceOf(decided, line.record_id, ChosenFact.AMOUNT)?.let { Decision(it, line.source_id) } }
@@ -34,8 +39,14 @@ suspend fun MoneyManagerDatabase.newerEvidence(transaction: Long): List<NewerEvi
             .filter { BigDecimal(it.amount).compareTo(amount) != 0 && this.newer(it.source_id, winning) }
             .forEach { found += NewerEvidence(ChosenFact.AMOUNT, BigDecimal(it.amount).plain()) }
     }
-    val records = this.ledgerQueries.transactionRecords(transaction).awaitAsList()
-    val stored = this.ledgerQueries.transaction(transaction).awaitAsOne()
+    val records =
+        this.read.ledgerQueries
+            .transactionRecords(transaction)
+            .awaitAsList()
+    val stored =
+        this.read.ledgerQueries
+            .transaction(transaction)
+            .awaitAsOne()
     for (fact in listOf(ChosenFact.DATE, ChosenFact.DESCRIPTION)) {
         val typed =
             records.mapNotNull { record ->
@@ -59,13 +70,16 @@ private class Decision(
     val reliedOn: Long?,
 )
 
-private suspend fun MoneyManagerDatabase.newer(
+private suspend fun LedgerDatabase.newer(
     source: Long,
     decision: Decision,
 ): Boolean {
-    val decidedAt = this.decisionsQueries.decisionChange(decision.word.age).awaitAsOne()
+    val decidedAt =
+        this.read.decisionsQueries
+            .decisionChange(decision.word.age)
+            .awaitAsOne()
     val changed =
-        this.ledgerQueries
+        this.read.ledgerQueries
             .sourceLastChange(source)
             .awaitAsOne()
             .change_id ?: return false
@@ -74,15 +88,19 @@ private suspend fun MoneyManagerDatabase.newer(
     return producedAt(source) > producedAt(reliedOn)
 }
 
-private suspend fun MoneyManagerDatabase.producedAt(source: Long): Instant =
-    Instant.parse(this.ledgerQueries.sourceProducedAt(source).awaitAsOne())
+private suspend fun LedgerDatabase.producedAt(source: Long): Instant =
+    Instant.parse(
+        this.read.ledgerQueries
+            .sourceProducedAt(source)
+            .awaitAsOne(),
+    )
 
-private suspend fun MoneyManagerDatabase.choiceOf(
+private suspend fun LedgerDatabase.choiceOf(
     decided: DecisionsInForce,
     record: Long,
     fact: ChosenFact,
 ): Word? =
-    this.ledgerQueries
+    this.read.ledgerQueries
         .recordLines(record)
         .awaitAsList()
         .mapNotNull { decided.chosen[it.id]?.get(fact) }

@@ -3,7 +3,7 @@ package com.moneymanager.csvimporter
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.builtin.builtInStrategies
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.EventTime
@@ -242,7 +242,7 @@ class PayPalTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.assertEachPaymentCountedOnce() {
+    private suspend fun LedgerDatabase.assertEachPaymentCountedOnce() {
         assertEquals(
             mapOf(
                 // The card paid for all three, once, and PayPal names the real payees and the currency it paid.
@@ -259,7 +259,7 @@ class PayPalTest {
         assertEquals(1, exchangesOn("PayPal"), "the conversion is a trade on PayPal")
     }
 
-    private suspend fun MoneyManagerDatabase.assertSplitPaymentsCountedOnce(message: String) {
+    private suspend fun LedgerDatabase.assertSplitPaymentsCountedOnce(message: String) {
         assertEquals(
             mapOf("Card GBP" to "-129.66", "Uber Technologies, Inc USD" to "28.08", "UBER PAYMENTS UK LIMITED GBP" to "107.81"),
             balances(),
@@ -268,24 +268,24 @@ class PayPalTest {
     }
 
     /** With no PayPal file, a person types how other statements write a payment through PayPal. */
-    private suspend fun MoneyManagerDatabase.payPalTyped() {
+    private suspend fun LedgerDatabase.payPalTyped() {
         val payPal = createEntity(EntityKind.ACCOUNT, "PayPal", AT.onTestDevice())
         addEntityFacts(payPal, listOf(TypedFact.Through("""(?i)^PAYPAL\s*\*\s*(.+?)(?:\s{2,}.*)?$""")), AT.onTestDevice())
     }
 
-    private suspend fun MoneyManagerDatabase.curve() {
+    private suspend fun LedgerDatabase.curve() {
         val curve = createEntity(EntityKind.ACCOUNT, "Curve", AT.onTestDevice())
         addEntityFacts(curve, listOf(TypedFact.Through("(?i)^(?:Refund: )?CRV\\*(.+)$")), AT.onTestDevice())
     }
 
-    private suspend fun MoneyManagerDatabase.import(file: FileBatch) {
+    private suspend fun LedgerDatabase.import(file: FileBatch) {
         val result = applyRequest(ImportRequest(listOf(file), AT.onTestDevice()))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 
     /** Every counted balance that isn't zero, by account and asset: `"Card GBP"`. */
-    private suspend fun MoneyManagerDatabase.balances(): Map<String, String> =
-        ledgerQueries
+    private suspend fun LedgerDatabase.balances(): Map<String, String> =
+        read.ledgerQueries
             .allCountedLegs()
             .awaitAsList()
             .groupBy { "${it.account} ${it.asset}" }
@@ -293,13 +293,13 @@ class PayPalTest {
             .filterValues { it != "0" }
 
     /** The transactions with legs in two assets on [account]. */
-    private suspend fun MoneyManagerDatabase.exchangesOn(account: String): Int =
-        ledgerQueries
+    private suspend fun LedgerDatabase.exchangesOn(account: String): Int =
+        read.ledgerQueries
             .transactionsForAccount(account)
             .awaitAsList()
             .distinctBy { it.id }
             .count { transaction ->
-                ledgerQueries
+                read.ledgerQueries
                     .transactionLegsWithAccounts(transaction.id)
                     .awaitAsList()
                     .map { it.asset }

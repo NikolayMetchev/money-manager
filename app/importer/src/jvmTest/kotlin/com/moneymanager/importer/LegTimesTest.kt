@@ -3,8 +3,8 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
@@ -50,7 +50,7 @@ class LegTimesTest {
             database.import(statement("Bank", payment("Bank", "Shop", "-10", "2026-01-05", at)))
             assertEquals(mapOf("Bank" to "2026-01-05 $at", "Shop" to "2026-01-05 $at"), database.legTimes())
             val record =
-                database.ledgerQueries
+                database.read.ledgerQueries
                     .matchedRecords()
                     .awaitAsOne()
                     .record_id
@@ -69,7 +69,7 @@ class LegTimesTest {
             database.import(statement("Bank", payment("Bank", "Card", "-640", "2026-01-05")))
             database.import(statement("Card", payment("Card", "Bank", "640", "2026-01-02")))
             val [bank, card] =
-                database.ledgerQueries
+                database.read.ledgerQueries
                     .matchedRecords()
                     .awaitAsList()
                     .map { it.record_id }
@@ -80,26 +80,26 @@ class LegTimesTest {
             assertEquals(mapOf("Bank" to "2026-01-06 null", "Card" to "2026-01-03 null"), database.legTimes())
         }
 
-    private suspend fun MoneyManagerDatabase.date(): String =
-        ledgerQueries
+    private suspend fun LedgerDatabase.date(): String =
+        read.ledgerQueries
             .transaction(transaction())
             .awaitAsOne()
             .event_date
 
-    private suspend fun MoneyManagerDatabase.transaction(): Long =
-        ledgerQueries
+    private suspend fun LedgerDatabase.transaction(): Long =
+        read.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .map { it.transaction_id }
             .distinct()
             .single()
 
-    private suspend fun MoneyManagerDatabase.import(file: FileBatch) =
+    private suspend fun LedgerDatabase.import(file: FileBatch) =
         assertTrue(applyRequest(ImportRequest(listOf(file), TIME)).requireSaved().changed)
 
     /** The date and time of the amount on each account. */
-    private suspend fun MoneyManagerDatabase.legTimes(): Map<String, String> =
-        ledgerQueries
+    private suspend fun LedgerDatabase.legTimes(): Map<String, String> =
+        read.ledgerQueries
             .transactionLegs(transaction())
             .awaitAsList()
             .associate {
@@ -146,7 +146,7 @@ class LegTimesTest {
         name.encodeToByteArray(),
     )
 
-    private fun times(block: suspend (MoneyManagerDatabase) -> Unit) =
+    private fun times(block: suspend (LedgerDatabase) -> Unit) =
         runTest {
             withInMemoryLedger { database ->
                 block(database)

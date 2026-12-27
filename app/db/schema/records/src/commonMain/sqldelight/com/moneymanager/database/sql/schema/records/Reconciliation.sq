@@ -1,0 +1,71 @@
+CREATE TABLE record_gap (
+    record_id INTEGER NOT NULL,
+    -- What is missing, as a person is asked for it: 'Withdrawal fee'.
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    kind TEXT NOT NULL CHECK (kind IN ('PART', 'EVENT')),
+    PRIMARY KEY (record_id, name),
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE TABLE stated_balance (
+    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    timestamp INTEGER NOT NULL,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_stated_balance_timestamp ON stated_balance(timestamp);
+
+CREATE TABLE stated_worth (
+    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    timestamp INTEGER NOT NULL,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_stated_worth_timestamp ON stated_worth(timestamp);
+
+CREATE TABLE record_all_balances (
+    record_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
+);
+
+CREATE TABLE stated_total (
+    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
+    figure TEXT NOT NULL CHECK (length(trim(figure)) > 0),
+    -- The first and last moments of the period. For a figure that has lines, the amount is signed like them.
+    from_timestamp INTEGER NOT NULL,
+    to_timestamp INTEGER NOT NULL,
+    CHECK (from_timestamp <= to_timestamp),
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_stated_total_subject ON stated_total(subject, figure, to_timestamp);
+
+CREATE VIEW stated_line AS
+SELECT record_line.* FROM record_line
+WHERE standing = 'STATED'
+AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = record_line.source_id);
+
+CREATE TRIGGER stated_balance_standing BEFORE INSERT ON stated_balance
+WHEN (SELECT standing FROM record_line WHERE id = new.record_line_id) <> 'STATED'
+    OR EXISTS (SELECT 1 FROM stated_worth WHERE record_line_id = new.record_line_id)
+    OR EXISTS (SELECT 1 FROM stated_total WHERE record_line_id = new.record_line_id)
+BEGIN
+    SELECT RAISE(ABORT, 'Only a stated line can have one stated figure');
+END;
+
+CREATE TRIGGER stated_worth_standing BEFORE INSERT ON stated_worth
+WHEN (SELECT standing FROM record_line WHERE id = new.record_line_id) <> 'STATED'
+    OR EXISTS (SELECT 1 FROM stated_balance WHERE record_line_id = new.record_line_id)
+    OR EXISTS (SELECT 1 FROM stated_total WHERE record_line_id = new.record_line_id)
+BEGIN
+    SELECT RAISE(ABORT, 'Only a stated line can have one stated figure');
+END;
+
+CREATE TRIGGER stated_total_standing BEFORE INSERT ON stated_total
+WHEN (SELECT standing FROM record_line WHERE id = new.record_line_id) <> 'STATED'
+    OR EXISTS (SELECT 1 FROM stated_balance WHERE record_line_id = new.record_line_id)
+    OR EXISTS (SELECT 1 FROM stated_worth WHERE record_line_id = new.record_line_id)
+BEGIN
+    SELECT RAISE(ABORT, 'Only a stated line can have one stated figure');
+END;

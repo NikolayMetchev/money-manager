@@ -3,8 +3,8 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.SourceRow
@@ -56,11 +56,19 @@ class RequestsTest {
             val savings = database.accountNamed("savings")
             val preview = database.previewRequest(ImportRequest(listOf(file("Monzo", "Marcus", "-25")), TIME))
             database.applyRequest(ImportRequest(time = TIME, edits = listOf(Edit.Rename(savings, "Rainy day")))).requireSaved()
-            val mark = database.ledgerQueries.mark().awaitAsOne()
+            val mark =
+                database.read.ledgerQueries
+                    .mark()
+                    .awaitAsOne()
             val stale = preview.confirm()
             assertEquals(RequestStatus.STALE, stale.status)
             assertFalse(stale.changed)
-            assertEquals(mark, database.ledgerQueries.mark().awaitAsOne())
+            assertEquals(
+                mark,
+                database.read.ledgerQueries
+                    .mark()
+                    .awaitAsOne(),
+            )
             assertEquals(setOf("Rainy day" to "-10", "Shop" to "10"), database.legs())
         }
 
@@ -96,7 +104,10 @@ class RequestsTest {
     fun `a refused part saves nothing and says why`() =
         requests { database ->
             database.applyRequest(ImportRequest(listOf(file("Current", "Shop", "-10")), TIME)).requireSaved()
-            val mark = database.ledgerQueries.mark().awaitAsOne()
+            val mark =
+                database.read.ledgerQueries
+                    .mark()
+                    .awaitAsOne()
             val record = database.records().single()
             val refused =
                 database.applyRequest(
@@ -108,7 +119,12 @@ class RequestsTest {
                 )
             assertEquals(RequestStatus.REFUSED, refused.status)
             assertEquals(listOf("A void decision needs a reason"), refused.problems)
-            assertEquals(mark, database.ledgerQueries.mark().awaitAsOne())
+            assertEquals(
+                mark,
+                database.read.ledgerQueries
+                    .mark()
+                    .awaitAsOne(),
+            )
             assertEquals(setOf("Current" to "-10", "Shop" to "10"), database.legs())
             assertEquals(
                 RequestStatus.REFUSED,
@@ -158,7 +174,7 @@ class RequestsTest {
             assertTrue(database.legs().isEmpty())
         }
 
-    private fun requests(test: suspend (MoneyManagerDatabase) -> Unit) =
+    private fun requests(test: suspend (LedgerDatabase) -> Unit) =
         runTest {
             withInMemoryLedger { database ->
                 test(database)
@@ -166,31 +182,33 @@ class RequestsTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.accountNamed(key: String): Long =
-        this.entitiesQueries.findEntityNames("ACCOUNT", key).awaitAsOne()
+    private suspend fun LedgerDatabase.accountNamed(key: String): Long =
+        this.read.entitiesQueries
+            .findEntityNames("ACCOUNT", key)
+            .awaitAsOne()
 
-    private suspend fun MoneyManagerDatabase.records(): List<Long> =
-        this.ledgerQueries
+    private suspend fun LedgerDatabase.records(): List<Long> =
+        this.read.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .map { it.record_id }
 
-    private suspend fun MoneyManagerDatabase.lineIds(record: Long): List<Long> =
-        this.ledgerQueries
+    private suspend fun LedgerDatabase.lineIds(record: Long): List<Long> =
+        this.read.ledgerQueries
             .recordLines(record)
             .awaitAsList()
             .map { it.id }
 
-    private suspend fun MoneyManagerDatabase.transactions(): List<Long> =
-        this.ledgerQueries
+    private suspend fun LedgerDatabase.transactions(): List<Long> =
+        this.read.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .map { it.transaction_id }
             .distinct()
             .sorted()
 
-    private suspend fun MoneyManagerDatabase.legs(): Set<Pair<String, String>> =
-        this.ledgerQueries
+    private suspend fun LedgerDatabase.legs(): Set<Pair<String, String>> =
+        this.read.ledgerQueries
             .allLegs()
             .awaitAsList()
             .map { it.account to BigDecimal(it.amount).toString() }

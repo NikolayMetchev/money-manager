@@ -1,0 +1,4 @@
+-- What the pages read (app/query). Amounts are decimal text, so SQL never adds them up.
+
+-- The transaction list is read in date order, a part at a time.
+CREATE INDEX idx_ledger_transaction_date ON ledger_transaction(event_date, timestamp, id);

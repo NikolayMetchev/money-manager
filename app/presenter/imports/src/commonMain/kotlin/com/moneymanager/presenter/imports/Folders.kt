@@ -3,7 +3,7 @@ package com.moneymanager.presenter.imports
 import com.moneymanager.csvimporter.MY_DRIVE
 import com.moneymanager.csvimporter.SHARED_WITH_ME
 import com.moneymanager.csvimporter.pathsInside
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.Device
 import com.moneymanager.importer.addDriveFolder
 import com.moneymanager.importer.addLocalFolder
@@ -102,7 +102,7 @@ private const val NAMED = "the account they name"
 
 /** The folders that are looked through: the page of one, and its settings. */
 class FolderPages(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
     private val device: () -> Device,
     private val sources: FolderSources? = null,
 ) {

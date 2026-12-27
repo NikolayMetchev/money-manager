@@ -1,0 +1,3 @@
+CREATE INDEX idx_account_location_calendar ON account_location(holiday_calendar_id);
+CREATE INDEX idx_category_version_change ON category_version(change_id);
+CREATE INDEX idx_entity_history_change ON entity_history(change_id);

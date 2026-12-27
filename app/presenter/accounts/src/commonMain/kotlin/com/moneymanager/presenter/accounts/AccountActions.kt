@@ -24,11 +24,11 @@ import kotlinx.coroutines.withContext
 suspend fun AccountsPages.unexplained(name: String): Unexplained =
     withContext(ioDispatcher) {
         val legs =
-            database.accountPagesQueries
+            database.read.accountPagesQueries
                 .unlinkedCountedLegs(name)
                 .awaitAsList()
         val records =
-            database.accountPagesQueries
+            database.read.accountPagesQueries
                 .recordsOnUnlinkedAccount(name)
                 .awaitAsList()
                 .groupBy({ it.transaction_id }, { it.record_id })
@@ -73,7 +73,7 @@ suspend fun AccountsPages.through(account: Long): ThroughPage? {
 }
 
 internal suspend fun AccountsPages.throughCount(account: Long): Int =
-    database.accountPagesQueries
+    database.read.accountPagesQueries
         .transactionsThroughAccount(account)
         .awaitAsList()
         .size
@@ -113,12 +113,12 @@ suspend fun AccountsPages.examples(
     through: Boolean,
 ): PatternExamples {
     val linked =
-        database.queriesQueries
+        database.read.queriesQueries
             .allAccountNames()
             .awaitAsList()
             .associate { it.id to it.name }
     val names =
-        database.accountPagesQueries
+        database.read.accountPagesQueries
             .everyAccountName()
             .awaitAsList()
             // Money goes through this account only for what its own payments say.

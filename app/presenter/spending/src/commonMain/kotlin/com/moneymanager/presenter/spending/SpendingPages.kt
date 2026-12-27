@@ -1,7 +1,7 @@
 package com.moneymanager.presenter.spending
 
 import com.moneymanager.coroutines.ioDispatcher
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.importengineapi.CategoryChoice
 import com.moneymanager.importengineapi.ImportRequest
@@ -36,7 +36,7 @@ data class Assignment(
 
 /** The Spending place. It reads through `app/query` and hands the engine one request for each thing a person does. */
 class SpendingPages(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
     private val today: () -> LocalDate,
     private val stamp: () -> ChangeStamp,
     queues: SaveQueues,

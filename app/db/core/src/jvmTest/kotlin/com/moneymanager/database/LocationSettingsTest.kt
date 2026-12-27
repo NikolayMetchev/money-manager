@@ -4,7 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.sql.schema.MoneyManagerDatabase
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
@@ -22,8 +22,8 @@ class LocationSettingsTest {
             JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { driver ->
                 driver.execute(null, "PRAGMA foreign_keys = ON", 0)
                 MoneyManagerDatabase.Schema.create(driver).await()
-                val database = MoneyManagerDatabase(driver)
-                val ledger = database.ledgerQueries
+                val database = LedgerDatabase(driver)
+                val ledger = database.read.ledgerQueries
                 val original = ledger.mark().awaitAsOne()
                 val christmas = LocalDate.parse("2026-12-25")
                 val uk = database.saveHolidayCalendar("UK", TimeZoneContext.System.get("Europe/London"), setOf(christmas))
@@ -31,28 +31,42 @@ class LocationSettingsTest {
                 assertNotEquals(original, afterCalendar)
                 assertEquals(uk, database.saveHolidayCalendar("UK", TimeZoneContext.System.get("Europe/London"), setOf(christmas)))
                 assertEquals(afterCalendar, ledger.mark().awaitAsOne())
-                assertEquals(listOf(christmas.toString()), database.settingsQueries.calendarHolidays(uk).awaitAsList())
+                assertEquals(
+                    listOf(christmas.toString()),
+                    database.read.settingsQueries
+                        .calendarHolidays(uk)
+                        .awaitAsList(),
+                )
                 val us = database.saveHolidayCalendar("US", TimeZoneContext.System.get("America/New_York"), emptySet())
                 database.setLedgerDefaultLocation(uk)
-                val entities = database.entitiesQueries
+                val entities = database.write.entitiesQueries
                 entities.insertEntity("ACCOUNT", "Bank")
                 val bank = ledger.lastId().awaitAsOne()
                 entities.insertAccount(bank)
                 assertEquals(uk, database.calendarForAccount(bank))
-                database.settingsQueries.setAccountLocation(bank, us)
+                database.write.settingsQueries.setAccountLocation(bank, us)
                 assertEquals(us, database.calendarForAccount(bank))
-                assertFails { database.settingsQueries.deleteCalendar(us) }
-                database.settingsQueries.clearAccountLocation(bank)
+                assertFails { database.write.settingsQueries.deleteCalendar(us) }
+                database.write.settingsQueries.clearAccountLocation(bank)
                 assertEquals(uk, database.calendarForAccount(bank))
                 assertFails { database.setLedgerDefaultLocation(999L) }
 
                 entities.insertEntity("ASSET", "Pound")
                 val pounds = ledger.lastId().awaitAsOne()
-                database.assetsQueries.insertAsset(pounds, "GBP")
+                database.write.assetsQueries.insertAsset(pounds, "GBP")
                 database.setLedgerDefaultCurrency(pounds)
-                assertEquals(pounds, database.settingsQueries.defaultCurrency().awaitAsOne())
+                assertEquals(
+                    pounds,
+                    database.read.settingsQueries
+                        .defaultCurrency()
+                        .awaitAsOne(),
+                )
                 database.completeSetup()
-                assertTrue(database.settingsQueries.setupWizardCompleted().awaitAsOne())
+                assertTrue(
+                    database.read.settingsQueries
+                        .setupWizardCompleted()
+                        .awaitAsOne(),
+                )
                 val hasViolation =
                     driver
                         .executeQuery(null, "PRAGMA foreign_key_check", { cursor ->

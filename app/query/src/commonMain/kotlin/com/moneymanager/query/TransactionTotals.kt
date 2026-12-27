@@ -43,7 +43,7 @@ suspend fun TransactionQueries.ids(filter: TransactionFilter = TransactionFilter
 
 /** The records of each of [transactions], so that all of them can be changed at once. */
 suspend fun TransactionQueries.records(transactions: Set<Long>): Map<Long, List<Long>> =
-    database.ledgerQueries
+    database.read.ledgerQueries
         .matchedRecords()
         .awaitAsList()
         .filter { it.transaction_id in transactions }
@@ -63,12 +63,12 @@ suspend fun TransactionQueries.totals(filter: TransactionFilter = TransactionFil
         everyFitting(filter, matching) { ids ->
             count += ids.size
             val refunds =
-                database.transactionsQueries
+                database.read.transactionsQueries
                     .refundsAmong(ids)
                     .awaitAsList()
                     .toSet()
             val voids =
-                database.queriesQueries
+                database.read.queriesQueries
                     .transactionsByIds(ids)
                     .awaitAsList()
                     .filter { it.void_reason.isNotEmpty() }

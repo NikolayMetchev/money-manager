@@ -2,7 +2,7 @@ package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 
 /** What the rows of one part of a list say beyond their amounts. */
 internal class RowLabels(
@@ -25,12 +25,12 @@ internal class RowLabels(
 
     companion object {
         suspend fun of(
-            database: MoneyManagerDatabase,
+            database: LedgerDatabase,
             transactions: List<Long>,
             legs: Map<Long, List<LegLine>>,
             people: Set<Long>,
         ): RowLabels {
-            val queries = database.transactionsQueries
+            val queries = database.read.transactionsQueries
             val accounts =
                 legs.values
                     .flatten()

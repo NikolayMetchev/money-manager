@@ -1,7 +1,7 @@
 package com.moneymanager.database
 
 import app.cash.sqldelight.db.SqlDriver
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.sql.schema.MoneyManagerDatabase
 
 internal enum class LedgerFormat { V2, LEGACY, UNKNOWN }
 
@@ -31,7 +31,7 @@ internal suspend fun openLedger(
     format: suspend () -> LedgerFormat,
     connect: suspend () -> SqlDriver,
     delete: suspend () -> Unit,
-    onCreate: suspend (MoneyManagerDatabase) -> Unit,
+    onCreate: suspend (LedgerDatabase) -> Unit,
     image: suspend (SqlDriver) -> ByteArray,
 ): Ledger {
     if (exists) {
@@ -45,7 +45,7 @@ internal suspend fun openLedger(
     var opened = false
     try {
         val connected = connect().also { driver = it }
-        val database = MoneyManagerDatabase(connected)
+        val database = LedgerDatabase(connected)
         if (!exists) {
             // One transaction for the whole creation. On its own each of the schema's few hundred statements would wait for the
             // disk, which took over ten seconds on Windows.

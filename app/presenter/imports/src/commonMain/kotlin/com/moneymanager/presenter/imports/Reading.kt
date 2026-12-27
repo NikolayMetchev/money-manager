@@ -12,7 +12,7 @@ import com.moneymanager.csvimporter.fileKindOf
 import com.moneymanager.csvimporter.nearness
 import com.moneymanager.csvimporter.readFile
 import com.moneymanager.csvimporter.whyNot
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.importdirectory.fileStrategies
 import com.moneymanager.importdirectory.pdfText
@@ -29,7 +29,7 @@ private const val MOST_TRIED = 50
 
 /** What the files that aren't added are to the strategies of today. Each file is only read again when they change. */
 internal class UnreadFiles(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
 ) {
     private val read = mutableMapOf<Long, Pair<List<Strategy>, FileReading>>()
     private val told = mutableMapOf<Long, Pair<List<Strategy>, UnreadFile>>()
@@ -89,7 +89,7 @@ internal class UnreadFiles(
     }
 
     private suspend fun file(source: SourceItem): SourceFile? =
-        database.filesQueries
+        database.read.filesQueries
             .originalFile(source.id)
             .awaitAsOneOrNull()
             ?.let { SourceFile(source.name, it) }
@@ -128,11 +128,11 @@ data class Typing(
 )
 
 /** What [source] starts its typing with. Null if it isn't a PDF that is kept. */
-internal suspend fun MoneyManagerDatabase.typingOf(
+internal suspend fun LedgerDatabase.typingOf(
     source: SourceItem,
     typed: Map<Int, List<String>>,
 ): Typing? {
-    val bytes = filesQueries.originalFile(source.id).awaitAsOneOrNull() ?: return null
+    val bytes = read.filesQueries.originalFile(source.id).awaitAsOneOrNull() ?: return null
     val read = withContext(ioDispatcher) { pdfText(source.id, source.name, bytes) }
     val length = maxOf(read.size, (typed.keys.maxOrNull() ?: -1) + 1, 1)
     return Typing(source.name, List(length) { typed[it] ?: read.getOrNull(it).orEmpty() }, typed.keys)

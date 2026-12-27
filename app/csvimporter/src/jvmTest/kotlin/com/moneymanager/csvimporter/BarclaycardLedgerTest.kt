@@ -41,7 +41,10 @@ class BarclaycardLedgerTest {
             val reading = assertIs<FileReading.Read>(readFile(SourceFile("statement.ofx", content.encodeToByteArray()), time))
             withInMemoryLedger { database ->
                 database.applyRequest(ImportRequest(listOf(reading.file), time.onTestDevice())).requireSaved()
-                val legs = database.ledgerQueries.allLegs().awaitAsList()
+                val legs =
+                    database.read.ledgerQueries
+                        .allLegs()
+                        .awaitAsList()
                 assertEquals(
                     mapOf("Barclaycard" to "-12", "EXAMPLE SHOP" to "15", "Barclaycard Fees" to "0.5"),
                     legs.associate { it.account to it.amount },

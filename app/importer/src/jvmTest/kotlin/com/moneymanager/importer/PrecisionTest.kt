@@ -3,7 +3,7 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
@@ -36,7 +36,7 @@ class PrecisionTest {
         ledger { database ->
             assertEquals(TOO_PRECISE, database.applyRequest(ImportRequest(listOf(file("Current", "Shop", FINER)), TIME)).problems)
             assertTrue(
-                database.ledgerQueries
+                database.read.ledgerQueries
                     .allLegs()
                     .awaitAsList()
                     .isEmpty(),
@@ -49,7 +49,7 @@ class PrecisionTest {
             database.applyRequest(ImportRequest(listOf(file("Current", "Shop", FINEST + "000")), TIME)).requireSaved()
             assertEquals(
                 setOf(FINEST, FINEST.removePrefix("-")),
-                database.ledgerQueries
+                database.read.ledgerQueries
                     .allLegs()
                     .awaitAsList()
                     .map { it.amount }
@@ -96,25 +96,28 @@ class PrecisionTest {
             val gap = base.with(base.batch.copy(records = listOf(record.copy(gaps = listOf(Gap("Fee", GapKind.EVENT))))))
             database.applyRequest(ImportRequest(listOf(gap), TIME)).requireSaved()
             val matched =
-                database.ledgerQueries
+                database.read.ledgerQueries
                     .matchedRecords()
                     .awaitAsList()
                     .single()
             val saved = matched.record_id
             val line =
-                database.ledgerQueries
+                database.read.ledgerQueries
                     .recordLines(saved)
                     .awaitAsList()
                     .first()
             val gbp =
                 checkNotNull(
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .transactionLegsWithAccounts(matched.transaction_id)
                         .awaitAsList()
                         .first()
                         .asset_id,
                 )
-            val account = database.entitiesQueries.findEntityNames("ACCOUNT", "current").awaitAsOne()
+            val account =
+                database.read.entitiesQueries
+                    .findEntityNames("ACCOUNT", "current")
+                    .awaitAsOne()
             val finer = BigDecimal(FINER)
             for (typed in listOf(
                 RequestDecision.CorrectAmounts(mapOf(line.id to finer)),
@@ -129,7 +132,7 @@ class PrecisionTest {
 
     private fun currency(code: String) = AssetRecord(identifiers = listOf(Fact(AssetIdentifier.CurrencyCode(code))))
 
-    private fun ledger(test: suspend (MoneyManagerDatabase) -> Unit) = runTest { withInMemoryLedger { test(it) } }
+    private fun ledger(test: suspend (LedgerDatabase) -> Unit) = runTest { withInMemoryLedger { test(it) } }
 
     private companion object {
         const val FINER = "-9.1234567890123456789"

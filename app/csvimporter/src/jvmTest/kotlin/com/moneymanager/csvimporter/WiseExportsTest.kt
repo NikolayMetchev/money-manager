@@ -12,7 +12,7 @@ import com.moneymanager.csvimporter.WiseFixtures.identifiers
 import com.moneymanager.csvimporter.WiseFixtures.import
 import com.moneymanager.csvimporter.WiseFixtures.statement
 import com.moneymanager.csvimporter.WiseFixtures.statementRow
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importengineapi.FileBatch
@@ -131,7 +131,7 @@ class WiseExportsTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.assertSpentOnce() {
+    private suspend fun LedgerDatabase.assertSpentOnce() {
         val balances = balances()
         assertEquals("-128.33", balances["Wise EUR"], "$balances")
     }
@@ -149,13 +149,13 @@ class WiseExportsTest {
                         ),
                     )
                 val transaction =
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .transactionsForAccount("Harbour Cafe")
                         .awaitAsList()
                         .single()
                 assertEquals(
                     2,
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .transactionRecords(transaction.id)
                         .awaitAsList()
                         .size,

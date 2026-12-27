@@ -2,7 +2,7 @@ package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.observationmatcher.fromLedgerUnits
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -136,7 +136,7 @@ data class TransactionPage(
 
 /** The Transactions place, and an account's transactions with the balance after each. */
 class TransactionQueries(
-    val database: MoneyManagerDatabase,
+    val database: LedgerDatabase,
 ) {
     /**
      * Up to [limit] rows that fit [filter].
@@ -251,8 +251,11 @@ class TransactionQueries(
             val positions =
                 transactions
                     .chunked(IN_LIMIT)
-                    .flatMap { database.queriesQueries.transactionsByIds(it).awaitAsList() }
-                    .map { TransactionPosition(it.event_date, it.timestamp, it.id) }
+                    .flatMap {
+                        database.read.queriesQueries
+                            .transactionsByIds(it)
+                            .awaitAsList()
+                    }.map { TransactionPosition(it.event_date, it.timestamp, it.id) }
                     .sortedWith(
                         compareByDescending<TransactionPosition> { it.date }.thenByDescending { it.time }.thenByDescending { it.id },
                     )
@@ -264,7 +267,7 @@ class TransactionQueries(
         transaction: Long,
     ): TransactionPosition {
         val stored =
-            database.queriesQueries
+            database.read.queriesQueries
                 .transactionsByIds(listOf(transaction))
                 .awaitAsList()
                 .singleOrNull()
@@ -294,7 +297,7 @@ class TransactionQueries(
         val from = filter.from?.toString().orEmpty()
         val asset = filter.asset.sqlKey()
         val size = limit.toLong()
-        val queries = database.queriesQueries
+        val queries = database.read.queriesQueries
         return when (val account = filter.account) {
             is AccountKey.Linked -> {
                 queries
@@ -327,7 +330,7 @@ class TransactionQueries(
         val to = filter.to?.toString() ?: NEWEST.date
         val asset = filter.asset.sqlKey()
         val size = limit.toLong()
-        val queries = database.queriesQueries
+        val queries = database.read.queriesQueries
         return when (val account = filter.account) {
             is AccountKey.Linked -> {
                 queries
@@ -351,7 +354,7 @@ class TransactionQueries(
 
     private suspend fun positions(ids: List<Long>): List<TransactionPosition> {
         val stored =
-            database.queriesQueries
+            database.read.queriesQueries
                 .transactionsByIds(ids)
                 .awaitAsList()
                 .associateBy { it.id }
@@ -366,7 +369,7 @@ class TransactionQueries(
         if (positions.isEmpty()) return emptyList()
         val ids = positions.map { it.id }
         val stored =
-            database.queriesQueries
+            database.read.queriesQueries
                 .transactionsByIds(ids)
                 .awaitAsList()
                 .associateBy { it.id }
@@ -426,7 +429,7 @@ class TransactionQueries(
         asset: AssetKey?,
         position: TransactionPosition,
     ): List<Pair<AssetKey, BigDecimal>> {
-        val queries = database.queriesQueries
+        val queries = database.read.queriesQueries
         val legs =
             when (account) {
                 is AccountKey.Linked -> {
@@ -463,7 +466,7 @@ class TransactionQueries(
     ): List<TransactionRow> =
         database.transactionWithResult {
             val ids =
-                database.accountPagesQueries
+                database.read.accountPagesQueries
                     .transactionsThroughAccount(account)
                     .awaitAsList()
                     .take(IN_LIMIT)
@@ -495,19 +498,25 @@ private class CountedLeg(
 private fun startOfDay(date: String): Long = parseDate(date).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
 
 internal suspend fun legLines(
-    database: MoneyManagerDatabase,
+    database: LedgerDatabase,
     transactions: List<Long>,
 ): Map<Long, List<LegLine>> {
     val told = toldApart(database)
     val parts =
         transactions
             .chunked(IN_LIMIT)
-            .flatMap { database.accountPagesQueries.subLegsByTransactions(it).awaitAsList() }
-            .groupBy({ it.leg_id }, { Part(it.description, fromLedgerUnits(it.amount)) })
+            .flatMap {
+                database.read.accountPagesQueries
+                    .subLegsByTransactions(it)
+                    .awaitAsList()
+            }.groupBy({ it.leg_id }, { Part(it.description, fromLedgerUnits(it.amount)) })
     return transactions
         .chunked(IN_LIMIT)
-        .flatMap { database.queriesQueries.legsByTransactions(it).awaitAsList() }
-        .groupBy({ it.transaction_id }) {
+        .flatMap {
+            database.read.queriesQueries
+                .legsByTransactions(it)
+                .awaitAsList()
+        }.groupBy({ it.transaction_id }) {
             val assetKey = assetKey(it.asset_id, it.asset)
             LegLine(
                 it.id,

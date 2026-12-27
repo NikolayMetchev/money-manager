@@ -10,9 +10,9 @@ import com.moneymanager.apiimporter.read
 import com.moneymanager.apiimporter.readDownload
 import com.moneymanager.apiimporter.replay
 import com.moneymanager.builtin.builtInStrategies
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.registerConnection
 import com.moneymanager.database.saveImportStrategy
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.rules.Strategy
@@ -103,9 +103,14 @@ class StarlingTest {
                 val acme = database.account("ACME Ltd")
                 assertEquals(listOf("cp-coffee"), database.identifiers(coffee))
                 assertTrue(database.identifiers(acme).any { "12345678" in it })
-                assertTrue(database.ledgerQueries.let { database.entitiesQueries.ownersOf(coffee).awaitAsList() }.isEmpty())
+                assertTrue(
+                    database.read.entitiesQueries
+                        .ownersOf(coffee)
+                        .awaitAsList()
+                        .isEmpty(),
+                )
                 val owner =
-                    database.entitiesQueries
+                    database.read.entitiesQueries
                         .ownersOf(acme)
                         .awaitAsList()
                         .single()
@@ -118,7 +123,10 @@ class StarlingTest {
         runTest {
             withInMemoryLedger { database ->
                 database.import(replay(holder = true))
-                val owners = database.entitiesQueries.ownersOf(database.account("Starling")).awaitAsList()
+                val owners =
+                    database.read.entitiesQueries
+                        .ownersOf(database.account("Starling"))
+                        .awaitAsList()
                 assertEquals(listOf(database.person("Ada Lovelace")), owners.map { it.person_id })
             }
         }
@@ -131,7 +139,10 @@ class StarlingTest {
                 val previous = strategy.itemsByRequest(first.exchanges)
                 database.import(first)
                 database.import(replay(accounts = false, earlier = previous), previous)
-                val owners = database.entitiesQueries.ownersOf(database.account("Starling")).awaitAsList()
+                val owners =
+                    database.read.entitiesQueries
+                        .ownersOf(database.account("Starling"))
+                        .awaitAsList()
                 assertEquals(listOf(database.person("Ada Lovelace")), owners.map { it.person_id })
             }
         }
@@ -397,7 +408,7 @@ class StarlingTest {
                 earlier,
             ).also { assertTrue(it.errors.isEmpty(), "${it.errors}") }
 
-    private suspend fun MoneyManagerDatabase.import(
+    private suspend fun LedgerDatabase.import(
         download: Download,
         earlier: Map<String, List<JsonElement>> = emptyMap(),
         using: Strategy = strategy,
@@ -410,34 +421,41 @@ class StarlingTest {
         return result
     }
 
-    private suspend fun MoneyManagerDatabase.balances(): Map<String, String> =
-        ledgerQueries
+    private suspend fun LedgerDatabase.balances(): Map<String, String> =
+        read.ledgerQueries
             .allCountedLegs()
             .awaitAsList()
             .groupBy { it.account }
             .mapValues { [_, legs] -> legs.sumOf { it.amount.toBigDecimal() }.stripTrailingZeros().toPlainString() }
             .filterValues { it != "0" }
 
-    private suspend fun MoneyManagerDatabase.account(name: String): Long =
-        entitiesQueries
+    private suspend fun LedgerDatabase.account(name: String): Long =
+        read.entitiesQueries
             .entitiesOfKind("ACCOUNT")
             .awaitAsList()
             .single { it.name == name }
             .id
 
-    private suspend fun MoneyManagerDatabase.person(name: String): Long =
-        entitiesQueries
+    private suspend fun LedgerDatabase.person(name: String): Long =
+        read.entitiesQueries
             .entitiesOfKind("PERSON")
             .awaitAsList()
             .single { it.name == name }
             .id
 
-    private suspend fun MoneyManagerDatabase.people(): List<String> = entitiesQueries.entitiesOfKind("PERSON").awaitAsList().map { it.name }
+    private suspend fun LedgerDatabase.people(): List<String> =
+        read.entitiesQueries
+            .entitiesOfKind("PERSON")
+            .awaitAsList()
+            .map { it.name }
 
-    private suspend fun MoneyManagerDatabase.identifiers(account: Long): List<String> =
-        entitiesQueries.identifiersOf(account).awaitAsList().map { it.identifier_value }
+    private suspend fun LedgerDatabase.identifiers(account: Long): List<String> =
+        read.entitiesQueries
+            .identifiersOf(account)
+            .awaitAsList()
+            .map { it.identifier_value }
 
-    private suspend fun MoneyManagerDatabase.numberedAccount(
+    private suspend fun LedgerDatabase.numberedAccount(
         name: String,
         sortCode: String,
         number: String,

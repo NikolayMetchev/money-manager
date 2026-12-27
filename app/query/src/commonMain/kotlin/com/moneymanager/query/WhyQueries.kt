@@ -4,9 +4,9 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.TransactionVersion
 import com.moneymanager.database.VersionKept
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.transactionVersions
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -178,7 +178,7 @@ data class EntityHistory(
 
 /** What the pages of Why and History read, beyond [DetailQueries]. */
 class WhyQueries(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
 ) {
     private val sources = SourceQueries(database)
 
@@ -188,12 +188,12 @@ class WhyQueries(
         at: RowPosition,
     ): RowAt? =
         database.transactionWithResult {
-            val queries = database.queriesQueries
+            val queries = database.read.queriesQueries
             val found =
                 sources.rows(source, 1, RowPosition(at.sheet, at.row - 1)).singleOrNull { it.sheet == at.sheet && it.row == at.row }
                     ?: return@transactionWithResult null
             val names =
-                database.filesQueries
+                database.read.filesQueries
                     .columns(source, at.sheet)
                     .awaitAsList()
                     .associate { it.column_number to it.name }
@@ -222,7 +222,9 @@ class WhyQueries(
     ): List<SourceRowEntry> =
         database.transactionWithResult {
             val earlier =
-                database.queriesQueries.sourceRowsBefore(source, at.sheet, at.row, before + 1L).awaitAsList()
+                database.read.queriesQueries
+                    .sourceRowsBefore(source, at.sheet, at.row, before + 1L)
+                    .awaitAsList()
             val from = earlier.getOrNull(before)?.let { RowPosition(it.sheet, it.row_number) } ?: RowPosition(-1, -1)
             sources.rows(source, minOf(earlier.size, before) + 1 + after, from)
         }
@@ -234,17 +236,27 @@ class WhyQueries(
             val removal = versions.kept.firstOrNull() ?: return@transactionWithResult null
             if (versions.now != null) return@transactionWithResult null
             val records = removal.before.records.map { it.id }
-            val now = database.queriesQueries.whereRecordsAre(records).awaitAsList()
+            val now =
+                database.read.queriesQueries
+                    .whereRecordsAre(records)
+                    .awaitAsList()
             val payments =
                 now.map { it.transaction_id }.filter { it != 0L && it != transaction }.distinct().mapNotNull { id ->
-                    val found = database.ledgerQueries.transaction(id).awaitAsOneOrNull() ?: return@mapNotNull null
+                    val found =
+                        database.read.ledgerQueries
+                            .transaction(id)
+                            .awaitAsOneOrNull() ?: return@mapNotNull null
                     FatePayment(id, found.event_date, found.description, emptyList())
                 }
             val waiting =
                 now
                     .filter { it.set_aside.isNotEmpty() && it.transaction_id == 0L }
-                    .map { it.set_aside to database.queriesQueries.eventRecords(it.record_id).awaitAsList() }
-                    .distinct()
+                    .map {
+                        it.set_aside to
+                            database.read.queriesQueries
+                                .eventRecords(it.record_id)
+                                .awaitAsList()
+                    }.distinct()
                     .map { [reason, event] -> FateWaiting(reason, database.waitingRecords(event)) }
             val ours = removal.before.records.mapTo(mutableSetOf()) { it.sourceId }
             GonePayment(
@@ -259,7 +271,7 @@ class WhyQueries(
     /** The items of a download that a line was read from, with the fields that were used marked. */
     suspend fun items(line: Long): List<ItemAt> =
         database.transactionWithResult {
-            database.queriesQueries
+            database.read.queriesQueries
                 .itemsForLine(line)
                 .awaitAsList()
                 .groupBy { it.request_id to itemPath(it.path).ifEmpty { "$" } }
@@ -277,7 +289,9 @@ class WhyQueries(
     ): ItemAt? =
         database.transactionWithResult {
             val answer =
-                database.queriesQueries.answerOfRequest(request).awaitAsOneOrNull() ?: return@transactionWithResult null
+                database.read.queriesQueries
+                    .answerOfRequest(request)
+                    .awaitAsOneOrNull() ?: return@transactionWithResult null
             val json = Json.parseToJsonElement(answer.json)
             val item = json.at(path) ?: return@transactionWithResult null
             // The last place in a list is what moves from one item to the next.
@@ -301,7 +315,7 @@ class WhyQueries(
     /** Where the fact [fact] of an entity was read. Null if it is gone. */
     suspend fun factPlace(fact: Long): FactPlace? =
         database.transactionWithResult {
-            val queries = database.accountPagesQueries
+            val queries = database.read.accountPagesQueries
             val source = queries.sourceOfFact(fact).awaitAsOneOrNull() ?: return@transactionWithResult null
             val cells =
                 queries
@@ -324,9 +338,9 @@ class WhyQueries(
     /** Every change that added or removed a fact of [entity] or of one merged into it, newest first. */
     suspend fun entityHistory(entity: Long): EntityHistory =
         database.transactionWithResult {
-            val queries = database.accountPagesQueries
+            val queries = database.read.accountPagesQueries
             val merges =
-                database.entitiesQueries
+                database.read.entitiesQueries
                     .activeMerges()
                     .awaitAsList()
                     .associate { it.entity_id to it.into_entity_id }
@@ -342,7 +356,7 @@ class WhyQueries(
                     .flatMap { queries.entityHistorySources(it).awaitAsList() }
                     .toSet()
             val calendars =
-                database.settingsQueries
+                database.read.settingsQueries
                     .holidayCalendars()
                     .awaitAsList()
                     .associate { it.id.toString() to it.name }
@@ -350,8 +364,12 @@ class WhyQueries(
 
             suspend fun named(id: Long): String =
                 names.getOrPut(id) {
-                    database.entitiesQueries.entityName(id).awaitAsOneOrNull()
-                        ?: database.historyQueries.entityNameWas(id).awaitAsOneOrNull()
+                    database.read.entitiesQueries
+                        .entityName(id)
+                        .awaitAsOneOrNull()
+                        ?: database.read.historyQueries
+                            .entityNameWas(id)
+                            .awaitAsOneOrNull()
                         ?: "Something that is gone"
                 }
             val made = mutableMapOf<Long, Long>()
@@ -398,7 +416,7 @@ class WhyQueries(
         database.transactionWithResult {
             val versions = database.transactionVersions(transaction)
             val made =
-                database.queriesQueries
+                database.read.queriesQueries
                     .changeThatMade(transaction)
                     .awaitAsList()
                     .singleOrNull()
@@ -429,7 +447,7 @@ class WhyQueries(
         change: Long,
         transaction: Long,
     ): List<CopiedLine> =
-        database.queriesQueries
+        database.read.queriesQueries
             .changeCopiedLines(change, transaction)
             .awaitAsList()
             .map { CopiedLine(it.source_id, sources.require(it.source_id).name, it.line_id) }
@@ -438,7 +456,7 @@ class WhyQueries(
         change: Long,
         ours: Set<Long>,
     ): ChangeCause {
-        val queries = database.queriesQueries
+        val queries = database.read.queriesQueries
         val header = queries.changeHeader(change).awaitAsOneOrNull()
         return ChangeCause(
             change,

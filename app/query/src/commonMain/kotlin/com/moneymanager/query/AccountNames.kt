@@ -1,7 +1,7 @@
 package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 
 private const val NUMBER_END = 4
 
@@ -22,12 +22,12 @@ private class Traits(
  * What tells each account that shares its name with another from those others. An account that has the name alone isn't
  * in the answer. It is worked out here only, so that rows, pickers and commands say the same.
  */
-internal suspend fun toldApart(database: MoneyManagerDatabase): Map<Long, String> {
-    val queries = database.accountPagesQueries
+internal suspend fun toldApart(database: LedgerDatabase): Map<Long, String> {
+    val queries = database.read.accountPagesQueries
     val names = queries.sharedAccountNames().awaitAsList()
     if (names.isEmpty()) return emptyMap()
     val merges =
-        database.entitiesQueries
+        database.read.entitiesQueries
             .activeMerges()
             .awaitAsList()
             .associate { it.entity_id to it.into_entity_id }

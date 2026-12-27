@@ -48,6 +48,10 @@ kmp_library(
         "//app/reconciliation",
     ],
     deps = [
+        "//app/db/read/decisions",
+        "//app/db/read/ledger",
+        "//app/db/schema/records",
+        "//app/db/write/entities",
         "//app/observationmatcher",
         "//utils/bigdecimal",
         "//utils/regex",
@@ -68,6 +72,7 @@ kmp_test(
         "@maven_kmp//:sqldelight_sqlite_driver",
         "//app/sampledata",
         "//app/observationmatcher",
+        "//app/db/schema",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],

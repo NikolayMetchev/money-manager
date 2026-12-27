@@ -6,7 +6,7 @@ import com.moneymanager.apiimporter.connections
 import com.moneymanager.apiimporter.readStoredDownload
 import com.moneymanager.csvimporter.OpenedFile
 import com.moneymanager.csvimporter.SourceFile
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.Fact
 import com.moneymanager.domain.model.SourceRow
@@ -31,12 +31,20 @@ class LeftOutOf(
  * What the strategy that read [source] leaves out of it, found by reading what was kept again with the strategy as it is
  * now. Nothing is saved. Null if the source was never read by a strategy that is still there.
  */
-suspend fun MoneyManagerDatabase.leftOutOf(source: Long): LeftOutOf? {
-    val download = downloadsQueries.downloadsToReadAgain().awaitAsList().firstOrNull { it.source_id == source }
+suspend fun LedgerDatabase.leftOutOf(source: Long): LeftOutOf? {
+    val download =
+        read.downloadsQueries
+            .downloadsToReadAgain()
+            .awaitAsList()
+            .firstOrNull { it.source_id == source }
     if (download != null) {
         val connection = connections(removed = true).firstOrNull { it.id == download.connection_id } ?: return null
         val batch = readStoredDownload(connection, source, download.download_key, Instant.parse(download.produced_at))
-        val requests = downloadsQueries.storedDownloadRequests(source).awaitAsList().map { it.id }
+        val requests =
+            read.downloadsQueries
+                .storedDownloadRequests(source)
+                .awaitAsList()
+                .map { it.id }
         val items =
             batch.skipped.entries
                 .mapNotNull { [row, reason] ->
@@ -47,9 +55,12 @@ suspend fun MoneyManagerDatabase.leftOutOf(source: Long): LeftOutOf? {
         return LeftOutOf(items = items)
     }
     val file =
-        filesQueries.filesToReadAgain(with_kept = 1L).awaitAsList().firstOrNull { it.source_id == source } ?: return null
+        read.filesQueries
+            .filesToReadAgain(with_kept = 1L)
+            .awaitAsList()
+            .firstOrNull { it.source_id == source } ?: return null
     val used =
-        ledgerQueries
+        read.ledgerQueries
             .sourceStrategies()
             .awaitAsList()
             .firstOrNull { it.checksum == file.checksum }
@@ -57,9 +68,19 @@ suspend fun MoneyManagerDatabase.leftOutOf(source: Long): LeftOutOf? {
     val strategy = fileStrategies().firstOrNull { it.name.equals(used, ignoreCase = true) } ?: return null
     val account =
         chosenOrOwnAccount(source)?.let {
-            AccountRecord(listOf(Fact(entitiesQueries.entityName(it).awaitAsOneOrNull().orEmpty())), emptyList())
+            AccountRecord(
+                listOf(
+                    Fact(
+                        read.entitiesQueries
+                            .entityName(it)
+                            .awaitAsOneOrNull()
+                            .orEmpty(),
+                    ),
+                ),
+                emptyList(),
+            )
         }
-    val bytes = filesQueries.originalFile(source).awaitAsOneOrNull() ?: return null
+    val bytes = read.filesQueries.originalFile(source).awaitAsOneOrNull() ?: return null
     // A person may have chosen it among several, so it isn't asked whether it still fits best.
     val own = strategy.copy(recognise = strategy.recognise?.copy(conditions = emptyList()))
     val output = OpenedFile(SourceFile(file.name, bytes, account, typedPages(source))).sample(own).output
@@ -73,6 +94,9 @@ suspend fun MoneyManagerDatabase.leftOutOf(source: Long): LeftOutOf? {
 }
 
 /** The account a person chose for the file, else the one that all its own lines are on. */
-internal suspend fun MoneyManagerDatabase.chosenOrOwnAccount(source: Long): Long? =
-    strategiesQueries.chosenAccount(source).awaitAsOneOrNull()
-        ?: strategiesQueries.ownLineAccounts(source).awaitAsList().singleOrNull()
+internal suspend fun LedgerDatabase.chosenOrOwnAccount(source: Long): Long? =
+    read.strategiesQueries.chosenAccount(source).awaitAsOneOrNull()
+        ?: read.strategiesQueries
+            .ownLineAccounts(source)
+            .awaitAsList()
+            .singleOrNull()

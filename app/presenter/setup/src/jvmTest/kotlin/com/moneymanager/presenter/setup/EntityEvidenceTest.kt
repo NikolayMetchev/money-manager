@@ -128,7 +128,10 @@ class EntityEvidenceTest {
 
             val owned = why.entityHistory(other).lines.first()
             // What the account is called may be worked out afresh when something is said of it.
-            val called = database.entitiesQueries.entityName(account.id).awaitAsOne()
+            val called =
+                database.read.entitiesQueries
+                    .entityName(account.id)
+                    .awaitAsOne()
             assertTrue("Owner of $called added" in owned.differences, owned.differences.toString())
             assertTrue(
                 "Owner added: Samuel" in
@@ -151,7 +154,9 @@ class EntityEvidenceTest {
         evidence {
             val accounts = AccountsPages(ledger, { LocalDate(2026, 12, 20) }) { NOW.onTestDevice() }
             var placed = 0
-            for (account in database.entitiesQueries.entitiesOfKind("ACCOUNT").awaitAsList()) {
+            for (account in database.read.entitiesQueries
+                .entitiesOfKind("ACCOUNT")
+                .awaitAsList()) {
                 assertTrue(why.entityHistory(account.id).lines.isNotEmpty())
                 val ref: FactPlaceRef =
                     accounts

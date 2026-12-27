@@ -16,87 +16,95 @@ class FolderStorageTest {
     fun `devices and folder places are distinct but the saved content is shared`() =
         runTest {
             withCheckedInMemoryLedger { database ->
-                val ledger = database.ledgerQueries
-                val folders = database.importFoldersQueries
-                val strategies = database.strategiesQueries
+                val ledgerReads = database.read.ledgerQueries
+                val ledgerWrites = database.write.ledgerQueries
+                val foldersReads = database.read.importFoldersQueries
+                val foldersWrites = database.write.importFoldersQueries
+                val strategiesReads = database.read.strategiesQueries
+                val strategiesWrites = database.write.strategiesQueries
                 val one = "1".repeat(32)
                 val two = "2".repeat(32)
-                folders.registerDevice(one, "Laptop")
-                val first = folders.deviceByInstallation(one).awaitAsOne().id
-                folders.registerDevice(two, "Laptop")
-                val second = folders.deviceByInstallation(two).awaitAsOne().id
+                foldersWrites.registerDevice(one, "Laptop")
+                val first = foldersReads.deviceByInstallation(one).awaitAsOne().id
+                foldersWrites.registerDevice(two, "Laptop")
+                val second = foldersReads.deviceByInstallation(two).awaitAsOne().id
                 assertNotEquals(first, second)
-                folders.registerDevice(one, "Renamed laptop")
-                assertEquals(first, folders.deviceByInstallation(one).awaitAsOne().id)
-                folders.insertFolder("Imports")
-                val local = ledger.lastId().awaitAsOne()
-                folders.saveLocalFolder(local, first, "/home/imports")
-                folders.insertFolder("Cloud")
-                val drive = ledger.lastId().awaitAsOne()
-                folders.saveDriveFolder(drive, "drive-id")
-                assertFails { folders.saveLocalFolder(drive, second, "/home/cloud") }
-                assertEquals(local, folders.localFoldersForDevice(one).awaitAsOne().id)
-                assertTrue(folders.localFoldersForDevice(two).awaitAsList().isEmpty())
-                folders.skipFolderPath(local, "old")
-                folders.setFolderUnasked(local)
-                assertEquals("old", folders.skippedFolderPaths(local).awaitAsOne())
-                assertTrue(folders.folderUnasked(local).awaitAsOne())
+                foldersWrites.registerDevice(one, "Renamed laptop")
+                assertEquals(first, foldersReads.deviceByInstallation(one).awaitAsOne().id)
+                foldersWrites.insertFolder("Imports")
+                val local = ledgerReads.lastId().awaitAsOne()
+                foldersWrites.saveLocalFolder(local, first, "/home/imports")
+                foldersWrites.insertFolder("Cloud")
+                val drive = ledgerReads.lastId().awaitAsOne()
+                foldersWrites.saveDriveFolder(drive, "drive-id")
+                assertFails { foldersWrites.saveLocalFolder(drive, second, "/home/cloud") }
+                assertEquals(local, foldersReads.localFoldersForDevice(one).awaitAsOne().id)
+                assertTrue(foldersReads.localFoldersForDevice(two).awaitAsList().isEmpty())
+                foldersWrites.skipFolderPath(local, "old")
+                foldersWrites.setFolderUnasked(local)
+                assertEquals("old", foldersReads.skippedFolderPaths(local).awaitAsOne())
+                assertTrue(foldersReads.folderUnasked(local).awaitAsOne())
                 assertTrue(database.isSkippedFolderPath(local, "old/2025/statement.csv"))
-                val entities = database.entitiesQueries
+                val entities = database.write.entitiesQueries
                 entities.insertEntity("ACCOUNT", "Savings")
-                val savings = ledger.lastId().awaitAsOne()
+                val savings = ledgerReads.lastId().awaitAsOne()
                 entities.insertAccount(savings)
                 entities.insertEntity("ACCOUNT", "Joint")
-                val joint = ledger.lastId().awaitAsOne()
+                val joint = ledgerReads.lastId().awaitAsOne()
                 entities.insertAccount(joint)
-                folders.setFolderAccount(local, "", savings)
-                folders.setFolderAccount(local, "joint", joint)
+                foldersWrites.setFolderAccount(local, "", savings)
+                foldersWrites.setFolderAccount(local, "joint", joint)
                 assertEquals(joint, database.folderAccountForPath(local, "joint/2026/statement.csv"))
                 assertEquals(savings, database.folderAccountForPath(local, "jointly/statement.csv"))
 
-                ledger.insertSource("2026-12-01T00:00:00Z")
-                val source = ledger.lastId().awaitAsOne()
-                ledger.insertFile(source, "statement.csv", "checksum")
-                database.filesQueries.insertBlob(source, byteArrayOf(1))
-                folders.rememberFolderFile(local, "statement.csv", "statement.csv", "v1")
-                val localFile = folders.folderFile(local, "statement.csv").awaitAsOne().id
-                folders.linkFolderFile(localFile, source)
-                folders.rememberFolderFile(drive, "drive-file", "statement.csv", "checksum")
-                val driveFile = folders.folderFile(drive, "drive-file").awaitAsOne().id
-                folders.linkFolderFile(driveFile, source)
-                assertEquals(2, folders.placesForSource(source).awaitAsList().size)
-                folders.removeFolder(local)
-                assertEquals(driveFile, folders.placesForSource(source).awaitAsOne().id)
-                assertEquals(source, database.filesQueries.fileByChecksum("checksum").awaitAsOne())
+                ledgerWrites.insertSource("2026-12-01T00:00:00Z")
+                val source = ledgerReads.lastId().awaitAsOne()
+                ledgerWrites.insertFile(source, "statement.csv", "checksum")
+                database.write.filesQueries.insertBlob(source, byteArrayOf(1))
+                foldersWrites.rememberFolderFile(local, "statement.csv", "statement.csv", "v1")
+                val localFile = foldersReads.folderFile(local, "statement.csv").awaitAsOne().id
+                foldersWrites.linkFolderFile(localFile, source)
+                foldersWrites.rememberFolderFile(drive, "drive-file", "statement.csv", "checksum")
+                val driveFile = foldersReads.folderFile(drive, "drive-file").awaitAsOne().id
+                foldersWrites.linkFolderFile(driveFile, source)
+                assertEquals(2, foldersReads.placesForSource(source).awaitAsList().size)
+                foldersWrites.removeFolder(local)
+                assertEquals(driveFile, foldersReads.placesForSource(source).awaitAsOne().id)
+                assertEquals(
+                    source,
+                    database.read.filesQueries
+                        .fileByChecksum("checksum")
+                        .awaitAsOne(),
+                )
 
-                val before = ledger.mark().awaitAsOne()
+                val before = ledgerReads.mark().awaitAsOne()
                 val strategy = database.saveImportStrategy("Bank CSV", """{"rules":[]}""")
-                assertNotEquals(before, ledger.mark().awaitAsOne())
-                ledger.insertChange("2026-12-01T00:00:00Z", first)
-                val change = ledger.lastId().awaitAsOne()
-                ledger.linkChange(change, source, "ADDED")
-                strategies.recordReading(change, source, strategy)
-                database.entitiesQueries.setSourceStrategy(source, "Bank CSV")
-                strategies.recordReadingWindow(change, source, 3)
-                assertEquals(first, folders.deviceForChange(change).awaitAsOne().id)
-                assertEquals(3L, strategies.readingsForSource(source).awaitAsOne().business_days)
+                assertNotEquals(before, ledgerReads.mark().awaitAsOne())
+                ledgerWrites.insertChange("2026-12-01T00:00:00Z", first)
+                val change = ledgerReads.lastId().awaitAsOne()
+                ledgerWrites.linkChange(change, source, "ADDED")
+                strategiesWrites.recordReading(change, source, strategy)
+                database.write.entitiesQueries.setSourceStrategy(source, "Bank CSV")
+                strategiesWrites.recordReadingWindow(change, source, 3)
+                assertEquals(first, foldersReads.deviceForChange(change).awaitAsOne().id)
+                assertEquals(3L, strategiesReads.readingsForSource(source).awaitAsOne().business_days)
                 assertTrue(database.removeImportStrategy("Bank CSV"))
-                assertTrue(strategies.availableStrategies().awaitAsList().isEmpty())
-                assertEquals(source, strategies.sourcesReadWithStrategy("bank csv").awaitAsOne())
+                assertTrue(strategiesReads.availableStrategies().awaitAsList().isEmpty())
+                assertEquals(source, strategiesReads.sourcesReadWithStrategy("bank csv").awaitAsOne())
                 assertEquals(strategy, database.saveImportStrategy("bank csv", """{"rules":[1]}"""))
-                assertEquals(strategy, strategies.availableStrategies().awaitAsOne().id)
+                assertEquals(strategy, strategiesReads.availableStrategies().awaitAsOne().id)
 
                 val unused = database.saveImportStrategy("Unused", "{}")
                 assertTrue(database.removeImportStrategy("Unused"))
-                assertNull(strategies.strategyByName("Unused").awaitAsOneOrNull())
+                assertNull(strategiesReads.strategyByName("Unused").awaitAsOneOrNull())
                 assertNotEquals(strategy, unused)
-                strategies.saveConnection(strategy, "Bank login")
-                val connection = strategies.connectionByName("Bank login").awaitAsOne().id
-                ledger.insertSource("2026-12-02T00:00:00Z")
-                val download = ledger.lastId().awaitAsOne()
-                database.downloadsQueries.insertDownload(download)
-                strategies.linkDownloadConnection(download, connection)
-                assertEquals(download, strategies.downloadsForConnection(connection).awaitAsOne())
+                strategiesWrites.saveConnection(strategy, "Bank login")
+                val connection = strategiesReads.connectionByName("Bank login").awaitAsOne().id
+                ledgerWrites.insertSource("2026-12-02T00:00:00Z")
+                val download = ledgerReads.lastId().awaitAsOne()
+                database.write.downloadsQueries.insertDownload(download)
+                strategiesWrites.linkDownloadConnection(download, connection)
+                assertEquals(download, strategiesReads.downloadsForConnection(connection).awaitAsOne())
                 assertNoProblems(database.integrityProblems())
             }
         }

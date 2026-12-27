@@ -1,8 +1,8 @@
 package com.moneymanager.test.database
 
 import com.moneymanager.database.Ledger
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.LedgerStore
-import com.moneymanager.database.sql.MoneyManagerDatabase
 
 /** The platform's own store, and a place in it for a database that no test has used. */
 class TestLedgers(
@@ -29,7 +29,7 @@ expect suspend fun TestLedgers.writeOtherDatabase(versionOne: Boolean)
 /** The bytes at the location, to tell that nothing was changed. */
 expect suspend fun TestLedgers.readBytes(): ByteArray
 
-expect fun testLedgers(onCreate: suspend (MoneyManagerDatabase) -> Unit = {}): TestLedgers
+expect fun testLedgers(onCreate: suspend (LedgerDatabase) -> Unit = {}): TestLedgers
 
 internal fun otherTables(versionOne: Boolean): List<String> =
     (if (versionOne) listOf("account", "transfer") else listOf("something"))

@@ -1,7 +1,7 @@
 package com.moneymanager.csvimporter
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.EventTime
 import com.moneymanager.importengineapi.FileBatch
@@ -134,13 +134,13 @@ class CryptoComWorkbookTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.import(file: FileBatch) {
+    private suspend fun LedgerDatabase.import(file: FileBatch) {
         val result = applyRequest(ImportRequest(listOf(file), AT.onTestDevice()))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 
-    private suspend fun MoneyManagerDatabase.balances(): Map<String, String> =
-        ledgerQueries
+    private suspend fun LedgerDatabase.balances(): Map<String, String> =
+        read.ledgerQueries
             .allCountedLegs()
             .awaitAsList()
             .groupBy { "${it.account} ${it.asset}" }

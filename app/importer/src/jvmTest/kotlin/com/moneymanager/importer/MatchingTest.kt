@@ -2,9 +2,9 @@ package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.saveHolidayCalendar
 import com.moneymanager.database.setLedgerDefaultLocation
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.EventTime
 import com.moneymanager.domain.model.MatchingWindow
@@ -224,7 +224,7 @@ class MatchingTest {
                 assertTrue(database.applyRequest(ImportRequest(listOf(debit, credit), TIME)).changed)
                 assertEquals(
                     1,
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .matchedRecords()
                         .awaitAsList()
                         .map { it.transaction_id }
@@ -262,8 +262,8 @@ class MatchingTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.matchedTransactions(): Int =
-        ledgerQueries
+    private suspend fun LedgerDatabase.matchedTransactions(): Int =
+        read.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .map { it.transaction_id }

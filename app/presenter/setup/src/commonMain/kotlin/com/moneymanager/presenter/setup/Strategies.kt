@@ -4,7 +4,7 @@ import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.csvimporter.StrategyException
 import com.moneymanager.csvimporter.StrategyJson
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.presenter.parts.matchesQuery
 import com.moneymanager.query.SetupQueries
@@ -58,7 +58,7 @@ data class StrategyFileAddition(
 
 /** The strategies of Set-up (docs/v2/design/ui/setup-imports.md, "Strategies"). */
 class StrategyPages(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
     private val catalogue: CataloguePages? = null,
 ) {
     private val files = StrategyFiles(database)

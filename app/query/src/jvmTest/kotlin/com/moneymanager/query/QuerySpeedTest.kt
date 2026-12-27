@@ -9,7 +9,8 @@ import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlPreparedStatement
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.sql.schema.MoneyManagerDatabase
 import com.moneymanager.importer.explainTransaction
 import com.moneymanager.test.database.insertTestChange
 import kotlinx.coroutines.test.runTest
@@ -108,7 +109,7 @@ class QuerySpeedTest {
             JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { jdbc ->
                 MoneyManagerDatabase.Schema.create(jdbc).await()
                 val driver = Recording(jdbc)
-                val database = MoneyManagerDatabase(driver)
+                val database = LedgerDatabase(driver)
                 val ledger = fill(database)
                 driver.statements.clear()
                 pages(database, ledger, driver)
@@ -129,7 +130,7 @@ class QuerySpeedTest {
 
     /** The lists that are read in parts, and one transaction: none may read a large table from end to end. */
     private suspend fun pages(
-        database: MoneyManagerDatabase,
+        database: LedgerDatabase,
         ledger: Filled,
         driver: Recording,
     ) {
@@ -211,7 +212,9 @@ class QuerySpeedTest {
             ToDoQueries(database).aboutTransaction(detail.id, LocalDate(2030, 1, 1))
         }
         timed("payments with one person", Limits.PART) {
-            database.queriesQueries.paymentsTouching(listOf((ledger.payee.key as AccountKey.Linked).id)).awaitAsList()
+            database.read.queriesQueries
+                .paymentsTouching(listOf((ledger.payee.key as AccountKey.Linked).id))
+                .awaitAsList()
         }
 
         val scans =
@@ -224,7 +227,7 @@ class QuerySpeedTest {
         assertEquals(emptyList(), scans)
     }
 
-    private suspend fun everything(database: MoneyManagerDatabase) {
+    private suspend fun everything(database: LedgerDatabase) {
         timed("what is covered", Limits.EVERYTHING) { SourceQueries(database).coverage() }
         val accounts = timed("accounts", Limits.EVERYTHING) { AccountQueries(database).snapshot() }
         assertEquals(PAYEES + 1, accounts.accounts.count { it.comparison == null })
@@ -297,10 +300,11 @@ class QuerySpeedTest {
         val pound: Asset,
     )
 
-    private suspend fun fill(database: MoneyManagerDatabase): Filled =
+    private suspend fun fill(database: LedgerDatabase): Filled =
         database.transactionWithResult {
             val fixture = LedgerFixture(database)
-            val queries = database.ledgerQueries
+            val reads = database.read.ledgerQueries
+            val writes = database.write.ledgerQueries
             val account = fixture.account("Current")
             val payees = (1..PAYEES).map { fixture.account("Payee $it") }
             val pound = fixture.asset("GBP")
@@ -309,37 +313,37 @@ class QuerySpeedTest {
             for (index in 0 until TRANSACTIONS) {
                 val date = LocalDate(2025, 1, 1).plus(DatePeriod(days = index / (TRANSACTIONS / DAYS))).toString()
                 if (index % PER_FILE == 0) {
-                    queries.insertSource("${date}T00:00:00Z")
-                    source = queries.lastId().awaitAsOne()
-                    queries.insertFile(source, "$date.csv", "checksum-$source")
-                    database.filesQueries.insertSheet(source, 0, "")
-                    for (column in 0..2L) database.filesQueries.insertColumn(source, 0, column, "Column $column")
+                    writes.insertSource("${date}T00:00:00Z")
+                    source = reads.lastId().awaitAsOne()
+                    writes.insertFile(source, "$date.csv", "checksum-$source")
+                    database.write.filesQueries.insertSheet(source, 0, "")
+                    for (column in 0..2L) database.write.filesQueries.insertColumn(source, 0, column, "Column $column")
                     change = database.insertTestChange("${date}T00:00:00Z")
-                    queries.linkChange(change, source, "ADDED")
+                    writes.linkChange(change, source, "ADDED")
                 }
                 val row = (index % PER_FILE).toLong()
                 val amount = "${index % 997}.25"
                 val payee = payees[index % PAYEES]
-                queries.insertRow(source, 0, row)
+                writes.insertRow(source, 0, row)
                 for ([column, value] in listOf(date, payee.name, amount).withIndex()) {
-                    queries.insertCell(source, 0, row, column.toLong(), value)
+                    writes.insertCell(source, 0, row, column.toLong(), value)
                 }
-                queries.insertRecord(source, date, "Payment to ${payee.name}")
-                val record = queries.lastId().awaitAsOne()
+                writes.insertRecord(source, date, "Payment to ${payee.name}")
+                val record = reads.lastId().awaitAsOne()
                 val transaction = fixture.transaction(date)
-                queries.matchRecord(record, transaction)
+                writes.matchRecord(record, transaction)
                 val entries = listOf(Entry(account, pound, "-$amount"), Entry(payee, pound, amount))
                 for ([position, entry] in entries.withIndex()) {
                     val standing = if (position == 0) "OWN" else "CLAIMED"
-                    queries.insertLine(record, source, position.toLong(), standing, entry.account.name, "GBP", entry.amount)
-                    val line = queries.lastId().awaitAsOne()
-                    database.entitiesQueries.saveLineAccount(line, entry.account.id)
-                    queries.linkRow(line, source, 0, row)
-                    queries.linkCell(line, source, 0, row, 2)
+                    writes.insertLine(record, source, position.toLong(), standing, entry.account.name, "GBP", entry.amount)
+                    val line = reads.lastId().awaitAsOne()
+                    database.write.entitiesQueries.saveLineAccount(line, entry.account.id)
+                    writes.linkRow(line, source, 0, row)
+                    writes.linkCell(line, source, 0, row, 2)
                     fixture.leg(transaction, entry, date)
                     // The leg is the newest one.
-                    val leg = queries.lastId().awaitAsOne()
-                    queries.matchLine(line, leg)
+                    val leg = reads.lastId().awaitAsOne()
+                    writes.matchLine(line, leg)
                 }
                 if (index % PER_FILE == 0) statedBalance(database, source, record, account, date)
                 if (index % PER_SUGGESTION == 1) question(database, record - 1, record)
@@ -351,75 +355,81 @@ class QuerySpeedTest {
 
     /** A comparison that has the first of our payments, each through its own accounts that it links by name. */
     private suspend fun comparison(
-        database: MoneyManagerDatabase,
+        database: LedgerDatabase,
         accounts: List<Account>,
         pound: Asset,
     ) {
-        val queries = database.ledgerQueries
-        val reconciliation = database.reconciliationQueries
-        reconciliation.insertComparison(COMPARISON)
-        val comparison = reconciliation.comparisonId(COMPARISON).awaitAsOne()
-        accounts.forEach { reconciliation.addComparisonAccount(comparison, it.name) }
-        val theirs = reconciliation.comparisonAccounts(comparison).awaitAsList().associate { it.name to it.id }
-        queries.insertSource("2026-01-01T00:00:00Z")
-        val source = queries.lastId().awaitAsOne()
-        reconciliation.linkComparisonSource(source, comparison)
+        val reads = database.read.ledgerQueries
+        val writes = database.write.ledgerQueries
+        val reconciliationReads = database.read.reconciliationQueries
+        val reconciliationWrites = database.write.reconciliationQueries
+        reconciliationWrites.insertComparison(COMPARISON)
+        val comparison = reconciliationReads.comparisonId(COMPARISON).awaitAsOne()
+        accounts.forEach { reconciliationWrites.addComparisonAccount(comparison, it.name) }
+        val theirs = reconciliationReads.comparisonAccounts(comparison).awaitAsList().associate { it.name to it.id }
+        writes.insertSource("2026-01-01T00:00:00Z")
+        val source = reads.lastId().awaitAsOne()
+        reconciliationWrites.linkComparisonSource(source, comparison)
         for (index in 0 until COMPARED) {
             val date = LocalDate(2025, 1, 1).plus(DatePeriod(days = index / (TRANSACTIONS / DAYS))).toString()
             val amount = "${index % 997}.25"
             val payee = accounts[1 + index % PAYEES]
-            queries.insertRecord(source, date, "Theirs $index")
-            val record = queries.lastId().awaitAsOne()
+            writes.insertRecord(source, date, "Theirs $index")
+            val record = reads.lastId().awaitAsOne()
             for ([position, entry] in listOf(accounts.first() to "-$amount", payee to amount).withIndex()) {
-                queries.insertLine(record, source, position.toLong(), "CLAIMED", entry.first.name, "GBP", entry.second)
-                val line = queries.lastId().awaitAsOne()
-                database.assetsQueries.saveLineAsset(line, pound.id)
-                reconciliation.linkComparisonLine(line, theirs.getValue(entry.first.name))
+                writes.insertLine(record, source, position.toLong(), "CLAIMED", entry.first.name, "GBP", entry.second)
+                val line = reads.lastId().awaitAsOne()
+                database.write.assetsQueries.saveLineAsset(line, pound.id)
+                reconciliationWrites.linkComparisonLine(line, theirs.getValue(entry.first.name))
             }
         }
     }
 
     /** "Are these one?", as the engine keeps it. */
     private suspend fun question(
-        database: MoneyManagerDatabase,
+        database: LedgerDatabase,
         first: Long,
         second: Long,
     ) {
-        val queries = database.suggestionsQueries
+        val queries = database.write.suggestionsQueries
         queries.insertSuggestion("ONE_EVENT")
-        val suggestion = database.ledgerQueries.lastId().awaitAsOne()
+        val suggestion =
+            database.read.ledgerQueries
+                .lastId()
+                .awaitAsOne()
         queries.insertSuggestionRecord(suggestion, 0, first)
         queries.insertSuggestionRecord(suggestion, 1, second)
     }
 
     /** Makes the payment to the payee a payslip, its amount a figure of one job. */
     private suspend fun payslip(
-        database: MoneyManagerDatabase,
+        database: LedgerDatabase,
         record: Long,
         date: String,
     ) {
-        database.ledgerQueries.savePayPeriod(record, date, date, "${date.substring(0, 4)}-01-01")
+        database.write.ledgerQueries.savePayPeriod(record, date, date, "${date.substring(0, 4)}-01-01")
         val line =
-            database.ledgerQueries
+            database.read.ledgerQueries
                 .recordLines(record)
                 .awaitAsList()
                 .last()
                 .id
-        database.attributesQueries.saveLineFigure(line, "Acme #1", "Gross pay")
+        database.write.attributesQueries.saveLineFigure(line, "Acme #1", "Gross pay")
     }
 
     /** One balance a file, as a statement gives. */
     private suspend fun statedBalance(
-        database: MoneyManagerDatabase,
+        database: LedgerDatabase,
         source: Long,
         record: Long,
         account: Account,
         date: String,
     ) {
-        val queries = database.ledgerQueries
-        queries.insertLine(record, source, 2, "STATED", account.name, "GBP", "0")
-        val line = queries.lastId().awaitAsOne()
-        database.reconciliationQueries.saveStatedBalance(line, LocalDate.parse(date).toEpochDays() * SECONDS_PER_DAY)
+        val reads = database.read.ledgerQueries
+        val writes = database.write.ledgerQueries
+        writes.insertLine(record, source, 2, "STATED", account.name, "GBP", "0")
+        val line = reads.lastId().awaitAsOne()
+        database.write.reconciliationQueries.saveStatedBalance(line, LocalDate.parse(date).toEpochDays() * SECONDS_PER_DAY)
     }
 
     private companion object {

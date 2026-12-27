@@ -2,7 +2,7 @@ package com.moneymanager.presenter.why
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.AssetRecord
@@ -64,8 +64,8 @@ class CopiedHistoryTest {
         return FileBatch("$source.csv", mapOf(SourceRow(0, 1) to listOf(source)), batch, source.encodeToByteArray())
     }
 
-    private suspend fun MoneyManagerDatabase.histories(pages: WhyPages): List<HistoryLine> =
-        ledgerQueries
+    private suspend fun LedgerDatabase.histories(pages: WhyPages): List<HistoryLine> =
+        read.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .map { it.transaction_id }
@@ -84,13 +84,13 @@ class CopiedHistoryTest {
                 assertTrue(database.histories(pages).all { it.copied.isEmpty() })
 
                 val koinly =
-                    database.reportQueries
+                    database.read.reportQueries
                         .reportSources()
                         .awaitAsList()
                         .single { it.name == "koinly.csv" }
                         .source_id
                 val theirs =
-                    database.reportQueries
+                    database.read.reportQueries
                         .reportRecords()
                         .awaitAsList()
                         .single { it.source_id == koinly }

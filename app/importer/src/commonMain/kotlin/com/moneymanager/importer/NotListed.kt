@@ -1,7 +1,7 @@
 package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -24,14 +24,22 @@ data class NotListed(
  * they were typed (docs/v2/design/ui/todo.md, "You typed it, and the bank doesn't list it"). A statement covers the days
  * from its first record to its last, and a download also the days up to what it fetched. With [only], of that transaction.
  */
-suspend fun MoneyManagerDatabase.notListed(only: Long = 0): List<NotListed> =
+suspend fun LedgerDatabase.notListed(only: Long = 0): List<NotListed> =
     transactionWithResult {
-        val typed = queriesQueries.typedAlone(only).awaitAsList()
+        val typed = read.queriesQueries.typedAlone(only).awaitAsList()
         if (typed.isEmpty()) return@transactionWithResult emptyList()
-        val merges = entitiesQueries.activeMerges().awaitAsList().associate { it.entity_id to it.into_entity_id }
-        val read = queriesQueries.sourcesLastRead().awaitAsList().associate { it.source_id to it.change_id }
+        val merges =
+            read.entitiesQueries
+                .activeMerges()
+                .awaitAsList()
+                .associate { it.entity_id to it.into_entity_id }
+        val lastRead =
+            read.queriesQueries
+                .sourcesLastRead()
+                .awaitAsList()
+                .associate { it.source_id to it.change_id }
         val reaches =
-            queriesQueries.downloadReach().awaitAsList().associate { row ->
+            read.queriesQueries.downloadReach().awaitAsList().associate { row ->
                 row.source_id to row.covers_until?.let { day(it) }
             }
         // An account that another was merged into has the statements of both.
@@ -40,7 +48,7 @@ suspend fun MoneyManagerDatabase.notListed(only: Long = 0): List<NotListed> =
         val covered =
             accounts
                 .chunked(CHUNK)
-                .flatMap { queriesQueries.coverageStatementsOfAccounts(it).awaitAsList() }
+                .flatMap { read.queriesQueries.coverageStatementsOfAccounts(it).awaitAsList() }
                 .groupBy { followEntityMerge(it.account_id, merges) }
         typed
             .groupBy { it.id }
@@ -54,7 +62,7 @@ suspend fun MoneyManagerDatabase.notListed(only: Long = 0): List<NotListed> =
                             val last = LocalDate.parse(statement.last_date)
                             val until = reaches[statement.source_id]?.let { maxOf(it, last) } ?: last
                             date in LocalDate.parse(statement.first_date)..until &&
-                                (read[statement.source_id] ?: 0) > (row.typed_change ?: 0)
+                                (lastRead[statement.source_id] ?: 0) > (row.typed_change ?: 0)
                         }
                     if (listed) NotListed(row.id, row.transaction_id, date, account) else null
                 }

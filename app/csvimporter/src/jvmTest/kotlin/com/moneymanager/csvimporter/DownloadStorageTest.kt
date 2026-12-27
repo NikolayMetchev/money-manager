@@ -43,7 +43,7 @@ class DownloadStorageTest {
                 val preview = database.previewRequest(request)
                 assertEquals(RequestStatus.READY, preview.report.status)
                 assertTrue(
-                    database.strategiesQueries
+                    database.read.strategiesQueries
                         .downloadsForConnection(connection.id)
                         .awaitAsList()
                         .isEmpty(),
@@ -52,31 +52,37 @@ class DownloadStorageTest {
                 assertEquals(RequestStatus.SAVED, saved.status)
                 assertEquals(1, saved.transactionsMade.size)
                 assertEquals(1, saved.sources.single().unreadRows)
-                val source = database.strategiesQueries.downloadsForConnection(connection.id).awaitAsOne()
-                val requests = database.downloadsQueries.requestsForDownload(source).awaitAsList()
+                val source =
+                    database.read.strategiesQueries
+                        .downloadsForConnection(connection.id)
+                        .awaitAsOne()
+                val requests =
+                    database.read.downloadsQueries
+                        .requestsForDownload(source)
+                        .awaitAsList()
                 assertEquals(2, requests.size)
                 val response = requests.single { it.response_json != null }
                 assertEquals(
                     "$.payments[1]",
-                    database.downloadsQueries
+                    database.read.downloadsQueries
                         .itemErrors(response.id)
                         .awaitAsOne()
                         .path,
                 )
                 val record =
-                    database.reportQueries
+                    database.read.reportQueries
                         .reportRecordLines()
                         .awaitAsList()
                         .first()
                         .record_id
                 val line =
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .recordLines(record)
                         .awaitAsList()
                         .first()
                         .id
                 assertTrue(
-                    database.downloadsQueries
+                    database.read.downloadsQueries
                         .jsonEvidenceForLine(line)
                         .awaitAsList()
                         .any { it.path == "$.payments[0].amount" },

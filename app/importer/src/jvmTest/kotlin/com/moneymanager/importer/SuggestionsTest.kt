@@ -3,10 +3,10 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.integrityProblems
 import com.moneymanager.database.saveHolidayCalendar
 import com.moneymanager.database.setLedgerDefaultLocation
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
@@ -62,9 +62,17 @@ class SuggestionsTest {
                     // Every statement first, in any order: there is little to change before.
                     val actions = SOURCES.shuffled(random).map { "import $it" } + List(CHANGES) { ACTIONS.random(random) }
                     for ([step, action] in actions.withIndex()) {
-                        val before = database.ledgerQueries.mark().awaitAsOne()
+                        val before =
+                            database.read.ledgerQueries
+                                .mark()
+                                .awaitAsOne()
                         database.act(action, random)
-                        if (database.ledgerQueries.mark().awaitAsOne() != before) done.merge(action.substringBefore(' '), 1, Int::plus)
+                        if (database.read.ledgerQueries
+                                .mark()
+                                .awaitAsOne() != before
+                        ) {
+                            done.merge(action.substringBefore(' '), 1, Int::plus)
+                        }
                         val kept = database.suggestions()
                         assertEquals(database.suggestionsOf(database.workOut()), kept, "seed $seed, step $step: $action")
                         asked += kept.matches.map { it.kind } + kept.accounts.map { it.reason }
@@ -83,12 +91,20 @@ class SuggestionsTest {
         runTest {
             withInMemoryLedger { database ->
                 database.applyRequest(ImportRequest(vague(), TIME)).requireSaved()
-                val first = database.suggestionsQueries.suggestions().awaitAsList()
+                val first =
+                    database.read.suggestionsQueries
+                        .suggestions()
+                        .awaitAsList()
                 assertTrue(first.isNotEmpty())
                 database
                     .applyRequest(ImportRequest(listOf(statement("Other", listOf(record("Other", "Shop", "-3", 20)))), TIME))
                     .requireSaved()
-                assertEquals(first, database.suggestionsQueries.suggestions().awaitAsList())
+                assertEquals(
+                    first,
+                    database.read.suggestionsQueries
+                        .suggestions()
+                        .awaitAsList(),
+                )
             }
         }
 
@@ -137,7 +153,12 @@ class SuggestionsTest {
                 assertNotEquals(apart, database.suggestions())
                 assertEquals(database.suggestionsOf(database.workOut()), database.suggestions())
                 database.createEntity(EntityKind.ACCOUNT, "Holiday fund", TIME)
-                assertEquals(false, database.suggestionsQueries.suggestionsAreOutdated().awaitAsOne())
+                assertEquals(
+                    false,
+                    database.read.suggestionsQueries
+                        .suggestionsAreOutdated()
+                        .awaitAsOne(),
+                )
                 assertEquals(database.suggestionsOf(database.workOut()), database.suggestions())
             }
         }
@@ -150,10 +171,10 @@ class SuggestionsTest {
             statement("Card", listOf(record("Card", null, "100", 5))),
         )
 
-    private suspend fun MoneyManagerDatabase.location(holidays: Set<LocalDate>) =
+    private suspend fun LedgerDatabase.location(holidays: Set<LocalDate>) =
         setLedgerDefaultLocation(saveHolidayCalendar("Home", TimeZone.UTC, holidays))
 
-    private suspend fun MoneyManagerDatabase.act(
+    private suspend fun LedgerDatabase.act(
         action: String,
         random: Random,
     ) {
@@ -212,12 +233,12 @@ class SuggestionsTest {
         }
     }
 
-    private suspend fun MoneyManagerDatabase.decisions(
+    private suspend fun LedgerDatabase.decisions(
         action: String,
         random: Random,
     ): List<RequestDecision> {
         val records =
-            ledgerQueries
+            read.ledgerQueries
                 .matchedRecords()
                 .awaitAsList()
                 .map { it.record_id }
@@ -241,7 +262,7 @@ class SuggestionsTest {
 
             "amount" -> {
                 val amount = BigDecimal(AMOUNTS.random(random))
-                val lines = ledgerQueries.recordLines(record).awaitAsList()
+                val lines = read.ledgerQueries.recordLines(record).awaitAsList()
                 listOf(RequestDecision.CorrectAmounts(lines.associate { it.id to if (it.amount.startsWith("-")) -amount else amount }))
             }
 
@@ -258,18 +279,23 @@ class SuggestionsTest {
             }
 
             else -> {
-                listOfNotNull(decisionsQueries.activeDecisions().awaitAsList().randomOrNull(random)).map(RequestDecision::Withdraw)
+                listOfNotNull(
+                    read.decisionsQueries
+                        .activeDecisions()
+                        .awaitAsList()
+                        .randomOrNull(random),
+                ).map(RequestDecision::Withdraw)
             }
         }
     }
 
-    private suspend fun MoneyManagerDatabase.import(
+    private suspend fun LedgerDatabase.import(
         source: String,
         random: Random,
     ) = applyRequest(ImportRequest(listOf(made(source, random)), TIME)).requireSaved()
 
     /** Something that isn't allowed is refused, and then nothing may have changed. */
-    private suspend fun MoneyManagerDatabase.request(
+    private suspend fun LedgerDatabase.request(
         edits: List<Edit> = emptyList(),
         decisions: List<RequestDecision> = emptyList(),
         sourceChanges: Map<SourceKey, SourceChange> = emptyMap(),

@@ -4,9 +4,10 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.foreignKeyProblems
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.sql.schema.MoneyManagerDatabase
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.AssetRecord
@@ -52,7 +53,7 @@ class ImportTest {
             JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { driver ->
                 driver.execute(null, "PRAGMA foreign_keys = ON", 0)
                 MoneyManagerDatabase.Schema.create(driver).await()
-                val database = MoneyManagerDatabase(driver)
+                val database = LedgerDatabase(driver)
                 val input = file("Monzo", "Marcus", "-25")
                 val batch =
                     input.batch.copy(
@@ -61,16 +62,19 @@ class ImportTest {
                 val attributed = FileBatch(input.fileName, input.rows, batch, input.original)
                 assertTrue(database.applyRequest(ImportRequest(listOf(attributed), TIME)).changed)
                 val transaction =
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .matchedRecords()
                         .awaitAsOne()
                         .transaction_id
-                val attribute = database.attributesQueries.transactionAttributes(transaction).awaitAsOne()
+                val attribute =
+                    database.read.attributesQueries
+                        .transactionAttributes(transaction)
+                        .awaitAsOne()
                 assertEquals("Bank's category", attribute.type)
                 assertEquals("Shopping", attribute.value_)
                 assertEquals(
                     2,
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .transactionLegs(transaction)
                         .awaitAsList()
                         .size,
@@ -85,7 +89,7 @@ class ImportTest {
             JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { driver ->
                 driver.execute(null, "PRAGMA foreign_keys = ON", 0)
                 MoneyManagerDatabase.Schema.create(driver).await()
-                val database = MoneyManagerDatabase(driver)
+                val database = LedgerDatabase(driver)
                 val pdf = file("PDF account", "Shop", "-25")
                 val pdfBytes = byteArrayOf(1, 2, 3)
                 val pdfFile =
@@ -118,7 +122,7 @@ class ImportTest {
                         databaseRows = mapOf(SourceRow(0, 1) to originalRows),
                     )
                 assertTrue(database.previewRequest(ImportRequest(listOf(pdfFile, workbook), TIME)).confirm().changed)
-                val files = database.filesQueries
+                val files = database.read.filesQueries
                 val pdfSource = files.fileByChecksum(pdf.batch.source.value).awaitAsOne()
                 assertContentEquals(pdfBytes, files.originalFile(pdfSource).awaitAsOne())
                 val reading = files.readings(pdfSource).awaitAsOne()
@@ -160,21 +164,34 @@ class ImportTest {
             JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { driver ->
                 driver.execute(null, "PRAGMA foreign_keys = ON", 0)
                 MoneyManagerDatabase.Schema.create(driver).await()
-                val database = MoneyManagerDatabase(driver)
+                val database = LedgerDatabase(driver)
                 val preview = database.previewRequest(ImportRequest(listOf(file("Monzo", "Marcus", "-25")), TIME))
                 assertEquals(RequestStatus.READY, preview.report.status)
                 assertEquals(1, preview.report.transactionsMade.size)
                 assertTrue(
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .allLegs()
                         .awaitAsList()
                         .isEmpty(),
                 )
                 assertTrue(database.applyRequest(ImportRequest(listOf(file("Savings", "Shop", "-10")), TIME)).changed)
-                val mark = database.ledgerQueries.mark().awaitAsOne()
+                val mark =
+                    database.read.ledgerQueries
+                        .mark()
+                        .awaitAsOne()
                 assertEquals(RequestStatus.STALE, preview.confirm().status)
-                assertEquals(mark, database.ledgerQueries.mark().awaitAsOne())
-                assertEquals(listOf("Savings"), database.ledgerQueries.knownFiles().awaitAsList())
+                assertEquals(
+                    mark,
+                    database.read.ledgerQueries
+                        .mark()
+                        .awaitAsOne(),
+                )
+                assertEquals(
+                    listOf("Savings"),
+                    database.read.ledgerQueries
+                        .knownFiles()
+                        .awaitAsList(),
+                )
                 assertTrue((database.integrityProblems() + foreignKeyProblems(driver)).isEmpty())
             }
         }
@@ -185,17 +202,25 @@ class ImportTest {
             JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { driver ->
                 driver.execute(null, "PRAGMA foreign_keys = ON", 0)
                 MoneyManagerDatabase.Schema.create(driver).await()
-                val database = MoneyManagerDatabase(driver)
-                val initial = database.ledgerQueries.mark().awaitAsOne()
+                val database = LedgerDatabase(driver)
+                val initial =
+                    database.read.ledgerQueries
+                        .mark()
+                        .awaitAsOne()
                 val file = file("Monzo", "Marcus", "-25")
                 val invalid = FileBatch(file.fileName, emptyMap(), file.batch, file.original)
                 val conflicting = database.applyRequest(ImportRequest(listOf(file, file), TIME))
                 assertEquals(RequestStatus.REFUSED, conflicting.status)
                 assertEquals(listOf("Conflicting actions for one source"), conflicting.problems)
                 assertEquals(RequestStatus.REFUSED, database.applyRequest(ImportRequest(listOf(invalid), TIME)).status)
-                assertEquals(initial, database.ledgerQueries.mark().awaitAsOne())
+                assertEquals(
+                    initial,
+                    database.read.ledgerQueries
+                        .mark()
+                        .awaitAsOne(),
+                )
                 assertTrue(
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .changes()
                         .awaitAsList()
                         .isEmpty(),
@@ -210,12 +235,18 @@ class ImportTest {
                         file.original,
                     )
                 assertTrue(database.applyRequest(ImportRequest(listOf(unread), TIME)).changed)
-                val source = database.filesQueries.fileByChecksum(file.batch.source.value).awaitAsOne()
-                val rows = database.filesQueries.rowResults(source).awaitAsList()
+                val source =
+                    database.read.filesQueries
+                        .fileByChecksum(file.batch.source.value)
+                        .awaitAsOne()
+                val rows =
+                    database.read.filesQueries
+                        .rowResults(source)
+                        .awaitAsList()
                 assertEquals("Invalid amount", rows.single { it.row_number == 2L }.reason)
                 assertEquals(
                     2,
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .allLegs()
                         .awaitAsList()
                         .size,
@@ -230,8 +261,8 @@ class ImportTest {
             JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { driver ->
                 driver.execute(null, "PRAGMA foreign_keys = ON", 0)
                 MoneyManagerDatabase.Schema.create(driver).await()
-                val database = MoneyManagerDatabase(driver)
-                val queries = database.ledgerQueries
+                val database = LedgerDatabase(driver)
+                val queries = database.read.ledgerQueries
                 val initial = queries.mark().awaitAsOne()
                 val request =
                     ImportRequest(listOf(file("Account 40005678", "Marcus", "-25.00"), file("Marcus", "Account 40005678", "25.00")), TIME)

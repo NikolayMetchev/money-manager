@@ -1,7 +1,7 @@
 package com.moneymanager.presenter.history
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.query.AccountKey
 import com.moneymanager.query.AccountQueries
 import com.moneymanager.query.ChangeFacts
@@ -15,7 +15,7 @@ import kotlinx.datetime.plus
 
 /** The list of History: what was done, newest first. */
 class HistoryPages(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
 ) {
     private val queries = ChangeQueries(database)
 
@@ -72,7 +72,7 @@ class HistoryPages(
                     .filterNot { it.id in goneIds }
                     .sortedBy { it.name.lowercase() },
             categories =
-                database.categoriesQueries
+                database.read.categoriesQueries
                     .activeCategories()
                     .awaitAsList()
                     .map { Pick(it.id, it.name) },

@@ -2,7 +2,7 @@ package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 
 /** How much a database holds. Accounts, people and assets that were merged into another aren't counted. */
 data class LedgerCounts(
@@ -23,24 +23,26 @@ data class LedgerStatus(
 )
 
 class StatusQueries(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
 ) {
     suspend fun status(): LedgerStatus =
         database.transactionWithResult {
-            val queries = database.queriesQueries
+            val queries = database.read.queriesQueries
             val merged =
-                database.entitiesQueries
+                database.read.entitiesQueries
                     .activeMerges()
                     .awaitAsList()
                     .mapTo(mutableSetOf()) { it.entity_id }
             val removedOnly =
-                database.entitiesQueries
+                database.read.entitiesQueries
                     .removedOnlyAccounts()
                     .awaitAsList()
                     .toSet()
             val counts = queries.ledgerCounts().awaitAsOne()
             LedgerStatus(
-                database.settingsQueries.setupWizardCompleted().awaitAsOne(),
+                database.read.settingsQueries
+                    .setupWizardCompleted()
+                    .awaitAsOne(),
                 LedgerCounts(
                     accounts =
                         queries

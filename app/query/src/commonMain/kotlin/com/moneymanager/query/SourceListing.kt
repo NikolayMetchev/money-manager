@@ -2,8 +2,8 @@ package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import com.moneymanager.database.sql.MoneyManagerDatabase
-import com.moneymanager.database.sql.SourceListing
+import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.sql.read.ledger.SourceListing
 import com.moneymanager.domain.model.SourceKey
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -104,11 +104,18 @@ data class SourceOverview(
     val history: List<SourceEvent>,
 )
 
-internal suspend fun MoneyManagerDatabase.sourceItems(only: Long): List<SourceItem> {
+internal suspend fun LedgerDatabase.sourceItems(only: Long): List<SourceItem> {
     val places =
-        queriesQueries.sourcePlaces().awaitAsList().groupBy({ it.source_id }, SourcePlacingMapper::map)
-    val comparisons = queriesQueries.sourceComparisons().awaitAsList().associate { it.source_id to it.name }
-    return queriesQueries
+        read.queriesQueries
+            .sourcePlaces()
+            .awaitAsList()
+            .groupBy({ it.source_id }, SourcePlacingMapper::map)
+    val comparisons =
+        read.queriesQueries
+            .sourceComparisons()
+            .awaitAsList()
+            .associate { it.source_id to it.name }
+    return read.queriesQueries
         .sourceListing(only)
         .awaitAsList()
         .map { it.item(places[it.id].orEmpty()).copy(comparison = comparisons[it.id]) }
@@ -141,30 +148,40 @@ private fun SourceListing.item(places: List<SourcePlacing>): SourceItem =
         emptySet(),
     )
 
-internal suspend fun MoneyManagerDatabase.sourceOverview(id: Long): SourceOverview? {
+internal suspend fun LedgerDatabase.sourceOverview(id: Long): SourceOverview? {
     val item = sourceItems(id).firstOrNull() ?: return null
-    val payments = queriesQueries.sourcePayments(id).awaitAsOne()
+    val payments = read.queriesQueries.sourcePayments(id).awaitAsOne()
     return SourceOverview(
         item,
-        queriesQueries.sourceOwnAccounts(id).awaitAsList().map { SourceAccount(it.account, it.account_id.takeIf { own -> own > 0 }) },
+        read.queriesQueries
+            .sourceOwnAccounts(id)
+            .awaitAsList()
+            .map { SourceAccount(it.account, it.account_id.takeIf { own -> own > 0 }) },
         payments.payments,
         payments.only_here ?: 0,
-        queriesQueries.sourceHistory(id).awaitAsList().map(SourceEventMapper::map),
+        read.queriesQueries
+            .sourceHistory(id)
+            .awaitAsList()
+            .map(SourceEventMapper::map),
     )
 }
 
 /** Everything the app has been told, with what the list can be narrowed by. */
-internal suspend fun MoneyManagerDatabase.sourceList(): SourceList {
+internal suspend fun LedgerDatabase.sourceList(): SourceList {
     val merges = merges(this)
     val statements =
-        queriesQueries
+        read.queriesQueries
             .sourceStatementAccounts()
             .awaitAsList()
             .groupBy({ it.source_id }) { survivor(it.account_id, merges) }
     val items = sourceItems(only = 0).map { it.copy(accounts = statements[it.id].orEmpty().toSet()) }
-    val named = queriesQueries.allAccountNames().awaitAsList().associate { it.id to it.name }
+    val named =
+        read.queriesQueries
+            .allAccountNames()
+            .awaitAsList()
+            .associate { it.id to it.name }
     val owners =
-        queriesQueries
+        read.queriesQueries
             .everyOwner()
             .awaitAsList()
             .groupBy({ survivor(it.account_id, merges) }, { survivor(it.person_id, merges) })
@@ -177,9 +194,12 @@ internal suspend fun MoneyManagerDatabase.sourceList(): SourceList {
     val owning = accounts.flatMapTo(mutableSetOf()) { it.owners }
     return SourceList(
         items,
-        queriesQueries.waitingFolderFiles().awaitAsList().map(WaitingFolderFileMapper::map),
+        read.queriesQueries
+            .waitingFolderFiles()
+            .awaitAsList()
+            .map(WaitingFolderFileMapper::map),
         accounts,
-        queriesQueries
+        read.queriesQueries
             .everyPerson()
             .awaitAsList()
             .filter { it.id in owning }
@@ -189,8 +209,8 @@ internal suspend fun MoneyManagerDatabase.sourceList(): SourceList {
     )
 }
 
-internal suspend fun MoneyManagerDatabase.reaches(): Map<Long, LocalDate> =
-    queriesQueries
+internal suspend fun LedgerDatabase.reaches(): Map<Long, LocalDate> =
+    read.queriesQueries
         .downloadReach()
         .awaitAsList()
         .mapNotNull { reach ->

@@ -1,7 +1,7 @@
 package com.moneymanager.presenter.checks
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.AssetRecord
@@ -84,7 +84,7 @@ internal fun koinly(vararg records: ImportRecord) = file("koinly", records.toLis
 /** A ledger with [files] imported, and its pages. */
 internal fun pages(
     vararg files: FileBatch,
-    test: suspend (ChecksPages, MoneyManagerDatabase) -> Unit,
+    test: suspend (ChecksPages, LedgerDatabase) -> Unit,
 ) = runTest {
     withTestLedger { ledger ->
         val database = ledger.database

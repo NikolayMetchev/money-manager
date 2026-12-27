@@ -2,14 +2,13 @@ package com.moneymanager.database
 
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import kotlinx.io.files.Path
 import java.io.File
 import java.util.Properties
 
 /** Databases in files, on the desktop.  `onCreate` fills a new one. */
 class FileLedgerStore(
-    private val onCreate: suspend (MoneyManagerDatabase) -> Unit = {},
+    private val onCreate: suspend (LedgerDatabase) -> Unit = {},
 ) : LedgerStore {
     override fun canonical(location: String): String = absoluteLocation(location)
 
@@ -55,7 +54,7 @@ class FileLedgerStore(
 
 suspend fun <T> withFileLedger(
     path: Path,
-    block: suspend (MoneyManagerDatabase) -> T,
+    block: suspend (LedgerDatabase) -> T,
 ): T = FileLedgerStore().open(path.toString()).use { block(it.database) }
 
 internal fun ledgerProperties(): Properties =

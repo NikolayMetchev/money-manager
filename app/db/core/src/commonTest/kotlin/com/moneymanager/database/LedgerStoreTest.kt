@@ -31,7 +31,7 @@ class LedgerStoreTest {
             assertTrue(store.exists(location))
             store.open(location).use {
                 assertTrue(
-                    it.database.settingsQueries
+                    it.database.read.settingsQueries
                         .setupWizardCompleted()
                         .awaitAsOne(),
                 )
@@ -54,7 +54,7 @@ class LedgerStoreTest {
             fail = false
             store.open(location).use {
                 assertFalse(
-                    it.database.settingsQueries
+                    it.database.read.settingsQueries
                         .setupWizardCompleted()
                         .awaitAsOne(),
                 )
@@ -93,7 +93,10 @@ class LedgerStoreTest {
     fun foreign_keys_are_on() =
         withDatabase {
             store.open(location).use {
-                assertFails { it.database.settingsQueries.setDefaultCurrency(MISSING_ASSET) }
+                assertFails {
+                    it.database.write.settingsQueries
+                        .setDefaultCurrency(MISSING_ASSET)
+                }
             }
         }
 
@@ -104,14 +107,22 @@ class LedgerStoreTest {
                 val database = ledger.database
                 assertFailsWith<IllegalStateException> {
                     database.transaction {
-                        database.settingsQueries.completeSetupWizard()
+                        database.write.settingsQueries.completeSetupWizard()
                         database.transaction {
-                            assertTrue(database.settingsQueries.setupWizardCompleted().awaitAsOne())
+                            assertTrue(
+                                database.read.settingsQueries
+                                    .setupWizardCompleted()
+                                    .awaitAsOne(),
+                            )
                             error("nested")
                         }
                     }
                 }
-                assertFalse(database.settingsQueries.setupWizardCompleted().awaitAsOne())
+                assertFalse(
+                    database.read.settingsQueries
+                        .setupWizardCompleted()
+                        .awaitAsOne(),
+                )
             }
         }
 
@@ -124,7 +135,10 @@ class LedgerStoreTest {
 
                 assertEquals(listOf("n"), ledger.runReadOnlySql("SELECT 1 AS n").columns)
                 assertFailsWith<InvalidSqlException> { ledger.runReadOnlySql("DELETE FROM entity") }
-                assertFailsWith<LedgerLockedException> { ledger.database.settingsQueries.completeSetupWizard() }
+                assertFailsWith<LedgerLockedException> {
+                    ledger.database.write.settingsQueries
+                        .completeSetupWizard()
+                }
                 assertEquals(mark, ledger.mark())
             }
         }

@@ -1,8 +1,8 @@
 package com.moneymanager.tools.sampledb
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withFileLedger
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.files.Path
@@ -30,20 +30,20 @@ class SampleDbToolTest {
         read(db) { database ->
             assertEquals(
                 3,
-                database.entitiesQueries
+                database.read.entitiesQueries
                     .entitiesOfKind("PERSON")
                     .awaitAsList()
                     .size,
             )
             assertTrue(
-                database.entitiesQueries
+                database.read.entitiesQueries
                     .entitiesOfKind("ACCOUNT")
                     .awaitAsList()
                     .size > 30,
             )
             // Most everyday payments leave one account, so its first page is a real query.
             val busiest =
-                database.reportQueries
+                database.read.reportQueries
                     .reportLegs()
                     .awaitAsList()
                     .count { it.account == "Monzo" }
@@ -58,13 +58,18 @@ class SampleDbToolTest {
         main(arrayOf("--empty", db.path))
 
         read(db) { database ->
-            assertEquals(emptyList(), database.entitiesQueries.entitiesOfKind("ACCOUNT").awaitAsList())
+            assertEquals(
+                emptyList(),
+                database.read.entitiesQueries
+                    .entitiesOfKind("ACCOUNT")
+                    .awaitAsList(),
+            )
             assertEquals(emptyList(), database.integrityProblems())
         }
     }
 
     private fun read(
         db: File,
-        block: suspend (MoneyManagerDatabase) -> Unit,
+        block: suspend (LedgerDatabase) -> Unit,
     ) = runBlocking { withFileLedger(Path(db.path), block) }
 }

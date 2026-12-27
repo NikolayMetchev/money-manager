@@ -1,6 +1,6 @@
 package com.moneymanager.presenter.history
 
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.importengineapi.ImportReport
 import com.moneymanager.presenter.imports.ReportKind
 import com.moneymanager.presenter.imports.ReportRow
@@ -28,7 +28,7 @@ internal suspend fun undoReport(
     left: List<String>,
     report: ImportReport,
     saved: Boolean,
-    database: MoneyManagerDatabase,
+    database: LedgerDatabase,
     confirm: () -> Unit,
     dismiss: () -> Unit,
 ): ReportView {

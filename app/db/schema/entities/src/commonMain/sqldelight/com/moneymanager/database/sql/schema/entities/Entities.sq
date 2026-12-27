@@ -1,0 +1,93 @@
+CREATE TABLE entity_identifier_type (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL CHECK (kind IN ('ACCOUNT', 'PERSON', 'ASSET')),
+    name TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(name)) > 0),
+    -- Whether two entities can have the same one (1), as with a card's last four digits or a ticker, or not (0).
+    shareable INTEGER NOT NULL CHECK (shareable IN (0, 1)),
+    UNIQUE (kind, name)
+);
+
+CREATE TABLE entity (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL CHECK (kind IN ('ACCOUNT', 'PERSON', 'ASSET')),
+    -- The name it is shown by, worked out as described in "Names". Two entities can have the same one.
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0)
+);
+
+CREATE TABLE entity_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    change_id INTEGER NOT NULL,
+    entity_id INTEGER NOT NULL,
+    action TEXT NOT NULL CHECK (action IN ('ADDED', 'REMOVED')),
+    -- What kind of fact. The ones starting with NOT_ are a person's refusals. The first line is for every entity, and the
+    -- others are for accounts, people and assets.
+    fact TEXT NOT NULL CHECK (fact IN (
+        'SHOWN_NAME', 'NAME', 'NOT_NAME', 'PATTERN', 'INSTITUTION_NAME', 'IDENTIFIER', 'NOT_IDENTIFIER',
+        'ATTRIBUTE', 'MERGED_INTO',
+        'OWNER', 'NOT_OWNER', 'THROUGH', 'NOT_THROUGH', 'FEE_ACCOUNT', 'LOCATION',
+        'FAVOURITE',
+        'SHOWN_SYMBOL', 'ASSET_KIND', 'DECIMALS'
+    )),
+    -- What it is called on the screen: 'Name', 'IBAN', or the attribute's own name.
+    label TEXT NOT NULL,
+    -- As text. For another entity or a location, its id.
+    value TEXT NOT NULL,
+    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_entity_history_entity ON entity_history(entity_id, id);
+
+CREATE INDEX idx_entity_history_value ON entity_history(fact, value);
+
+CREATE TABLE entity_history_source (
+    entity_history_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    PRIMARY KEY (entity_history_id, source_id),
+    FOREIGN KEY (entity_history_id) REFERENCES entity_history(id) ON DELETE CASCADE,
+    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_entity_history_source ON entity_history_source(source_id);
+
+CREATE TABLE account (
+    id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (id) REFERENCES entity(id) ON DELETE CASCADE
+);
+
+CREATE TABLE account_fee_account (
+    account_id INTEGER PRIMARY KEY NOT NULL,
+    fee_account_id INTEGER NOT NULL,
+    CHECK (account_id <> fee_account_id),
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE CASCADE,
+    FOREIGN KEY (fee_account_id) REFERENCES account(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_account_fee_account ON account_fee_account(fee_account_id);
+
+CREATE TABLE person (
+    id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (id) REFERENCES entity(id) ON DELETE CASCADE
+);
+
+CREATE TABLE person_favourite (
+    person_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (person_id) REFERENCES person(id) ON DELETE CASCADE
+);
+
+CREATE TRIGGER account_kind_insert BEFORE INSERT ON account
+WHEN (SELECT kind FROM entity WHERE id = new.id) <> 'ACCOUNT'
+BEGIN
+    SELECT RAISE(ABORT, 'Account entity kind must be ACCOUNT');
+END;
+
+CREATE TRIGGER person_kind_insert BEFORE INSERT ON person
+WHEN (SELECT kind FROM entity WHERE id = new.id) <> 'PERSON'
+BEGIN
+    SELECT RAISE(ABORT, 'Person entity kind must be PERSON');
+END;
+
+
+CREATE TABLE source_institution (
+    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+    institution TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(institution)) > 0)
+);

@@ -2,7 +2,7 @@ package com.moneymanager.presenter.ledger
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.presenter.core.PersonChoice
 import com.moneymanager.query.AccountCriteria
 import com.moneymanager.query.AccountQueries
@@ -35,7 +35,7 @@ data class TransactionSummary(
 
 /** The plain list pages, over `app/query`, which does the reading. */
 class LedgerPages(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
 ) {
     private val accountQueries = AccountQueries(database)
     private val transactionQueries = TransactionQueries(database)
@@ -83,8 +83,11 @@ class LedgerPages(
             rows
                 .map { it.id }
                 .chunked(PAGE)
-                .flatMap { database.queriesQueries.recordDescriptions(it).awaitAsList() }
-                .groupBy({ it.transaction_id }, { it.description })
+                .flatMap {
+                    database.read.queriesQueries
+                        .recordDescriptions(it)
+                        .awaitAsList()
+                }.groupBy({ it.transaction_id }, { it.description })
         // Two accounts can share a name, so their lists are put together again.
         return rows
             .distinctBy { it.id }

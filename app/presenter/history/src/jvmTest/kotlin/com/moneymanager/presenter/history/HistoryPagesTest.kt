@@ -107,13 +107,16 @@ private class History(
     }
 
     suspend fun records(): List<Long> =
-        database.ledgerQueries
+        database.read.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .map { it.record_id }
             .sorted()
 
-    suspend fun account(name: String): Long = database.entitiesQueries.findEntityNames("ACCOUNT", name.lowercase()).awaitAsOne()
+    suspend fun account(name: String): Long =
+        database.read.entitiesQueries
+            .findEntityNames("ACCOUNT", name.lowercase())
+            .awaitAsOne()
 
     suspend fun newest(): Long =
         ChangeQueries(database)

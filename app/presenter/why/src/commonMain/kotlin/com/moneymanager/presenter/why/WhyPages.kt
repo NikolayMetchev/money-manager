@@ -167,7 +167,7 @@ class WhyPages(
 
     /** What a kept file is called. */
     suspend fun pdfName(source: Long): String =
-        database.payPagesQueries
+        database.read.payPagesQueries
             .paySourceName(source)
             .awaitAsOneOrNull()
             ?.name

@@ -3,8 +3,8 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
-import com.moneymanager.database.sql.ReportLegs
+import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.sql.read.ledger.ReportLegs
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.importengineapi.BalanceChange
 import com.moneymanager.importengineapi.BalanceCheck
@@ -88,7 +88,10 @@ internal class SourceState(
     val unread: Int,
 )
 
-internal suspend fun MoneyManagerDatabase.mark(): String = this.ledgerQueries.mark().awaitAsOne()
+internal suspend fun LedgerDatabase.mark(): String =
+    this.read.ledgerQueries
+        .mark()
+        .awaitAsOne()
 
 internal fun ReportLegs.shown(): ShownAmount {
     val time = if (date_only == 1L) null else Instant.fromEpochMilliseconds(timestamp)
@@ -96,8 +99,8 @@ internal fun ReportLegs.shown(): ShownAmount {
 }
 
 /** The sources that count, each with what its records say. */
-internal suspend fun MoneyManagerDatabase.sourceStates(withTyped: Boolean): Map<SourceKey, SourceState> {
-    val queries = this.reportQueries
+internal suspend fun LedgerDatabase.sourceStates(withTyped: Boolean): Map<SourceKey, SourceState> {
+    val queries = read.reportQueries
     val lines =
         queries.reportRecordLines().awaitAsList().groupBy({ it.record_id }, { "${it.standing} ${it.account} ${it.asset} ${it.amount}" })
     val records = queries.reportRecords().awaitAsList().groupBy { it.source_id }
@@ -123,11 +126,11 @@ internal suspend fun MoneyManagerDatabase.sourceStates(withTyped: Boolean): Map<
 }
 
 /** [withTyped] also counts what a person typed, which is no file and is only asked for by a request that types. */
-internal suspend fun MoneyManagerDatabase.snapshot(
+internal suspend fun LedgerDatabase.snapshot(
     withChecks: Boolean = false,
     withTyped: Boolean = false,
 ): Snapshot {
-    val queries = this.reportQueries
+    val queries = read.reportQueries
     val sources = this.sourceStates(withTyped)
     val allLegs = queries.reportLegs().awaitAsList()
     val legs = allLegs.groupBy({ it.transaction_id }, { it.shown() })
@@ -166,8 +169,8 @@ internal suspend fun MoneyManagerDatabase.snapshot(
     )
 }
 
-internal suspend fun MoneyManagerDatabase.comparedRecords(): Set<Long> =
-    reconciliationQueries
+internal suspend fun LedgerDatabase.comparedRecords(): Set<Long> =
+    read.reconciliationQueries
         .allComparisons()
         .awaitAsList()
         .flatMap { comparison ->
@@ -214,7 +217,7 @@ private fun balance(
     return BalanceChange(key.account, name, key.asset, symbol, old?.amount ?: BigDecimal.ZERO, new?.amount ?: BigDecimal.ZERO)
 }
 
-internal suspend fun MoneyManagerDatabase.report(
+internal suspend fun LedgerDatabase.report(
     status: RequestStatus,
     before: Snapshot,
     after: Snapshot,

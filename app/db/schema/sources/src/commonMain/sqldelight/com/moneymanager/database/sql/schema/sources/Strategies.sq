@@ -1,0 +1,78 @@
+CREATE TABLE import_strategy (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0),
+    -- The strategy as JSON, without its name.
+    definition TEXT NOT NULL CHECK (length(trim(definition)) > 0)
+);
+
+CREATE TABLE import_strategy_removed (
+    strategy_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (strategy_id) REFERENCES import_strategy(id) ON DELETE CASCADE
+);
+
+CREATE TABLE api_connection (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    strategy_id INTEGER NOT NULL,
+    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0),
+    FOREIGN KEY (strategy_id) REFERENCES import_strategy(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_api_connection_strategy ON api_connection(strategy_id);
+
+-- A person removed it, but it has downloads, which still say which connection they came from. It isn't offered any more.
+CREATE TABLE api_connection_removed (
+    connection_id INTEGER PRIMARY KEY NOT NULL REFERENCES api_connection(id) ON DELETE CASCADE
+);
+
+-- A person wants its downloads added without being asked each time.
+CREATE TABLE api_connection_unasked (
+    connection_id INTEGER PRIMARY KEY NOT NULL REFERENCES api_connection(id) ON DELETE CASCADE
+);
+
+-- Its last download went wrong.
+CREATE TABLE api_connection_problem (
+    connection_id INTEGER PRIMARY KEY NOT NULL REFERENCES api_connection(id) ON DELETE CASCADE,
+    happened_at TEXT NOT NULL,
+    message TEXT NOT NULL CHECK (length(trim(message)) > 0)
+);
+
+CREATE TABLE source_reading (
+    change_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    strategy_id INTEGER NOT NULL,
+    PRIMARY KEY (change_id, source_id),
+    FOREIGN KEY (change_id, source_id) REFERENCES change_source(change_id, source_id) ON DELETE CASCADE,
+    FOREIGN KEY (strategy_id) REFERENCES import_strategy(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+-- The account a person chose for the file. Kept whatever read it: a built-in strategy may have no source_reading row.
+CREATE TABLE source_reading_account (
+    change_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    account_id INTEGER NOT NULL,
+    PRIMARY KEY (change_id, source_id),
+    FOREIGN KEY (change_id, source_id) REFERENCES change_source(change_id, source_id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+CREATE TABLE source_reading_institution (
+    change_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    institution TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(institution)) > 0),
+    PRIMARY KEY (change_id, source_id),
+    FOREIGN KEY (change_id, source_id) REFERENCES source_reading(change_id, source_id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE TABLE source_reading_matching_window (
+    change_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    business_days INTEGER NOT NULL CHECK (business_days >= 0),
+    PRIMARY KEY (change_id, source_id),
+    FOREIGN KEY (change_id, source_id) REFERENCES source_reading(change_id, source_id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE TABLE download_connection (
+    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source_api_download(source_id) ON DELETE CASCADE,
+    connection_id INTEGER NOT NULL REFERENCES api_connection(id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_download_connection_connection ON download_connection(connection_id);

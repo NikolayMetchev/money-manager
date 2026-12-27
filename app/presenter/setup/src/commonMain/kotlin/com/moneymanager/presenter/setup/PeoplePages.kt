@@ -45,7 +45,7 @@ class PeoplePages internal constructor(
     /** The accounts that can be said to be theirs. */
     suspend fun accountsToOwn(person: Long): List<Option> {
         val merged =
-            database.entitiesQueries
+            database.read.entitiesQueries
                 .activeMerges()
                 .awaitAsList()
                 .mapTo(mutableSetOf()) { it.entity_id }

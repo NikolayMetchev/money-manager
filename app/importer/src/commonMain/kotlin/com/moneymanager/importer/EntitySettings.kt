@@ -3,9 +3,9 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.accountLocationsInForce
 import com.moneymanager.database.feeAccountsInForce
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.survivorOf
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.importengineapi.Edit
@@ -16,7 +16,7 @@ import com.moneymanager.importengineapi.Setting
  * Sets or clears one thing of an entity, as it is after merges. Editing an entity confirms it, and choosing a fee account
  * confirms that one too, so that neither goes by itself.
  */
-suspend fun MoneyManagerDatabase.changeSetting(
+suspend fun LedgerDatabase.changeSetting(
     entity: Long,
     setting: Setting,
     at: ChangeStamp,
@@ -34,18 +34,18 @@ suspend fun MoneyManagerDatabase.changeSetting(
 }
 
 /** What the entity itself has in place of [setting], not counting what it gets from those merged into it. */
-internal suspend fun MoneyManagerDatabase.ownSetting(
+internal suspend fun LedgerDatabase.ownSetting(
     entity: Long,
     setting: Setting,
 ): Setting =
     when (setting) {
         is Setting.Location -> {
-            Setting.Location(settingsQueries.accountLocation(entity).awaitAsOneOrNull())
+            Setting.Location(read.settingsQueries.accountLocation(entity).awaitAsOneOrNull())
         }
 
         is Setting.FeeAccount -> {
             Setting.FeeAccount(
-                entitiesQueries
+                read.entitiesQueries
                     .feeAccountLinksOf(entity)
                     .awaitAsList()
                     .firstOrNull { it.account_id == entity }
@@ -56,7 +56,7 @@ internal suspend fun MoneyManagerDatabase.ownSetting(
         is Setting.Detail -> {
             val name = setting.name.trim()
             val value =
-                attributesQueries
+                read.attributesQueries
                     .entityAttributes(entity)
                     .awaitAsList()
                     .firstOrNull { it.type.equals(name, ignoreCase = true) }
@@ -65,7 +65,7 @@ internal suspend fun MoneyManagerDatabase.ownSetting(
         }
 
         is Setting.Favourite -> {
-            Setting.Favourite(entitiesQueries.isFavourite(mergedInto(entity)).awaitAsOne())
+            Setting.Favourite(read.entitiesQueries.isFavourite(mergedInto(entity)).awaitAsOne())
         }
     }
 
@@ -78,7 +78,7 @@ private fun Setting.normalised(merges: Map<Long, Long>): Setting =
     }
 
 /** Writes a setting of an entity of [kind] into [change], with its history. Nothing is written if it is so already. */
-internal suspend fun MoneyManagerDatabase.writeSetting(
+internal suspend fun LedgerDatabase.writeSetting(
     entity: Long,
     kind: EntityKind,
     setting: Setting,
@@ -93,10 +93,10 @@ internal suspend fun MoneyManagerDatabase.writeSetting(
             require(kind == EntityKind.ACCOUNT) { "Only an account has a location" }
             val calendar = new.calendar
             if (calendar == null) {
-                settingsQueries.clearAccountLocation(entity)
+                write.settingsQueries.clearAccountLocation(entity)
             } else {
-                requireNotNull(settingsQueries.calendarById(calendar).awaitAsOneOrNull()) { "No location $calendar" }
-                settingsQueries.setAccountLocation(entity, calendar)
+                requireNotNull(read.settingsQueries.calendarById(calendar).awaitAsOneOrNull()) { "No location $calendar" }
+                write.settingsQueries.setAccountLocation(entity, calendar)
             }
             history(change, entity, "LOCATION", "Location", (old as Setting.Location).calendar?.toString(), calendar?.toString())
         }
@@ -109,20 +109,20 @@ internal suspend fun MoneyManagerDatabase.writeSetting(
                 require(kindOf(fees) == EntityKind.ACCOUNT) { "A fee account is an account" }
                 confirmEntity(fees, change, at)
             }
-            if ((old as Setting.FeeAccount).account != null) entitiesQueries.deleteFeeAccountLink(entity)
-            if (fees != null) entitiesQueries.insertFeeAccountLink(entity, fees)
+            if ((old as Setting.FeeAccount).account != null) write.entitiesQueries.deleteFeeAccountLink(entity)
+            if (fees != null) write.entitiesQueries.insertFeeAccountLink(entity, fees)
             history(change, entity, "FEE_ACCOUNT", "Fee account", old.account?.toString(), fees?.toString())
         }
 
         is Setting.Detail -> {
             require(new.name.isNotEmpty()) { "A detail needs a name" }
-            attributesQueries.insertAttributeName(new.name)
-            val name = attributesQueries.attributeNameId(new.name).awaitAsOne()
+            write.attributesQueries.insertAttributeName(new.name)
+            val name = read.attributesQueries.attributeNameId(new.name).awaitAsOne()
             val value = new.value
             if (value == null) {
-                attributesQueries.removeEntityAttribute(entity, name)
+                write.attributesQueries.removeEntityAttribute(entity, name)
             } else {
-                attributesQueries.saveEntityAttribute(entity, name, value)
+                write.attributesQueries.saveEntityAttribute(entity, name, value)
             }
             history(change, entity, "ATTRIBUTE", new.name, (old as Setting.Detail).value, value)
         }
@@ -130,18 +130,18 @@ internal suspend fun MoneyManagerDatabase.writeSetting(
         is Setting.Favourite -> {
             require(kind == EntityKind.PERSON) { "Only a person can be a favourite" }
             if (new.favourite) {
-                entitiesQueries.addFavourite(entity)
+                write.entitiesQueries.addFavourite(entity)
             } else {
-                entitiesQueries.removeFavourites(mergedInto(entity))
+                write.entitiesQueries.removeFavourites(mergedInto(entity))
             }
             val was = FAVOURITE_VALUE.takeIf { (old as Setting.Favourite).favourite }
             history(change, entity, "FAVOURITE", "Favourite", was, FAVOURITE_VALUE.takeIf { new.favourite })
         }
     }
-    suggestionsQueries.outdateSuggestions()
+    write.suggestionsQueries.outdateSuggestions()
 }
 
-private suspend fun MoneyManagerDatabase.history(
+private suspend fun LedgerDatabase.history(
     change: Long,
     entity: Long,
     fact: String,
@@ -149,36 +149,45 @@ private suspend fun MoneyManagerDatabase.history(
     old: String?,
     new: String?,
 ) {
-    if (old != null) entitiesQueries.addEntityHistory(change, entity, "REMOVED", fact, label, old)
-    if (new != null) entitiesQueries.addEntityHistory(change, entity, "ADDED", fact, label, new)
+    if (old != null) write.entitiesQueries.addEntityHistory(change, entity, "REMOVED", fact, label, old)
+    if (new != null) write.entitiesQueries.addEntityHistory(change, entity, "ADDED", fact, label, new)
 }
 
 /**
  * The settings to put back to take back what [change] set, but not what [change] created, which goes whole, and not what was
  * set again since.
  */
-internal suspend fun MoneyManagerDatabase.settingsToRestore(
+internal suspend fun LedgerDatabase.settingsToRestore(
     change: Long,
     left: MutableList<LeftAlone>,
 ): List<Edit.Set> {
     val merges = activeMerges()
-    return entitiesQueries
+    return read.entitiesQueries
         .settingsOfChange(change)
         .awaitAsList()
         .groupBy { Triple(it.entity_id, it.fact, it.label) }
         .mapNotNull { [key, rows] ->
             val [entity, fact, label] = key
-            if (entitiesQueries.entityMadeBy(entity).awaitAsOne().MIN == change) return@mapNotNull null
+            if (read.entitiesQueries
+                    .entityMadeBy(entity)
+                    .awaitAsOne()
+                    .MIN == change
+            ) {
+                return@mapNotNull null
+            }
             val before = rows.first().takeIf { it.action == "REMOVED" }?.value_
             val after = rows.last().takeIf { it.action == "ADDED" }?.value_
             // The app opening a fee account is part of working the change out, not something anybody chose.
             val opened =
                 fact == "FEE_ACCOUNT" && before == null && after != null &&
-                    entitiesQueries.entityMadeBy(after.toLong()).awaitAsOne().MIN == change
+                    read.entitiesQueries
+                        .entityMadeBy(after.toLong())
+                        .awaitAsOne()
+                        .MIN == change
             if (opened) return@mapNotNull null
             val set = setting(fact, label, after)
             if (ownSetting(entity, set) != set) {
-                historyQueries
+                read.historyQueries
                     .settingSetSince(entity, fact, label, change)
                     .awaitAsOne()
                     .since
@@ -188,13 +197,13 @@ internal suspend fun MoneyManagerDatabase.settingsToRestore(
             val restored =
                 when (val wanted = setting(fact, label, before)) {
                     is Setting.Location -> {
-                        Setting.Location(wanted.calendar?.takeIf { settingsQueries.calendarById(it).awaitAsOneOrNull() != null })
+                        Setting.Location(wanted.calendar?.takeIf { read.settingsQueries.calendarById(it).awaitAsOneOrNull() != null })
                     }
 
                     is Setting.FeeAccount -> {
                         Setting.FeeAccount(
                             wanted.account?.takeIf {
-                                entitiesQueries.entityKind(it).awaitAsOneOrNull() != null && survivorOf(it, merges) != entity
+                                read.entitiesQueries.entityKind(it).awaitAsOneOrNull() != null && survivorOf(it, merges) != entity
                             },
                         )
                     }
@@ -224,7 +233,7 @@ private fun setting(
     }
 
 /** The entity and those merged into it, as what one of them has one of is the other's too. */
-private suspend fun MoneyManagerDatabase.mergedInto(entity: Long): List<Long> {
+private suspend fun LedgerDatabase.mergedInto(entity: Long): List<Long> {
     val merges = activeMerges()
     return listOf(entity) + merges.keys.filter { survivorOf(it, merges) == entity }
 }
@@ -237,5 +246,4 @@ internal class SettingsInForce(
     val feeAccounts: Map<Long, Long>,
 )
 
-internal suspend fun MoneyManagerDatabase.settingsInForce(): SettingsInForce =
-    SettingsInForce(accountLocationsInForce(), feeAccountsInForce())
+internal suspend fun LedgerDatabase.settingsInForce(): SettingsInForce = SettingsInForce(accountLocationsInForce(), feeAccountsInForce())

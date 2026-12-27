@@ -172,7 +172,8 @@ The layers depend downwards only: `app/main`, `app/ui` and `app/tui` → `app/pr
 | Directory | Holds |
 |---|---|
 | `model/` | The types: `model/core`, and `model/rules` (the vocabulary a strategy is written in) |
-| `db/core` | Schema, SQL, `LedgerStore` |
+| `db/schema`, `db/read`, `db/write` | The `.sq` files: tables, views and triggers; `SELECT`s; and modifications, each divided by area ([layout](docs/v2/design/database/code.md)) |
+| `db/core` | `LedgerStore`, and `LedgerDatabase`: the queries of an open database, as `read` and `write` |
 | `observationmatcher`, `reconciliation` | Which records are one event, and pairing with a comparison source. Neither reads the database |
 | `importengineapi` | What is asked of the engine and what it reports: `ImportRequest`, `ImportReport` |
 | `importer` | The engine: applies an `ImportRequest` |
@@ -194,8 +195,8 @@ The layers depend downwards only: `app/main`, `app/ui` and `app/tui` → `app/pr
 
 ## Database
 
-The design is [`docs/v2/design/database`](docs/v2/design/database/README.md); the schema and queries are the `.sq` files
-in `app/db/core`.
+The design is [`docs/v2/design/database`](docs/v2/design/database/README.md), and the modules that hold the `.sq` files are in
+[`code.md`](docs/v2/design/database/code.md). No module holds both queries and modifications.
 
 - **Async queries**: the queries are generated with `generateAsync`, because the browser's worker driver can't block, so
   every query and transaction suspends on every platform. Read with `awaitAsList`/`awaitAsOne`/`awaitAsOneOrNull`, never

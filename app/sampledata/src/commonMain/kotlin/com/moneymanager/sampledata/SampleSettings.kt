@@ -26,7 +26,7 @@ internal suspend fun SampleContext.addSettings() {
 /** An account's own place. What is added after it is matched with that. */
 internal suspend fun SampleContext.addAccountLocation() {
     val paris =
-        database.settingsQueries
+        database.read.settingsQueries
             .holidayCalendars()
             .awaitAsList()
             .first { it.name == "Paris" }

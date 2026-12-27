@@ -1,0 +1,52 @@
+filesInFolder:
+SELECT * FROM import_folder_file WHERE folder_id = ? ORDER BY id;
+
+deviceByInstallation:
+SELECT * FROM device WHERE installation = ?;
+
+deviceForChange:
+SELECT device.* FROM change JOIN device ON device.id = change.device_id WHERE change.id = ?;
+
+-- Of a device by its installation. One that the database doesn't know has none.
+localFoldersForDevice:
+SELECT import_folder.id, import_folder.name, import_folder_local.path
+FROM import_folder JOIN import_folder_local ON import_folder_local.folder_id = import_folder.id
+JOIN device ON device.id = import_folder_local.device_id
+WHERE device.installation = ? ORDER BY import_folder.name, import_folder.id;
+
+driveFolders:
+SELECT import_folder.id, import_folder.name, import_folder_drive.drive_id
+FROM import_folder JOIN import_folder_drive ON import_folder_drive.folder_id = import_folder.id ORDER BY import_folder.name, import_folder.id;
+
+folderUnasked:
+SELECT EXISTS (SELECT 1 FROM import_folder_unasked WHERE folder_id = ?);
+
+skippedFolderPaths:
+SELECT path FROM import_folder_skipped WHERE folder_id = ? ORDER BY path;
+
+folderAccounts:
+SELECT path, account_id FROM import_folder_account WHERE folder_id = ? ORDER BY length(path) DESC, path;
+
+folderFile:
+SELECT * FROM import_folder_file WHERE folder_id = ? AND file_key = ?;
+
+-- A file that was added from a folder has a source, until the source is erased.
+erasedFolderVersion:
+SELECT EXISTS (
+    SELECT 1 FROM import_folder_file WHERE version = ?
+    AND NOT EXISTS (SELECT 1 FROM import_folder_file_source WHERE file_id = import_folder_file.id)
+);
+
+folderFileSource:
+SELECT source_id FROM import_folder_file_source WHERE file_id = ?;
+
+placesForSource:
+SELECT import_folder_file.* FROM import_folder_file_source
+JOIN import_folder_file ON import_folder_file.id = import_folder_file_source.file_id
+WHERE import_folder_file_source.source_id = ? ORDER BY import_folder_file.id;
+
+notAdded:
+SELECT * FROM import_folder_not_added WHERE folder_id = ? ORDER BY path;
+
+notAddedFile:
+SELECT * FROM import_folder_not_added WHERE folder_id = ? AND file_key = ?;

@@ -2,7 +2,7 @@ package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.observationmatcher.fromLedgerUnits
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.DateTimeUnit
@@ -118,10 +118,18 @@ private fun inOrder(figures: List<String>): List<String> =
 /** "Acme Ltd #7" as its employer and employee number. */
 internal fun jobParts(subject: String): Pair<String, String> = subject.substringBeforeLast(" #") to subject.substringAfterLast(" #", "")
 
-internal suspend fun MoneyManagerDatabase.loadPay(): PayData {
-    val queries = payPagesQueries
-    val symbols = queriesQueries.everyAsset().awaitAsList().associate { it.id to it.symbol }
-    val names = queriesQueries.allAccountNames().awaitAsList().associate { it.id to it.name }
+internal suspend fun LedgerDatabase.loadPay(): PayData {
+    val queries = read.payPagesQueries
+    val symbols =
+        read.queriesQueries
+            .everyAsset()
+            .awaitAsList()
+            .associate { it.id to it.symbol }
+    val names =
+        read.queriesQueries
+            .allAccountNames()
+            .awaitAsList()
+            .associate { it.id to it.name }
 
     fun account(
         id: Long?,
@@ -143,7 +151,11 @@ internal suspend fun MoneyManagerDatabase.loadPay(): PayData {
             .flatMap { queries.payAttributes(it).awaitAsList() }
             .groupBy { it.record_id }
             .mapValues { [_, rows] -> rows.associate { it.name to it.value_ } }
-    val stated = reconciliationQueries.allStatedTotals().awaitAsList().groupBy { it.record_id }
+    val stated =
+        read.reconciliationQueries
+            .allStatedTotals()
+            .awaitAsList()
+            .groupBy { it.record_id }
 
     val payslips = mutableListOf<Payslip>()
     val documents = mutableListOf<YearDocument>()
@@ -214,7 +226,7 @@ internal suspend fun MoneyManagerDatabase.loadPay(): PayData {
     }
     netPayOf(payslips, ::account)
     val owners =
-        queriesQueries
+        read.queriesQueries
             .everyOwner()
             .awaitAsList()
             .groupBy({ it.account_id }, { it.person_id })
@@ -223,7 +235,7 @@ internal suspend fun MoneyManagerDatabase.loadPay(): PayData {
 }
 
 /** Says of each payslip whether a statement says that its net pay arrived. */
-private suspend fun MoneyManagerDatabase.netPayOf(
+private suspend fun LedgerDatabase.netPayOf(
     payslips: List<Payslip>,
     account: (Long?, String) -> AccountName,
 ) {
@@ -234,7 +246,7 @@ private suspend fun MoneyManagerDatabase.netPayOf(
             .distinct()
             .chunked(IN_LIMIT)
             .toList()
-            .flatMap { payPagesQueries.payTransactionLegs(it).awaitAsList() }
+            .flatMap { read.payPagesQueries.payTransactionLegs(it).awaitAsList() }
             .groupBy { it.transaction_id }
     for (payslip in payslips) {
         val net = payslip.net

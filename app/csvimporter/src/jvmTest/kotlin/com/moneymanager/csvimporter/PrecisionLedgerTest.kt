@@ -37,7 +37,7 @@ class PrecisionLedgerTest {
                 assertEquals(1, report.sources.single().unreadRows)
                 assertEquals(
                     listOf("-5", "-7"),
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .allLegs()
                         .awaitAsList()
                         .filter { it.account == "Bank" }

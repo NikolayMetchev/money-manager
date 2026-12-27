@@ -2,8 +2,8 @@ package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.AssetRecord
@@ -71,7 +71,9 @@ class ReopenedDatabaseTest {
                     val reads =
                         launch(Dispatchers.Default) {
                             while (imports.isActive) {
-                                database.ledgerQueries.allLegs().awaitAsList()
+                                database.read.ledgerQueries
+                                    .allLegs()
+                                    .awaitAsList()
                                 // In a test on web the database answers without a turn of the event loop, which the writer needs.
                                 delay(1.milliseconds)
                             }
@@ -86,8 +88,8 @@ class ReopenedDatabaseTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.balances(): List<String> =
-        ledgerQueries
+    private suspend fun LedgerDatabase.balances(): List<String> =
+        read.ledgerQueries
             .allLegs()
             .awaitAsList()
             .groupBy { it.account }

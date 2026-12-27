@@ -1,7 +1,7 @@
 package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 
 data class ChangeSummary(
     val id: Long,
@@ -42,7 +42,7 @@ data class TransactionChange(
 
 /** The History place: what changed, when and why? */
 class HistoryQueries(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
 ) {
     /**
      * Newest first, up to [limit] changes before the one with id [before]. Only those later than the one with id [after]:
@@ -55,7 +55,7 @@ class HistoryQueries(
     ): List<ChangeSummary> {
         require(limit in 1..IN_LIMIT) { "A page holds between 1 and $IN_LIMIT changes, not $limit" }
         return database.transactionWithResult {
-            val queries = database.queriesQueries
+            val queries = database.read.queriesQueries
             val changes = queries.changeList(before, after, limit.toLong()).awaitAsList()
             val names =
                 queries
@@ -72,9 +72,13 @@ class HistoryQueries(
     suspend fun change(id: Long): ChangeDetail =
         database.transactionWithResult {
             ChangeDetail(
-                database.queriesQueries.changeTransactionsMade(id).awaitAsList(),
-                database.queriesQueries.changeTransactions(id).awaitAsList(),
-                database.queriesQueries
+                database.read.queriesQueries
+                    .changeTransactionsMade(id)
+                    .awaitAsList(),
+                database.read.queriesQueries
+                    .changeTransactions(id)
+                    .awaitAsList(),
+                database.read.queriesQueries
                     .changeEntities(id)
                     .awaitAsList()
                     .map(EntityChangeMapper::map),
@@ -82,7 +86,7 @@ class HistoryQueries(
         }
 
     suspend fun transaction(id: Long): List<TransactionChange> =
-        database.queriesQueries
+        database.read.queriesQueries
             .transactionChanges(id)
             .awaitAsList()
             .map(TransactionChangeMapper::map)

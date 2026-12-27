@@ -72,7 +72,7 @@ class AccountsPages(
 
     suspend fun list(people: Set<Long>): AccountList {
         val favourites =
-            database.queriesQueries
+            database.read.queriesQueries
                 .everyPerson()
                 .awaitAsList()
                 .filter { it.favourite }
@@ -92,7 +92,7 @@ class AccountsPages(
         val entry = accounts.account(id) ?: return null
         val account = (entry.account.key as AccountKey.Linked).id
         val names =
-            database.queriesQueries
+            database.read.queriesQueries
                 .allAccountNames()
                 .awaitAsList()
                 .associate { it.id to it.name }
@@ -105,7 +105,7 @@ class AccountsPages(
                     names[if (suggestion.first == account) suggestion.second else suggestion.first]?.let { suggestion to it }
                 }
         val setAside =
-            database.accountPagesQueries
+            database.read.accountPagesQueries
                 .setAsideOfAccount(account)
                 .awaitAsList()
                 .map { it.record }
@@ -179,7 +179,7 @@ class AccountsPages(
     suspend fun choices(): Choices {
         val snapshot = accounts.snapshot()
         val calendars =
-            database.settingsQueries
+            database.read.settingsQueries
                 .holidayCalendars()
                 .awaitAsList()
         return Choices(
@@ -229,7 +229,7 @@ class AccountsPages(
 
     /** The account that has [name], to open what was just added. */
     suspend fun named(name: String): Long? =
-        database.queriesQueries
+        database.read.queriesQueries
             .allAccountNames()
             .awaitAsList()
             .lastOrNull { it.name == name.trim() }

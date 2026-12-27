@@ -2,7 +2,7 @@ package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.survivorOf
 import com.moneymanager.observationmatcher.fromLedgerUnits
 import kotlinx.datetime.LocalDate
@@ -46,13 +46,13 @@ data class TotalCheck(
  * Compares the totals stated for one figure of one subject with the figure's lines over each period (reconciliation.md,
  * "Checking totals"), one check for each asset, as two are never added up.
  */
-suspend fun MoneyManagerDatabase.checkTotals(
+suspend fun LedgerDatabase.checkTotals(
     subject: String,
     figure: String,
 ): List<TotalCheck> = totalChecks { it.subject == subject && it.figure == figure }
 
 /** [checkTotals] of every job and figure, reading what they share once. */
-suspend fun MoneyManagerDatabase.checkAllTotals(): List<TotalCheck> = totalChecks { true }
+suspend fun LedgerDatabase.checkAllTotals(): List<TotalCheck> = totalChecks { true }
 
 private data class TotalKey(
     val subject: String,
@@ -82,10 +82,14 @@ private data class FigureMovement(
     val records: Set<Long>,
 )
 
-private suspend fun MoneyManagerDatabase.totalChecks(wanted: (TotalKey) -> Boolean): List<TotalCheck> {
+private suspend fun LedgerDatabase.totalChecks(wanted: (TotalKey) -> Boolean): List<TotalCheck> {
     val amounts = decisionsInForce().amounts
     val merges = activeMerges()
-    val symbols = queriesQueries.everyAsset().awaitAsList().associate { it.id to it.symbol }
+    val symbols =
+        read.queriesQueries
+            .everyAsset()
+            .awaitAsList()
+            .associate { it.id to it.symbol }
 
     fun asset(
         id: Long?,
@@ -93,7 +97,7 @@ private suspend fun MoneyManagerDatabase.totalChecks(wanted: (TotalKey) -> Boole
     ): String = id?.let { symbols[survivorOf(it, merges)] } ?: text
 
     val totals =
-        reconciliationQueries
+        read.reconciliationQueries
             .allStatedTotals()
             .awaitAsList()
             .map {
@@ -110,7 +114,7 @@ private suspend fun MoneyManagerDatabase.totalChecks(wanted: (TotalKey) -> Boole
             .groupBy({ it.first }, { it.second })
     if (totals.isEmpty()) return emptyList()
     val withLines =
-        reconciliationQueries
+        read.reconciliationQueries
             .figuresWithLines()
             .awaitAsList()
             .map { it.subject to it.figure }
@@ -278,7 +282,7 @@ private fun compared(
  * Each figure's amounts, on the day of the record that says so: its legs, and the parts of the lines that support a leg,
  * once per leg.
  */
-private suspend fun MoneyManagerDatabase.figureMovements(asset: (Long?, String) -> String): Map<TotalKey, List<FigureMovement>> {
+private suspend fun LedgerDatabase.figureMovements(asset: (Long?, String) -> String): Map<TotalKey, List<FigureMovement>> {
     val decided = decisionsInForce().records
 
     fun day(
@@ -287,7 +291,7 @@ private suspend fun MoneyManagerDatabase.figureMovements(asset: (Long?, String) 
     ): LocalDate = LocalDate.parse(decided[record]?.time?.value?.date ?: written)
 
     val movements = mutableMapOf<TotalKey, MutableList<FigureMovement>>()
-    reconciliationQueries
+    read.reconciliationQueries
         .allFigureLegs()
         .awaitAsList()
         .groupBy { TotalKey(it.subject, it.figure, asset(it.asset_id, it.asset)) to it.leg_id }
@@ -296,7 +300,7 @@ private suspend fun MoneyManagerDatabase.figureMovements(asset: (Long?, String) 
             movements.getOrPut(group.first) { mutableListOf() } +=
                 FigureMovement(day(first.record_id, first.event_date), BigDecimal(first.amount), rows.map { it.record_id }.toSet())
         }
-    reconciliationQueries
+    read.reconciliationQueries
         .allFigureSubLines()
         .awaitAsList()
         .groupBy { TotalKey(it.subject, it.figure, asset(it.asset_id, it.asset)) to it.leg_id }

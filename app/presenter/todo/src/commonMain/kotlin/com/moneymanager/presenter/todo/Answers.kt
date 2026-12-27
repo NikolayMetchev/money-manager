@@ -6,8 +6,8 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.DecisionKind
-import com.moneymanager.database.sql.AllAccountNames
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.sql.read.ledger.AllAccountNames
 import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.GapKind
@@ -77,7 +77,7 @@ internal class PageContext(
     private val assets: List<Pick>,
     private val accounts: List<Pick>,
     private val suggested: List<GapSuggestion>,
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
     private val joining: Joining,
 ) {
     suspend fun page(
@@ -170,7 +170,10 @@ internal class PageContext(
         gap: String,
         payer: Long,
     ): Pick? {
-        val last = database.queriesQueries.lastAnswerAccount(gap, payer).awaitAsOneOrNull() ?: return null
+        val last =
+            database.read.queriesQueries
+                .lastAnswerAccount(gap, payer)
+                .awaitAsOneOrNull() ?: return null
         return accounts.firstOrNull { it.id == last }
     }
 
@@ -539,7 +542,10 @@ internal class PageContext(
         val askers =
             asking.mapTo(mutableSetOf()) { it.id }
         val dates = asked.map { it.first }.distinct()
-        val rows = database.queriesQueries.ownLinesOnDays(dates).awaitAsList()
+        val rows =
+            database.read.queriesQueries
+                .ownLinesOnDays(dates)
+                .awaitAsList()
         val theirs = rows.filter { it.record_id in askers }.mapTo(mutableSetOf()) { it.account_id }
         val own =
             rows
@@ -556,7 +562,7 @@ internal class PageContext(
         subject: QuestionSubject.WhichAsset,
     ): QuestionPage {
         val having =
-            database.queriesQueries
+            database.read.queriesQueries
                 .everyIdentifier()
                 .awaitAsList()
                 .filter { it.value_.equals(subject.code, ignoreCase = true) }
@@ -565,7 +571,7 @@ internal class PageContext(
         val provider = subject.providerCode
         // By name as well, as assets that share a code are shown alike.
         val named =
-            database.queriesQueries
+            database.read.queriesQueries
                 .everyAsset()
                 .awaitAsList()
                 .associate { it.id to if (it.name == it.symbol) it.symbol else "${it.name} (${it.symbol})" }
@@ -614,7 +620,7 @@ internal class PageContext(
         val amount = typed.lines.firstOrNull { it.account == missing.account }?.amount ?: BigDecimal.ZERO
         val queries = ToDoQueries(database)
         val near =
-            database.queriesQueries
+            database.read.queriesQueries
                 .listedNear(
                     listOf(missing.account),
                     missing.date.minus(DatePeriod(days = NEAR_DAYS)).toString(),
@@ -637,7 +643,12 @@ internal class PageContext(
                     decisions = listOf(RequestDecision.SameEvent(record.id, typed.id, true)),
                 )
             }
-        val key = SourceKey(database.sourceLifecycleQueries.sourceKey(typed.source).awaitAsOne())
+        val key =
+            SourceKey(
+                database.read.sourceLifecycleQueries
+                    .sourceKey(typed.source)
+                    .awaitAsOne(),
+            )
         return page.copy(
             intro = "A statement of ${subject.account} for that day was read after you typed it, and doesn't list it.",
             meanwhile = "It is counted, and may be wrong.",

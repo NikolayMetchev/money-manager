@@ -2,9 +2,9 @@ package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
-import com.moneymanager.database.sql.ItemOutcomes
-import com.moneymanager.database.sql.MoneyManagerDatabase
-import com.moneymanager.database.sql.RowOutcomes
+import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.sql.read.ledger.ItemOutcomes
+import com.moneymanager.database.sql.read.ledger.RowOutcomes
 import tech.mappie.api.ObjectMappie
 
 /** A payment that a row or an item is part of. */
@@ -76,13 +76,13 @@ private object ItemOutcomeRowMapper : ObjectMappie<ItemOutcomes, Outcome>() {
 }
 
 /** The fate of the row [row] of [sheet] of [source], which couldn't be read for [error] if that isn't empty. */
-internal suspend fun MoneyManagerDatabase.rowFate(
+internal suspend fun LedgerDatabase.rowFate(
     source: Long,
     sheet: Long,
     row: Long,
     error: String,
 ): Fate {
-    val queries = queriesQueries
+    val queries = read.queriesQueries
     val outcomes =
         queries.rowOutcomes(source, sheet, row).awaitAsList().map(RowOutcomeRowMapper::map)
     val entities = queries.rowEntities(source, sheet, row).awaitAsList().map(RowEntityMapper::map)
@@ -91,12 +91,12 @@ internal suspend fun MoneyManagerDatabase.rowFate(
 }
 
 /** The fate of the item at [path] of the answer to [request], of the download [source]. */
-internal suspend fun MoneyManagerDatabase.itemFate(
+internal suspend fun LedgerDatabase.itemFate(
     source: Long,
     request: Long,
     path: String,
 ): Fate {
-    val queries = queriesQueries
+    val queries = read.queriesQueries
     val outcomes = queries.itemOutcomes(request, path).awaitAsList().map(ItemOutcomeRowMapper::map)
     val entities = queries.itemEntities(request, path).awaitAsList().map(ItemEntityMapper::map)
     val orders = queries.itemOrders(request, path).awaitAsList()
@@ -104,7 +104,7 @@ internal suspend fun MoneyManagerDatabase.itemFate(
     return fate(source, outcomes, entities, orders, unread)
 }
 
-private suspend fun MoneyManagerDatabase.fate(
+private suspend fun LedgerDatabase.fate(
     source: Long,
     outcomes: List<Outcome>,
     entities: List<FateEntity>,
@@ -114,9 +114,9 @@ private suspend fun MoneyManagerDatabase.fate(
     val sources = SourceQueries(this)
     val payments =
         outcomes.map { it.transaction }.filter { it != 0L }.distinct().mapNotNull { id ->
-            val transaction = ledgerQueries.transaction(id).awaitAsOneOrNull() ?: return@mapNotNull null
+            val transaction = read.ledgerQueries.transaction(id).awaitAsOneOrNull() ?: return@mapNotNull null
             val others =
-                ledgerQueries
+                read.ledgerQueries
                     .transactionRecords(id)
                     .awaitAsList()
                     .map { it.source_id }
@@ -128,16 +128,20 @@ private suspend fun MoneyManagerDatabase.fate(
     val waiting =
         outcomes
             .filter { it.setAside.isNotEmpty() && it.transaction == 0L }
-            .map { outcome -> outcome.setAside to queriesQueries.eventRecords(outcome.record).awaitAsList() }
+            .map { outcome -> outcome.setAside to read.queriesQueries.eventRecords(outcome.record).awaitAsList() }
             .distinct()
             .map { [reason, records] -> FateWaiting(reason, waitingRecords(records)) }
     return Fate(payments, waiting, unread, entities, orders)
 }
 
-internal suspend fun MoneyManagerDatabase.waitingRecords(records: List<Long>): List<WaitingRecord> {
+internal suspend fun LedgerDatabase.waitingRecords(records: List<Long>): List<WaitingRecord> {
     val sources = SourceQueries(this)
-    val lines = queriesQueries.questionLines(records).awaitAsList().groupBy { it.record_id }
-    return queriesQueries.questionRecords(records).awaitAsList().map { record ->
+    val lines =
+        read.queriesQueries
+            .questionLines(records)
+            .awaitAsList()
+            .groupBy { it.record_id }
+    return read.queriesQueries.questionRecords(records).awaitAsList().map { record ->
         WaitingRecord(
             sources.require(record.source_id).called(),
             record.event_date,

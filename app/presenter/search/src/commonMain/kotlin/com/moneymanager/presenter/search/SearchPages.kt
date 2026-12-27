@@ -1,7 +1,7 @@
 package com.moneymanager.presenter.search
 
 import com.moneymanager.coroutines.ioDispatcher
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.presenter.accounts.AccountsPages
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.figure
@@ -31,7 +31,7 @@ data class FoundPayments(
 
 /** The one search over everything. It reads only, and whose things are shown doesn't narrow it. */
 class SearchPages(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
     private val accounts: AccountsPages,
     private val dispatcher: CoroutineDispatcher = ioDispatcher,
 ) {

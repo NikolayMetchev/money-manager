@@ -1,0 +1,4 @@
+allIdentifiers:
+SELECT record_id, name, value AS identifier_value
+FROM transaction_record_identifier JOIN transaction_identifier_type ON type_id = transaction_identifier_type.id
+ORDER BY record_id, name, identifier_value;

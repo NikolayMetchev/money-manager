@@ -84,7 +84,10 @@ class ChecksPages(
 
     /** The working out of all balances is kept until something is saved, so that asking for more of a page is quick. */
     private suspend fun statementBalances(): List<BalanceCheck> {
-        val mark = database.ledgerQueries.mark().awaitAsOne()
+        val mark =
+            database.read.ledgerQueries
+                .mark()
+                .awaitAsOne()
         balanceChecks?.takeIf { mark == balanceMark }?.let { return it }
         return queries.statementBalances().also {
             balanceChecks = it
@@ -93,7 +96,10 @@ class ChecksPages(
     }
 
     private suspend fun report(name: String): ComparisonReport {
-        val mark = database.ledgerQueries.mark().awaitAsOne()
+        val mark =
+            database.read.ledgerQueries
+                .mark()
+                .awaitAsOne()
         if (mark != reportMark) {
             reports = emptyMap()
             reportMark = mark
@@ -272,7 +278,7 @@ class ChecksPages(
         return ComparisonRead(
             name,
             report,
-            database.queriesQueries.allAccountNames().let { query ->
+            database.read.queriesQueries.allAccountNames().let { query ->
                 query.awaitAsList().associate { it.id to it.name }
             },
             assets.associate { it.id to it.symbol },

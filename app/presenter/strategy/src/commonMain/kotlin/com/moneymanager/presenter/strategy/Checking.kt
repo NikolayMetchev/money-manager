@@ -183,7 +183,7 @@ class FileChecking internal constructor(
         val database = pages.ledger.database
         val kept =
             requireNotNull(
-                database.downloadsQueries
+                database.read.downloadsQueries
                     .downloadsToReadAgain()
                     .awaitAsList()
                     .firstOrNull { it.source_id == source },
@@ -211,14 +211,14 @@ class FileChecking internal constructor(
                 StrategyFiles(copy).add(StrategyJson.write(draft))
                 copy.registerConnection(
                     file.connection,
-                    copy.strategiesQueries
+                    copy.read.strategiesQueries
                         .strategyByName(draft.name)
                         .awaitAsOne()
                         .id,
                 )
                 val connection = copy.connections().single { it.name.equals(file.connection.trim(), ignoreCase = true) }
                 val earlier =
-                    copy.strategiesQueries
+                    copy.read.strategiesQueries
                         .downloadsForConnection(connection.id)
                         .awaitAsList()
                         .flatMap { copy.keptResponses(it) }

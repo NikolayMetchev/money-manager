@@ -1,0 +1,46 @@
+putOffQuestion:
+INSERT INTO question_put_off (kind, subject, until_date) VALUES (?, ?, ?)
+ON CONFLICT (kind, subject) DO UPDATE SET until_date = excluded.until_date;
+
+dropPassedQuestions:
+DELETE FROM question_put_off WHERE until_date <= :today;
+
+askQuestionAgain:
+DELETE FROM question_put_off WHERE kind = ? AND subject = ?;
+
+setDefaultCurrency:
+INSERT INTO default_currency (id, asset_id) VALUES (1, ?)
+ON CONFLICT (id) DO UPDATE SET asset_id = excluded.asset_id;
+
+setDefaultLocation:
+INSERT INTO default_location (id, calendar_id) VALUES (1, ?)
+ON CONFLICT (id) DO UPDATE SET calendar_id = excluded.calendar_id;
+
+completeSetupWizard:
+INSERT OR IGNORE INTO setup_wizard_completed (id) VALUES (1);
+
+saveHolidayCalendar:
+INSERT INTO holiday_calendar (name, time_zone) VALUES (?, ?)
+ON CONFLICT (name) DO UPDATE SET time_zone = excluded.time_zone;
+
+insertHoliday:
+INSERT OR IGNORE INTO holiday (calendar_id, date) VALUES (?, ?);
+
+clearHolidays:
+DELETE FROM holiday WHERE calendar_id = ?;
+
+setAccountLocation:
+INSERT INTO account_location (account_id, holiday_calendar_id) VALUES (?, ?)
+ON CONFLICT (account_id) DO UPDATE SET holiday_calendar_id = excluded.holiday_calendar_id;
+
+clearAccountLocation:
+DELETE FROM account_location WHERE account_id = ?;
+
+deleteCalendar:
+DELETE FROM holiday_calendar WHERE id = ?;
+
+insertWeekendDay:
+INSERT INTO holiday_calendar_weekend (calendar_id, day) VALUES (?, ?);
+
+clearWeekend:
+DELETE FROM holiday_calendar_weekend WHERE calendar_id = ?;

@@ -2,7 +2,7 @@ package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
@@ -17,10 +17,10 @@ import com.moneymanager.domain.model.catalogueJson
 import com.moneymanager.observationmatcher.nameKey
 
 /** Keep whole catalogues, but only turn their entries into evidence when another source mentions them. */
-internal suspend fun MoneyManagerDatabase.materialiseCatalogueRecords(kind: String) {
-    val documents = cataloguesQueries.activeCatalogueDocuments().awaitAsList()
+internal suspend fun LedgerDatabase.materialiseCatalogueRecords(kind: String) {
+    val documents = read.cataloguesQueries.activeCatalogueDocuments().awaitAsList()
     if (documents.isEmpty()) return
-    val queries = entitiesQueries
+    val queries = read.entitiesQueries
     val reports =
         queries
             .identityReports(kind)
@@ -44,21 +44,31 @@ internal suspend fun MoneyManagerDatabase.materialiseCatalogueRecords(kind: Stri
     val exact = identifiers.map { it.identifier_type to it.identifier_value }.toSet()
     for (document in documents) {
         val source = document.source_id
-        val catalogue = catalogueJson.decodeFromString<EntityCatalogue>(filesQueries.originalFile(source).awaitAsOne().decodeToString())
-        val existing = cataloguesQueries.catalogueEntries(source).awaitAsList().toSet()
+        val catalogue =
+            catalogueJson.decodeFromString<EntityCatalogue>(
+                read.filesQueries
+                    .originalFile(source)
+                    .awaitAsOne()
+                    .decodeToString(),
+            )
+        val existing =
+            read.cataloguesQueries
+                .catalogueEntries(source)
+                .awaitAsList()
+                .toSet()
         val writer = ReportedEntityWriter(this, source)
         for ([index, entry] in catalogue.entities.withIndex().filter { it.value.catalogueKind() == kind }) {
             if (index.toLong() in existing || !entry.mentioned(names, codes, exact)) continue
             val row = index.toLong()
-            ledgerQueries.insertRow(source, 0, row)
-            ledgerQueries.insertCell(source, 0, row, 0, catalogueJson.encodeToString(entry))
+            write.ledgerQueries.insertRow(source, 0, row)
+            write.ledgerQueries.insertCell(source, 0, row, 0, catalogueJson.encodeToString(entry))
             val record =
                 when (val placed = entry.at(Place.Cell(0, index, 0))) {
                     is AssetRecord -> writer.storeAsset(placed)
                     is PersonRecord -> writer.storePerson(placed)
                     is AccountRecord -> requireNotNull(writer.storeAccount(placed))
                 }
-            cataloguesQueries.saveCatalogueEntry(source, row, record)
+            write.cataloguesQueries.saveCatalogueEntry(source, row, record)
         }
     }
 }

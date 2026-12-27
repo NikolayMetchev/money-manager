@@ -5,7 +5,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.csvimporter.FileReading
 import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.csvimporter.readFile
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.Fact
@@ -16,7 +16,7 @@ import com.moneymanager.importer.requireSaved
 import kotlin.random.Random
 
 internal class SampleContext(
-    val database: MoneyManagerDatabase,
+    val database: LedgerDatabase,
     val dates: SampleDates,
     val random: Random,
     val seed: Int,
@@ -47,7 +47,7 @@ internal class SampleContext(
         kind: String,
         name: String,
     ): Long =
-        database.entitiesQueries
+        database.read.entitiesQueries
             .entitiesOfKind(kind)
             .awaitAsList()
             .firstOrNull { it.name == name }
@@ -58,11 +58,14 @@ internal class SampleContext(
 
     /** Found by its symbol, as the name an asset is shown by can change. */
     suspend fun asset(symbol: String): Long =
-        database.entitiesQueries
+        database.read.entitiesQueries
             .entitiesOfKind("ASSET")
             .awaitAsList()
-            .first { database.assetsQueries.assetSymbol(it.id).awaitAsOne() == symbol }
-            .id
+            .first {
+                database.read.assetsQueries
+                    .assetSymbol(it.id)
+                    .awaitAsOne() == symbol
+            }.id
 
     /** The record of the file [fileName] that is called [description]. */
     suspend fun record(
@@ -70,17 +73,20 @@ internal class SampleContext(
         description: String? = null,
     ): Long {
         val sources =
-            database.reportQueries
+            database.read.reportQueries
                 .reportSources()
                 .awaitAsList()
                 .filter { it.name == fileName }
                 .map { it.source_id }
-        return database.reportQueries
+        return database.read.reportQueries
             .reportRecords()
             .awaitAsList()
             .first { it.source_id in sources && (description == null || it.description == description) }
             .id
     }
 
-    suspend fun transactionOf(record: Long): Long = database.ledgerQueries.recordTransaction(record).awaitAsOne()
+    suspend fun transactionOf(record: Long): Long =
+        database.read.ledgerQueries
+            .recordTransaction(record)
+            .awaitAsOne()
 }

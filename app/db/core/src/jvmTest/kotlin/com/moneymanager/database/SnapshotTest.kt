@@ -27,27 +27,44 @@ class SnapshotTest {
                 val saved =
                     withCheckedFileLedger(live) { database ->
                         database.transaction {
-                            val ledger = database.ledgerQueries
-                            ledger.insertSource("2026-12-01T00:00:00Z")
-                            val source = ledger.lastId().awaitAsOne()
-                            ledger.insertFile(source, "statement.csv", "retained")
-                            database.filesQueries.insertBlob(source, content)
-                            ledger.insertSource("2026-12-02T00:00:00Z")
-                            val removed = ledger.lastId().awaitAsOne()
-                            ledger.insertFile(removed, "large.csv", "removed")
-                            database.filesQueries.insertBlob(removed, ByteArray(1024 * 1024))
+                            val ledgerReads = database.read.ledgerQueries
+                            val ledgerWrites = database.write.ledgerQueries
+                            ledgerWrites.insertSource("2026-12-01T00:00:00Z")
+                            val source = ledgerReads.lastId().awaitAsOne()
+                            ledgerWrites.insertFile(source, "statement.csv", "retained")
+                            database.write.filesQueries.insertBlob(source, content)
+                            ledgerWrites.insertSource("2026-12-02T00:00:00Z")
+                            val removed = ledgerReads.lastId().awaitAsOne()
+                            ledgerWrites.insertFile(removed, "large.csv", "removed")
+                            database.write.filesQueries.insertBlob(removed, ByteArray(1024 * 1024))
                             val change = database.insertTestChange("2026-12-03T00:00:00Z")
                             database.eraseSourceWithHistory(removed, change)
                         }
-                        val before = database.ledgerQueries.mark().awaitAsOne()
+                        val before =
+                            database.read.ledgerQueries
+                                .mark()
+                                .awaitAsOne()
                         database.completeSetup()
-                        val after = database.ledgerQueries.mark().awaitAsOne()
+                        val after =
+                            database.read.ledgerQueries
+                                .mark()
+                                .awaitAsOne()
                         assertNotEquals(before, after)
                         database.completeSetup()
-                        assertEquals(after, database.ledgerQueries.mark().awaitAsOne())
+                        assertEquals(
+                            after,
+                            database.read.ledgerQueries
+                                .mark()
+                                .awaitAsOne(),
+                        )
                         snapshotLedger(live, backup)
                         assertFails { snapshotLedger(live, backup) }
-                        assertEquals(after, database.ledgerQueries.mark().awaitAsOne())
+                        assertEquals(
+                            after,
+                            database.read.ledgerQueries
+                                .mark()
+                                .awaitAsOne(),
+                        )
                         assertNoProblems(database.integrityProblems())
                         after
                     }
@@ -59,15 +76,45 @@ class SnapshotTest {
                     compactLedger(driver)
                 }
                 withCheckedFileLedger(live) { database ->
-                    assertEquals(saved, database.ledgerQueries.mark().awaitAsOne())
-                    val source = database.filesQueries.fileByChecksum("retained").awaitAsOne()
-                    assertContentEquals(content, database.filesQueries.originalFile(source).awaitAsOne())
+                    assertEquals(
+                        saved,
+                        database.read.ledgerQueries
+                            .mark()
+                            .awaitAsOne(),
+                    )
+                    val source =
+                        database.read.filesQueries
+                            .fileByChecksum("retained")
+                            .awaitAsOne()
+                    assertContentEquals(
+                        content,
+                        database.read.filesQueries
+                            .originalFile(source)
+                            .awaitAsOne(),
+                    )
                 }
                 withCheckedFileLedger(backup) { database ->
-                    assertTrue(database.settingsQueries.setupWizardCompleted().awaitAsOne())
-                    assertEquals(saved, database.ledgerQueries.mark().awaitAsOne())
-                    val source = database.filesQueries.fileByChecksum("retained").awaitAsOne()
-                    assertContentEquals(content, database.filesQueries.originalFile(source).awaitAsOne())
+                    assertTrue(
+                        database.read.settingsQueries
+                            .setupWizardCompleted()
+                            .awaitAsOne(),
+                    )
+                    assertEquals(
+                        saved,
+                        database.read.ledgerQueries
+                            .mark()
+                            .awaitAsOne(),
+                    )
+                    val source =
+                        database.read.filesQueries
+                            .fileByChecksum("retained")
+                            .awaitAsOne()
+                    assertContentEquals(
+                        content,
+                        database.read.filesQueries
+                            .originalFile(source)
+                            .awaitAsOne(),
+                    )
                     assertNoProblems(database.integrityProblems())
                 }
             } finally {

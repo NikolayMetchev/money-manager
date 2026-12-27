@@ -116,17 +116,17 @@ internal suspend fun ImportRun.prepareOne(
     // Kept, so that To do can ask about it when the report is gone.
     suspend fun keepProblem(message: String?) {
         val before =
-            database.strategiesQueries
+            database.read.strategiesQueries
                 .connectionProblem(connection.id)
                 .awaitAsOneOrNull()
         if (message == before) return
         database.transaction {
             if (message == null) {
-                database.strategiesQueries.clearConnectionProblem(connection.id)
+                database.write.strategiesQueries.clearConnectionProblem(connection.id)
             } else {
-                database.strategiesQueries.saveConnectionProblem(connection.id, clock().toString(), message)
+                database.write.strategiesQueries.saveConnectionProblem(connection.id, clock().toString(), message)
             }
-            database.ledgerQueries.renewMark()
+            database.write.ledgerQueries.renewMark()
         }
     }
     if (connection.requiredSecrets.isNotEmpty()) {

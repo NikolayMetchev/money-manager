@@ -5,7 +5,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.database.CategoryChange
 import com.moneymanager.database.CategoryState
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.importengineapi.Edit
@@ -18,7 +18,7 @@ import com.moneymanager.importengineapi.TypedRecord
 import kotlinx.serialization.json.Json
 
 /** The request of [planUndo], for a caller that only needs to know that there is one. */
-suspend fun MoneyManagerDatabase.undoRequest(
+suspend fun LedgerDatabase.undoRequest(
     change: Long,
     at: ChangeStamp,
 ): ImportRequest =
@@ -45,18 +45,23 @@ private fun UndoRefusal.message(): String =
  * what it leaves. There is none if nothing is left, or if it can't be: reading again, a newer version of the app, erasing
  * and deleting.
  */
-suspend fun MoneyManagerDatabase.planUndo(
+suspend fun LedgerDatabase.planUndo(
     change: Long,
     at: ChangeStamp,
 ): UndoPlan =
     this.transactionWithResult {
-        require(decisionsQueries.changeExists(change).awaitAsOne()) { "There is no change $change" }
+        require(read.decisionsQueries.changeExists(change).awaitAsOne()) { "There is no change $change" }
         if (workedOutAgainBy(change) != null) return@transactionWithResult UndoPlan.Refused(UndoRefusal.NEWER_VERSION)
-        val erased = historyQueries.erasedOfChange(change).awaitAsList()
+        val erased = read.historyQueries.erasedOfChange(change).awaitAsList()
         if (erased.any { it.action == ERASURE }) return@transactionWithResult UndoPlan.Refused(UndoRefusal.ERASED)
-        val touched = queriesQueries.changeSources(change).awaitAsList()
+        val touched = read.queriesQueries.changeSources(change).awaitAsList()
         // A file or download that is added tidies up accounts that nothing uses any more. Nobody deleted those.
-        if (touched.isEmpty() && entitiesQueries.entitiesGoneInChange(change).awaitAsList().isNotEmpty()) {
+        if (touched.isEmpty() &&
+            read.entitiesQueries
+                .entitiesGoneInChange(change)
+                .awaitAsList()
+                .isNotEmpty()
+        ) {
             return@transactionWithResult UndoPlan.Refused(UndoRefusal.DELETED)
         }
         // A typed record is changed back to what it said before. A file that was read again is not.
@@ -68,7 +73,13 @@ suspend fun MoneyManagerDatabase.planUndo(
         val left = mutableListOf<LeftAlone>()
         val latest = mutableListOf<Pair<Long, String>>()
         for (source in touched) {
-            val last = requireNotNull(ledgerQueries.sourceLastChange(source.source_id).awaitAsOne().change_id)
+            val last =
+                requireNotNull(
+                    read.ledgerQueries
+                        .sourceLastChange(source.source_id)
+                        .awaitAsOne()
+                        .change_id,
+                )
             if (last == change) latest += source.source_id to source.action else left += LeftAlone.Source(source.source_id, last)
         }
         val [again, others] = latest.partition { it.second == SourceAction.READ_AGAIN.name }
@@ -91,7 +102,7 @@ suspend fun MoneyManagerDatabase.planUndo(
             request.sourceChanges.isEmpty() && request.typed.isEmpty() && request.edits.isEmpty() && request.decisions.isEmpty()
         if (!nothing) return@transactionWithResult UndoPlan.Possible(request, left)
         val removedSince =
-            left.isNotEmpty() && left.all { it is LeftAlone.Source && sourceLifecycleQueries.isSourceRemoved(it.source).awaitAsOne() }
+            left.isNotEmpty() && left.all { it is LeftAlone.Source && read.sourceLifecycleQueries.isSourceRemoved(it.source).awaitAsOne() }
         val reason =
             when {
                 touched.isEmpty() && erased.isNotEmpty() -> UndoRefusal.ERASED_SINCE
@@ -103,32 +114,38 @@ suspend fun MoneyManagerDatabase.planUndo(
 
 private const val ERASURE = "ERASED"
 
-private suspend fun MoneyManagerDatabase.keyOf(source: Long): SourceKey = SourceKey(sourceLifecycleQueries.sourceKey(source).awaitAsOne())
+private suspend fun LedgerDatabase.keyOf(source: Long): SourceKey = SourceKey(read.sourceLifecycleQueries.sourceKey(source).awaitAsOne())
 
-private suspend fun MoneyManagerDatabase.decisionsToRestore(
+private suspend fun LedgerDatabase.decisionsToRestore(
     change: Long,
     left: MutableList<LeftAlone>,
 ): List<RequestDecision> {
     // What a removal carried over to another record is part of what was decided, and goes or stays with it.
-    val copies = historyQueries.copiesOfChange(change).awaitAsList()
+    val copies = read.historyQueries.copiesOfChange(change).awaitAsList()
     val originOf = copies.associate { it.decision_id to it.origin_decision_id }
 
     fun origin(decision: Long) = originOf[decision] ?: decision
 
     val replaced =
-        historyQueries.replacedSince(change).awaitAsList().associate { origin(it.decision_id) to requireNotNull(it.since) } +
-            historyQueries.decidedAgainSince(change).awaitAsList().associate { it.decision_id to requireNotNull(it.since) }
-    for (gone in historyQueries.withdrawnSince(change).awaitAsList()) left += LeftAlone.Decision(gone.decision_id, gone.since)
+        read.historyQueries
+            .replacedSince(change)
+            .awaitAsList()
+            .associate { origin(it.decision_id) to requireNotNull(it.since) } +
+            read.historyQueries
+                .decidedAgainSince(change)
+                .awaitAsList()
+                .associate { it.decision_id to requireNotNull(it.since) }
+    for (gone in read.historyQueries.withdrawnSince(change).awaitAsList()) left += LeftAlone.Decision(gone.decision_id, gone.since)
     val gone = left.filterIsInstance<LeftAlone.Decision>().map { it.decision }.toSet()
     for ([decision, since] in replaced) if (decision !in gone) left += LeftAlone.Decision(decision, since)
     val made =
         (
-            decisionsQueries.decisionsOfChangeInForce(change).awaitAsList() +
-                historyQueries.unpairedMadeByChange(change).awaitAsList() +
+            read.decisionsQueries.decisionsOfChangeInForce(change).awaitAsList() +
+                read.historyQueries.unpairedMadeByChange(change).awaitAsList() +
                 copies.filter { it.made }.map { it.decision_id }
         ).distinct().filterNot { origin(it) in replaced }
     val takenBack =
-        decisionsQueries
+        read.decisionsQueries
             .withdrawnByChange(change)
             .awaitAsList()
             .filterNot { origin(it.decision_id) in replaced }
@@ -139,7 +156,10 @@ private suspend fun MoneyManagerDatabase.decisionsToRestore(
                 content != null -> RequestDecision.LoseAgain(content)
 
                 // What an erased source was about is gone.
-                historyQueries.decisionSettles(row.decision_id).awaitAsList().isEmpty() -> null
+                read.historyQueries
+                    .decisionSettles(row.decision_id)
+                    .awaitAsList()
+                    .isEmpty() -> null
 
                 else -> RequestDecision.DecideAgain(row.decision_id)
             }
@@ -147,14 +167,17 @@ private suspend fun MoneyManagerDatabase.decisionsToRestore(
 }
 
 /** What a person took away from an entity, to be typed again. */
-private suspend fun MoneyManagerDatabase.factsTakenAway(
+private suspend fun LedgerDatabase.factsTakenAway(
     change: Long,
     left: MutableList<LeftAlone>,
 ): List<Edit> {
     val gone =
-        this.entitiesQueries.factsTakenAwayInChange(change).awaitAsList().filter { fact ->
+        this.read.entitiesQueries.factsTakenAwayInChange(change).awaitAsList().filter { fact ->
             val since =
-                historyQueries.factSaidSince(fact.entity_id, fact.fact, fact.value_, change).awaitAsOne().since
+                read.historyQueries
+                    .factSaidSince(fact.entity_id, fact.fact, fact.value_, change)
+                    .awaitAsOne()
+                    .since
             if (since != null) left += LeftAlone.Fact(fact.entity_id, fact.label, fact.value_, since)
             since == null
         }
@@ -179,7 +202,7 @@ private suspend fun MoneyManagerDatabase.factsTakenAway(
                         }
 
                         else -> {
-                            entitiesQueries.identifierType(kind.name, fact.label).awaitAsOneOrNull()?.let {
+                            read.entitiesQueries.identifierType(kind.name, fact.label).awaitAsOneOrNull()?.let {
                                 SavedIdentifier(it.id, fact.value_)
                             }
                         }
@@ -190,29 +213,33 @@ private suspend fun MoneyManagerDatabase.factsTakenAway(
 }
 
 /** The entities it created, unless something has come to need them since. */
-private suspend fun MoneyManagerDatabase.entitiesCreated(
+private suspend fun LedgerDatabase.entitiesCreated(
     change: Long,
     left: MutableList<LeftAlone>,
 ): List<Edit> {
     val decided =
-        this.decisionsQueries
+        this.read.decisionsQueries
             .decisionsOfChangeInForce(change)
             .awaitAsList()
             .toSet()
     val unused =
-        this.entitiesQueries
+        this.read.entitiesQueries
             .entitiesOnlyTypedInChange(change)
             .awaitAsList()
             .filter { entity ->
                 // Somebody it made may own an account only by what it typed, which goes with it.
-                this.entitiesQueries.entityUses(entity).awaitAsOne() ==
-                    this.entitiesQueries.ownershipsTypedInChange(entity, change).awaitAsOne() &&
-                    this.decisionsQueries
+                this.read.entitiesQueries
+                    .entityUses(entity)
+                    .awaitAsOne() ==
+                    this.read.entitiesQueries
+                        .ownershipsTypedInChange(entity, change)
+                        .awaitAsOne() &&
+                    this.read.decisionsQueries
                         .decisionsAboutEntity(entity)
                         .awaitAsList()
                         .all { it in decided }
             }
-    for (entity in historyQueries.entitiesTypedIntoBeing(change).awaitAsList()) {
+    for (entity in read.historyQueries.entitiesTypedIntoBeing(change).awaitAsList()) {
         if (entity !in unused) left += LeftAlone.EntityInUse(entity)
     }
     return unused.map { Edit.Delete(it) }
@@ -222,12 +249,12 @@ private suspend fun MoneyManagerDatabase.entitiesCreated(
  * The edits that make categories as they were. Those that come back do first, the upper ones before what is below them, so
  * that others can move into them. Those that go do so the newest first, and after the moves out of them.
  */
-private suspend fun MoneyManagerDatabase.categoriesToRestore(
+private suspend fun LedgerDatabase.categoriesToRestore(
     change: Long,
     left: MutableList<LeftAlone>,
 ): List<Edit> {
     val did =
-        categoriesQueries
+        read.categoriesQueries
             .categoryVersionsOfChange(change)
             .awaitAsList()
             .asReversed()
@@ -258,7 +285,7 @@ private suspend fun MoneyManagerDatabase.categoriesToRestore(
  * What makes [category] as it was before [change], or nothing if it can't or needn't be. [restored] come back before it,
  * [leaving] are no longer below it when it goes, and [removing] go before it.
  */
-private suspend fun MoneyManagerDatabase.categoryToRestore(
+private suspend fun LedgerDatabase.categoryToRestore(
     category: Long,
     change: Long,
     did: CategoryChange,
@@ -276,14 +303,21 @@ private suspend fun MoneyManagerDatabase.categoryToRestore(
     }
     if (before == null) {
         val needed =
-            categoriesQueries.categoryInUse(category).awaitAsOne() ||
-                categoriesQueries.childrenOfCategory(category).awaitAsList().any { it.id !in removing }
+            read.categoriesQueries.categoryInUse(category).awaitAsOne() ||
+                read.categoriesQueries
+                    .childrenOfCategory(category)
+                    .awaitAsList()
+                    .any { it.id !in removing }
         if (needed) left += LeftAlone.CategoryInUse(category)
         return if (needed) emptyList() else listOf(Edit.RemoveCategory(category, null))
     }
     if (!did.after.removed && before.removed) {
         // What has been put below it since keeps it.
-        val needed = categoriesQueries.childrenOfCategory(category).awaitAsList().any { it.id !in leaving }
+        val needed =
+            read.categoriesQueries
+                .childrenOfCategory(category)
+                .awaitAsList()
+                .any { it.id !in leaving }
         if (needed) left += LeftAlone.CategoryInUse(category)
         return if (needed) emptyList() else listOf(Edit.RemoveCategory(category, null))
     }
@@ -291,7 +325,7 @@ private suspend fun MoneyManagerDatabase.categoryToRestore(
     if (before.name == did.after.name && before.parent == did.after.parent) return listOfNotNull(restore)
     // It can't move back into one that has been removed since and stays so.
     val parent = before.parent
-    if (parent != null && parent !in restored && categoriesQueries.categoryById(parent).awaitAsOneOrNull() == null) {
+    if (parent != null && parent !in restored && read.categoriesQueries.categoryById(parent).awaitAsOneOrNull() == null) {
         changedSince(parent, change)?.let { left += LeftAlone.Category(category, it) }
         return listOfNotNull(restore)
     }
@@ -299,11 +333,11 @@ private suspend fun MoneyManagerDatabase.categoryToRestore(
 }
 
 /** The latest change after [change] that renamed, moved, removed or restored the category. */
-private suspend fun MoneyManagerDatabase.changedSince(
+private suspend fun LedgerDatabase.changedSince(
     category: Long,
     change: Long,
 ): Long? =
-    categoriesQueries
+    read.categoriesQueries
         .categoryChangedSince(category, change)
         .awaitAsList()
         .firstOrNull { later ->

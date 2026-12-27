@@ -11,9 +11,9 @@ import com.moneymanager.csvimporter.FileReading
 import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.csvimporter.readFile
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.registerConnection
 import com.moneymanager.database.saveImportStrategy
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withFileLedger
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountIdentifier
@@ -109,7 +109,7 @@ private suspend fun replayFiles(
     output: Path? = null,
     setAside: MutableList<String> = mutableListOf(),
 ): Balances? {
-    val replay: suspend (MoneyManagerDatabase) -> Balances? = replay@{ database ->
+    val replay: suspend (LedgerDatabase) -> Balances? = replay@{ database ->
         if (gift.assets.isNotEmpty()) {
             CatalogueInstaller(database, COMPARED_ON) { FILE_TIME }.previewEntities(gift.assetCatalogue()).confirm().requireSaved()
         }
@@ -149,7 +149,7 @@ private suspend fun replayFiles(
         progress("Saving ${files.size} readable files and ${downloads.size} downloads in one database")
         database.applyRequest(ImportRequest(files, CHANGED, downloads = downloads)).requireSaved()
         setAside +=
-            database.ledgerQueries
+            database.read.ledgerQueries
                 .setAsideByStrategy()
                 .awaitAsList()
                 .map { "${it.records} of ${it.strategy}: ${it.reason}" }

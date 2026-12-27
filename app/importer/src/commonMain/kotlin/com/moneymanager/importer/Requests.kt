@@ -1,6 +1,6 @@
 package com.moneymanager.importer
 
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.importengineapi.AnswerAccount
@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
  * Previews a request: the same work as [applyRequest], rolled back, so the report is exactly what confirming saves. Nothing
  * is held while a person looks at it, except the database's mark.
  */
-suspend fun MoneyManagerDatabase.previewRequest(request: ImportRequest): ImportPreview {
+suspend fun LedgerDatabase.previewRequest(request: ImportRequest): ImportPreview {
     val prepared = prepared(request)
     val identities = prepared.identities()
     return withContext(RequestChange()) {
@@ -55,7 +55,7 @@ private fun prepared(request: ImportRequest): ImportRequest =
  * but those of [known]. Otherwise nothing is saved, and the preview says what would be different and can be confirmed. The
  * work is done once either way. The report of one that was saved says so.
  */
-suspend fun MoneyManagerDatabase.applyUnlessMore(
+suspend fun LedgerDatabase.applyUnlessMore(
     request: ImportRequest,
     known: Set<Long>,
 ): ImportPreview {
@@ -80,7 +80,7 @@ suspend fun MoneyManagerDatabase.applyUnlessMore(
 }
 
 /** Plans and saves a request in one call, as one change. A request with any part refused saves nothing. */
-suspend fun MoneyManagerDatabase.applyRequest(request: ImportRequest): ImportReport {
+suspend fun LedgerDatabase.applyRequest(request: ImportRequest): ImportReport {
     val checked =
         try {
             request.copy(files = checkBatches(request), downloads = checkDownloads(request))
@@ -106,7 +106,7 @@ class ImportPreview internal constructor(
     suspend fun confirm(): ImportReport = if (report.status == RequestStatus.READY) saving?.invoke() ?: report else report
 }
 
-private suspend fun MoneyManagerDatabase.saved(
+private suspend fun LedgerDatabase.saved(
     request: ImportRequest,
     identities: Identities,
     expectedMark: String? = null,
@@ -121,7 +121,7 @@ private suspend fun MoneyManagerDatabase.saved(
     }
 
 /** Does the whole request inside the caller's transaction, and reports the difference it made. */
-private suspend fun MoneyManagerDatabase.run(
+private suspend fun LedgerDatabase.run(
     request: ImportRequest,
     identities: Identities,
     status: RequestStatus,
@@ -170,12 +170,12 @@ private suspend fun MoneyManagerDatabase.run(
     return basis.report(this, status, request).copy(typedSources = saved.map { it.key })
 }
 
-private suspend fun MoneyManagerDatabase.canChangeMatches(request: ImportRequest): Boolean =
+private suspend fun LedgerDatabase.canChangeMatches(request: ImportRequest): Boolean =
     request.files.isNotEmpty() || request.downloads.isNotEmpty() || request.sourceChanges.isNotEmpty() ||
         request.folderLinks.isNotEmpty() || request.edits.isNotEmpty() || request.typed.isNotEmpty() ||
         request.decisions.any { this.canChangeMatches(it) }
 
-internal suspend fun MoneyManagerDatabase.canChangeMatches(decision: RequestDecision): Boolean =
+internal suspend fun LedgerDatabase.canChangeMatches(decision: RequestDecision): Boolean =
     when (decision) {
         is RequestDecision.Categorise,
         is RequestDecision.SetAttribute,
@@ -217,13 +217,13 @@ internal suspend fun MoneyManagerDatabase.canChangeMatches(decision: RequestDeci
         }
     }
 
-private suspend fun MoneyManagerDatabase.change(
+private suspend fun LedgerDatabase.change(
     source: SourceKey,
     change: SourceChange,
     at: ChangeStamp,
 ) = require(this.changeFileSource(source, change, at)) { "Nothing to ${change.name.lowercase()} for ${source.value}" }
 
-private suspend fun MoneyManagerDatabase.edit(
+private suspend fun LedgerDatabase.edit(
     edit: Edit,
     at: ChangeStamp,
 ) {
@@ -295,7 +295,7 @@ private suspend fun MoneyManagerDatabase.edit(
     }
 }
 
-private suspend fun MoneyManagerDatabase.decide(
+private suspend fun LedgerDatabase.decide(
     decision: RequestDecision,
     at: ChangeStamp,
 ) {

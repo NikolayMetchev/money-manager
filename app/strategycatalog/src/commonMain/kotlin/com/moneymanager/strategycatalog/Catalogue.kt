@@ -9,7 +9,7 @@ import com.moneymanager.apiimporter.PlatformTransport
 import com.moneymanager.apiimporter.percentEncode
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.csvimporter.fileChecksum
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.CatalogueEntry
 import com.moneymanager.domain.model.CatalogueIndex
 import com.moneymanager.domain.model.CatalogueKind
@@ -89,7 +89,7 @@ data class CatalogueItem(
 
 /** Installs selected entries through the same strategy storage, import preview and location settings as local files. */
 class CatalogueInstaller(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
     private val device: Device,
     private val clock: () -> Instant = { Clock.System.now() },
 ) {
@@ -105,7 +105,7 @@ class CatalogueInstaller(
         val location = catalogueJson.decodeFromString<CatalogueLocation>(json)
         database.applyRequest(locationRequest(location)).requireSaved()
         rememberLocation(location)
-        return database.settingsQueries
+        return database.read.settingsQueries
             .calendarByName(location.name)
             .awaitAsOne()
             .id
@@ -174,12 +174,15 @@ class CatalogueInstaller(
             }
 
             CatalogueKind.ASSETS -> {
-                database.cataloguesQueries
+                database.read.cataloguesQueries
                     .activeCatalogueDocuments()
                     .awaitAsList()
                     .lastOrNull { it.name == name }
-                    ?.let { database.filesQueries.originalFile(it.source_id).awaitAsOneOrNull() }
-                    ?.decodeToString()
+                    ?.let {
+                        database.read.filesQueries
+                            .originalFile(it.source_id)
+                            .awaitAsOneOrNull()
+                    }?.decodeToString()
             }
         }
 
@@ -190,16 +193,21 @@ class CatalogueInstaller(
     suspend fun states(index: CatalogueIndex): List<CatalogueItem> =
         database.transactionWithResult {
             val added =
-                database.cataloguesQueries
+                database.read.cataloguesQueries
                     .addedFromCatalogue()
                     .awaitAsList()
                     .associate { (it.kind to it.name.lowercase()) to it.checksum }
             val strategies = StrategyFiles(database).stored().associateBy { it.name.lowercase() }
             val assets =
-                database.cataloguesQueries
+                database.read.cataloguesQueries
                     .activeCatalogueDocuments()
                     .awaitAsList()
-                    .associate { it.name to database.filesQueries.sourceChecksum(it.source_id).awaitAsOne() }
+                    .associate {
+                        it.name to
+                            database.read.filesQueries
+                                .sourceChecksum(it.source_id)
+                                .awaitAsOne()
+                    }
             index.entries.map { entry ->
                 val baseline = added[entry.kind.name to entry.name.lowercase()]
                 val here =
@@ -240,13 +248,18 @@ class CatalogueInstaller(
 
     /** The stored location of this name, written as a published one is. */
     private suspend fun locationFile(name: String): String? {
-        val calendar = database.settingsQueries.calendarByName(name).awaitAsOneOrNull() ?: return null
+        val calendar =
+            database.read.settingsQueries
+                .calendarByName(name)
+                .awaitAsOneOrNull() ?: return null
         return catalogueJson.encodeToString(
             CatalogueLocation(
                 calendar.name,
                 calendar.time_zone,
-                database.settingsQueries.calendarHolidays(calendar.id).awaitAsList(),
-                database.settingsQueries
+                database.read.settingsQueries
+                    .calendarHolidays(calendar.id)
+                    .awaitAsList(),
+                database.read.settingsQueries
                     .calendarWeekend(calendar.id)
                     .awaitAsList()
                     .map { DayOfWeek(it.toInt()).name },
@@ -259,7 +272,7 @@ class CatalogueInstaller(
         name: String,
         file: String,
     ) {
-        database.cataloguesQueries.saveAddedFromCatalogue(kind.name, name, fileChecksum(file.encodeToByteArray()))
+        database.write.cataloguesQueries.saveAddedFromCatalogue(kind.name, name, fileChecksum(file.encodeToByteArray()))
     }
 
     /** A catalogue of assets, or a names file from another database: the same list of entities, kept whole. */
@@ -269,14 +282,27 @@ class CatalogueInstaller(
         val bytes = json.encodeToByteArray()
         val key = SourceKey(fileChecksum(bytes))
         val time = clock()
-        val known = database.filesQueries.fileByChecksum(key.value).awaitAsOneOrNull()
+        val known =
+            database.read.filesQueries
+                .fileByChecksum(key.value)
+                .awaitAsOneOrNull()
         val old =
-            database.cataloguesQueries
+            database.read.cataloguesQueries
                 .activeCatalogueDocuments()
                 .awaitAsList()
                 .filter { it.name == catalogue.name && it.source_id != known }
-                .associate { SourceKey(database.filesQueries.sourceChecksum(it.source_id).awaitAsOne()) to SourceChange.REMOVE }
-        val removed = known != null && database.sourceLifecycleQueries.isSourceRemoved(known).awaitAsOne()
+                .associate {
+                    SourceKey(
+                        database.read.filesQueries
+                            .sourceChecksum(it.source_id)
+                            .awaitAsOne(),
+                    ) to SourceChange.REMOVE
+                }
+        val removed =
+            known != null &&
+                database.read.sourceLifecycleQueries
+                    .isSourceRemoved(known)
+                    .awaitAsOne()
         val files =
             if (known == null) {
                 listOf(

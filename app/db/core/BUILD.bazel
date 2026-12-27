@@ -1,23 +1,22 @@
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
-load("//bazel/kmp/sqldelight:sqldelight.bzl", "sqldelight_library")
 
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
-# gazelle:kmp_sqldelight_package com.moneymanager.database.sql
 # gazelle:kmp_keep_dep @maven_kmp//:sqldelight_sqlite_driver jvmTest
 # gazelle:kmp_keep_dep @maven_kmp//:sqldelight_sqlite_driver jvmMain
 # gazelle:kmp_export @maven_kmp//:kotlinx_io_core
+# gazelle:kmp_export //app/db/read/entities
+# gazelle:kmp_export //app/db/read/ledger
+# gazelle:kmp_export //app/db/read/sources
+# gazelle:kmp_export //app/db/read/decisions
+# gazelle:kmp_export //app/db/write/entities
+# gazelle:kmp_export //app/db/write/ledger
+# gazelle:kmp_export //app/db/write/sources
+# gazelle:kmp_export //app/db/write/decisions
+# gazelle:kmp_export //app/db/schema
 # gazelle:kmp_android_host_tests false
 # gazelle:kmp_device_test_srcs src/commonTest/kotlin
 # gazelle:kmp_keep_dep @maven_kmp//:androidx_test_runner androidDeviceTest
-
-sqldelight_library(
-    name = "sqldelight",
-    srcs = glob(["src/commonMain/sqldelight/**/*.sq"]),
-    module_name = "core",
-    package = "com.moneymanager.database.sql",
-    visibility = ["//visibility:public"],
-)
 
 kmp_library(
     name = "core",
@@ -47,7 +46,6 @@ kmp_library(
         "mingwX64",
     ],
     plugins = ["serialization"],
-    sqldelight = ":sqldelight",
     visibility = ["//visibility:public"],
     web_deps = [
         "//utils/sqlite3/driver",
@@ -58,7 +56,18 @@ kmp_library(
         "wasmJs",
         "js",
     ],
-    exports = ["@maven_kmp//:kotlinx_io_core"],
+    exports = [
+        "//app/db/read/decisions",
+        "//app/db/read/entities",
+        "//app/db/read/ledger",
+        "//app/db/read/sources",
+        "//app/db/schema",
+        "//app/db/write/decisions",
+        "//app/db/write/entities",
+        "//app/db/write/ledger",
+        "//app/db/write/sources",
+        "@maven_kmp//:kotlinx_io_core",
+    ],
     deps = [
         "//utils/bigdecimal",
         "//utils/coroutines",
@@ -89,6 +98,7 @@ kmp_test(
         "@maven_kmp//:kotlinx_io_core",
         "@maven_kmp//:sqldelight_runtime",
         "@maven_kmp//:kotlinx_datetime",
+        "//app/db/schema",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     keep_deps = [

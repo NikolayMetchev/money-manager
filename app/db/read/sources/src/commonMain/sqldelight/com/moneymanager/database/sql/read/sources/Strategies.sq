@@ -1,0 +1,81 @@
+availableStrategies:
+SELECT * FROM import_strategy
+WHERE NOT EXISTS (
+    SELECT 1 FROM import_strategy_removed WHERE import_strategy_removed.strategy_id = import_strategy.id
+)
+ORDER BY name;
+
+strategyByName:
+SELECT * FROM import_strategy WHERE name = ?;
+
+strategyIsUsed:
+SELECT EXISTS (SELECT 1 FROM source_reading WHERE strategy_id = :strategy_id)
+OR EXISTS (SELECT 1 FROM api_connection WHERE strategy_id = :strategy_id);
+
+connectionByName:
+SELECT * FROM api_connection WHERE name = ?;
+
+connections:
+SELECT api_connection.id, api_connection.name, import_strategy.name AS strategy_name,
+    EXISTS (SELECT 1 FROM api_connection_removed WHERE api_connection_removed.connection_id = api_connection.id) AS removed
+FROM api_connection JOIN import_strategy ON import_strategy.id = api_connection.strategy_id
+ORDER BY api_connection.name;
+
+readingsForSource:
+SELECT source_reading.change_id, import_strategy.name, source_reading_account.account_id,
+    source_reading_institution.institution, source_reading_matching_window.business_days
+FROM source_reading JOIN import_strategy ON import_strategy.id = source_reading.strategy_id
+LEFT JOIN source_reading_account ON source_reading_account.source_id = source_reading.source_id
+    AND source_reading_account.change_id = source_reading.change_id
+LEFT JOIN source_reading_institution ON source_reading_institution.source_id = source_reading.source_id
+    AND source_reading_institution.change_id = source_reading.change_id
+LEFT JOIN source_reading_matching_window ON source_reading_matching_window.source_id = source_reading.source_id
+    AND source_reading_matching_window.change_id = source_reading.change_id
+WHERE source_reading.source_id = ? ORDER BY source_reading.change_id DESC;
+
+-- What was last read by the strategy of this name, whether it is stored or built in.
+sourcesReadWithStrategy:
+SELECT source_id FROM source_strategy WHERE strategy = ? ORDER BY source_id;
+
+downloadsForConnection:
+SELECT source_id FROM download_connection WHERE connection_id = ? ORDER BY source_id;
+
+strategyIdByName:
+SELECT id FROM import_strategy WHERE name = ?;
+
+connectionStrategy:
+SELECT strategy_id FROM api_connection WHERE id = ?;
+
+libraryBaselines:
+SELECT name, checksum FROM strategy_library_baseline ORDER BY name;
+
+-- The account a person chose for the file, at the latest reading that had one.
+chosenAccount:
+SELECT account_id FROM source_reading_account WHERE source_id = ? ORDER BY change_id DESC LIMIT 1;
+
+-- The accounts the file's own lines are on, for a reading whose chosen account wasn't recorded.
+ownLineAccounts:
+SELECT DISTINCT entity_record_entity.entity_id
+FROM record_line
+JOIN record_line_account_record ON record_line_account_record.record_line_id = record_line.id
+JOIN entity_record_entity ON entity_record_entity.entity_record_id = record_line_account_record.account_record_id
+WHERE record_line.source_id = ? AND record_line.standing = 'OWN';
+
+unaskedConnections:
+SELECT connection_id FROM api_connection_unasked;
+
+connectionIsUsed:
+SELECT EXISTS (SELECT 1 FROM download_connection WHERE connection_id = ?);
+
+connectionIsRemoved:
+SELECT EXISTS (SELECT 1 FROM api_connection_removed WHERE connection_id = ?);
+
+connectionProblem:
+SELECT message FROM api_connection_problem WHERE connection_id = ?;
+
+connectionProblems:
+SELECT api_connection.name AS connection, import_strategy.name AS strategy, api_connection_problem.happened_at, api_connection_problem.message AS reason
+FROM api_connection_problem JOIN api_connection ON api_connection.id = api_connection_problem.connection_id
+JOIN import_strategy ON import_strategy.id = api_connection.strategy_id
+WHERE NOT EXISTS (SELECT 1 FROM api_connection_removed WHERE api_connection_removed.connection_id = api_connection.id)
+ORDER BY api_connection.name;

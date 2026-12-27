@@ -43,19 +43,19 @@ class CatalogueTest {
                 val saved = installer.previewEntities(catalogue).confirm()
                 assertEquals(RequestStatus.SAVED, saved.status)
                 val source =
-                    database.cataloguesQueries
+                    database.read.cataloguesQueries
                         .activeCatalogueDocuments()
                         .awaitAsOne()
                         .source_id
                 assertEquals(
                     catalogue,
-                    database.filesQueries
+                    database.read.filesQueries
                         .originalFile(source)
                         .awaitAsOne()
                         .decodeToString(),
                 )
                 assertTrue(
-                    database.cataloguesQueries
+                    database.read.cataloguesQueries
                         .catalogueEntries(source)
                         .awaitAsList()
                         .isEmpty(),
@@ -71,10 +71,15 @@ class CatalogueTest {
                 val reading = readFile(SourceFile("trade.csv", "Date,Amount\n2026-05-01,1\n".encodeToByteArray()), at, listOf(strategy))
                 val file = (reading as FileReading.Read).file
                 assertEquals(RequestStatus.SAVED, database.applyRequest(ImportRequest(listOf(file), at.onTestDevice())).status)
-                assertEquals(listOf(0L), database.cataloguesQueries.catalogueEntries(source).awaitAsList())
+                assertEquals(
+                    listOf(0L),
+                    database.read.cataloguesQueries
+                        .catalogueEntries(source)
+                        .awaitAsList(),
+                )
                 assertEquals(
                     listOf("Bitcoin"),
-                    database.entitiesQueries
+                    database.read.entitiesQueries
                         .entitiesOfKind("ASSET")
                         .awaitAsList()
                         .map { it.name },
@@ -105,14 +110,19 @@ class CatalogueTest {
                 installer.installStrategy(artifact)
                 assertEquals(
                     strategy.name,
-                    database.strategiesQueries
+                    database.read.strategiesQueries
                         .availableStrategies()
                         .awaitAsOne()
                         .name,
                 )
                 val location = CatalogueLocation("London", "Europe/London", listOf("2026-12-25"), listOf("SATURDAY", "SUNDAY"))
                 val id = installer.installLocation(Json.encodeToString(location))
-                assertEquals(listOf("2026-12-25"), database.settingsQueries.calendarHolidays(id).awaitAsList())
+                assertEquals(
+                    listOf("2026-12-25"),
+                    database.read.settingsQueries
+                        .calendarHolidays(id)
+                        .awaitAsList(),
+                )
             }
         }
 

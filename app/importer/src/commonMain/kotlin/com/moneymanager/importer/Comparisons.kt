@@ -4,7 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.TransactionIdentifier
 import com.moneymanager.importengineapi.AnswerAccount
@@ -73,14 +73,14 @@ internal fun timeOf(
     date: String,
 ): Instant = instant?.let(Instant::parse) ?: LocalDate.parse(date).atStartOfDayIn(TimeZone.UTC)
 
-internal suspend fun MoneyManagerDatabase.comparisonState(comparison: Long): ComparisonState {
+internal suspend fun LedgerDatabase.comparisonState(comparison: Long): ComparisonState {
     val identifiers =
-        matchingEvidenceQueries
+        read.matchingEvidenceQueries
             .allIdentifiers()
             .awaitAsList()
             // By hand until a Mappie release has Mr-Mappie/mappie#470: its mapper would not link on Wasm.
             .groupBy({ it.record_id }, { TransactionIdentifier(it.name, it.identifier_value) })
-    val rows = reconciliationQueries.comparisonLines(comparison).awaitAsList()
+    val rows = read.reconciliationQueries.comparisonLines(comparison).awaitAsList()
     val records =
         rows.groupBy { it.record_id }.map { [id, lines] ->
             val first = lines.first()
@@ -106,7 +106,7 @@ internal suspend fun MoneyManagerDatabase.comparisonState(comparison: Long): Com
     val [visible, carried] = newestWins(records)
     val links = this.comparisonLinks(comparison)
     val adoptions =
-        reconciliationQueries
+        read.reconciliationQueries
             .adoptions()
             .awaitAsList()
             .groupBy({ it.record_id }, { it.decision_id })
@@ -170,13 +170,25 @@ private class ComparisonLinks(
  * refused, and the name of exactly one account of ours is taken to be that one. A link to a merged account follows the
  * merge.
  */
-private suspend fun MoneyManagerDatabase.comparisonLinks(comparison: Long): ComparisonLinks {
-    val merges = entitiesQueries.activeMerges().awaitAsList().associate { it.entity_id to it.into_entity_id }
-    val decisions = reconciliationQueries.comparisonAccountDecisions(comparison).awaitAsList().groupBy { it.comparison_account_id }
+private suspend fun LedgerDatabase.comparisonLinks(comparison: Long): ComparisonLinks {
+    val merges =
+        read.entitiesQueries
+            .activeMerges()
+            .awaitAsList()
+            .associate { it.entity_id to it.into_entity_id }
+    val decisions =
+        read.reconciliationQueries
+            .comparisonAccountDecisions(comparison)
+            .awaitAsList()
+            .groupBy { it.comparison_account_id }
     // One that only a removed source named is in no list, as after an undo, so its name links nothing.
-    val gone = entitiesQueries.removedOnlyAccounts().awaitAsList().toSet()
+    val gone =
+        read.entitiesQueries
+            .removedOnlyAccounts()
+            .awaitAsList()
+            .toSet()
     val ours =
-        entitiesQueries
+        read.entitiesQueries
             .entitiesOfKind("ACCOUNT")
             .awaitAsList()
             .filter { it.id !in merges && it.id !in gone }
@@ -184,7 +196,7 @@ private suspend fun MoneyManagerDatabase.comparisonLinks(comparison: Long): Comp
     val links = mutableMapOf<Long, Set<Long>>()
     val linkDecisions = mutableMapOf<Pair<Long, Long>, MutableSet<Long>>()
     val rejections = mutableMapOf<Long, Set<Long>>()
-    val accounts = reconciliationQueries.comparisonAccounts(comparison).awaitAsList()
+    val accounts = read.reconciliationQueries.comparisonAccounts(comparison).awaitAsList()
     for (account in accounts) {
         val decided = decisions[account.id].orEmpty()
         val none = decided.filter { it.linked == 0L }
@@ -227,7 +239,7 @@ internal fun linkGroups(links: Map<Long, Set<Long>>): Pair<Map<Long, Long>, Map<
  * Their account is this one of ours, which may be one that is named for the first time. Several links are several
  * decisions, each undone by itself.
  */
-suspend fun MoneyManagerDatabase.linkComparisonAccount(
+suspend fun LedgerDatabase.linkComparisonAccount(
     comparison: String,
     name: String,
     account: AnswerAccount,
@@ -238,49 +250,55 @@ suspend fun MoneyManagerDatabase.linkComparisonAccount(
     if (account is AnswerAccount.Known) requireKind(account.account, EntityKind.ACCOUNT)
     val write: suspend (Long) -> Long = { change ->
         val ours = accountOfAnswer(account, change, at)
-        newUntargetedDecision(change).also { reconciliationQueries.linkComparisonAccount(it, theirs, ours) }
+        newUntargetedDecision(change).also { write.reconciliationQueries.linkComparisonAccount(it, theirs, ours) }
     }
     val quiet = account is AnswerAccount.Known && linkOnlyCompares(comparison)
     return if (quiet) decideShown(at, emptyList(), write) else decide(at, emptyList(), write)
 }
 
 /** Their account is none of ours, so it is not compared, and never taken to be one of ours by its name. */
-suspend fun MoneyManagerDatabase.rejectComparisonAccount(
+suspend fun LedgerDatabase.rejectComparisonAccount(
     comparison: String,
     name: String,
     at: ChangeStamp,
 ): Long {
     val theirs = this.comparisonAccount(comparison, name)
     val write: suspend (Long) -> Long = { change ->
-        newUntargetedDecision(change).also { reconciliationQueries.rejectComparisonAccount(it, theirs) }
+        newUntargetedDecision(change).also { write.reconciliationQueries.rejectComparisonAccount(it, theirs) }
     }
     return if (linkOnlyCompares(comparison)) decideShown(at, emptyList(), write) else decide(at, emptyList(), write)
 }
 
 /** We lack this event of a comparison, so its records count as claims, with our accounts through the links. */
-suspend fun MoneyManagerDatabase.adopt(
+suspend fun LedgerDatabase.adopt(
     record: Long,
     at: ChangeStamp,
 ): Long {
     val comparison =
-        requireNotNull(reconciliationQueries.comparisonOfRecord(record).awaitAsOneOrNull()) { "Only an event of a comparison is adopted" }
+        requireNotNull(read.reconciliationQueries.comparisonOfRecord(record).awaitAsOneOrNull()) {
+            "Only an event of a comparison is adopted"
+        }
     require(record in shownEvents(comparison)) { "A newer source of the comparison decides that moment" }
     return decide(at, listOf(record)) { change ->
-        newDecision(change, record).also { reconciliationQueries.adoptComparisonRecord(it) }
+        newDecision(change, record).also { write.reconciliationQueries.adoptComparisonRecord(it) }
     }
 }
 
-private suspend fun MoneyManagerDatabase.comparisonAccount(
+private suspend fun LedgerDatabase.comparisonAccount(
     comparison: String,
     name: String,
 ): Long {
-    val id = requireNotNull(reconciliationQueries.comparisonId(comparison).awaitAsOneOrNull()) { "No comparison $comparison" }
-    return requireNotNull(reconciliationQueries.comparisonAccountId(id, name).awaitAsOneOrNull()) { "$comparison has no account $name" }
+    val id = requireNotNull(read.reconciliationQueries.comparisonId(comparison).awaitAsOneOrNull()) { "No comparison $comparison" }
+    return requireNotNull(read.reconciliationQueries.comparisonAccountId(id, name).awaitAsOneOrNull()) {
+        "$comparison has no account $name"
+    }
 }
 
-private suspend fun MoneyManagerDatabase.newUntargetedDecision(change: Long): Long {
-    this.decisionsQueries.insertDecision(change)
-    return this.ledgerQueries.lastId().awaitAsOne()
+private suspend fun LedgerDatabase.newUntargetedDecision(change: Long): Long {
+    this.write.decisionsQueries.insertDecision(change)
+    return this.read.ledgerQueries
+        .lastId()
+        .awaitAsOne()
 }
 
 /** The adopted records of every comparison that count, and, for each of their lines, the account of ours it is about. */
@@ -290,17 +308,21 @@ internal class Adoptions(
     val carried: Map<Long, List<Long>>,
 )
 
-internal suspend fun MoneyManagerDatabase.adoptions(): Adoptions {
+internal suspend fun LedgerDatabase.adoptions(): Adoptions {
     val records = mutableSetOf<Long>()
     val accounts = mutableMapOf<Long, Long>()
     val carried = mutableMapOf<Long, List<Long>>()
-    val merges = entitiesQueries.activeMerges().awaitAsList().associate { it.entity_id to it.into_entity_id }
+    val merges =
+        read.entitiesQueries
+            .activeMerges()
+            .awaitAsList()
+            .associate { it.entity_id to it.into_entity_id }
     val chosen =
-        reconciliationQueries
+        read.reconciliationQueries
             .lineAccountsInForce()
             .awaitAsList()
             .associate { it.record_line_id to followEntityMerge(it.account_id, merges) }
-    for (comparison in reconciliationQueries.allComparisons().awaitAsList()) {
+    for (comparison in read.reconciliationQueries.allComparisons().awaitAsList()) {
         val state = this.comparisonState(comparison.id)
         for (record in state.visible.filter { state.adoptionsOf(it.id).isNotEmpty() }) {
             records += record.id

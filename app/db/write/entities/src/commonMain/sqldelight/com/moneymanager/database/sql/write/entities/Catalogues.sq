@@ -1,0 +1,9 @@
+saveCatalogueDocument:
+INSERT OR REPLACE INTO catalogue_document (source_id, name) VALUES (?, ?);
+
+saveCatalogueEntry:
+INSERT INTO catalogue_entry (source_id, position, record_id) VALUES (?, ?, ?);
+
+saveAddedFromCatalogue:
+INSERT INTO catalogue_added (kind, name, checksum) VALUES (?, ?, ?)
+ON CONFLICT (kind, name) DO UPDATE SET checksum = excluded.checksum;

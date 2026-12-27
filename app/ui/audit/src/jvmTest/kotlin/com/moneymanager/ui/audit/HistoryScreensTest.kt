@@ -9,7 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.importer.createCategory
 import com.moneymanager.presenter.core.Place
@@ -41,7 +41,7 @@ class HistoryScreensTest {
     private fun app(
         sample: Boolean = true,
         locked: String? = null,
-        seed: suspend (MoneyManagerDatabase, ChangeStamp) -> Unit = { _, _ -> },
+        seed: suspend (LedgerDatabase, ChangeStamp) -> Unit = { _, _ -> },
         test: ComposeUiTest.() -> Unit,
     ) {
         runBlocking {

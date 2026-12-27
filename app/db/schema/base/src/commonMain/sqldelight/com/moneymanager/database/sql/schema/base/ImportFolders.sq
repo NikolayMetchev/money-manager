@@ -1,0 +1,7 @@
+CREATE TABLE device (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- A random value that the installation made for itself and keeps in its own settings.
+    installation TEXT NOT NULL UNIQUE CHECK (length(installation) >= 32),
+    -- What people see: "Jo's laptop". Two devices can have the same one.
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0)
+);

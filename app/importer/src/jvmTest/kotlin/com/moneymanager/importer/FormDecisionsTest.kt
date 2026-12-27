@@ -4,7 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.EventTime
 import com.moneymanager.domain.model.Outcome
 import com.moneymanager.domain.model.SourceKey
@@ -70,7 +70,7 @@ class FormDecisionsTest {
         changes { database ->
             database.save(ImportRequest(listOf(file("Current", "Shop", "-10")), TIME))
             val asset =
-                database.entitiesQueries
+                database.read.entitiesQueries
                     .entitiesOfKind("ASSET")
                     .awaitAsList()
                     .single()
@@ -91,7 +91,7 @@ class FormDecisionsTest {
             )
             // One account, which the fee account is that of.
             val names =
-                database.entitiesQueries
+                database.read.entitiesQueries
                     .entitiesOfKind("ACCOUNT")
                     .awaitAsList()
                     .map { it.name }
@@ -112,7 +112,7 @@ class FormDecisionsTest {
             database.save(ImportRequest(time = TIME, decisions = both))
             assertEquals(
                 listOf("EUR", "EUR"),
-                database.ledgerQueries
+                database.read.ledgerQueries
                     .allLegs()
                     .awaitAsList()
                     .map { it.asset },
@@ -190,7 +190,7 @@ class FormDecisionsTest {
             database.save(ImportRequest(listOf(file("Current", "Shop", "-10")), TIME))
             val [record, transaction] = database.recordAndTransaction()
             // Outdated suggestions are worked out by the next match, and by nothing else.
-            database.suggestionsQueries.outdateSuggestions()
+            database.write.suggestionsQueries.outdateSuggestions()
             val given = database.save(ImportRequest(time = TIME, decisions = listOf(detail(record))))
             assertEquals(listOf("Merchant type" to "Restaurant"), database.details(transaction))
             assertTrue(given.changed)
@@ -199,7 +199,11 @@ class FormDecisionsTest {
             assertEquals(emptyList(), database.details(transaction))
             database.withdrawLast()
             assertEquals(listOf("Merchant type" to "Restaurant"), database.details(transaction))
-            assertTrue(database.suggestionsQueries.suggestionsAreOutdated().awaitAsOne())
+            assertTrue(
+                database.read.suggestionsQueries
+                    .suggestionsAreOutdated()
+                    .awaitAsOne(),
+            )
             assertEquals(3, database.versions(transaction).size)
         }
 
@@ -210,11 +214,15 @@ class FormDecisionsTest {
             val food = database.createCategory("Food", null, TIME)
             val changes = database.changes().size
             val records = database.records()
-            database.suggestionsQueries.outdateSuggestions()
+            database.write.suggestionsQueries.outdateSuggestions()
             database.decide(RequestDecision.Categorise(records, food))
             assertEquals(changes + 1, database.changes().size)
             assertEquals(listOf(food, food), database.categories())
-            assertTrue(database.suggestionsQueries.suggestionsAreOutdated().awaitAsOne())
+            assertTrue(
+                database.read.suggestionsQueries
+                    .suggestionsAreOutdated()
+                    .awaitAsOne(),
+            )
             database.save(database.undoRequest(database.changes().last(), TIME))
             assertEquals(listOf(null, null), database.categories())
         }
@@ -239,7 +247,7 @@ class FormDecisionsTest {
             assertEquals(RequestStatus.READY, database.previewRequest(request).report.status)
             assertEquals(
                 1,
-                database.categoriesQueries
+                database.read.categoriesQueries
                     .activeCategories()
                     .awaitAsList()
                     .size,
@@ -249,12 +257,17 @@ class FormDecisionsTest {
 
             assertEquals(changes + 1, database.changes().size)
             val made =
-                database.categoriesQueries
+                database.read.categoriesQueries
                     .activeCategories()
                     .awaitAsList()
                     .single { it.id != food }
             assertEquals("Groceries", made.name)
-            assertEquals(food, database.categoriesQueries.categoryParent(made.id).awaitAsOne())
+            assertEquals(
+                food,
+                database.read.categoriesQueries
+                    .categoryParent(made.id)
+                    .awaitAsOne(),
+            )
             assertEquals(listOf<Long?>(made.id, made.id), database.categories())
 
             // Taking back the payments' decisions leaves the category, which Set-up removes.
@@ -262,7 +275,7 @@ class FormDecisionsTest {
             assertEquals(listOf(null, null), database.categories())
             assertEquals(
                 2,
-                database.categoriesQueries
+                database.read.categoriesQueries
                     .activeCategories()
                     .awaitAsList()
                     .size,
@@ -317,7 +330,7 @@ class FormDecisionsTest {
             assertEquals(RequestStatus.SAVED, outcome.confirm().status)
             assertEquals(
                 "Lunch",
-                database.ledgerQueries
+                database.read.ledgerQueries
                     .transaction(transaction)
                     .awaitAsOne()
                     .description,
@@ -330,7 +343,10 @@ class FormDecisionsTest {
             database.save(ImportRequest(listOf(file("Current", "Shop", "-10"), file("Savings", "Cafe", "-5")), TIME))
             val before = database.legs()
             val other = database.recordOfSource("Savings")
-            val first = database.ledgerQueries.recordTransaction(database.recordOfSource("Current")).awaitAsOne()
+            val first =
+                database.read.ledgerQueries
+                    .recordTransaction(database.recordOfSource("Current"))
+                    .awaitAsOne()
             val request = ImportRequest(time = TIME, decisions = listOf(RequestDecision.CorrectDescription(other, "Lunch")))
             val changes = database.changes().size
             val outcome = database.applyUnlessMore(request, setOf(first))
@@ -362,33 +378,35 @@ class FormDecisionsTest {
     private fun FileBatch.copied(): FileBatch =
         FileBatch("Second.csv", rows, batch.copy(source = SourceKey("Second")), "Second".encodeToByteArray())
 
-    private suspend fun MoneyManagerDatabase.decide(decision: RequestDecision) =
-        save(ImportRequest(time = TIME, decisions = listOf(decision)))
+    private suspend fun LedgerDatabase.decide(decision: RequestDecision) = save(ImportRequest(time = TIME, decisions = listOf(decision)))
 
-    private suspend fun MoneyManagerDatabase.withdrawLast() =
+    private suspend fun LedgerDatabase.withdrawLast() =
         decide(
             RequestDecision.Withdraw(
-                decisionsQueries
+                read.decisionsQueries
                     .activeDecisions()
                     .awaitAsList()
                     .last(),
             ),
         )
 
-    private suspend fun MoneyManagerDatabase.voidReason(transaction: Long): String? =
-        ledgerQueries.transaction(transaction).awaitAsOne().void_reason
+    private suspend fun LedgerDatabase.voidReason(transaction: Long): String? =
+        read.ledgerQueries
+            .transaction(transaction)
+            .awaitAsOne()
+            .void_reason
 
-    private suspend fun MoneyManagerDatabase.details(transaction: Long): List<Pair<String, String>> =
-        attributesQueries
+    private suspend fun LedgerDatabase.details(transaction: Long): List<Pair<String, String>> =
+        read.attributesQueries
             .transactionAttributes(transaction)
             .awaitAsList()
             .map { it.type to it.value_ }
 
-    private suspend fun MoneyManagerDatabase.categories(): List<Long?> =
-        transactions().map { categoriesQueries.categoryOfTransaction(it).awaitAsOneOrNull() }
+    private suspend fun LedgerDatabase.categories(): List<Long?> =
+        transactions().map { read.categoriesQueries.categoryOfTransaction(it).awaitAsOneOrNull() }
 
-    private suspend fun MoneyManagerDatabase.recordOfSource(source: String): Long {
-        val file = filesQueries.fileByChecksum(source).awaitAsOne()
-        return records().single { decisionsQueries.recordSource(it).awaitAsOne() == file }
+    private suspend fun LedgerDatabase.recordOfSource(source: String): Long {
+        val file = read.filesQueries.fileByChecksum(source).awaitAsOne()
+        return records().single { read.decisionsQueries.recordSource(it).awaitAsOne() == file }
     }
 }

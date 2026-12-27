@@ -6,17 +6,21 @@ import com.moneymanager.importengineapi.ImportRequest
 
 /** A folder on the made-up computer that the card and bank statements were found in. */
 internal suspend fun SampleContext.addFolder() {
-    val queries = database.importFoldersQueries
-    val device = queries.deviceByInstallation(SAMPLE_DEVICE.installation).awaitAsOne().id
+    val reads = database.read.importFoldersQueries
+    val writes = database.write.importFoldersQueries
+    val device = reads.deviceByInstallation(SAMPLE_DEVICE.installation).awaitAsOne().id
     // In one transaction: the native driver reads on another connection, which knows no last id.
     val folder =
         database.transactionWithResult {
-            queries.insertFolder("Statements")
-            val made = database.ledgerQueries.lastId().awaitAsOne()
-            queries.saveLocalFolder(made, device, "/sample/Statements")
+            writes.insertFolder("Statements")
+            val made =
+                database.read.ledgerQueries
+                    .lastId()
+                    .awaitAsOne()
+            writes.saveLocalFolder(made, device, "/sample/Statements")
             made
         }
-    queries.setFolderAccount(folder, "Monzo", account("Monzo"))
+    writes.setFolderAccount(folder, "Monzo", account("Monzo"))
     val source = read(MARCUS_FILE, marcusCsv()).batch.source
     apply(
         ImportRequest(

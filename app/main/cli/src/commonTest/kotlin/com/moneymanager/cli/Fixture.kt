@@ -1,6 +1,6 @@
 package com.moneymanager.cli
 
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runTest
 import kotlin.test.assertEquals
@@ -27,7 +27,7 @@ internal class Fixture(
 /** Runs [block] against a new database that [seed] filled. */
 internal fun withFixture(
     installStrategies: Boolean = false,
-    seed: suspend (MoneyManagerDatabase) -> Unit = { seedQueryFixture(it, installStrategies) },
+    seed: suspend (LedgerDatabase) -> Unit = { seedQueryFixture(it, installStrategies) },
     block: suspend Fixture.() -> Unit,
 ): TestResult =
     runTest(timeout = 2.minutes) {

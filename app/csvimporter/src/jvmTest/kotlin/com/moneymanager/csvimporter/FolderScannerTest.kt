@@ -2,7 +2,7 @@ package com.moneymanager.csvimporter
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.Device
@@ -43,7 +43,7 @@ class FolderScannerTest {
                 files.clear()
                 fixture.local(folder)
                 assertTrue(
-                    database.importFoldersQueries
+                    database.read.importFoldersQueries
                         .notAdded(folder)
                         .awaitAsList()
                         .isEmpty(),
@@ -72,14 +72,22 @@ class FolderScannerTest {
                 assertEquals(1, preview.report.transactionsRemoved.size)
                 assertEquals(oldSource, fixture.source(local, "statement.csv"))
                 assertEquals(oldVersion, fixture.version(local, "statement.csv"))
-                assertFalse(database.sourceLifecycleQueries.isSourceRemoved(oldSource).awaitAsOne())
+                assertFalse(
+                    database.read.sourceLifecycleQueries
+                        .isSourceRemoved(oldSource)
+                        .awaitAsOne(),
+                )
                 val refused = fixture.local(local)
                 assertEquals(preview.report, refused.preview().report)
                 val kept = refused.preview(setOf(SourceKey(fileChecksum(A.encodeToByteArray()))))
                 assertEquals(emptyList(), kept.report.transactionsRemoved)
                 kept.confirm()
                 assertEquals(known, fixture.source(local, "statement.csv"))
-                assertFalse(database.sourceLifecycleQueries.isSourceRemoved(oldSource).awaitAsOne())
+                assertFalse(
+                    database.read.sourceLifecycleQueries
+                        .isSourceRemoved(oldSource)
+                        .awaitAsOne(),
+                )
                 assertFalse(
                     fixture
                         .local(local)
@@ -119,7 +127,11 @@ class FolderScannerTest {
                 val replacement = fixture.local(folder).preview()
                 assertEquals(1, replacement.report.transactionsRemoved.size)
                 replacement.confirm()
-                assertTrue(database.sourceLifecycleQueries.isSourceRemoved(sourceA).awaitAsOne())
+                assertTrue(
+                    database.read.sourceLifecycleQueries
+                        .isSourceRemoved(sourceA)
+                        .awaitAsOne(),
+                )
             }
         }
 
@@ -144,7 +156,11 @@ class FolderScannerTest {
                 val retry = fixture.local(local).preview()
                 assertEquals(first.report, retry.report)
                 retry.confirm()
-                assertFalse(database.sourceLifecycleQueries.isSourceRemoved(old).awaitAsOne())
+                assertFalse(
+                    database.read.sourceLifecycleQueries
+                        .isSourceRemoved(old)
+                        .awaitAsOne(),
+                )
                 assertEquals(old, fixture.source(drive, "copy.csv"))
                 assertEquals(fixture.source(drive, "known.csv"), fixture.source(local, "statement.csv"))
             }
@@ -182,7 +198,7 @@ class FolderScannerTest {
         }
 
     private class Folders(
-        private val database: MoneyManagerDatabase,
+        private val database: LedgerDatabase,
     ) {
         val backend = MemoryFolders()
         private val scanner = FolderScanner(database, backend::open, backend::open, LAPTOP) { Instant.parse("2026-06-01T00:00:00Z") }
@@ -193,22 +209,28 @@ class FolderScannerTest {
             )
 
         suspend fun addLocal(ref: String): Long {
-            database.importFoldersQueries.registerDevice(LAPTOP.installation, LAPTOP.name)
+            database.write.importFoldersQueries.registerDevice(LAPTOP.installation, LAPTOP.name)
             val device =
-                database.importFoldersQueries
+                database.read.importFoldersQueries
                     .deviceByInstallation(LAPTOP.installation)
                     .awaitAsOne()
                     .id
-            database.importFoldersQueries.insertFolder(ref)
-            val folder = database.ledgerQueries.lastId().awaitAsOne()
-            database.importFoldersQueries.saveLocalFolder(folder, device, ref)
+            database.write.importFoldersQueries.insertFolder(ref)
+            val folder =
+                database.read.ledgerQueries
+                    .lastId()
+                    .awaitAsOne()
+            database.write.importFoldersQueries.saveLocalFolder(folder, device, ref)
             return folder
         }
 
         suspend fun addDrive(ref: String): Long {
-            database.importFoldersQueries.insertFolder(ref)
-            val folder = database.ledgerQueries.lastId().awaitAsOne()
-            database.importFoldersQueries.saveDriveFolder(folder, ref)
+            database.write.importFoldersQueries.insertFolder(ref)
+            val folder =
+                database.read.ledgerQueries
+                    .lastId()
+                    .awaitAsOne()
+            database.write.importFoldersQueries.saveDriveFolder(folder, ref)
             return folder
         }
 
@@ -220,7 +242,7 @@ class FolderScannerTest {
             folder: Long,
             key: String,
         ): String =
-            database.importFoldersQueries
+            database.read.importFoldersQueries
                 .folderFile(folder, key)
                 .awaitAsOne()
                 .version
@@ -229,8 +251,13 @@ class FolderScannerTest {
             folder: Long,
             key: String,
         ): Long {
-            val known = database.importFoldersQueries.folderFile(folder, key).awaitAsOne()
-            return database.importFoldersQueries.folderFileSource(known.id).awaitAsOne()
+            val known =
+                database.read.importFoldersQueries
+                    .folderFile(folder, key)
+                    .awaitAsOne()
+            return database.read.importFoldersQueries
+                .folderFileSource(known.id)
+                .awaitAsOne()
         }
     }
 

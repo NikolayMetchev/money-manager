@@ -1,15 +1,18 @@
 package com.moneymanager.database
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.database.sql.MoneyManagerDatabase
 
 /**
  * Where the fees charged to each account go, with every account as it is after merges. An account keeps its own fee account
  * when others are merged into it. If it has none, it uses the one of the first of them that has.
  */
-suspend fun MoneyManagerDatabase.feeAccountsInForce(): Map<Long, Long> {
+suspend fun LedgerDatabase.feeAccountsInForce(): Map<Long, Long> {
     val merges = mergesInForce()
-    val links = entitiesQueries.feeAccountLinks().awaitAsList().map { it.account_id to it.fee_account_id }
+    val links =
+        read.entitiesQueries
+            .feeAccountLinks()
+            .awaitAsList()
+            .map { it.account_id to it.fee_account_id }
     return links
         .map { [account, fees] -> account to survivorOf(fees, merges) }
         // A link to what has since become the account itself says nothing.
@@ -21,8 +24,8 @@ suspend fun MoneyManagerDatabase.feeAccountsInForce(): Map<Long, Long> {
  * The location of each account that has one, with every account as it is after merges: its own, else that of one merged
  * into it.
  */
-suspend fun MoneyManagerDatabase.accountLocationsInForce(): Map<Long, Long> =
-    settingsQueries
+suspend fun LedgerDatabase.accountLocationsInForce(): Map<Long, Long> =
+    read.settingsQueries
         .accountLocations()
         .awaitAsList()
         .map { it.account_id to it.holiday_calendar_id }
@@ -48,5 +51,8 @@ fun <T> List<Pair<Long, T>>.ownFirst(merges: Map<Long, Long>): Map<Long, T> {
     return inForce
 }
 
-private suspend fun MoneyManagerDatabase.mergesInForce(): Map<Long, Long> =
-    entitiesQueries.activeMerges().awaitAsList().associate { it.entity_id to it.into_entity_id }
+private suspend fun LedgerDatabase.mergesInForce(): Map<Long, Long> =
+    read.entitiesQueries
+        .activeMerges()
+        .awaitAsList()
+        .associate { it.entity_id to it.into_entity_id }

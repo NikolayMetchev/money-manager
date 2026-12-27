@@ -1,9 +1,9 @@
 package com.moneymanager.csvimporter
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.saveHolidayCalendar
 import com.moneymanager.database.setLedgerDefaultLocation
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.Fact
@@ -72,7 +72,7 @@ class AmericanExpressSantanderTest {
                 database.import(qifFile("amex-october.qif", october))
                 database.import(qifFile("amex-november.qif", november))
                 val tesco =
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .allLegs()
                         .awaitAsList()
                         .filter { it.account == "TESCO STORES" }
@@ -114,7 +114,7 @@ class AmericanExpressSantanderTest {
                 database.reimport(first)
                 assertEquals(
                     listOf(record to "Paid from Santander"),
-                    database.decisionsQueries
+                    database.read.decisionsQueries
                         .descriptionsInForce()
                         .awaitAsList()
                         .map { it.record_id to it.description },
@@ -154,7 +154,7 @@ class AmericanExpressSantanderTest {
                 database.import(santander(weekApart))
                 database.import(amexQif(weekApart))
                 val intoCard =
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .allLegs()
                         .awaitAsList()
                         .filter { it.account == database.card() && it.amount == "2087.67" }
@@ -176,7 +176,7 @@ class AmericanExpressSantanderTest {
         val reference: String? = null,
     )
 
-    private suspend fun MoneyManagerDatabase.importBankAndBothCardStatements(): Pair<SourceKey, SourceKey> {
+    private suspend fun LedgerDatabase.importBankAndBothCardStatements(): Pair<SourceKey, SourceKey> {
         import(santander(payments2020))
         val first = import(amexQif(payments2020))
         val second = import(amexPdf(payments2020))
@@ -184,14 +184,14 @@ class AmericanExpressSantanderTest {
         return first to second
     }
 
-    private suspend fun MoneyManagerDatabase.import(file: FileBatch): SourceKey {
+    private suspend fun LedgerDatabase.import(file: FileBatch): SourceKey {
         val result = applyRequest(ImportRequest(listOf(file), AT.onTestDevice()))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
         return file.batch.source
     }
 
     /** What re-importing a file is: removing it, and reading it again. */
-    private suspend fun MoneyManagerDatabase.reimport(source: SourceKey) {
+    private suspend fun LedgerDatabase.reimport(source: SourceKey) {
         for (change in listOf(SourceChange.REMOVE, SourceChange.RESTORE)) {
             assertEquals(
                 RequestStatus.SAVED,
@@ -200,36 +200,41 @@ class AmericanExpressSantanderTest {
         }
     }
 
-    private suspend fun MoneyManagerDatabase.atLondon() {
+    private suspend fun LedgerDatabase.atLondon() {
         val holidays = listOf("2021-04-02", "2021-04-05").map(LocalDate::parse).toSet()
         setLedgerDefaultLocation(saveHolidayCalendar("London", TimeZoneContext.System.get("Europe/London"), holidays))
     }
 
     /** The card's account: Santander calls it "AMERICAN EXPRESS", and its own statements "American Express". */
-    private suspend fun MoneyManagerDatabase.card(): String =
-        ledgerQueries
+    private suspend fun LedgerDatabase.card(): String =
+        read.ledgerQueries
             .allLegs()
             .awaitAsList()
             .map { it.account }
             .distinct()
             .single { it.equals("American Express", ignoreCase = true) }
 
-    private suspend fun MoneyManagerDatabase.recordsOf(source: SourceKey): List<Long> =
-        ledgerQueries
+    private suspend fun LedgerDatabase.recordsOf(source: SourceKey): List<Long> =
+        read.ledgerQueries
             .transactionsForAccount(card())
             .awaitAsList()
-            .flatMap { ledgerQueries.transactionRecords(it.id).awaitAsList() }
-            .filter { record -> record.source_id == filesQueries.fileByChecksum(source.value).awaitAsList().single() }
-            .map { it.id }
+            .flatMap { read.ledgerQueries.transactionRecords(it.id).awaitAsList() }
+            .filter { record ->
+                record.source_id ==
+                    read.filesQueries
+                        .fileByChecksum(source.value)
+                        .awaitAsList()
+                        .single()
+            }.map { it.id }
             .distinct()
 
-    private suspend fun MoneyManagerDatabase.assertEachPaymentCountedOnceFromTheBank(
+    private suspend fun LedgerDatabase.assertEachPaymentCountedOnceFromTheBank(
         payments: List<Payment>,
         cardRecords: Int = 1,
     ) {
         val card = card()
         val transactions =
-            ledgerQueries
+            read.ledgerQueries
                 .transactionsForAccount(card)
                 .awaitAsList()
                 .map { it.id }
@@ -237,11 +242,14 @@ class AmericanExpressSantanderTest {
         for (payment in payments) {
             val paying =
                 transactions.filter { id ->
-                    ledgerQueries.transactionLegs(id).awaitAsList().any { it.account == card && it.amount == payment.amount }
+                    read.ledgerQueries
+                        .transactionLegs(id)
+                        .awaitAsList()
+                        .any { it.account == card && it.amount == payment.amount }
                 }
             assertEquals(1, paying.size, "£${payment.amount} counts once")
             val legs =
-                ledgerQueries
+                read.ledgerQueries
                     .transactionLegs(paying.single())
                     .awaitAsList()
                     .map { it.account to it.amount }
@@ -249,7 +257,10 @@ class AmericanExpressSantanderTest {
             assertEquals(setOf("Santander" to "-${payment.amount}", card to payment.amount), legs, "£${payment.amount} is from the bank")
             assertEquals(
                 1 + cardRecords,
-                ledgerQueries.transactionRecords(paying.single()).awaitAsList().size,
+                read.ledgerQueries
+                    .transactionRecords(paying.single())
+                    .awaitAsList()
+                    .size,
                 "every statement's record is kept",
             )
         }

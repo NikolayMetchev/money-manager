@@ -2,9 +2,9 @@ package com.moneymanager.importdirectory
 
 import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.database.Ledger
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.LedgerLockedException
 import com.moneymanager.database.onCopy
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.write
 import com.moneymanager.importengineapi.ImportReport
 import com.moneymanager.importengineapi.ImportRequest
@@ -53,7 +53,7 @@ internal suspend fun untilCurrent(work: suspend () -> Change): Change {
 private const val TRIES = 3
 
 /** Works out [work] on a copy of the ledger, for what makes its request from what the database holds. */
-suspend fun Ledger.changeOnCopy(work: suspend (MoneyManagerDatabase) -> ImportPreview): Change {
+suspend fun Ledger.changeOnCopy(work: suspend (LedgerDatabase) -> ImportPreview): Change {
     // The copy has no lock, so it is asked here.
     writeLock?.let {
         val refused = ImportPreview.refused(LedgerLockedException(it)).report

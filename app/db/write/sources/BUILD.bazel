@@ -1,0 +1,35 @@
+load("//bazel/kmp:defs.bzl", "kmp_library")
+load("//bazel/kmp/sqldelight:sqldelight.bzl", "sqldelight_library")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_export //app/db/schema
+# gazelle:kmp_sqldelight_package com.moneymanager.database.sql.write.sources
+# gazelle:kmp_sqldelight_dep //app/db/schema:sqldelight
+
+sqldelight_library(
+    name = "sqldelight",
+    srcs = glob(["src/commonMain/sqldelight/**/*.sq"]),
+    module_name = "sources",
+    package = "com.moneymanager.database.sql.write.sources",
+    visibility = ["//visibility:public"],
+    deps = ["//app/db/schema:sqldelight"],
+)
+
+kmp_library(
+    name = "sources",
+    android = True,
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    sqldelight = ":sqldelight",
+    visibility = ["//visibility:public"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    exports = ["//app/db/schema"],
+)

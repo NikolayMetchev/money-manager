@@ -175,7 +175,7 @@ class StrategySharingTest {
                     assertEquals(listOf("Other Bank"), StrategyFiles(second).stored().map { it.name })
                     assertEquals(
                         listOf("Other Bank"),
-                        second.strategiesQueries
+                        second.read.strategiesQueries
                             .libraryBaselines()
                             .awaitAsList()
                             .map { it.name },

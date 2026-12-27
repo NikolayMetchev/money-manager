@@ -3,8 +3,8 @@ package com.moneymanager.importdirectory
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.database.Ledger
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.LedgerLockedException
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.Device
 import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.importengineapi.ImportReport
@@ -19,7 +19,7 @@ import com.moneymanager.strategycatalog.StrategyFiles
  * settle. Make one for a run, call what is wanted, then take the [outcome].
  */
 class ImportRun private constructor(
-    val database: MoneyManagerDatabase,
+    val database: LedgerDatabase,
     val device: Device,
     private val setAsideBefore: Set<Long>,
     private val decisionsBefore: Set<Long>,
@@ -72,7 +72,7 @@ class ImportRun private constructor(
     internal suspend fun fileStrategies(): List<Strategy> = database.fileStrategies()
 
     suspend fun outcome(): ImportOutcome {
-        database.ledgerQueries
+        database.read.ledgerQueries
             .setAsideRecords()
             .awaitAsList()
             .filter { it.record_id !in setAsideBefore }
@@ -96,7 +96,7 @@ class ImportRun private constructor(
     }
 
     private suspend fun decisions(): Set<Long> =
-        database.decisionsQueries
+        database.read.decisionsQueries
             .decisionsForReview()
             .awaitAsList()
             .map { it.decision_id }
@@ -117,19 +117,19 @@ class ImportRun private constructor(
 
         /** Of a database that is known to take changes. */
         internal suspend fun on(
-            database: MoneyManagerDatabase,
+            database: LedgerDatabase,
             device: Device,
             ledger: Ledger? = null,
         ): ImportRun =
             ImportRun(
                 database,
                 device,
-                database.ledgerQueries
+                database.read.ledgerQueries
                     .setAsideRecords()
                     .awaitAsList()
                     .map { it.record_id }
                     .toSet(),
-                database.decisionsQueries
+                database.read.decisionsQueries
                     .decisionsForReview()
                     .awaitAsList()
                     .map { it.decision_id }
@@ -149,12 +149,12 @@ internal fun SourceReport.status(): RunStatus =
     }
 
 /** The strategies for files of this database. */
-suspend fun MoneyManagerDatabase.fileStrategies(): List<Strategy> {
+suspend fun LedgerDatabase.fileStrategies(): List<Strategy> {
     val stored = StrategyFiles(this).stored()
     val own = stored.filterIsInstance<StoredStrategy.Readable>().map { it.strategy }
     // One that can't be read keeps its name: the built-in one would read the files differently without a word.
     val names =
-        queriesQueries
+        read.queriesQueries
             .strategyList()
             .awaitAsList()
             .map { it.name.lowercase() }

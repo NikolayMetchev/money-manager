@@ -1,7 +1,7 @@
 package com.moneymanager.query
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
@@ -89,8 +89,8 @@ internal fun statement(
     return FileBatch("$source.csv", rowed.indices.associate { SourceRow(0, it + 1) to listOf(source) }, batch, source.encodeToByteArray())
 }
 
-internal suspend fun MoneyManagerDatabase.import(vararg files: FileBatch) {
+internal suspend fun LedgerDatabase.import(vararg files: FileBatch) {
     applyRequest(ImportRequest(files.toList(), NOW.onTestDevice())).requireSaved()
 }
 
-internal fun engineLedger(test: suspend (MoneyManagerDatabase) -> Unit) = runTest { withInMemoryLedger { test(it) } }
+internal fun engineLedger(test: suspend (LedgerDatabase) -> Unit) = runTest { withInMemoryLedger { test(it) } }

@@ -17,21 +17,29 @@ class ArrangingTest {
             withInMemoryLedger { database ->
                 val london = database.saveHolidayCalendar("London", TimeZone.UTC, emptySet())
                 val gulf = database.saveHolidayCalendar("Gulf", TimeZone.UTC, emptySet(), setOf(DayOfWeek.FRIDAY))
-                assertEquals(listOf(5L), database.settingsQueries.calendarWeekend(gulf).awaitAsList())
+                assertEquals(
+                    listOf(5L),
+                    database.read.settingsQueries
+                        .calendarWeekend(gulf)
+                        .awaitAsList(),
+                )
                 database.setLedgerDefaultLocation(london)
-                database.entitiesQueries.insertEntity("ACCOUNT", "Bank")
-                val bank = database.ledgerQueries.lastId().awaitAsOne()
-                database.entitiesQueries.insertAccount(bank)
-                database.settingsQueries.setAccountLocation(bank, gulf)
+                database.write.entitiesQueries.insertEntity("ACCOUNT", "Bank")
+                val bank =
+                    database.read.ledgerQueries
+                        .lastId()
+                        .awaitAsOne()
+                database.write.entitiesQueries.insertAccount(bank)
+                database.write.settingsQueries.setAccountLocation(bank, gulf)
 
                 assertFailsWith<IllegalArgumentException> { database.removeHolidayCalendar(london) }
                 val used = assertFailsWith<IllegalArgumentException> { database.removeHolidayCalendar(gulf) }
                 assertTrue("Bank" in used.message.orEmpty())
-                database.settingsQueries.clearAccountLocation(bank)
+                database.write.settingsQueries.clearAccountLocation(bank)
                 database.removeHolidayCalendar(gulf)
                 assertEquals(
                     listOf("London"),
-                    database.settingsQueries
+                    database.read.settingsQueries
                         .holidayCalendars()
                         .awaitAsList()
                         .map { it.name },
@@ -46,15 +54,25 @@ class ArrangingTest {
                 val strategy = database.saveImportStrategy("Bank", "{}")
                 val connection = database.registerConnection("Alice", strategy)
                 database.removeConnection(connection)
-                assertEquals(emptyList(), database.strategiesQueries.connections().awaitAsList())
+                assertEquals(
+                    emptyList(),
+                    database.read.strategiesQueries
+                        .connections()
+                        .awaitAsList(),
+                )
 
                 val again = database.registerConnection("Alice", strategy)
-                database.strategiesQueries.hideConnection(again)
-                assertEquals(emptyList(), database.queriesQueries.connectionList().awaitAsList())
+                database.write.strategiesQueries.hideConnection(again)
+                assertEquals(
+                    emptyList(),
+                    database.read.queriesQueries
+                        .connectionList()
+                        .awaitAsList(),
+                )
                 assertEquals(again, database.registerConnection("alice", strategy))
                 assertEquals(
                     1,
-                    database.queriesQueries
+                    database.read.queriesQueries
                         .connectionList()
                         .awaitAsList()
                         .size,

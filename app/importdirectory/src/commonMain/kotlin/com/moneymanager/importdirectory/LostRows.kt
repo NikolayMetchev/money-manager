@@ -2,7 +2,7 @@ package com.moneymanager.importdirectory
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.csvimporter.Replacement
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.importengineapi.DownloadBatch
 import com.moneymanager.importengineapi.FileBatch
 
@@ -13,7 +13,7 @@ private typealias Cells = Map<Int, String>
  * Why saving [file], a new reading of the bytes of the stored [source], would lose what rows of it already gave because they
  * can't be read now, or null when it wouldn't. A row that a rule skips is read, so removing what it gave is meant.
  */
-internal suspend fun MoneyManagerDatabase.lostRows(
+internal suspend fun LedgerDatabase.lostRows(
     source: Long,
     file: FileBatch,
 ): String? {
@@ -35,7 +35,7 @@ internal suspend fun MoneyManagerDatabase.lostRows(
  * unread in the old one. Whether such a row was in the old one, read, can't be told once a cell of it differs. Null when
  * there are none.
  */
-internal suspend fun MoneyManagerDatabase.newlyUnread(replacement: Replacement): String? {
+internal suspend fun LedgerDatabase.newlyUnread(replacement: Replacement): String? {
     val now =
         replacement.file?.let(::unreadRows)
             ?: replacement.stored?.let { unreadRows(it) }.orEmpty()
@@ -54,14 +54,14 @@ private class StoredRow(
     val reason: String?,
 )
 
-private suspend fun MoneyManagerDatabase.storedRows(source: Long): List<StoredRow> {
-    val results = filesQueries.rowResults(source).awaitAsList()
+private suspend fun LedgerDatabase.storedRows(source: Long): List<StoredRow> {
+    val results = read.filesQueries.rowResults(source).awaitAsList()
     val cells =
         results
             .map { it.sheet }
             .distinct()
             .flatMap { sheet ->
-                filesQueries
+                read.filesQueries
                     .sheetCells(source, sheet, 0, Long.MAX_VALUE)
                     .awaitAsList()
                     .groupBy { sheet to it.row_number }
@@ -71,7 +71,7 @@ private suspend fun MoneyManagerDatabase.storedRows(source: Long): List<StoredRo
 }
 
 /** The rows of a stored file that couldn't be read, and why. */
-private suspend fun MoneyManagerDatabase.unreadRows(source: Long): List<Pair<Cells, String>> =
+private suspend fun LedgerDatabase.unreadRows(source: Long): List<Pair<Cells, String>> =
     storedRows(source).mapNotNull { row -> row.reason?.let { row.cells to it } }
 
 private fun unreadRows(file: FileBatch): List<Pair<Cells, String>> =
@@ -84,19 +84,19 @@ private fun filled(values: List<String>): Cells =
         .associate { it.index to it.value }
 
 /** As [lostRows], for a new reading of the responses of the stored download [source]. */
-internal suspend fun MoneyManagerDatabase.lostItems(
+internal suspend fun LedgerDatabase.lostItems(
     source: Long,
     download: DownloadBatch,
 ): String? {
     if (download.batch.unread.isEmpty()) return null
-    val requests = downloadsQueries.requestIds(source).awaitAsList()
+    val requests = read.downloadsQueries.requestIds(source).awaitAsList()
     val unread =
         download.batch.unread.associate { item ->
             val place = download.items.getValue(item.row)
             (requests[place.response] to place.path) to item.reason
         }
     val lost =
-        downloadsQueries
+        read.downloadsQueries
             .itemsRead(source)
             .awaitAsList()
             .mapNotNull { unread[it.request_id to it.path] }

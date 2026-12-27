@@ -4,7 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.csvimporter.StrategyException
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.csvimporter.fileChecksum
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.remotestorage.RemoteFile
 import com.moneymanager.remotestorage.RemoteStorageProvider
 
@@ -43,7 +43,7 @@ data class LibraryItem(
  * changed is a conflict until a person keeps one.
  */
 class StrategyLibrary(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
     private val folder: RemoteStorageProvider,
 ) {
     private val files = StrategyFiles(database)
@@ -93,19 +93,19 @@ class StrategyLibrary(
 
     private suspend fun remove(pair: Entry) {
         folder.delete(requireNotNull(pair.remote).id)
-        database.strategiesQueries.forgetLibraryBaseline(pair.name)
+        database.write.strategiesQueries.forgetLibraryBaseline(pair.name)
     }
 
     private suspend fun removeHere(name: String) {
         files.remove(name)
-        database.strategiesQueries.forgetLibraryBaseline(name)
+        database.write.strategiesQueries.forgetLibraryBaseline(name)
     }
 
     private suspend fun agree(
         name: String,
         copy: StoredStrategy.Readable?,
     ) {
-        val queries = database.strategiesQueries
+        val queries = database.write.strategiesQueries
         if (copy == null) {
             queries.forgetLibraryBaseline(name)
         } else {
@@ -129,7 +129,7 @@ class StrategyLibrary(
                 .filter { it.name.endsWith(SUFFIX) }
                 .associateBy { it.name.removeSuffix(SUFFIX).lowercase() }
         val saved =
-            database.strategiesQueries
+            database.read.strategiesQueries
                 .libraryBaselines()
                 .awaitAsList()
                 .associateBy { it.name.lowercase() }

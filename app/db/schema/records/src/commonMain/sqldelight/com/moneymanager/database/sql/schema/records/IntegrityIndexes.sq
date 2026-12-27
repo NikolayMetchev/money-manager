@@ -1,0 +1,1 @@
+CREATE INDEX idx_record_line_record_source ON record_line(record_id, source_id);

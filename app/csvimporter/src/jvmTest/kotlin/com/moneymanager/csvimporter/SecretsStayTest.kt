@@ -5,8 +5,8 @@ import com.moneymanager.apiimporter.Downloader
 import com.moneymanager.apiimporter.tryServer
 import com.moneymanager.credentialvault.bundleOrNull
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.saveImportStrategy
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.strategycatalog.StrategyFiles
 import com.sun.net.httpserver.HttpServer
@@ -67,7 +67,7 @@ class SecretsStayTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.moved(url: String) = saveImportStrategy("Bank", definition(url))
+    private suspend fun LedgerDatabase.moved(url: String) = saveImportStrategy("Bank", definition(url))
 
     @Test
     fun `a strategy that changed or came from someone else is sent nothing until the person agrees`() =

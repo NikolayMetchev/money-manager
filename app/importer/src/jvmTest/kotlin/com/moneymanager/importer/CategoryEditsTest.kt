@@ -18,8 +18,9 @@ class CategoryEditsTest {
     fun `category tree changes and refund inheritance preserve history and balances`() =
         runTest {
             withInMemoryLedger { database ->
-                val ledger = database.ledgerQueries
-                val categories = database.categoriesQueries
+                val ledger = database.read.ledgerQueries
+                val categoriesReads = database.read.categoriesQueries
+                val categoriesWrites = database.write.categoriesQueries
                 val groceriesRoot = database.createCategory("Food", null, TIME)
                 val groceries = database.createCategory("Groceries", groceriesRoot, TIME)
                 val travel = database.createCategory("Travel", null, TIME)
@@ -37,11 +38,11 @@ class CategoryEditsTest {
                         .transaction_id
                 val purchaseRecords = ledger.transactionRecords(purchase).awaitAsList()
                 assertEquals(2, purchaseRecords.size)
-                val identifier = database.matchingEvidenceQueries
+                val identifier = database.write.matchingEvidenceQueries
                 identifier.insertIdentifierType("Receipt")
                 for (record in purchaseRecords) identifier.saveIdentifier(record.id, "receipt-1", "Receipt")
                 database.categorise(listOf(database.recordIn(purchase)), groceries, TIME)
-                assertEquals(groceries, categories.categoryOfTransaction(purchase).awaitAsOne())
+                assertEquals(groceries, categoriesReads.categoryOfTransaction(purchase).awaitAsOne())
 
                 assertTrue(database.applyRequest(ImportRequest(listOf(file("Other bank", "Shop", "10")), TIME)).changed)
                 val refund =
@@ -52,32 +53,35 @@ class CategoryEditsTest {
                         .distinct()
                         .single { it != purchase }
                 val refundRecord = ledger.transactionRecords(refund).awaitAsOne().id
-                categories.saveRefundIdentifierByName(refundRecord, "receipt-1", "Receipt")
-                assertEquals(purchase, categories.purchaseTransaction(refund).awaitAsOne().purchase_id)
-                assertEquals(groceries, categories.categoryOfTransaction(refund).awaitAsOne())
+                categoriesWrites.saveRefundIdentifierByName(refundRecord, "receipt-1", "Receipt")
+                assertEquals(purchase, categoriesReads.purchaseTransaction(refund).awaitAsOne().purchase_id)
+                assertEquals(groceries, categoriesReads.categoryOfTransaction(refund).awaitAsOne())
                 val amounts = ledger.allLegs().awaitAsList()
 
                 // An explicit category or an explicit none overrides purchase inheritance.
                 database.categorise(listOf(database.recordIn(refund)), travel, TIME)
-                assertEquals(travel, categories.categoryOfTransaction(refund).awaitAsOne())
+                assertEquals(travel, categoriesReads.categoryOfTransaction(refund).awaitAsOne())
                 database.categorise(listOf(database.recordIn(refund)), null, TIME)
-                assertNull(categories.categoryOfTransaction(refund).awaitAsOneOrNull())
+                assertNull(categoriesReads.categoryOfTransaction(refund).awaitAsOneOrNull())
 
                 database.editCategory(groceriesRoot, "Food and drink", null, TIME)
                 assertTrue(
-                    categories
+                    categoriesReads
                         .categoryVersions(groceries)
                         .awaitAsList()
                         .last()
                         .content
                         .contains("Food"),
                 )
-                assertEquals(listOf("Groceries", "Food and drink"), categories.categoryAncestors(groceries).awaitAsList().map { it.name })
+                assertEquals(
+                    listOf("Groceries", "Food and drink"),
+                    categoriesReads.categoryAncestors(groceries).awaitAsList().map { it.name },
+                )
                 val removal = database.removeCategory(groceries, travel, TIME)
-                assertNull(categories.categoryById(groceries).awaitAsOneOrNull())
-                assertEquals(travel, categories.categoryOfTransaction(purchase).awaitAsOne())
+                assertNull(categoriesReads.categoryById(groceries).awaitAsOneOrNull())
+                assertEquals(travel, categoriesReads.categoryOfTransaction(purchase).awaitAsOne())
                 database.save(database.undoRequest(removal, TIME))
-                assertEquals(groceries, categories.categoryOfTransaction(purchase).awaitAsOne())
+                assertEquals(groceries, categoriesReads.categoryOfTransaction(purchase).awaitAsOne())
                 assertEquals(amounts, ledger.allLegs().awaitAsList())
                 assertTrue(database.integrityProblems().isEmpty())
             }

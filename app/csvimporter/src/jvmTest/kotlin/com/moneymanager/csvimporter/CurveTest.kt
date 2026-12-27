@@ -3,7 +3,7 @@ package com.moneymanager.csvimporter
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.builtin.builtInStrategies
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.rules.Strategy
@@ -145,7 +145,10 @@ class CurveTest {
                     ),
                 )
                 assertEquals("-35.35", database.balances()["$UNIDENTIFIED GBP"])
-                val card = database.entitiesQueries.findEntityNames("ACCOUNT", "card").awaitAsOne()
+                val card =
+                    database.read.entitiesQueries
+                        .findEntityNames("ACCOUNT", "card")
+                        .awaitAsOne()
                 database.addEntityFacts(card, listOf(TypedFact.AccountId(AccountIdentifier.CardLastFour("1142"))), AT.onTestDevice())
                 assertEquals(
                     mapOf("Card GBP" to "-58.28", "SAINSBURYS GBP" to "22.93", "ALDI GBP" to "31.25", "TESCO GBP" to "4.1"),
@@ -163,7 +166,10 @@ class CurveTest {
                 database.import(curve)
                 val expected = mapOf("Card GBP" to "-22.93", "SAINSBURYS GBP" to "22.93")
                 assertEquals(expected, database.balances())
-                val card = database.entitiesQueries.findEntityNames("ACCOUNT", "card").awaitAsOne()
+                val card =
+                    database.read.entitiesQueries
+                        .findEntityNames("ACCOUNT", "card")
+                        .awaitAsOne()
                 database.addEntityFacts(card, listOf(TypedFact.AccountId(AccountIdentifier.CardLastFour("7721"))), AT.onTestDevice())
                 repeat(2) {
                     database.import(curve)
@@ -209,7 +215,7 @@ class CurveTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.assertAmazonAndMavroni() {
+    private suspend fun LedgerDatabase.assertAmazonAndMavroni() {
         assertEquals(
             mapOf(
                 // The card paid Curve, and Curve names the merchant.
@@ -223,14 +229,14 @@ class CurveTest {
         )
     }
 
-    private suspend fun MoneyManagerDatabase.import(file: FileBatch) {
+    private suspend fun LedgerDatabase.import(file: FileBatch) {
         val result = applyRequest(ImportRequest(listOf(file), AT.onTestDevice()))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 
     /** Every counted balance that isn't zero, by account and asset: `"Card GBP"`. */
-    private suspend fun MoneyManagerDatabase.balances(): Map<String, String> =
-        ledgerQueries
+    private suspend fun LedgerDatabase.balances(): Map<String, String> =
+        read.ledgerQueries
             .allCountedLegs()
             .awaitAsList()
             .groupBy { "${it.account} ${it.asset}" }

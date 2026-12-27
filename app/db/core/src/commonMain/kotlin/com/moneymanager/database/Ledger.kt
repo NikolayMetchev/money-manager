@@ -3,7 +3,6 @@ package com.moneymanager.database
 import app.cash.sqldelight.Query
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.db.SqlDriver
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,7 +24,7 @@ class Ledger(
     internal val gate = WriteGate(driver)
 
     /** Every read and write of the app goes through this, so [lockWrites] holds for all of them. */
-    val database: MoneyManagerDatabase = MoneyManagerDatabase(gate.driver)
+    val database: LedgerDatabase = LedgerDatabase(gate.driver)
 
     /** Why nothing can be changed, or null when it can. */
     val writeLock: String? get() = gate.locked
@@ -43,7 +42,10 @@ class Ledger(
     }
 
     /** The random value that every write replaces, by which two copies of the database are told apart. */
-    suspend fun mark(): String = database.ledgerQueries.mark().awaitAsOne()
+    suspend fun mark(): String =
+        database.read.ledgerQueries
+            .mark()
+            .awaitAsOne()
 
     /**
      * The [mark] now, and again after every save through this ledger. A save by another program isn't seen. It ends
@@ -51,7 +53,7 @@ class Ledger(
      */
     fun marks(): Flow<String> =
         callbackFlow {
-            val query = database.ledgerQueries.mark()
+            val query = database.read.ledgerQueries.mark()
             val listener = Query.Listener { val _ = trySend(Unit) }
             query.addListener(listener)
             val _ = trySend(Unit)

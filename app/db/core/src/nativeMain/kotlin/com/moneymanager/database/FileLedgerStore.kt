@@ -1,13 +1,12 @@
 package com.moneymanager.database
 
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.sqlite3.driver.fileSqliteDriver
 import com.moneymanager.sqlite3.sqliteTableNames
 import kotlinx.io.files.Path
 
 /** Databases in files, in a native program.  `onCreate` fills a new one. */
 class FileLedgerStore(
-    private val onCreate: suspend (MoneyManagerDatabase) -> Unit = {},
+    private val onCreate: suspend (LedgerDatabase) -> Unit = {},
 ) : LedgerStore {
     override fun canonical(location: String): String = absoluteLocation(location)
 

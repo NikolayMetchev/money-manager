@@ -4,8 +4,8 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.dropCorrectedLine
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.EventTime
@@ -36,27 +36,27 @@ internal class SavedTyped(
 private val contentJson = Json
 
 /** Adds or changes a typed record inside a request. One that says what it said before is left alone. */
-internal suspend fun MoneyManagerDatabase.saveTypedRecord(
+internal suspend fun LedgerDatabase.saveTypedRecord(
     typed: TypedRecord,
     at: ChangeStamp,
 ): SavedTyped {
     requireValid(typed)
     val key = typed.key ?: return addTypedRecord(typed, newChange(at), at)
-    val source = requireNotNull(sourceLifecycleQueries.typedSource(key.value).awaitAsOneOrNull()) { "There is no such typed record" }
-    require(!sourceLifecycleQueries.isSourceRemoved(source).awaitAsOne()) { "Restore the record before changing it" }
-    require(sourceLifecycleQueries.hasTypedContent(source).awaitAsOne()) { "This record can't be changed" }
+    val source = requireNotNull(read.sourceLifecycleQueries.typedSource(key.value).awaitAsOneOrNull()) { "There is no such typed record" }
+    require(!read.sourceLifecycleQueries.isSourceRemoved(source).awaitAsOne()) { "Restore the record before changing it" }
+    require(read.sourceLifecycleQueries.hasTypedContent(source).awaitAsOne()) { "This record can't be changed" }
     val previous = storedRecords(source, key).single()
     if (typedContent(source, Long.MAX_VALUE) == typed.copy(key = null)) return SavedTyped(key, previous.id)
     val change = newChange(at)
     preserveShown(listOf(previous.id), change)
     linkChange(change, source, SourceAction.READ_AGAIN)
-    ledgerQueries.updateSourceTime(at.time.toString(), source)
+    write.ledgerQueries.updateSourceTime(at.time.toString(), source)
     writeTypedRecord(source, previous.id, typed, change, at, previous)
     settle(change, listOf(previous.id))
     return SavedTyped(key, previous.id)
 }
 
-private suspend fun MoneyManagerDatabase.addTypedRecord(
+private suspend fun LedgerDatabase.addTypedRecord(
     typed: TypedRecord,
     change: Long,
     at: ChangeStamp,
@@ -64,7 +64,7 @@ private suspend fun MoneyManagerDatabase.addTypedRecord(
     val source = newTypedSource(change, at)
     val record = insertTypedRecord(source, typed, change, at)
     settle(change, listOf(record))
-    return SavedTyped(SourceKey(sourceLifecycleQueries.sourceKey(source).awaitAsOne()), record)
+    return SavedTyped(SourceKey(read.sourceLifecycleQueries.sourceKey(source).awaitAsOne()), record)
 }
 
 /**
@@ -87,29 +87,29 @@ fun feeRecord(
     )
 
 /** A new record of the typed [source]. */
-internal suspend fun MoneyManagerDatabase.insertTypedRecord(
+internal suspend fun LedgerDatabase.insertTypedRecord(
     source: Long,
     typed: TypedRecord,
     change: Long,
     at: ChangeStamp,
 ): Long {
-    ledgerQueries.insertRecord(source, typed.date().toString(), typed.description)
-    val record = ledgerQueries.lastId().awaitAsOne()
+    write.ledgerQueries.insertRecord(source, typed.date().toString(), typed.description)
+    val record = read.ledgerQueries.lastId().awaitAsOne()
     writeTypedRecord(source, record, typed, change, at, previous = null)
     return record
 }
 
 /** What the record said before [change], as it was asked for. */
-internal suspend fun MoneyManagerDatabase.typedContent(
+internal suspend fun LedgerDatabase.typedContent(
     source: Long,
     change: Long,
 ): TypedRecord? =
-    sourceLifecycleQueries
+    read.sourceLifecycleQueries
         .typedContentBefore(source, change)
         .awaitAsOneOrNull()
         ?.let { contentJson.decodeFromString<TypedRecord>(it) }
 
-private suspend fun MoneyManagerDatabase.requireValid(typed: TypedRecord) {
+private suspend fun LedgerDatabase.requireValid(typed: TypedRecord) {
     require(typed.lines.isNotEmpty() || typed.totals.isNotEmpty()) { "A record needs an amount" }
     require(typed.attributes.keys.none { it.isBlank() }) { "A detail needs a name" }
     require(typed.identifiers.all { it.type.isNotBlank() && it.value.isNotBlank() }) { "Invalid transaction identifier" }
@@ -138,7 +138,7 @@ private suspend fun MoneyManagerDatabase.requireValid(typed: TypedRecord) {
     }
 }
 
-private suspend fun MoneyManagerDatabase.requireValid(total: TypedTotal) {
+private suspend fun LedgerDatabase.requireValid(total: TypedTotal) {
     requireFitsLedger(total.amount)
     requireKind(total.asset, EntityKind.ASSET)
     requireKnown(total.account)
@@ -149,7 +149,7 @@ private suspend fun MoneyManagerDatabase.requireValid(total: TypedTotal) {
 private fun requireNamed(figure: LineFigure) =
     require(figure.subject.isNotBlank() && figure.figure.isNotBlank()) { "A figure needs a subject and a name" }
 
-private suspend fun MoneyManagerDatabase.requireKnown(account: AnswerAccount) {
+private suspend fun LedgerDatabase.requireKnown(account: AnswerAccount) {
     when (account) {
         is AnswerAccount.Known -> requireKind(account.account, EntityKind.ACCOUNT)
         is AnswerAccount.Fees -> requireKind(account.account, EntityKind.ACCOUNT)
@@ -174,7 +174,7 @@ private class TypedAccount(
     val assetId: Long,
 )
 
-private suspend fun MoneyManagerDatabase.typedAccount(
+private suspend fun LedgerDatabase.typedAccount(
     answer: AnswerAccount,
     asset: Long,
     change: Long,
@@ -189,26 +189,26 @@ private suspend fun MoneyManagerDatabase.typedAccount(
         }
     val text =
         when {
-            id != null -> entitiesQueries.entityName(id).awaitAsOne()
+            id != null -> read.entitiesQueries.entityName(id).awaitAsOne()
             answer is AnswerAccount.New -> answer.name.trim()
             else -> UNIDENTIFIED
         }
-    return TypedAccount(text, id, assetsQueries.assetSymbol(asset).awaitAsOne(), answer, asset)
+    return TypedAccount(text, id, read.assetsQueries.assetSymbol(asset).awaitAsOne(), answer, asset)
 }
 
 /** Says which account and asset a typed line is about. */
-private suspend fun MoneyManagerDatabase.linkTypedLine(
+private suspend fun LedgerDatabase.linkTypedLine(
     source: Long,
     line: Long,
     account: TypedAccount,
     writer: ReportedEntityWriter,
 ) {
-    assetsQueries.saveLineAssetRecord(line, typedRecord(source, account.assetId, EntityKind.ASSET))
+    write.assetsQueries.saveLineAssetRecord(line, typedRecord(source, account.assetId, EntityKind.ASSET))
     if (account.id != null) {
-        entitiesQueries.saveLineAccountRecord(line, typedRecord(source, account.id, EntityKind.ACCOUNT))
+        write.entitiesQueries.saveLineAccountRecord(line, typedRecord(source, account.id, EntityKind.ACCOUNT))
     } else if (account.answer is AnswerAccount.New) {
         writer.storeAccount(AccountRecord(listOf(Fact(account.text)), emptyList()))?.let {
-            entitiesQueries.saveLineAccountRecord(line, it)
+            write.entitiesQueries.saveLineAccountRecord(line, it)
         }
     }
 }
@@ -220,7 +220,7 @@ private fun TypedTotal.period(): Pair<Long, Long> =
  * Writes all that [typed] says into [record]. A line of [previous] that has the same account and asset as one of the new
  * ones keeps its id, so that what was decided about it stays; any other is dropped as a new reading of a file drops one.
  */
-private suspend fun MoneyManagerDatabase.writeTypedRecord(
+private suspend fun LedgerDatabase.writeTypedRecord(
     source: Long,
     record: Long,
     typed: TypedRecord,
@@ -228,50 +228,52 @@ private suspend fun MoneyManagerDatabase.writeTypedRecord(
     at: ChangeStamp,
     previous: Record?,
 ) {
-    val ledger = ledgerQueries
-    val entities = entitiesQueries
+    val ledgerReads = read.ledgerQueries
+    val ledgerWrites = write.ledgerQueries
+    val entitiesReads = read.entitiesQueries
+    val entitiesWrites = write.entitiesQueries
     val accounts = typed.lines.map { typedAccount(it.account, it.asset, change, at) }
     val totalAccounts = typed.totals.map { typedAccount(it.account, it.asset, change, at) }
-    val oldEntities = entities.sourceEntityRecords(source).awaitAsList()
+    val oldEntities = entitiesReads.sourceEntityRecords(source).awaitAsList()
     val kept = keptLines(previous, accounts)
     val keptTotals = keptTotals(previous, typed.totals, totalAccounts)
     if (previous != null) {
-        ledger.parkLines(record)
+        ledgerWrites.parkLines(record)
         for (line in previous.lines + previous.stated) {
             if (line.id !in kept.values && line.id !in keptTotals.values) {
                 dropCorrectedLine(line.id, change, recordContext(previous))
                 continue
             }
-            entities.clearLineAccountReport(line.id)
-            entities.clearLineAccount(line.id)
-            entities.clearLineThrough(line.id)
-            assetsQueries.clearLineAssetReport(line.id)
-            assetsQueries.clearLineAsset(line.id)
-            ledger.clearLineExchanged(line.id)
-            ledger.clearLineFee(line.id)
-            attributesQueries.clearLineSubLines(line.id)
-            attributesQueries.clearLineFigure(line.id)
-            reconciliationQueries.clearStatedTotal(line.id)
+            entitiesWrites.clearLineAccountReport(line.id)
+            entitiesWrites.clearLineAccount(line.id)
+            entitiesWrites.clearLineThrough(line.id)
+            write.assetsQueries.clearLineAssetReport(line.id)
+            write.assetsQueries.clearLineAsset(line.id)
+            ledgerWrites.clearLineExchanged(line.id)
+            ledgerWrites.clearLineFee(line.id)
+            write.attributesQueries.clearLineSubLines(line.id)
+            write.attributesQueries.clearLineFigure(line.id)
+            write.reconciliationQueries.clearStatedTotal(line.id)
         }
-        ledger.updateRecord(typed.date().toString(), typed.description, record)
-        ledger.clearRecordAttributes(record)
-        ledger.clearRecordInstant(record)
-        ledger.clearOnlyItemises(record)
-        ledger.clearRecordIdentifiers(record)
-        ledger.clearPayPeriod(record)
+        ledgerWrites.updateRecord(typed.date().toString(), typed.description, record)
+        ledgerWrites.clearRecordAttributes(record)
+        ledgerWrites.clearRecordInstant(record)
+        ledgerWrites.clearOnlyItemises(record)
+        ledgerWrites.clearRecordIdentifiers(record)
+        ledgerWrites.clearPayPeriod(record)
     }
-    if (typed.onlyItemises) ledger.saveOnlyItemises(record)
+    if (typed.onlyItemises) ledgerWrites.saveOnlyItemises(record)
     for (identifier in typed.identifiers) {
-        matchingEvidenceQueries.insertIdentifierType(identifier.type)
-        matchingEvidenceQueries.saveIdentifier(record, identifier.value, identifier.type)
+        write.matchingEvidenceQueries.insertIdentifierType(identifier.type)
+        write.matchingEvidenceQueries.saveIdentifier(record, identifier.value, identifier.type)
     }
     typed.payPeriod?.let {
-        ledger.savePayPeriod(record, it.firstDate.toString(), it.lastDate.toString(), it.yearStart.toString())
+        ledgerWrites.savePayPeriod(record, it.firstDate.toString(), it.lastDate.toString(), it.yearStart.toString())
     }
-    (typed.time as? EventTime.Exact)?.let { matchingEvidenceQueries.saveInstant(record, it.instant.toString()) }
+    (typed.time as? EventTime.Exact)?.let { write.matchingEvidenceQueries.saveInstant(record, it.instant.toString()) }
     for ([name, value] in typed.attributes) {
-        attributesQueries.insertAttributeName(name.trim())
-        attributesQueries.saveRecordAttribute(record, attributesQueries.attributeNameId(name.trim()).awaitAsOne(), value)
+        write.attributesQueries.insertAttributeName(name.trim())
+        write.attributesQueries.saveRecordAttribute(record, read.attributesQueries.attributeNameId(name.trim()).awaitAsOne(), value)
     }
     val writer = ReportedEntityWriter(this, source)
     val lineIds =
@@ -280,18 +282,19 @@ private suspend fun MoneyManagerDatabase.writeTypedRecord(
             val old = kept[position]
             val lineId =
                 if (old == null) {
-                    ledger.insertLine(record, source, position.toLong(), "CLAIMED", account.text, account.asset, line.amount.toString())
-                    ledger.lastId().awaitAsOne()
+                    ledgerWrites
+                        .insertLine(record, source, position.toLong(), "CLAIMED", account.text, account.asset, line.amount.toString())
+                    ledgerReads.lastId().awaitAsOne()
                 } else {
-                    ledger.updateLine(position.toLong(), "CLAIMED", account.text, account.asset, line.amount.toString(), old)
+                    ledgerWrites.updateLine(position.toLong(), "CLAIMED", account.text, account.asset, line.amount.toString(), old)
                     old
                 }
-            if (line.exchanged) ledger.markLineExchanged(lineId)
+            if (line.exchanged) ledgerWrites.markLineExchanged(lineId)
             linkTypedLine(source, lineId, account, writer)
-            attributesQueries.saveLineFigures(lineId, line.figures)
+            write.attributesQueries.saveLineFigures(lineId, line.figures)
             for ([index, part] in line.parts.withIndex()) {
-                attributesQueries.saveSubLine(lineId, index.toLong(), part.description.trim(), part.amount.toLedgerUnits())
-                attributesQueries.saveSubLineFigures(ledger.lastId().awaitAsOne(), part.figures)
+                write.attributesQueries.saveSubLine(lineId, index.toLong(), part.description.trim(), part.amount.toLedgerUnits())
+                write.attributesQueries.saveSubLineFigures(ledgerReads.lastId().awaitAsOne(), part.figures)
             }
             lineId
         }
@@ -301,27 +304,27 @@ private suspend fun MoneyManagerDatabase.writeTypedRecord(
         val old = keptTotals[index]
         val lineId =
             if (old == null) {
-                ledger.insertLine(record, source, position, "STATED", account.text, account.asset, total.amount.toString())
-                ledger.lastId().awaitAsOne()
+                ledgerWrites.insertLine(record, source, position, "STATED", account.text, account.asset, total.amount.toString())
+                ledgerReads.lastId().awaitAsOne()
             } else {
-                ledger.updateLine(position, "STATED", account.text, account.asset, total.amount.toString(), old)
+                ledgerWrites.updateLine(position, "STATED", account.text, account.asset, total.amount.toString(), old)
                 old
             }
         val [from, to] = total.period()
-        reconciliationQueries.saveStatedTotal(lineId, total.figure.subject.trim(), total.figure.figure.trim(), from, to)
+        write.reconciliationQueries.saveStatedTotal(lineId, total.figure.subject.trim(), total.figure.figure.trim(), from, to)
         linkTypedLine(source, lineId, account, writer)
     }
     for ([position, line] in typed.lines.withIndex()) {
-        line.feeOf?.let { ledger.saveLineFee(lineIds[position], lineIds[it]) }
+        line.feeOf?.let { ledgerWrites.saveLineFee(lineIds[position], lineIds[it]) }
     }
     refreshAccountRecognition(change)
     refreshAssetRecognition(change)
     if (previous != null && oldEntities.isNotEmpty()) {
-        for (entity in oldEntities) entities.removeEntityRecord(entity)
+        for (entity in oldEntities) entitiesWrites.removeEntityRecord(entity)
         refreshAccountRecognition(change)
         refreshAssetRecognition(change)
     }
-    sourceLifecycleQueries.saveTypedContent(source, change, contentJson.encodeToString(typed.copy(key = null)))
+    write.sourceLifecycleQueries.saveTypedContent(source, change, contentJson.encodeToString(typed.copy(key = null)))
 }
 
 /** The line of [previous] that each new line takes the place of, by the new line's position: only one that is clearly it. */
@@ -341,13 +344,17 @@ private fun keptLines(
 }
 
 /** As [keptLines], for the totals: one of the same account, asset, figure and period is the same one. */
-private suspend fun MoneyManagerDatabase.keptTotals(
+private suspend fun LedgerDatabase.keptTotals(
     previous: Record?,
     totals: List<TypedTotal>,
     accounts: List<TypedAccount>,
 ): Map<Int, Long> {
     if (previous == null) return emptyMap()
-    val stored = reconciliationQueries.recordStatedTotals(previous.id).awaitAsList().associateBy { it.record_line_id }
+    val stored =
+        read.reconciliationQueries
+            .recordStatedTotals(previous.id)
+            .awaitAsList()
+            .associateBy { it.record_line_id }
     val old =
         previous.stated
             .mapNotNull { line ->

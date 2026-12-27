@@ -3,8 +3,8 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
@@ -270,7 +270,12 @@ class ComparisonsTest {
     fun `a comparison names nothing of ours and is told apart from our own files`() =
         ledger { database ->
             database.applyRequest(ImportRequest(listOf(koinly("old", PRODUCED, CAFE)), TIME)).requireSaved()
-            assertEquals(emptyList(), database.entitiesQueries.entitiesOfKind("ACCOUNT").awaitAsList())
+            assertEquals(
+                emptyList(),
+                database.read.entitiesQueries
+                    .entitiesOfKind("ACCOUNT")
+                    .awaitAsList(),
+            )
             val blank =
                 koinly("blank", PRODUCED, CAFE).let { FileBatch(it.fileName, it.rows, it.batch.copy(comparison = " "), it.original) }
             assertEquals(listOf("A comparison needs a name"), database.applyRequest(ImportRequest(listOf(blank), TIME)).problems)
@@ -463,7 +468,12 @@ class ComparisonsTest {
 
             val change = database.changes().last()
             database.applyRequest(database.undoRequest(change, TIME)).requireSaved()
-            assertEquals(listOf(database.account("External")), database.entitiesQueries.removedOnlyAccounts().awaitAsList())
+            assertEquals(
+                listOf(database.account("External")),
+                database.read.entitiesQueries
+                    .removedOnlyAccounts()
+                    .awaitAsList(),
+            )
             assertEquals(listOf("External"), database.compare(KOINLY).unlinked)
 
             val undo = assertIs<UndoPlan.Possible>(database.planUndo(database.changes().last(), TIME))
@@ -637,7 +647,7 @@ class ComparisonsTest {
         listOf(Place.Cell(0, row, 0)),
     )
 
-    private fun ledger(test: suspend (MoneyManagerDatabase) -> Unit) =
+    private fun ledger(test: suspend (LedgerDatabase) -> Unit) =
         runTest {
             withInMemoryLedger { database ->
                 test(database)
@@ -645,59 +655,62 @@ class ComparisonsTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.whyNotCounted(record: Long): String? {
-        val transaction = this.ledgerQueries.recordTransaction(record).awaitAsOne()
-        return this.ledgerQueries
+    private suspend fun LedgerDatabase.whyNotCounted(record: Long): String? {
+        val transaction =
+            this.read.ledgerQueries
+                .recordTransaction(record)
+                .awaitAsOne()
+        return this.read.ledgerQueries
             .transaction(transaction)
             .awaitAsOne()
             .void_reason
     }
 
-    private suspend fun MoneyManagerDatabase.recordOf(
+    private suspend fun LedgerDatabase.recordOf(
         file: String,
         description: String,
     ): Long {
         val source =
-            reportQueries
+            read.reportQueries
                 .reportSources()
                 .awaitAsList()
                 .single { it.name == "$file.csv" }
                 .source_id
-        return reportQueries
+        return read.reportQueries
             .reportRecords()
             .awaitAsList()
             .single { it.source_id == source && it.description == description }
             .id
     }
 
-    private suspend fun MoneyManagerDatabase.oldRecord(event: Event) = this.recordOf("old", event.description)
+    private suspend fun LedgerDatabase.oldRecord(event: Event) = this.recordOf("old", event.description)
 
-    private suspend fun MoneyManagerDatabase.bankRecord(event: Event) = this.recordOf("bank", event.description)
+    private suspend fun LedgerDatabase.bankRecord(event: Event) = this.recordOf("bank", event.description)
 
-    private suspend fun MoneyManagerDatabase.shop(): Long = this.account("Shop")
+    private suspend fun LedgerDatabase.shop(): Long = this.account("Shop")
 
-    private suspend fun MoneyManagerDatabase.account(name: String): Long =
-        this.entitiesQueries
+    private suspend fun LedgerDatabase.account(name: String): Long =
+        this.read.entitiesQueries
             .entitiesOfKind("ACCOUNT")
             .awaitAsList()
             .single { it.name == name }
             .id
 
-    private suspend fun MoneyManagerDatabase.monzoBalance(): BigDecimal = this.balance("Monzo", "GBP")
+    private suspend fun LedgerDatabase.monzoBalance(): BigDecimal = this.balance("Monzo", "GBP")
 
-    private suspend fun MoneyManagerDatabase.balance(
+    private suspend fun LedgerDatabase.balance(
         account: String,
         asset: String,
     ): BigDecimal =
-        this.ledgerQueries
+        this.read.ledgerQueries
             .allLegs()
             .awaitAsList()
             .groupBy { it.account to it.asset }[account to asset]
             .orEmpty()
             .fold(BigDecimal.ZERO) { sum, leg -> sum + BigDecimal(leg.amount) }
 
-    private suspend fun MoneyManagerDatabase.transactionCount(): Int =
-        this.ledgerQueries
+    private suspend fun LedgerDatabase.transactionCount(): Int =
+        this.read.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .map { it.transaction_id }

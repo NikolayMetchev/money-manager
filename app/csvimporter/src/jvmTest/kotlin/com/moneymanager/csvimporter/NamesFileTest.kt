@@ -1,7 +1,7 @@
 package com.moneymanager.csvimporter
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.EntityCatalogue
@@ -30,7 +30,7 @@ import kotlin.time.Instant
 class NamesFileTest {
     private val at = Instant.parse("2026-06-01T00:00:00Z")
 
-    private suspend fun MoneyManagerDatabase.typeNames() {
+    private suspend fun LedgerDatabase.typeNames() {
         val person = createEntity(EntityKind.PERSON, "Jo Bloggs", at.onTestDevice())
         val joint = createEntity(EntityKind.ACCOUNT, "Joint account", at.onTestDevice())
         addEntityFacts(
@@ -77,7 +77,7 @@ class NamesFileTest {
             withInMemoryLedger { database ->
                 assertEquals(RequestStatus.SAVED, CatalogueInstaller(database, TEST_DEVICE) { at }.previewEntities(json).confirm().status)
                 assertTrue(
-                    database.entitiesQueries
+                    database.read.entitiesQueries
                         .entitiesOfKind("ACCOUNT")
                         .awaitAsList()
                         .isEmpty(),
@@ -95,7 +95,7 @@ class NamesFileTest {
                     RequestStatus.SAVED,
                     database.applyRequest(ImportRequest(listOf((reading as FileReading.Read).file), at.onTestDevice())).status,
                 )
-                val queries = database.entitiesQueries
+                val queries = database.read.entitiesQueries
                 val joint =
                     queries
                         .entitiesOfKind("ACCOUNT")

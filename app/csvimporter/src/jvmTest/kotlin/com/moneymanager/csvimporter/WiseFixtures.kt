@@ -1,7 +1,7 @@
 package com.moneymanager.csvimporter
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importengineapi.FileBatch
@@ -152,38 +152,48 @@ internal object WiseFixtures {
 
     private fun quoted(value: String) = if (',' in value) "\"$value\"" else value
 
-    suspend fun MoneyManagerDatabase.import(file: FileBatch) {
+    suspend fun LedgerDatabase.import(file: FileBatch) {
         val result = applyRequest(ImportRequest(listOf(file), AT.onTestDevice()))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 
     /** Every counted balance that isn't zero, by account and asset: `"Wise EUR"`. */
-    suspend fun MoneyManagerDatabase.balances(): Map<String, String> =
-        ledgerQueries
+    suspend fun LedgerDatabase.balances(): Map<String, String> =
+        read.ledgerQueries
             .allCountedLegs()
             .awaitAsList()
             .groupBy { "${it.account} ${it.asset}" }
             .mapValues { [_, legs] -> legs.sumOf { it.amount.toBigDecimal() }.stripTrailingZeros().toPlainString() }
             .filterValues { it != "0" }
 
-    suspend fun MoneyManagerDatabase.accounts(): List<String> = entitiesQueries.entitiesOfKind("ACCOUNT").awaitAsList().map { it.name }
+    suspend fun LedgerDatabase.accounts(): List<String> =
+        read.entitiesQueries
+            .entitiesOfKind("ACCOUNT")
+            .awaitAsList()
+            .map { it.name }
 
-    suspend fun MoneyManagerDatabase.account(name: String): Long =
-        entitiesQueries
+    suspend fun LedgerDatabase.account(name: String): Long =
+        read.entitiesQueries
             .entitiesOfKind("ACCOUNT")
             .awaitAsList()
             .single { it.name == name }
             .id
 
     /** The descriptions of the Wise account's transactions, newest first. */
-    suspend fun MoneyManagerDatabase.descriptions(): List<String> =
-        ledgerQueries.transactionsForAccount("Wise").awaitAsList().map { it.description }
+    suspend fun LedgerDatabase.descriptions(): List<String> =
+        read.ledgerQueries
+            .transactionsForAccount("Wise")
+            .awaitAsList()
+            .map { it.description }
 
-    suspend fun MoneyManagerDatabase.identifiers(account: Long): List<String> =
-        entitiesQueries.identifiersOf(account).awaitAsList().map { it.identifier_value }
+    suspend fun LedgerDatabase.identifiers(account: Long): List<String> =
+        read.entitiesQueries
+            .identifiersOf(account)
+            .awaitAsList()
+            .map { it.identifier_value }
 
     /** An account a person made, holding [iban]. */
-    suspend fun MoneyManagerDatabase.accountHolding(
+    suspend fun LedgerDatabase.accountHolding(
         name: String,
         iban: String,
     ): Long =

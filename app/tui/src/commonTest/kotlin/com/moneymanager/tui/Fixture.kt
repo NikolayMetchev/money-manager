@@ -1,7 +1,7 @@
 package com.moneymanager.tui
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.AssetRecord
@@ -47,16 +47,16 @@ internal class Paid(
 )
 
 /** One statement of [payments], saved through the engine. */
-internal suspend fun MoneyManagerDatabase.addStatement(payments: List<Paid>) {
+internal suspend fun LedgerDatabase.addStatement(payments: List<Paid>) {
     applyRequest(ImportRequest(listOf(statement(payments)), AT.onTestDevice())).requireSaved()
 }
 
-internal suspend fun MoneyManagerDatabase.accountId(name: String): Long {
+internal suspend fun LedgerDatabase.accountId(name: String): Long {
     val entry = AccountQueries(this).snapshot().resolveAccount(AccountRef.Name(NameMatch.Substring(name)))
     return (entry.account.key as AccountKey.Linked).id
 }
 
-internal suspend fun MoneyManagerDatabase.addOwner(
+internal suspend fun LedgerDatabase.addOwner(
     person: String,
     vararg accounts: String,
 ) {
@@ -66,7 +66,7 @@ internal suspend fun MoneyManagerDatabase.addOwner(
 
 /** A database that [seed] filled, for a test, which deletes it afterwards. */
 internal fun withLedger(
-    seed: suspend (MoneyManagerDatabase) -> Unit = {},
+    seed: suspend (LedgerDatabase) -> Unit = {},
     block: (TestLedgers) -> Unit,
 ) {
     val ledgers = testLedgers()

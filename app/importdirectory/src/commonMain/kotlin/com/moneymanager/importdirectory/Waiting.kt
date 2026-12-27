@@ -2,7 +2,7 @@ package com.moneymanager.importdirectory
 
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.csvimporter.FolderScanner
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.ACCOUNT_NOT_CHOSEN
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.Fact
@@ -11,12 +11,12 @@ import com.moneymanager.query.FolderEntry
 import com.moneymanager.tasks.TaskScope
 
 /** Keeps that a file added by hand waits for its account, so that To do can ask for it when the report is gone. */
-internal suspend fun MoneyManagerDatabase.keepWaitingForAccount(question: Question) {
+internal suspend fun LedgerDatabase.keepWaitingForAccount(question: Question) {
     if (question.folder != null || question.reason() != ACCOUNT_NOT_CHOSEN) return
-    val source = filesQueries.fileByChecksum(question.sourceKey().value).awaitAsOneOrNull() ?: return
+    val source = read.filesQueries.fileByChecksum(question.sourceKey().value).awaitAsOneOrNull() ?: return
     transaction {
-        filesQueries.awaitAccount(source)
-        ledgerQueries.renewMark()
+        write.filesQueries.awaitAccount(source)
+        write.ledgerQueries.renewMark()
     }
 }
 

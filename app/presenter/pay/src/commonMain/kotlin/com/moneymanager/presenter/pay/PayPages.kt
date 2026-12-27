@@ -365,7 +365,7 @@ class PayPages(
 
     /** The source of [record], if a person typed it. */
     private suspend fun typedKey(record: Long): SourceKey? =
-        database.payPagesQueries
+        database.read.payPagesQueries
             .payTypedSource(record)
             .awaitAsOneOrNull()
             ?.let(::SourceKey)

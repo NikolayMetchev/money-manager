@@ -69,7 +69,7 @@ class SheetRowsTest {
 
             assertEquals(items.size - 1, pages.itemIndex(download, SourceSpot.Item(item.requestId, item.path)))
             val responses =
-                ledger.database.downloadsQueries
+                ledger.database.read.downloadsQueries
                     .requestIds(download)
                     .awaitAsList()
             val response = responses.indexOf(items.first().requestId).toLong()

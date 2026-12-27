@@ -14,59 +14,61 @@ class ReconciliationTest {
     fun `stated lines remain evidence without making movements and comparison links retain their scope`() =
         runTest {
             withCheckedInMemoryLedger { database ->
-                val ledger = database.ledgerQueries
-                val reconciliation = database.reconciliationQueries
-                ledger.insertSource("2026-12-01T00:00:00Z")
-                val source = ledger.lastId().awaitAsOne()
-                ledger.insertFile(source, "statement.csv", "statement")
-                database.filesQueries.insertBlob(source, byteArrayOf(1))
-                database.filesQueries.insertSheet(source, 0, "Statement")
-                ledger.insertRow(source, 0, 1)
-                ledger.insertRecord(source, "2026-12-01", "Balance")
-                val record = ledger.lastId().awaitAsOne()
-                ledger.insertLine(record, source, 0, "STATED", "Bank", "GBP", "640")
-                val balance = ledger.lastId().awaitAsOne()
-                ledger.linkRow(balance, source, 0, 1)
-                reconciliation.saveStatedBalance(balance, 1)
-                assertFails { reconciliation.saveStatedWorth(balance, 1) }
-                reconciliation.saveAllBalances(record)
-                assertEquals("640", reconciliation.statedBalances("Bank").awaitAsOne().amount)
-                assertEquals(record, reconciliation.allBalancesRecords().awaitAsOne())
+                val ledgerReads = database.read.ledgerQueries
+                val ledgerWrites = database.write.ledgerQueries
+                val reconciliationReads = database.read.reconciliationQueries
+                val reconciliationWrites = database.write.reconciliationQueries
+                ledgerWrites.insertSource("2026-12-01T00:00:00Z")
+                val source = ledgerReads.lastId().awaitAsOne()
+                ledgerWrites.insertFile(source, "statement.csv", "statement")
+                database.write.filesQueries.insertBlob(source, byteArrayOf(1))
+                database.write.filesQueries.insertSheet(source, 0, "Statement")
+                ledgerWrites.insertRow(source, 0, 1)
+                ledgerWrites.insertRecord(source, "2026-12-01", "Balance")
+                val record = ledgerReads.lastId().awaitAsOne()
+                ledgerWrites.insertLine(record, source, 0, "STATED", "Bank", "GBP", "640")
+                val balance = ledgerReads.lastId().awaitAsOne()
+                ledgerWrites.linkRow(balance, source, 0, 1)
+                reconciliationWrites.saveStatedBalance(balance, 1)
+                assertFails { reconciliationWrites.saveStatedWorth(balance, 1) }
+                reconciliationWrites.saveAllBalances(record)
+                assertEquals("640", reconciliationReads.statedBalances("Bank").awaitAsOne().amount)
+                assertEquals(record, reconciliationReads.allBalancesRecords().awaitAsOne())
 
-                ledger.insertLine(record, source, 1, "STATED", "Bank", "GBP", "4120")
-                val total = ledger.lastId().awaitAsOne()
-                ledger.linkRow(total, source, 0, 1)
-                reconciliation.saveStatedTotal(total, "Acme #42", "Income tax", 1, 10)
-                assertEquals("4120", reconciliation.totalAmountsForFigure("Acme #42", "Income tax").awaitAsOne().amount)
-                ledger.insertTransaction("2026-12-01", 0, 1, "")
-                val transaction = ledger.lastId().awaitAsOne()
-                ledger.insertLeg(transaction, "Bank", "GBP", "640", "2026-12-01", 0, 1)
-                val leg = ledger.lastId().awaitAsOne()
-                assertFails { ledger.matchLine(balance, leg) }
-                ledger.deleteTransaction(transaction)
-                assertTrue(ledger.recordsForMatching(emptyList(), emptyList()).awaitAsList().isEmpty())
+                ledgerWrites.insertLine(record, source, 1, "STATED", "Bank", "GBP", "4120")
+                val total = ledgerReads.lastId().awaitAsOne()
+                ledgerWrites.linkRow(total, source, 0, 1)
+                reconciliationWrites.saveStatedTotal(total, "Acme #42", "Income tax", 1, 10)
+                assertEquals("4120", reconciliationReads.totalAmountsForFigure("Acme #42", "Income tax").awaitAsOne().amount)
+                ledgerWrites.insertTransaction("2026-12-01", 0, 1, "")
+                val transaction = ledgerReads.lastId().awaitAsOne()
+                ledgerWrites.insertLeg(transaction, "Bank", "GBP", "640", "2026-12-01", 0, 1)
+                val leg = ledgerReads.lastId().awaitAsOne()
+                assertFails { ledgerWrites.matchLine(balance, leg) }
+                ledgerWrites.deleteTransaction(transaction)
+                assertTrue(ledgerReads.recordsForMatching(emptyList(), emptyList()).awaitAsList().isEmpty())
 
-                reconciliation.insertComparison("Koinly")
-                val comparison = reconciliation.comparisonId("Koinly").awaitAsOne()
-                reconciliation.linkComparisonSource(source, comparison)
-                reconciliation.addComparisonAccount(comparison, "Wallet")
-                val wallet = reconciliation.comparisonAccountId(comparison, "Wallet").awaitAsOne()
-                reconciliation.linkComparisonLine(balance, wallet)
-                val entities = database.entitiesQueries
+                reconciliationWrites.insertComparison("Koinly")
+                val comparison = reconciliationReads.comparisonId("Koinly").awaitAsOne()
+                reconciliationWrites.linkComparisonSource(source, comparison)
+                reconciliationWrites.addComparisonAccount(comparison, "Wallet")
+                val wallet = reconciliationReads.comparisonAccountId(comparison, "Wallet").awaitAsOne()
+                reconciliationWrites.linkComparisonLine(balance, wallet)
+                val entities = database.write.entitiesQueries
                 entities.insertEntity("ACCOUNT", "Bank")
-                val bank = ledger.lastId().awaitAsOne()
+                val bank = ledgerReads.lastId().awaitAsOne()
                 entities.insertAccount(bank)
                 val change = database.insertTestChange("2026-12-02T00:00:00Z")
-                val decisions = database.decisionsQueries
+                val decisions = database.write.decisionsQueries
                 decisions.insertDecision(change)
-                reconciliation.linkComparisonAccount(ledger.lastId().awaitAsOne(), wallet, bank)
-                assertEquals(bank, reconciliation.linkedAccounts(wallet).awaitAsOne())
+                reconciliationWrites.linkComparisonAccount(ledgerReads.lastId().awaitAsOne(), wallet, bank)
+                assertEquals(bank, reconciliationReads.linkedAccounts(wallet).awaitAsOne())
                 decisions.insertDecision(change)
-                val rejection = ledger.lastId().awaitAsOne()
-                reconciliation.rejectComparisonAccount(rejection, wallet)
-                assertTrue(reconciliation.linkedAccounts(wallet).awaitAsList().isEmpty())
+                val rejection = ledgerReads.lastId().awaitAsOne()
+                reconciliationWrites.rejectComparisonAccount(rejection, wallet)
+                assertTrue(reconciliationReads.linkedAccounts(wallet).awaitAsList().isEmpty())
                 decisions.withdrawDecision(rejection, change)
-                assertEquals(bank, reconciliation.linkedAccounts(wallet).awaitAsOne())
+                assertEquals(bank, reconciliationReads.linkedAccounts(wallet).awaitAsOne())
                 assertNoProblems(database.integrityProblems())
             }
         }
@@ -75,28 +77,30 @@ class ReconciliationTest {
     fun `a gap opens again when its answer source is removed`() =
         runTest {
             withCheckedInMemoryLedger { database ->
-                val ledger = database.ledgerQueries
-                val reconciliation = database.reconciliationQueries
-                ledger.insertSource("2026-12-01T00:00:00Z")
-                val source = ledger.lastId().awaitAsOne()
-                ledger.insertRecord(source, "2026-12-01", "Withdrawal")
-                val record = ledger.lastId().awaitAsOne()
-                reconciliation.insertGap(record, "Withdrawal fee", "PART")
-                assertEquals(record, reconciliation.openGaps().awaitAsOne().record_id)
-                ledger.insertSource("2026-12-02T00:00:00Z")
-                val answerSource = ledger.lastId().awaitAsOne()
-                ledger.insertRecord(answerSource, "2026-12-01", "Fee")
-                val answer = ledger.lastId().awaitAsOne()
+                val ledgerReads = database.read.ledgerQueries
+                val ledgerWrites = database.write.ledgerQueries
+                val reconciliationReads = database.read.reconciliationQueries
+                val reconciliationWrites = database.write.reconciliationQueries
+                ledgerWrites.insertSource("2026-12-01T00:00:00Z")
+                val source = ledgerReads.lastId().awaitAsOne()
+                ledgerWrites.insertRecord(source, "2026-12-01", "Withdrawal")
+                val record = ledgerReads.lastId().awaitAsOne()
+                reconciliationWrites.insertGap(record, "Withdrawal fee", "PART")
+                assertEquals(record, reconciliationReads.openGaps().awaitAsOne().record_id)
+                ledgerWrites.insertSource("2026-12-02T00:00:00Z")
+                val answerSource = ledgerReads.lastId().awaitAsOne()
+                ledgerWrites.insertRecord(answerSource, "2026-12-01", "Fee")
+                val answer = ledgerReads.lastId().awaitAsOne()
                 val change = database.insertTestChange("2026-12-03T00:00:00Z")
-                database.decisionsQueries.insertDecision(change)
-                val decision = ledger.lastId().awaitAsOne()
-                database.decisionsQueries.insertRecordTarget(decision, record)
-                reconciliation.answerGap(decision, "Withdrawal fee", answer)
-                assertTrue(reconciliation.openGaps().awaitAsList().isEmpty())
-                database.sourceLifecycleQueries.removeSource(answerSource, change)
-                assertEquals(record, reconciliation.openGaps().awaitAsOne().record_id)
-                database.sourceLifecycleQueries.restoreSource(answerSource)
-                assertTrue(reconciliation.openGaps().awaitAsList().isEmpty())
+                database.write.decisionsQueries.insertDecision(change)
+                val decision = ledgerReads.lastId().awaitAsOne()
+                database.write.decisionsQueries.insertRecordTarget(decision, record)
+                reconciliationWrites.answerGap(decision, "Withdrawal fee", answer)
+                assertTrue(reconciliationReads.openGaps().awaitAsList().isEmpty())
+                database.write.sourceLifecycleQueries.removeSource(answerSource, change)
+                assertEquals(record, reconciliationReads.openGaps().awaitAsOne().record_id)
+                database.write.sourceLifecycleQueries.restoreSource(answerSource)
+                assertTrue(reconciliationReads.openGaps().awaitAsList().isEmpty())
                 assertNoProblems(database.integrityProblems())
             }
         }

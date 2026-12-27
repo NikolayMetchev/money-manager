@@ -1,8 +1,8 @@
 package com.moneymanager.presenter.todo
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.AssetRecord
@@ -49,7 +49,7 @@ abstract class ToDoWorld {
 
     internal fun time() = Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice()
 
-    internal fun ledger(test: suspend (MoneyManagerDatabase, ToDoPages) -> Unit) =
+    internal fun ledger(test: suspend (LedgerDatabase, ToDoPages) -> Unit) =
         runTest {
             withTestLedger { ledger ->
                 val database = ledger.database
@@ -167,6 +167,5 @@ abstract class ToDoWorld {
         source.encodeToByteArray(),
     )
 
-    internal suspend fun MoneyManagerDatabase.import(vararg files: FileBatch) =
-        applyRequest(ImportRequest(files.toList(), time())).requireSaved()
+    internal suspend fun LedgerDatabase.import(vararg files: FileBatch) = applyRequest(ImportRequest(files.toList(), time())).requireSaved()
 }

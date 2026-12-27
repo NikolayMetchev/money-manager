@@ -3,7 +3,7 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.reconciliation.Compared
 import com.moneymanager.reconciliation.ComparedLeg
 import com.moneymanager.reconciliation.pairComparison
@@ -110,12 +110,12 @@ private class Saying(
 )
 
 /** Every decision in force about a record or an older copy of it. The latest about a transaction holds. */
-private suspend fun MoneyManagerDatabase.saidAbout(
+private suspend fun LedgerDatabase.saidAbout(
     state: ComparisonState,
     transactionOf: Map<Long, Long>,
 ): Said {
     val bothWays =
-        decisionsQueries
+        read.decisionsQueries
             .sameEventsInForce()
             .awaitAsList()
             .flatMap {
@@ -148,9 +148,17 @@ private suspend fun MoneyManagerDatabase.saidAbout(
     return Said(theirs, ours, notTheSame)
 }
 
-private suspend fun MoneyManagerDatabase.ignoredEvents(state: ComparisonState): List<IgnoredEvent> {
-    val bySource = ledgerQueries.voidRecords().awaitAsList().associate { it.record_id to it.reason }
-    val byPerson = decisionsQueries.voidsInForce().awaitAsList().groupBy({ it.record_id }, { it.decision_id })
+private suspend fun LedgerDatabase.ignoredEvents(state: ComparisonState): List<IgnoredEvent> {
+    val bySource =
+        read.ledgerQueries
+            .voidRecords()
+            .awaitAsList()
+            .associate { it.record_id to it.reason }
+    val byPerson =
+        read.decisionsQueries
+            .voidsInForce()
+            .awaitAsList()
+            .groupBy({ it.record_id }, { it.decision_id })
     return state.visible.mapNotNull { record ->
         val decisions = state.lineage(record.id).flatMapTo(mutableSetOf()) { byPerson[it].orEmpty() }
         val reason = bySource[record.id]
@@ -221,11 +229,15 @@ private class OurSide(
     val compared: List<ComparedLeg>,
 )
 
-private suspend fun MoneyManagerDatabase.ourSide(
+private suspend fun LedgerDatabase.ourSide(
     groups: Map<Long, Long>,
     agreements: Map<Long, Set<Long>>,
 ): OurSide {
-    val legs = reconciliationQueries.comparedLegs().awaitAsList().filter { it.account_id in groups }
+    val legs =
+        read.reconciliationQueries
+            .comparedLegs()
+            .awaitAsList()
+            .filter { it.account_id in groups }
     val sideOf =
         legs.associate {
             it.id to MovementSide(groups.getValue(it.account_id), it.asset_id, BigDecimal(it.amount), it.exchanged == 1L)
@@ -248,11 +260,11 @@ private suspend fun MoneyManagerDatabase.ourSide(
 }
 
 /** Compares a comparison's records that count with our transactions on the linked accounts. */
-suspend fun MoneyManagerDatabase.compare(comparison: String): ComparisonReport {
-    val id = requireNotNull(reconciliationQueries.comparisonId(comparison).awaitAsOneOrNull()) { "No comparison $comparison" }
+suspend fun LedgerDatabase.compare(comparison: String): ComparisonReport {
+    val id = requireNotNull(read.reconciliationQueries.comparisonId(comparison).awaitAsOneOrNull()) { "No comparison $comparison" }
     val state = this.comparisonState(id)
     val [groupOfTheirs, groupOfOurs] = linkGroups(state.links)
-    val matched = reconciliationQueries.transactionRecords().awaitAsList()
+    val matched = read.reconciliationQueries.transactionRecords().awaitAsList()
     val said = this.saidAbout(state, matched.associate { it.record_id to it.transaction_id })
     val ignored = this.ignoredEvents(state)
     val voided = ignored.mapTo(mutableSetOf()) { it.record }

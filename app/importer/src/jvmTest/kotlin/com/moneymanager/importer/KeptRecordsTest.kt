@@ -4,8 +4,8 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.FileLedgerStore
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.onCopy
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.write
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.EventTime
@@ -61,13 +61,13 @@ class KeptRecordsTest {
             val mark = database.sourceMark()
             val [first, second, third] = database.listedEntities(EntityKind.ACCOUNT).map { it.first }
             val record =
-                database.reportQueries
+                database.read.reportQueries
                     .reportRecords()
                     .awaitAsList()
                     .first()
                     .id
             val line =
-                database.ledgerQueries
+                database.read.ledgerQueries
                     .matchingLineAccounts()
                     .awaitAsList()
                     .last()
@@ -127,8 +127,8 @@ class KeptRecordsTest {
                     assertNotEquals(mark, database.sourceMark())
                     database.assertReadAsWhole()
                 }
-                written { elsewhere.ledgerQueries.updateRecord(record.date, "Written elsewhere", record.id) }
-                written { elsewhere.matchingEvidenceQueries.saveWindow(record.id, 7) }
+                written { elsewhere.write.ledgerQueries.updateRecord(record.date, "Written elsewhere", record.id) }
+                written { elsewhere.write.matchingEvidenceQueries.saveWindow(record.id, 7) }
                 written { elsewhere.saved(elsewhere.typed(at(1))) }
                 val source = elsewhere.saved(elsewhere.typed(at(2))).typedSources.single()
                 written { elsewhere.saved(ImportRequest(time = at(3), sourceChanges = mapOf(source to SourceChange.REMOVE))) }
@@ -138,9 +138,9 @@ class KeptRecordsTest {
         }
 
     /** A payment that a person types, between two new accounts. */
-    private suspend fun MoneyManagerDatabase.typed(time: ChangeStamp): ImportRequest {
+    private suspend fun LedgerDatabase.typed(time: ChangeStamp): ImportRequest {
         val asset =
-            entitiesQueries
+            read.entitiesQueries
                 .entitiesOfKind("ASSET")
                 .awaitAsList()
                 .first()
@@ -153,20 +153,20 @@ class KeptRecordsTest {
         return ImportRequest(time = time, typed = listOf(TypedRecord(EventTime.DateOnly(LocalDate(2026, 12, 1)), "Typed", lines)))
     }
 
-    private suspend fun MoneyManagerDatabase.saved(request: ImportRequest): ImportReport {
+    private suspend fun LedgerDatabase.saved(request: ImportRequest): ImportReport {
         val report = previewRequest(request).confirm()
         assertEquals(RequestStatus.SAVED, report.status, "$request $report")
         return report
     }
 
-    private suspend fun MoneyManagerDatabase.sourceMark(): String = sourceMarkQueries.sourceMark().awaitAsOne()
+    private suspend fun LedgerDatabase.sourceMark(): String = read.sourceMarkQueries.sourceMark().awaitAsOne()
 
     /** The records that the next request would start from are those that reading everything gives. */
-    private suspend fun MoneyManagerDatabase.assertReadAsWhole() {
+    private suspend fun LedgerDatabase.assertReadAsWhole() {
         assertEquals(recordsForMatching(), baseline()!!.records, "with the source mark ${sourceMark()}")
     }
 
-    private fun onSample(block: suspend (MoneyManagerDatabase) -> Unit) =
+    private fun onSample(block: suspend (LedgerDatabase) -> Unit) =
         runTest(timeout = 10.minutes) {
             FileLedgerStore().open(file.path).use { ledger ->
                 generateSampleData(ledger.database, SampleSize.SMALL, SEED, NOW)

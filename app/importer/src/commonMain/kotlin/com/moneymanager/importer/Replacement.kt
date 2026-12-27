@@ -3,11 +3,11 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.IdentifierSnapshot
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.RecordContext
 import com.moneymanager.database.dropCorrectedLine
 import com.moneymanager.database.saveUnpairedRecordDecision
-import com.moneymanager.database.sql.MoneyManagerDatabase
-import com.moneymanager.database.sql.RecordStatedKinds
+import com.moneymanager.database.sql.read.decisions.RecordStatedKinds
 import com.moneymanager.domain.model.LineFigure
 import com.moneymanager.domain.model.Place
 import com.moneymanager.domain.model.SourceKey
@@ -21,19 +21,23 @@ import com.moneymanager.observationmatcher.Record
 import com.moneymanager.observationmatcher.pairRecords
 import kotlin.time.Instant
 
-internal suspend fun MoneyManagerDatabase.storedRecords(
+internal suspend fun LedgerDatabase.storedRecords(
     source: Long,
     key: SourceKey,
 ): List<Record> {
-    val ledger = this.ledgerQueries
+    val ledger = read.ledgerQueries
     val identifiers =
-        this.matchingEvidenceQueries
+        this.read.matchingEvidenceQueries
             .allIdentifiers()
             .awaitAsList()
             .groupBy { it.record_id }
     val paths = storedJsonPaths(source)
     return ledger.sourceRecords(source).awaitAsList().map { record ->
-        val kinds = reconciliationQueries.recordStatedKinds(record.id).awaitAsList().associateBy { it.id }
+        val kinds =
+            read.reconciliationQueries
+                .recordStatedKinds(record.id)
+                .awaitAsList()
+                .associateBy { it.id }
         val [stated, lines] =
             ledger
                 .recordLines(record.id)
@@ -90,7 +94,7 @@ private fun storedFigure(kind: RecordStatedKinds): StatedFigure =
         }
     }
 
-internal suspend fun MoneyManagerDatabase.prepareReplacement(
+internal suspend fun LedgerDatabase.prepareReplacement(
     stored: List<Record>,
     incoming: List<Record>,
     coordinatesValid: Boolean,
@@ -99,8 +103,16 @@ internal suspend fun MoneyManagerDatabase.prepareReplacement(
     val decided =
         stored
             .filter { record ->
-                decisionsQueries.recordDecisions(record.id).awaitAsList().isNotEmpty() ||
-                    (record.lines + record.stated).any { decisionsQueries.lineDecisionDetails(it.id).awaitAsList().isNotEmpty() }
+                read.decisionsQueries
+                    .recordDecisions(record.id)
+                    .awaitAsList()
+                    .isNotEmpty() ||
+                    (record.lines + record.stated).any {
+                        read.decisionsQueries
+                            .lineDecisionDetails(it.id)
+                            .awaitAsList()
+                            .isNotEmpty()
+                    }
             }.map { it.id }
             .toSet()
     val pairs = pairRecords(stored, incoming, coordinatesValid, decided)
@@ -108,11 +120,11 @@ internal suspend fun MoneyManagerDatabase.prepareReplacement(
     for (record in stored) {
         if (record.id !in pairs.values) {
             // The decisions first, while the lines that they are about are all there to be kept with them.
-            for (decision in decisionsQueries.recordDecisions(record.id).awaitAsList()) {
+            for (decision in read.decisionsQueries.recordDecisions(record.id).awaitAsList()) {
                 saveUnpairedRecordDecision(decision, change, recordContext(record))
             }
             for (line in record.lines + record.stated) dropCorrectedLine(line.id, change, recordContext(record))
-            ledgerQueries.removeRecord(record.id)
+            write.ledgerQueries.removeRecord(record.id)
         }
     }
     return incoming.mapIndexed { index, record ->
@@ -123,19 +135,19 @@ internal suspend fun MoneyManagerDatabase.prepareReplacement(
             if ((lines + stated).none { it.id == line.id }) {
                 dropCorrectedLine(line.id, change, recordContext(previous))
             } else {
-                ledgerQueries.clearLineRows(line.id)
-                entitiesQueries.clearLineAccountReport(line.id)
-                entitiesQueries.clearLineAccount(line.id)
-                entitiesQueries.clearLineThrough(line.id)
-                assetsQueries.clearLineAssetReport(line.id)
-                assetsQueries.clearLineAsset(line.id)
+                write.ledgerQueries.clearLineRows(line.id)
+                write.entitiesQueries.clearLineAccountReport(line.id)
+                write.entitiesQueries.clearLineAccount(line.id)
+                write.entitiesQueries.clearLineThrough(line.id)
+                write.assetsQueries.clearLineAssetReport(line.id)
+                write.assetsQueries.clearLineAsset(line.id)
             }
         }
-        ledgerQueries.parkLines(previous.id)
-        ledgerQueries.clearRecordAttributes(previous.id)
-        ledgerQueries.clearRecordIdentifiers(previous.id)
-        ledgerQueries.clearRecordWindow(previous.id)
-        ledgerQueries.clearRecordInstant(previous.id)
+        write.ledgerQueries.parkLines(previous.id)
+        write.ledgerQueries.clearRecordAttributes(previous.id)
+        write.ledgerQueries.clearRecordIdentifiers(previous.id)
+        write.ledgerQueries.clearRecordWindow(previous.id)
+        write.ledgerQueries.clearRecordInstant(previous.id)
         record.copy(id = previous.id, lines = lines, stated = stated)
     }
 }

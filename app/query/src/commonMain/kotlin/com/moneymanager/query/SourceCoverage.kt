@@ -1,7 +1,7 @@
 package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import kotlinx.datetime.LocalDate
 
 /** A source in use, and the days that its records are about. */
@@ -37,7 +37,7 @@ data class SourceCoverage(
     val accounts: List<CoveredAccount>,
 )
 
-internal suspend fun MoneyManagerDatabase.sourceCoverageNow(): SourceCoverage {
+internal suspend fun LedgerDatabase.sourceCoverageNow(): SourceCoverage {
     val reaches = reaches()
     val sources =
         sourceItems(only = 0).filter { it.state == SourceState.IN_USE }.map { source ->
@@ -53,14 +53,18 @@ internal suspend fun MoneyManagerDatabase.sourceCoverageNow(): SourceCoverage {
         }
     val merges = merges(this)
     val own = ownAccounts(this)
-    val names = queriesQueries.allAccountNames().awaitAsList().associate { it.id to it.name }
+    val names =
+        read.queriesQueries
+            .allAccountNames()
+            .awaitAsList()
+            .associate { it.id to it.name }
     val owners =
-        queriesQueries
+        read.queriesQueries
             .everyOwner()
             .awaitAsList()
             .groupBy({ survivor(it.account_id, merges) }, { survivor(it.person_id, merges) })
     val statements =
-        queriesQueries
+        read.queriesQueries
             .coverageStatements()
             .awaitAsList()
             .groupBy({ survivor(it.account_id, merges) }, StatementDaysMapper::map)

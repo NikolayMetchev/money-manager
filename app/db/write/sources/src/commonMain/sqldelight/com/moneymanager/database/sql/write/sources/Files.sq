@@ -1,0 +1,55 @@
+insertBlob:
+INSERT INTO file_blob (source_id, bytes) VALUES (?, ?);
+
+insertSheet:
+INSERT INTO sheet (source_id, sheet, name) VALUES (?, ?, ?);
+
+insertPdfReading:
+INSERT INTO pdf_reading (source_id, change_id) VALUES (?, ?);
+
+insertPdfPage:
+INSERT INTO pdf_page (reading_id, page, method) VALUES (?, ?, ?);
+
+insertPdfLine:
+INSERT INTO pdf_line (reading_id, page, line, text) VALUES (?, ?, ?, ?);
+
+insertPdfLineBox:
+INSERT INTO pdf_line_box (reading_id, page, line, left_edge, top_edge, right_edge, bottom_edge)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+linkPdfCell:
+INSERT INTO pdf_cell (source_id, sheet, row_number, column_number, reading_id, page, line)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+rememberDatabaseRow:
+INSERT INTO sheet_row_database_row (source_id, sheet, row_number, table_name, row_key)
+VALUES (?, ?, ?, ?, ?);
+
+recordRowError:
+INSERT INTO sheet_row_error (source_id, sheet, row_number, reason) VALUES (?, ?, ?, ?);
+
+insertColumn:
+INSERT INTO sheet_column (source_id, sheet, column_number, name) VALUES (?, ?, ?, ?);
+
+rememberPdfPageTool:
+INSERT INTO pdf_page_tool (reading_id, page, tool) VALUES (?, ?, ?);
+
+setPdfSheet:
+INSERT INTO pdf_sheet (source_id, sheet, reading_id) VALUES (?, ?, ?)
+ON CONFLICT (source_id, sheet) DO UPDATE SET reading_id = excluded.reading_id;
+
+saveReadingIdentity:
+INSERT INTO file_reading_identity (source_id, layout, content) VALUES (?, ?, ?)
+ON CONFLICT (source_id) DO UPDATE SET layout = excluded.layout, content = excluded.content;
+
+clearRowErrors:
+DELETE FROM sheet_row_error WHERE source_id = ?;
+
+clearSheets:
+DELETE FROM sheet WHERE source_id = ?;
+
+renameStoredFile:
+UPDATE source_file SET name = :name WHERE source_id = :source_id AND name <> :name;
+
+awaitAccount:
+INSERT OR IGNORE INTO file_waiting_account (source_id) VALUES (?);

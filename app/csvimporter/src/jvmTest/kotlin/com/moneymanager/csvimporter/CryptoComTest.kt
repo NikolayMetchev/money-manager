@@ -1,7 +1,7 @@
 package com.moneymanager.csvimporter
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.importengineapi.FileBatch
 import com.moneymanager.importengineapi.ImportReport
@@ -426,20 +426,20 @@ class CryptoComTest {
             assertIs<FileReading.NotRecognised>(read, "a heading alone can't say whose export it is: $read")
         }
 
-    private suspend fun MoneyManagerDatabase.import(vararg files: FileBatch) {
+    private suspend fun LedgerDatabase.import(vararg files: FileBatch) {
         val result = applyRequest(ImportRequest(files.toList(), AT.onTestDevice()))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 
-    private suspend fun MoneyManagerDatabase.decide(decision: RequestDecision): ImportReport {
+    private suspend fun LedgerDatabase.decide(decision: RequestDecision): ImportReport {
         val result = applyRequest(ImportRequest(emptyList(), AT.onTestDevice(), decisions = listOf(decision)))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
         return result
     }
 
     /** Every counted balance that isn't zero, by account and asset: `"Crypto.com Cash GBP"`. */
-    private suspend fun MoneyManagerDatabase.balances(): Map<String, String> =
-        ledgerQueries
+    private suspend fun LedgerDatabase.balances(): Map<String, String> =
+        read.ledgerQueries
             .allCountedLegs()
             .awaitAsList()
             .groupBy { "${it.account} ${it.asset}" }
@@ -447,13 +447,13 @@ class CryptoComTest {
             .filterValues { it != "0" }
 
     /** The transactions with legs in two assets or more on [account]. */
-    private suspend fun MoneyManagerDatabase.exchanges(account: String = WALLET): Int =
-        ledgerQueries
+    private suspend fun LedgerDatabase.exchanges(account: String = WALLET): Int =
+        read.ledgerQueries
             .transactionsForAccount(account)
             .awaitAsList()
             .distinctBy { it.id }
             .count { transaction ->
-                ledgerQueries
+                read.ledgerQueries
                     .transactionLegsWithAccounts(transaction.id)
                     .awaitAsList()
                     .map { it.asset }
@@ -462,27 +462,30 @@ class CryptoComTest {
             }
 
     /** How many records the one transaction on [account] moving [amount] has. */
-    private suspend fun MoneyManagerDatabase.recordsOf(
+    private suspend fun LedgerDatabase.recordsOf(
         account: String,
         amount: String,
     ): Int {
         val transaction =
-            ledgerQueries
+            read.ledgerQueries
                 .transactionsForAccount(account)
                 .awaitAsList()
                 .distinctBy { it.id }
                 .single { transaction ->
-                    ledgerQueries
+                    read.ledgerQueries
                         .transactionLegsWithAccounts(transaction.id)
                         .awaitAsList()
                         .any { it.account == account && it.amount.toBigDecimal().compareTo(amount.toBigDecimal()) == 0 }
                 }
-        return ledgerQueries.transactionRecords(transaction.id).awaitAsList().size
+        return read.ledgerQueries
+            .transactionRecords(transaction.id)
+            .awaitAsList()
+            .size
     }
 
     /** The bank's record of the deposit, then the cash export's. */
-    private suspend fun MoneyManagerDatabase.depositRecords(): List<Long> =
-        reportQueries
+    private suspend fun LedgerDatabase.depositRecords(): List<Long> =
+        read.reportQueries
             .reportRecords()
             .awaitAsList()
             .filter { it.description == "Deposit" || it.description == "GBP Deposit (via FPS)" }

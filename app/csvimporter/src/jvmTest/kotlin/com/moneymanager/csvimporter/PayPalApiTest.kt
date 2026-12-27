@@ -7,9 +7,9 @@ import com.moneymanager.apiimporter.HttpCall
 import com.moneymanager.apiimporter.HttpReply
 import com.moneymanager.apiimporter.read
 import com.moneymanager.builtin.builtInStrategies
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.registerConnection
 import com.moneymanager.database.saveImportStrategy
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestStatus
@@ -148,22 +148,22 @@ class PayPalApiTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.import(download: Download) {
+    private suspend fun LedgerDatabase.import(download: Download) {
         val id = saveImportStrategy(strategy.name, StrategyJson.write(strategy))
         val connection = Connection(registerConnection("PayPal", id), "PayPal", strategy)
         val result = applyRequest(ImportRequest(time = NOW.onTestDevice(), downloads = listOf(connection.read(download, NOW, emptyMap()))))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 
-    private suspend fun MoneyManagerDatabase.importCsv() {
+    private suspend fun LedgerDatabase.importCsv() {
         val csv = (listOf(CSV_COLUMNS) + CSV_ROWS).joinToString("\n") { it.joinToString(",") }
         val file = assertIs<FileReading.Read>(readFile(SourceFile("2026-11-01-2026-11-30.CSV", csv.encodeToByteArray()), NOW)).file
         val result = applyRequest(ImportRequest(listOf(file), NOW.onTestDevice()))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 
-    private suspend fun MoneyManagerDatabase.balances(): Map<String, String> =
-        ledgerQueries
+    private suspend fun LedgerDatabase.balances(): Map<String, String> =
+        read.ledgerQueries
             .allCountedLegs()
             .awaitAsList()
             .groupBy { "${it.account} ${it.asset}" }

@@ -8,9 +8,9 @@ import com.moneymanager.apiimporter.HttpCall
 import com.moneymanager.apiimporter.HttpReply
 import com.moneymanager.apiimporter.read
 import com.moneymanager.builtin.builtInStrategies
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.registerConnection
 import com.moneymanager.database.saveImportStrategy
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.importengineapi.ImportReport
 import com.moneymanager.importengineapi.ImportRequest
@@ -91,7 +91,7 @@ class CryptoComApiTest {
             val download = downloader(strategy, FakeServer { call, _ -> answer(call) }, NOW, SECRETS).download()
             withInMemoryLedger { database ->
                 database.import(download).requireSaved()
-                val orders = database.ordersQueries
+                val orders = database.read.ordersQueries
                 assertEquals("FILLED", orders.currentOrder(order(database, "o1")).awaitAsOne().state)
                 assertEquals("OPEN", orders.currentOrder(order(database, "o3")).awaitAsOne().state)
                 assertEquals(1, orders.fillsForOrder(order(database, "o1")).awaitAsList().size)
@@ -121,14 +121,14 @@ class CryptoComApiTest {
                 val o3 = order(database, "o3")
                 assertEquals(
                     "CANCELLED",
-                    database.ordersQueries
+                    database.read.ordersQueries
                         .currentOrder(o3)
                         .awaitAsOne()
                         .state,
                 )
                 assertEquals(
                     2,
-                    database.ordersQueries
+                    database.read.ordersQueries
                         .recordsForOrder(o3)
                         .awaitAsList()
                         .size,
@@ -236,7 +236,7 @@ class CryptoComApiTest {
         )
     }
 
-    private suspend fun MoneyManagerDatabase.import(
+    private suspend fun LedgerDatabase.import(
         download: Download,
         producedAt: Instant = NOW,
     ): ImportReport {
@@ -250,7 +250,7 @@ class CryptoComApiTest {
     private fun ImportReport.requireSaved() = assertEquals(RequestStatus.SAVED, status, "$this")
 
     /** The app export's record of the CRO it sent to the exchange, thirty seconds before the exchange says it arrived. */
-    private suspend fun MoneyManagerDatabase.importApp() {
+    private suspend fun LedgerDatabase.importApp() {
         val csv =
             listOf(
                 "Timestamp (UTC),Transaction Description,Currency,Amount,To Currency,To Amount,Native Currency,Native Amount," +
@@ -263,12 +263,15 @@ class CryptoComApiTest {
     }
 
     private suspend fun order(
-        database: MoneyManagerDatabase,
+        database: LedgerDatabase,
         number: String,
-    ): Long = database.ordersQueries.orderByNumber("Crypto.com order number", number).awaitAsOne()
+    ): Long =
+        database.read.ordersQueries
+            .orderByNumber("Crypto.com order number", number)
+            .awaitAsOne()
 
-    private suspend fun MoneyManagerDatabase.balances(): Map<String, String> =
-        ledgerQueries
+    private suspend fun LedgerDatabase.balances(): Map<String, String> =
+        read.ledgerQueries
             .allCountedLegs()
             .awaitAsList()
             .groupBy { "${it.account} ${it.asset}" }
@@ -276,13 +279,13 @@ class CryptoComApiTest {
             .filterValues { it != "0" }
 
     /** The transactions on the exchange with legs in two assets or more. */
-    private suspend fun MoneyManagerDatabase.exchanges(): Int =
-        ledgerQueries
+    private suspend fun LedgerDatabase.exchanges(): Int =
+        read.ledgerQueries
             .transactionsForAccount(EXCHANGE)
             .awaitAsList()
             .distinctBy { it.id }
             .count { transaction ->
-                ledgerQueries
+                read.ledgerQueries
                     .transactionLegsWithAccounts(transaction.id)
                     .awaitAsList()
                     .map { it.asset }

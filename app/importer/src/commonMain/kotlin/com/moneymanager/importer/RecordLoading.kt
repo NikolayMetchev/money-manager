@@ -3,8 +3,8 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
-import com.moneymanager.database.sql.RecordsForMatching
+import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.sql.read.ledger.RecordsForMatching
 import com.moneymanager.domain.model.OrderNumber
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.SourceRow
@@ -66,15 +66,15 @@ internal class Evidence(
     val feeAccounts: Map<Long, FeeAccount>,
 )
 
-internal suspend fun MoneyManagerDatabase.recordsForMatching(): List<Record> = loadRecords().records
+internal suspend fun LedgerDatabase.recordsForMatching(): List<Record> = loadRecords().records
 
 /**
  * The records as they are now. With what was read [before], if nothing that sources said has been written since, only what
  * has changed is read and made again, and a record that is as it was is the very same one.
  */
-internal suspend fun MoneyManagerDatabase.loadRecords(before: LoadedRecords? = null): LoadedRecords {
+internal suspend fun LedgerDatabase.loadRecords(before: LoadedRecords? = null): LoadedRecords {
     val evidence = evidence()
-    val mark = sourceMarkQueries.sourceMark().awaitAsOne()
+    val mark = read.sourceMarkQueries.sourceMark().awaitAsOne()
     val kept = before?.takeIf { it.source.mark == mark && it.evidence.adoptions.records == evidence.adoptions.records }
     if (kept == null) {
         val source = sourceRows(mark, evidence.adoptions.records)
@@ -97,22 +97,28 @@ internal suspend fun MoneyManagerDatabase.loadRecords(before: LoadedRecords? = n
     return LoadedRecords(records, source, evidence)
 }
 
-private suspend fun MoneyManagerDatabase.sourceRows(
+private suspend fun LedgerDatabase.sourceRows(
     mark: String,
     adopted: Set<Long>,
 ): SourceRows =
     SourceRows(
         mark,
-        ledgerQueries.recordsForMatching(WORKED_OUT_SET_ASIDE, adopted).awaitAsList().groupBy { it.id },
-        matchingEvidenceQueries
+        read.ledgerQueries
+            .recordsForMatching(WORKED_OUT_SET_ASIDE, adopted)
+            .awaitAsList()
+            .groupBy { it.id },
+        read.matchingEvidenceQueries
             .allIdentifiers()
             .awaitAsList()
             // By hand until a Mappie release has Mr-Mappie/mappie#470: its mapper would not link on Wasm.
             .groupBy({ it.record_id }, { TransactionIdentifier(it.name, it.identifier_value) })
             .mapValues { it.value.toSet() },
         // By hand until a Mappie release has Mr-Mappie/mappie#470: its mapper would not link on Wasm.
-        ordersQueries.recordOrders().awaitAsList().associate { it.record_id to OrderNumber(it.name, it.number) },
-        ledgerQueries
+        read.ordersQueries
+            .recordOrders()
+            .awaitAsList()
+            .associate { it.record_id to OrderNumber(it.name, it.number) },
+        read.ledgerQueries
             .matchingLineRows()
             .awaitAsList()
             .groupBy { it.line_id }
@@ -120,39 +126,80 @@ private suspend fun MoneyManagerDatabase.sourceRows(
             .mapValues { [_, places] -> places.map { SourceRow(it.sheet.toInt(), it.row_number.toInt()) }.toSet() },
     )
 
-private suspend fun MoneyManagerDatabase.evidence(): Evidence {
+private suspend fun LedgerDatabase.evidence(): Evidence {
     val calendars = matchingCalendars()
     return Evidence(
         decisionsInForce(),
-        ledgerQueries.exchangedLines().awaitAsList().toSet(),
-        ledgerQueries.onlyItemisingRecords().awaitAsList().toSet(),
-        ledgerQueries.linesNamingOwner().awaitAsList().toSet(),
-        ledgerQueries.sourceInstitutions().awaitAsList().associate { it.checksum to it.institution },
-        ledgerQueries.sourceStrategies().awaitAsList().associate { it.checksum to it.strategy },
-        entitiesQueries.allLineThrough().awaitAsList().groupBy({ it.record_line_id }, { Via(it.account_id, it.name) }),
-        attributesQueries
+        read.ledgerQueries
+            .exchangedLines()
+            .awaitAsList()
+            .toSet(),
+        read.ledgerQueries
+            .onlyItemisingRecords()
+            .awaitAsList()
+            .toSet(),
+        read.ledgerQueries
+            .linesNamingOwner()
+            .awaitAsList()
+            .toSet(),
+        read.ledgerQueries
+            .sourceInstitutions()
+            .awaitAsList()
+            .associate { it.checksum to it.institution },
+        read.ledgerQueries
+            .sourceStrategies()
+            .awaitAsList()
+            .associate { it.checksum to it.strategy },
+        read.entitiesQueries
+            .allLineThrough()
+            .awaitAsList()
+            .groupBy({ it.record_line_id }, { Via(it.account_id, it.name) }),
+        read.attributesQueries
             .allSubLines()
             .awaitAsList()
             .groupBy({ it.record_line_id }, { SubLine(it.description, fromLedgerUnits(it.amount)) }),
-        attributesQueries.eventTimeRanges().awaitAsList().groupBy({ it.record_id }, { it.name to it.time_bound }),
+        read.attributesQueries
+            .eventTimeRanges()
+            .awaitAsList()
+            .groupBy({ it.record_id }, { it.name to it.time_bound }),
         calendars,
         calendars.everywhere(),
-        ledgerQueries.voidRecords().awaitAsList().associate { it.record_id to it.reason },
+        read.ledgerQueries
+            .voidRecords()
+            .awaitAsList()
+            .associate { it.record_id to it.reason },
         adoptions(),
-        entitiesQueries.entitiesOfKind("ACCOUNT").awaitAsList().associate { it.id to it.name },
-        ledgerQueries.matchingAssetSymbols().awaitAsList().associate { it.id to it.symbol },
-        ledgerQueries.feeLines().awaitAsList().associate { it.record_line_id to it.charged_line_id },
+        read.entitiesQueries
+            .entitiesOfKind("ACCOUNT")
+            .awaitAsList()
+            .associate { it.id to it.name },
+        read.ledgerQueries
+            .matchingAssetSymbols()
+            .awaitAsList()
+            .associate { it.id to it.symbol },
+        read.ledgerQueries
+            .feeLines()
+            .awaitAsList()
+            .associate { it.record_line_id to it.charged_line_id },
         feeAccounts(),
     )
 }
 
 /** The lines with the account and the asset they are recognised as now. A record whose lines are as they were keeps them. */
-private suspend fun MoneyManagerDatabase.recognisedLines(
+private suspend fun LedgerDatabase.recognisedLines(
     lines: Map<Long, List<RecordsForMatching>>,
     evidence: Evidence,
 ): Map<Long, List<RecordsForMatching>> {
-    val accounts = ledgerQueries.matchingLineAccounts().awaitAsList().associate { it.record_line_id to it.account_id }
-    val assets = ledgerQueries.matchingLineAssets().awaitAsList().associate { it.record_line_id to it.asset_id }
+    val accounts =
+        read.ledgerQueries
+            .matchingLineAccounts()
+            .awaitAsList()
+            .associate { it.record_line_id to it.account_id }
+    val assets =
+        read.ledgerQueries
+            .matchingLineAssets()
+            .awaitAsList()
+            .associate { it.record_line_id to it.asset_id }
 
     fun now(line: RecordsForMatching): RecordsForMatching {
         val accountId = accounts[line.line_id]

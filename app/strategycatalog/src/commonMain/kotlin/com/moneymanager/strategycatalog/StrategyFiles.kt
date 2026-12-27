@@ -7,10 +7,10 @@ import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.credentialvault.VaultState
 import com.moneymanager.csvimporter.StrategyException
 import com.moneymanager.csvimporter.StrategyJson
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.removeImportStrategy
 import com.moneymanager.database.renameImportStrategy
 import com.moneymanager.database.saveImportStrategy
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.rules.Strategy
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -51,12 +51,12 @@ data class StrategyAddition(
 
 /** Strategies as files: written the same way every time, and added by name. */
 class StrategyFiles(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
     private val clock: () -> Instant = { Clock.System.now() },
 ) {
     /** Every strategy that is offered, by name. Removed ones aren't. */
     suspend fun stored(): List<StoredStrategy> =
-        database.strategiesQueries
+        database.read.strategiesQueries
             .availableStrategies()
             .awaitAsList()
             .map { stored(it.name, it.definition) }
@@ -84,7 +84,7 @@ class StrategyFiles(
         database.transactionWithResult {
             val builtIn = builtInStrategies.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
             if (builtIn != null &&
-                database.strategiesQueries
+                database.read.strategiesQueries
                     .strategyByName(builtIn.name)
                     .awaitAsList()
                     .isEmpty()
@@ -104,11 +104,15 @@ class StrategyFiles(
                 builtInStrategies.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
                     ?: return@transactionWithResult false
             val id =
-                database.strategiesQueries
+                database.read.strategiesQueries
                     .strategyIdByName(builtIn.name)
                     .awaitAsList()
                     .singleOrNull()
-            if (id != null && !database.strategiesQueries.strategyIsUsed(id).awaitAsOne()) {
+            if (id != null &&
+                !database.read.strategiesQueries
+                    .strategyIsUsed(id)
+                    .awaitAsOne()
+            ) {
                 database.removeImportStrategy(builtIn.name)
             } else {
                 save(builtIn)
@@ -126,7 +130,7 @@ class StrategyFiles(
         vault: CredentialVault,
     ): Boolean {
         val connections =
-            database.strategiesQueries
+            database.read.strategiesQueries
                 .connections()
                 .awaitAsList()
                 .filter { it.strategy_name.equals(name, ignoreCase = true) }

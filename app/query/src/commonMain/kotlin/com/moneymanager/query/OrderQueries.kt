@@ -3,8 +3,8 @@ package com.moneymanager.query
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.feeAccountsInForce
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.observationmatcher.fromLedgerUnits
 
 /** What the newest source says of an order. */
@@ -67,7 +67,7 @@ data class OrderDetail(
 
 /** An account's orders. They move nothing, so they are apart from its transactions. */
 class OrderQueries(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
 ) {
     /** Newest first, up to [limit] of those that are in one of [states], which holds the ones only trades mention if null. */
     suspend fun orders(
@@ -76,7 +76,7 @@ class OrderQueries(
         limit: Int = Int.MAX_VALUE,
     ): List<OrderEntry> =
         database.transactionWithResult {
-            val queries = database.accountPagesQueries
+            val queries = database.read.accountPagesQueries
             val members = members(account)
             val known =
                 queries.ordersOfAccount(members).awaitAsList().map {
@@ -100,11 +100,11 @@ class OrderQueries(
     suspend fun count(account: Long): Int =
         database.transactionWithResult {
             val members = members(account)
-            database.accountPagesQueries
+            database.read.accountPagesQueries
                 .ordersOfAccount(members)
                 .awaitAsList()
                 .size +
-                database.accountPagesQueries
+                database.read.accountPagesQueries
                     .tradeOnlyOrdersOfAccount(members)
                     .awaitAsList()
                     .size
@@ -113,17 +113,17 @@ class OrderQueries(
     /** Null if there is no such order. */
     suspend fun order(id: Long): OrderDetail? =
         database.transactionWithResult {
-            val queries = database.accountPagesQueries
+            val queries = database.read.accountPagesQueries
             val head = queries.orderById(id).awaitAsOneOrNull() ?: return@transactionWithResult null
             val states = queries.orderStates(id).awaitAsList()
             val newest = states.firstOrNull()
             val linked =
-                database.queriesQueries
+                database.read.queriesQueries
                     .allAccountNames()
                     .awaitAsList()
                     .associate { it.id to it.name }
             val trades =
-                database.ordersQueries
+                database.read.ordersQueries
                     .orderTransactions(id)
                     .awaitAsList()
             val legs = legLines(database, trades)
@@ -156,7 +156,7 @@ class OrderQueries(
                     members,
                 )
             val dates =
-                database.queriesQueries
+                database.read.queriesQueries
                     .transactionsByIds(trades)
                     .awaitAsList()
                     .associate { it.id to it.event_date }
@@ -197,7 +197,7 @@ class OrderQueries(
                 },
                 newest
                     ?.let {
-                        database.ordersQueries
+                        database.read.ordersQueries
                             .orderAttributes(it.id)
                             .awaitAsList()
                     }.orEmpty()
@@ -214,7 +214,7 @@ class OrderQueries(
 
     private suspend fun members(account: Long): List<Long> {
         val merges =
-            database.entitiesQueries
+            database.read.entitiesQueries
                 .activeMerges()
                 .awaitAsList()
                 .associate { it.entity_id to it.into_entity_id }
@@ -229,7 +229,7 @@ class OrderQueries(
         members: List<Long>,
     ): OrderEntry {
         val trades =
-            database.ordersQueries
+            database.read.ordersQueries
                 .orderTransactions(head.id)
                 .awaitAsList()
         val legs = legLines(database, trades)

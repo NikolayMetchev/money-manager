@@ -108,7 +108,7 @@ class FromFileTest {
             assertEquals(SourceState.IN_USE, state(source))
             assertEquals(
                 1,
-                database.filesQueries
+                database.read.filesQueries
                     .filesToReadAgain(with_kept = 1L)
                     .awaitAsList()
                     .count { it.source_id == source },

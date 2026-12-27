@@ -1,8 +1,8 @@
 package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.dropUnalteredVersions
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import kotlinx.coroutines.currentCoroutineContext
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
@@ -53,7 +53,7 @@ internal suspend fun requestChange(): RequestChange? = currentCoroutineContext()
  * Works everything out again after what [change] wrote. A step of a request leaves it to the end. The records it is [about] must
  * still be counted afterwards, and not set aside because their sides no longer agree: otherwise nothing is saved.
  */
-internal suspend fun MoneyManagerDatabase.settle(
+internal suspend fun LedgerDatabase.settle(
     change: Long,
     about: List<Long> = emptyList(),
 ) {
@@ -69,7 +69,7 @@ internal suspend fun MoneyManagerDatabase.settle(
 }
 
 /** For a step that reads the transactions, which the steps before it may have altered. */
-internal suspend fun MoneyManagerDatabase.settleWaiting() {
+internal suspend fun LedgerDatabase.settleWaiting() {
     val request = requestChange()?.takeIf { it.waiting } ?: return
     this.conclude(checkNotNull(request.id), emptySet())
     request.waiting = false
@@ -79,23 +79,28 @@ internal suspend fun MoneyManagerDatabase.settleWaiting() {
  * Ends the change of a request, if it made one. One that altered nothing and added no source, as when a form is saved as it
  * was, is taken out again. Otherwise an undo says which change it undid.
  */
-internal suspend fun MoneyManagerDatabase.finishRequest() {
+internal suspend fun LedgerDatabase.finishRequest() {
     val request = requestChange() ?: return
     val change = request.id ?: return
     if (request.waiting) this.conclude(change, request.about)
     request.waiting = false
     this.dropUnalteredVersions(change)
-    this.historyQueries.dropEmptyChange(change)
-    if (!this.decisionsQueries.changeExists(change).awaitAsOne()) return
-    request.undoes?.let { this.historyQueries.saveUndo(change, it) }
+    this.write.historyQueries.dropEmptyChange(change)
+    if (!this.read.decisionsQueries
+            .changeExists(change)
+            .awaitAsOne()
+    ) {
+        return
+    }
+    request.undoes?.let { this.write.historyQueries.saveUndo(change, it) }
 }
 
 /** Only a real difference is kept, once all of the change is written. */
-internal suspend fun MoneyManagerDatabase.keepOnlyDifferences(change: Long) {
+internal suspend fun LedgerDatabase.keepOnlyDifferences(change: Long) {
     if (requestChange() == null) this.dropUnalteredVersions(change)
 }
 
-private suspend fun MoneyManagerDatabase.conclude(
+private suspend fun LedgerDatabase.conclude(
     change: Long,
     about: Set<Long>,
 ) {
@@ -119,5 +124,5 @@ private suspend fun MoneyManagerDatabase.conclude(
     this.cleanupUnusedAssets()
     this.keepFactHistory(change)
     this.keepSuggestions(worked)
-    this.ledgerQueries.renewMark()
+    this.write.ledgerQueries.renewMark()
 }

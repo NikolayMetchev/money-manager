@@ -11,7 +11,7 @@ import com.github.ajalt.clikt.parameters.types.int
 import com.github.ajalt.clikt.parameters.types.restrictTo
 import com.github.ajalt.mordant.rendering.TextAlign
 import com.github.ajalt.mordant.table.table
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.query.AccountQueries
 import com.moneymanager.query.AssetKey
 import com.moneymanager.query.AssetRef
@@ -95,7 +95,7 @@ internal class TransactionsCommand : SuspendingCliktCommand(name = "transactions
     }
 
     private suspend fun resolveAsset(
-        database: MoneyManagerDatabase,
+        database: LedgerDatabase,
         ref: AssetRef,
     ): AssetKey =
         when (ref) {

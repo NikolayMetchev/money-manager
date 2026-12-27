@@ -1,8 +1,8 @@
 package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.database.sql.MoneyManagerDatabase
-import com.moneymanager.database.sql.ReportLegs
+import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.sql.read.ledger.ReportLegs
 import com.moneymanager.database.survivorOf
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.Unread
@@ -29,25 +29,34 @@ internal data class AccountSource(
     val statement: Boolean,
 )
 
-internal suspend fun MoneyManagerDatabase.paymentsNow(legs: List<ReportLegs>): Payments {
+internal suspend fun LedgerDatabase.paymentsNow(legs: List<ReportLegs>): Payments {
     val merges = activeMerges()
     return Payments(
         legs.groupBy({ it.transaction_id }, { it.account_id }).mapValues { [_, ids] -> ids.filterNotNull().distinct() },
-        reportQueries.reportTransactionSources().awaitAsList().groupBy({ it.transaction_id }, { it.source_id }),
-        reportQueries
+        read.reportQueries
+            .reportTransactionSources()
+            .awaitAsList()
+            .groupBy({ it.transaction_id }, { it.source_id }),
+        read.reportQueries
             .reportAccountSources()
             .awaitAsList()
             .map { AccountSource(survivorOf(it.account_id, merges), it.source_id, it.statement) },
     )
 }
 
-internal suspend fun MoneyManagerDatabase.waitingNow(): Waiting {
+internal suspend fun LedgerDatabase.waitingNow(): Waiting {
     val suggestions = suggestions()
     return Waiting(
-        ledgerQueries.setAsideRecords().awaitAsList().map { SetAsideRecord(it.record_id, it.reason, it.event_record_id) },
+        read.ledgerQueries
+            .setAsideRecords()
+            .awaitAsList()
+            .map { SetAsideRecord(it.record_id, it.reason, it.event_record_id) },
         suggestions.matches,
         suggestions.accounts,
-        decisionsQueries.decisionsForReview().awaitAsList().map { it.decision_id },
+        read.decisionsQueries
+            .decisionsForReview()
+            .awaitAsList()
+            .map { it.decision_id },
     )
 }
 
@@ -116,7 +125,7 @@ internal fun paymentsInSeveral(
     return made.count { id -> sourcesOf(id, after, keys).count { it in named } > 1 }
 }
 
-internal suspend fun MoneyManagerDatabase.newAccounts(
+internal suspend fun LedgerDatabase.newAccounts(
     before: Snapshot,
     after: Snapshot,
 ): List<NewAccount> {
@@ -143,7 +152,10 @@ internal suspend fun MoneyManagerDatabase.newAccounts(
                         .sortedBy { it.value },
                 namedBy = sources.mapNotNull { keys[it.source] }.distinct().sortedBy { it.value },
                 identifiers =
-                    reportQueries.reportAccountIdentifiers(id).awaitAsList().map { it.name to it.identifier_value },
+                    read.reportQueries
+                        .reportAccountIdentifiers(id)
+                        .awaitAsList()
+                        .map { it.name to it.identifier_value },
                 payments = payments[id] ?: 0,
                 suggestion = after.waiting.accountSuggestions.firstOrNull { it.first == id || it.second == id },
             )

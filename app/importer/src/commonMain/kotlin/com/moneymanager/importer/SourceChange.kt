@@ -3,8 +3,8 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.eraseSourceWithHistory
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.importengineapi.SourceChange
@@ -19,25 +19,28 @@ private const val TYPED = "typed:"
 /** What a change says it did to a source. */
 internal enum class SourceAction { ADDED, READ_AGAIN, REMOVED, RESTORED }
 
-internal suspend fun MoneyManagerDatabase.linkChange(
+internal suspend fun LedgerDatabase.linkChange(
     change: Long,
     source: Long,
     action: SourceAction,
-) = this.ledgerQueries.linkChange(change, source, action.name)
+) = this.write.ledgerQueries.linkChange(change, source, action.name)
 
 /** The source of what a person types in this change. */
-internal suspend fun MoneyManagerDatabase.newTypedSource(
+internal suspend fun LedgerDatabase.newTypedSource(
     change: Long,
     at: ChangeStamp,
 ): Long {
-    this.ledgerQueries.insertSource(at.time.toString())
-    val source = this.ledgerQueries.lastId().awaitAsOne()
+    this.write.ledgerQueries.insertSource(at.time.toString())
+    val source =
+        this.read.ledgerQueries
+            .lastId()
+            .awaitAsOne()
     this.linkChange(change, source, SourceAction.ADDED)
     return source
 }
 
 /** Changes a stored source and rebuilds conclusions from the surviving records. */
-suspend fun MoneyManagerDatabase.changeFileSource(
+suspend fun LedgerDatabase.changeFileSource(
     key: SourceKey,
     action: SourceChange,
     at: ChangeStamp,
@@ -45,15 +48,19 @@ suspend fun MoneyManagerDatabase.changeFileSource(
     this.transactionWithResult {
         val source: Long? =
             this@changeFileSource
-                .filesQueries
+                .read.filesQueries
                 .fileByChecksum(key.value)
                 .awaitAsList()
                 .singleOrNull()
-                ?: downloadsQueries.downloadByKey(key.value).awaitAsList().singleOrNull()
-                ?: sourceLifecycleQueries.typedSource(key.value).awaitAsOneOrNull()
+                ?: read.downloadsQueries
+                    .downloadByKey(key.value)
+                    .awaitAsList()
+                    .singleOrNull()
+                ?: read.sourceLifecycleQueries.typedSource(key.value).awaitAsOneOrNull()
         if (source == null) return@transactionWithResult false
-        val lifecycle = sourceLifecycleQueries
-        val removed = lifecycle.isSourceRemoved(source).awaitAsOne()
+        val lifecycleReads = read.sourceLifecycleQueries
+        val lifecycleWrites = write.sourceLifecycleQueries
+        val removed = lifecycleReads.isSourceRemoved(source).awaitAsOne()
         val alreadyRemoved = action == SourceChange.REMOVE && removed
         val alreadyRestored = action == SourceChange.RESTORE && !removed
         if (alreadyRemoved || alreadyRestored) {
@@ -63,19 +70,19 @@ suspend fun MoneyManagerDatabase.changeFileSource(
         val change = newChange(at)
         when (action) {
             SourceChange.REMOVE -> {
-                lifecycle.removeSource(source, change)
+                lifecycleWrites.removeSource(source, change)
                 this@changeFileSource.keepDecisionsOf(source, change)
                 this@changeFileSource.linkChange(change, source, SourceAction.REMOVED)
             }
 
             SourceChange.RESTORE -> {
-                lifecycle.restoreSource(source)
+                lifecycleWrites.restoreSource(source)
                 this@changeFileSource.linkChange(change, source, SourceAction.RESTORED)
             }
 
             SourceChange.ERASE -> {
                 if (!removed) {
-                    lifecycle.removeSource(source, change)
+                    lifecycleWrites.removeSource(source, change)
                     this@changeFileSource.keepDecisionsOf(source, change)
                 }
             }

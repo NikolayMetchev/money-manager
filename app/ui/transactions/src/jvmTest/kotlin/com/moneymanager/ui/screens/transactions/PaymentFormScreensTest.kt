@@ -12,7 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importer.createEntity
 import com.moneymanager.presenter.core.Place
@@ -53,7 +53,7 @@ private fun ComposeUiTest.awaitText(text: String) =
     waitUntil(timeoutMillis = 30_000) { onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
 
 private class App(
-    val database: MoneyManagerDatabase,
+    val database: LedgerDatabase,
     val pages: TransactionPages,
     val changes: MutableStateFlow<String>,
     private val why: WhyScreens,
