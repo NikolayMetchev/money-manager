@@ -81,6 +81,8 @@
       "ktor-utils": "io.ktor:ktor-utils:3.6.3",
       "log4j-core": "org.apache.logging.log4j:log4j-core:2.26.1",
       "log4j-slf4j2-impl": "org.apache.logging.log4j:log4j-slf4j2-impl:2.26.1",
+      "mappie-api": "tech.mappie:mappie-api:2.5.0-2.5.0",
+      "mappie-compiler-plugin": "tech.mappie:mappie-compiler-plugin:2.5.0-2.5.0",
       "mordant-core": "com.github.ajalt.mordant:mordant-core:3.1.1",
       "mosaic-runtime": "com.jakewharton.mosaic:mosaic-runtime:0.18.0",
       "mosaic-terminal": "com.jakewharton.mosaic:mosaic-terminal:0.18.0",
@@ -323,6 +325,9 @@
         "jvm"
       ],
       "log4j-slf4j2-impl": [
+        "jvm"
+      ],
+      "mappie-compiler-plugin": [
         "jvm"
       ],
       "play-services-auth": [
@@ -639,7 +644,9 @@
     "org.osgi:org.osgi.resource": "org_osgi_org_osgi_resource",
     "org.osgi:org.osgi.service.serviceloader": "org_osgi_org_osgi_service_serviceloader",
     "org.slf4j:slf4j-api": "org_slf4j_slf4j_api",
-    "org.xerial:sqlite-jdbc": "org_xerial_sqlite_jdbc"
+    "org.xerial:sqlite-jdbc": "org_xerial_sqlite_jdbc",
+    "tech.mappie:mappie-api": "mappie_api",
+    "tech.mappie:mappie-compiler-plugin": "mappie_compiler_plugin"
   },
   "packages": {
     "androidx.activity:activity": [
@@ -3999,6 +4006,45 @@
       "org.sqlite.jdbc3",
       "org.sqlite.jdbc4",
       "org.sqlite.util"
+    ],
+    "tech.mappie:mappie-api": [
+      "tech.mappie.api",
+      "tech.mappie.api.builtin",
+      "tech.mappie.api.builtin.collections",
+      "tech.mappie.api.config"
+    ],
+    "tech.mappie:mappie-compiler-plugin": [
+      "tech.mappie",
+      "tech.mappie.api",
+      "tech.mappie.api.builtin",
+      "tech.mappie.api.builtin.collections",
+      "tech.mappie.api.config",
+      "tech.mappie.api.kotlinx.collections.immutable",
+      "tech.mappie.api.kotlinx.datetime",
+      "tech.mappie.compiler_plugin",
+      "tech.mappie.config",
+      "tech.mappie.config.options",
+      "tech.mappie.fir",
+      "tech.mappie.fir.analysis",
+      "tech.mappie.fir.util",
+      "tech.mappie.ir",
+      "tech.mappie.ir.analysis",
+      "tech.mappie.ir.analysis.problems.classes",
+      "tech.mappie.ir.analysis.problems.enums",
+      "tech.mappie.ir.generation",
+      "tech.mappie.ir.generation.classes",
+      "tech.mappie.ir.generation.enums",
+      "tech.mappie.ir.postprocessing",
+      "tech.mappie.ir.preprocessing",
+      "tech.mappie.ir.reporting",
+      "tech.mappie.ir.resolving",
+      "tech.mappie.ir.resolving.classes",
+      "tech.mappie.ir.resolving.classes.sources",
+      "tech.mappie.ir.resolving.classes.targets",
+      "tech.mappie.ir.resolving.enums",
+      "tech.mappie.ir.selection",
+      "tech.mappie.ir.util",
+      "tech.mappie.util"
     ]
   },
   "skipped": {
@@ -18589,12 +18635,12 @@
     },
     "org.jetbrains.kotlin:kotlin-dom-api-compat": {
       "js": {
-        "version": "2.4.21",
+        "version": "2.5.0",
         "files": [
           {
-            "name": "kotlin-dom-api-compat-2.4.21.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-dom-api-compat/2.4.21/kotlin-dom-api-compat-2.4.21.klib",
-            "sha256": "3d49afe6919e33e33fdbdb5b58438a891cc8db27f10f542ee631ad4492601cfb"
+            "name": "kotlin-dom-api-compat-2.5.0.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-dom-api-compat/2.5.0/kotlin-dom-api-compat-2.5.0.klib",
+            "sha256": "b8f7e8f9a74abbab294188c4af40569449f640d8b15f58217b08f1dfac812f97"
           }
         ]
       }
@@ -20279,6 +20325,129 @@
             "name": "sqlite-jdbc-3.55.0.0.jar",
             "url": "https://repo1.maven.org/maven2/org/xerial/sqlite-jdbc/3.55.0.0/sqlite-jdbc-3.55.0.0.jar",
             "sha256": "e3c658125a6faf6399baa84bb4418c739f4eab8266be9648c0c1a0df97ec2c0f"
+          }
+        ]
+      }
+    },
+    "tech.mappie:mappie-api": {
+      "android": {
+        "version": "2.5.0-2.5.0",
+        "files": [
+          {
+            "name": "mappie-api-jvm-2.5.0-2.5.0.jar",
+            "url": "https://repo1.maven.org/maven2/tech/mappie/mappie-api-jvm/2.5.0-2.5.0/mappie-api-jvm-2.5.0-2.5.0.jar",
+            "sha256": "ca24dd586133297ffdf84539ae29251e88b20b2c0b5efd0ddb9b321d8b067a2c"
+          }
+        ]
+      },
+      "js": {
+        "version": "2.5.0-2.5.0",
+        "files": [
+          {
+            "name": "mappie-api-js-2.5.0-2.5.0.klib",
+            "url": "https://repo1.maven.org/maven2/tech/mappie/mappie-api-js/2.5.0-2.5.0/mappie-api-js-2.5.0-2.5.0.klib",
+            "sha256": "abcf176be0e094cfd55dc2628adfed5dee1f5fa0ae348cd41841c519fc9bbf49"
+          }
+        ],
+        "deps": [
+          "org.jetbrains.kotlin:kotlin-dom-api-compat"
+        ]
+      },
+      "jvm": {
+        "version": "2.5.0-2.5.0",
+        "files": [
+          {
+            "name": "mappie-api-jvm-2.5.0-2.5.0.jar",
+            "url": "https://repo1.maven.org/maven2/tech/mappie/mappie-api-jvm/2.5.0-2.5.0/mappie-api-jvm-2.5.0-2.5.0.jar",
+            "sha256": "ca24dd586133297ffdf84539ae29251e88b20b2c0b5efd0ddb9b321d8b067a2c"
+          }
+        ]
+      },
+      "linuxArm64": {
+        "version": "2.5.0-2.5.0",
+        "files": [
+          {
+            "name": "mappie-api-linuxArm64Main-2.5.0-2.5.0.klib",
+            "url": "https://repo1.maven.org/maven2/tech/mappie/mappie-api-linuxarm64/2.5.0-2.5.0/mappie-api-linuxarm64-2.5.0-2.5.0.klib",
+            "sha256": "0ce9670dd5f07f92b1c4f6846ee9d342e90f4c538736444aae9a691daf81e9cc"
+          }
+        ]
+      },
+      "linuxX64": {
+        "version": "2.5.0-2.5.0",
+        "files": [
+          {
+            "name": "mappie-api-linuxX64Main-2.5.0-2.5.0.klib",
+            "url": "https://repo1.maven.org/maven2/tech/mappie/mappie-api-linuxx64/2.5.0-2.5.0/mappie-api-linuxx64-2.5.0-2.5.0.klib",
+            "sha256": "b413413df7885a0c44c16d05ca5ee66ebae61880ea5633b55d0858908856bb20"
+          }
+        ]
+      },
+      "macosArm64": {
+        "version": "2.5.0-2.5.0",
+        "files": [
+          {
+            "name": "mappie-api-macosArm64Main-2.5.0-2.5.0.klib",
+            "url": "https://repo1.maven.org/maven2/tech/mappie/mappie-api-macosarm64/2.5.0-2.5.0/mappie-api-macosarm64-2.5.0-2.5.0.klib",
+            "sha256": "bcb81976dd8a6465aef65343e5aa32a09dabf8876b833562a12b97a89bc9b6b5"
+          }
+        ]
+      },
+      "metadata": {
+        "version": "2.5.0-2.5.0",
+        "files": [
+          {
+            "name": "mappie-api-metadata-2.5.0-2.5.0.jar",
+            "url": "https://repo1.maven.org/maven2/tech/mappie/mappie-api/2.5.0-2.5.0/mappie-api-2.5.0-2.5.0.jar",
+            "sha256": "829f8837c71f327c3b815ddaea5056e5e4b87c7492d172630da79bfe7bf46240"
+          }
+        ],
+        "source_sets": [
+          "commonMain"
+        ]
+      },
+      "metadataWeb": {
+        "version": "2.5.0-2.5.0",
+        "files": [
+          {
+            "name": "mappie-api-metadata-2.5.0-2.5.0.jar",
+            "url": "https://repo1.maven.org/maven2/tech/mappie/mappie-api/2.5.0-2.5.0/mappie-api-2.5.0-2.5.0.jar",
+            "sha256": "829f8837c71f327c3b815ddaea5056e5e4b87c7492d172630da79bfe7bf46240"
+          }
+        ],
+        "source_sets": [
+          "commonMain"
+        ]
+      },
+      "mingwX64": {
+        "version": "2.5.0-2.5.0",
+        "files": [
+          {
+            "name": "mappie-api-mingwX64Main-2.5.0-2.5.0.klib",
+            "url": "https://repo1.maven.org/maven2/tech/mappie/mappie-api-mingwx64/2.5.0-2.5.0/mappie-api-mingwx64-2.5.0-2.5.0.klib",
+            "sha256": "e55364ff2b286666c4c0dc67ad2bf98cac2f2b55d93247c79e1150c0669ea618"
+          }
+        ]
+      },
+      "wasmJs": {
+        "version": "2.5.0-2.5.0",
+        "files": [
+          {
+            "name": "mappie-api-wasm-js-2.5.0-2.5.0.klib",
+            "url": "https://repo1.maven.org/maven2/tech/mappie/mappie-api-wasm-js/2.5.0-2.5.0/mappie-api-wasm-js-2.5.0-2.5.0.klib",
+            "sha256": "08bf5fdb08b70a2fd1fd8e8f7723ba8c72961953fa4a581f919dd5812385ca54"
+          }
+        ]
+      }
+    },
+    "tech.mappie:mappie-compiler-plugin": {
+      "jvm": {
+        "version": "2.5.0-2.5.0",
+        "files": [
+          {
+            "name": "mappie-compiler-plugin-2.5.0-2.5.0.jar",
+            "url": "https://repo1.maven.org/maven2/tech/mappie/mappie-compiler-plugin/2.5.0-2.5.0/mappie-compiler-plugin-2.5.0-2.5.0.jar",
+            "sha256": "7aa34a615aea46d3a136499b0676f05153b5c2513f434d8f62dca74eed553ed0"
           }
         ]
       }

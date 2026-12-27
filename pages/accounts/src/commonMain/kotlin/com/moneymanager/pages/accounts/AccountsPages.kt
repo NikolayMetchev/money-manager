@@ -108,7 +108,7 @@ class AccountsPages(
             database.accountPagesQueries
                 .setAsideOfAccount(account)
                 .awaitAsList()
-                .map { it.record_id }
+                .map { it.record }
                 .distinct()
                 .size
         val before = named(BEFORE_FIRST_FILE)

@@ -89,7 +89,7 @@ class CheckQueries(
         database.accountPagesQueries
             .setAsideOfAccount(account)
             .awaitAsList()
-            .map { UncountedRecord(it.record_id, it.event_date, it.description, it.asset, BigDecimal(it.amount)) }
+            .map(UncountedRecordMapper::map)
 
     /** The source that a line was read from. Null if the line is gone. */
     suspend fun sourceOfLine(line: Long): Long? =

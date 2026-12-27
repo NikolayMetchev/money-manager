@@ -290,7 +290,7 @@ def kmp_library(
         jvm_android_exports: `jvmAndroidMain` `api` dependencies.
         jvm_exports: `jvmMain` `api` dependencies.
         android_exports: `androidMain` `api` dependencies.
-        plugins: compiler plugins by name (`serialization`, `compose`; see
+        plugins: compiler plugins by name (`serialization`, `compose`, `mappie`; see
             //bazel/kmp/plugins:plugins.bzl), applied on every platform with the runtime they bring.
         sqldelight: a `sqldelight_library` whose generated Kotlin joins `commonMain`. The SQLDelight runtime
             becomes an `api` dependency, as the SQLDelight Gradle plugin makes it.

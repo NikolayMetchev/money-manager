@@ -372,7 +372,7 @@ class FormDecisionsTest {
         attributesQueries
             .transactionAttributes(transaction)
             .awaitAsList()
-            .map { it.name to it.attribute_value }
+            .map { it.type to it.value_ }
 
     private suspend fun MoneyManagerDatabase.categories(): List<Long?> =
         transactions().map { categoriesQueries.categoryOfTransaction(it).awaitAsOneOrNull() }

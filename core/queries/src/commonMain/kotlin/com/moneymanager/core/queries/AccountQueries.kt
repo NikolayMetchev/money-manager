@@ -5,7 +5,12 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.accountLocationsInForce
 import com.moneymanager.core.db.feeAccountsInForce
+import com.moneymanager.core.db.sql.AccountActivity
+import com.moneymanager.core.db.sql.ActivityOfAccount
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.sql.accountPages.AccountCountedLegs
+import com.moneymanager.core.db.sql.accountPages.UnlinkedCountedLegs
+import tech.mappie.api.ObjectMappie
 
 /** What one account had in a day, a month or a year, in one asset. [start] is `2026-03-14`, `2026-03` or `2026`. */
 data class AccountPeriod(
@@ -38,7 +43,7 @@ class AccountQueries(
                 database.accountPagesQueries
                     .accountActivity()
                     .awaitAsList()
-                    .associate { it.account_id to Activity(it.first_date, it.last_date, it.payments) }
+                    .associate { it.account_id to AccountActivityMapper.map(it) }
             val unused =
                 database.accountPagesQueries
                     .unusedAccounts()
@@ -86,7 +91,7 @@ class AccountQueries(
                 database.accountPagesQueries
                     .activityOfAccount(target)
                     .awaitAsOne()
-                    .let { Activity(it.first_date, it.last_date, it.payments) }
+                    .let(ActivityOfAccountMapper::map)
             val unused =
                 target in
                     database.accountPagesQueries
@@ -113,15 +118,11 @@ class AccountQueries(
             val legs =
                 when (account) {
                     is AccountKey.Linked -> {
-                        queries.accountCountedLegs(account.id).awaitAsList().map {
-                            Moved(it.event_date, it.asset_id, it.asset, BigDecimal(it.amount), it.transaction_id)
-                        }
+                        queries.accountCountedLegs(account.id).awaitAsList().map(MovedMapper::map)
                     }
 
                     is AccountKey.Named -> {
-                        queries.unlinkedCountedLegs(account.name).awaitAsList().map {
-                            Moved(it.event_date, it.asset_id, it.asset, BigDecimal(it.amount), it.transaction_id)
-                        }
+                        queries.unlinkedCountedLegs(account.name).awaitAsList().map(UnlinkedMovedMapper::map)
                     }
 
                     is AccountKey.Comparison -> {
@@ -156,6 +157,28 @@ class AccountQueries(
         val last: String?,
         val payments: Long,
     )
+
+    private object MovedMapper : ObjectMappie<AccountCountedLegs, Moved>() {
+        override fun map(from: AccountCountedLegs): Moved =
+            mapping {
+                Moved::transaction fromProperty AccountCountedLegs::transaction_id
+            }
+
+        fun amount(text: String): BigDecimal = BigDecimal(text)
+    }
+
+    private object UnlinkedMovedMapper : ObjectMappie<UnlinkedCountedLegs, Moved>() {
+        override fun map(from: UnlinkedCountedLegs): Moved =
+            mapping {
+                Moved::transaction fromProperty UnlinkedCountedLegs::transaction_id
+            }
+
+        fun amount(text: String): BigDecimal = BigDecimal(text)
+    }
+
+    private object AccountActivityMapper : ObjectMappie<AccountActivity, Activity>()
+
+    private object ActivityOfAccountMapper : ObjectMappie<ActivityOfAccount, Activity>()
 
     /** What every entry needs, apart from what the account holds. */
     private class Context(
@@ -231,14 +254,14 @@ class AccountQueries(
         val identifiers =
             queries.everyIdentifier().awaitAsList().groupBy(
                 { survivor(it.entity_id) },
-                { Identifier(it.name, it.identifier_value) },
+                EveryIdentifierMapper::map,
             )
         val people =
             queries
                 .everyPerson()
                 .awaitAsList()
                 .filter { it.id !in merges }
-                .map { PersonName(it.id, it.name) }
+                .map(PersonNameMapper::map)
         val owners =
             queries.everyOwner().awaitAsList().groupBy({ survivor(it.account_id) }, { survivor(it.person_id) })
         val calendars =

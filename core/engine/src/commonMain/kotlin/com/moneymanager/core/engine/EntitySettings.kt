@@ -83,8 +83,8 @@ internal suspend fun MoneyManagerDatabase.ownSetting(
                 attributesQueries
                     .entityAttributes(entity)
                     .awaitAsList()
-                    .firstOrNull { it.name.equals(name, ignoreCase = true) }
-                    ?.attribute_value
+                    .firstOrNull { it.type.equals(name, ignoreCase = true) }
+                    ?.value_
             Setting.Detail(name, value)
         }
 

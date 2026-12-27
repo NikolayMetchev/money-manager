@@ -96,13 +96,16 @@ private suspend fun MoneyManagerDatabase.sourceRows(
         matchingEvidenceQueries
             .allIdentifiers()
             .awaitAsList()
+            // By hand until a Mappie release has Mr-Mappie/mappie#470: its mapper would not link on Wasm.
             .groupBy({ it.record_id }, { TransactionIdentifier(it.name, it.identifier_value) })
             .mapValues { it.value.toSet() },
+        // By hand until a Mappie release has Mr-Mappie/mappie#470: its mapper would not link on Wasm.
         ordersQueries.recordOrders().awaitAsList().associate { it.record_id to OrderNumber(it.name, it.number) },
         ledgerQueries
             .matchingLineRows()
             .awaitAsList()
             .groupBy { it.line_id }
+            // By hand until a Mappie release has Mr-Mappie/mappie#470 and #472: its mapper would not work on Wasm.
             .mapValues { [_, places] -> places.map { SourceRow(it.sheet.toInt(), it.row_number.toInt()) }.toSet() },
     )
 

@@ -106,9 +106,7 @@ data class SourceOverview(
 
 internal suspend fun MoneyManagerDatabase.sourceItems(only: Long): List<SourceItem> {
     val places =
-        queriesQueries.sourcePlaces().awaitAsList().groupBy({ it.source_id }) {
-            SourcePlacing(it.folder_id, it.folder_name, it.path)
-        }
+        queriesQueries.sourcePlaces().awaitAsList().groupBy({ it.source_id }, SourcePlacingMapper::map)
     val comparisons = queriesQueries.sourceComparisons().awaitAsList().associate { it.source_id to it.name }
     return queriesQueries
         .sourceListing(only)
@@ -151,7 +149,7 @@ internal suspend fun MoneyManagerDatabase.sourceOverview(id: Long): SourceOvervi
         queriesQueries.sourceOwnAccounts(id).awaitAsList().map { SourceAccount(it.account, it.account_id.takeIf { own -> own > 0 }) },
         payments.payments,
         payments.only_here ?: 0,
-        queriesQueries.sourceHistory(id).awaitAsList().map { SourceEvent(it.id, it.happened_at, it.device, it.action) },
+        queriesQueries.sourceHistory(id).awaitAsList().map(SourceEventMapper::map),
     )
 }
 
@@ -179,7 +177,7 @@ internal suspend fun MoneyManagerDatabase.sourceList(): SourceList {
     val owning = accounts.flatMapTo(mutableSetOf()) { it.owners }
     return SourceList(
         items,
-        queriesQueries.waitingFolderFiles().awaitAsList().map { WaitingFolderFile(it.folder_id, it.folder_name, it.path, it.reason) },
+        queriesQueries.waitingFolderFiles().awaitAsList().map(WaitingFolderFileMapper::map),
         accounts,
         queriesQueries
             .everyPerson()

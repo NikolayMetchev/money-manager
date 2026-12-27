@@ -63,9 +63,7 @@ internal suspend fun MoneyManagerDatabase.sourceCoverageNow(): SourceCoverage {
         queriesQueries
             .coverageStatements()
             .awaitAsList()
-            .groupBy({ survivor(it.account_id, merges) }) {
-                StatementDays(it.source_id, LocalDate.parse(it.first_date), LocalDate.parse(it.last_date))
-            }
+            .groupBy({ survivor(it.account_id, merges) }, StatementDaysMapper::map)
     val accounts =
         own.mapNotNull { id ->
             names[id]?.let { name ->

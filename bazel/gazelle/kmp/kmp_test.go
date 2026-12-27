@@ -27,7 +27,7 @@ func TestCandidates(t *testing.T) {
 
 func TestScanFile(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "A.kt")
-	src := "package com.example.`data`\n\nimport kotlinx.serialization.Serializable\nimport kotlinx.coroutines.flow.*\nimport androidx.compose.runtime.Composable\n\n@Serializable\nclass A\n\n@Composable\nfun B() {}\n"
+	src := "package com.example.`data`\n\nimport kotlinx.serialization.Serializable\nimport kotlinx.coroutines.flow.*\nimport androidx.compose.runtime.Composable\nimport tech.mappie.api.ObjectMappie as Mappie\n\n@Serializable\nclass A\n\n@Composable\nfun B() {}\n"
 	if err := os.WriteFile(file, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -36,11 +36,11 @@ func TestScanFile(t *testing.T) {
 	if !s.packages["com.example.data"] {
 		t.Errorf("packages = %v", s.packages)
 	}
-	wantImports := []string{"androidx.compose.runtime.Composable", "kotlinx.coroutines.flow.*", "kotlinx.serialization.Serializable"}
+	wantImports := []string{"androidx.compose.runtime.Composable", "kotlinx.coroutines.flow.*", "kotlinx.serialization.Serializable", "tech.mappie.api.ObjectMappie"}
 	if got := sortedKeys(s.imports[""]); !reflect.DeepEqual(got, wantImports) {
 		t.Errorf("imports = %v, want %v", got, wantImports)
 	}
-	if got := sortedKeys(s.plugins); !reflect.DeepEqual(got, []string{"compose", "serialization"}) {
+	if got := sortedKeys(s.plugins); !reflect.DeepEqual(got, []string{"compose", "mappie", "serialization"}) {
 		t.Errorf("plugins = %v", got)
 	}
 }

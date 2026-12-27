@@ -2,7 +2,10 @@ package com.moneymanager.core.queries
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.core.db.sql.ItemOutcomes
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.sql.RowOutcomes
+import tech.mappie.api.ObjectMappie
 
 /** A payment that a row or an item is part of. */
 data class FatePayment(
@@ -58,6 +61,20 @@ private class Outcome(
     val setAside: String,
 )
 
+private object RowOutcomeRowMapper : ObjectMappie<RowOutcomes, Outcome>() {
+    override fun map(from: RowOutcomes): Outcome =
+        mapping {
+            Outcome::transaction fromProperty RowOutcomes::transaction_id
+        }
+}
+
+private object ItemOutcomeRowMapper : ObjectMappie<ItemOutcomes, Outcome>() {
+    override fun map(from: ItemOutcomes): Outcome =
+        mapping {
+            Outcome::transaction fromProperty ItemOutcomes::transaction_id
+        }
+}
+
 /** The fate of the row [row] of [sheet] of [source], which couldn't be read for [error] if that isn't empty. */
 internal suspend fun MoneyManagerDatabase.rowFate(
     source: Long,
@@ -67,8 +84,8 @@ internal suspend fun MoneyManagerDatabase.rowFate(
 ): Fate {
     val queries = queriesQueries
     val outcomes =
-        queries.rowOutcomes(source, sheet, row).awaitAsList().map { Outcome(it.record_id, it.transaction_id, it.set_aside) }
-    val entities = queries.rowEntities(source, sheet, row).awaitAsList().map { FateEntity(it.id, it.name, it.kind) }
+        queries.rowOutcomes(source, sheet, row).awaitAsList().map(RowOutcomeRowMapper::map)
+    val entities = queries.rowEntities(source, sheet, row).awaitAsList().map(RowEntityMapper::map)
     val orders = queries.rowOrders(source, sheet, row).awaitAsList()
     return fate(source, outcomes, entities, orders, listOfNotNull(error.ifEmpty { null }))
 }
@@ -80,8 +97,8 @@ internal suspend fun MoneyManagerDatabase.itemFate(
     path: String,
 ): Fate {
     val queries = queriesQueries
-    val outcomes = queries.itemOutcomes(request, path).awaitAsList().map { Outcome(it.record_id, it.transaction_id, it.set_aside) }
-    val entities = queries.itemEntities(request, path).awaitAsList().map { FateEntity(it.id, it.name, it.kind) }
+    val outcomes = queries.itemOutcomes(request, path).awaitAsList().map(ItemOutcomeRowMapper::map)
+    val entities = queries.itemEntities(request, path).awaitAsList().map(ItemEntityMapper::map)
     val orders = queries.itemOrders(request, path).awaitAsList()
     val unread = queries.itemErrors(request, path).awaitAsList()
     return fate(source, outcomes, entities, orders, unread)

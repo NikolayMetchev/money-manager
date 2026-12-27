@@ -23,8 +23,8 @@
       "allowedVersions": "!/-compat$/"
     },
     {
-      "description": "Kotlin and what's built for one Kotlin release move together: Kotlin's plugins (the Compose compiler among them), rules_kotlin (it bundles the compiler Bazel runs, which must equal MODULE.bazel's KOTLIN). Split groups open PRs that each fail alone",
-      "matchPackageNames": ["/^org\\.jetbrains\\.kotlin[.:]/", "rules_kotlin"],
+      "description": "Kotlin and what's built for one Kotlin release move together: Kotlin's plugins (the Compose compiler among them), rules_kotlin (it bundles the compiler Bazel runs, which must equal MODULE.bazel's KOTLIN), and the Mappie compiler plugin. Split groups open PRs that each fail alone",
+      "matchPackageNames": ["/^org\\.jetbrains\\.kotlin[.:]/", "rules_kotlin", "/^tech\\.mappie[.:]/"],
       "groupName": "kotlin monorepo"
     },
     {

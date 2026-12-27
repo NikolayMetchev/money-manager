@@ -6,7 +6,7 @@ A name stands for the plugin on every platform (`//bazel/kmp/plugins:<name>_jvm`
 
 load("@rules_java//java/common:java_info.bzl", "JavaInfo")
 
-ORDER = ["compose", "serialization"]
+ORDER = ["compose", "serialization", "mappie"]
 
 def plugin_labels(names, platform):
     """The plugin targets for `names`, in ORDER. `platform` is `jvm` or `native`."""

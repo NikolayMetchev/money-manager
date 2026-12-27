@@ -94,6 +94,7 @@ private suspend fun MoneyManagerDatabase.lostRecord(
                 line.asset,
                 line.amount,
                 line.standing,
+                // By hand until a Mappie release has Mr-Mappie/mappie#470: its mapper would not link on Wasm.
                 ledger.lineRows(line.id).awaitAsList().map { RowSnapshot(it.sheet, it.row_number) },
                 ledger.lineCells(line.id).awaitAsList().map { CellSnapshot(it.sheet, it.row_number, it.column_number) },
             )
@@ -210,7 +211,8 @@ private suspend fun MoneyManagerDatabase.transactionAsItIs(transaction: Long): T
         category = categoryNames,
         refundOf = purchase,
         refunds = refunds,
-        attributes = shownAttributes.map { AttributeSnapshot(it.name, it.attribute_value) },
+        // By hand until a Mappie release has Mr-Mappie/mappie#470: its mapper would not link on Wasm.
+        attributes = shownAttributes.map { AttributeSnapshot(it.type, it.value_) },
         records =
             records.map { record ->
                 RecordSnapshot(
@@ -218,6 +220,7 @@ private suspend fun MoneyManagerDatabase.transactionAsItIs(transaction: Long): T
                     record.source_id,
                     record.event_date,
                     record.description,
+                    // By hand until a Mappie release has Mr-Mappie/mappie#470: its mapper would not link on Wasm.
                     attributes.getValue(record.id).map { AttributeSnapshot(it.name, it.value_) },
                 )
             },
@@ -254,7 +257,7 @@ suspend fun MoneyManagerDatabase.transactionVersions(transaction: Long): Transac
     this.transactionWithResult {
         TransactionVersions(
             queriesQueries.transactionChanges(transaction).awaitAsList().map {
-                VersionKept(it.id, snapshotJson.decodeFromString<TransactionVersion>(it.content))
+                VersionKept(it.change, snapshotJson.decodeFromString<TransactionVersion>(it.before))
             },
             if (ledgerQueries.transaction(transaction).awaitAsOneOrNull() == null) null else transactionAsItIs(transaction),
         )

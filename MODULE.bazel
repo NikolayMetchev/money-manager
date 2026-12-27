@@ -351,6 +351,7 @@ KOTLINX_IO = "0.9.3"  # renovate: org.jetbrains.kotlinx:kotlinx-io-core
 KOTLINX_SERIALIZATION = "1.13.0"  # renovate: org.jetbrains.kotlinx:kotlinx-serialization-core
 KTOR = "3.6.3"  # renovate: io.ktor:ktor-client-auth
 LOG4J = "2.26.1"  # renovate: org.apache.logging.log4j:log4j-core
+MAPPIE = "2.5.0-2.5.0"  # renovate: tech.mappie:mappie-api
 MORDANT = "3.1.1"  # renovate: com.github.ajalt.mordant:mordant-core
 MOSAIC = "0.18.0"  # renovate: com.jakewharton.mosaic:mosaic-runtime
 PLAY_SERVICES_AUTH = "22.0.0"  # renovate: com.google.android.gms:play-services-auth
@@ -472,6 +473,8 @@ maven_kmp.install(
         "ktor-utils": "io.ktor:ktor-utils:" + KTOR,
         "log4j-core": "org.apache.logging.log4j:log4j-core:" + LOG4J,
         "log4j-slf4j2-impl": "org.apache.logging.log4j:log4j-slf4j2-impl:" + LOG4J,
+        "mappie-api": "tech.mappie:mappie-api:" + MAPPIE,
+        "mappie-compiler-plugin": "tech.mappie:mappie-compiler-plugin:" + MAPPIE,
         "mordant-core": "com.github.ajalt.mordant:mordant-core:" + MORDANT,
         "mosaic-runtime": "com.jakewharton.mosaic:mosaic-runtime:" + MOSAIC,
         "mosaic-terminal": "com.jakewharton.mosaic:mosaic-terminal:" + MOSAIC,
@@ -616,6 +619,7 @@ maven_kmp.install(
         "ktor-client-cio": ["jvm"],
         "log4j-core": ["jvm"],
         "log4j-slf4j2-impl": ["jvm"],
+        "mappie-compiler-plugin": ["jvm"],
         "play-services-auth": ["android"],
         "sqldelight-android-driver": ["android"],
         "sqldelight-compiler-env": ["jvm"],

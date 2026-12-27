@@ -185,7 +185,7 @@ private suspend fun MoneyManagerDatabase.detailsOf(
                 this.attributesQueries
                     .entityAttributes(member)
                     .awaitAsList()
-                    .map { member to (it.name to it.attribute_value) }
+                    .map { member to (it.type to it.value_) }
             }.groupBy { it.second.first }
             .mapValues { [_, said] -> said.map { it.first to it.second.second }.ownFirst(merges).getValue(target) },
     )

@@ -55,8 +55,8 @@ class ImportTest {
                         .awaitAsOne()
                         .transaction_id
                 val attribute = database.attributesQueries.transactionAttributes(transaction).awaitAsOne()
-                assertEquals("Bank's category", attribute.name)
-                assertEquals("Shopping", attribute.attribute_value)
+                assertEquals("Bank's category", attribute.type)
+                assertEquals("Shopping", attribute.value_)
                 assertEquals(
                     2,
                     database.ledgerQueries

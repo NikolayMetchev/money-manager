@@ -131,7 +131,7 @@ insertOrderAttribute:
 INSERT INTO order_record_attribute (order_record_id, attribute_name_id, value) VALUES (?, ?, ?);
 
 orderAttributes:
-SELECT attribute_name.name, order_record_attribute.value AS attribute_value
+SELECT attribute_name.name AS type, order_record_attribute.value AS value
 FROM order_record_attribute JOIN attribute_name ON attribute_name.id = order_record_attribute.attribute_name_id
 WHERE order_record_id = ? ORDER BY attribute_name.name;
 

@@ -74,9 +74,10 @@ class HistoryQueries(
             ChangeDetail(
                 database.queriesQueries.changeTransactionsMade(id).awaitAsList(),
                 database.queriesQueries.changeTransactions(id).awaitAsList(),
-                database.queriesQueries.changeEntities(id).awaitAsList().map {
-                    EntityChange(it.entity_id, it.entity_name, it.kind, it.action == "ADDED", it.label, it.value_)
-                },
+                database.queriesQueries
+                    .changeEntities(id)
+                    .awaitAsList()
+                    .map(EntityChangeMapper::map),
             )
         }
 
@@ -84,5 +85,5 @@ class HistoryQueries(
         database.queriesQueries
             .transactionChanges(id)
             .awaitAsList()
-            .map { TransactionChange(it.id, it.happened_at, it.content) }
+            .map(TransactionChangeMapper::map)
 }

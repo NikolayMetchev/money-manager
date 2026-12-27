@@ -70,7 +70,7 @@ ORDER BY m.record_id;
 
 -- The lines that support the amounts of a transaction, the newest source first.
 linesOfTransaction:
-SELECT record_line_match.leg_id, record_line.id AS line_id, record_line.record_id, record_line.standing, record_line.amount
+SELECT record_line_match.leg_id AS leg, record_line.id AS line, record_line.record_id AS record, record_line.standing, record_line.amount
 FROM leg
 JOIN record_line_match ON record_line_match.leg_id = leg.id
 JOIN record_line ON record_line.id = record_line_match.line_id

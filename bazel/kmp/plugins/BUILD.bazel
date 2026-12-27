@@ -11,6 +11,14 @@ COMPOSE_OPTIONS = {
     "traceMarkersEnabled": "true",
 }
 
+# output-dir holds Mappie's state between incremental compiles, which it reads back on the next one. Each
+# compile gets a fresh `{temp}` (rules_kotlin's on the JVM, KonanLauncher's on native), so a build never
+# depends on an earlier one. The Gradle plugin's report-dir is only written when reports are enabled.
+MAPPIE_OPTIONS = {
+    "naming-convention": "LENIENT",
+    "output-dir": "{temp}",
+}
+
 [
     (
         kt_compiler_plugin(
@@ -30,6 +38,7 @@ COMPOSE_OPTIONS = {
     )
     for name, id, jar, options in [
         ("compose", "androidx.compose.compiler.plugins.kotlin", "@maven_kmp//:kotlin_compose_compiler_plugin_embeddable", COMPOSE_OPTIONS),
+        ("mappie", "mappie", "@maven_kmp//:mappie_compiler_plugin", MAPPIE_OPTIONS),
         ("serialization", "org.jetbrains.kotlinx.serialization", "@maven_kmp//:kotlin_serialization_compiler_plugin_embeddable", {}),
     ]
 ]

@@ -3,6 +3,7 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 PLUGINS = [
     "compose",
+    "mappie",
     "serialization",
 ]
 
@@ -14,6 +15,7 @@ kmp_library(
     deps = [
         "@maven_kmp//:androidx_compose_runtime",
         "@maven_kmp//:kotlinx_serialization_core",
+        "@maven_kmp//:mappie_api",
     ],
 )
 
@@ -29,5 +31,6 @@ kmp_test(
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_coroutines_test",
         "@maven_kmp//:kotlinx_serialization_core",
+        "@maven_kmp//:mappie_api",
     ],
 )

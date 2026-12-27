@@ -255,7 +255,7 @@ class SourceQueries(
             error.ifEmpty { null },
             cells.map { it.cell_text },
             queries.rowOutcomes(source, sheet, row).awaitAsList().map {
-                RowOutcome(it.line_id, it.record_id, it.transaction_id.takeIf { id -> id != 0L }, it.set_aside.ifEmpty { null })
+                RowOutcome(it.line, it.record, it.transaction_id.takeIf { id -> id != 0L }, it.set_aside.ifEmpty { null })
             },
             cells.map { it.column_number },
         )

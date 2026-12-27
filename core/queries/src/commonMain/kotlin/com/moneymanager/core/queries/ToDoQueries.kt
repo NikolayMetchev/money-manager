@@ -6,6 +6,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.core.db.LostDecision
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
+import com.moneymanager.core.db.sql.QuestionLines
 import com.moneymanager.core.db.unpairedDecisions
 import com.moneymanager.core.engine.AccountSuggestion
 import com.moneymanager.core.engine.MatchSuggestion
@@ -28,6 +29,7 @@ import com.moneymanager.core.engine.unreadableQuestion
 import com.moneymanager.core.model.ACCOUNT_NOT_CHOSEN
 import com.moneymanager.core.model.SourceKey
 import kotlinx.datetime.LocalDate
+import tech.mappie.api.ObjectMappie
 
 /** The length of "2026-12-25", which starts a time. */
 private const val ISO_DATE_LENGTH = 10
@@ -212,6 +214,19 @@ data class Question(
             )
 }
 
+private object QuestionLineMapper : ObjectMappie<QuestionLines, QuestionLine>() {
+    override fun map(from: QuestionLines): QuestionLine =
+        mapping {
+            QuestionLine::written fromProperty QuestionLines::account
+            QuestionLine::account fromProperty QuestionLines::account_id
+            QuestionLine::code fromProperty QuestionLines::asset
+            QuestionLine::asset fromProperty QuestionLines::asset_id
+            QuestionLine::leg fromProperty QuestionLines::leg_id
+        }
+
+    fun amount(text: String): BigDecimal = BigDecimal(text)
+}
+
 /** The To do place: what does the app need from me? */
 class ToDoQueries(
     private val database: MoneyManagerDatabase,
@@ -315,20 +330,7 @@ class ToDoQueries(
                         names.getOrPut(record.source_id) { sources.require(record.source_id).name },
                         record.event_date,
                         record.description,
-                        lines[record.id].orEmpty().map {
-                            QuestionLine(
-                                it.id,
-                                it.standing,
-                                it.account,
-                                it.account_id,
-                                it.account_name,
-                                it.asset,
-                                it.asset_id,
-                                it.symbol,
-                                BigDecimal(it.amount),
-                                it.leg_id,
-                            )
-                        },
+                        lines[record.id].orEmpty().map(QuestionLineMapper::map),
                         database.ledgerQueries.recordTransaction(record.id).awaitAsOneOrNull(),
                     )
                 }.sortedWith(compareBy<QuestionRecord> { it.date }.thenBy { it.id })
@@ -598,7 +600,7 @@ class ToDoQueries(
                 .toList()
                 .flatMap { database.queriesQueries.recordIdentifiers(it).awaitAsList() }
                 .filter { it.provider_code }
-                .associate { it.entity_record_id to ProviderCodeRef(it.type_name, it.identifier_value, it.shareable == 1L) }
+                .associate { it.entity_record_id to ProviderCodeRefMapper.map(it) }
         return lines
             .groupBy { line ->
                 val code = codes[line.asset_record_id]
@@ -635,13 +637,13 @@ class ToDoQueries(
                 .awaitAsList()
                 .partition { it.reason == ACCOUNT_NOT_CHOSEN }
         return unknown
-            .groupBy { Triple(it.folder_id, it.folder_name, it.path.substringBeforeLast('/', "")) }
+            .groupBy { Triple(it.folder_id, it.folder, it.path.substringBeforeLast('/', "")) }
             .map { [key, files] ->
                 val [folder, name, directory] = key
                 Draft(QuestionSubject.FolderAccount(folder, name, directory, files.map { it.path }), emptyList())
             } +
             other
-                .groupBy({ it.reason }, { "${it.folder_name}/${it.path}" })
+                .groupBy({ it.reason }, { "${it.folder}/${it.path}" })
                 .map { [reason, files] -> Draft(QuestionSubject.NotAdded(reason, files), emptyList()) }
     }
 
@@ -649,15 +651,13 @@ class ToDoQueries(
         database.filesQueries
             .waitingAccountFiles()
             .awaitAsList()
-            .map { Draft(QuestionSubject.FileAccount(it.source_id, it.name, it.produced_at), emptyList()) }
+            .map { Draft(FileAccountMapper.map(it), emptyList()) }
 
     private suspend fun connectionQuestions(): List<Draft> =
         database.strategiesQueries
             .connectionProblems()
             .awaitAsList()
-            .map {
-                Draft(QuestionSubject.ConnectionFailed(it.name, it.strategy_name, it.message, it.happened_at), emptyList())
-            }
+            .map { Draft(ConnectionFailedMapper.map(it), emptyList()) }
 
     private suspend fun whoseQuestions(): List<Draft> {
         val cards =

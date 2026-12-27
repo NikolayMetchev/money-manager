@@ -145,6 +145,7 @@ private suspend fun MoneyManagerDatabase.explainedRecords(transaction: Long): Li
                 row.description,
                 built.map { it.second },
                 id = row.id,
+                // By hand until a Mappie release has Mr-Mappie/mappie#470: its mapper would not link on Wasm.
                 identifiers =
                     identifiers[row.id].orEmpty().map { TransactionIdentifier(it.name, it.identifier_value) }.toSet(),
                 window = row.business_days.takeIf { it >= 0 }?.toInt(),

@@ -12,7 +12,7 @@ read what the upstream plugin passes, then pass the same.
 | Directory | What it is |
 |---|---|
 | `kmp/` | `kmp_library`, `kmp_test` and the rules around them (`defs.bzl`), the Kotlin toolchain |
-| `kmp/plugins/` | Compiler plugins: serialization, Compose |
+| `kmp/plugins/` | Compiler plugins: serialization, Compose, Mappie |
 | `kmp/native/` | The Kotlin/Native toolchain (konan), its pins and the repin tool |
 | `kmp/resolver/`, `kmp/deps/` | `maven_kmp`, the Maven resolver (Kotlin, built against the committed lockfile), its lockfiles and the dependency snapshot |
 | `kmp/sqldelight/`, `kmp/constants/`, `kmp/sqlite/` | SQLDelight, generated Kotlin constants, the bundled SQLite |
@@ -28,7 +28,8 @@ read what the upstream plugin passes, then pass the same.
 
 Kotlin has one version, and four things must agree on it:
 
-1. `KOTLIN` in `MODULE.bazel` (the Kotlin libraries `maven_kmp` resolves), with the Compose compiler released for it.
+1. `KOTLIN` in `MODULE.bazel` (the Kotlin libraries `maven_kmp` resolves), with the Compose compiler and
+   Mappie releases built for it.
 2. `bazel_dep(name = "rules_kotlin")` in `MODULE.bazel`: rules_kotlin bundles the compiler Bazel runs, so its
    version is the Kotlin release.
 3. `bazel/third_party/rules_kotlin/fragments.patch`, rebased onto the new rules_kotlin when it no longer applies.
@@ -75,9 +76,10 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
 
 ## Compiler plugins and generated code
 
-- **Plugins** (`kmp/plugins`): `kmp_library(plugins = ["serialization", "compose"])` names plugins. Each name applies
+- **Plugins** (`kmp/plugins`): `kmp_library(plugins = ["serialization", "compose", "mappie"])` names plugins. Each name applies
   the embeddable jar KGP uses on every platform (`kt_compiler_plugin` with `target_embedded_compiler` on the JVM,
-  `-Xplugin`/`-P` on konanc), with the options its Gradle plugin passes. Modules declare the runtimes themselves.
+  `-Xplugin`/`-P` on konanc), with the options its Gradle plugin passes. Modules declare the runtimes themselves. Plugin options may use `{temp}`, a directory of
+  the compile's own (Mappie keeps state there).
 - **SQLDelight** (`kmp/sqldelight`): `sqldelight_library` runs the SQLDelight compiler (`SqlDelightEnvironment`, with
   its defaults, but `generateAsync`, since the browser's worker driver can't block) over a module's `.sq` files, upstream databases' folders as dependencies, and
   `kmp_library(sqldelight = …)` compiles the result as `commonMain` (plus the runtime as an export). konanc gets the
@@ -103,7 +105,8 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
 
 - A module is its directory's `src/<sourceSet>/kotlin` dirs (plus `src/commonMain/sqldelight`). Imports become
   `deps` per platform, resolved by package to a module or to the `@maven_kmp` library whose files declare it (the
-  lockfile lists each library's packages). Plugins are inferred (`@Serializable` and `@Composable`).
+  lockfile lists each library's packages). Plugins are inferred (`@Serializable`, `@Composable` and Mappie
+  imports).
 - A package several libraries declare (`androidx.compose.runtime`) resolves to one a directive names, to nothing when
   those already bring every candidate, then to the one whose API brings the rest, and only then to the most specific.
   An import resolves to a library every compilation of its source set has, else per compilation (commonMain's

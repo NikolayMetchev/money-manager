@@ -201,7 +201,7 @@ class OrderQueries(
                             .orderAttributes(it.id)
                             .awaitAsList()
                     }.orEmpty()
-                    .map { Identifier(it.name, it.attribute_value) },
+                    .map(OrderAttributeMapper::map),
             )
         }
 

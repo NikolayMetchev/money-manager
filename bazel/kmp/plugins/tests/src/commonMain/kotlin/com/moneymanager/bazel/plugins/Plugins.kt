@@ -4,6 +4,7 @@ import androidx.compose.runtime.AbstractApplier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import kotlinx.serialization.Serializable
+import tech.mappie.api.ObjectMappie
 
 // One use of each compiler plugin (#1001), compiled for the JVM and natively.
 
@@ -12,6 +13,13 @@ data class Payee(
     val name: String,
     val accountNumber: Int,
 )
+
+data class PayeeRow(
+    val name: String,
+    val accountNumber: Int,
+)
+
+object PayeeRowMapper : ObjectMappie<PayeeRow, Payee>()
 
 @Composable
 fun greeting(name: String): String = remember(name) { "Hello, $name" }

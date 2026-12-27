@@ -45,8 +45,10 @@ internal suspend fun MoneyManagerDatabase.storedRecords(
                         ledger
                             .lineRows(line.id)
                             .awaitAsList()
+                            // By hand until a Mappie release has Mr-Mappie/mappie#470 and #472: its mapper would not work on Wasm.
                             .map { SourceRow(it.sheet.toInt(), it.row_number.toInt()) }
                             .toSet(),
+                        // By hand until a Mappie release has Mr-Mappie/mappie#470 and #472: its mapper would not work on Wasm.
                         ledger.lineCells(line.id).awaitAsList().map {
                             Place.Cell(it.sheet.toInt(), it.row_number.toInt(), it.column_number.toInt())
                         },
@@ -60,6 +62,7 @@ internal suspend fun MoneyManagerDatabase.storedRecords(
             record.description,
             lines,
             record.id,
+            // By hand until a Mappie release has Mr-Mappie/mappie#470: its mapper would not link on Wasm.
             identifiers[record.id].orEmpty().map { TransactionIdentifier(it.name, it.identifier_value) }.toSet(),
             stated = stated,
         )
@@ -177,4 +180,5 @@ private fun sameStanding(
 }
 
 internal fun recordContext(record: Record) =
+    // By hand until a Mappie release has Mr-Mappie/mappie#470: its mapper would not link on Wasm.
     RecordContext(record.id, record.date, record.description, record.identifiers.map { IdentifierSnapshot(it.type, it.value) })
