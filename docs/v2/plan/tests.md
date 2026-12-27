@@ -74,7 +74,7 @@ The old tests went with the old app (X6), and with them the check that compared 
 
 - [ ] Opening databases, the cloud copy: **62**. A1, A2, A8
 - [ ] Queries, commands and their JSON: **94**. A3, A4, A5
-- [ ] Sample data, the database for speed tests, the coin list: **7**. A6, S8
+- [x] Sample data, the database for speed tests, the coin list: **7**. A6, S8
 - [ ] The support for tests: **10**. With what it supports
 
 ### Pages
@@ -114,6 +114,7 @@ differently](../differences/import-engine/README.md#what-will-behave-differently
 
 | Test | `main` | v2 | Why |
 |---|---|---|---|
+| Import commands: planSummaryNamesOnlyWhatChanged | An import's summary leaves out the counts that are zero | It says all three, as in "1 made, 0 changed, 0 removed" | One line that always reads the same |
 | Breakdown: aBreakdownIsImportedWhenAnItemCameFromAnImport | Items that a source gave are marked as imported, and can't be edited as typed ones can | What a person types about an amount is shown instead of what a source itemised, which stays in Why | The form edits every amount the same way |
 | Timeline: accountModeFallsBackToUnknownAccountLabel | A file of an account that is gone has the row "Unknown account" | There is no such row | A line of a statement can only be in an account that exists |
 | Timeline: axisExtendsToTodayAndRowsGetLeadingAndTrailingGaps | Every row has a gap from the first day of any row to its own first | An account has no hole before its first source | Nothing says that an account was open before it |
