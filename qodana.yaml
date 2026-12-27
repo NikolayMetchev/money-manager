@@ -423,6 +423,8 @@ exclude:
 
   - name: UnusedSymbol
     paths:
+      # [5] - only the Android and browser programs call it, which the scan has no module for.
+      - app/ui/core/src/commonMain/kotlin/com/moneymanager/ui/DriveProviders.kt
       # [1] — the DI modules.
       - app/di/core/src
       - app/db/di/src
