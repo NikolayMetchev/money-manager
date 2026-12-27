@@ -1,7 +1,7 @@
 package com.moneymanager.csvimporter
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.EventTime
 import com.moneymanager.importengineapi.FileBatch
@@ -303,20 +303,20 @@ class FreetradeTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.assertOneTransferIntoTheIsa() =
+    private suspend fun LedgerDatabase.assertOneTransferIntoTheIsa() =
         assertEquals(mapOf("Bank GBP" to "-1000", "Freetrade ISA GBP" to "1000"), balances())
 
-    private suspend fun MoneyManagerDatabase.request(vararg files: FileBatch): ImportReport =
+    private suspend fun LedgerDatabase.request(vararg files: FileBatch): ImportReport =
         applyRequest(ImportRequest(files.toList(), AT.onTestDevice()))
 
-    private suspend fun MoneyManagerDatabase.import(vararg files: FileBatch) {
+    private suspend fun LedgerDatabase.import(vararg files: FileBatch) {
         val result = request(*files)
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 
     /** Every counted balance that isn't zero, by account and asset: `"Bank GBP"`. */
-    private suspend fun MoneyManagerDatabase.balances(): Map<String, String> =
-        ledgerQueries
+    private suspend fun LedgerDatabase.balances(): Map<String, String> =
+        read.ledgerQueries
             .allCountedLegs()
             .awaitAsList()
             .groupBy { "${it.account} ${it.asset}" }
@@ -324,7 +324,7 @@ class FreetradeTest {
             .filterValues { it != "0" }
 
     /** The balances of [account], by asset. */
-    private suspend fun MoneyManagerDatabase.balances(account: String): Map<String, String> =
+    private suspend fun LedgerDatabase.balances(account: String): Map<String, String> =
         balances().filterKeys { it.startsWith("$account ") }.mapKeys { [key, _] -> key.removePrefix("$account ") }
 
     private suspend fun export(

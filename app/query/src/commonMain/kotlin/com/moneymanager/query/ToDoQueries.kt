@@ -4,9 +4,9 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.LostDecision
-import com.moneymanager.database.sql.MoneyManagerDatabase
-import com.moneymanager.database.sql.QuestionLines
+import com.moneymanager.database.sql.read.ledger.QuestionLines
 import com.moneymanager.database.unpairedDecisions
 import com.moneymanager.domain.model.ACCOUNT_NOT_CHOSEN
 import com.moneymanager.domain.model.SourceKey
@@ -229,7 +229,7 @@ private object QuestionLineMapper : ObjectMappie<QuestionLines, QuestionLine>() 
 
 /** The To do place: what does the app need from me? */
 class ToDoQueries(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
 ) {
     private val sources = SourceQueries(database)
 
@@ -273,7 +273,7 @@ class ToDoQueries(
     ): List<Question> {
         val records =
             database.transactionWithResult {
-                database.ledgerQueries
+                database.read.ledgerQueries
                     .transactionRecords(transaction)
                     .awaitAsList()
                     .mapTo(mutableSetOf()) { it.id }
@@ -281,7 +281,7 @@ class ToDoQueries(
         // Matching everything is only worth it when one of the records has a gap at all.
         val hasGap =
             records.any {
-                database.reconciliationQueries
+                database.read.reconciliationQueries
                     .gapsForRecord(it)
                     .awaitAsList()
                     .isNotEmpty()
@@ -304,7 +304,7 @@ class ToDoQueries(
     /** The name of the question about the event that [record] is the oldest of, or null if it is counted by now. */
     suspend fun aboutEvent(record: Long): QuestionRef? {
         val event =
-            database.queriesQueries
+            database.read.queriesQueries
                 .eventRecords(record)
                 .awaitAsList()
         if (event.isEmpty()) return null
@@ -319,11 +319,20 @@ class ToDoQueries(
         database.transactionWithResult {
             val names = mutableMapOf<Long, String>()
             val lines =
-                ids.chunked(CHUNK).flatMap { database.queriesQueries.questionLines(it).awaitAsList() }.groupBy { it.record_id }
+                ids
+                    .chunked(CHUNK)
+                    .flatMap {
+                        database.read.queriesQueries
+                            .questionLines(it)
+                            .awaitAsList()
+                    }.groupBy { it.record_id }
             ids
                 .chunked(CHUNK)
-                .flatMap { database.queriesQueries.questionRecords(it).awaitAsList() }
-                .map { record ->
+                .flatMap {
+                    database.read.queriesQueries
+                        .questionRecords(it)
+                        .awaitAsList()
+                }.map { record ->
                     QuestionRecord(
                         record.id,
                         record.source_id,
@@ -331,14 +340,16 @@ class ToDoQueries(
                         record.event_date,
                         record.description,
                         lines[record.id].orEmpty().map(QuestionLineMapper::map),
-                        database.ledgerQueries.recordTransaction(record.id).awaitAsOneOrNull(),
+                        database.read.ledgerQueries
+                            .recordTransaction(record.id)
+                            .awaitAsOneOrNull(),
                     )
                 }.sortedWith(compareBy<QuestionRecord> { it.date }.thenBy { it.id })
         }
 
     /** Who owns which account, for the filter by person. */
     suspend fun owners(): Map<Long, Set<Long>> =
-        database.queriesQueries
+        database.read.queriesQueries
             .allAccountOwners()
             .awaitAsList()
             .groupBy({ it.account_id }, { it.person_id })
@@ -494,7 +505,7 @@ class ToDoQueries(
     }
 
     private suspend fun setAsideQuestions(): List<Draft> =
-        database.queriesQueries
+        database.read.queriesQueries
             .setAsideList(Long.MAX_VALUE)
             .awaitAsList()
             // Which asset it is, is asked once for each code.
@@ -556,7 +567,7 @@ class ToDoQueries(
     private suspend fun accountQuestions(suggestions: List<AccountSuggestion>): List<Draft> {
         if (suggestions.isEmpty()) return emptyList()
         val names =
-            database.queriesQueries
+            database.read.queriesQueries
                 .allAccountNames()
                 .awaitAsList()
                 .associate { it.id to it.name }
@@ -566,7 +577,7 @@ class ToDoQueries(
     }
 
     private suspend fun unreadableQuestions(): List<Draft> {
-        val queries = database.queriesQueries
+        val queries = database.read.queriesQueries
         val closed = database.closedQuestions()
         val rows =
             queries.unreadRows(Long.MAX_VALUE).awaitAsList().map {
@@ -583,13 +594,24 @@ class ToDoQueries(
             .mapNotNull { [key, places] ->
                 val [source, reason] = key
                 val name = names.getOrPut(source) { sources.require(source).name }
-                val question = unreadableQuestion(SourceKey(database.sourceLifecycleQueries.sourceKey(source).awaitAsOne()), reason)
+                val question =
+                    unreadableQuestion(
+                        SourceKey(
+                            database.read.sourceLifecycleQueries
+                                .sourceKey(source)
+                                .awaitAsOne(),
+                        ),
+                        reason,
+                    )
                 Draft(QuestionSubject.Unreadable(name, source, reason, places), emptyList(), question).takeIf { question !in closed }
             }
     }
 
     private suspend fun assetQuestions(): List<Draft> {
-        val lines = database.queriesQueries.unrecognisedAssets().awaitAsList()
+        val lines =
+            database.read.queriesQueries
+                .unrecognisedAssets()
+                .awaitAsList()
         if (lines.isEmpty()) return emptyList()
         val codes =
             lines
@@ -598,8 +620,11 @@ class ToDoQueries(
                 .distinct()
                 .chunked(CHUNK)
                 .toList()
-                .flatMap { database.queriesQueries.recordIdentifiers(it).awaitAsList() }
-                .filter { it.provider_code }
+                .flatMap {
+                    database.read.queriesQueries
+                        .recordIdentifiers(it)
+                        .awaitAsList()
+                }.filter { it.provider_code }
                 .associate { it.entity_record_id to ProviderCodeRefMapper.map(it) }
         return lines
             .groupBy { line ->
@@ -618,7 +643,7 @@ class ToDoQueries(
         if (missing.isEmpty()) return emptyList()
         val closed = database.closedQuestions()
         val names =
-            database.queriesQueries
+            database.read.queriesQueries
                 .allAccountNames()
                 .awaitAsList()
                 .associate { it.id to it.name }
@@ -632,7 +657,7 @@ class ToDoQueries(
 
     private suspend fun notAddedQuestions(): List<Draft> {
         val [unknown, other] =
-            database.queriesQueries
+            database.read.queriesQueries
                 .waitingFolderFiles()
                 .awaitAsList()
                 .partition { it.reason == ACCOUNT_NOT_CHOSEN }
@@ -648,24 +673,24 @@ class ToDoQueries(
     }
 
     private suspend fun fileAccountQuestions(): List<Draft> =
-        database.filesQueries
+        database.read.filesQueries
             .waitingAccountFiles()
             .awaitAsList()
             .map { Draft(FileAccountMapper.map(it), emptyList()) }
 
     private suspend fun connectionQuestions(): List<Draft> =
-        database.strategiesQueries
+        database.read.strategiesQueries
             .connectionProblems()
             .awaitAsList()
             .map { Draft(ConnectionFailedMapper.map(it), emptyList()) }
 
     private suspend fun whoseQuestions(): List<Draft> {
         val cards =
-            database.queriesQueries
+            database.read.queriesQueries
                 .unrecognisedCards()
                 .awaitAsList()
                 .associate { it.record_line_id to it.value_ }
-        return database.queriesQueries
+        return database.read.queriesQueries
             .unrecognisedLines()
             .awaitAsList()
             .groupBy {

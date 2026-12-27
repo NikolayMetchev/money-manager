@@ -57,7 +57,7 @@ class TransactionPagesTest {
         }
 
         suspend fun all(): List<Long> =
-            database.ledgerQueries
+            database.read.ledgerQueries
                 .matchedRecords()
                 .awaitAsList()
                 .map { it.transaction_id }

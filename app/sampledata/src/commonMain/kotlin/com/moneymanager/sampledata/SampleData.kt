@@ -1,6 +1,6 @@
 package com.moneymanager.sampledata
 
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.Device
 import com.moneymanager.tasks.Progress
@@ -18,7 +18,7 @@ val SAMPLE_DEVICE = Device("00000000-0000-0000-0000-000000000000", "Sample compu
  * strategies, an answer from a provider, and requests of the engine, so every figure has something to show for itself.
  */
 suspend fun generateSampleData(
-    database: MoneyManagerDatabase,
+    database: LedgerDatabase,
     size: SampleSize,
     seed: Int,
     now: Instant,

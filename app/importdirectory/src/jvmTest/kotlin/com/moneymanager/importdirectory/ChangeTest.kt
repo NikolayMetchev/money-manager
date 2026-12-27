@@ -27,7 +27,10 @@ class ChangeTest {
                 val change =
                     untilCurrent {
                         ledger.changeOnCopy { copy ->
-                            if (++worked == 1) ledger.database.ledgerQueries.renewMark()
+                            if (++worked == 1) {
+                                ledger.database.write.ledgerQueries
+                                    .renewMark()
+                            }
                             copy.applyUnlessMore(REQUEST, emptySet())
                         }
                     }

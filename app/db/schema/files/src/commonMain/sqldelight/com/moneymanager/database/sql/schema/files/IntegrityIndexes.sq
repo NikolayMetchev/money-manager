@@ -1,0 +1,1 @@
+CREATE INDEX idx_pdf_cell_reading_source ON pdf_cell(reading_id, source_id);

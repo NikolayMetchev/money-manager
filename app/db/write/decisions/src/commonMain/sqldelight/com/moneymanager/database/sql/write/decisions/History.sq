@@ -1,0 +1,61 @@
+saveUndo:
+INSERT INTO change_undo (change_id, undone_change_id) VALUES (?, ?);
+
+-- Counts the sources that are about to lose their rows, before they do.
+countErasedSource:
+INSERT INTO change_erased (change_id, action, sources)
+SELECT change_id, action, 1 FROM change_source WHERE source_id = ?
+ON CONFLICT (change_id, action) DO UPDATE SET sources = sources + 1;
+
+countErasure:
+INSERT INTO change_erased (change_id, action, sources) VALUES (?, 'ERASED', 1)
+ON CONFLICT (change_id, action) DO UPDATE SET sources = sources + 1;
+
+
+saveChangeAccount:
+INSERT OR IGNORE INTO change_account (change_id, account_id) VALUES (?, ?);
+
+-- The accounts of every transaction that the change made or altered, as it is after it.
+saveAccountsAfter:
+INSERT OR IGNORE INTO change_account (change_id, account_id)
+SELECT :change, leg_account.account_id FROM leg JOIN leg_account ON leg_account.leg_id = leg.id
+WHERE leg.transaction_id IN (
+    SELECT transaction_id FROM transaction_made WHERE change_id = :change
+    UNION SELECT transaction_id FROM transaction_version WHERE change_id = :change
+);
+
+copyDecision:
+INSERT INTO decision_again (decision_id, of_decision_id) VALUES (?, ?);
+
+-- A copy of a copy is a copy of the first.
+saveCarried:
+INSERT INTO decision_carried (decision_id, origin_decision_id)
+SELECT :decision, coalesce((SELECT origin_decision_id FROM decision_carried WHERE decision_id = :of_decision), :of_decision);
+
+-- A copy that is decided again stays one: of its original, or of what says the original again.
+saveCarriedAgain:
+INSERT INTO decision_carried (decision_id, origin_decision_id)
+SELECT :decision, coalesce(
+    (SELECT max(decision_again.decision_id) FROM decision_again
+        JOIN decision_in_force ON decision_in_force.decision_id = decision_again.decision_id
+        WHERE decision_again.of_decision_id = decision_carried.origin_decision_id),
+    decision_carried.origin_decision_id)
+FROM decision_carried WHERE decision_carried.decision_id = :of_decision;
+
+-- A change that altered nothing and added no source is no change.
+dropEmptyChange:
+DELETE FROM change WHERE change.id = :change
+AND NOT EXISTS (SELECT 1 FROM change_source WHERE change_source.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM change_erased WHERE change_erased.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM change_app_version WHERE change_app_version.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM change_rules WHERE change_rules.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM decision WHERE decision.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM decision_unpaired WHERE decision_unpaired.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM transaction_made WHERE transaction_made.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM transaction_version WHERE transaction_version.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM category_version WHERE category_version.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM entity_history WHERE entity_history.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM typed_record_content WHERE typed_record_content.change_id = :change)
+AND NOT EXISTS (SELECT 1 FROM pdf_reading WHERE pdf_reading.change_id = :change);

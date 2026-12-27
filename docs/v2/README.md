@@ -31,6 +31,7 @@ Each area has a design and its differences.
 | Database: categories | [design](design/database/categories.md) | [differences](differences/database/transactions.md#categories-settled) | For review |
 | Database: import folders | [design](design/database/folders.md) | [differences](differences/database/records.md#import-folders-settled) | For review |
 | Database: exchange orders | [design](design/database/orders.md) | [differences](differences/database/transactions.md#exchange-orders-settled) | For review |
+| Database: code layout | [layout](design/database/code.md) | | Schema, read and write modules are built |
 | Database: strategies and connections | [design](design/database/strategies.md) | [differences](differences/import-engine/strategies.md) | For review |
 | Import engine: strategies and downloads | [design](design/import-engine/strategies.md) | [differences](differences/import-engine/strategies.md) | For review |
 | Import engine: batches, recognising accounts and assets, matching | [design](design/import-engine/README.md) | [differences](differences/import-engine/README.md) | For review |

@@ -5,9 +5,9 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.coroutines.runCatchingCancellable
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.folderAccountForPath
 import com.moneymanager.database.isSkippedFolderPath
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.Device
@@ -60,7 +60,7 @@ class Replacement(
  * caller can keep replaced sources after seeing the report.
  */
 class FolderScan internal constructor(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
     private val request: ImportRequest,
     val problems: List<ScanProblem>,
 ) {
@@ -102,10 +102,16 @@ class FolderScan internal constructor(
         request.folderLinks.mapNotNull { link ->
             val previous = link.previousSource ?: return@mapNotNull null
             val file = request.files.firstOrNull { it.batch.source == link.source }
-            val stored = database.filesQueries.fileByChecksum(link.source.value).awaitAsOneOrNull()
+            val stored =
+                database.read.filesQueries
+                    .fileByChecksum(link.source.value)
+                    .awaitAsOneOrNull()
             // The same content at a new path replaces nothing.
             if (stored == previous) return@mapNotNull null
-            val checksum = database.filesQueries.sourceChecksum(previous).awaitAsOne()
+            val checksum =
+                database.read.filesQueries
+                    .sourceChecksum(previous)
+                    .awaitAsOne()
             Replacement(link.source, previous, SourceKey(checksum), file, stored)
         }
 
@@ -115,7 +121,7 @@ class FolderScan internal constructor(
     /** Previews it, [on] the database it was scanned from or on a copy of that one. */
     suspend fun preview(
         keepReplaced: Set<SourceKey> = emptySet(),
-        on: MoneyManagerDatabase = database,
+        on: LedgerDatabase = database,
     ): ImportPreview = on.previewRequest(request.copy(keepReplacedSources = keepReplaced))
 
     /**
@@ -123,7 +129,13 @@ class FolderScan internal constructor(
      * person decides about these. The next scan sees them again.
      */
     suspend fun without(replaced: Set<SourceKey>): FolderScan {
-        val ids = replaced.mapNotNull { database.filesQueries.fileByChecksum(it.value).awaitAsOneOrNull() }.toSet()
+        val ids =
+            replaced
+                .mapNotNull {
+                    database.read.filesQueries
+                        .fileByChecksum(it.value)
+                        .awaitAsOneOrNull()
+                }.toSet()
         val links = request.folderLinks.filterNot { it.previousSource in ids && it.source !in replaced }
         return only(links, unlinked(), request.downloads)
     }
@@ -196,7 +208,7 @@ class FolderScan internal constructor(
     companion object {
         /** What was brought without a folder. */
         fun of(
-            database: MoneyManagerDatabase,
+            database: LedgerDatabase,
             time: ChangeStamp,
             files: List<FileBatch> = emptyList(),
             downloads: List<DownloadBatch> = emptyList(),
@@ -206,7 +218,7 @@ class FolderScan internal constructor(
 
 /** Looks in the folders that [device] can. Uses the same file-source backends for local folders, Android document trees and Google Drive. */
 class FolderScanner(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
     private val local: suspend (String) -> ImportFileSource,
     private val drive: suspend (String) -> ImportFileSource,
     private val device: Device,
@@ -214,7 +226,7 @@ class FolderScanner(
 ) {
     constructor(
         driveToken: GoogleAccessTokenSource,
-        database: MoneyManagerDatabase,
+        database: LedgerDatabase,
         device: Device,
         clock: () -> Instant = { Clock.System.now() },
     ) : this(
@@ -240,7 +252,7 @@ class FolderScanner(
     ): FolderScan {
         val root =
             requireNotNull(
-                database.importFoldersQueries
+                database.read.importFoldersQueries
                     .localFoldersForDevice(device.installation)
                     .awaitAsList()
                     .firstOrNull { it.id == folder },
@@ -256,7 +268,7 @@ class FolderScanner(
     ): FolderScan {
         val root =
             requireNotNull(
-                database.importFoldersQueries
+                database.read.importFoldersQueries
                     .driveFolders()
                     .awaitAsList()
                     .firstOrNull { it.id == folder },
@@ -338,7 +350,7 @@ class FolderScanner(
             path: String,
         ) {
             val key = if (localFolder) path else entry.ref
-            val folders = database.importFoldersQueries
+            val folders = database.read.importFoldersQueries
             seen += key
             val old = folders.folderFile(folder, key).awaitAsOneOrNull()
             val previous = old?.let { folders.folderFileSource(it.id).awaitAsOneOrNull() }
@@ -347,7 +359,10 @@ class FolderScanner(
             if (looked != null && previous != null && remoteVersion != null) {
                 if (remoteVersion == looked.version && hasReading(previous)) {
                     if (looked.path != path) {
-                        val checksum = database.filesQueries.sourceChecksum(previous).awaitAsOne()
+                        val checksum =
+                            database.read.filesQueries
+                                .sourceChecksum(previous)
+                                .awaitAsOne()
                         links += FolderLink(folder, key, path, remoteVersion, SourceKey(checksum), looked.version, previous)
                     }
                     return
@@ -356,7 +371,11 @@ class FolderScanner(
             val account =
                 database
                     .folderAccountForPath(folder, path)
-                    ?.let { database.entitiesQueries.entityName(it).awaitAsOne() }
+                    ?.let {
+                        database.read.entitiesQueries
+                            .entityName(it)
+                            .awaitAsOne()
+                    }
             // The name counts too, as a strategy may recognise a file by it.
             val readers = fileChecksum("$strategiesRead\n$account\n${entry.name}".encodeToByteArray())
             val unreadable =
@@ -366,7 +385,7 @@ class FolderScanner(
                     ?.takeIf { !everything && it.readers == readers && path !in again }
                     // Added by hand since, with a strategy picked: it has a reading, so it is looked at again.
                     ?.takeUnless {
-                        database.filesQueries
+                        database.read.filesQueries
                             .fileByChecksum(it.checksum)
                             .awaitAsOneOrNull()
                             ?.let { s -> hasReading(s) } == true
@@ -382,7 +401,10 @@ class FolderScanner(
             val checksum = fileChecksum(bytes)
             val version = remoteVersion ?: "sha256:$checksum"
             val identity = SourceKey(checksum)
-            val known = database.filesQueries.fileByChecksum(checksum).awaitAsOneOrNull()
+            val known =
+                database.read.filesQueries
+                    .fileByChecksum(checksum)
+                    .awaitAsOneOrNull()
             // The erased content may also be here under another name. Added again by hand, it is known and only linked.
             if (known == null && folders.erasedFolderVersion(version).awaitAsOne()) return
             val unread = known == null || !hasReading(known)
@@ -419,13 +441,14 @@ class FolderScanner(
             readers: String,
             reason: String,
         ) {
-            val folders = database.importFoldersQueries
+            val foldersReads = database.read.importFoldersQueries
+            val foldersWrites = database.write.importFoldersQueries
             database.transaction {
-                val old = folders.notAddedFile(folder, key).awaitAsOneOrNull()
+                val old = foldersReads.notAddedFile(folder, key).awaitAsOneOrNull()
                 val now = listOf(path, version, checksum, readers, reason)
                 if (old?.let { listOf(it.path, it.version, it.checksum, it.readers, it.reason) } != now) {
-                    folders.rememberNotAdded(folder, key, path, version, checksum, readers, reason)
-                    database.ledgerQueries.renewMark()
+                    foldersWrites.rememberNotAdded(folder, key, path, version, checksum, readers, reason)
+                    database.write.ledgerQueries.renewMark()
                 }
             }
         }
@@ -435,16 +458,21 @@ class FolderScanner(
             // Not after a failure: what couldn't be listed may well be there.
             if (failed) return
             database.transaction {
-                val folders = database.importFoldersQueries
-                val gone = folders.notAdded(folder).awaitAsList().filter { it.file_key !in seen }
-                gone.forEach { folders.forgetNotAdded(folder, it.file_key) }
-                if (gone.isNotEmpty()) database.ledgerQueries.renewMark()
+                val foldersReads = database.read.importFoldersQueries
+                val foldersWrites = database.write.importFoldersQueries
+                val gone = foldersReads.notAdded(folder).awaitAsList().filter { it.file_key !in seen }
+                gone.forEach { foldersWrites.forgetNotAdded(folder, it.file_key) }
+                if (gone.isNotEmpty()) database.write.ledgerQueries.renewMark()
             }
         }
 
         private suspend fun hasReading(source: Long): Boolean =
-            database.filesQueries.readingIdentity(source).awaitAsOneOrNull() != null ||
-                database.sourceLifecycleQueries.isSourceRemoved(source).awaitAsOne()
+            database.read.filesQueries
+                .readingIdentity(source)
+                .awaitAsOneOrNull() != null ||
+                database.read.sourceLifecycleQueries
+                    .isSourceRemoved(source)
+                    .awaitAsOne()
     }
 }
 

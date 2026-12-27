@@ -1,8 +1,8 @@
 package com.moneymanager.sampledata
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.tasks.Progress
 import kotlinx.coroutines.test.runTest
@@ -46,10 +46,16 @@ class SampleDataTest {
         size: SampleSize,
     ): Pair<List<Any>, List<Any>> {
         var result: Pair<List<Any>, List<Any>>? = null
-        withInMemoryLedger { database: MoneyManagerDatabase ->
+        withInMemoryLedger { database: LedgerDatabase ->
             generateSampleData(database, size, seed, NOW)
             assertEquals(emptyList(), database.integrityProblems())
-            result = database.reportQueries.reportTransactions().awaitAsList() to database.reportQueries.reportLegs().awaitAsList()
+            result =
+                database.read.reportQueries
+                    .reportTransactions()
+                    .awaitAsList() to
+                database.read.reportQueries
+                    .reportLegs()
+                    .awaitAsList()
         }
         return checkNotNull(result)
     }

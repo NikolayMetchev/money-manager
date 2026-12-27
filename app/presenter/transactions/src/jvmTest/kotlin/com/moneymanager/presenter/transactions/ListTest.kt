@@ -70,12 +70,12 @@ class ListTest {
                 PaidFile("Everyday", "-4", "Bread", date = LocalDate(2026, 12, 3), source = "Earlier"),
             )
             val records =
-                database.ledgerQueries
+                database.read.ledgerQueries
                     .matchedRecords()
                     .awaitAsList()
                     .map { it.record_id }
                     .filter { record ->
-                        database.queriesQueries
+                        database.read.queriesQueries
                             .questionRecords(listOf(record))
                             .awaitAsList()
                             .single()

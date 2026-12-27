@@ -66,7 +66,7 @@ private class FormWorld(
     }
 
     suspend fun transactions(): List<Long> =
-        database.ledgerQueries
+        database.read.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .map { it.transaction_id }

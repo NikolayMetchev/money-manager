@@ -18,35 +18,46 @@ class VoidDecisionTest {
             withInMemoryLedger { database ->
                 val file = file("Monzo", "Marcus", "-25")
                 assertTrue(database.applyRequest(ImportRequest(listOf(file), TIME)).changed)
-                val match = database.ledgerQueries.matchedRecords().awaitAsOne()
+                val match =
+                    database.read.ledgerQueries
+                        .matchedRecords()
+                        .awaitAsOne()
                 val decision = database.voidRecord(match.record_id, "Declined", TIME)
-                val voided = database.ledgerQueries.transaction(match.transaction_id).awaitAsOne()
+                val voided =
+                    database.read.ledgerQueries
+                        .transaction(match.transaction_id)
+                        .awaitAsOne()
                 assertEquals("Declined", voided.void_reason)
                 assertEquals(
                     2,
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .allLegs()
                         .awaitAsList()
                         .size,
                 )
                 assertTrue(
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .allCountedLegs()
                         .awaitAsList()
                         .isEmpty(),
                 )
-                assertEquals(listOf("Monzo"), database.ledgerQueries.knownFiles().awaitAsList())
+                assertEquals(
+                    listOf("Monzo"),
+                    database.read.ledgerQueries
+                        .knownFiles()
+                        .awaitAsList(),
+                )
                 assertTrue(database.integrityProblems().isEmpty())
                 database.withdrawDecision(decision, TIME)
                 assertNull(
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .transaction(match.transaction_id)
                         .awaitAsOne()
                         .void_reason,
                 )
                 assertEquals(
                     2,
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .allCountedLegs()
                         .awaitAsList()
                         .size,

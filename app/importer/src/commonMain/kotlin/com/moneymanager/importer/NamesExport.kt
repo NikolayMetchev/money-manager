@@ -2,7 +2,7 @@ package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
@@ -25,7 +25,7 @@ data class NamesExport(
  * Every account, person and asset of this database as a [EntityCatalogue]: names, identifiers, owners and the patterns of
  * money going through, with no transactions, decisions or ids. A merged entity is one entry with the names of both.
  */
-suspend fun MoneyManagerDatabase.exportNames(name: String): NamesExport {
+suspend fun LedgerDatabase.exportNames(name: String): NamesExport {
     require(name.isNotBlank())
     val reader = EntityReader(this)
     val people = reader.entities("PERSON").map { reader.person(it) }
@@ -46,9 +46,9 @@ suspend fun MoneyManagerDatabase.exportNames(name: String): NamesExport {
 }
 
 private class EntityReader(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
 ) {
-    private val queries = database.entitiesQueries
+    private val queries = database.read.entitiesQueries
     private var merges: Map<Long, Long> = emptyMap()
     private val identifierTypes = mutableMapOf<String, Map<Long, String>>()
 
@@ -126,7 +126,9 @@ private class EntityReader(
             identifiers("ASSET", group).map { [type, value, shareable] ->
                 val providerCode =
                     types("ASSET").entries.first { it.value == type }.key.let {
-                        database.assetsQueries.isProviderCodeType(it).awaitAsOne()
+                        database.read.assetsQueries
+                            .isProviderCodeType(it)
+                            .awaitAsOne()
                     }
                 Fact(assetIdentifier(type, value, shareable, providerCode))
             },

@@ -5,8 +5,8 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.csvimporter.FileReading
 import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.csvimporter.readFile
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.saveImportStrategy
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.Fact
 import com.moneymanager.files.writeText
@@ -73,19 +73,23 @@ private const val TWO_ROWS =
     2026-05-02,-9
     """.trimIndent() + "\n"
 
-private suspend fun MoneyManagerDatabase.folderFor(
+private suspend fun LedgerDatabase.folderFor(
     path: String,
     account: String? = null,
 ) {
     val id = account?.let { createEntity(EntityKind.ACCOUNT, it, Instant.parse("2026-01-01T00:00:00Z").onTestDevice()) }
-    importFoldersQueries.registerDevice(DEVICE, "Laptop")
-    val device = importFoldersQueries.deviceByInstallation(DEVICE).awaitAsOne().id
+    write.importFoldersQueries.registerDevice(DEVICE, "Laptop")
+    val device =
+        read.importFoldersQueries
+            .deviceByInstallation(DEVICE)
+            .awaitAsOne()
+            .id
     // The native driver only gives the new row's id on the connection that inserted it.
     transaction {
-        importFoldersQueries.insertFolder("Folder")
-        val folder = ledgerQueries.lastId().awaitAsOne()
-        importFoldersQueries.saveLocalFolder(folder, device, path)
-        id?.let { importFoldersQueries.setFolderAccount(folder, "", it) }
+        write.importFoldersQueries.insertFolder("Folder")
+        val folder = read.ledgerQueries.lastId().awaitAsOne()
+        write.importFoldersQueries.saveLocalFolder(folder, device, path)
+        id?.let { write.importFoldersQueries.setFolderAccount(folder, "", it) }
     }
 }
 
@@ -106,7 +110,7 @@ class ReadAgainTest {
             }
         }
 
-    private suspend fun Fixture.database(block: suspend (MoneyManagerDatabase) -> Unit) =
+    private suspend fun Fixture.database(block: suspend (LedgerDatabase) -> Unit) =
         fileLedgerStore().open(location).use { block(it.database) }
 
     private fun MmRun.summary(): ImportJson =
@@ -142,17 +146,22 @@ class ReadAgainTest {
                 val read = readFile(SourceFile("santander.qif", QIF.encodeToByteArray(), chosen), at) as FileReading.Read
                 assertEquals(RequestStatus.SAVED, it.applyRequest(ImportRequest(listOf(read.file), at.onTestDevice())).status)
                 val source =
-                    it.filesQueries
+                    it.read.filesQueries
                         .filesToReadAgain(with_kept = 1L)
                         .awaitAsList()
                         .single()
                         .source_id
                 val account =
-                    it.strategiesQueries
+                    it.read.strategiesQueries
                         .chosenAccount(source)
                         .awaitAsList()
                         .single()
-                assertEquals("Current", it.entitiesQueries.entityName(account).awaitAsOne())
+                assertEquals(
+                    "Current",
+                    it.read.entitiesQueries
+                        .entityName(account)
+                        .awaitAsOne(),
+                )
             }
             val before = ledger()
 
@@ -221,12 +230,12 @@ class ReadAgainTest {
             database {
                 // The record of the row of -9.
                 val record =
-                    it.ledgerQueries
+                    it.read.ledgerQueries
                         .matchedRecords()
                         .awaitAsList()
                         .map { match -> match.record_id }
                         .first { id ->
-                            it.ledgerQueries
+                            it.read.ledgerQueries
                                 .recordLines(id)
                                 .awaitAsList()
                                 .any { line -> line.amount.trimStart('-').startsWith("9") }

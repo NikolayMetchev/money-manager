@@ -2,9 +2,9 @@ package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.accountLocationsInForce
 import com.moneymanager.database.feeAccountsInForce
-import com.moneymanager.database.sql.MoneyManagerDatabase
 
 /** Who says a fact: files and connections by name, and whether a person typed it too. */
 data class Said(
@@ -106,23 +106,23 @@ data class AccountAbout(
 )
 
 internal suspend fun accountAbout(
-    database: MoneyManagerDatabase,
+    database: LedgerDatabase,
     account: Long,
 ): AccountAbout? {
     val merges =
-        database.entitiesQueries
+        database.read.entitiesQueries
             .activeMerges()
             .awaitAsList()
             .associate { it.entity_id to it.into_entity_id }
     val target = generateSequence(account) { merges[it] }.take(merges.size + 1).last()
     val members = listOf(target) + merges.keys.filter { generateSequence(it) { id -> merges[id] }.take(merges.size + 1).last() == target }
     val linked =
-        database.queriesQueries
+        database.read.queriesQueries
             .allAccountNames()
             .awaitAsList()
             .associate { it.id to it.name }
     val name = linked[target] ?: return null
-    val queries = database.accountPagesQueries
+    val queries = database.read.accountPagesQueries
     val facts = factsSaid(database, members)
 
     fun said(of: List<Long>): Said = facts.said(of)
@@ -135,7 +135,7 @@ internal suspend fun accountAbout(
             .values
             .map { rows -> AboutName(rows.first().name, said(rows.map { it.fact_id })) }
     val calendars =
-        database.settingsQueries
+        database.read.settingsQueries
             .holidayCalendars()
             .awaitAsList()
             .associate { it.id to it.name }
@@ -166,7 +166,7 @@ internal suspend fun accountAbout(
         queries.mergesIntoAccount(members).awaitAsList().map(AboutMergeMapper::map),
         database.feeAccountsInForce()[target]?.let { AccountName(AccountKey.Linked(it), linked.getValue(it), told[it].orEmpty()) },
         database.accountLocationsInForce()[target]?.let { LocationName(it, calendars.getValue(it)) },
-        database.attributesQueries
+        database.read.attributesQueries
             .entityAttributes(target)
             .awaitAsList()
             .map(EntityAttributeMapper::map),

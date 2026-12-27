@@ -126,7 +126,7 @@ class ToDoRestTest : ToDoWorld() {
                 assertTrue(pages.lines().isEmpty(), pages.lines().joinToString { it.title })
                 assertEquals(
                     listOf("-52", "52"),
-                    database.reportQueries
+                    database.read.reportQueries
                         .reportLegs()
                         .awaitAsList()
                         .map { it.amount }
@@ -142,14 +142,14 @@ class ToDoRestTest : ToDoWorld() {
         ledger { database, pages ->
             database.saveImportStrategy("Bank", API)
             val connection = Connections(database, unlockedCredentialVault()).register("Alice", "Bank").id
-            database.strategiesQueries.saveConnectionProblem(connection, "2026-12-19T10:00:00Z", "The bank answered 500")
+            database.write.strategiesQueries.saveConnectionProblem(connection, "2026-12-19T10:00:00Z", "The bank answered 500")
             val group = pages.list(emptySet()).groups.single()
             assertEquals(ToDoPart.NOT_ADDED, group.part)
             assertEquals("Alice couldn't be downloaded", group.lines.single().title)
             val page = pages.only()
             assertEquals("Alice, with Bank: The bank answered 500", page.intro)
             assertEquals("Bank", page.retry)
-            database.strategiesQueries.clearConnectionProblem(connection)
+            database.write.strategiesQueries.clearConnectionProblem(connection)
             assertTrue(pages.lines().isEmpty())
         }
 
@@ -158,13 +158,14 @@ class ToDoRestTest : ToDoWorld() {
         ledger { database, pages ->
             database.addLocalFolder("Statements", "/statements", TEST_DEVICE)
             val folder =
-                database.queriesQueries
+                database.read.queriesQueries
                     .folderList()
                     .awaitAsList()
                     .single()
                     .id
             for (name in listOf("2026/a.csv", "2026/b.csv")) {
-                database.importFoldersQueries.rememberNotAdded(folder, name, name, "1", "c".repeat(64), "r".repeat(64), ACCOUNT_NOT_CHOSEN)
+                database.write.importFoldersQueries
+                    .rememberNotAdded(folder, name, name, "1", "c".repeat(64), "r".repeat(64), ACCOUNT_NOT_CHOSEN)
             }
             val line = pages.lines().single()
             assertEquals("Which account are 2 files for?", line.title)

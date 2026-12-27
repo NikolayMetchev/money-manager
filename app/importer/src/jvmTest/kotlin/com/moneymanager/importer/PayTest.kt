@@ -2,8 +2,8 @@ package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
@@ -334,7 +334,7 @@ class PayTest {
             assertEquals(1, database.transactions().size)
             assertEquals(
                 2,
-                database.ledgerQueries
+                database.read.ledgerQueries
                     .matchedRecords()
                     .awaitAsList()
                     .size,
@@ -346,7 +346,7 @@ class PayTest {
             assertEquals(
                 false,
                 record in
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .matchedRecords()
                         .awaitAsList()
                         .map { it.record_id },
@@ -474,7 +474,7 @@ class PayTest {
         name.encodeToByteArray(),
     )
 
-    private fun ledger(test: suspend (MoneyManagerDatabase) -> Unit) =
+    private fun ledger(test: suspend (LedgerDatabase) -> Unit) =
         runTest {
             withInMemoryLedger { database ->
                 test(database)
@@ -482,10 +482,10 @@ class PayTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.newPound(): Long {
-        entitiesQueries.insertIdentifierType("ASSET", "Currency code", 0)
+    private suspend fun LedgerDatabase.newPound(): Long {
+        write.entitiesQueries.insertIdentifierType("ASSET", "Currency code", 0)
         val code =
-            entitiesQueries
+            read.entitiesQueries
                 .identifierType("ASSET", "Currency code")
                 .awaitAsList()
                 .single()
@@ -493,22 +493,25 @@ class PayTest {
         return createEntity(EntityKind.ASSET, "GBP", TIME, listOf(SavedIdentifier(code, "GBP")))
     }
 
-    private suspend fun MoneyManagerDatabase.records(): List<Long> =
-        ledgerQueries
+    private suspend fun LedgerDatabase.records(): List<Long> =
+        read.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .map { it.record_id }
             .distinct()
 
-    private suspend fun MoneyManagerDatabase.transactions(): List<Long> =
-        ledgerQueries
+    private suspend fun LedgerDatabase.transactions(): List<Long> =
+        read.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .map { it.transaction_id }
             .distinct()
 
-    private suspend fun MoneyManagerDatabase.statedLines(): List<Long> =
-        reconciliationQueries.allStatedTotals().awaitAsList().map { it.record_line_id }
+    private suspend fun LedgerDatabase.statedLines(): List<Long> =
+        read.reconciliationQueries
+            .allStatedTotals()
+            .awaitAsList()
+            .map { it.record_line_id }
 
     private companion object {
         const val SUBJECT = "Acme #1"

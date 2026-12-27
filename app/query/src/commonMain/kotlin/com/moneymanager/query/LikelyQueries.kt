@@ -3,7 +3,7 @@ package com.moneymanager.query
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.importer.suggestions
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -42,7 +42,7 @@ data class LikelyMatch(
 
 /** What may belong with a transaction, found by date, asset and amount without matching everything. */
 class LikelyQueries(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
 ) {
     private val transactions = TransactionQueries(database)
 
@@ -124,7 +124,7 @@ class LikelyQueries(
     /** The transactions of the records that matching asks about together with one of [transaction]. */
     private suspend fun suggested(transaction: Long): List<TransactionRow> {
         val own =
-            database.ledgerQueries
+            database.read.ledgerQueries
                 .transactionRecords(transaction)
                 .awaitAsList()
                 .map { it.id }
@@ -136,7 +136,11 @@ class LikelyQueries(
                 .filter { suggestion -> suggestion.records.any { it in own } }
                 .flatMap { it.records }
                 .filter { it !in own }
-                .mapNotNull { database.ledgerQueries.recordTransaction(it).awaitAsOneOrNull() }
+                .mapNotNull {
+                    database.read.ledgerQueries
+                        .recordTransaction(it)
+                        .awaitAsOneOrNull()
+                }
         return transactions.rowsOf(others.distinct()).filter { it.voidReason == null }
     }
 
@@ -145,7 +149,7 @@ class LikelyQueries(
         records: List<Long>,
         others: List<Long>,
     ): List<Long> =
-        database.decisionsQueries
+        database.read.decisionsQueries
             .sameEventsInForce()
             .awaitAsList()
             .filter { said ->

@@ -10,7 +10,7 @@ import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.credentialvault.CredentialVaultLockedException
 import com.moneymanager.credentialvault.VaultState
 import com.moneymanager.csvimporter.StrategyJson
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.parts.dateText
@@ -65,7 +65,7 @@ data class ConnectionPage(
 
 /** The connections of Set-up (docs/v2/design/ui/setup-imports.md, "Connections"). Their secrets are in the [vault]. */
 class ConnectionPages(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
     val vault: CredentialVault,
 ) {
     private val logins = Connections(database, vault)
@@ -195,7 +195,10 @@ class ConnectionPages(
     private suspend fun connection(id: Long): Connection = database.connections().single { it.id == id }
 
     private suspend fun downloads(id: Long): List<DownloadLine> {
-        val sources = database.strategiesQueries.downloadsForConnection(id).awaitAsList()
+        val sources =
+            database.read.strategiesQueries
+                .downloadsForConnection(id)
+                .awaitAsList()
         val reader = SourceQueries(database)
         return sources
             .mapNotNull { source -> reader.overview(source)?.source }

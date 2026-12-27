@@ -4,8 +4,8 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.saveHolidayCalendar
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.AssetKind
@@ -98,7 +98,7 @@ class SetupEditsTest {
             val bitcoin = database.createEntity(EntityKind.ASSET, "Bitcoin", TIME, codes)
             val before = database.symbol(bitcoin)
             val type =
-                database.entitiesQueries
+                database.read.entitiesQueries
                     .entityIdentifierTypes("ASSET")
                     .awaitAsOne()
                     .name
@@ -134,7 +134,12 @@ class SetupEditsTest {
             database.undoLast()
             assertEquals(spending, database.parentOf(coffee))
             assertEquals(spending, database.parentOf(shops))
-            assertEquals(null, database.categoriesQueries.categoryById(food).awaitAsOneOrNull())
+            assertEquals(
+                null,
+                database.read.categoriesQueries
+                    .categoryById(food)
+                    .awaitAsOneOrNull(),
+            )
         }
 
     @Test
@@ -205,29 +210,29 @@ class SetupEditsTest {
             assertEquals(2, database.transactionCount())
         }
 
-    private suspend fun MoneyManagerDatabase.set(
+    private suspend fun LedgerDatabase.set(
         entity: Long,
         setting: Setting,
     ) = save(ImportRequest(time = TIME, edits = listOf(Edit.Set(entity, setting))))
 
-    private suspend fun MoneyManagerDatabase.choose(
+    private suspend fun LedgerDatabase.choose(
         asset: Long,
         vararg facts: TypedFact,
     ) = save(ImportRequest(time = TIME, edits = listOf(Edit.AddFacts(asset, facts.toList()))))
 
-    private suspend fun MoneyManagerDatabase.undoLast() = save(undoRequest(changes().last(), TIME))
+    private suspend fun LedgerDatabase.undoLast() = save(undoRequest(changes().last(), TIME))
 
-    private suspend fun MoneyManagerDatabase.favourite(person: Long): Boolean = entitiesQueries.isFavourite(listOf(person)).awaitAsOne()
+    private suspend fun LedgerDatabase.favourite(person: Long): Boolean = read.entitiesQueries.isFavourite(listOf(person)).awaitAsOne()
 
-    private suspend fun MoneyManagerDatabase.kindAndDecimals(asset: Long): Pair<String, Long> =
-        assetsQueries.kindOf(asset).awaitAsOne() to assetsQueries.decimalsOf(asset).awaitAsOne()
+    private suspend fun LedgerDatabase.kindAndDecimals(asset: Long): Pair<String, Long> =
+        read.assetsQueries.kindOf(asset).awaitAsOne() to read.assetsQueries.decimalsOf(asset).awaitAsOne()
 
-    private suspend fun MoneyManagerDatabase.symbol(asset: Long): String = assetsQueries.assetSymbol(asset).awaitAsOne()
+    private suspend fun LedgerDatabase.symbol(asset: Long): String = read.assetsQueries.assetSymbol(asset).awaitAsOne()
 
-    private suspend fun MoneyManagerDatabase.parentOf(category: Long): Long? = categoriesQueries.categoryParent(category).awaitAsOneOrNull()
+    private suspend fun LedgerDatabase.parentOf(category: Long): Long? = read.categoriesQueries.categoryParent(category).awaitAsOneOrNull()
 
-    private suspend fun MoneyManagerDatabase.transactionCount(): Int =
-        ledgerQueries
+    private suspend fun LedgerDatabase.transactionCount(): Int =
+        read.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .map { it.transaction_id }

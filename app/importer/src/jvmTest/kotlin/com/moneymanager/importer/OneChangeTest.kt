@@ -3,8 +3,8 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.Device
@@ -119,16 +119,26 @@ class OneChangeTest {
             assertEquals(
                 listOf("ADDED", "READ_AGAIN", "REMOVED", "RESTORED", "REMOVED", "RESTORED"),
                 changes.map { change ->
-                    database.queriesQueries
+                    database.read.queriesQueries
                         .changeSources(change)
                         .awaitAsOne()
                         .action
                 },
             )
-            val made = changes.map { database.queriesQueries.changeTransactionsMade(it).awaitAsList() }
+            val made =
+                changes.map {
+                    database.read.queriesQueries
+                        .changeTransactionsMade(it)
+                        .awaitAsList()
+                }
             assertEquals(listOf(1, 0, 0, 1, 0, 1), made.map { it.size })
             assertEquals(listOf(transaction), made.first())
-            assertEquals(changes.first(), database.decisionsQueries.transactionMade(transaction).awaitAsOne())
+            assertEquals(
+                changes.first(),
+                database.read.decisionsQueries
+                    .transactionMade(transaction)
+                    .awaitAsOne(),
+            )
         }
 
     @Test
@@ -163,7 +173,7 @@ class OneChangeTest {
             val food = database.createCategory("Food", null, TIME)
             database.categorise(listOf(database.recordIn(transaction)), food, TIME)
             val decision =
-                database.decisionsQueries
+                database.read.decisionsQueries
                     .decisionsOfChangeInForce(database.changes().last())
                     .awaitAsOne()
             database.save(ImportRequest(time = TIME, decisions = listOf(RequestDecision.Withdraw(decision))))
@@ -188,7 +198,10 @@ class OneChangeTest {
                 ),
             )
             val last = database.changes().last()
-            val made = database.queriesQueries.changeTransactionsMade(last).awaitAsList()
+            val made =
+                database.read.queriesQueries
+                    .changeTransactionsMade(last)
+                    .awaitAsList()
             assertEquals(database.transactions() - before.toSet(), made)
         }
 }
@@ -196,7 +209,7 @@ class OneChangeTest {
 internal fun FileBatch.withRecords(change: (ImportRecord) -> ImportRecord): FileBatch =
     FileBatch(fileName, rows, batch.copy(records = batch.records.map(change)), original)
 
-internal fun changes(test: suspend (MoneyManagerDatabase) -> Unit) =
+internal fun changes(test: suspend (LedgerDatabase) -> Unit) =
     runTest {
         withInMemoryLedger { database ->
             test(database)
@@ -204,52 +217,56 @@ internal fun changes(test: suspend (MoneyManagerDatabase) -> Unit) =
         }
     }
 
-internal suspend fun MoneyManagerDatabase.save(request: ImportRequest): ImportReport = applyRequest(request).requireSaved()
+internal suspend fun LedgerDatabase.save(request: ImportRequest): ImportReport = applyRequest(request).requireSaved()
 
-internal suspend fun MoneyManagerDatabase.changes(): List<Long> = ledgerQueries.changes().awaitAsList()
+internal suspend fun LedgerDatabase.changes(): List<Long> = read.ledgerQueries.changes().awaitAsList()
 
-internal suspend fun MoneyManagerDatabase.deviceOf(change: Long): String = importFoldersQueries.deviceForChange(change).awaitAsOne().name
+internal suspend fun LedgerDatabase.deviceOf(change: Long): String =
+    read.importFoldersQueries
+        .deviceForChange(change)
+        .awaitAsOne()
+        .name
 
-internal suspend fun MoneyManagerDatabase.versions(transaction: Long): List<String> =
-    decisionsQueries
+internal suspend fun LedgerDatabase.versions(transaction: Long): List<String> =
+    read.decisionsQueries
         .transactionVersions(transaction)
         .awaitAsList()
         .map { it.content }
 
-internal suspend fun MoneyManagerDatabase.records(): List<Long> =
-    ledgerQueries
+internal suspend fun LedgerDatabase.records(): List<Long> =
+    read.ledgerQueries
         .matchedRecords()
         .awaitAsList()
         .map { it.record_id }
 
-internal suspend fun MoneyManagerDatabase.transactions(): List<Long> =
-    ledgerQueries
+internal suspend fun LedgerDatabase.transactions(): List<Long> =
+    read.ledgerQueries
         .matchedRecords()
         .awaitAsList()
         .map { it.transaction_id }
         .distinct()
         .sorted()
 
-internal suspend fun MoneyManagerDatabase.recordAndTransaction(): Pair<Long, Long> = records().single() to transactions().single()
+internal suspend fun LedgerDatabase.recordAndTransaction(): Pair<Long, Long> = records().single() to transactions().single()
 
-internal suspend fun MoneyManagerDatabase.lineIds(record: Long): List<Long> =
-    ledgerQueries
+internal suspend fun LedgerDatabase.lineIds(record: Long): List<Long> =
+    read.ledgerQueries
         .recordLines(record)
         .awaitAsList()
         .map { it.id }
 
-internal suspend fun MoneyManagerDatabase.account(name: String): Long =
-    entitiesQueries.findEntityNames("ACCOUNT", nameKey(name)).awaitAsOne()
+internal suspend fun LedgerDatabase.account(name: String): Long =
+    read.entitiesQueries.findEntityNames("ACCOUNT", nameKey(name)).awaitAsOne()
 
-internal suspend fun MoneyManagerDatabase.legs(): Set<Pair<String, String>> =
-    ledgerQueries
+internal suspend fun LedgerDatabase.legs(): Set<Pair<String, String>> =
+    read.ledgerQueries
         .allLegs()
         .awaitAsList()
         .map { it.account to BigDecimal(it.amount).toString() }
         .toSet()
 
-internal suspend fun MoneyManagerDatabase.recordIn(transaction: Long): Long =
-    ledgerQueries
+internal suspend fun LedgerDatabase.recordIn(transaction: Long): Long =
+    read.ledgerQueries
         .transactionRecords(transaction)
         .awaitAsList()
         .first()

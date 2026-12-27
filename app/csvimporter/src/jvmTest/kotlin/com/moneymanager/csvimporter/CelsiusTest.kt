@@ -1,7 +1,7 @@
 package com.moneymanager.csvimporter
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.EventTime
 import com.moneymanager.importengineapi.FileBatch
@@ -72,14 +72,14 @@ class CelsiusTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.import(vararg files: FileBatch) {
+    private suspend fun LedgerDatabase.import(vararg files: FileBatch) {
         val result = applyRequest(ImportRequest(files.toList(), AT.onTestDevice()))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 
     /** Every counted balance that isn't zero, by account and asset: `"Celsius Network ETH"`. */
-    private suspend fun MoneyManagerDatabase.balances(): Map<String, String> =
-        ledgerQueries
+    private suspend fun LedgerDatabase.balances(): Map<String, String> =
+        read.ledgerQueries
             .allCountedLegs()
             .awaitAsList()
             .groupBy { "${it.account} ${it.asset}" }

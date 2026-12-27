@@ -3,30 +3,30 @@ package com.moneymanager.database
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
-import com.moneymanager.database.sql.MoneyManagerDatabase
 
 /** Preserves each affected decision before a new reading drops its line. */
-suspend fun MoneyManagerDatabase.dropCorrectedLine(
+suspend fun LedgerDatabase.dropCorrectedLine(
     lineId: Long,
     changeId: Long,
     context: RecordContext,
 ) {
     this.transaction {
-        val decisions = decisionsQueries
-        for (decision in decisions
+        val decisionsReads = read.decisionsQueries
+        val decisionsWrites = write.decisionsQueries
+        for (decision in decisionsReads
             .lineDecisionDetails(lineId)
             .awaitAsList()
             .map { it.decision_id }
             .distinct()) {
             loseDecision(decision, changeId, context)
         }
-        decisions.deleteCorrectedLine(lineId)
-        ledgerQueries.renewMark()
+        decisionsWrites.deleteCorrectedLine(lineId)
+        write.ledgerQueries.renewMark()
     }
 }
 
 /** Keeps a decision about a record that a new reading no longer has, with all that it said. */
-suspend fun MoneyManagerDatabase.saveUnpairedRecordDecision(
+suspend fun LedgerDatabase.saveUnpairedRecordDecision(
     decision: Long,
     change: Long,
     record: RecordContext,
@@ -38,22 +38,23 @@ suspend fun MoneyManagerDatabase.saveUnpairedRecordDecision(
  * Moves all that [decision] says, and both ends of what it links, into what is kept for a person. Its rows that refer to live
  * data go. A decision that lost its target already stays as it was kept then.
  */
-private suspend fun MoneyManagerDatabase.loseDecision(
+private suspend fun LedgerDatabase.loseDecision(
     decision: Long,
     change: Long,
     context: RecordContext,
 ) {
-    val decisions = decisionsQueries
-    val target = decisions.decisionTarget(decision).awaitAsOneOrNull() ?: context.recordId
-    val details = decisions.decisionDetails(decision).awaitAsList()
+    val decisionsReads = read.decisionsQueries
+    val decisionsWrites = write.decisionsQueries
+    val target = decisionsReads.decisionTarget(decision).awaitAsOneOrNull() ?: context.recordId
+    val details = decisionsReads.decisionDetails(decision).awaitAsList()
     val line = details.firstOrNull { DecisionKind.valueOf(it.kind) in LINE_KINDS }?.target
     val other =
         details
             .firstOrNull { DecisionKind.valueOf(it.kind) in LINK_KINDS }
             ?.let { lostRecord(it.target, context) }
     val about = lostRecord(target, context)
-    decisions.linkDecisionSource(decision, about.source)
-    other?.let { decisions.linkDecisionSource(decision, it.source) }
+    decisionsWrites.linkDecisionSource(decision, about.source)
+    other?.let { decisionsWrites.linkDecisionSource(decision, it.source) }
     val content =
         LostDecision(
             record = about.record,
@@ -62,26 +63,26 @@ private suspend fun MoneyManagerDatabase.loseDecision(
             line = line,
             decided = details.map { DecidedDetail(DecisionKind.valueOf(it.kind), it.detail, it.name) },
             other = other,
-            sources = decisions.decisionSources(decision).awaitAsList(),
+            sources = decisionsReads.decisionSources(decision).awaitAsList(),
         )
-    decisions.saveUnpairedDecision(decision, change, snapshotJson.encodeToString(content))
-    decisions.clearAmountTarget(decision)
-    decisions.clearAccountTarget(decision)
-    decisions.clearAssetTarget(decision)
-    decisions.clearExchangedTarget(decision)
-    decisions.clearUseLineTarget(decision)
-    decisions.clearSameEventTarget(decision)
-    decisions.clearRefundTarget(decision)
-    decisions.clearGapAnswerTarget(decision)
-    decisions.clearRecordTarget(decision)
+    decisionsWrites.saveUnpairedDecision(decision, change, snapshotJson.encodeToString(content))
+    decisionsWrites.clearAmountTarget(decision)
+    decisionsWrites.clearAccountTarget(decision)
+    decisionsWrites.clearAssetTarget(decision)
+    decisionsWrites.clearExchangedTarget(decision)
+    decisionsWrites.clearUseLineTarget(decision)
+    decisionsWrites.clearSameEventTarget(decision)
+    decisionsWrites.clearRefundTarget(decision)
+    decisionsWrites.clearGapAnswerTarget(decision)
+    decisionsWrites.clearRecordTarget(decision)
 }
 
 /** A record as it is now, or as [context] says it was, if that is about it. */
-private suspend fun MoneyManagerDatabase.lostRecord(
+private suspend fun LedgerDatabase.lostRecord(
     record: Long,
     context: RecordContext,
 ): LostRecord {
-    val ledger = ledgerQueries
+    val ledger = read.ledgerQueries
     val stored = ledger.recordById(record).awaitAsOne()
     val shown =
         context.takeIf { it.recordId == record }
@@ -116,13 +117,13 @@ data class UnpairedDecision(
 )
 
 /** Every decision that lost its target and hasn't been withdrawn. */
-suspend fun MoneyManagerDatabase.unpairedDecisions(): List<UnpairedDecision> =
-    decisionsQueries.openUnpairedDecisions().awaitAsList().map {
+suspend fun LedgerDatabase.unpairedDecisions(): List<UnpairedDecision> =
+    read.decisionsQueries.openUnpairedDecisions().awaitAsList().map {
         UnpairedDecision(it.decision_id, it.made, it.lost, snapshotJson.decodeFromString<LostDecision>(it.content))
     }
 
-suspend fun MoneyManagerDatabase.unpairedDecision(decision: Long): UnpairedDecision? =
-    decisionsQueries.unpairedDecision(decision).awaitAsOneOrNull()?.let {
+suspend fun LedgerDatabase.unpairedDecision(decision: Long): UnpairedDecision? =
+    read.decisionsQueries.unpairedDecision(decision).awaitAsOneOrNull()?.let {
         UnpairedDecision(it.decision_id, it.made, it.lost, snapshotJson.decodeFromString<LostDecision>(it.content))
     }
 
@@ -133,19 +134,19 @@ fun lostDecisionOf(content: String): LostDecision = snapshotJson.decodeFromStrin
 fun transactionVersionOf(content: String): TransactionVersion = snapshotJson.decodeFromString<TransactionVersion>(content)
 
 /** Erasure retains decision withdrawals and removes their source-specific details and snapshots. */
-suspend fun MoneyManagerDatabase.eraseSourceWithHistory(
+suspend fun LedgerDatabase.eraseSourceWithHistory(
     source: Long,
     change: Long,
 ) {
     this.transaction {
-        decisionsQueries.withdrawSourceDecisions(change, source)
-        historyQueries.countErasedSource(source)
-        historyQueries.countErasure(change)
-        sourceLifecycleQueries.eraseSourceFactHistory(source)
-        sourceLifecycleQueries.unlinkSourceHistory(source)
-        sourceLifecycleQueries.eraseSource(source)
-        ordersQueries.removeEmptyOrders()
-        ledgerQueries.renewMark()
+        write.decisionsQueries.withdrawSourceDecisions(change, source)
+        write.historyQueries.countErasedSource(source)
+        write.historyQueries.countErasure(change)
+        write.sourceLifecycleQueries.eraseSourceFactHistory(source)
+        write.sourceLifecycleQueries.unlinkSourceHistory(source)
+        write.sourceLifecycleQueries.eraseSource(source)
+        write.ordersQueries.removeEmptyOrders()
+        write.ledgerQueries.renewMark()
     }
 }
 
@@ -153,15 +154,20 @@ suspend fun MoneyManagerDatabase.eraseSourceWithHistory(
  * Keeps the state that actually existed before this change alters the transaction. One that the change made itself was
  * nothing before it, and only the first state is the one before.
  */
-suspend fun MoneyManagerDatabase.preserveTransactionVersion(
+suspend fun LedgerDatabase.preserveTransactionVersion(
     transaction: Long,
     change: Long,
 ) {
-    if (this.decisionsQueries.transactionBeforeKnown(transaction, change).awaitAsOne()) return
+    if (this.read.decisionsQueries
+            .transactionBeforeKnown(transaction, change)
+            .awaitAsOne()
+    ) {
+        return
+    }
     val content = this.transactionAsItIs(transaction)
-    decisionsQueries.saveTransactionVersion(transaction, change, snapshotJson.encodeToString(content))
+    write.decisionsQueries.saveTransactionVersion(transaction, change, snapshotJson.encodeToString(content))
     for (source in content.records.map { it.sourceId }.distinct()) {
-        decisionsQueries.linkTransactionVersionSource(transaction, change, source)
+        write.decisionsQueries.linkTransactionVersionSource(transaction, change, source)
     }
 }
 
@@ -169,20 +175,22 @@ suspend fun MoneyManagerDatabase.preserveTransactionVersion(
  * Only a real difference is kept: forgets what this change kept of transactions that it left as they were. Also notes the
  * accounts that the others have, before and after, so that History can be filtered by account.
  */
-suspend fun MoneyManagerDatabase.dropUnalteredVersions(change: Long) {
-    for (version in this.decisionsQueries.versionsInChange(change).awaitAsList()) {
+suspend fun LedgerDatabase.dropUnalteredVersions(change: Long) {
+    for (version in this.read.decisionsQueries
+        .versionsInChange(change)
+        .awaitAsList()) {
         val before = snapshotJson.decodeFromString<TransactionVersion>(version.content)
         if (before.says() == this.transactionAsItIs(version.transaction_id).says()) {
-            decisionsQueries.dropTransactionVersion(version.transaction_id, change)
+            write.decisionsQueries.dropTransactionVersion(version.transaction_id, change)
         } else {
-            for (account in before.legs.mapNotNull { it.accountId }.distinct()) historyQueries.saveChangeAccount(change, account)
+            for (account in before.legs.mapNotNull { it.accountId }.distinct()) write.historyQueries.saveChangeAccount(change, account)
         }
     }
-    historyQueries.saveAccountsAfter(change)
+    write.historyQueries.saveAccountsAfter(change)
 }
 
-private suspend fun MoneyManagerDatabase.transactionAsItIs(transaction: Long): TransactionVersion {
-    val ledger = this.ledgerQueries
+private suspend fun LedgerDatabase.transactionAsItIs(transaction: Long): TransactionVersion {
+    val ledger = read.ledgerQueries
     val records = ledger.transactionRecords(transaction).awaitAsList()
     val legs = ledger.transactionLegs(transaction).awaitAsList()
     val lines = ledger.transactionRecordLines(transaction).awaitAsList()
@@ -190,15 +198,15 @@ private suspend fun MoneyManagerDatabase.transactionAsItIs(transaction: Long): T
     val category = categoryShown(transaction, purchase)
     val categoryNames =
         category?.let {
-            categoriesQueries
+            read.categoriesQueries
                 .categoryAncestors(it)
                 .awaitAsList()
                 .map { ancestor -> ancestor.name }
                 .asReversed()
         }
     val refunds = refundsOf(transaction)
-    val shownAttributes = attributesQueries.transactionAttributes(transaction).awaitAsList()
-    val attributes = records.associate { it.id to attributesQueries.attributesForRecord(it.id).awaitAsList() }
+    val shownAttributes = read.attributesQueries.transactionAttributes(transaction).awaitAsList()
+    val attributes = records.associate { it.id to read.attributesQueries.attributesForRecord(it.id).awaitAsList() }
     val evidence = lines.associate { it.id to ledger.lineMatchLeg(it.id).awaitAsOneOrNull() }
     val stored = ledger.transaction(transaction).awaitAsOne()
     val parts = ledger.subLegs(transaction).awaitAsList().groupBy({ it.leg_id }, { PartSnapshot(it.description, amountOf(it.amount)) })
@@ -253,12 +261,12 @@ private fun amountOf(units: String): String {
 private const val UNIT_DECIMALS = 18
 
 /** The states that are kept of a transaction, for its history. */
-suspend fun MoneyManagerDatabase.transactionVersions(transaction: Long): TransactionVersions =
+suspend fun LedgerDatabase.transactionVersions(transaction: Long): TransactionVersions =
     this.transactionWithResult {
         TransactionVersions(
-            queriesQueries.transactionChanges(transaction).awaitAsList().map {
+            read.queriesQueries.transactionChanges(transaction).awaitAsList().map {
                 VersionKept(it.change, snapshotJson.decodeFromString<TransactionVersion>(it.before))
             },
-            if (ledgerQueries.transaction(transaction).awaitAsOneOrNull() == null) null else transactionAsItIs(transaction),
+            if (read.ledgerQueries.transaction(transaction).awaitAsOneOrNull() == null) null else transactionAsItIs(transaction),
         )
     }

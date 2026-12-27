@@ -1,7 +1,6 @@
 package com.moneymanager.database
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.database.sql.MoneyManagerDatabase
 
 private fun insideFolder(
     path: String,
@@ -9,21 +8,21 @@ private fun insideFolder(
 ): Boolean = parent.isEmpty() || path == parent || path.startsWith("$parent/")
 
 /** A remembered folder account is only a fallback for sources that do not identify their own account. */
-suspend fun MoneyManagerDatabase.folderAccountForPath(
+suspend fun LedgerDatabase.folderAccountForPath(
     folder: Long,
     path: String,
 ): Long? =
-    this.importFoldersQueries
+    this.read.importFoldersQueries
         .folderAccounts(folder)
         .awaitAsList()
         .firstOrNull { insideFolder(path, it.path) }
         ?.account_id
 
-suspend fun MoneyManagerDatabase.isSkippedFolderPath(
+suspend fun LedgerDatabase.isSkippedFolderPath(
     folder: Long,
     path: String,
 ): Boolean =
-    this.importFoldersQueries
+    this.read.importFoldersQueries
         .skippedFolderPaths(folder)
         .awaitAsList()
         .any { insideFolder(path, it) }

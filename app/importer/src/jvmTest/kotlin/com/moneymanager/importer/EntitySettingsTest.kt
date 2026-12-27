@@ -2,10 +2,10 @@ package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.calendarForAccount
 import com.moneymanager.database.feeAccountsInForce
 import com.moneymanager.database.saveHolidayCalendar
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.importengineapi.Edit
@@ -188,21 +188,24 @@ class EntitySettingsTest {
             assertTrue(refused.metIn.single() in database.transactions())
         }
 
-    private suspend fun MoneyManagerDatabase.set(
+    private suspend fun LedgerDatabase.set(
         account: Long,
         vararg settings: Setting,
     ) = save(ImportRequest(time = TIME, edits = settings.map { Edit.Set(account, it) }))
 
-    private suspend fun MoneyManagerDatabase.undoLast() = save(undoRequest(changes().last(), TIME))
+    private suspend fun LedgerDatabase.undoLast() = save(undoRequest(changes().last(), TIME))
 
-    private suspend fun MoneyManagerDatabase.ways(): List<Pair<Long, String>> =
-        entitiesQueries.throughPatterns().awaitAsList().map { it.account_id to it.pattern }
+    private suspend fun LedgerDatabase.ways(): List<Pair<Long, String>> =
+        read.entitiesQueries
+            .throughPatterns()
+            .awaitAsList()
+            .map { it.account_id to it.pattern }
 
-    private suspend fun MoneyManagerDatabase.history(
+    private suspend fun LedgerDatabase.history(
         entity: Long,
         fact: String,
     ): List<String> =
-        entitiesQueries
+        read.entitiesQueries
             .historyForEntity(entity)
             .awaitAsList()
             .filter { it.fact == fact }

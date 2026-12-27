@@ -3,7 +3,7 @@ package com.moneymanager.apiimporter
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.csvimporter.itemsOf
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.SourceRow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -26,13 +26,13 @@ class DownloadedItem(
  * The items of the download [source], in the order that they came, as the strategy of its connection reads them now. None
  * if the connection or its strategy is gone, or if no response was kept.
  */
-suspend fun MoneyManagerDatabase.downloadedItems(source: Long): List<DownloadedItem> =
+suspend fun LedgerDatabase.downloadedItems(source: Long): List<DownloadedItem> =
     transactionWithResult {
-        val download = downloadsQueries.downloadOfSource(source).awaitAsOneOrNull() ?: return@transactionWithResult emptyList()
+        val download = read.downloadsQueries.downloadOfSource(source).awaitAsOneOrNull() ?: return@transactionWithResult emptyList()
         val connection =
             connections(removed = true).firstOrNull { it.id == download.connection_id }
                 ?: return@transactionWithResult emptyList()
-        val rows = downloadsQueries.storedDownloadRequests(source).awaitAsList()
+        val rows = read.downloadsQueries.storedDownloadRequests(source).awaitAsList()
         val exchanges =
             rows.map { row ->
                 Exchange(
@@ -48,7 +48,7 @@ suspend fun MoneyManagerDatabase.downloadedItems(source: Long): List<DownloadedI
                 )
             }
         val earlier =
-            strategiesQueries
+            read.strategiesQueries
                 .downloadsForConnection(connection.id)
                 .awaitAsList()
                 .filter { it < source }

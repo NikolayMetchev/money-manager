@@ -2,7 +2,7 @@ package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
@@ -10,22 +10,24 @@ import kotlin.time.Instant
 
 /** Writes ledger rows directly, without the engine, for tests of what is read back. */
 class LedgerFixture(
-    val database: MoneyManagerDatabase,
+    val database: LedgerDatabase,
 ) {
-    private val ledger = database.ledgerQueries
+    private val ledgerReads = database.read.ledgerQueries
+    private val ledgerWrites = database.write.ledgerQueries
 
     private suspend fun entity(
         kind: String,
         name: String,
     ): Long {
-        database.entitiesQueries.insertEntity(kind, name)
-        return ledger.lastId().awaitAsOne()
+        database.write.entitiesQueries.insertEntity(kind, name)
+        return ledgerReads.lastId().awaitAsOne()
     }
 
-    suspend fun account(name: String): Account = Account(entity("ACCOUNT", name).also { database.entitiesQueries.insertAccount(it) }, name)
+    suspend fun account(name: String): Account =
+        Account(entity("ACCOUNT", name).also { database.write.entitiesQueries.insertAccount(it) }, name)
 
     suspend fun asset(symbol: String): Asset =
-        Asset(entity("ASSET", symbol).also { database.assetsQueries.insertAsset(it, symbol) }, symbol)
+        Asset(entity("ASSET", symbol).also { database.write.assetsQueries.insertAsset(it, symbol) }, symbol)
 
     suspend fun transaction(
         date: String,
@@ -34,8 +36,8 @@ class LedgerFixture(
         time: String? = null,
     ): Long {
         val [timestamp, dateOnly] = stored(date, time)
-        ledger.insertTransaction(date, timestamp, dateOnly, description)
-        val id = ledger.lastId().awaitAsOne()
+        ledgerWrites.insertTransaction(date, timestamp, dateOnly, description)
+        val id = ledgerReads.lastId().awaitAsOne()
         for (entry in legs) leg(id, entry, date, time)
         return id
     }
@@ -47,12 +49,12 @@ class LedgerFixture(
         time: String? = null,
     ) {
         val [timestamp, dateOnly] = stored(date, time)
-        ledger.insertLeg(transaction, entry.account.name, entry.asset.symbol, entry.amount, date, timestamp, dateOnly)
-        val id = ledger.lastId().awaitAsOne()
+        ledgerWrites.insertLeg(transaction, entry.account.name, entry.asset.symbol, entry.amount, date, timestamp, dateOnly)
+        val id = ledgerReads.lastId().awaitAsOne()
         entry.account.id
             .takeIf { it != 0L }
-            ?.let { database.entitiesQueries.saveLegAccount(id, it) }
-        database.assetsQueries.saveLegAsset(id, entry.asset.id)
+            ?.let { database.write.entitiesQueries.saveLegAccount(id, it) }
+        database.write.assetsQueries.saveLegAsset(id, entry.asset.id)
     }
 
     /** Gives a transaction and its amounts another date. */
@@ -61,9 +63,9 @@ class LedgerFixture(
         date: String,
     ) {
         val [timestamp, dateOnly] = stored(date, null)
-        val legs = ledger.transactionLegsWithAccounts(transaction).awaitAsList()
-        ledger.deleteTransactionLegs(transaction)
-        ledger.updateTransaction(date, timestamp, dateOnly, "Payment", transaction)
+        val legs = ledgerReads.transactionLegsWithAccounts(transaction).awaitAsList()
+        ledgerWrites.deleteTransactionLegs(transaction)
+        ledgerWrites.updateTransaction(date, timestamp, dateOnly, "Payment", transaction)
         for (old in legs) {
             val account = Account(old.account_id ?: 0, old.account)
             leg(transaction, Entry(account, Asset(checkNotNull(old.asset_id), old.asset), old.amount), date)

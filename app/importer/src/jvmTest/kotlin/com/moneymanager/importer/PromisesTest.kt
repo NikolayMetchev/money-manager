@@ -3,8 +3,8 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
@@ -122,7 +122,7 @@ class PromisesTest {
         }
 
     /** Imports the files one request each, checking promises 1, 4, 5 and 7 after every one. */
-    private suspend fun MoneyManagerDatabase.importOneByOne(
+    private suspend fun LedgerDatabase.importOneByOne(
         order: List<FileBatch>,
         history: History,
         voided: Event,
@@ -149,7 +149,7 @@ class PromisesTest {
             )
             if (!decided && file.batch.records.any { it.description == voided.description }) {
                 val record =
-                    reportQueries
+                    read.reportQueries
                         .reportRecords()
                         .awaitAsList()
                         .first { it.description == voided.description }
@@ -174,14 +174,14 @@ class PromisesTest {
     }
 
     /** 2. Doing it twice changes nothing. 6. All or nothing. */
-    private suspend fun MoneyManagerDatabase.checkTwiceAndAllOrNothing(
+    private suspend fun LedgerDatabase.checkTwiceAndAllOrNothing(
         files: List<FileBatch>,
         seed: Int,
     ) {
-        val mark = ledgerQueries.mark().awaitAsOne()
+        val mark = read.ledgerQueries.mark().awaitAsOne()
         val again = applyRequest(ImportRequest(files, TIME)).requireSaved()
         assertFalse(again.changed, "seed $seed")
-        assertEquals(mark, ledgerQueries.mark().awaitAsOne(), "seed $seed")
+        assertEquals(mark, read.ledgerQueries.mark().awaitAsOne(), "seed $seed")
         val broken =
             FileBatch(
                 "broken.csv",
@@ -192,38 +192,51 @@ class PromisesTest {
         val goodEvent = Event(1, 1, CURRENT, SHOP, 100, "Good")
         val good = History(listOf(goodEvent), emptyMap()).file("Good", listOf(goodEvent))
         assertEquals(RequestStatus.REFUSED, applyRequest(ImportRequest(listOf(good, broken), TIME)).status, "seed $seed")
-        assertEquals(mark, ledgerQueries.mark().awaitAsOne(), "seed $seed")
+        assertEquals(mark, read.ledgerQueries.mark().awaitAsOne(), "seed $seed")
     }
 
-    private suspend fun MoneyManagerDatabase.recordsBySource(): Map<String, List<String>> {
-        val sources = reportQueries.reportSources().awaitAsList().associate { it.source_id to it.checksum }
-        val lines = reportQueries.reportRecordLines().awaitAsList().groupBy { it.record_id }
-        return reportQueries.reportRecords().awaitAsList().groupBy({ sources.getValue(it.source_id) }) { record ->
+    private suspend fun LedgerDatabase.recordsBySource(): Map<String, List<String>> {
+        val sources =
+            read.reportQueries
+                .reportSources()
+                .awaitAsList()
+                .associate { it.source_id to it.checksum }
+        val lines =
+            read.reportQueries
+                .reportRecordLines()
+                .awaitAsList()
+                .groupBy { it.record_id }
+        return read.reportQueries.reportRecords().awaitAsList().groupBy({ sources.getValue(it.source_id) }) { record ->
             "${record.event_date} ${record.description} " +
                 lines[record.id].orEmpty().joinToString { "${it.standing} ${it.account} ${it.amount}" }
         }
     }
 
-    private suspend fun MoneyManagerDatabase.transactionIds(): List<Long> =
-        ledgerQueries
+    private suspend fun LedgerDatabase.transactionIds(): List<Long> =
+        read.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .map { it.transaction_id }
             .distinct()
 
-    private suspend fun MoneyManagerDatabase.transactionShapes(): List<String> =
+    private suspend fun LedgerDatabase.transactionShapes(): List<String> =
         transactionIds().map { transaction ->
-            val stored = ledgerQueries.transaction(transaction).awaitAsOne()
-            val legs = ledgerQueries.transactionLegsWithAccounts(transaction).awaitAsList()
+            val stored = read.ledgerQueries.transaction(transaction).awaitAsOne()
+            val legs = read.ledgerQueries.transactionLegsWithAccounts(transaction).awaitAsList()
             shape(stored.event_date, legs.map { Movement(it.account, it.asset, BigDecimal(it.amount)) }) +
                 (if (stored.void_reason != null) " void" else "")
         }
 
-    private suspend fun MoneyManagerDatabase.voidedCount(): Int =
-        transactionIds().count { ledgerQueries.transaction(it).awaitAsOne().void_reason != null }
+    private suspend fun LedgerDatabase.voidedCount(): Int =
+        transactionIds().count {
+            read.ledgerQueries
+                .transaction(it)
+                .awaitAsOne()
+                .void_reason != null
+        }
 
-    private suspend fun MoneyManagerDatabase.currentBalance(): BigDecimal =
-        ledgerQueries
+    private suspend fun LedgerDatabase.currentBalance(): BigDecimal =
+        read.ledgerQueries
             .allLegs()
             .awaitAsList()
             .filter { it.account == CURRENT }

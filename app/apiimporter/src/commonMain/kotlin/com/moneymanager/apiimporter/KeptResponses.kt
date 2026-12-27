@@ -2,7 +2,7 @@ package com.moneymanager.apiimporter
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -11,8 +11,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlin.time.Instant
 
 /** The responses that the download [source] kept, as [readDownload] reads them. The provider isn't asked. */
-suspend fun MoneyManagerDatabase.keptResponses(source: Long): List<Exchange> =
-    downloadsQueries.storedDownloadRequests(source).awaitAsList().mapNotNull { row ->
+suspend fun LedgerDatabase.keptResponses(source: Long): List<Exchange> =
+    read.downloadsQueries.storedDownloadRequests(source).awaitAsList().mapNotNull { row ->
         val body = row.json ?: return@mapNotNull null
         Exchange(
             row.request_name,
@@ -99,18 +99,21 @@ object DownloadFile {
 }
 
 /** The download [source] as a file. Null if it is no download, or says nothing of its connection. */
-suspend fun MoneyManagerDatabase.downloadFile(source: Long): DownloadFile.Content? =
+suspend fun LedgerDatabase.downloadFile(source: Long): DownloadFile.Content? =
     transactionWithResult {
-        val download = downloadsQueries.downloadOfSource(source).awaitAsOneOrNull() ?: return@transactionWithResult null
+        val download = read.downloadsQueries.downloadOfSource(source).awaitAsOneOrNull() ?: return@transactionWithResult null
         val connection = connections(removed = true).firstOrNull { it.id == download.connection_id } ?: return@transactionWithResult null
-        val key = downloadsQueries.downloadKey(source).awaitAsOneOrNull() ?: return@transactionWithResult null
+        val key = read.downloadsQueries.downloadKey(source).awaitAsOneOrNull() ?: return@transactionWithResult null
         val requests =
-            downloadsQueries.storedDownloadRequests(source).awaitAsList().map { row ->
+            read.downloadsQueries.storedDownloadRequests(source).awaitAsList().map { row ->
                 DownloadFile.Answered(
                     row.request_name,
                     row.method,
                     row.url,
-                    downloadsQueries.requestHeaders(row.id).awaitAsList().associate { it.name to it.header_value },
+                    read.downloadsQueries
+                        .requestHeaders(row.id)
+                        .awaitAsList()
+                        .associate { it.name to it.header_value },
                     Instant.fromEpochMilliseconds(row.requested_at).toString(),
                     Instant.fromEpochMilliseconds(row.responded_at ?: row.requested_at).toString(),
                     Json.parseToJsonElement(row.scopes).jsonObject,
@@ -123,11 +126,11 @@ suspend fun MoneyManagerDatabase.downloadFile(source: Long): DownloadFile.Conten
             key = key,
             producedAt = download.produced_at,
             coverage =
-                downloadsQueries
+                read.downloadsQueries
                     .downloadCoverage(source)
                     .awaitAsList()
                     .associate { it.endpoint_key to Instant.fromEpochMilliseconds(it.covers_until).toString() },
-            errors = downloadsQueries.downloadErrors(source).awaitAsList(),
+            errors = read.downloadsQueries.downloadErrors(source).awaitAsList(),
             requests = requests,
         )
     }

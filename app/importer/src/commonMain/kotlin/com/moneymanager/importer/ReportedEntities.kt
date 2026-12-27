@@ -2,7 +2,7 @@ package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
@@ -61,13 +61,15 @@ internal fun PersonIdentifier.reportedIdentifier(): ReportedIdentifier = Reporte
 
 /** Raw reports belong to their source. Their inferred entity can be changed without changing the facts. */
 internal class ReportedEntityWriter(
-    database: MoneyManagerDatabase,
+    database: LedgerDatabase,
     private val source: Long,
     private val responses: Map<Int, Long> = emptyMap(),
 ) {
-    private val queries = database.entitiesQueries
-    private val assets = database.assetsQueries
-    private val ledger = database.ledgerQueries
+    private val reads = database.read.entitiesQueries
+    private val writes = database.write.entitiesQueries
+    private val assetsReads = database.read.assetsQueries
+    private val assetsWrites = database.write.assetsQueries
+    private val ledger = database.read.ledgerQueries
     private val records = mutableMapOf<EntityRecord, Long>()
 
     suspend fun storeAccount(record: AccountRecord): Long? {
@@ -75,7 +77,7 @@ internal class ReportedEntityWriter(
         if (!hasIdentity && record.owners.isEmpty() && record.through.isEmpty()) return null
         val key = record.withoutPlaces()
         records[key]?.let { return it }
-        queries.insertEntityRecord(source, "ACCOUNT")
+        writes.insertEntityRecord(source, "ACCOUNT")
         val id = ledger.lastId().awaitAsOne()
         records[key] = id
         storeNames(id, record.names)
@@ -83,12 +85,12 @@ internal class ReportedEntityWriter(
         for (owner in record.owners) {
             val person = storePerson(owner.value)
             val fact = newFact(id, owner.places)
-            queries.insertOwner(fact, person)
+            writes.insertOwner(fact, person)
         }
         for (through in record.through.distinctBy { it.value }) {
             require(through.value.isNotBlank())
             val fact = newFact(id, through.places)
-            queries.insertThrough(fact, through.value)
+            writes.insertThrough(fact, through.value)
         }
         return id
     }
@@ -97,7 +99,7 @@ internal class ReportedEntityWriter(
         require(record.names.isNotEmpty() || record.identifiers.isNotEmpty()) { "A person needs a name or an identifier" }
         val key = record.withoutPlaces()
         records[key]?.let { return it }
-        queries.insertEntityRecord(source, "PERSON")
+        writes.insertEntityRecord(source, "PERSON")
         val id = ledger.lastId().awaitAsOne()
         records[key] = id
         storeNames(id, record.names)
@@ -109,13 +111,13 @@ internal class ReportedEntityWriter(
         require(record.names.isNotEmpty() || record.identifiers.isNotEmpty()) { "An asset needs a name or an identifier" }
         val key = record.withoutPlaces()
         records[key]?.let { return it }
-        queries.insertEntityRecord(source, "ASSET")
+        writes.insertEntityRecord(source, "ASSET")
         val id = ledger.lastId().awaitAsOne()
         records[key] = id
         storeNames(id, record.names)
         storeIdentifiers(id, "ASSET", record.identifiers.map { Fact(it.value.reportedIdentifier(), it.places) })
-        record.kind?.let { assets.insertAssetKind(newFact(id, it.places), it.value.name) }
-        record.decimals?.let { assets.insertAssetDecimals(newFact(id, it.places), it.value.toLong()) }
+        record.kind?.let { assetsWrites.insertAssetKind(newFact(id, it.places), it.value.name) }
+        record.decimals?.let { assetsWrites.insertAssetDecimals(newFact(id, it.places), it.value.toLong()) }
         return id
     }
 
@@ -127,7 +129,7 @@ internal class ReportedEntityWriter(
             val key = nameKey(name.value)
             require(key.isNotBlank()) { "An entity name cannot be blank" }
             val fact = newFact(id, name.places)
-            queries.insertReportedName(fact, key, name.value.trim())
+            writes.insertReportedName(fact, key, name.value.trim())
         }
     }
 
@@ -139,22 +141,22 @@ internal class ReportedEntityWriter(
         for (identifier in identifiers.distinctBy { it.value }) {
             val [type, value, shareable, providerCode] = identifier.value
             require(type.isNotBlank() && value.isNotBlank())
-            val existing = queries.identifierType(kind, type).awaitAsOneOrNull()
+            val existing = reads.identifierType(kind, type).awaitAsOneOrNull()
             val typeId =
                 if (existing == null) {
-                    queries.insertIdentifierType(kind, type, if (shareable) 1 else 0)
-                    val created = queries.identifierType(kind, type).awaitAsOne().id
-                    if (providerCode) assets.markProviderCodeType(created)
+                    writes.insertIdentifierType(kind, type, if (shareable) 1 else 0)
+                    val created = reads.identifierType(kind, type).awaitAsOne().id
+                    if (providerCode) assetsWrites.markProviderCodeType(created)
                     created
                 } else {
                     require((existing.shareable == 1L) == shareable) { "Identifier type '$type' has inconsistent sharing rules" }
-                    require(assets.isProviderCodeType(existing.id).awaitAsOne() == providerCode) {
+                    require(assetsReads.isProviderCodeType(existing.id).awaitAsOne() == providerCode) {
                         "Identifier type '$type' has inconsistent code roles"
                     }
                     existing.id
                 }
             val fact = newFact(id, identifier.places)
-            queries.insertReportedIdentifier(fact, typeId, value)
+            writes.insertReportedIdentifier(fact, typeId, value)
         }
     }
 
@@ -162,12 +164,12 @@ internal class ReportedEntityWriter(
         record: Long,
         places: List<Place>,
     ): Long {
-        queries.insertEntityFact(record)
+        writes.insertEntityFact(record)
         val id = ledger.lastId().awaitAsOne()
         for (place in places.distinct()) {
             when (place) {
-                is Place.Cell -> queries.factCell(id, source, place.sheet.toLong(), place.row.toLong(), place.column.toLong())
-                is Place.JsonPath -> queries.factJsonPath(id, requireNotNull(responses[place.response]), place.path)
+                is Place.Cell -> writes.factCell(id, source, place.sheet.toLong(), place.row.toLong(), place.column.toLong())
+                is Place.JsonPath -> writes.factJsonPath(id, requireNotNull(responses[place.response]), place.path)
             }
         }
         return id

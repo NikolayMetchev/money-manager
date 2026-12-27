@@ -88,7 +88,7 @@ class ArrangingTest {
                 assertEquals(true, files.remove(builtIn.name))
                 assertEquals(
                     listOf(builtIn.name to true),
-                    database.queriesQueries
+                    database.read.queriesQueries
                         .strategyList()
                         .awaitAsList()
                         .map { it.name to it.removed },

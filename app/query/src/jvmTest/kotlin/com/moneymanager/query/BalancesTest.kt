@@ -54,7 +54,9 @@ class BalancesTest {
             date: String,
         ) = fixture.move(transaction, date)
 
-        suspend fun delete(transaction: Long) = fixture.database.ledgerQueries.deleteTransaction(transaction)
+        suspend fun delete(transaction: Long) =
+            fixture.database.write.ledgerQueries
+                .deleteTransaction(transaction)
     }
 
     private fun world(block: suspend World.() -> Unit) =
@@ -106,7 +108,8 @@ class BalancesTest {
             val changed = pay("2026-03-30", "4")
             val savings = fixture.account("Savings")
             val cafe = fixture.account("Cafe")
-            fixture.database.ledgerQueries.deleteTransactionLegs(changed)
+            fixture.database.write.ledgerQueries
+                .deleteTransactionLegs(changed)
             fixture.leg(changed, Entry(savings, pound, "-4"), "2026-03-30")
             fixture.leg(changed, Entry(cafe, pound, "4"), "2026-03-30")
             assertEquals(listOf("-3", "3", "-4", "4"), listOf(bank, shop, savings, cafe).map { balance(it) })
@@ -173,7 +176,8 @@ class BalancesTest {
     fun `a payment that did not happen is listed and not counted`() =
         world {
             val declined = pay("2026-03-15", "4")
-            fixture.database.ledgerQueries.voidTransaction(declined, "Declined")
+            fixture.database.write.ledgerQueries
+                .voidTransaction(declined, "Declined")
             assertEquals("-3", balance(bank))
             assertEquals(listOf("-3", "-1", "-1"), running(bank))
         }

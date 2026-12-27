@@ -1,0 +1,2 @@
+sourceMark:
+SELECT mark FROM source_mark WHERE id = 1;

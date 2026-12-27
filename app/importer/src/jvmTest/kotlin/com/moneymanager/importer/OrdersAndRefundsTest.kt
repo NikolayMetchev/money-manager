@@ -4,10 +4,10 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.integrityProblems
 import com.moneymanager.database.purchaseOf
 import com.moneymanager.database.refundsOf
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
@@ -72,17 +72,20 @@ class OrdersAndRefundsTest {
                     ImportRequest(listOf(trades("api", *six, order = order), trades("csv", Fill("-6000", "3"), order = order)), TIME),
                 ).requireSaved()
             assertEquals(1, database.transactionCount())
-            val id = database.ordersQueries.orderByNumber("Binance order", "8841").awaitAsOne()
+            val id =
+                database.read.ordersQueries
+                    .orderByNumber("Binance order", "8841")
+                    .awaitAsOne()
             assertEquals(
                 7,
-                database.ordersQueries
+                database.read.ordersQueries
                     .fillsForOrder(id)
                     .awaitAsList()
                     .size,
             )
             assertEquals(
                 1,
-                database.ordersQueries
+                database.read.ordersQueries
                     .orderTransactions(id)
                     .awaitAsList()
                     .size,
@@ -103,10 +106,13 @@ class OrdersAndRefundsTest {
             val number = OrderNumber("Binance order", "8841")
             val open = order(number, OrderState.OPEN)
             database.applyRequest(ImportRequest(listOf(trades("orders 3 May", orders = listOf(open))), TIME)).requireSaved()
-            val id = database.ordersQueries.orderByNumber("Binance order", "8841").awaitAsOne()
+            val id =
+                database.read.ordersQueries
+                    .orderByNumber("Binance order", "8841")
+                    .awaitAsOne()
             assertEquals(
                 "OPEN",
-                database.ordersQueries
+                database.read.ordersQueries
                     .currentOrder(id)
                     .awaitAsOne()
                     .state,
@@ -114,13 +120,16 @@ class OrdersAndRefundsTest {
 
             val filled = trades("orders 5 May", orders = listOf(open.copy(state = OrderState.FILLED)), producedAt = LATER)
             database.applyRequest(ImportRequest(listOf(filled), TIME)).requireSaved()
-            val current = database.ordersQueries.currentOrder(id).awaitAsOne()
+            val current =
+                database.read.ordersQueries
+                    .currentOrder(id)
+                    .awaitAsOne()
             assertEquals("FILLED", current.state)
             assertEquals("3000000000000000000", current.amount)
             assertEquals("2000000000000000000000", current.price)
             assertEquals(
                 2,
-                database.ordersQueries
+                database.read.ordersQueries
                     .recordsForOrder(id)
                     .awaitAsList()
                     .size,
@@ -132,7 +141,11 @@ class OrdersAndRefundsTest {
                     .applyRequest(ImportRequest(time = TIME, sourceChanges = mapOf(SourceKey(source) to SourceChange.ERASE)))
                     .requireSaved()
             }
-            assertNull(database.ordersQueries.orderByNumber("Binance order", "8841").awaitAsOneOrNull())
+            assertNull(
+                database.read.ordersQueries
+                    .orderByNumber("Binance order", "8841")
+                    .awaitAsOneOrNull(),
+            )
         }
 
     @Test
@@ -148,8 +161,14 @@ class OrdersAndRefundsTest {
                 }
             database.applyRequest(ImportRequest(listOf(trades("orders", orders = orders)), TIME)).requireSaved()
             for ([index, state] in states.withIndex()) {
-                val id = database.ordersQueries.orderByNumber("Binance order", "90$index").awaitAsOne()
-                val current = database.ordersQueries.currentOrder(id).awaitAsOne()
+                val id =
+                    database.read.ordersQueries
+                        .orderByNumber("Binance order", "90$index")
+                        .awaitAsOne()
+                val current =
+                    database.read.ordersQueries
+                        .currentOrder(id)
+                        .awaitAsOne()
                 assertEquals(listOf(state.name, "SELL", "AGAINST"), listOf(current.state, current.side, current.measured_in))
             }
         }
@@ -175,7 +194,12 @@ class OrdersAndRefundsTest {
             val refund = refundFile(TransactionIdentifier("Receipt", "R-1"))
             database.applyRequest(ImportRequest(listOf(refund), TIME)).requireSaved()
             val refundTransaction = database.transactionOf("Refund.csv")
-            assertEquals(emptyList(), database.categoriesQueries.purchaseTransaction(refundTransaction).awaitAsList())
+            assertEquals(
+                emptyList(),
+                database.read.categoriesQueries
+                    .purchaseTransaction(refundTransaction)
+                    .awaitAsList(),
+            )
 
             // The link waits for the purchase, and works as soon as its file is added.
             val purchase = purchaseFile()
@@ -183,7 +207,7 @@ class OrdersAndRefundsTest {
             val purchaseTransaction = database.transactionOf("Shop.csv")
             assertEquals(
                 purchaseTransaction,
-                database.categoriesQueries
+                database.read.categoriesQueries
                     .purchaseTransaction(refundTransaction)
                     .awaitAsList()
                     .single()
@@ -197,14 +221,19 @@ class OrdersAndRefundsTest {
             val purchaseRecord = database.recordOf("Shop.csv")
             val notRefund = RequestDecision.Refund(refundRecord, purchaseRecord, refunds = false)
             database.applyRequest(ImportRequest(time = TIME, decisions = listOf(notRefund))).requireSaved()
-            assertEquals(emptyList(), database.categoriesQueries.purchaseTransaction(refundTransaction).awaitAsList())
+            assertEquals(
+                emptyList(),
+                database.read.categoriesQueries
+                    .purchaseTransaction(refundTransaction)
+                    .awaitAsList(),
+            )
             assertNull(database.purchaseForRefund(refundRecord))
             assertEquals(emptyList(), database.refundsOf(purchaseTransaction))
 
             database.applyRequest(ImportRequest(time = TIME, decisions = listOf(notRefund.copy(refunds = true)))).requireSaved()
             assertEquals(
                 purchaseTransaction,
-                database.categoriesQueries
+                database.read.categoriesQueries
                     .purchaseTransaction(refundTransaction)
                     .awaitAsList()
                     .single()
@@ -312,7 +341,7 @@ class OrdersAndRefundsTest {
         )
     }
 
-    private fun ledger(test: suspend (MoneyManagerDatabase) -> Unit) =
+    private fun ledger(test: suspend (LedgerDatabase) -> Unit) =
         runTest {
             withInMemoryLedger { database ->
                 test(database)
@@ -320,37 +349,37 @@ class OrdersAndRefundsTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.transactionCount(): Int =
-        this.ledgerQueries
+    private suspend fun LedgerDatabase.transactionCount(): Int =
+        this.read.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .map { it.transaction_id }
             .distinct()
             .size
 
-    private suspend fun MoneyManagerDatabase.recordOf(file: String): Long =
-        this.reportQueries
+    private suspend fun LedgerDatabase.recordOf(file: String): Long =
+        this.read.reportQueries
             .reportRecords()
             .awaitAsList()
             .single { record ->
-                reportQueries
+                read.reportQueries
                     .reportSources()
                     .awaitAsList()
                     .single { it.source_id == record.source_id }
                     .name == file
             }.id
 
-    private suspend fun MoneyManagerDatabase.transactionOf(file: String): Long {
+    private suspend fun LedgerDatabase.transactionOf(file: String): Long {
         val record = recordOf(file)
-        return ledgerQueries
+        return read.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .single { it.record_id == record }
             .transaction_id
     }
 
-    private suspend fun MoneyManagerDatabase.balances(): Map<String, BigDecimal> =
-        ledgerQueries
+    private suspend fun LedgerDatabase.balances(): Map<String, BigDecimal> =
+        read.ledgerQueries
             .allLegs()
             .awaitAsList()
             .filter { it.account == "Binance" || it.account == "Current" }

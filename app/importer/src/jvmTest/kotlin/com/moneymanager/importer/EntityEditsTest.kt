@@ -4,8 +4,8 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.AccountRecord
@@ -49,7 +49,12 @@ class EntityEditsTest {
             assertEquals(setOf("Holiday fund", "Holidays"), details.names.toSet())
             database.import(statement("Bank", payment("Holiday fund", "Hotel", "-40")))
             assertEquals(account, database.accountNamed("holiday fund"))
-            assertEquals("Holidays", database.entitiesQueries.entityName(account).awaitAsOne())
+            assertEquals(
+                "Holidays",
+                database.read.entitiesQueries
+                    .entityName(account)
+                    .awaitAsOne(),
+            )
             assertEquals(
                 listOf("ADDED Holiday fund", "REMOVED Holiday fund", "ADDED Holidays"),
                 database.shownNames(account),
@@ -69,7 +74,7 @@ class EntityEditsTest {
             database.addEntityFacts(current, listOf(TypedFact.Name("Current")), TIME)
             assertEquals(listOf("Current"), database.entityDetails(current).names)
             val facts =
-                database.entitiesQueries
+                database.read.entitiesQueries
                     .historyForEntity(current)
                     .awaitAsList()
                     .map { "${it.action} ${it.fact} ${it.value_}" }
@@ -83,9 +88,18 @@ class EntityEditsTest {
             val current = database.accountNamed("current")
             database.addEntityFacts(current, listOf(TypedFact.AccountId(AccountIdentifier.CardLastFour("7721"))), TIME)
             assertTrue(database.changeFileSource(SourceKey("Bank"), SourceChange.REMOVE, TIME))
-            assertEquals("Current", database.entitiesQueries.entityName(current).awaitAsOne())
+            assertEquals(
+                "Current",
+                database.read.entitiesQueries
+                    .entityName(current)
+                    .awaitAsOne(),
+            )
             assertEquals(listOf("Card last four" to "7721"), database.entityDetails(current).identifiers)
-            assertNull(database.entitiesQueries.findEntityNames("ACCOUNT", "shop").awaitAsOneOrNull())
+            assertNull(
+                database.read.entitiesQueries
+                    .findEntityNames("ACCOUNT", "shop")
+                    .awaitAsOneOrNull(),
+            )
             assertTrue(database.changeFileSource(SourceKey("Bank"), SourceChange.RESTORE, TIME))
             assertEquals(current, database.accountNamed("current"))
         }
@@ -108,7 +122,7 @@ class EntityEditsTest {
             assertEquals(setOf("Current" to "-10", "Main account" to "-5", "Shop" to "10", "Cafe" to "5"), database.legs())
             assertEquals("Main account", database.entityDetails(main).name)
             val history =
-                database.entitiesQueries
+                database.read.entitiesQueries
                     .historyForEntity(main)
                     .awaitAsList()
                     .filter { it.fact == "MERGED_INTO" }
@@ -124,7 +138,7 @@ class EntityEditsTest {
             val refused = assertIs<MergeOutcome.Refused>(database.mergeEntity(savings, current, TIME))
             assertEquals(database.transactions(), refused.transactions)
             assertTrue(
-                database.decisionsQueries
+                database.read.decisionsQueries
                     .activeDecisions()
                     .awaitAsList()
                     .isEmpty(),
@@ -185,9 +199,13 @@ class EntityEditsTest {
             val current = database.accountNamed("current")
             assertFailsWith<IllegalArgumentException> { database.deleteEntity(current, TIME) }
             database.deleteEntity(spare, TIME)
-            assertNull(database.entitiesQueries.findEntityNames("ACCOUNT", "spare").awaitAsOneOrNull())
+            assertNull(
+                database.read.entitiesQueries
+                    .findEntityNames("ACCOUNT", "spare")
+                    .awaitAsOneOrNull(),
+            )
             val history =
-                database.entitiesQueries
+                database.read.entitiesQueries
                     .historyForEntity(spare)
                     .awaitAsList()
                     .map { "${it.action} ${it.fact}" }
@@ -203,7 +221,7 @@ class EntityEditsTest {
             val shop = database.accountNamed("shop")
 
             suspend fun replayed(): Set<String> =
-                database.entitiesQueries
+                database.read.entitiesQueries
                     .historyForEntity(shop)
                     .awaitAsList()
                     .filter { it.fact in setOf("NAME", "IDENTIFIER", "OWNER") }
@@ -242,7 +260,7 @@ class EntityEditsTest {
             val current = database.accountNamed("current")
 
             suspend fun names(entity: Long) =
-                database.entitiesQueries
+                database.read.entitiesQueries
                     .historyForEntity(entity)
                     .awaitAsList()
                     .filter { it.fact == "NAME" }
@@ -261,9 +279,12 @@ class EntityEditsTest {
                 val shop = database.accountNamed("shop")
                 database.transaction {
                     val change = database.insertTestChange(TIME.time.toString())
-                    database.decisionsQueries.insertDecision(change)
-                    val decision = database.ledgerQueries.lastId().awaitAsOne()
-                    database.decisionsQueries.refuseEntityName(decision, shop, "shop")
+                    database.write.decisionsQueries.insertDecision(change)
+                    val decision =
+                        database.read.ledgerQueries
+                            .lastId()
+                            .awaitAsOne()
+                    database.write.decisionsQueries.refuseEntityName(decision, shop, "shop")
                 }
                 assertEquals(listOf("A name does not match its history: $shop"), database.integrityProblems())
             }
@@ -325,7 +346,7 @@ class EntityEditsTest {
         edits { database ->
             database.import(statement("Bank", payment("Current", "Shop", "-10")))
             val gbp =
-                database.entitiesQueries
+                database.read.entitiesQueries
                     .entitiesOfKind("ASSET")
                     .awaitAsList()
                     .single()
@@ -337,7 +358,7 @@ class EntityEditsTest {
             assertTrue(database.entityDetails(gbp).identifiers.contains("Ticker" to "QUID"))
         }
 
-    private fun edits(test: suspend (MoneyManagerDatabase) -> Unit) =
+    private fun edits(test: suspend (LedgerDatabase) -> Unit) =
         runTest {
             withInMemoryLedger { database ->
                 test(database)
@@ -350,28 +371,30 @@ class EntityEditsTest {
         second: Long,
     ): Pair<Long, Long> = minOf(first, second) to maxOf(first, second)
 
-    private suspend fun MoneyManagerDatabase.import(file: FileBatch) = assertTrue(applyRequest(ImportRequest(listOf(file), TIME)).changed)
+    private suspend fun LedgerDatabase.import(file: FileBatch) = assertTrue(applyRequest(ImportRequest(listOf(file), TIME)).changed)
 
-    private suspend fun MoneyManagerDatabase.accountNamed(key: String): Long =
-        this.entitiesQueries.findEntityNames("ACCOUNT", key).awaitAsOne()
+    private suspend fun LedgerDatabase.accountNamed(key: String): Long =
+        this.read.entitiesQueries
+            .findEntityNames("ACCOUNT", key)
+            .awaitAsOne()
 
-    private suspend fun MoneyManagerDatabase.shownNames(entity: Long): List<String> =
-        this.entitiesQueries
+    private suspend fun LedgerDatabase.shownNames(entity: Long): List<String> =
+        this.read.entitiesQueries
             .historyForEntity(entity)
             .awaitAsList()
             .filter { it.fact == "SHOWN_NAME" }
             .map { "${it.action} ${it.value_}" }
 
-    private suspend fun MoneyManagerDatabase.transactions(): List<Long> =
-        this.ledgerQueries
+    private suspend fun LedgerDatabase.transactions(): List<Long> =
+        this.read.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .map { it.transaction_id }
             .distinct()
             .sorted()
 
-    private suspend fun MoneyManagerDatabase.legs(): Set<Pair<String, String>> =
-        this.ledgerQueries
+    private suspend fun LedgerDatabase.legs(): Set<Pair<String, String>> =
+        this.read.ledgerQueries
             .allLegs()
             .awaitAsList()
             .map { it.account to BigDecimal(it.amount).toString() }

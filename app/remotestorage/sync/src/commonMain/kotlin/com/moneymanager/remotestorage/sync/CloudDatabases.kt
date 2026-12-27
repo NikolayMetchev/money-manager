@@ -439,7 +439,10 @@ class CloudDatabases(
 
     private suspend fun agreed(ledger: Ledger): Agreed = Agreed(ledger.mark(), ledger.lastChange(), clock.now().toEpochMilliseconds())
 
-    private suspend fun Ledger.lastChange(): Long = database.ledgerQueries.lastChange().awaitAsOne()
+    private suspend fun Ledger.lastChange(): Long =
+        database.read.ledgerQueries
+            .lastChange()
+            .awaitAsOne()
 
     internal suspend fun marksInCloud(binding: CloudBinding): List<String> =
         copies(binding.account).files(binding.name).current().map { it.mark }

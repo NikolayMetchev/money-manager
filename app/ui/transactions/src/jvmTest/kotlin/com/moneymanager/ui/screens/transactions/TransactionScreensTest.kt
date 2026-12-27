@@ -195,7 +195,7 @@ class TransactionScreensTest {
                     }
                 database.applyRequest(ImportRequest(files, PAID_TIME))
                 val records =
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .matchedRecords()
                         .awaitAsList()
                         .map { it.record_id }

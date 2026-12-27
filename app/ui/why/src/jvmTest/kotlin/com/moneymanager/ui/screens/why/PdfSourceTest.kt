@@ -100,7 +100,7 @@ class PdfSourceTest {
                 val database = ledger.database
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
                 val before =
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .matchedRecords()
                         .awaitAsList()
                         .map { it.transaction_id }
@@ -110,7 +110,7 @@ class PdfSourceTest {
                 check(reading is FileReading.Read) { reading.toString() }
                 database.applyRequest(ImportRequest(listOf(reading.file), time = NOW.onTestDevice()))
                 val id =
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .matchedRecords()
                         .awaitAsList()
                         .map { it.transaction_id }

@@ -1,0 +1,12 @@
+saveWindow:
+INSERT INTO record_matching_window VALUES (?, ?);
+
+saveInstant:
+INSERT INTO record_instant VALUES (?, ?);
+
+insertIdentifierType:
+INSERT OR IGNORE INTO transaction_identifier_type (name) VALUES (?);
+
+saveIdentifier:
+INSERT INTO transaction_record_identifier (record_id, type_id, value)
+SELECT ?, id, ? FROM transaction_identifier_type WHERE name = ?;

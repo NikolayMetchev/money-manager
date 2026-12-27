@@ -82,7 +82,7 @@ class KeptTest {
             assertEquals(1, prepared.questions.size)
             assertEquals(
                 1,
-                database.filesQueries
+                database.read.filesQueries
                     .filesToReadAgain(with_kept = 1L)
                     .awaitAsList()
                     .size,
@@ -105,12 +105,13 @@ class KeptTest {
         running { ledger, run ->
             ledger.database.saveImportStrategy("Bank file", csv())
             val previewed = run.preview(inTask { run.prepareFiles(it, listOf(STATEMENT)) }, Replaced.ASK)
-            ledger.database.ledgerQueries.renewMark()
+            ledger.database.write.ledgerQueries
+                .renewMark()
 
             assertEquals(RequestStatus.STALE, run.confirm(previewed)?.status)
             assertEquals(
                 emptyList(),
-                ledger.database.reportQueries
+                ledger.database.read.reportQueries
                     .reportTransactions()
                     .awaitAsList(),
             )
@@ -125,12 +126,17 @@ class KeptTest {
             Connections(database, vault).register("Alice", "Bank")
             val prepared = inTask { run.prepareDownloads(it, vault, Bank, setOf("Bank"), full = false) }
             val kept =
-                database.downloadsQueries
+                database.read.downloadsQueries
                     .downloadsToReadAgain()
                     .awaitAsList()
                     .single()
             assertEquals(false, kept.was_read)
-            assertEquals(emptyList(), database.reportQueries.reportTransactions().awaitAsList())
+            assertEquals(
+                emptyList(),
+                database.read.reportQueries
+                    .reportTransactions()
+                    .awaitAsList(),
+            )
 
             assertEquals(RequestStatus.SAVED, run.confirm(run.preview(prepared, Replaced.ASK))?.status)
             assertNull(run.preview(inTask { run.prepareReadAgain(it, strategy = "Other") }, Replaced.ASK).report)
@@ -148,14 +154,14 @@ class KeptTest {
             assertEquals(RequestStatus.SAVED, run.confirm(again)?.status)
             assertEquals(
                 1,
-                database.downloadsQueries
+                database.read.downloadsQueries
                     .downloadsToReadAgain()
                     .awaitAsList()
                     .size,
             )
             assertEquals(
                 1,
-                database.reportQueries
+                database.read.reportQueries
                     .reportTransactions()
                     .awaitAsList()
                     .size,
@@ -178,7 +184,7 @@ class KeptTest {
             assertTrue(rest.isEmpty)
             assertEquals(
                 1,
-                database.reportQueries
+                database.read.reportQueries
                     .reportTransactions()
                     .awaitAsList()
                     .size,
@@ -196,7 +202,7 @@ class KeptTest {
 
             inTask { run.prepareDownloads(it, vault, failing, setOf("Bank"), full = false) }
             val kept =
-                database.strategiesQueries
+                database.read.strategiesQueries
                     .connectionProblems()
                     .awaitAsList()
                     .single()
@@ -204,7 +210,12 @@ class KeptTest {
             assertTrue("500" in kept.reason, kept.reason)
 
             inTask { run.prepareDownloads(it, vault, Bank, setOf("Bank"), full = false) }
-            assertEquals(emptyList(), database.strategiesQueries.connectionProblems().awaitAsList())
+            assertEquals(
+                emptyList(),
+                database.read.strategiesQueries
+                    .connectionProblems()
+                    .awaitAsList(),
+            )
         }
 
     @Test
@@ -213,13 +224,21 @@ class KeptTest {
             val database = ledger.database
             database.saveImportStrategy("Bank file", csv().replace("""{"name":"Current"}""", """"chosen""""))
             val prepared = inTask { run.prepareFiles(it, listOf(STATEMENT)) }
-            val waiting = database.filesQueries.waitingAccountFiles().awaitAsList()
+            val waiting =
+                database.read.filesQueries
+                    .waitingAccountFiles()
+                    .awaitAsList()
             assertEquals(listOf("may.csv"), waiting.map { it.name })
 
             val answered = run.answer(prepared, prepared.questions.single(), account = AccountRecord(listOf(Fact("Current")), emptyList()))
             assertEquals(RequestStatus.SAVED, run.confirm(run.preview(answered, Replaced.ASK))?.status)
 
-            assertEquals(emptyList(), database.filesQueries.waitingAccountFiles().awaitAsList())
+            assertEquals(
+                emptyList(),
+                database.read.filesQueries
+                    .waitingAccountFiles()
+                    .awaitAsList(),
+            )
             assertEquals(emptyList(), database.integrityProblems())
         }
 
@@ -237,7 +256,7 @@ class KeptTest {
             run.confirm(run.preview(waiting, Replaced.ASK))
             assertEquals(
                 listOf(ACCOUNT_NOT_CHOSEN),
-                database.queriesQueries
+                database.read.queriesQueries
                     .waitingFolderFiles()
                     .awaitAsList()
                     .map { it.reason },
@@ -247,10 +266,15 @@ class KeptTest {
             val read = inTask { run.prepareFilesFor(it, scanner, folder, setOf("may.csv"), account to "Current", directory = "") }
             assertEquals(RequestStatus.SAVED, run.confirm(run.preview(read, Replaced.ASK))?.status)
 
-            assertEquals(emptyList(), database.queriesQueries.waitingFolderFiles().awaitAsList())
+            assertEquals(
+                emptyList(),
+                database.read.queriesQueries
+                    .waitingFolderFiles()
+                    .awaitAsList(),
+            )
             assertEquals(
                 1,
-                database.reportQueries
+                database.read.reportQueries
                     .reportTransactions()
                     .awaitAsList()
                     .size,

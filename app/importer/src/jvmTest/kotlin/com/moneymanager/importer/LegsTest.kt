@@ -164,12 +164,15 @@ class LegsTest {
                 val batch = payslip.batch.copy(records = listOf(record.copy(lines = lines)))
                 assertTrue(database.applyRequest(ImportRequest(listOf(payslip.copyWith(batch)), TIME)).changed)
                 val transaction =
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .matchedRecords()
                         .awaitAsList()
                         .single()
                         .transaction_id
-                val subLegs = database.ledgerQueries.subLegs(transaction).awaitAsList()
+                val subLegs =
+                    database.read.ledgerQueries
+                        .subLegs(transaction)
+                        .awaitAsList()
                 assertEquals(
                     listOf("Gross pay" to "-1200000000000000000000", "Income tax" to "200000000000000000000"),
                     subLegs.map { it.description to it.amount },
@@ -185,7 +188,7 @@ class LegsTest {
                 val first = download("Card A", "-50.00", TIME.time)
                 val second = download("Card B", "-47.30", TIME.time)
                 assertTrue(database.applyRequest(ImportRequest(listOf(first, second), TIME)).changed)
-                val ledger = database.ledgerQueries
+                val ledger = database.read.ledgerQueries
                 assertEquals(listOf(RECORDS_DISAGREE, RECORDS_DISAGREE), ledger.setAsideRecords().awaitAsList().map { it.reason })
                 assertTrue(ledger.matchedRecords().awaitAsList().isEmpty())
                 assertTrue(database.integrityProblems().isEmpty())

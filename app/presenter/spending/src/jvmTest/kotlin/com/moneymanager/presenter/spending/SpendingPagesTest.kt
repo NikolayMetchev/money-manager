@@ -1,6 +1,6 @@
 package com.moneymanager.presenter.spending
 
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.importengineapi.CategoryChoice
 import com.moneymanager.presenter.parts.SaveQueues
@@ -25,7 +25,7 @@ private val NOW = Instant.parse("2026-12-20T00:00:00Z")
 private val TODAY = LocalDate(2026, 12, 20)
 
 class SpendingPagesTest {
-    private fun sample(test: suspend (MoneyManagerDatabase, SpendingPages) -> Unit) =
+    private fun sample(test: suspend (LedgerDatabase, SpendingPages) -> Unit) =
         runBlocking {
             withInMemoryLedger { database ->
                 generateSampleData(database, SampleSize(200), seed = 1, now = NOW)

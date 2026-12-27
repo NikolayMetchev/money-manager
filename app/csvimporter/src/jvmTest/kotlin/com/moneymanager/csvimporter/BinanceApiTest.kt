@@ -9,9 +9,9 @@ import com.moneymanager.apiimporter.itemsByRequest
 import com.moneymanager.apiimporter.read
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.builtin.builtInStrategies
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.registerConnection
 import com.moneymanager.database.saveImportStrategy
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.importengineapi.ImportReport
 import com.moneymanager.importengineapi.ImportRequest
@@ -238,7 +238,7 @@ class BinanceApiTest {
             withInMemoryLedger { database ->
                 database.import(download).requireSaved()
                 assertTrue(
-                    database.reconciliationQueries
+                    database.read.reconciliationQueries
                         .statedBalances(BINANCE)
                         .awaitAsList()
                         .isEmpty(),
@@ -371,7 +371,7 @@ class BinanceApiTest {
                "time":1700000005000,"isBuyer":true}"""
         }
 
-    private suspend fun MoneyManagerDatabase.import(
+    private suspend fun LedgerDatabase.import(
         download: Download,
         producedAt: Instant = NOW,
     ): ImportReport {
@@ -384,8 +384,8 @@ class BinanceApiTest {
 
     private fun ImportReport.requireSaved() = assertEquals(RequestStatus.SAVED, status, "$this")
 
-    private suspend fun MoneyManagerDatabase.balances(): Map<String, String> =
-        ledgerQueries
+    private suspend fun LedgerDatabase.balances(): Map<String, String> =
+        read.ledgerQueries
             .allCountedLegs()
             .awaitAsList()
             .groupBy { "${it.account} ${it.asset}" }
@@ -393,13 +393,13 @@ class BinanceApiTest {
             .filterValues { it != "0" }
 
     /** The transactions on Binance with legs in two assets or more. */
-    private suspend fun MoneyManagerDatabase.exchanges(): Int =
-        ledgerQueries
+    private suspend fun LedgerDatabase.exchanges(): Int =
+        read.ledgerQueries
             .transactionsForAccount(BINANCE)
             .awaitAsList()
             .distinctBy { it.id }
             .count { transaction ->
-                ledgerQueries
+                read.ledgerQueries
                     .transactionLegsWithAccounts(transaction.id)
                     .awaitAsList()
                     .filter { it.account == BINANCE }

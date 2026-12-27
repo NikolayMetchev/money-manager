@@ -82,7 +82,7 @@ private class Computer(
 
     suspend fun categories(): List<String> =
         checkNotNull(databases.current.value)
-            .database.categoriesQueries
+            .database.read.categoriesQueries
             .activeCategories()
             .awaitAsList()
             .map { it.name }

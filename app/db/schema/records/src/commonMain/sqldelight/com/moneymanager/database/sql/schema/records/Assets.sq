@@ -1,0 +1,14 @@
+CREATE TABLE record_line_asset (
+    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    asset_id INTEGER NOT NULL,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
+    FOREIGN KEY (asset_id) REFERENCES asset(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_record_line_asset ON record_line_asset(asset_id);
+
+CREATE TABLE leg_asset (
+    leg_id INTEGER PRIMARY KEY NOT NULL REFERENCES leg(id) ON DELETE CASCADE,
+    asset_id INTEGER NOT NULL REFERENCES asset(id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_leg_asset ON leg_asset(asset_id);

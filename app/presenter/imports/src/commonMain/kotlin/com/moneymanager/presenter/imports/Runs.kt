@@ -156,7 +156,12 @@ class Runs(
         gather("Reading") { run, scope ->
             val database = ledger.database
             val found = checkNotNull(SourceQueries(database).overview(source)) { "The file is gone" }
-            val bytes = checkNotNull(database.filesQueries.originalFile(source).awaitAsOneOrNull()) { "The file isn't kept" }
+            val bytes =
+                checkNotNull(
+                    database.read.filesQueries
+                        .originalFile(source)
+                        .awaitAsOneOrNull(),
+                ) { "The file isn't kept" }
             val chosen = AccountRecord(listOf(Fact(account)), emptyList())
             run.prepareFiles(scope, listOf(SourceFile(found.source.name, bytes, chosen)))
         }

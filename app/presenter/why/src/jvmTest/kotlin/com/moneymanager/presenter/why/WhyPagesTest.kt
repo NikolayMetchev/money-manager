@@ -1,8 +1,8 @@
 package com.moneymanager.presenter.why
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.sampledata.SampleSize
@@ -22,7 +22,7 @@ private val NOW = Instant.parse("2026-12-20T00:00:00Z")
 
 /** The pages of Why and History over the sample data, which has something of each kind. */
 class WhyPagesTest {
-    private fun sample(test: suspend (MoneyManagerDatabase, WhyPages) -> Unit) =
+    private fun sample(test: suspend (LedgerDatabase, WhyPages) -> Unit) =
         runTest {
             withTestLedger { ledger ->
                 val database = ledger.database
@@ -35,14 +35,14 @@ class WhyPagesTest {
 
     private fun stamp(millis: Long): ChangeStamp = Instant.fromEpochMilliseconds(millis).onTestDevice()
 
-    private suspend fun MoneyManagerDatabase.transactions(): List<Long> =
-        ledgerQueries
+    private suspend fun LedgerDatabase.transactions(): List<Long> =
+        read.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .map { it.transaction_id }
             .distinct()
 
-    private suspend fun WhyPages.every(database: MoneyManagerDatabase): List<TransactionWhy> =
+    private suspend fun WhyPages.every(database: LedgerDatabase): List<TransactionWhy> =
         database.transactions().map { assertNotNull(transaction(it)) }
 
     @Test

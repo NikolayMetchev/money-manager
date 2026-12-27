@@ -7,9 +7,9 @@ import com.moneymanager.apiimporter.HttpCall
 import com.moneymanager.apiimporter.HttpReply
 import com.moneymanager.apiimporter.read
 import com.moneymanager.builtin.builtInStrategies
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.registerConnection
 import com.moneymanager.database.saveImportStrategy
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importengineapi.ImportRequest
@@ -51,7 +51,7 @@ class WiseApiTest {
             withInMemoryLedger { database ->
                 database.import(download)
                 assertTrue(
-                    database.entitiesQueries
+                    database.read.entitiesQueries
                         .entitiesOfKind("ACCOUNT")
                         .awaitAsList()
                         .isEmpty(),
@@ -66,11 +66,14 @@ class WiseApiTest {
             withInMemoryLedger { database ->
                 database.import(download)
                 val ada =
-                    database.entitiesQueries
+                    database.read.entitiesQueries
                         .entitiesOfKind("PERSON")
                         .awaitAsList()
                         .single { it.name == "Ada Lovelace" }
-                val owners = database.entitiesQueries.ownersOf(database.account()).awaitAsList()
+                val owners =
+                    database.read.entitiesQueries
+                        .ownersOf(database.account())
+                        .awaitAsList()
                 assertEquals(listOf(ada.id), owners.map { it.person_id })
             }
         }
@@ -82,11 +85,14 @@ class WiseApiTest {
             withInMemoryLedger { database ->
                 val ada = database.createEntity(EntityKind.PERSON, "Ada Lovelace", NOW.onTestDevice())
                 database.import(download)
-                val people = database.entitiesQueries.entitiesOfKind("PERSON").awaitAsList()
+                val people =
+                    database.read.entitiesQueries
+                        .entitiesOfKind("PERSON")
+                        .awaitAsList()
                 assertEquals(listOf(ada), people.filter { it.name == "Ada Lovelace" }.map { it.id })
                 assertTrue(
                     PROFILE_ID in
-                        database.entitiesQueries
+                        database.read.entitiesQueries
                             .identifiersOf(ada)
                             .awaitAsList()
                             .map { it.identifier_value },
@@ -140,23 +146,23 @@ class WiseApiTest {
             else -> ok(PROFILES)
         }
 
-    private suspend fun MoneyManagerDatabase.import(download: Download) {
+    private suspend fun LedgerDatabase.import(download: Download) {
         val id = saveImportStrategy(strategy.name, StrategyJson.write(strategy))
         val connection = Connection(registerConnection("Wise", id), "Wise", strategy)
         val result = applyRequest(ImportRequest(time = NOW.onTestDevice(), downloads = listOf(connection.read(download, NOW, emptyMap()))))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 
-    private suspend fun MoneyManagerDatabase.balances(): Map<String, String> =
-        ledgerQueries
+    private suspend fun LedgerDatabase.balances(): Map<String, String> =
+        read.ledgerQueries
             .allCountedLegs()
             .awaitAsList()
             .groupBy { it.account }
             .mapValues { [_, legs] -> legs.sumOf { it.amount.toBigDecimal() }.stripTrailingZeros().toPlainString() }
             .filterValues { it != "0" }
 
-    private suspend fun MoneyManagerDatabase.account(): Long =
-        entitiesQueries
+    private suspend fun LedgerDatabase.account(): Long =
+        read.entitiesQueries
             .entitiesOfKind("ACCOUNT")
             .awaitAsList()
             .single { it.name == "Wise" }

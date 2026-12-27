@@ -24,7 +24,7 @@ internal const val TESCO_STORES = "TESCO STORES"
 internal suspend fun SampleContext.addPeopleAndAccounts() {
     val alex = database.createEntity(EntityKind.PERSON, ALEX, now)
     val jo =
-        database.entitiesQueries
+        database.read.entitiesQueries
             .entitiesOfKind("PERSON")
             .awaitAsList()
             .firstOrNull { it.name == JO }

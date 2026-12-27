@@ -23,7 +23,11 @@ internal suspend fun ImportRun.addingDownload(
     time: Instant,
 ): Adding {
     val strategy =
-        requireNotNull(database.strategiesQueries.strategyByName(file.strategy).awaitAsOneOrNull()) {
+        requireNotNull(
+            database.read.strategiesQueries
+                .strategyByName(file.strategy)
+                .awaitAsOneOrNull(),
+        ) {
             "It was downloaded with ${file.strategy}, which isn't here. Get it in Set-up."
         }
     database.registerConnection(file.connection, strategy.id)
@@ -32,7 +36,7 @@ internal suspend fun ImportRun.addingDownload(
     val exchanges = DownloadFile.exchanges(file)
     val coverage = file.coverage.mapValues { Instant.parse(it.value) }
     val earlier =
-        database.strategiesQueries
+        database.read.strategiesQueries
             .downloadsForConnection(connection.id)
             .awaitAsList()
             .flatMap { database.keptResponses(it) }

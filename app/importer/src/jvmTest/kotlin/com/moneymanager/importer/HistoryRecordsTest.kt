@@ -3,7 +3,7 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.importengineapi.AnswerAccount
 import com.moneymanager.importengineapi.Edit
@@ -29,7 +29,7 @@ class HistoryRecordsTest {
             database.edit(Edit.CreateCategory("Food"))
             val made = database.changes().last()
             val food =
-                database.categoriesQueries
+                database.read.categoriesQueries
                     .activeCategories()
                     .awaitAsList()
                     .single()
@@ -39,7 +39,7 @@ class HistoryRecordsTest {
             val renamed = database.changes().last()
             database.edit(Edit.CreateCategory("Home"))
             val home =
-                database.categoriesQueries
+                database.read.categoriesQueries
                     .activeCategories()
                     .awaitAsList()
                     .single { it.id != food }
@@ -56,8 +56,18 @@ class HistoryRecordsTest {
             database.save(database.undoRequest(removed, TIME))
             assertEquals("Eating", database.categoryName(food))
             assertEquals(food, database.categoryOf(record))
-            assertEquals(removed, database.historyQueries.undoneByChange(database.changes().last()).awaitAsOne())
-            assertEquals(listOf(database.changes().last()), database.historyQueries.undoesOfChange(removed).awaitAsList())
+            assertEquals(
+                removed,
+                database.read.historyQueries
+                    .undoneByChange(database.changes().last())
+                    .awaitAsOne(),
+            )
+            assertEquals(
+                listOf(database.changes().last()),
+                database.read.historyQueries
+                    .undoesOfChange(removed)
+                    .awaitAsList(),
+            )
 
             database.undoLast()
             assertNull(database.categoryName(food))
@@ -80,7 +90,7 @@ class HistoryRecordsTest {
             database.edit(Edit.CreateCategory("Food"))
             val made = database.changes().last()
             val food =
-                database.categoriesQueries
+                database.read.categoriesQueries
                     .activeCategories()
                     .awaitAsList()
                     .single()
@@ -100,7 +110,7 @@ class HistoryRecordsTest {
             database.describe(record, "Groceries")
             val first = database.changes().last()
             val decision =
-                database.decisionsQueries
+                database.read.decisionsQueries
                     .decisionsOfChangeInForce(first)
                     .awaitAsList()
                     .single()
@@ -196,34 +206,43 @@ class HistoryRecordsTest {
             assertEquals(before, database.changes())
         }
 
-    private suspend fun MoneyManagerDatabase.edit(edit: Edit) = save(ImportRequest(time = TIME, edits = listOf(edit)))
+    private suspend fun LedgerDatabase.edit(edit: Edit) = save(ImportRequest(time = TIME, edits = listOf(edit)))
 
-    private suspend fun MoneyManagerDatabase.change(change: SourceChange) =
+    private suspend fun LedgerDatabase.change(change: SourceChange) =
         save(ImportRequest(time = TIME, sourceChanges = mapOf(SourceKey("Current") to change)))
 
-    private suspend fun MoneyManagerDatabase.describe(
+    private suspend fun LedgerDatabase.describe(
         record: Long,
         description: String,
     ) = save(ImportRequest(time = TIME, decisions = listOf(RequestDecision.CorrectDescription(record, description))))
 
-    private suspend fun MoneyManagerDatabase.description(): String =
-        ledgerQueries.transaction(transactions().single()).awaitAsOne().description
+    private suspend fun LedgerDatabase.description(): String =
+        read.ledgerQueries
+            .transaction(transactions().single())
+            .awaitAsOne()
+            .description
 
-    private suspend fun MoneyManagerDatabase.undoLast() = save(undoRequest(changes().last(), TIME))
+    private suspend fun LedgerDatabase.undoLast() = save(undoRequest(changes().last(), TIME))
 
-    private suspend fun MoneyManagerDatabase.categoryName(category: Long): String? =
-        categoriesQueries.categoryById(category).awaitAsOneOrNull()?.name
+    private suspend fun LedgerDatabase.categoryName(category: Long): String? =
+        read.categoriesQueries
+            .categoryById(category)
+            .awaitAsOneOrNull()
+            ?.name
 
-    private suspend fun MoneyManagerDatabase.categoryOf(record: Long): Long? =
-        categoriesQueries
-            .categoryOfTransaction(ledgerQueries.recordTransaction(record).awaitAsOne())
+    private suspend fun LedgerDatabase.categoryOf(record: Long): Long? =
+        read.categoriesQueries
+            .categoryOfTransaction(read.ledgerQueries.recordTransaction(record).awaitAsOne())
             .awaitAsOneOrNull()
 
-    private suspend fun MoneyManagerDatabase.erased(change: Long): List<Pair<String, Long>> =
-        historyQueries.erasedOfChange(change).awaitAsList().map { it.action to it.sources }
+    private suspend fun LedgerDatabase.erased(change: Long): List<Pair<String, Long>> =
+        read.historyQueries
+            .erasedOfChange(change)
+            .awaitAsList()
+            .map { it.action to it.sources }
 
-    private suspend fun MoneyManagerDatabase.accountsOf(change: Long): Set<Long> {
-        val accounts = historyQueries.accountsOfChange(change).awaitAsList()
+    private suspend fun LedgerDatabase.accountsOf(change: Long): Set<Long> {
+        val accounts = read.historyQueries.accountsOfChange(change).awaitAsList()
         assertTrue(accounts.isNotEmpty())
         return accounts.toSet()
     }

@@ -2,7 +2,7 @@ package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.GapKind
 import com.moneymanager.importengineapi.AnswerAccount
 import com.moneymanager.importengineapi.AnswerLine
@@ -32,12 +32,12 @@ private class Offered(
  * Of half of an exchange, it is the other half. Taking one is answering with its lines. It reads which records make which
  * transaction as they are stored, and matches nothing again.
  */
-suspend fun MoneyManagerDatabase.suggestedAnswers(): List<GapSuggestion> {
+suspend fun LedgerDatabase.suggestedAnswers(): List<GapSuggestion> {
     val open = this.openGaps().filter { it.kind == GapKind.PART }
     if (open.isEmpty()) return emptyList()
     val records = this.recordsForMatching().associateBy { it.id }
     val alone =
-        ledgerQueries
+        read.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .groupBy { it.transaction_id }
@@ -45,7 +45,11 @@ suspend fun MoneyManagerDatabase.suggestedAnswers(): List<GapSuggestion> {
             .mapNotNull { it.singleOrNull()?.record_id }
             .mapNotNull(records::get)
             .filter { it.speaks && !it.trade }
-    val comparisons = reconciliationQueries.allComparisons().awaitAsList().map { comparisonState(it.id) }
+    val comparisons =
+        read.reconciliationQueries
+            .allComparisons()
+            .awaitAsList()
+            .map { comparisonState(it.id) }
     return open.flatMap { gap ->
         val record = records[gap.record]?.takeIf { it.speaks } ?: return@flatMap emptyList()
         val sent = record.own.movement

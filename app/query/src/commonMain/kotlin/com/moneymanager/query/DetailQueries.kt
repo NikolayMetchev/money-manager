@@ -3,7 +3,7 @@ package com.moneymanager.query
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.importengineapi.TypedRecord
 import com.moneymanager.observationmatcher.fromLedgerUnits
@@ -124,15 +124,15 @@ private val typedJson = Json
 
 /** The page of one transaction, with Why. */
 class DetailQueries(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
 ) {
     private val sources = SourceQueries(database)
 
     /** Null if there is no such transaction. */
     suspend fun transaction(id: Long): TransactionDetail? =
         database.transactionWithResult {
-            val queries = database.queriesQueries
-            val ledger = database.ledgerQueries
+            val queries = database.read.queriesQueries
+            val ledger = database.read.ledgerQueries
             val stored = ledger.transaction(id).awaitAsOneOrNull() ?: return@transactionWithResult null
             val workedOut = queries.legDetails(id).awaitAsList().associate { it.id to it.worked_out }
             val parts = ledger.subLegs(id).awaitAsList().groupBy({ it.leg_id }, { Part(it.description, fromLedgerUnits(it.amount)) })
@@ -160,17 +160,17 @@ class DetailQueries(
                 stored.description,
                 stored.void_reason,
                 queries.categoryOfTransaction(id).awaitAsOneOrNull()?.let(CategoryNameMapper::map),
-                database.attributesQueries
+                database.read.attributesQueries
                     .transactionAttributes(id)
                     .awaitAsList()
                     .map(TransactionAttributeMapper::map),
                 legs,
                 records,
-                database.transactionsQueries
+                database.read.transactionsQueries
                     .purchaseOfRefund(id)
                     .awaitAsOneOrNull()
                     ?.purchase_id,
-                database.transactionsQueries
+                database.read.transactionsQueries
                     .refundsOfPurchase(id)
                     .awaitAsList(),
                 ledger
@@ -178,10 +178,10 @@ class DetailQueries(
                     .awaitAsList()
                     .toSet()
                     .intersect(lines.values.flatten().mapTo(mutableSetOf()) { it.id }),
-                database.transactionsQueries.typedRecordsOfTransaction(id).awaitAsList().map {
+                database.read.transactionsQueries.typedRecordsOfTransaction(id).awaitAsList().map {
                     TypedSaid(it.record_id, typedJson.decodeFromString<TypedRecord>(it.content).copy(key = SourceKey(it.source_key)))
                 },
-                database.transactionsQueries
+                database.read.transactionsQueries
                     .linesOfTransaction(id)
                     .awaitAsList()
                     .map(SupportingLineMapper::map),
@@ -199,7 +199,7 @@ class DetailQueries(
         lines: Collection<Long>,
     ): Corrections =
         database.transactionWithResult {
-            val decisions = database.decisionsQueries
+            val decisions = database.read.decisionsQueries
             Corrections(
                 decisions
                     .timestampsInForce()
@@ -216,7 +216,7 @@ class DetailQueries(
                     .awaitAsList()
                     .filter { it.record_line_id in lines }
                     .groupBy({ it.record_line_id }, { it.decision_id }),
-                database.reconciliationQueries
+                database.read.reconciliationQueries
                     .lineAccountsInForce()
                     .awaitAsList()
                     .filter { it.record_line_id in lines }
@@ -231,13 +231,16 @@ class DetailQueries(
 
     /** The category that the latest categorised payment of [account] was given. */
     suspend fun lastCategory(account: Long): CategoryName? =
-        database.transactionsQueries
+        database.read.transactionsQueries
             .lastCategoryOfAccount(account)
             .awaitAsOneOrNull()
             ?.let(CategoryNameMapper::map)
 
     /** The names of the details that are in use. */
-    suspend fun attributeNames(): List<String> = database.transactionsQueries.attributeNames().awaitAsList()
+    suspend fun attributeNames(): List<String> =
+        database.read.transactionsQueries
+            .attributeNames()
+            .awaitAsList()
 
     /** Everything about an account that isn't money, with who says each fact. Null if there is no such account. */
     suspend fun entity(account: Long): AccountAbout? = database.transactionWithResult { accountAbout(database, account) }
@@ -245,7 +248,7 @@ class DetailQueries(
     /** Every line that supports [leg], down to the cells it was read from. */
     suspend fun evidence(leg: Long): List<LineEvidence> =
         database.transactionWithResult {
-            database.queriesQueries
+            database.read.queriesQueries
                 .evidenceForLeg(leg)
                 .awaitAsList()
                 .map { read(it.id, it.source_id, it.standing, it.description) }
@@ -254,7 +257,7 @@ class DetailQueries(
     /** One line down to its cells, also one that no amount of ours rests on. Null if it is gone. */
     suspend fun evidenceOfLine(line: Long): LineEvidence? =
         database.transactionWithResult {
-            database.queriesQueries
+            database.read.queriesQueries
                 .evidenceForLine(line)
                 .awaitAsOneOrNull()
                 ?.let { read(it.id, it.source_id, it.standing, it.description) }
@@ -266,8 +269,8 @@ class DetailQueries(
         standing: String,
         description: String,
     ): LineEvidence {
-        val ledger = database.ledgerQueries
-        val queries = database.queriesQueries
+        val ledger = database.read.ledgerQueries
+        val queries = database.read.queriesQueries
         val marked =
             ledger
                 .lineCells(line)

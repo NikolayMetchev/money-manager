@@ -27,10 +27,18 @@ class TransferSliceTest {
             for (route in routes) {
                 withInMemoryLedger { database ->
                     for (batch in route) assertTrue(database.applyRequest(ImportRequest(batch, FILE_TIME.onTestDevice())).changed)
-                    val queries = database.ledgerQueries
+                    val queries = database.read.ledgerQueries
                     for (file in files) {
-                        val source = database.filesQueries.fileByChecksum(file.batch.source.value).awaitAsOne()
-                        assertContentEquals(file.original, database.filesQueries.originalFile(source).awaitAsOne())
+                        val source =
+                            database.read.filesQueries
+                                .fileByChecksum(file.batch.source.value)
+                                .awaitAsOne()
+                        assertContentEquals(
+                            file.original,
+                            database.read.filesQueries
+                                .originalFile(source)
+                                .awaitAsOne(),
+                        )
                     }
                     val mark = queries.mark().awaitAsOne()
                     val changes = queries.changes().awaitAsList()

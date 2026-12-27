@@ -2,7 +2,7 @@ package com.moneymanager.csvimporter
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.builtin.KOINLY_CSV
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.importengineapi.FileBatch
@@ -31,7 +31,7 @@ class ComparisonAssetTest {
                 // Which of its two is that coin is for a person to say.
                 assertEquals(
                     2,
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .setAsideRecords()
                         .awaitAsList()
                         .size,
@@ -46,10 +46,15 @@ class ComparisonAssetTest {
                 val koinly = koinly(mapOf("ID (read-only)" to "K1", "To Amount" to "2", "To Currency" to "GBP;12"))
                 val bank = exchange("GBP", "currency")
                 database.applyRequest(ImportRequest(listOf(bank, exchange("GBP", "ids"), koinly), AT.onTestDevice())).requireSaved()
-                assertEquals(emptyList(), database.ledgerQueries.setAsideRecords().awaitAsList())
+                assertEquals(
+                    emptyList(),
+                    database.read.ledgerQueries
+                        .setAsideRecords()
+                        .awaitAsList(),
+                )
                 assertEquals(
                     1,
-                    database.entitiesQueries
+                    database.read.entitiesQueries
                         .entitiesOfKind("ASSET")
                         .awaitAsList()
                         .size,
@@ -57,8 +62,8 @@ class ComparisonAssetTest {
             }
         }
 
-    private suspend fun legs(database: MoneyManagerDatabase): List<String> =
-        database.ledgerQueries
+    private suspend fun legs(database: LedgerDatabase): List<String> =
+        database.read.ledgerQueries
             .allCountedLegs()
             .awaitAsList()
             .map { "${it.account} ${it.asset} ${it.amount}" }

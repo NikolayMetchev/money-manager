@@ -43,7 +43,7 @@ class PlacePages internal constructor(
 
     /** The location that has [name], to open what was just added. */
     suspend fun named(name: String): Long? =
-        database.settingsQueries
+        database.read.settingsQueries
             .calendarByName(name.trim())
             .awaitAsOneOrNull()
             ?.id

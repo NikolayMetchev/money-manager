@@ -12,7 +12,7 @@ import com.moneymanager.csvimporter.OpenedFile
 import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.csvimporter.askingForAccount
 import com.moneymanager.csvimporter.readFile
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.ACCOUNT_NOT_CHOSEN
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.ChangeStamp
@@ -56,12 +56,12 @@ suspend fun ImportRun.prepareReadAgain(
 ): Adding {
     val wanted = folders?.flatMap { sourcesIn(it.id) }?.toSet()
     val used =
-        database.ledgerQueries
+        database.read.ledgerQueries
             .sourceStrategies()
             .awaitAsList()
             .associate { it.checksum to it.strategy }
     val stored =
-        database.filesQueries
+        database.read.filesQueries
             .filesToReadAgain(with_kept = if (sources == null) 0L else 1L)
             .awaitAsList()
             .map { StoredFile(it.source_id, it.name, it.checksum, Instant.parse(it.produced_at)) }
@@ -129,8 +129,22 @@ private suspend fun ImportRun.reread(
     val account =
         database
             .chosenOrOwnAccount(file.source)
-            ?.let { AccountRecord(listOf(Fact(database.entitiesQueries.entityName(it).awaitAsOne())), emptyList()) }
-    val bytes = database.filesQueries.originalFile(file.source).awaitAsOne()
+            ?.let {
+                AccountRecord(
+                    listOf(
+                        Fact(
+                            database.read.entitiesQueries
+                                .entityName(it)
+                                .awaitAsOne(),
+                        ),
+                    ),
+                    emptyList(),
+                )
+            }
+    val bytes =
+        database.read.filesQueries
+            .originalFile(file.source)
+            .awaitAsOne()
     val source = SourceFile(file.name, bytes, account, typed ?: database.typedPages(file.source))
     var reading = readFile(source, file.producedAt, candidates)
     // One that was never read, or that a person says how to read, is asked about, as when it arrived.
@@ -171,20 +185,20 @@ private suspend fun ImportRun.keptBack(
 }
 
 /** What a person typed of the pages of a PDF, as its latest reading has them. */
-suspend fun MoneyManagerDatabase.typedPages(source: Long): Map<Int, List<String>> {
+suspend fun LedgerDatabase.typedPages(source: Long): Map<Int, List<String>> {
     val latest =
-        filesQueries
+        read.filesQueries
             .readings(source)
             .awaitAsList()
             .lastOrNull() ?: return emptyMap()
     val typed =
-        filesQueries
+        read.filesQueries
             .pdfPages(latest)
             .awaitAsList()
             .filter { it.method == "TYPED" }
             .map { it.page }
     val lines =
-        filesQueries
+        read.filesQueries
             .pdfLines(latest)
             .awaitAsList()
             .groupBy({ it.page }, { it.text })
@@ -196,7 +210,7 @@ suspend fun MoneyManagerDatabase.typedPages(source: Long): Map<Int, List<String>
  * The text of the PDF [source] line by line, a page at a time: as it was last read, or read now where nothing has. A page
  * that nothing can read is empty, and so is a file that can't be opened.
  */
-suspend fun MoneyManagerDatabase.pdfText(
+suspend fun LedgerDatabase.pdfText(
     source: Long,
     name: String,
     bytes: ByteArray,
@@ -217,10 +231,14 @@ suspend fun MoneyManagerDatabase.pdfText(
 }
 
 private suspend fun ImportRun.sourcesIn(folder: Long): List<Long> =
-    database.importFoldersQueries
+    database.read.importFoldersQueries
         .filesInFolder(folder)
         .awaitAsList()
-        .mapNotNull { database.importFoldersQueries.folderFileSource(it.id).awaitAsOneOrNull() }
+        .mapNotNull {
+            database.read.importFoldersQueries
+                .folderFileSource(it.id)
+                .awaitAsOneOrNull()
+        }
 
 private suspend fun ImportRun.downloadsAgain(
     scope: TaskScope,
@@ -229,7 +247,7 @@ private suspend fun ImportRun.downloadsAgain(
     clock: () -> Instant,
 ): Adding {
     val stored =
-        database.downloadsQueries
+        database.read.downloadsQueries
             .downloadsToReadAgain()
             .awaitAsList()
             .filter { if (sources == null) it.was_read else SourceKey(it.download_key) in sources }

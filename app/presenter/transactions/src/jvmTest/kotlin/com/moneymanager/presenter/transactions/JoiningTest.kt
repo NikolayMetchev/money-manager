@@ -50,14 +50,14 @@ class JoiningTest {
                 .id
 
         suspend fun legs(): Set<Pair<String, String>> =
-            database.ledgerQueries
+            database.read.ledgerQueries
                 .allLegs()
                 .awaitAsList()
                 .map { it.account to BigDecimal(it.amount).toString() }
                 .toSet()
 
         suspend fun transactions(): Int =
-            database.ledgerQueries
+            database.read.ledgerQueries
                 .matchedRecords()
                 .awaitAsList()
                 .map { it.transaction_id }

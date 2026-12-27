@@ -2,7 +2,6 @@ package com.moneymanager.database
 
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.coroutines.runCatchingCancellable
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import kotlin.random.Random
 
 /**
@@ -14,13 +13,13 @@ class LedgerCopy internal constructor(
     private val writesBefore: Long,
     private val markBefore: String,
 ) {
-    val database: MoneyManagerDatabase get() = copy.database
+    val database: LedgerDatabase get() = copy.database
 
     /**
      * Runs [work] on the copy and keeps every statement it wrote, also those that it then rolled back. So a preview, which
      * rolls back, is recorded as well.
      */
-    suspend fun <T> recording(work: suspend (MoneyManagerDatabase) -> T): Recorded<T> {
+    suspend fun <T> recording(work: suspend (LedgerDatabase) -> T): Recorded<T> {
         val writes = mutableListOf<Write>()
         copy.gate.journal = writes::add
         val result =
@@ -65,7 +64,10 @@ suspend fun <T> Ledger.onCopy(block: suspend (LedgerCopy) -> T): T {
  */
 suspend fun Ledger.write(recorded: RecordedWrites): Boolean =
     database.transactionWithResult {
-        if (gate.writes != recorded.writesBefore || database.ledgerQueries.mark().awaitAsOne() != recorded.markBefore) {
+        if (gate.writes != recorded.writesBefore || database.read.ledgerQueries
+                .mark()
+                .awaitAsOne() != recorded.markBefore
+        ) {
             return@transactionWithResult false
         }
         for (write in recorded.writes) {
@@ -73,7 +75,7 @@ suspend fun Ledger.write(recorded: RecordedWrites): Boolean =
             check(changed == write.changed) { "The database isn't the one that was previewed" }
         }
         // Tells whoever listens, which the statements above don't.
-        database.ledgerQueries.renewMark()
+        database.write.ledgerQueries.renewMark()
         true
     }
 

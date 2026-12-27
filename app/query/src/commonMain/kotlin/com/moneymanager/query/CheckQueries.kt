@@ -3,7 +3,7 @@ package com.moneymanager.query
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.importengineapi.BalanceCheck
 import com.moneymanager.importer.AccountWorth
 import com.moneymanager.importer.ComparisonReport
@@ -45,7 +45,7 @@ data class UncountedRecord(
  * legs name them.
  */
 class CheckQueries(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
 ) {
     suspend fun statementBalances(): List<BalanceCheck> = database.checkAllBalances()
 
@@ -57,8 +57,11 @@ class CheckQueries(
         val found =
             ids
                 .chunked(IN_LIMIT)
-                .flatMap { database.queriesQueries.checkLegs(it).awaitAsList() }
-                .associateBy { it.id }
+                .flatMap {
+                    database.read.queriesQueries
+                        .checkLegs(it)
+                        .awaitAsList()
+                }.associateBy { it.id }
         return ids.mapNotNull { found[it] }.map {
             CheckLeg(
                 it.id,
@@ -77,8 +80,11 @@ class CheckQueries(
         val found =
             ids
                 .chunked(IN_LIMIT)
-                .flatMap { database.queriesQueries.checkLegAmounts(it).awaitAsList() }
-                .associateBy { it.id }
+                .flatMap {
+                    database.read.queriesQueries
+                        .checkLegAmounts(it)
+                        .awaitAsList()
+                }.associateBy { it.id }
         return ids.mapNotNull { found[it] }.map {
             CheckLeg(it.id, it.transaction_id, it.asset, BigDecimal(it.amount), it.event_date, instantOf(it.timestamp, it.date_only), "")
         }
@@ -86,21 +92,21 @@ class CheckQueries(
 
     /** What [account] has that doesn't count yet. */
     suspend fun uncounted(account: Long): List<UncountedRecord> =
-        database.accountPagesQueries
+        database.read.accountPagesQueries
             .setAsideOfAccount(account)
             .awaitAsList()
             .map(UncountedRecordMapper::map)
 
     /** The source that a line was read from. Null if the line is gone. */
     suspend fun sourceOfLine(line: Long): Long? =
-        database.ledgerQueries
+        database.read.ledgerQueries
             .lineById(line)
             .awaitAsOneOrNull()
             ?.source_id
 
     /** The records that count in a transaction. */
     suspend fun recordsOf(transaction: Long): List<Long> =
-        database.ledgerQueries
+        database.read.ledgerQueries
             .transactionRecords(transaction)
             .awaitAsList()
             .map { it.id }
@@ -108,7 +114,7 @@ class CheckQueries(
     /** The accounts of ours that no statement gives a balance for, by name. */
     suspend fun withoutStatements(checked: Set<Long>): List<AccountName> {
         val names =
-            database.queriesQueries
+            database.read.queriesQueries
                 .allAccountNames()
                 .awaitAsList()
                 .associate { it.id to it.name }
@@ -123,7 +129,7 @@ class CheckQueries(
         name: String,
         asset: String,
     ): String? =
-        database.reconciliationQueries
+        database.read.reconciliationQueries
             .countedLegs(account, name)
             .awaitAsList()
             .filter { it.asset == asset }
@@ -136,7 +142,7 @@ class CheckQueries(
         asset: String,
         after: Instant,
     ): Int =
-        database.reconciliationQueries
+        database.read.reconciliationQueries
             .countedLegs(account, name)
             .awaitAsList()
             .count {
@@ -148,7 +154,7 @@ class CheckQueries(
     suspend fun worth(account: Long): List<AccountWorth> = database.accountWorth(account)
 
     suspend fun comparisons(): List<String> =
-        database.reconciliationQueries
+        database.read.reconciliationQueries
             .allComparisons()
             .awaitAsList()
             .map { it.name }
@@ -159,8 +165,11 @@ class CheckQueries(
     suspend fun madeAt(decisions: Collection<Long>): Map<Long, Instant> =
         decisions
             .chunked(IN_LIMIT)
-            .flatMap { database.queriesQueries.decisionTimes(it).awaitAsList() }
-            .associate { it.id to Instant.parse(it.happened_at) }
+            .flatMap {
+                database.read.queriesQueries
+                    .decisionTimes(it)
+                    .awaitAsList()
+            }.associate { it.id to Instant.parse(it.happened_at) }
 
     suspend fun totals(
         subject: String,

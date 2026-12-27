@@ -1,7 +1,7 @@
 package com.moneymanager.test.database
 
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.Device
 import kotlin.time.Instant
@@ -13,13 +13,15 @@ val TEST_DEVICE = Device("test-device-0000-0000-0000-000000000000", "Test comput
 fun Instant.onTestDevice(): ChangeStamp = ChangeStamp(this, TEST_DEVICE)
 
 /** Starts a change without the engine, for tests that write to the tables themselves. */
-suspend fun MoneyManagerDatabase.insertTestChange(at: String): Long {
-    this.importFoldersQueries.registerDevice(TEST_DEVICE.installation, TEST_DEVICE.name)
+suspend fun LedgerDatabase.insertTestChange(at: String): Long {
+    this.write.importFoldersQueries.registerDevice(TEST_DEVICE.installation, TEST_DEVICE.name)
     val device =
-        this.importFoldersQueries
+        this.read.importFoldersQueries
             .deviceByInstallation(TEST_DEVICE.installation)
             .awaitAsOne()
             .id
-    this.ledgerQueries.insertChange(at, device)
-    return this.ledgerQueries.lastId().awaitAsOne()
+    this.write.ledgerQueries.insertChange(at, device)
+    return this.read.ledgerQueries
+        .lastId()
+        .awaitAsOne()
 }

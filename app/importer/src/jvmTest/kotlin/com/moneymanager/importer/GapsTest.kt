@@ -3,9 +3,9 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.feeAccountsInForce
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
@@ -214,7 +214,7 @@ class GapsTest {
         source.encodeToByteArray(),
     )
 
-    private fun ledger(test: suspend (MoneyManagerDatabase) -> Unit) =
+    private fun ledger(test: suspend (LedgerDatabase) -> Unit) =
         runTest {
             withInMemoryLedger { database ->
                 test(database)
@@ -222,46 +222,46 @@ class GapsTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.recordIn(file: String): Long =
-        reportQueries
+    private suspend fun LedgerDatabase.recordIn(file: String): Long =
+        read.reportQueries
             .reportRecords()
             .awaitAsList()
             .first { record ->
-                reportQueries
+                read.reportQueries
                     .reportSources()
                     .awaitAsList()
                     .single { it.source_id == record.source_id }
                     .name == "$file.csv"
             }.id
 
-    private suspend fun MoneyManagerDatabase.legsOf(record: Long): Map<String, String> {
-        val transaction = ledgerQueries.recordTransaction(record).awaitAsOne()
-        return ledgerQueries
+    private suspend fun LedgerDatabase.legsOf(record: Long): Map<String, String> {
+        val transaction = read.ledgerQueries.recordTransaction(record).awaitAsOne()
+        return read.ledgerQueries
             .transactionLegsWithAccounts(transaction)
             .awaitAsList()
             .groupBy({ it.account }, { BigDecimal(it.amount) })
             .mapValues { [_, amounts] -> amounts.fold(BigDecimal.ZERO) { sum, amount -> sum + amount }.plain() }
     }
 
-    private suspend fun MoneyManagerDatabase.legOf(record: Long) =
-        ledgerQueries
-            .transactionLegsWithAccounts(ledgerQueries.recordTransaction(record).awaitAsOne())
+    private suspend fun LedgerDatabase.legOf(record: Long) =
+        read.ledgerQueries
+            .transactionLegsWithAccounts(read.ledgerQueries.recordTransaction(record).awaitAsOne())
             .awaitAsList()
             .first { it.account_id != null && it.amount.startsWith("-") }
 
-    private suspend fun MoneyManagerDatabase.accountOf(record: Long): Long = checkNotNull(legOf(record).account_id)
+    private suspend fun LedgerDatabase.accountOf(record: Long): Long = checkNotNull(legOf(record).account_id)
 
-    private suspend fun MoneyManagerDatabase.assetOf(record: Long): Long = checkNotNull(legOf(record).asset_id)
+    private suspend fun LedgerDatabase.assetOf(record: Long): Long = checkNotNull(legOf(record).asset_id)
 
-    private suspend fun MoneyManagerDatabase.savingsBalance(): BigDecimal =
-        ledgerQueries
+    private suspend fun LedgerDatabase.savingsBalance(): BigDecimal =
+        read.ledgerQueries
             .allLegs()
             .awaitAsList()
             .filter { it.account == "Savings" }
             .fold(BigDecimal.ZERO) { sum, leg -> sum + BigDecimal(leg.amount) }
 
-    private suspend fun MoneyManagerDatabase.transactionCount(): Int =
-        ledgerQueries
+    private suspend fun LedgerDatabase.transactionCount(): Int =
+        read.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .map { it.transaction_id }

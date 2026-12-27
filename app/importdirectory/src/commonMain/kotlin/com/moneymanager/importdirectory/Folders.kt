@@ -26,7 +26,7 @@ suspend fun ImportRun.prepareFolders(
 ): Adding {
     val strategies = fileStrategies()
     val here =
-        database.importFoldersQueries
+        database.read.importFoldersQueries
             .localFoldersForDevice(device.installation)
             .awaitAsList()
             .map { it.id }
@@ -82,13 +82,24 @@ suspend fun ImportRun.prepareFolderAgain(
 }
 
 private suspend fun ImportRun.sourcesInUse(folder: Long): Set<SourceKey> =
-    database.importFoldersQueries
+    database.read.importFoldersQueries
         .filesInFolder(folder)
         .awaitAsList()
-        .mapNotNull { database.importFoldersQueries.folderFileSource(it.id).awaitAsOneOrNull() }
-        .filterNot { database.sourceLifecycleQueries.isSourceRemoved(it).awaitAsOne() }
-        .map { SourceKey(database.filesQueries.sourceChecksum(it).awaitAsOne()) }
-        .toSet()
+        .mapNotNull {
+            database.read.importFoldersQueries
+                .folderFileSource(it.id)
+                .awaitAsOneOrNull()
+        }.filterNot {
+            database.read.sourceLifecycleQueries
+                .isSourceRemoved(it)
+                .awaitAsOne()
+        }.map {
+            SourceKey(
+                database.read.filesQueries
+                    .sourceChecksum(it)
+                    .awaitAsOne(),
+            )
+        }.toSet()
 
 private fun scanned(
     entry: FolderEntry,

@@ -342,7 +342,11 @@ class Joining(
 
     /** Where [record] ended up. */
     suspend fun transactionOf(record: Long): Long? =
-        withContext(dispatcher) { database.ledgerQueries.recordTransaction(record).awaitAsOneOrNull() }
+        withContext(dispatcher) {
+            database.read.ledgerQueries
+                .recordTransaction(record)
+                .awaitAsOneOrNull()
+        }
 
     private suspend fun request(
         a: Own,

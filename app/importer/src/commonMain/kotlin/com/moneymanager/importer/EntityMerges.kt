@@ -2,8 +2,8 @@ package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.ownFirst
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.Standing
 import com.moneymanager.importengineapi.AccountSuggestion
@@ -34,7 +34,7 @@ sealed interface MergeOutcome {
  * Merges an entity into another of the same kind, as one decision. Nothing moves: records of it are still recognised as
  * it, and their lines follow the merge. Undoing it is [withdrawDecision].
  */
-suspend fun MoneyManagerDatabase.mergeEntity(
+suspend fun LedgerDatabase.mergeEntity(
     entity: Long,
     into: Long,
     at: ChangeStamp,
@@ -45,18 +45,19 @@ suspend fun MoneyManagerDatabase.mergeEntity(
     settleWaiting()
     val met = transactionsMergingWouldJoin(entity, into)
     if (met.isNotEmpty()) return MergeOutcome.Refused(met)
-    return MergeOutcome.Merged(entityEdit(at) { change -> entityDecision(change) { this.decisionsQueries.mergeEntity(it, entity, into) } })
+    return MergeOutcome
+        .Merged(entityEdit(at) { change -> entityDecision(change) { this.write.decisionsQueries.mergeEntity(it, entity, into) } })
 }
 
 /** Says that two entities are not one, so the app stops suggesting it. */
-suspend fun MoneyManagerDatabase.refuseSameEntity(
+suspend fun LedgerDatabase.refuseSameEntity(
     first: Long,
     second: Long,
     at: ChangeStamp,
 ): Long {
     require(first != second && kindOf(first) == kindOf(second)) { "Two entities of one kind are needed" }
     return entityEdit(at) { change ->
-        entityDecision(change) { this.decisionsQueries.refuseSameEntity(it, minOf(first, second), maxOf(first, second)) }
+        entityDecision(change) { this.write.decisionsQueries.refuseSameEntity(it, minOf(first, second), maxOf(first, second)) }
     }
 }
 
@@ -64,10 +65,10 @@ suspend fun MoneyManagerDatabase.refuseSameEntity(
  * Which accounts could be one. An answer is a decision, yes ([mergeEntity]) or no ([refuseSameEntity]), so the same question
  * isn't asked again. Two that met in one transaction are never suggested, as they can't be merged.
  */
-internal suspend fun MoneyManagerDatabase.accountSuggestions(worked: WorkedOut): List<AccountSuggestion> {
+internal suspend fun LedgerDatabase.accountSuggestions(worked: WorkedOut): List<AccountSuggestion> {
     val merges = activeMerges()
     val refused =
-        this.decisionsQueries
+        this.read.decisionsQueries
             .notSameEntities()
             .awaitAsList()
             .map { pair(it.entity_id, it.other_entity_id, merges) }
@@ -77,7 +78,7 @@ internal suspend fun MoneyManagerDatabase.accountSuggestions(worked: WorkedOut):
         suggestions[pair] = AccountSuggestion(pair.first, pair.second, SameAccountReason.KEEP_MATCHING, records)
     }
     val names =
-        this.entitiesQueries
+        this.read.entitiesQueries
             .entityNameKeys(EntityKind.ACCOUNT.name)
             .awaitAsList()
             .map { followEntityMerge(it.entity_id, merges) to it.name_key }
@@ -113,42 +114,42 @@ data class EntityDetails(
  * The entities of a kind as lists show them: only the ones that stay after merges, without the fee accounts that wait for
  * a merge to be undone.
  */
-suspend fun MoneyManagerDatabase.entities(kind: EntityKind): List<EntityDetails> {
+suspend fun LedgerDatabase.entities(kind: EntityKind): List<EntityDetails> {
     val merges = activeMerges()
     val settings = settingsInForce()
     return listedEntities(kind).map { detailsOf(it.first, merges, settings) }
 }
 
 /** The id and name of each entity of a kind that lists show. */
-internal suspend fun MoneyManagerDatabase.listedEntities(kind: EntityKind): List<Pair<Long, String>> {
+internal suspend fun LedgerDatabase.listedEntities(kind: EntityKind): List<Pair<Long, String>> {
     val merges = activeMerges()
     val idle =
-        this.entitiesQueries
+        this.read.entitiesQueries
             .idleFeeAccounts()
             .awaitAsList()
             .toSet()
     val removedOnly =
-        this.entitiesQueries
+        this.read.entitiesQueries
             .removedOnlyAccounts()
             .awaitAsList()
             .toSet()
-    return this.entitiesQueries
+    return this.read.entitiesQueries
         .entitiesOfKind(kind.name)
         .awaitAsList()
         .filter { it.id !in merges && it.id !in idle && it.id !in removedOnly }
         .map { it.id to it.name }
 }
 
-suspend fun MoneyManagerDatabase.entityDetails(entity: Long): EntityDetails = detailsOf(entity, activeMerges(), settingsInForce())
+suspend fun LedgerDatabase.entityDetails(entity: Long): EntityDetails = detailsOf(entity, activeMerges(), settingsInForce())
 
-private suspend fun MoneyManagerDatabase.detailsOf(
+private suspend fun LedgerDatabase.detailsOf(
     entity: Long,
     merges: Map<Long, Long>,
     settings: SettingsInForce,
 ): EntityDetails {
     val target = followEntityMerge(entity, merges)
     val members = membersOf(target, merges)
-    val queries = this.entitiesQueries
+    val queries = read.entitiesQueries
     val types = mutableMapOf<Long, String>()
     val kind = kindOf(target)
     for (type in queries.entityIdentifierTypes(kind.name).awaitAsList()) types[type.id] = type.name
@@ -171,7 +172,7 @@ private suspend fun MoneyManagerDatabase.detailsOf(
         settings.feeAccounts[target],
         members
             .flatMap { member ->
-                this.attributesQueries
+                this.read.attributesQueries
                     .entityAttributes(member)
                     .awaitAsList()
                     .map { member to (it.type to it.value_) }
@@ -180,8 +181,8 @@ private suspend fun MoneyManagerDatabase.detailsOf(
     )
 }
 
-internal suspend fun MoneyManagerDatabase.activeMerges(): Map<Long, Long> =
-    this.entitiesQueries
+internal suspend fun LedgerDatabase.activeMerges(): Map<Long, Long> =
+    this.read.entitiesQueries
         .activeMerges()
         .awaitAsList()
         .associate { it.entity_id to it.into_entity_id }
@@ -201,7 +202,7 @@ private fun pair(
 }
 
 /** The transactions that would be from an entity to itself if the two were one. Refused if they are one already. */
-internal suspend fun MoneyManagerDatabase.transactionsMergingWouldJoin(
+internal suspend fun LedgerDatabase.transactionsMergingWouldJoin(
     entity: Long,
     into: Long,
 ): List<Long> {
@@ -211,7 +212,7 @@ internal suspend fun MoneyManagerDatabase.transactionsMergingWouldJoin(
 }
 
 /** The transactions in which the two entities, and those merged into them, both have a leg. */
-private suspend fun MoneyManagerDatabase.transactionsBetween(
+private suspend fun LedgerDatabase.transactionsBetween(
     kind: EntityKind,
     first: Long,
     second: Long,
@@ -219,7 +220,7 @@ private suspend fun MoneyManagerDatabase.transactionsBetween(
 ): List<Long> {
     val left = membersOf(followEntityMerge(first, merges), merges)
     val right = membersOf(followEntityMerge(second, merges), merges)
-    val queries = this.entitiesQueries
+    val queries = read.entitiesQueries
     return when (kind) {
         EntityKind.ACCOUNT -> {
             queries.accountTransactions(left).awaitAsList().intersect(queries.accountTransactions(right).awaitAsList().toSet())

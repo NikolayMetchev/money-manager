@@ -84,7 +84,7 @@ internal class Device(
     }
 
     suspend fun categories(): List<String> =
-        ledger.database.categoriesQueries
+        ledger.database.read.categoriesQueries
             .activeCategories()
             .awaitAsList()
             .map { it.name }
@@ -95,7 +95,7 @@ internal class Device(
 
     suspend fun categoriesAt(location: String): List<String> =
         store.open(location).use { ledger ->
-            ledger.database.categoriesQueries
+            ledger.database.read.categoriesQueries
                 .activeCategories()
                 .awaitAsList()
                 .map { it.name }

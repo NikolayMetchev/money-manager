@@ -1,7 +1,7 @@
 package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.ImportRecord
 import com.moneymanager.domain.model.LineAccount
 import com.moneymanager.domain.model.TransactionIdentifier
@@ -35,7 +35,7 @@ class SpendingQueriesTest {
     ) = record(date, "Refund", own("Current", amount), line("Shop", "-$amount")).copy(refundOf = setOf(receipt))
 
     /** Category, asset, came in and went out, of each line. */
-    private suspend fun MoneyManagerDatabase.spending(period: Pair<LocalDate, LocalDate>): List<String> {
+    private suspend fun LedgerDatabase.spending(period: Pair<LocalDate, LocalDate>): List<String> {
         val names = SpendingQueries(this).categories().associate { it.id to it.name }
         return SpendingQueries(this)
             .period(period.first, period.second)
@@ -43,15 +43,19 @@ class SpendingQueriesTest {
     }
 
     /** Puts what was paid on 1 March in the category Food. */
-    private suspend fun MoneyManagerDatabase.categoriseAsFood() {
+    private suspend fun LedgerDatabase.categoriseAsFood() {
         val category = createCategory("Food", null, NOW.onTestDevice())
-        val first = ledgerQueries.matchedRecords().awaitAsList().minOf { it.transaction_id }
+        val first =
+            read.ledgerQueries
+                .matchedRecords()
+                .awaitAsList()
+                .minOf { it.transaction_id }
         categorise(listOf(recordIn(first)), category, NOW.onTestDevice())
     }
 
     private fun spending(
         vararg records: ImportRecord,
-        test: suspend (MoneyManagerDatabase) -> Unit,
+        test: suspend (LedgerDatabase) -> Unit,
     ) = engineLedger { database ->
         database.import(statement("current", records.toList()))
         test(database)
@@ -202,12 +206,12 @@ class SpendingQueriesTest {
         }
     }
 
-    private suspend fun MoneyManagerDatabase.ownAccount(name: String) =
+    private suspend fun LedgerDatabase.ownAccount(name: String) =
         AccountQueries(this).snapshot().accounts.single { it.account.name == name }
 }
 
-internal suspend fun MoneyManagerDatabase.recordIn(transaction: Long): Long =
-    ledgerQueries
+internal suspend fun LedgerDatabase.recordIn(transaction: Long): Long =
+    read.ledgerQueries
         .transactionRecords(transaction)
         .awaitAsList()
         .first()

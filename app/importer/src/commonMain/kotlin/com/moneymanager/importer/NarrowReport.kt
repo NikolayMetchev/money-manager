@@ -3,8 +3,8 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
-import com.moneymanager.database.sql.ReportLegs
+import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.sql.read.ledger.ReportLegs
 import com.moneymanager.database.survivorOf
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.importengineapi.EntityKind
@@ -29,7 +29,7 @@ internal class RewrittenTransactions {
 
     /** Called before the transaction is written or goes. */
     suspend fun remember(
-        database: MoneyManagerDatabase,
+        database: LedgerDatabase,
         transaction: Long,
     ) {
         if (transaction !in before) before[transaction] = database.storedTransaction(transaction)
@@ -45,10 +45,10 @@ internal class StoredTransaction(
     val legs: List<ReportLegs>,
 )
 
-internal suspend fun MoneyManagerDatabase.storedTransaction(transaction: Long): StoredTransaction? {
-    val stored = reportQueries.reportTransaction(transaction).awaitAsOneOrNull() ?: return null
+internal suspend fun LedgerDatabase.storedTransaction(transaction: Long): StoredTransaction? {
+    val stored = read.reportQueries.reportTransaction(transaction).awaitAsOneOrNull() ?: return null
     val legs =
-        reportQueries.reportTransactionLegs(transaction).awaitAsList().map {
+        read.reportQueries.reportTransactionLegs(transaction).awaitAsList().map {
             ReportLegs(
                 it.transaction_id,
                 it.account,
@@ -78,7 +78,7 @@ internal class ReportBasis(
     val rewritten: RewrittenTransactions? = around?.let { RewrittenTransactions() }
 
     suspend fun report(
-        database: MoneyManagerDatabase,
+        database: LedgerDatabase,
         status: RequestStatus,
         request: ImportRequest,
     ): ImportReport {
@@ -91,7 +91,7 @@ internal class ReportBasis(
 }
 
 /** A request that can change no match is reported by its mark alone. */
-internal suspend fun MoneyManagerDatabase.reportBasis(
+internal suspend fun LedgerDatabase.reportBasis(
     request: ImportRequest,
     matching: Boolean,
 ): ReportBasis {
@@ -102,7 +102,7 @@ internal suspend fun MoneyManagerDatabase.reportBasis(
 }
 
 /** Balances are only checked for the accounts of sources, and a request of edits alone has none. */
-private suspend fun MoneyManagerDatabase.wholeSnapshot(request: ImportRequest): Snapshot =
+private suspend fun LedgerDatabase.wholeSnapshot(request: ImportRequest): Snapshot =
     snapshot(
         withChecks = request.files.isNotEmpty() || request.downloads.isNotEmpty() || request.sourceChanges.isNotEmpty(),
         withTyped = request.typed.isNotEmpty(),
@@ -118,8 +118,8 @@ internal class Surroundings(
     val listed: Map<Long, String>,
 )
 
-internal suspend fun MoneyManagerDatabase.surroundings(): Surroundings {
-    val entities = reportQueries.reportEntities().awaitAsList()
+internal suspend fun LedgerDatabase.surroundings(): Surroundings {
+    val entities = read.reportQueries.reportEntities().awaitAsList()
     return Surroundings(
         mark(),
         waitingNow(),
@@ -130,7 +130,7 @@ internal suspend fun MoneyManagerDatabase.surroundings(): Surroundings {
     )
 }
 
-internal suspend fun MoneyManagerDatabase.narrowReport(
+internal suspend fun LedgerDatabase.narrowReport(
     status: RequestStatus,
     before: Surroundings,
     rewritten: RewrittenTransactions,
@@ -178,17 +178,17 @@ private fun Surroundings.snapshot(
 )
 
 /** Which sources name the accounts that are new, and how many payments each has: only asked of those. */
-private suspend fun MoneyManagerDatabase.newAccountPayments(accounts: Set<Long>): Payments {
+private suspend fun LedgerDatabase.newAccountPayments(accounts: Set<Long>): Payments {
     if (accounts.isEmpty()) return Payments(emptyMap(), emptyMap(), emptyList())
     val merges = activeMerges()
     val accountsIn = mutableMapOf<Long, MutableList<Long>>()
     for (account in accounts) {
-        for (transaction in entitiesQueries.accountTransactions(listOf(account)).awaitAsList()) {
+        for (transaction in read.entitiesQueries.accountTransactions(listOf(account)).awaitAsList()) {
             accountsIn.getOrPut(transaction) { mutableListOf() }.add(account)
         }
     }
     val named =
-        reportQueries
+        read.reportQueries
             .reportAccountSources()
             .awaitAsList()
             .map { AccountSource(survivorOf(it.account_id, merges), it.source_id, it.statement) }
@@ -204,7 +204,7 @@ private fun ReportLegs.balanceKey() =
     BalanceKey(account_id, asset_id, if (account_id == null) account else "", if (asset_id == null) asset else "")
 
 /** What was and is held of each asset by each account that the rewritten transactions changed the holding of. */
-private suspend fun MoneyManagerDatabase.movedBalances(
+private suspend fun LedgerDatabase.movedBalances(
     before: Collection<StoredTransaction>,
     after: Collection<StoredTransaction>,
 ): MovedBalances {
@@ -237,7 +237,7 @@ private suspend fun MoneyManagerDatabase.movedBalances(
     return MovedBalances(balances { now.getValue(it) - changed.getValue(it) }, balances(now::getValue))
 }
 
-private suspend fun MoneyManagerDatabase.held(keys: Set<BalanceKey>): Map<BalanceKey, BigDecimal> {
+private suspend fun LedgerDatabase.held(keys: Set<BalanceKey>): Map<BalanceKey, BigDecimal> {
     val held = mutableMapOf<BalanceKey, BigDecimal>()
 
     fun add(
@@ -247,12 +247,12 @@ private suspend fun MoneyManagerDatabase.held(keys: Set<BalanceKey>): Map<Balanc
         if (key in keys) held[key] = (held[key] ?: BigDecimal.ZERO) + BigDecimal(amount)
     }
     for (account in keys.mapNotNull { it.account }.distinct()) {
-        for (leg in reportQueries.reportAccountLegs(account).awaitAsList()) {
+        for (leg in read.reportQueries.reportAccountLegs(account).awaitAsList()) {
             add(BalanceKey(account, leg.asset_id, "", if (leg.asset_id == null) leg.asset else ""), leg.amount)
         }
     }
     if (keys.any { it.account == null }) {
-        for (leg in reportQueries.reportUnlinkedLegs().awaitAsList()) {
+        for (leg in read.reportQueries.reportUnlinkedLegs().awaitAsList()) {
             add(BalanceKey(null, leg.asset_id, leg.account, if (leg.asset_id == null) leg.asset else ""), leg.amount)
         }
     }

@@ -133,7 +133,7 @@ class PayMoreTest {
             val slip = slips().single()
             assertEquals(PayslipRef(slip.transaction), pages.pageOf(slip.transaction))
             val employer =
-                ledger.database.queriesQueries
+                ledger.database.read.queriesQueries
                     .allAccountNames()
                     .awaitAsList()
                     .single { it.name == EMPLOYER }

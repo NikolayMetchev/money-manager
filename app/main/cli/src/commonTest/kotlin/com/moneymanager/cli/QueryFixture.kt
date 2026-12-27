@@ -3,7 +3,7 @@ package com.moneymanager.cli
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.csvimporter.StrategyJson
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.AssetRecord
@@ -61,7 +61,7 @@ internal val payments =
  * comparison keeps, amounts in GBP and BTC, and import folders. Made through the engine, from one statement of Current.
  */
 internal suspend fun seedQueryFixture(
-    database: MoneyManagerDatabase,
+    database: LedgerDatabase,
     installStrategies: Boolean = false,
 ) {
     database.applyRequest(ImportRequest(listOf(statement(payments)), AT.onTestDevice())).requireSaved()
@@ -79,10 +79,10 @@ internal suspend fun seedQueryFixture(
     }
     database.addEntityFacts(account("Wallet"), listOf(TypedFact.Owner(bob)), AT.onTestDevice())
 
-    database.reconciliationQueries.insertComparison("Koinly")
-    database.reconciliationQueries.addComparisonAccount(1, "Koinly Wallet")
+    database.write.reconciliationQueries.insertComparison("Koinly")
+    database.write.reconciliationQueries.addComparisonAccount(1, "Koinly Wallet")
 
-    val folders = database.importFoldersQueries
+    val folders = database.write.importFoldersQueries
     folders.insertFolder("Statements")
     folders.saveDriveFolder(1, "drive-folder-id")
 
@@ -130,7 +130,7 @@ internal fun statement(payments: List<Payment>): FileBatch {
 }
 
 /** Amounts at both ends of what a column of decimals has to keep. */
-internal suspend fun seedExtremeAmounts(database: MoneyManagerDatabase) {
+internal suspend fun seedExtremeAmounts(database: LedgerDatabase) {
     val payments =
         listOf(
             Payment("2024-01-01", "Much", "Employer", "Wallet", "123456789012.123456789", "BTC"),

@@ -233,7 +233,7 @@ class WiseHistoryTest {
                 assertTrue("Lunch" in database.descriptions())
                 assertEquals(
                     1,
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .transactionsForAccount("Wise")
                         .awaitAsList()
                         .map { it.id }

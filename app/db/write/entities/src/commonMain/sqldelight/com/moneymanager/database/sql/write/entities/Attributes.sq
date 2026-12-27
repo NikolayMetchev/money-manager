@@ -1,0 +1,37 @@
+insertAttributeName:
+INSERT OR IGNORE INTO attribute_name (name) VALUES (?);
+
+saveRecordAttribute:
+INSERT INTO record_attribute (record_id, attribute_name_id, value) VALUES (?, ?, ?)
+ON CONFLICT (record_id, attribute_name_id) DO UPDATE SET value = excluded.value;
+
+setAttributeDecision:
+INSERT INTO decision_attribute (decision_id, attribute_name_id, value) VALUES (?, ?, ?);
+
+removeAttributeDecision:
+INSERT INTO decision_attribute_removed (decision_id, attribute_name_id) VALUES (?, ?);
+
+saveEntityAttribute:
+INSERT INTO entity_attribute (entity_id, attribute_name_id, value) VALUES (?, ?, ?)
+ON CONFLICT (entity_id, attribute_name_id) DO UPDATE SET value = excluded.value;
+
+removeEntityAttribute:
+DELETE FROM entity_attribute WHERE entity_id = ? AND attribute_name_id = ?;
+
+saveLineFigure:
+INSERT INTO record_line_figure (record_line_id, subject, figure) VALUES (?, ?, ?);
+
+saveSubLine:
+INSERT INTO record_sub_line (record_line_id, position, description, amount) VALUES (?, ?, ?, ?);
+
+saveSubLineFigure:
+INSERT INTO record_sub_line_figure (record_sub_line_id, subject, figure) VALUES (?, ?, ?);
+
+clearSubLines:
+DELETE FROM record_sub_line WHERE record_line_id = ?;
+
+clearLineFigure:
+DELETE FROM record_line_figure WHERE record_line_id = ?;
+
+clearLineSubLines:
+DELETE FROM record_sub_line WHERE record_line_id = ?;

@@ -4,7 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
@@ -73,23 +73,23 @@ data class Defaults(
 
 /** The Set-up place: how is it all arranged? */
 class SetupQueries(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
 ) {
     suspend fun people(): List<PersonEntry> {
         val accounts = AccountQueries(database).snapshot()
         val favourites =
-            database.queriesQueries
+            database.read.queriesQueries
                 .everyPerson()
                 .awaitAsList()
                 .associate { it.id to it.favourite }
         val merges = merges(database)
         val names =
-            database.queriesQueries
+            database.read.queriesQueries
                 .everyName()
                 .awaitAsList()
                 .groupBy({ survivor(it.entity_id, merges) }, { it.name })
         val identifiers =
-            database.queriesQueries.everyIdentifier().awaitAsList().groupBy(
+            database.read.queriesQueries.everyIdentifier().awaitAsList().groupBy(
                 { survivor(it.entity_id, merges) },
                 EveryIdentifierMapper::map,
             )
@@ -140,7 +140,7 @@ class SetupQueries(
         database.transactionWithResult {
             val nodes = SpendingQueries(database).categories()
             val given =
-                database.queriesQueries
+                database.read.queriesQueries
                     .everyTransactionCategory()
                     .awaitAsList()
                     .groupingBy { it.category_id }
@@ -153,7 +153,7 @@ class SetupQueries(
 
     suspend fun locations(): List<LocationEntry> =
         database.transactionWithResult {
-            val queries = database.settingsQueries
+            val queries = database.read.settingsQueries
             val default = queries.defaultLocation().awaitAsOneOrNull()
             queries.holidayCalendars().awaitAsList().map { calendar ->
                 LocationEntry(
@@ -169,7 +169,7 @@ class SetupQueries(
         }
 
     private suspend fun mergesInForce(): Set<Long> =
-        database.entitiesQueries
+        database.read.entitiesQueries
             .activeMerges()
             .awaitAsList()
             .mapTo(mutableSetOf()) { it.entity_id }
@@ -177,11 +177,11 @@ class SetupQueries(
     suspend fun assets(): List<AssetEntry> =
         database.transactionWithResult {
             val identifiers =
-                database.queriesQueries.everyIdentifier().awaitAsList().groupBy(
+                database.read.queriesQueries.everyIdentifier().awaitAsList().groupBy(
                     { it.entity_id },
                     EveryIdentifierMapper::map,
                 )
-            database.queriesQueries.everyAsset().awaitAsList().map {
+            database.read.queriesQueries.everyAsset().awaitAsList().map {
                 AssetEntry(
                     it.id,
                     it.symbol,
@@ -194,23 +194,23 @@ class SetupQueries(
         }
 
     suspend fun strategies(): List<StrategyEntry> =
-        database.queriesQueries
+        database.read.queriesQueries
             .strategyList()
             .awaitAsList()
             .map { StrategyEntry(it.id, it.name, it.removed) }
 
     suspend fun connections(): List<ConnectionEntry> =
-        database.queriesQueries.connectionList().awaitAsList().map {
+        database.read.queriesQueries.connectionList().awaitAsList().map {
             ConnectionEntry(it.id, it.name, it.strategy, it.last_download.ifEmpty { null })
         }
 
     suspend fun folders(): List<FolderEntry> =
         database.transactionWithResult {
             val accounts =
-                database.queriesQueries.folderAccounts().awaitAsList().groupBy({ it.folder_id }) {
+                database.read.queriesQueries.folderAccounts().awaitAsList().groupBy({ it.folder_id }) {
                     FolderAccount(it.path, AccountName(AccountKey.Linked(it.account_id), it.name))
                 }
-            database.queriesQueries.folderList().awaitAsList().map {
+            database.read.queriesQueries.folderList().awaitAsList().map {
                 FolderEntry(
                     it.id,
                     it.name,
@@ -222,18 +222,25 @@ class SetupQueries(
                     it.added,
                     accounts[it.id].orEmpty(),
                     it.installation.ifEmpty { null },
-                    database.importFoldersQueries.skippedFolderPaths(it.id).awaitAsList(),
+                    database.read.importFoldersQueries
+                        .skippedFolderPaths(it.id)
+                        .awaitAsList(),
                 )
             }
         }
 
     suspend fun defaults(): Defaults =
         database.transactionWithResult {
-            val settings = database.queriesQueries.defaultSettings().awaitAsOne()
+            val settings =
+                database.read.queriesQueries
+                    .defaultSettings()
+                    .awaitAsOne()
             Defaults(
                 settings.currency.ifEmpty { null },
                 settings.location.ifEmpty { null },
-                database.queriesQueries.locationList().awaitAsList(),
+                database.read.queriesQueries
+                    .locationList()
+                    .awaitAsList(),
             )
         }
 }

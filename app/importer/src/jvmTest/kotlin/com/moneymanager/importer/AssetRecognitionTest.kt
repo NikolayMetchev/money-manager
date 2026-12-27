@@ -41,7 +41,7 @@ class AssetRecognitionTest {
                     )
                 assertTrue(database.applyRequest(ImportRequest(listOf(catalogue(listOf(bitcoin, other))), TIME)).changed)
                 assertTrue(
-                    database.entitiesQueries
+                    database.read.entitiesQueries
                         .entitiesOfKind("ASSET")
                         .awaitAsList()
                         .isEmpty(),
@@ -54,14 +54,32 @@ class AssetRecognitionTest {
                         AssetRecord(identifiers = listOf(Fact(AssetIdentifier.ProviderCode("Kraken asset code", "XBT")))),
                     )
                 assertTrue(database.applyRequest(ImportRequest(listOf(source), TIME)).changed)
-                val asset = database.entitiesQueries.entitiesOfKind("ASSET").awaitAsOne()
+                val asset =
+                    database.read.entitiesQueries
+                        .entitiesOfKind("ASSET")
+                        .awaitAsOne()
                 assertEquals("Bitcoin", asset.name)
-                assertEquals("BTC", database.assetsQueries.assetSymbol(asset.id).awaitAsOne())
-                assertEquals("CRYPTO", database.assetsQueries.kindOf(asset.id).awaitAsOne())
-                assertEquals(8L, database.assetsQueries.decimalsOf(asset.id).awaitAsOne())
+                assertEquals(
+                    "BTC",
+                    database.read.assetsQueries
+                        .assetSymbol(asset.id)
+                        .awaitAsOne(),
+                )
+                assertEquals(
+                    "CRYPTO",
+                    database.read.assetsQueries
+                        .kindOf(asset.id)
+                        .awaitAsOne(),
+                )
+                assertEquals(
+                    8L,
+                    database.read.assetsQueries
+                        .decimalsOf(asset.id)
+                        .awaitAsOne(),
+                )
                 assertEquals(
                     setOf("BTC"),
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .allLegs()
                         .awaitAsList()
                         .map { it.asset }
@@ -95,14 +113,14 @@ class AssetRecognitionTest {
                     )
                 assertTrue(database.applyRequest(ImportRequest(listOf(input), TIME)).changed)
                 assertTrue(
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .allLegs()
                         .awaitAsList()
                         .isEmpty(),
                 )
                 assertEquals(
                     "Unresolved asset",
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .setAsideRecords()
                         .awaitAsOne()
                         .reason,
@@ -135,14 +153,14 @@ class AssetRecognitionTest {
                     }
                     assertEquals(
                         1,
-                        database.entitiesQueries
+                        database.read.entitiesQueries
                             .entitiesOfKind("ASSET")
                             .awaitAsList()
                             .size,
                     )
                     assertEquals(
                         1,
-                        database.ledgerQueries
+                        database.read.ledgerQueries
                             .matchedRecords()
                             .awaitAsList()
                             .map { it.transaction_id }
@@ -151,7 +169,7 @@ class AssetRecognitionTest {
                     )
                     assertEquals(
                         setOf("ABC"),
-                        database.ledgerQueries
+                        database.read.ledgerQueries
                             .allLegs()
                             .awaitAsList()
                             .map { it.asset }
@@ -180,13 +198,13 @@ class AssetRecognitionTest {
                 assertTrue(database.applyRequest(ImportRequest(listOf(second), TIME)).changed)
                 assertEquals(
                     2,
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .setAsideRecords()
                         .awaitAsList()
                         .size,
                 )
                 assertTrue(
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .allLegs()
                         .awaitAsList()
                         .isEmpty(),

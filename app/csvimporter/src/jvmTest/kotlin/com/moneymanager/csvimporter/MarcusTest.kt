@@ -1,7 +1,7 @@
 package com.moneymanager.csvimporter
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.AccountRecord
@@ -167,14 +167,14 @@ class MarcusTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.import(file: FileBatch) {
+    private suspend fun LedgerDatabase.import(file: FileBatch) {
         val result = applyRequest(ImportRequest(listOf(file), AT.onTestDevice()))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 
     /** Every balance that isn't zero, by account. */
-    private suspend fun MoneyManagerDatabase.balances(): Map<String, String> =
-        ledgerQueries
+    private suspend fun LedgerDatabase.balances(): Map<String, String> =
+        read.ledgerQueries
             .allLegs()
             .awaitAsList()
             .groupBy { it.account }
@@ -182,7 +182,7 @@ class MarcusTest {
             .filterValues { it != "0" }
 
     /** An account a person made, carrying a sort code and account number. */
-    private suspend fun MoneyManagerDatabase.numberedAccount(
+    private suspend fun LedgerDatabase.numberedAccount(
         name: String,
         sortCode: String,
         number: String,
@@ -191,13 +191,13 @@ class MarcusTest {
             addEntityFacts(it, listOf(TypedFact.AccountId(AccountIdentifier.BankAccount("GB", sortCode, number))), AT.onTestDevice())
         }
 
-    private suspend fun MoneyManagerDatabase.numberedAccounts() {
+    private suspend fun LedgerDatabase.numberedAccounts() {
         numberedAccount("Alex Smith (1234)", MARCUS_SORT_CODE, MARCUS_NUMBER)
         numberedAccount("Monzo", BANK_SORT_CODE, BANK_NUMBER)
     }
 
     /** Santander's account, carrying its number, held by Alex Smith. */
-    private suspend fun MoneyManagerDatabase.santanderHeldByItsHolder() {
+    private suspend fun LedgerDatabase.santanderHeldByItsHolder() {
         val santander = numberedAccount("Santander", BANK_SORT_CODE, BANK_NUMBER)
         addEntityFacts(
             santander,

@@ -3,8 +3,8 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.accountLocationsInForce
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.survivorOf
 import com.moneymanager.observationmatcher.weekendOf
 import kotlinx.datetime.LocalDate
@@ -19,7 +19,7 @@ internal data class MatchingCalendar(
 
 /** Where each account is, to count the days between two records as matching does. */
 internal class MatchingCalendars(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
     private val locations: Map<Long, Long>,
     private val merges: Map<Long, Long>,
     private val default: Long?,
@@ -37,7 +37,7 @@ internal class MatchingCalendars(
 
     private suspend fun at(calendar: Long): MatchingCalendar =
         calendars.getOrPut(calendar) {
-            val settings = database.settingsQueries
+            val settings = database.read.settingsQueries
             MatchingCalendar(
                 TimeZoneContext.System.get(settings.calendarById(calendar).awaitAsOne().time_zone),
                 settings
@@ -50,12 +50,12 @@ internal class MatchingCalendars(
         }
 }
 
-internal suspend fun MoneyManagerDatabase.matchingCalendars(): MatchingCalendars =
+internal suspend fun LedgerDatabase.matchingCalendars(): MatchingCalendars =
     MatchingCalendars(
         this,
         accountLocationsInForce(),
         activeMerges(),
-        settingsQueries.defaultLocation().awaitAsOneOrNull(),
+        read.settingsQueries.defaultLocation().awaitAsOneOrNull(),
     )
 
 /** Everything that says where accounts are and which days are closed there. */

@@ -2,7 +2,7 @@ package com.moneymanager.presenter.strategy
 
 import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.csvimporter.keptFile
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.rules.FileKind
 import com.moneymanager.domain.model.rules.Value
 import com.moneymanager.importer.keep
@@ -51,7 +51,7 @@ private const val EXAMPLE =
     }
     """.trimIndent()
 
-private fun making(test: suspend (EditorPages, MoneyManagerDatabase) -> Unit) =
+private fun making(test: suspend (EditorPages, LedgerDatabase) -> Unit) =
     runBlocking {
         withTestLedger { ledger ->
             val database = ledger.database
@@ -78,7 +78,7 @@ private fun file(
     text: String,
 ) = SourceFile(name, text.encodeToByteArray())
 
-private suspend fun MoneyManagerDatabase.keepUnread(file: SourceFile): Long {
+private suspend fun LedgerDatabase.keepUnread(file: SourceFile): Long {
     keep(listOf(keptFile(file, Instant.parse("2026-12-01T00:00:00Z"))))
     return SourceQueries(this)
         .listing()

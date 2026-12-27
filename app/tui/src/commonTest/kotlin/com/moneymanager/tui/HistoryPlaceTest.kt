@@ -1,11 +1,11 @@
 package com.moneymanager.tui
 
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import kotlin.test.Test
 import kotlin.test.assertContains
 
 class HistoryPlaceTest {
-    private val seed: suspend (MoneyManagerDatabase) -> Unit = {
+    private val seed: suspend (LedgerDatabase) -> Unit = {
         it.addStatement(listOf(Paid("2026-05-02", "Weekly shop", "Current", "Shop", "10")))
     }
 

@@ -1,0 +1,113 @@
+insertEntityRecord:
+INSERT INTO entity_record (source_id, kind) VALUES (?, ?);
+
+insertEntityFact:
+INSERT INTO entity_record_fact (entity_record_id) VALUES (?);
+
+insertReportedName:
+INSERT INTO entity_record_name (fact_id, name_key, name) VALUES (?, ?, ?);
+
+insertIdentifierType:
+INSERT INTO entity_identifier_type (kind, name, shareable) VALUES (?, ?, ?);
+
+insertReportedIdentifier:
+INSERT INTO entity_record_identifier (fact_id, type_id, value) VALUES (?, ?, ?);
+
+putRecordEntity:
+INSERT INTO entity_record_entity (entity_record_id, entity_id) VALUES (?, ?)
+ON CONFLICT (entity_record_id) DO UPDATE SET entity_id = excluded.entity_id;
+
+insertEntity:
+INSERT INTO entity (kind, name) VALUES (?, ?);
+
+setEntityName:
+UPDATE entity SET name = ? WHERE id = ?;
+
+addNameHistory:
+INSERT INTO entity_history (change_id, entity_id, action, fact, label, value)
+VALUES (?, ?, ?, 'SHOWN_NAME', 'Name', ?);
+
+insertAccount:
+INSERT INTO account (id) VALUES (?);
+
+insertPerson:
+INSERT INTO person (id) VALUES (?);
+
+insertTypedRecord:
+INSERT INTO typed_entity_record (entity_record_id, entity_id) VALUES (?, ?);
+
+insertOwner:
+INSERT INTO account_record_owner (fact_id, person_record_id) VALUES (?, ?);
+
+insertThrough:
+INSERT INTO account_record_through (fact_id, pattern) VALUES (?, ?);
+
+saveThrough:
+INSERT INTO record_line_through (record_line_id, position, account_id) VALUES (?, ?, ?);
+
+saveLineAccount:
+INSERT INTO record_line_account (record_line_id, account_id) VALUES (?, ?)
+ON CONFLICT (record_line_id) DO UPDATE SET account_id = excluded.account_id;
+
+saveLegAccount:
+INSERT INTO leg_account (leg_id, account_id) VALUES (?, ?)
+ON CONFLICT (leg_id) DO UPDATE SET account_id = excluded.account_id;
+
+factCell:
+INSERT INTO entity_record_fact_cell (fact_id, source_id, sheet, row_number, column_number) VALUES (?, ?, ?, ?, ?);
+
+factJsonPath:
+INSERT INTO entity_record_fact_json_path (fact_id, request_id, path) VALUES (?, ?, ?);
+
+addEntityHistory:
+INSERT INTO entity_history (change_id, entity_id, action, fact, label, value) VALUES (?, ?, ?, ?, ?, ?);
+
+linkEntityHistorySource:
+INSERT INTO entity_history_source (entity_history_id, source_id) VALUES (?, ?);
+
+saveLineAccountRecord:
+INSERT INTO record_line_account_record (record_line_id, account_record_id) VALUES (?, ?);
+
+setSourceInstitution:
+INSERT INTO source_institution (source_id, institution) VALUES (?, ?)
+ON CONFLICT (source_id) DO UPDATE SET institution = excluded.institution;
+
+setSourceStrategy:
+INSERT INTO source_strategy (source_id, strategy) VALUES (?, ?)
+ON CONFLICT (source_id) DO UPDATE SET strategy = excluded.strategy;
+
+clearRecordEntity:
+DELETE FROM entity_record_entity WHERE entity_record_id = ?;
+
+clearLineAccount:
+DELETE FROM record_line_account WHERE record_line_id = ?;
+
+clearLineThrough:
+DELETE FROM record_line_through WHERE record_line_id = ?;
+
+deleteEntity:
+DELETE FROM entity WHERE id = ?;
+
+clearSourceInstitution:
+DELETE FROM source_institution WHERE source_id = ?;
+
+removeEntityRecord:
+DELETE FROM entity_record WHERE id = ?;
+
+clearLineAccountReport:
+DELETE FROM record_line_account_record WHERE record_line_id = ?;
+
+insertFeeAccountLink:
+INSERT INTO account_fee_account (account_id, fee_account_id) VALUES (?, ?);
+
+deleteFeeAccountLink:
+DELETE FROM account_fee_account WHERE account_id = ?;
+
+deleteEntityFact:
+DELETE FROM entity_record_fact WHERE id = ?;
+
+addFavourite:
+INSERT OR IGNORE INTO person_favourite (person_id) VALUES (?);
+
+removeFavourites:
+DELETE FROM person_favourite WHERE person_id IN ?;

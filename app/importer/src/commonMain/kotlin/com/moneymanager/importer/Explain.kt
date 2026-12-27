@@ -4,7 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.Standing
 import com.moneymanager.domain.model.TransactionIdentifier
@@ -109,9 +109,9 @@ private class Explained(
 )
 
 /** Why a transaction is as it is, with the rules that work transactions out. Null if there is no such transaction. */
-suspend fun MoneyManagerDatabase.explainTransaction(transaction: Long): Explanation? =
+suspend fun LedgerDatabase.explainTransaction(transaction: Long): Explanation? =
     this.transactionWithResult {
-        val stored = ledgerQueries.transaction(transaction).awaitAsOneOrNull() ?: return@transactionWithResult null
+        val stored = read.ledgerQueries.transaction(transaction).awaitAsOneOrNull() ?: return@transactionWithResult null
         val explained = explainedRecords(transaction)
         val records = explained.map { it.record }
         val concluded = Conclusion(records, emptyList())
@@ -126,8 +126,8 @@ suspend fun MoneyManagerDatabase.explainTransaction(transaction: Long): Explanat
         )
     }
 
-private suspend fun MoneyManagerDatabase.explainedRecords(transaction: Long): List<Explained> {
-    val queries = queriesQueries
+private suspend fun LedgerDatabase.explainedRecords(transaction: Long): List<Explained> {
+    val queries = read.queriesQueries
     val decisions = decisionsInForce()
     val lines = queries.explainLines(transaction).awaitAsList().groupBy { it.record_id }
     val identifiers = queries.explainIdentifiers(transaction).awaitAsList().groupBy { it.record_id }
@@ -250,13 +250,17 @@ private fun voidReason(
     }
 }
 
-private suspend fun MoneyManagerDatabase.amountReasons(
+private suspend fun LedgerDatabase.amountReasons(
     transaction: Long,
     explained: List<Explained>,
     decisions: DecisionsInForce,
 ): Map<Long, FactReason> {
-    val workedOut = queriesQueries.legDetails(transaction).awaitAsList().associate { it.id to it.worked_out }
-    return ledgerQueries.transactionLegsWithAccounts(transaction).awaitAsList().associate { leg ->
+    val workedOut =
+        read.queriesQueries
+            .legDetails(transaction)
+            .awaitAsList()
+            .associate { it.id to it.worked_out }
+    return read.ledgerQueries.transactionLegsWithAccounts(transaction).awaitAsList().associate { leg ->
         val supporting = explained.flatMap { one -> one.legs[leg.id].orEmpty().map { one.record to it } }
         val said = supporting.associate { [record, line] -> record.id to line.movement.amount.plain() }
         val amount = BigDecimal(leg.amount)
@@ -302,12 +306,12 @@ private suspend fun MoneyManagerDatabase.amountReasons(
 }
 
 /** How each record after the first joined those before it, by the surest of the ways that hold. */
-private suspend fun MoneyManagerDatabase.joins(explained: List<Explained>): List<Join> {
+private suspend fun LedgerDatabase.joins(explained: List<Explained>): List<Join> {
     val coverage = mutableMapOf<CoverageKey, Coverage>()
     for (one in explained) {
         for (line in one.record.lines.filter { it.standing == Standing.Own }) {
             val account = line.movement.accountId ?: continue
-            val days = queriesQueries.explainCoverage(account, one.source).awaitAsOne()
+            val days = read.queriesQueries.explainCoverage(account, one.source).awaitAsOne()
             if (days.first_date.isNotEmpty()) {
                 coverage[coverageKey(one.record, line.movement)] = Coverage(days.first_date, days.last_date)
             }

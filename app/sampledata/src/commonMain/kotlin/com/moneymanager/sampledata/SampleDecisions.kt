@@ -15,7 +15,7 @@ internal suspend fun SampleContext.addDecisions() {
     val gapRecord = record(EXCHANGE_FILE, "Withdrawal of ETH")
     val ether =
         checkNotNull(
-            database.ledgerQueries
+            database.read.ledgerQueries
                 .transactionLegsWithAccounts(transactionOf(gapRecord))
                 .awaitAsList()
                 .first { it.account_id != null }
@@ -54,7 +54,7 @@ private const val TESCO_PAYMENT = "CARD PAYMENT TO TESCO STORES,27.00 GBP, RATE 
 
 /** Both lines of the card's one payment, as a person would correct an amount that was read wrongly. */
 private suspend fun SampleContext.cardAmounts(): Map<Long, BigDecimal> =
-    database.ledgerQueries
+    database.read.ledgerQueries
         .recordLines(record(CARD_FILE))
         .awaitAsList()
         .associate { it.id to BigDecimal(if (it.standing == "OWN") "-25.00" else "25.00") }

@@ -4,7 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.EventTime
 import com.moneymanager.domain.model.GapKind
@@ -37,16 +37,16 @@ data class GapSuggestion(
  * is also closed once the event adds up without Unidentified. Another event is closed once a source without that gap lists
  * the account line by line for that day.
  */
-suspend fun MoneyManagerDatabase.openGaps(): List<OpenGap> {
+suspend fun LedgerDatabase.openGaps(): List<OpenGap> {
     val unanswered =
-        this.reconciliationQueries
+        this.read.reconciliationQueries
             .openGaps()
             .awaitAsList()
             .map { OpenGap(it.record_id, it.name, GapKind.valueOf(it.kind)) }
     if (unanswered.isEmpty()) return emptyList()
     val records = this.recordsForMatching().associateBy { it.id }
     val gapNames =
-        this.reconciliationQueries
+        this.read.reconciliationQueries
             .allGaps()
             .awaitAsList()
             .groupBy({ it.record_id }, { it.name })
@@ -58,9 +58,12 @@ suspend fun MoneyManagerDatabase.openGaps(): List<OpenGap> {
     }
 }
 
-private suspend fun MoneyManagerDatabase.addsUpWithoutUnidentified(record: Long): Boolean {
-    val transaction = this.ledgerQueries.recordTransaction(record).awaitAsOneOrNull() ?: return false
-    return this.ledgerQueries
+private suspend fun LedgerDatabase.addsUpWithoutUnidentified(record: Long): Boolean {
+    val transaction =
+        this.read.ledgerQueries
+            .recordTransaction(record)
+            .awaitAsOneOrNull() ?: return false
+    return this.read.ledgerQueries
         .transactionLegsWithAccounts(transaction)
         .awaitAsList()
         .none { it.account_id == null && it.account == UNIDENTIFIED }
@@ -89,7 +92,7 @@ private fun listedWithoutGap(
  * Answers a gap with lines a person typed. The answer is a record of its own, from a source of kind PERSON, so nothing that
  * reads transactions has to know that a gap was there. A part of an event is said to be the same event as the record.
  */
-suspend fun MoneyManagerDatabase.answerGap(
+suspend fun LedgerDatabase.answerGap(
     record: Long,
     gap: String,
     lines: List<AnswerLine>,
@@ -104,36 +107,36 @@ suspend fun MoneyManagerDatabase.answerGap(
         this.refreshAccountRecognition(change)
         this.refreshAssetRecognition(change)
         if (kind == GapKind.PART) {
-            newDecision(change, record).also { this.decisionsQueries.decideSameEvent(it, answer, 1L) }
+            newDecision(change, record).also { this.write.decisionsQueries.decideSameEvent(it, answer, 1L) }
         }
-        newDecision(change, record).also { this.reconciliationQueries.answerGap(it, gap, answer) }
+        newDecision(change, record).also { this.write.reconciliationQueries.answerGap(it, gap, answer) }
     }
 }
 
 /** Says that nothing is missing after all. */
-suspend fun MoneyManagerDatabase.nothingMissing(
+suspend fun LedgerDatabase.nothingMissing(
     record: Long,
     gap: String,
     at: ChangeStamp,
 ): Long {
     this.openGapKind(record, gap)
     return decide(at, listOf(record)) { change ->
-        newDecision(change, record).also { this.reconciliationQueries.dismissGap(it, gap) }
+        newDecision(change, record).also { this.write.reconciliationQueries.dismissGap(it, gap) }
     }
 }
 
-private suspend fun MoneyManagerDatabase.openGapKind(
+private suspend fun LedgerDatabase.openGapKind(
     record: Long,
     gap: String,
 ): GapKind {
     val named =
-        this.reconciliationQueries
+        this.read.reconciliationQueries
             .gapsForRecord(record)
             .awaitAsList()
             .singleOrNull { it.name == gap }
     requireNotNull(named) { "The record has no such gap" }
     require(
-        this.reconciliationQueries
+        this.read.reconciliationQueries
             .openGaps()
             .awaitAsList()
             .any { it.record_id == record && it.name == gap },
@@ -143,14 +146,14 @@ private suspend fun MoneyManagerDatabase.openGapKind(
     return GapKind.valueOf(named.kind)
 }
 
-private suspend fun MoneyManagerDatabase.typedAnswer(
+private suspend fun LedgerDatabase.typedAnswer(
     record: Long,
     gap: String,
     lines: List<AnswerLine>,
     change: Long,
     at: ChangeStamp,
 ): Long {
-    val ledger = this.ledgerQueries
+    val ledger = read.ledgerQueries
     val date = LocalDate.parse(ledger.recordById(record).awaitAsOne().event_date)
     // The answer for half of an exchange is its other half.
     val exchanged = ledger.exchangedLines().awaitAsList().toSet()

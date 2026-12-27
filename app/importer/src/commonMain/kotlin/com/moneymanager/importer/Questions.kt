@@ -2,7 +2,7 @@ package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.importengineapi.QuestionKind
@@ -21,51 +21,51 @@ fun unreadableQuestion(
     reason: String,
 ): QuestionRef = QuestionRef(QuestionKind.UNREADABLE, "${source.value}\n$reason")
 
-suspend fun MoneyManagerDatabase.closedQuestions(): Set<QuestionRef> =
-    reconciliationQueries
+suspend fun LedgerDatabase.closedQuestions(): Set<QuestionRef> =
+    read.reconciliationQueries
         .closedQuestions()
         .awaitAsList()
         .map { QuestionRef(QuestionKind.valueOf(it.kind), it.subject) }
         .toSet()
 
 /** Leaves a question as it is. It is a decision: it is in the history and can be withdrawn. */
-suspend fun MoneyManagerDatabase.closeQuestion(
+suspend fun LedgerDatabase.closeQuestion(
     question: QuestionRef,
     at: ChangeStamp,
 ) {
     require(question.kind in CLOSABLE) { "That question is answered, not closed" }
     require(question !in closedQuestions()) { "The question is closed already" }
     decideShown(at, emptyList()) { change ->
-        decisionsQueries.insertDecision(change)
-        val decision = ledgerQueries.lastId().awaitAsOne()
-        reconciliationQueries.closeQuestion(decision, question.kind.name, question.subject)
+        write.decisionsQueries.insertDecision(change)
+        val decision = read.ledgerQueries.lastId().awaitAsOne()
+        write.reconciliationQueries.closeQuestion(decision, question.kind.name, question.subject)
     }
 }
 
 /** Puts a question off until [until], the first day on which it is asked again. A setting, with no history. */
-suspend fun MoneyManagerDatabase.putOffQuestion(
+suspend fun LedgerDatabase.putOffQuestion(
     question: QuestionRef,
     until: LocalDate,
     today: LocalDate,
 ) {
     transaction {
-        settingsQueries.dropPassedQuestions(today.toString())
-        settingsQueries.putOffQuestion(question.kind.name, question.subject, until.toString())
-        ledgerQueries.renewMark()
+        write.settingsQueries.dropPassedQuestions(today.toString())
+        write.settingsQueries.putOffQuestion(question.kind.name, question.subject, until.toString())
+        write.ledgerQueries.renewMark()
     }
 }
 
 /** "Ask again now". */
-suspend fun MoneyManagerDatabase.askQuestionAgain(question: QuestionRef) {
+suspend fun LedgerDatabase.askQuestionAgain(question: QuestionRef) {
     transaction {
-        settingsQueries.askQuestionAgain(question.kind.name, question.subject)
-        ledgerQueries.renewMark()
+        write.settingsQueries.askQuestionAgain(question.kind.name, question.subject)
+        write.ledgerQueries.renewMark()
     }
 }
 
 /** The questions that are put off on [today], with the first day on which each is asked again. */
-suspend fun MoneyManagerDatabase.putOffQuestions(today: LocalDate): Map<QuestionRef, LocalDate> =
-    settingsQueries
+suspend fun LedgerDatabase.putOffQuestions(today: LocalDate): Map<QuestionRef, LocalDate> =
+    read.settingsQueries
         .putOffQuestions(today.toString())
         .awaitAsList()
         .associate { QuestionRef(QuestionKind.valueOf(it.kind), it.subject) to LocalDate.parse(it.until_date) }

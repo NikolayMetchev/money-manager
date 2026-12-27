@@ -9,10 +9,10 @@ import com.moneymanager.csvimporter.FileReading
 import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.csvimporter.readFile
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.integrityProblems
 import com.moneymanager.database.registerConnection
 import com.moneymanager.database.saveImportStrategy
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.Join
 import com.moneymanager.importer.JoinedBy
@@ -62,7 +62,7 @@ private const val TRANSACTIONS =
 class SourcePagesTest {
     private var later = NOW.toEpochMilliseconds()
 
-    private fun files(test: suspend (MoneyManagerDatabase, WhyPages) -> Unit) =
+    private fun files(test: suspend (LedgerDatabase, WhyPages) -> Unit) =
         runTest {
             withTestLedger { ledger ->
                 val database = ledger.database
@@ -72,7 +72,7 @@ class SourcePagesTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.add(
+    private suspend fun LedgerDatabase.add(
         name: String,
         vararg rows: String,
         producedAt: Instant = Instant.fromEpochMilliseconds(++later),
@@ -87,7 +87,7 @@ class SourcePagesTest {
         val reading = readFile(SourceFile(name, text.encodeToByteArray()), producedAt, listOf(strategy))
         assertIs<FileReading.Read>(reading)
         applyRequest(ImportRequest(listOf(reading.file), time = Instant.fromEpochMilliseconds(++later).onTestDevice()))
-        return filesQueries
+        return read.filesQueries
             .filesToReadAgain(with_kept = 1L)
             .awaitAsList()
             .single { it.name == name }
@@ -129,7 +129,7 @@ class SourcePagesTest {
         files { database, pages ->
             database.add("may.csv", "1,2026-05-01,-47.30,Hotel", producedAt = NOW)
             val id =
-                database.ledgerQueries
+                database.read.ledgerQueries
                     .matchedRecords()
                     .awaitAsList()
                     .single()
@@ -169,7 +169,7 @@ class SourcePagesTest {
                 database.applyRequest(ImportRequest(time = NOW.onTestDevice(), downloads = listOf(batch)))
                 val pages = WhyPages(ledger) { NOW.onTestDevice() }
                 val id =
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .matchedRecords()
                         .awaitAsList()
                         .first()

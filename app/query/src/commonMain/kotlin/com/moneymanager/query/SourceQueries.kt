@@ -2,7 +2,7 @@ package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import kotlin.time.Instant
 
 enum class SourceKind { FILE, DOWNLOAD, CATALOGUE, TYPED }
@@ -96,7 +96,7 @@ sealed interface SourceSpot {
 
 /** The Sources place: what has the app been told, and by whom? */
 class SourceQueries(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
 ) {
     /** Newest first, up to [limit] sources added before the one with id [before]. */
     suspend fun list(
@@ -111,7 +111,7 @@ class SourceQueries(
         only: Long,
         limit: Long,
     ): List<SourceSummary> =
-        database.queriesQueries.sourceList(before, only, limit).awaitAsList().map {
+        database.read.queriesQueries.sourceList(before, only, limit).awaitAsList().map {
             SourceSummary(
                 it.id,
                 when {
@@ -147,14 +147,14 @@ class SourceQueries(
         source: Long,
         sheet: Long,
     ): Map<Long, String> =
-        database.filesQueries
+        database.read.filesQueries
             .columns(source, sheet)
             .awaitAsList()
             .associate { it.column_number to it.name }
 
     /** The sheets of a file with their names, in order. A file that is no workbook has one, or none if nothing read it. */
     suspend fun sheets(source: Long): List<Pair<Long, String>> =
-        database.filesQueries
+        database.read.filesQueries
             .sheets(source)
             .awaitAsList()
             .map { it.sheet to it.name }
@@ -168,7 +168,7 @@ class SourceQueries(
         limit: Int,
     ): List<String> =
         database.transactionWithResult {
-            val queries = database.queriesQueries
+            val queries = database.read.queriesQueries
             val empty = words.isBlank() && queries.columnHasEmpty(source, sheet, column).awaitAsOne()
             listOfNotNull("".takeIf { empty }) +
                 queries.columnValues(source, sheet, column, words.trim(), limit.toLong()).awaitAsList()
@@ -177,14 +177,14 @@ class SourceQueries(
     /** What a download asked, in order, with the answer that was kept. */
     suspend fun requests(source: Long): List<SourceRequest> =
         database.transactionWithResult {
-            database.downloadsQueries.storedDownloadRequests(source).awaitAsList().map { request ->
+            database.read.downloadsQueries.storedDownloadRequests(source).awaitAsList().map { request ->
                 SourceRequest(
                     request.method,
                     request.url,
                     request.json,
                     Instant.fromEpochMilliseconds(request.requested_at),
                     request.responded_at?.let { Instant.fromEpochMilliseconds(it) },
-                    database.downloadsQueries
+                    database.read.downloadsQueries
                         .requestHeaders(request.id)
                         .awaitAsList()
                         .map { it.name to it.header_value },
@@ -193,7 +193,10 @@ class SourceQueries(
         }
 
     /** Why a download went wrong, in words that hold no secret. */
-    suspend fun downloadErrors(source: Long): List<String> = database.downloadsQueries.downloadErrors(source).awaitAsList()
+    suspend fun downloadErrors(source: Long): List<String> =
+        database.read.downloadsQueries
+            .downloadErrors(source)
+            .awaitAsList()
 
     /** A file's rows in order, up to [limit] of them after [after], each with what became of it. */
     suspend fun rows(
@@ -202,7 +205,7 @@ class SourceQueries(
         after: RowPosition = RowPosition(-1, -1),
     ): List<SourceRowEntry> =
         database.transactionWithResult {
-            database.queriesQueries.sourceRows(source, after.sheet, after.row, limit.toLong()).awaitAsList().map {
+            database.read.queriesQueries.sourceRows(source, after.sheet, after.row, limit.toLong()).awaitAsList().map {
                 entry(source, it.sheet, it.row_number, it.error)
             }
         }
@@ -224,7 +227,7 @@ class SourceQueries(
         database.transactionWithResult {
             val narrowed = values.filterValues { it.isNotEmpty() }
             val empty = narrowed.filterValues { "" in it }.keys
-            database.queriesQueries
+            database.read.queriesQueries
                 .sourceRowsShown(
                     source = source,
                     sheet = after.sheet,
@@ -247,7 +250,7 @@ class SourceQueries(
         row: Long,
         error: String,
     ): SourceRowEntry {
-        val queries = database.queriesQueries
+        val queries = database.read.queriesQueries
         val cells = queries.rowCellsForLine(source, sheet, row).awaitAsList()
         return SourceRowEntry(
             sheet,

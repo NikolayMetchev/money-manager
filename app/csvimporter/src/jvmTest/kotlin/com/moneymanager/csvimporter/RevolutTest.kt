@@ -3,7 +3,7 @@ package com.moneymanager.csvimporter
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.builtin.REVOLUT_CSV
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.importengineapi.AnswerAccount
@@ -267,7 +267,10 @@ class RevolutTest {
         runTest {
             withInMemoryLedger { database ->
                 database.import(statement(COMPLETED_LATE))
-                val balances = database.reconciliationQueries.statedBalances("Revolut").awaitAsList()
+                val balances =
+                    database.read.reconciliationQueries
+                        .statedBalances("Revolut")
+                        .awaitAsList()
                 assertEquals(
                     listOf("1000", "977.65"),
                     balances.map {
@@ -290,10 +293,18 @@ class RevolutTest {
             withInMemoryLedger { database ->
                 database.import(statement(EUR_FILE))
                 database.import(statement(USD_FILE, USD_NAME))
-                val before = database.reconciliationQueries.statedBalances("Revolut").awaitAsList()
+                val before =
+                    database.read.reconciliationQueries
+                        .statedBalances("Revolut")
+                        .awaitAsList()
                 assertEquals(4, before.size)
                 database.import(statement(EUR_FILE))
-                assertEquals(before, database.reconciliationQueries.statedBalances("Revolut").awaitAsList())
+                assertEquals(
+                    before,
+                    database.read.reconciliationQueries
+                        .statedBalances("Revolut")
+                        .awaitAsList(),
+                )
                 // A strategy whose balance reads another column changes every balance the file states.
                 val readsAmount =
                     StrategyJson.read(StrategyJson.write(REVOLUT_CSV).replace(""""amount": "{Balance}"""", """"amount": "{Amount}""""))
@@ -301,7 +312,10 @@ class RevolutTest {
                 val reread =
                     assertIs<FileReading.Read>(readFile(SourceFile(EUR_NAME, csv.encodeToByteArray()), AT, listOf(readsAmount))).file
                 database.import(reread)
-                val after = database.reconciliationQueries.statedBalances("Revolut").awaitAsList()
+                val after =
+                    database.read.reconciliationQueries
+                        .statedBalances("Revolut")
+                        .awaitAsList()
                 assertEquals(
                     EUR_FILE.map { BigDecimal(it[5]) }.sorted(),
                     after.filter { it.asset == "EUR" }.map { BigDecimal(it.amount) }.sorted(),
@@ -327,7 +341,7 @@ class RevolutTest {
             withInMemoryLedger { database ->
                 database.import(statement(EUR_FILE))
                 val revolut =
-                    database.entitiesQueries
+                    database.read.entitiesQueries
                         .entitiesOfKind("ACCOUNT")
                         .awaitAsList()
                         .single { it.name == "Revolut" }
@@ -354,12 +368,12 @@ class RevolutTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.answerOtherHalf(
+    private suspend fun LedgerDatabase.answerOtherHalf(
         dollars: String,
         unknown: Boolean = false,
     ) {
         val record =
-            reportQueries
+            read.reportQueries
                 .reportRecords()
                 .awaitAsList()
                 .single()
@@ -370,7 +384,7 @@ class RevolutTest {
                 addEntityFacts(it, listOf(TypedFact.AssetId(AssetIdentifier.CurrencyCode("USD"))), AT.onTestDevice())
             }
         val revolut =
-            entitiesQueries
+            read.entitiesQueries
                 .entitiesOfKind("ACCOUNT")
                 .awaitAsList()
                 .single { it.name == "Revolut" }
@@ -385,7 +399,7 @@ class RevolutTest {
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 
-    private suspend fun MoneyManagerDatabase.revolutHeldBy() {
+    private suspend fun LedgerDatabase.revolutHeldBy() {
         val revolut = createEntity(EntityKind.ACCOUNT, "Revolut", AT.onTestDevice())
         addEntityFacts(
             revolut,
@@ -394,14 +408,14 @@ class RevolutTest {
         )
     }
 
-    private suspend fun MoneyManagerDatabase.import(file: FileBatch) {
+    private suspend fun LedgerDatabase.import(file: FileBatch) {
         val result = applyRequest(ImportRequest(listOf(file), AT.onTestDevice()))
         assertEquals(RequestStatus.SAVED, result.status, "$result")
     }
 
     /** Every counted balance that isn't zero, by account and asset: `"Revolut EUR"`. */
-    private suspend fun MoneyManagerDatabase.balances(): Map<String, String> =
-        ledgerQueries
+    private suspend fun LedgerDatabase.balances(): Map<String, String> =
+        read.ledgerQueries
             .allCountedLegs()
             .awaitAsList()
             .groupBy { "${it.account} ${it.asset}" }
@@ -409,12 +423,12 @@ class RevolutTest {
             .filterValues { it != "0" }
 
     /** The transactions with legs in two assets on the Revolut account. */
-    private suspend fun MoneyManagerDatabase.exchanges(): Int =
-        ledgerQueries
+    private suspend fun LedgerDatabase.exchanges(): Int =
+        read.ledgerQueries
             .transactionsForAccount("Revolut")
             .awaitAsList()
             .count { transaction ->
-                ledgerQueries
+                read.ledgerQueries
                     .transactionLegsWithAccounts(transaction.id)
                     .awaitAsList()
                     .filter { it.account == "Revolut" }

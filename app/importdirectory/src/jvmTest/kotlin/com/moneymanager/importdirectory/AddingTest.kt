@@ -3,8 +3,8 @@ package com.moneymanager.importdirectory
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.csvimporter.FileReading
 import com.moneymanager.csvimporter.SourceFile
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.saveImportStrategy
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.Device
 import com.moneymanager.importengineapi.RequestStatus
@@ -50,15 +50,23 @@ class AddingTest {
 
             assertEquals(listOf("odd.csv"), answered.questions.map { it.path })
             assertIs<FileReading.NotRecognised>(answered.questions.single().reading)
-            val changes = database.ledgerQueries.changes().awaitAsList()
+            val changes =
+                database.read.ledgerQueries
+                    .changes()
+                    .awaitAsList()
             val previewed = run.preview(answered, Replaced.ASK)
             val report = checkNotNull(previewed.report)
             assertEquals(2, report.transactionsMade.size)
-            assertEquals(changes, database.ledgerQueries.changes().awaitAsList())
+            assertEquals(
+                changes,
+                database.read.ledgerQueries
+                    .changes()
+                    .awaitAsList(),
+            )
             assertEquals(RequestStatus.SAVED, run.confirm(previewed)?.status)
             assertEquals(
                 changes.size + 1,
-                database.ledgerQueries
+                database.read.ledgerQueries
                     .changes()
                     .awaitAsList()
                     .size,
@@ -108,7 +116,7 @@ class AddingTest {
             )
         }
 
-    private fun adding(test: suspend (MoneyManagerDatabase, ImportRun) -> Unit) =
+    private fun adding(test: suspend (LedgerDatabase, ImportRun) -> Unit) =
         runTest {
             withInMemoryLedger { database ->
                 test(database, ImportRun.on(database, Device("2".repeat(32), "Laptop")))

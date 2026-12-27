@@ -3,8 +3,8 @@ package com.moneymanager.query
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.feeAccountsInForce
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
@@ -38,10 +38,10 @@ fun List<CategoryNode>.withAllIn(category: Long): Set<Long> {
  * only the fees were spent. A refund is taken off what went out, in the category of its purchase.
  */
 class SpendingQueries(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
 ) {
     suspend fun categories(): List<CategoryNode> =
-        database.queriesQueries.categoryTree().awaitAsList().map {
+        database.read.queriesQueries.categoryTree().awaitAsList().map {
             CategoryNode(it.id, it.name, it.parent_id.takeIf { parent -> parent != 0L })
         }
 
@@ -160,7 +160,7 @@ class SpendingQueries(
                     .map { it.payment.transaction }
                     .distinct()
                     .chunked(IN_LIMIT)
-            val queries = database.queriesQueries
+            val queries = database.read.queriesQueries
             val records =
                 ids
                     .flatMap { queries.firstRecords(it).awaitAsList() }
@@ -238,7 +238,7 @@ class SpendingQueries(
         people: Set<Long> = emptySet(),
     ): SpendingGaps =
         database.transactionWithResult {
-            val queries = database.queriesQueries
+            val queries = database.read.queriesQueries
             val everyone = ownAccounts(database)
             val own = if (people.isEmpty()) everyone else accountsOwnedBy(database, people)
             val owned =
@@ -282,7 +282,7 @@ class SpendingQueries(
 
     /** The latest day up to [day] that has a payment, or else the earliest after it. Null with no payments at all. */
     suspend fun paymentDayNear(day: LocalDate): LocalDate? {
-        val queries = database.queriesQueries
+        val queries = database.read.queriesQueries
         val before = queries.latestPaymentDay(day.toString()).awaitAsOne()
         val found = before.ifEmpty { queries.earliestPaymentDay(day.toString()).awaitAsOne() }
         return found.ifEmpty { null }?.let(LocalDate::parse)
@@ -363,7 +363,7 @@ class SpendingQueries(
         people: Set<Long>,
     ): Read {
         val own = if (people.isEmpty()) ownAccounts(database) else accountsOwnedBy(database, people)
-        val queries = database.queriesQueries
+        val queries = database.read.queriesQueries
         val fees = database.feeAccountsInForce().values.toSet()
         val categories = queries.everyTransactionCategory().awaitAsList().associate { it.transaction_id to it.category_id }
         val refunds = queries.everyRefund().awaitAsList().toSet()
@@ -473,7 +473,7 @@ class SpendingQueries(
 
     private suspend fun accountNames(): Names =
         Names(
-            database.queriesQueries
+            database.read.queriesQueries
                 .allAccountNames()
                 .awaitAsList()
                 .associate { it.id to it.name },

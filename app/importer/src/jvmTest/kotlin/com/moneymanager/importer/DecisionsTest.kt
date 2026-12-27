@@ -3,8 +3,8 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
@@ -48,7 +48,7 @@ class DecisionsTest {
             assertEquals(setOf("Card" to "-47.3", "Hotel" to "47.3"), database.legs())
             assertEquals(
                 1,
-                database.decisionsQueries
+                database.read.decisionsQueries
                     .amountsInForce()
                     .awaitAsList()
                     .size / 2,
@@ -105,7 +105,7 @@ class DecisionsTest {
             val transaction = database.transactions().single()
             assertEquals(
                 "Declined by the bank",
-                database.ledgerQueries
+                database.read.ledgerQueries
                     .transaction(transaction)
                     .awaitAsOne()
                     .void_reason,
@@ -113,7 +113,7 @@ class DecisionsTest {
             database.import(statement("Card settled", payment("Card", "Hotel", "-50.00", identifiers = id), produced = MAY_8))
             assertEquals(
                 null,
-                database.ledgerQueries
+                database.read.ledgerQueries
                     .transaction(transaction)
                     .awaitAsOne()
                     .void_reason,
@@ -121,7 +121,7 @@ class DecisionsTest {
             database.believe(database.recordOf("Card hold"), ChosenFact.VOID, TIME)
             assertEquals(
                 "Declined by the bank",
-                database.ledgerQueries
+                database.read.ledgerQueries
                     .transaction(transaction)
                     .awaitAsOne()
                     .void_reason,
@@ -136,12 +136,15 @@ class DecisionsTest {
             val transaction = database.transactions().single()
             val date = database.correctDate(record, EventTime.DateOnly(LocalDate(2026, 11, 30)), TIME)
             database.correctDescription(record, "Hotel stay", TIME)
-            val corrected = database.ledgerQueries.transaction(transaction).awaitAsOne()
+            val corrected =
+                database.read.ledgerQueries
+                    .transaction(transaction)
+                    .awaitAsOne()
             assertEquals("2026-11-30" to "Hotel stay", corrected.event_date to corrected.description)
             database.withdrawDecision(date, TIME)
             assertEquals(
                 "2026-12-01",
-                database.ledgerQueries
+                database.read.ledgerQueries
                     .transaction(transaction)
                     .awaitAsOne()
                     .event_date,
@@ -159,17 +162,47 @@ class DecisionsTest {
             val hotel = database.recordOf("Hotel")
             val join = database.decideSameEvent(card, hotel, true, TIME)
             assertEquals(listOf(older), database.transactions())
-            assertEquals(older, database.ledgerQueries.recordTransaction(hotel).awaitAsOne())
+            assertEquals(
+                older,
+                database.read.ledgerQueries
+                    .recordTransaction(hotel)
+                    .awaitAsOne(),
+            )
             database.withdrawDecision(join, TIME)
             assertEquals(2, database.transactions().size)
-            assertEquals(older, database.ledgerQueries.recordTransaction(card).awaitAsOne())
-            assertNotEquals(newer, database.ledgerQueries.recordTransaction(hotel).awaitAsOne())
+            assertEquals(
+                older,
+                database.read.ledgerQueries
+                    .recordTransaction(card)
+                    .awaitAsOne(),
+            )
+            assertNotEquals(
+                newer,
+                database.read.ledgerQueries
+                    .recordTransaction(hotel)
+                    .awaitAsOne(),
+            )
 
             database.import(statement("Card copy", payment("Card", "Hotel", "-50.00")))
-            assertEquals(older, database.ledgerQueries.recordTransaction(database.recordOf("Card copy")).awaitAsOne())
+            assertEquals(
+                older,
+                database.read.ledgerQueries
+                    .recordTransaction(database.recordOf("Card copy"))
+                    .awaitAsOne(),
+            )
             database.decideSameEvent(database.recordOf("Card copy"), card, false, TIME)
-            assertEquals(older, database.ledgerQueries.recordTransaction(card).awaitAsOne())
-            assertNotEquals(older, database.ledgerQueries.recordTransaction(database.recordOf("Card copy")).awaitAsOne())
+            assertEquals(
+                older,
+                database.read.ledgerQueries
+                    .recordTransaction(card)
+                    .awaitAsOne(),
+            )
+            assertNotEquals(
+                older,
+                database.read.ledgerQueries
+                    .recordTransaction(database.recordOf("Card copy"))
+                    .awaitAsOne(),
+            )
         }
 
     @Test
@@ -183,21 +216,29 @@ class DecisionsTest {
             assertEquals(setOf("Card" to "-47.3", "Hotel" to "47.3"), database.legs())
             val remaining = database.lines(database.recordOf("Card B")).toSet()
             val moved =
-                database.decisionsQueries
+                database.read.decisionsQueries
                     .amountsInForce()
                     .awaitAsList()
                     .map { it.record_line_id }
             assertTrue(moved.containsAll(remaining))
-            assertTrue(database.decisionsQueries.decisionInForce(decision).awaitAsOne())
+            assertTrue(
+                database.read.decisionsQueries
+                    .decisionInForce(decision)
+                    .awaitAsOne(),
+            )
 
             val voided = database.voidRecord(database.recordOf("Card B"), "Declined", TIME)
             assertTrue(database.changeFileSource(SourceKey("Card B"), SourceChange.REMOVE, TIME))
             assertTrue(database.transactions().isEmpty())
-            assertTrue(database.decisionsQueries.decisionInForce(voided).awaitAsOne())
+            assertTrue(
+                database.read.decisionsQueries
+                    .decisionInForce(voided)
+                    .awaitAsOne(),
+            )
             assertTrue(database.changeFileSource(SourceKey("Card B"), SourceChange.RESTORE, TIME))
             assertEquals(
                 "Declined",
-                database.ledgerQueries
+                database.read.ledgerQueries
                     .transaction(database.transactions().single())
                     .awaitAsOne()
                     .void_reason,
@@ -215,7 +256,10 @@ class DecisionsTest {
             database.import(statement("Card", fee, paid.atRow(2)))
             // The reading moved every row, so nothing says which line the correction was about: it waits for review.
             assertEquals(setOf("Card" to "-50", "Hotel" to "50", "Card" to "-2", "Card Fees" to "2"), database.legs())
-            val waiting = database.decisionsQueries.decisionsForReview().awaitAsList()
+            val waiting =
+                database.read.decisionsQueries
+                    .decisionsForReview()
+                    .awaitAsList()
             assertEquals(corrections.toSet(), waiting.map { it.decision_id }.toSet())
             assertTrue(waiting.all { Regex("""originalAmount":"-?50"""").containsMatchIn(it.content) })
         }
@@ -229,7 +273,7 @@ class DecisionsTest {
             val corrections = database.correctAmounts(mapOf(card to BigDecimal("-47.30"), hotel to BigDecimal("47.30")), TIME)
             database.import(statement("Card", paid.atRow(2), paid.atRow(3)))
             val waiting =
-                database.decisionsQueries
+                database.read.decisionsQueries
                     .decisionsForReview()
                     .awaitAsList()
                     .map { it.decision_id }
@@ -237,7 +281,7 @@ class DecisionsTest {
             assertEquals(setOf("Card" to "-50", "Hotel" to "50"), database.legs())
         }
 
-    private fun decisions(test: suspend (MoneyManagerDatabase) -> Unit) =
+    private fun decisions(test: suspend (LedgerDatabase) -> Unit) =
         runTest {
             withInMemoryLedger { database ->
                 test(database)
@@ -245,39 +289,46 @@ class DecisionsTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.import(file: FileBatch) = assertTrue(applyRequest(ImportRequest(listOf(file), TIME)).changed)
+    private suspend fun LedgerDatabase.import(file: FileBatch) = assertTrue(applyRequest(ImportRequest(listOf(file), TIME)).changed)
 
-    private suspend fun MoneyManagerDatabase.onlyRecord(): Long =
-        this.ledgerQueries
+    private suspend fun LedgerDatabase.onlyRecord(): Long =
+        this.read.ledgerQueries
             .matchedRecords()
             .awaitAsOne()
             .record_id
 
-    private suspend fun MoneyManagerDatabase.recordOf(source: String): Long {
-        val file = this.filesQueries.fileByChecksum(source).awaitAsOne()
-        return ledgerQueries
+    private suspend fun LedgerDatabase.recordOf(source: String): Long {
+        val file =
+            this.read.filesQueries
+                .fileByChecksum(source)
+                .awaitAsOne()
+        return read.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .map { it.record_id }
-            .single { this.decisionsQueries.recordSource(it).awaitAsOne() == file }
+            .single {
+                this.read.decisionsQueries
+                    .recordSource(it)
+                    .awaitAsOne() == file
+            }
     }
 
-    private suspend fun MoneyManagerDatabase.lines(record: Long): List<Long> =
-        this.ledgerQueries
+    private suspend fun LedgerDatabase.lines(record: Long): List<Long> =
+        this.read.ledgerQueries
             .recordLines(record)
             .awaitAsList()
             .map { it.id }
 
-    private suspend fun MoneyManagerDatabase.transactions(): List<Long> =
-        this.ledgerQueries
+    private suspend fun LedgerDatabase.transactions(): List<Long> =
+        this.read.ledgerQueries
             .matchedRecords()
             .awaitAsList()
             .map { it.transaction_id }
             .distinct()
             .sorted()
 
-    private suspend fun MoneyManagerDatabase.legs(): Set<Pair<String, String>> =
-        this.ledgerQueries
+    private suspend fun LedgerDatabase.legs(): Set<Pair<String, String>> =
+        this.read.ledgerQueries
             .allLegs()
             .awaitAsList()
             .map { it.account to BigDecimal(it.amount).toString() }

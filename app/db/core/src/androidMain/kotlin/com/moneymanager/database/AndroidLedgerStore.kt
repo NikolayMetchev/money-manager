@@ -6,13 +6,13 @@ import android.database.sqlite.SQLiteException
 import androidx.sqlite.db.SupportSQLiteDatabase
 import app.cash.sqldelight.async.coroutines.synchronous
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.sql.schema.MoneyManagerDatabase
 import kotlinx.io.files.Path
 
 /** Databases in files, on Android. A location is a name among the app's databases, or a full path. */
 class AndroidLedgerStore(
     private val context: Context,
-    private val onCreate: suspend (MoneyManagerDatabase) -> Unit = {},
+    private val onCreate: suspend (LedgerDatabase) -> Unit = {},
 ) : LedgerStore {
     override fun canonical(location: String): String = context.getDatabasePath(location).absolutePath
 

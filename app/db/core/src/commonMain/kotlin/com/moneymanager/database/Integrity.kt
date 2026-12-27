@@ -7,7 +7,6 @@ import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlCursor
 import app.cash.sqldelight.db.SqlDriver
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
 
 /** What a problem is about, so that it can be shown. */
 enum class ProblemAbout { SOURCE, TRANSACTION, ENTITY, CATEGORY, LINE, OTHER }
@@ -25,7 +24,7 @@ data class IntegrityProblem(
 }
 
 /** Check all invariants that reflect persisted ledger data and cannot be expressed as one row's constraint. */
-suspend fun MoneyManagerDatabase.integrityProblems(): List<String> = integrityFindings().map { it.toString() }
+suspend fun LedgerDatabase.integrityProblems(): List<String> = integrityFindings().map { it.toString() }
 
 /**
  * [integrityFindings], and what SQLite finds in links that aren't there any more. It only reads.
@@ -35,10 +34,10 @@ suspend fun Ledger.ownCheck(): List<IntegrityProblem> =
         foreignKeyProblems(driver).map { IntegrityProblem(it.substringBefore(" at row "), ProblemAbout.OTHER) }
 
 /** [integrityProblems], each as a kind and what it is about. */
-suspend fun MoneyManagerDatabase.integrityFindings(): List<IntegrityProblem> =
+suspend fun LedgerDatabase.integrityFindings(): List<IntegrityProblem> =
     buildList {
-        val queries = this@integrityFindings.ledgerQueries
-        val integrity = this@integrityFindings.integrityChecksQueries
+        val queries = this@integrityFindings.read.ledgerQueries
+        val integrity = this@integrityFindings.read.integrityChecksQueries
         if (queries.mark().awaitAsOneOrNull() == null) add(IntegrityProblem("The database has no mark", ProblemAbout.OTHER))
         for (id in queries.linesWithoutEvidence().awaitAsList()) {
             add(IntegrityProblem("A record line has no source row or response path", ProblemAbout.LINE, id))

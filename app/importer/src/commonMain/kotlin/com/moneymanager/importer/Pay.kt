@@ -3,8 +3,8 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
-import com.moneymanager.database.sql.PayLegs
+import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.sql.read.decisions.PayLegs
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.observationmatcher.UNIDENTIFIED
 import kotlinx.datetime.DatePeriod
@@ -50,9 +50,9 @@ internal data class PayslipPeriod(
 )
 
 /** Every record that states a pay period, once for each job that its figures are of. */
-internal suspend fun MoneyManagerDatabase.payslipPeriods(): List<PayslipPeriod> {
+internal suspend fun LedgerDatabase.payslipPeriods(): List<PayslipPeriod> {
     val decided = decisionsInForce().records
-    return reconciliationQueries.payPeriods().awaitAsList().map {
+    return read.reconciliationQueries.payPeriods().awaitAsList().map {
         PayslipPeriod(
             it.record_id,
             it.subject,
@@ -70,11 +70,11 @@ internal suspend fun MoneyManagerDatabase.payslipPeriods(): List<PayslipPeriod> 
  * only where a step is longer than those around it. One whose period isn't known fills the hole that its pay day falls in,
  * and a person can say that there was none (`RequestDecision.NoPayslip`).
  */
-suspend fun MoneyManagerDatabase.missingPayslips(): List<MissingPayslip> {
+suspend fun LedgerDatabase.missingPayslips(): List<MissingPayslip> {
     val periods = payslipPeriods()
     val subjects = periods.associate { it.record to it.subject }
     val none =
-        reconciliationQueries.noPayslipsInForce().awaitAsList().mapNotNull {
+        read.reconciliationQueries.noPayslipsInForce().awaitAsList().mapNotNull {
             val subject = subjects[it.record_id] ?: return@mapNotNull null
             Triple(subject, LocalDate.parse(it.first_date), LocalDate.parse(it.last_date))
         }
@@ -100,21 +100,21 @@ suspend fun MoneyManagerDatabase.missingPayslips(): List<MissingPayslip> {
  * The payments from an employer's account that aren't on a payslip. An employer's account is the one that gives the most on
  * a payslip. A page about one payslip asks for the days [near] it, as there are far fewer of those than of all.
  */
-suspend fun MoneyManagerDatabase.unexplainedPay(near: ClosedRange<LocalDate>? = null): List<UnexplainedPay> {
+suspend fun LedgerDatabase.unexplainedPay(near: ClosedRange<LocalDate>? = null): List<UnexplainedPay> {
     val periods = payslipPeriods()
     if (periods.isEmpty()) return emptyList()
     val subjects = periods.associate { it.record to it.subject }
     val subjectOfTransaction =
-        reconciliationQueries
+        read.reconciliationQueries
             .payslipMatches()
             .awaitAsList()
             .mapNotNull { match -> subjects[match.record_id]?.let { match.transaction_id to it } }
             .toMap()
     val legs =
         if (near == null) {
-            reconciliationQueries.payLegs().awaitAsList()
+            read.reconciliationQueries.payLegs().awaitAsList()
         } else {
-            reconciliationQueries
+            read.reconciliationQueries
                 .payLegsBetween(near.start.toString(), near.endInclusive.toString()) {
                     id,
                     transaction,
@@ -161,16 +161,16 @@ suspend fun MoneyManagerDatabase.unexplainedPay(near: ClosedRange<LocalDate>? = 
 }
 
 /** See `RequestDecision.NoPayslip`: the decision is about the payslip before the hole. */
-internal suspend fun MoneyManagerDatabase.sayNoPayslip(
+internal suspend fun LedgerDatabase.sayNoPayslip(
     record: Long,
     from: LocalDate,
     through: LocalDate,
     at: ChangeStamp,
 ): Long {
     require(from <= through) { "The days end before they start" }
-    requireNotNull(reconciliationQueries.payPeriodOfRecord(record).awaitAsOneOrNull()) { "That record isn't a payslip" }
+    requireNotNull(read.reconciliationQueries.payPeriodOfRecord(record).awaitAsOneOrNull()) { "That record isn't a payslip" }
     return decideShown(at, listOf(record)) { change ->
-        newDecision(change, record).also { reconciliationQueries.sayNoPayslip(it, from.toString(), through.toString()) }
+        newDecision(change, record).also { write.reconciliationQueries.sayNoPayslip(it, from.toString(), through.toString()) }
     }
 }
 

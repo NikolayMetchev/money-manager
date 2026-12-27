@@ -54,8 +54,16 @@ class CategoriseSpeedTest {
                     assertTrue(taken < LIMIT, "Took $taken")
                     // A payment, a refunded one and its refund.
                     for (record in listOf(records[PAYMENTS / 2], records.first(), records.last())) {
-                        val transaction = database.ledgerQueries.recordTransaction(record).awaitAsOne()
-                        assertEquals(category, database.categoriesQueries.categoryOfTransaction(transaction).awaitAsOne())
+                        val transaction =
+                            database.read.ledgerQueries
+                                .recordTransaction(record)
+                                .awaitAsOne()
+                        assertEquals(
+                            category,
+                            database.read.categoriesQueries
+                                .categoryOfTransaction(transaction)
+                                .awaitAsOne(),
+                        )
                     }
                 }
             }

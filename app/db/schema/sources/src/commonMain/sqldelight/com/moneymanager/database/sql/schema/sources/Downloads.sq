@@ -1,0 +1,87 @@
+CREATE TABLE source_api_download (
+    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source(id) ON DELETE CASCADE
+);
+
+CREATE TABLE api_request (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_id INTEGER NOT NULL,
+    requested_at INTEGER NOT NULL,
+    method TEXT NOT NULL CHECK (length(trim(method)) > 0),
+    url TEXT NOT NULL CHECK (length(trim(url)) > 0),
+    FOREIGN KEY (source_id) REFERENCES source_api_download(source_id) ON DELETE CASCADE,
+    UNIQUE (id, source_id)
+);
+
+CREATE INDEX idx_api_request_source ON api_request(source_id);
+
+-- Only headers explicitly known to carry public request metadata are retained.
+CREATE TABLE api_request_header (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    request_id INTEGER NOT NULL REFERENCES api_request(id) ON DELETE CASCADE,
+    name TEXT NOT NULL COLLATE NOCASE CHECK (lower(name) IN (
+        'accept', 'accept-encoding', 'accept-language', 'cache-control', 'content-type', 'date',
+        'if-modified-since', 'user-agent'
+    )),
+    value TEXT NOT NULL
+);
+CREATE INDEX idx_api_request_header_request ON api_request_header(request_id);
+
+CREATE TABLE api_response (
+    request_id INTEGER PRIMARY KEY NOT NULL,
+    responded_at INTEGER NOT NULL,
+    json TEXT NOT NULL CHECK (length(trim(json)) > 0),
+    FOREIGN KEY (request_id) REFERENCES api_request(id) ON DELETE CASCADE
+);
+
+CREATE TABLE api_download_coverage (
+    source_id INTEGER NOT NULL,
+    endpoint_key TEXT NOT NULL CHECK (length(trim(endpoint_key)) > 0),
+    covers_until INTEGER NOT NULL,
+    PRIMARY KEY (source_id, endpoint_key),
+    FOREIGN KEY (source_id) REFERENCES source_api_download(source_id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE TABLE record_line_json_path (
+    line_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    request_id INTEGER NOT NULL REFERENCES api_response(request_id) ON DELETE CASCADE,
+    path TEXT NOT NULL CHECK (length(trim(path)) > 0),
+    PRIMARY KEY (line_id, request_id, path),
+    FOREIGN KEY (line_id, source_id) REFERENCES record_line(id, source_id) ON DELETE CASCADE,
+    FOREIGN KEY (request_id, source_id) REFERENCES api_request(id, source_id) ON DELETE CASCADE
+);
+CREATE INDEX idx_record_line_json_path_response ON record_line_json_path(request_id, source_id);
+CREATE INDEX idx_record_line_json_path_line ON record_line_json_path(line_id, source_id);
+CREATE INDEX idx_record_line_json_path_item ON record_line_json_path(request_id, path);
+
+CREATE TABLE api_item_error (
+    request_id INTEGER NOT NULL REFERENCES api_response(request_id) ON DELETE CASCADE,
+    path TEXT NOT NULL CHECK (length(trim(path)) > 0),
+    reason TEXT NOT NULL CHECK (length(trim(reason)) > 0),
+    PRIMARY KEY (request_id, path)
+);
+
+-- What a download's responses were read as. One that is only kept, and was never read, has no row.
+CREATE TABLE api_download_reading (
+    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source_api_download(source_id) ON DELETE CASCADE,
+    content TEXT NOT NULL CHECK (length(content) = 64)
+);
+
+-- What went wrong while downloading, in words that hold no secret.
+CREATE TABLE api_download_error (
+    source_id INTEGER NOT NULL REFERENCES source_api_download(source_id) ON DELETE CASCADE,
+    position INTEGER NOT NULL CHECK (position >= 0),
+    message TEXT NOT NULL CHECK (length(trim(message)) > 0),
+    PRIMARY KEY (source_id, position)
+) WITHOUT ROWID;
+
+CREATE TABLE api_download_identity (
+    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source_api_download(source_id) ON DELETE CASCADE,
+    download_key TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE api_request_reading (
+    request_id INTEGER PRIMARY KEY NOT NULL REFERENCES api_request(id) ON DELETE CASCADE,
+    request_name TEXT NOT NULL,
+    scopes TEXT NOT NULL
+);

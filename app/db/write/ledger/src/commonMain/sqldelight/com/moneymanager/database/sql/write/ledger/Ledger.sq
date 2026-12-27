@@ -1,0 +1,149 @@
+renewMark:
+UPDATE database_mark SET mark = lower(hex(randomblob(16))) WHERE id = 1;
+
+insertSource:
+INSERT INTO source (produced_at) VALUES (?);
+
+insertFile:
+INSERT INTO source_file (source_id, name, checksum) VALUES (?, ?, ?);
+
+insertRow:
+INSERT INTO sheet_row (source_id, sheet, row_number) VALUES (?, ?, ?);
+
+insertCell:
+INSERT INTO sheet_cell (source_id, sheet, row_number, column_number, value) VALUES (?, ?, ?, ?, ?);
+
+insertRecord:
+INSERT INTO transaction_record (source_id, event_date, description) VALUES (?, ?, ?);
+
+insertLine:
+INSERT INTO record_line (record_id, source_id, position, standing, account, asset, amount) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+linkRow:
+INSERT INTO record_line_row (line_id, source_id, sheet, row_number) VALUES (?, ?, ?, ?);
+
+linkCell:
+INSERT INTO record_line_cell (line_id, source_id, sheet, row_number, column_number) VALUES (?, ?, ?, ?, ?);
+
+insertChange:
+INSERT INTO change (happened_at, device_id) VALUES (?, ?);
+
+-- If a change does two things to a source, it ends as the last one left it.
+linkChange:
+INSERT INTO change_source (change_id, source_id, action) VALUES (?, ?, ?)
+ON CONFLICT (change_id, source_id) DO UPDATE SET action = excluded.action;
+
+insertTransaction:
+INSERT INTO ledger_transaction (event_date, timestamp, date_only, description) VALUES (?, ?, ?, ?);
+
+deleteTransaction:
+DELETE FROM ledger_transaction WHERE id = ?;
+
+matchRecord:
+INSERT OR REPLACE INTO transaction_record_match (record_id, transaction_id) VALUES (?, ?);
+
+insertLeg:
+INSERT INTO leg (transaction_id, account, asset, amount, event_date, timestamp, date_only) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+matchLine:
+INSERT INTO record_line_match (line_id, leg_id) VALUES (?, ?);
+
+deleteTransactionLegs:
+DELETE FROM leg WHERE transaction_id = ?;
+
+clearAssetSetAside:
+DELETE FROM record_set_aside WHERE reason = 'Unresolved asset';
+
+setAsideUnresolvedAssets:
+INSERT OR IGNORE INTO record_set_aside (record_id, reason, event_record_id)
+SELECT DISTINCT transaction_record.id, 'Unresolved asset', transaction_record.id FROM transaction_record
+JOIN record_line ON record_line.record_id = transaction_record.id
+JOIN record_line_asset_record ON record_line_asset_record.record_line_id = record_line.id
+WHERE record_line.standing <> 'STATED' AND NOT EXISTS (
+    SELECT 1 FROM record_line_asset WHERE record_line_asset.record_line_id = record_line.id
+)
+AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id);
+
+updateRecord:
+UPDATE transaction_record SET event_date = ?, description = ? WHERE id = ?;
+
+updateLine:
+UPDATE record_line SET position = ?, standing = ?, account = ?, asset = ?, amount = ? WHERE id = ?;
+
+parkLines:
+UPDATE record_line SET position = -position - 1 WHERE record_id = ?;
+
+clearLineRows:
+DELETE FROM record_line_row WHERE line_id = ?;
+
+clearPayPeriod:
+DELETE FROM record_pay_period WHERE record_id = ?;
+
+savePayPeriod:
+INSERT INTO record_pay_period (record_id, first_date, last_date, year_start) VALUES (?, ?, ?, ?);
+
+clearRecordAttributes:
+DELETE FROM record_attribute WHERE record_id = ?;
+
+clearRecordIdentifiers:
+DELETE FROM transaction_record_identifier WHERE record_id = ?;
+
+clearRecordWindow:
+DELETE FROM record_matching_window WHERE record_id = ?;
+
+clearRecordInstant:
+DELETE FROM record_instant WHERE record_id = ?;
+
+removeRecord:
+DELETE FROM transaction_record WHERE id = ?;
+
+updateSourceTime:
+UPDATE source SET produced_at = ? WHERE id = ?;
+
+updateTransaction:
+UPDATE ledger_transaction SET event_date = ?, timestamp = ?, date_only = ?, description = ? WHERE id = ?;
+
+unmatchTransaction:
+DELETE FROM transaction_record_match WHERE transaction_id = ?;
+
+voidTransaction:
+INSERT OR REPLACE INTO void_transaction (transaction_id, reason) VALUES (?, ?);
+
+clearVoidTransaction:
+DELETE FROM void_transaction WHERE transaction_id = ?;
+
+markLineExchanged:
+INSERT OR IGNORE INTO record_line_exchanged (record_line_id) VALUES (?);
+
+clearLineExchanged:
+DELETE FROM record_line_exchanged WHERE record_line_id = ?;
+
+saveLineFee:
+INSERT OR REPLACE INTO record_line_fee (record_line_id, charged_line_id) VALUES (?, ?);
+
+clearLineFee:
+DELETE FROM record_line_fee WHERE record_line_id = ?;
+
+insertSubLeg:
+INSERT INTO sub_leg (leg_id, position, description, amount) VALUES (?, ?, ?, ?);
+
+saveWorkedOut:
+INSERT INTO leg_worked_out (leg_id, explanation) VALUES (?, ?);
+
+setAside:
+INSERT OR REPLACE INTO record_set_aside (record_id, reason, event_record_id) VALUES (?, ?, ?);
+
+clearWorkedOutSetAside:
+DELETE FROM record_set_aside WHERE reason IN ?;
+
+saveVoidRecord:
+INSERT OR REPLACE INTO void_record (record_id, reason) VALUES (?, ?);
+
+clearVoidRecord:
+DELETE FROM void_record WHERE record_id = ?;
+
+saveOnlyItemises:
+INSERT INTO record_only_itemises (record_id) VALUES (?);
+
+clearOnlyItemises:
+DELETE FROM record_only_itemises WHERE record_id = ?;

@@ -1,7 +1,7 @@
 package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.importengineapi.AnswerAccount
@@ -54,7 +54,7 @@ class NarrowWorkTest {
         }
 
     /** Previews one change, and saves it to [keep] it if it can be. */
-    private suspend fun MoneyManagerDatabase.tried(
+    private suspend fun LedgerDatabase.tried(
         random: Random,
         step: Int,
         keep: Boolean,
@@ -64,16 +64,24 @@ class NarrowWorkTest {
         return ready && keep && preview.confirm().status == RequestStatus.SAVED
     }
 
-    private suspend fun MoneyManagerDatabase.somethingToChange(
+    private suspend fun LedgerDatabase.somethingToChange(
         random: Random,
         step: Int,
     ): ImportRequest? {
         val at = ChangeStamp(NOW + (step + 1).days, SAMPLE_DEVICE)
         val accounts = listedEntities(EntityKind.ACCOUNT)
         val assets = listedEntities(EntityKind.ASSET)
-        val records = reportQueries.reportRecords().awaitAsList().map { it.id }
-        val lines = ledgerQueries.matchingLineAccounts().awaitAsList().map { it.record_line_id }
-        val merges = decisionsQueries.activeDecisions().awaitAsList()
+        val records =
+            read.reportQueries
+                .reportRecords()
+                .awaitAsList()
+                .map { it.id }
+        val lines =
+            read.ledgerQueries
+                .matchingLineAccounts()
+                .awaitAsList()
+                .map { it.record_line_id }
+        val merges = read.decisionsQueries.activeDecisions().awaitAsList()
 
         fun account() = accounts.random(random).first
         return when (step % KINDS) {

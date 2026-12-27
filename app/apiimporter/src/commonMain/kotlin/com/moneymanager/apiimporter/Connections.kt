@@ -9,10 +9,10 @@ import com.moneymanager.credentialvault.VaultState
 import com.moneymanager.csvimporter.ServerNotAllowedException
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.csvimporter.secretServers
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.registerConnection
 import com.moneymanager.database.removeConnection
 import com.moneymanager.database.renameConnection
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.rules.Connect
 import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.importengineapi.DownloadBatch
@@ -38,7 +38,7 @@ data class Connection(
 
 /** A login's public identity lives in the ledger; its proof of identity lives in the vault. */
 class Connections(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
     private val vault: CredentialVault,
     private val clock: () -> Instant = { Clock.System.now() },
 ) {
@@ -48,11 +48,17 @@ class Connections(
     ): Connection =
         database.transactionWithResult {
             require(name.isNotBlank())
-            val stored = database.strategiesQueries.strategyByName(strategyName).awaitAsOne()
+            val stored =
+                database.read.strategiesQueries
+                    .strategyByName(strategyName)
+                    .awaitAsOne()
             val strategy = readStrategy(stored.name, stored.definition)
             requireNotNull(strategy.api) { "This strategy does not download" }
             database.registerConnection(name, stored.id)
-            val saved = database.strategiesQueries.connectionByName(name.trim()).awaitAsOne()
+            val saved =
+                database.read.strategiesQueries
+                    .connectionByName(name.trim())
+                    .awaitAsOne()
             Connection(saved.id, saved.name, strategy)
         }
 
@@ -127,11 +133,11 @@ class Connections(
     ) {
         database.transaction {
             if (unasked) {
-                database.strategiesQueries.setConnectionUnasked(connection.id)
+                database.write.strategiesQueries.setConnectionUnasked(connection.id)
             } else {
-                database.strategiesQueries.clearConnectionUnasked(connection.id)
+                database.write.strategiesQueries.clearConnectionUnasked(connection.id)
             }
-            database.ledgerQueries.renewMark()
+            database.write.ledgerQueries.renewMark()
         }
     }
 
@@ -141,10 +147,15 @@ class Connections(
         return bundle.apiCredentials.mapNotNull { credential ->
             val name = credential.connectionName ?: return@mapNotNull null
             val stored =
-                database.strategiesQueries.strategyByName(credential.strategyName).awaitAsOneOrNull()
+                database.read.strategiesQueries
+                    .strategyByName(credential.strategyName)
+                    .awaitAsOneOrNull()
                     ?: return@mapNotNull null
             if (readStrategy(stored.name, stored.definition).api == null) return@mapNotNull null
-            val existing = database.strategiesQueries.connectionByName(name).awaitAsOneOrNull()
+            val existing =
+                database.read.strategiesQueries
+                    .connectionByName(name)
+                    .awaitAsOneOrNull()
             if (existing != null) return@mapNotNull null
             register(name, stored.name)
         }
@@ -260,13 +271,13 @@ class Connections(
         full: Boolean = false,
     ): PreparedDownload {
         val previous =
-            database.strategiesQueries
+            database.read.strategiesQueries
                 .downloadsForConnection(connection.id)
                 .awaitAsList()
                 .flatMap { database.keptResponses(it) }
         val earlier = connection.strategy.itemsByRequest(previous)
         val coverage =
-            database.downloadsQueries.coverageForConnection(connection.id).awaitAsList().associate { row ->
+            database.read.downloadsQueries.coverageForConnection(connection.id).awaitAsList().associate { row ->
                 row.endpoint_key to Instant.fromEpochMilliseconds(checkNotNull(row.covers_until))
             }
         val downloaded = downloader(connection, http).download(coverage, earlier, full)
@@ -278,18 +289,22 @@ class Connections(
  * The connections that are offered, and with [removed] also those whose downloads are all that is left of them; or only
  * the one with [id], so that another whose strategy can't be read doesn't matter.
  */
-suspend fun MoneyManagerDatabase.connections(
+suspend fun LedgerDatabase.connections(
     removed: Boolean = false,
     id: Long? = null,
 ): List<Connection> {
-    val unasked = strategiesQueries.unaskedConnections().awaitAsList().toSet()
+    val unasked =
+        read.strategiesQueries
+            .unaskedConnections()
+            .awaitAsList()
+            .toSet()
     val rows =
-        strategiesQueries
+        read.strategiesQueries
             .connections()
             .awaitAsList()
             .filter { (removed || !it.removed) && (id == null || it.id == id) }
     return rows.map { row ->
-        val stored = strategiesQueries.strategyByName(row.strategy_name).awaitAsOne()
+        val stored = read.strategiesQueries.strategyByName(row.strategy_name).awaitAsOne()
         Connection(row.id, row.name, readStrategy(stored.name, stored.definition), row.id in unasked)
     }
 }
@@ -298,7 +313,7 @@ suspend fun MoneyManagerDatabase.connections(
  * The stored download [source] of [connection], read again from the responses that were kept, with the strategy as it is
  * now. The provider isn't asked.
  */
-suspend fun MoneyManagerDatabase.readStoredDownload(
+suspend fun LedgerDatabase.readStoredDownload(
     connection: Connection,
     source: Long,
     key: String,
@@ -306,7 +321,7 @@ suspend fun MoneyManagerDatabase.readStoredDownload(
 ): DownloadBatch {
     // Every request is listed, also one without a response, so that each keeps its number.
     val exchanges =
-        downloadsQueries.storedDownloadRequests(source).awaitAsList().map { row ->
+        read.downloadsQueries.storedDownloadRequests(source).awaitAsList().map { row ->
             Exchange(
                 row.request_name,
                 row.method,
@@ -320,7 +335,7 @@ suspend fun MoneyManagerDatabase.readStoredDownload(
             )
         }
     val before =
-        strategiesQueries
+        read.strategiesQueries
             .downloadsForConnection(connection.id)
             .awaitAsList()
             .filter { it < source }

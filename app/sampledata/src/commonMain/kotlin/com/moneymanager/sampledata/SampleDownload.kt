@@ -18,7 +18,7 @@ internal suspend fun SampleContext.addDownload() {
     val saved = StrategyFiles(database).add(StrategyJson.write(strategy))
     val connection = database.registerConnection("Monzo joint", saved)
     check(
-        database.strategiesQueries
+        database.read.strategiesQueries
             .connectionByName("Monzo joint")
             .awaitAsOne()
             .id == connection,

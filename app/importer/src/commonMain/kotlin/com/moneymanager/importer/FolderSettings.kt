@@ -2,7 +2,7 @@ package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.Device
 
 // Folders arrange where files are found, so what is done here has no history: changing it back is the undo.
@@ -22,7 +22,7 @@ fun readablePath(path: String): String? = path.takeUnless { it.startsWith("conte
  * Adds a folder on [device]'s own disk, to be looked through for new files. A folder that is there already is left as it
  * is.
  */
-suspend fun MoneyManagerDatabase.addLocalFolder(
+suspend fun LedgerDatabase.addLocalFolder(
     name: String,
     path: String,
     device: Device,
@@ -30,68 +30,71 @@ suspend fun MoneyManagerDatabase.addLocalFolder(
     require(name.isNotBlank()) { "The folder needs a name" }
     require(path.isNotBlank()) { "The folder needs a place" }
     transaction {
-        val folders = importFoldersQueries
-        folders.registerDevice(device.installation, device.name)
-        if (folders.localFoldersForDevice(device.installation).awaitAsList().any { it.path == path }) return@transaction
-        val id = folders.deviceByInstallation(device.installation).awaitAsOne().id
-        folders.insertFolder(name.trim())
-        folders.saveLocalFolder(ledgerQueries.lastId().awaitAsOne(), id, path)
-        ledgerQueries.renewMark()
+        val foldersReads = read.importFoldersQueries
+        val foldersWrites = write.importFoldersQueries
+        foldersWrites.registerDevice(device.installation, device.name)
+        if (foldersReads.localFoldersForDevice(device.installation).awaitAsList().any { it.path == path }) return@transaction
+        val id = foldersReads.deviceByInstallation(device.installation).awaitAsOne().id
+        foldersWrites.insertFolder(name.trim())
+        foldersWrites.saveLocalFolder(read.ledgerQueries.lastId().awaitAsOne(), id, path)
+        write.ledgerQueries.renewMark()
     }
 }
 
 /** Adds a folder of Google Drive, by the id that Drive gives it. One that is there already is left as it is. */
-suspend fun MoneyManagerDatabase.addDriveFolder(
+suspend fun LedgerDatabase.addDriveFolder(
     name: String,
     driveId: String,
 ) {
     require(name.isNotBlank()) { "The folder needs a name" }
     require(driveId.isNotBlank()) { "The folder needs a place" }
     transaction {
-        val folders = importFoldersQueries
-        if (folders.driveFolders().awaitAsList().any { it.drive_id == driveId }) return@transaction
-        folders.insertFolder(name.trim())
-        folders.saveDriveFolder(ledgerQueries.lastId().awaitAsOne(), driveId)
-        ledgerQueries.renewMark()
+        val foldersReads = read.importFoldersQueries
+        val foldersWrites = write.importFoldersQueries
+        if (foldersReads.driveFolders().awaitAsList().any { it.drive_id == driveId }) return@transaction
+        foldersWrites.insertFolder(name.trim())
+        foldersWrites.saveDriveFolder(read.ledgerQueries.lastId().awaitAsOne(), driveId)
+        write.ledgerQueries.renewMark()
     }
 }
 
 /** Says that the folder [folder] is at [path] on [device] now, whichever device had it. */
-suspend fun MoneyManagerDatabase.moveLocalFolder(
+suspend fun LedgerDatabase.moveLocalFolder(
     folder: Long,
     path: String,
     device: Device,
 ) {
     require(path.isNotBlank()) { "The folder needs a place" }
     changingFolder {
-        val folders = importFoldersQueries
-        folders.registerDevice(device.installation, device.name)
-        val id = folders.deviceByInstallation(device.installation).awaitAsOne().id
-        folders.saveLocalFolder(folder, id, path)
+        val foldersReads = read.importFoldersQueries
+        val foldersWrites = write.importFoldersQueries
+        foldersWrites.registerDevice(device.installation, device.name)
+        val id = foldersReads.deviceByInstallation(device.installation).awaitAsOne().id
+        foldersWrites.saveLocalFolder(folder, id, path)
     }
 }
 
 /** Says that [folder] is the folder [driveId] of Google Drive now. */
-suspend fun MoneyManagerDatabase.moveDriveFolder(
+suspend fun LedgerDatabase.moveDriveFolder(
     folder: Long,
     driveId: String,
 ) {
     require(driveId.isNotBlank()) { "The folder needs a place" }
-    changingFolder { importFoldersQueries.saveDriveFolder(folder, driveId) }
+    changingFolder { write.importFoldersQueries.saveDriveFolder(folder, driveId) }
 }
 
 /** Stops looking in [folder]. What came from it stays. */
-suspend fun MoneyManagerDatabase.removeFolder(folder: Long) {
-    changingFolder { importFoldersQueries.removeFolder(folder) }
+suspend fun LedgerDatabase.removeFolder(folder: Long) {
+    changingFolder { write.importFoldersQueries.removeFolder(folder) }
 }
 
 /** Whether new files of [folder] are added without asking. */
-suspend fun MoneyManagerDatabase.setFolderUnasked(
+suspend fun LedgerDatabase.setFolderUnasked(
     folder: Long,
     unasked: Boolean,
 ) {
     changingFolder {
-        if (unasked) importFoldersQueries.setFolderUnasked(folder) else importFoldersQueries.clearFolderUnasked(folder)
+        if (unasked) write.importFoldersQueries.setFolderUnasked(folder) else write.importFoldersQueries.clearFolderUnasked(folder)
     }
 }
 
@@ -99,47 +102,47 @@ suspend fun MoneyManagerDatabase.setFolderUnasked(
  * The account that the files at [path] in [folder] are for, when they don't say. [path] is empty for the whole folder.
  * With none, they are for that of the folder around them.
  */
-suspend fun MoneyManagerDatabase.setFolderAccount(
+suspend fun LedgerDatabase.setFolderAccount(
     folder: Long,
     path: String,
     account: Long?,
 ) {
     changingFolder {
         if (account == null) {
-            importFoldersQueries.clearFolderAccount(folder, path)
+            write.importFoldersQueries.clearFolderAccount(folder, path)
         } else {
-            importFoldersQueries.setFolderAccount(folder, path, account)
+            write.importFoldersQueries.setFolderAccount(folder, path, account)
         }
     }
 }
 
 /** Leaves the file or folder at [path] in [folder] out: it is no longer new, and isn't fetched again. */
-suspend fun MoneyManagerDatabase.leaveOutPath(
+suspend fun LedgerDatabase.leaveOutPath(
     folder: Long,
     path: String,
 ) {
     require(path.isNotBlank()) { "A whole folder is removed, not left out" }
     changingFolder {
-        importFoldersQueries.skipFolderPath(folder, path)
-        importFoldersQueries
+        write.importFoldersQueries.skipFolderPath(folder, path)
+        read.importFoldersQueries
             .notAdded(folder)
             .awaitAsList()
             .filter { it.path == path || it.path.startsWith("$path/") }
-            .forEach { importFoldersQueries.forgetNotAdded(folder, it.file_key) }
+            .forEach { write.importFoldersQueries.forgetNotAdded(folder, it.file_key) }
     }
 }
 
 /** Looks at [path] in [folder] again at the next look. */
-suspend fun MoneyManagerDatabase.includePath(
+suspend fun LedgerDatabase.includePath(
     folder: Long,
     path: String,
 ) {
-    changingFolder { importFoldersQueries.unskipFolderPath(folder, path) }
+    changingFolder { write.importFoldersQueries.unskipFolderPath(folder, path) }
 }
 
-private suspend fun MoneyManagerDatabase.changingFolder(change: suspend () -> Unit) {
+private suspend fun LedgerDatabase.changingFolder(change: suspend () -> Unit) {
     transaction {
         change()
-        ledgerQueries.renewMark()
+        write.ledgerQueries.renewMark()
     }
 }

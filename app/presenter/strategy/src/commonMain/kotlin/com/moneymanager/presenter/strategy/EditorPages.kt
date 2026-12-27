@@ -126,7 +126,7 @@ class EditorPages(
         val columns = allowed?.let { newColumns(checkNotNull(sampled), it) }.orEmpty()
         val text =
             readable?.let { StrategyJson.write(it) }
-                ?: database.strategiesQueries
+                ?: database.read.strategiesQueries
                     .strategyByName(name)
                     .awaitAsOneOrNull()
                     ?.definition
@@ -158,7 +158,7 @@ class EditorPages(
 
     /** Every file and download that was read with the strategy [name], the newest first. */
     suspend fun readWith(name: String): List<SampleChoice> =
-        database.strategiesQueries
+        database.read.strategiesQueries
             .sourcesReadWithStrategy(name)
             .awaitAsList()
             .asReversed()
@@ -175,7 +175,10 @@ class EditorPages(
 
     private suspend fun sourceFile(source: Long): SourceFile? {
         val file = SourceQueries(database).overview(source)?.source?.name ?: return null
-        val bytes = database.filesQueries.originalFile(source).awaitAsOneOrNull() ?: return null
+        val bytes =
+            database.read.filesQueries
+                .originalFile(source)
+                .awaitAsOneOrNull() ?: return null
         return SourceFile(file, bytes)
     }
 
@@ -247,12 +250,12 @@ class EditorPages(
     /** The responses of [sample], if it is a download. */
     suspend fun download(sample: SampleChoice): OpenedDownload? {
         val connection =
-            database.downloadsQueries
+            database.read.downloadsQueries
                 .downloadOfSource(sample.source)
                 .awaitAsOneOrNull()
                 ?.connection_id ?: return null
         val before =
-            database.strategiesQueries
+            database.read.strategiesQueries
                 .downloadsForConnection(connection)
                 .awaitAsList()
                 .filter { it < sample.source }
@@ -303,10 +306,15 @@ class EditorPages(
 
     /** The file of [sample] as it was added, with the account that was chosen for it, or that all its own lines are on. */
     suspend fun file(sample: SampleChoice): OpenedFile? {
-        val bytes = database.filesQueries.originalFile(sample.source).awaitAsOneOrNull() ?: return null
+        val bytes =
+            database.read.filesQueries
+                .originalFile(sample.source)
+                .awaitAsOneOrNull() ?: return null
         val account =
-            database.strategiesQueries.chosenAccount(sample.source).awaitAsOneOrNull()
-                ?: database.strategiesQueries
+            database.read.strategiesQueries
+                .chosenAccount(sample.source)
+                .awaitAsOneOrNull()
+                ?: database.read.strategiesQueries
                     .ownLineAccounts(sample.source)
                     .awaitAsList()
                     .singleOrNull()
@@ -315,7 +323,7 @@ class EditorPages(
                 AccountRecord(
                     listOf(
                         Fact(
-                            database.entitiesQueries
+                            database.read.entitiesQueries
                                 .entityName(it)
                                 .awaitAsOneOrNull()
                                 .orEmpty(),
@@ -332,7 +340,7 @@ class EditorPages(
         val stored = files.stored()
         val own = stored.filterIsInstance<StoredStrategy.Readable>().map { it.strategy }
         val names =
-            database.queriesQueries
+            database.read.queriesQueries
                 .strategyList()
                 .awaitAsList()
                 .map { it.name.lowercase() }

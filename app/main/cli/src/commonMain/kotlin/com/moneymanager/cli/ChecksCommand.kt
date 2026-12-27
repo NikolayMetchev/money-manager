@@ -8,7 +8,7 @@ import com.github.ajalt.clikt.core.requireObject
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.mordant.table.table
 import com.moneymanager.database.Ledger
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.Device
 import com.moneymanager.presenter.checks.ChecksPages
@@ -186,13 +186,13 @@ internal class ChecksCommand : SuspendingCliktCommand(name = "checks") {
     }
 
     private suspend fun differences(
-        database: MoneyManagerDatabase,
+        database: LedgerDatabase,
         queries: CheckQueries,
         name: String,
     ): ComparisonDiffJson {
         val compared = queries.comparison(name).compared
         val accounts =
-            database.queriesQueries
+            database.read.queriesQueries
                 .allAccountNames()
                 .awaitAsList()
                 .associate { it.id to it.name }

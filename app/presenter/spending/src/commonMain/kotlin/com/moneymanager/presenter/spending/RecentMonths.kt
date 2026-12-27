@@ -1,7 +1,7 @@
 package com.moneymanager.presenter.spending
 
 import com.moneymanager.coroutines.ioDispatcher
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.query.AssetKey
 import com.moneymanager.query.SetupQueries
@@ -47,7 +47,7 @@ data class RecentMonths(
 
 /** Null when there is no payment to say anything about. */
 suspend fun recentMonths(
-    database: MoneyManagerDatabase,
+    database: LedgerDatabase,
     today: LocalDate,
     people: Set<Long>,
 ): RecentMonths? =

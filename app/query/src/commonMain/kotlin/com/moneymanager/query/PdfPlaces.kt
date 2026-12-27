@@ -2,7 +2,7 @@ package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 
 /** Where on its page a line is, in hundredths of a point from the top left corner. */
 data class PageBox(
@@ -33,7 +33,7 @@ data class PdfPlace(
 
 /** The pages of the PDFs that are kept, as Why shows them. */
 class PdfQueries(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
 ) {
     /**
      * The page of the row [row] that the cells in [used] were found on, or else the page of the row's first cell. Null if
@@ -46,23 +46,28 @@ class PdfQueries(
         used: Set<Long>,
     ): PdfPlace? =
         database.transactionWithResult {
-            val found = database.queriesQueries.pdfRowLines(source, sheet, row).awaitAsList()
+            val found =
+                database.read.queriesQueries
+                    .pdfRowLines(source, sheet, row)
+                    .awaitAsList()
             val reading =
                 found.firstOrNull()?.reading_id
-                    ?: database.filesQueries.pdfSheetReading(source, sheet).awaitAsOneOrNull()
+                    ?: database.read.filesQueries
+                        .pdfSheetReading(source, sheet)
+                        .awaitAsOneOrNull()
                     ?: return@transactionWithResult null
             val marked = found.filter { it.column_number in used }
             val page = (marked.firstOrNull() ?: found.firstOrNull())?.page ?: 0L
             val numbers = marked.filter { it.page == page }.map { it.line }.toSet()
             val method =
-                database.filesQueries
+                database.read.filesQueries
                     .pdfPages(reading)
                     .awaitAsList()
                     .firstOrNull { it.page == page }
                     ?.method
                     .orEmpty()
             val lines =
-                database.queriesQueries.pdfPageLines(reading, page).awaitAsList().map {
+                database.read.queriesQueries.pdfPageLines(reading, page).awaitAsList().map {
                     val box = PageBox(it.left_edge, it.top_edge, it.right_edge, it.bottom_edge).takeIf { box -> box.left >= 0 }
                     PageLine(it.line, it.text, box, it.line in numbers)
                 }
@@ -73,7 +78,7 @@ class PdfQueries(
     suspend fun pageCount(source: Long): Int =
         database.transactionWithResult {
             val reading = reading(source) ?: return@transactionWithResult 0
-            database.filesQueries
+            database.read.filesQueries
                 .pdfPages(reading)
                 .awaitAsList()
                 .size
@@ -87,12 +92,12 @@ class PdfQueries(
         database.transactionWithResult {
             val reading = reading(source) ?: return@transactionWithResult null
             val page =
-                database.filesQueries
+                database.read.filesQueries
                     .pdfPages(reading)
                     .awaitAsList()
                     .getOrNull(index) ?: return@transactionWithResult null
             val lines =
-                database.queriesQueries.pdfPageLines(reading, page.page).awaitAsList().map {
+                database.read.queriesQueries.pdfPageLines(reading, page.page).awaitAsList().map {
                     val box = PageBox(it.left_edge, it.top_edge, it.right_edge, it.bottom_edge).takeIf { box -> box.left >= 0 }
                     PageLine(it.line, it.text, box, used = false)
                 }
@@ -101,12 +106,22 @@ class PdfQueries(
 
     /** The reading that the rows were made of, or else the latest, as of a file that nothing recognised. */
     private suspend fun reading(source: Long): Long? =
-        database.filesQueries.pdfSheetReading(source, 0).awaitAsOneOrNull()
-            ?: database.queriesQueries.latestPdfReading(source).awaitAsOneOrNull()
+        database.read.filesQueries
+            .pdfSheetReading(source, 0)
+            .awaitAsOneOrNull()
+            ?: database.read.queriesQueries
+                .latestPdfReading(source)
+                .awaitAsOneOrNull()
 
     /** The first bytes of the file in hexadecimal, or null if it isn't kept. */
-    suspend fun start(source: Long): String? = database.queriesQueries.fileStart(source).awaitAsOneOrNull()
+    suspend fun start(source: Long): String? =
+        database.read.queriesQueries
+            .fileStart(source)
+            .awaitAsOneOrNull()
 
     /** The file as it arrived. */
-    suspend fun bytes(source: Long): ByteArray? = database.filesQueries.originalFile(source).awaitAsOneOrNull()
+    suspend fun bytes(source: Long): ByteArray? =
+        database.read.filesQueries
+            .originalFile(source)
+            .awaitAsOneOrNull()
 }

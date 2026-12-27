@@ -1,10 +1,10 @@
 package com.moneymanager.importer
 
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.removeHolidayCalendar
 import com.moneymanager.database.saveHolidayCalendar
 import com.moneymanager.database.setLedgerDefaultCurrency
 import com.moneymanager.database.setLedgerDefaultLocation
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.importengineapi.Edit
 
@@ -13,7 +13,7 @@ import com.moneymanager.importengineapi.Edit
  * change of the engine, after which everything is matched again (docs/v2/design/ui/setup-imports.md, "Locations"). A change
  * that leaves every payment as it was is taken out again.
  */
-internal suspend fun MoneyManagerDatabase.placeEdit(
+internal suspend fun LedgerDatabase.placeEdit(
     edit: Edit,
     at: ChangeStamp,
 ) {

@@ -55,14 +55,20 @@ private class Waiting(
 suspend fun TransactionQueries.notCounted(filter: TransactionFilter = TransactionFilter()): List<NotCounted> =
     database.transactionWithResult {
         if (filter.category != null || filter.attribute != null) return@transactionWithResult emptyList()
-        val records = database.queriesQueries.setAsideList(Long.MAX_VALUE).awaitAsList()
+        val records =
+            database.read.queriesQueries
+                .setAsideList(Long.MAX_VALUE)
+                .awaitAsList()
         if (records.isEmpty()) return@transactionWithResult emptyList()
         val lines =
             records
                 .map { it.record_id }
                 .chunked(IN_LIMIT)
-                .flatMap { database.queriesQueries.questionLines(it).awaitAsList() }
-                .groupBy({ it.record_id }) {
+                .flatMap {
+                    database.read.queriesQueries
+                        .questionLines(it)
+                        .awaitAsList()
+                }.groupBy({ it.record_id }) {
                     Line(
                         it.account_id,
                         it.account_name ?: it.account,

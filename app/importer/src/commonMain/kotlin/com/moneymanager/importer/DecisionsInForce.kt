@@ -2,7 +2,7 @@ package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.observationmatcher.ChosenFact
 import com.moneymanager.observationmatcher.Decided
 import com.moneymanager.observationmatcher.Moment
@@ -25,8 +25,8 @@ internal data class DecisionsInForce(
     val exchanged: Set<Long>,
 )
 
-internal suspend fun MoneyManagerDatabase.decisionsInForce(): DecisionsInForce {
-    val queries = decisionsQueries
+internal suspend fun LedgerDatabase.decisionsInForce(): DecisionsInForce {
+    val queries = read.decisionsQueries
     val amounts =
         queries.amountsInForce().awaitAsList().associate {
             it.record_line_id to Decided(fromLedgerUnits(it.amount), Word(it.decision_id, it.age))
@@ -53,9 +53,13 @@ internal suspend fun MoneyManagerDatabase.decisionsInForce(): DecisionsInForce {
     val voids = queries.voidsInForce().awaitAsList().associate { it.record_id to Decided(it.reason, Word(it.decision_id, it.age)) }
     val happened = queries.happenedInForce().awaitAsList().associate { it.record_id to Word(it.decision_id, it.age) }
     val unknown = queries.differencesUnknownInForce().awaitAsList().associate { it.record_id to it.decision_id }
-    val merges = entitiesQueries.activeMerges().awaitAsList().associate { it.entity_id to it.into_entity_id }
+    val merges =
+        read.entitiesQueries
+            .activeMerges()
+            .awaitAsList()
+            .associate { it.entity_id to it.into_entity_id }
     val accounts =
-        reconciliationQueries
+        read.reconciliationQueries
             .lineAccountsInForce()
             .awaitAsList()
             .associate { it.record_line_id to Decided(followEntityMerge(it.account_id, merges), Word(it.decision_id, it.age)) }

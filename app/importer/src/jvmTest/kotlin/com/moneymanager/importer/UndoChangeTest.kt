@@ -3,7 +3,7 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.EventTime
 import com.moneymanager.domain.model.Gap
@@ -163,22 +163,22 @@ class UndoChangeTest {
             assertEquals("There is no change 99", assertFailsWith<IllegalArgumentException> { database.undoRequest(99, TIME) }.message)
         }
 
-    private suspend fun MoneyManagerDatabase.undoLast() = save(undoRequest(changes().last(), TIME))
+    private suspend fun LedgerDatabase.undoLast() = save(undoRequest(changes().last(), TIME))
 
-    private suspend fun MoneyManagerDatabase.refused(change: Long): UndoPlan.Refused = assertIs<UndoPlan.Refused>(planUndo(change, TIME))
+    private suspend fun LedgerDatabase.refused(change: Long): UndoPlan.Refused = assertIs<UndoPlan.Refused>(planUndo(change, TIME))
 
-    private suspend fun MoneyManagerDatabase.pound(): Long =
-        entitiesQueries
+    private suspend fun LedgerDatabase.pound(): Long =
+        read.entitiesQueries
             .entitiesOfKind("ASSET")
             .awaitAsList()
             .single()
             .id
 
     /** Everything a person sees of the ledger: payments, amounts, and what is known of each account and person. */
-    private suspend fun MoneyManagerDatabase.shown(): Map<String, Any> =
+    private suspend fun LedgerDatabase.shown(): Map<String, Any> =
         buildMap {
             for (transaction in transactions()) {
-                val stored = ledgerQueries.transaction(transaction).awaitAsOne()
+                val stored = read.ledgerQueries.transaction(transaction).awaitAsOne()
                 put("transaction $transaction", listOf(stored.event_date, stored.description))
             }
             put("legs", legs())

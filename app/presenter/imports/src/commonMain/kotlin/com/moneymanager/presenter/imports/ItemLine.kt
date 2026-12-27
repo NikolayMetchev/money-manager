@@ -3,7 +3,7 @@ package com.moneymanager.presenter.imports
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.apiimporter.DownloadedItem
 import com.moneymanager.apiimporter.downloadedItems
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.query.RowFilter
 import com.moneymanager.query.SourceSpot
 import kotlinx.serialization.json.JsonArray
@@ -36,15 +36,24 @@ private class Outcomes(
     val facts: Set<Pair<Long, String>>,
 )
 
-private suspend fun MoneyManagerDatabase.outcomes(source: Long): Outcomes =
+private suspend fun LedgerDatabase.outcomes(source: Long): Outcomes =
     transactionWithResult {
-        val records = queriesQueries.itemPayments(source).awaitAsList()
+        val records = read.queriesQueries.itemPayments(source).awaitAsList()
         Outcomes(
             records.filter { it.transaction_id != 0L }.associate { (it.request_id to it.path) to it.transaction_id },
             records.filter { it.set_aside.isNotEmpty() }.associate { (it.request_id to it.path) to it.set_aside },
-            queriesQueries.itemsUnread(source).awaitAsList().associate { (it.request_id to it.path) to it.reason },
-            queriesQueries.itemsThatAreOrders(source).awaitAsList().mapTo(mutableSetOf()) { it.request_id to it.json_path },
-            queriesQueries.itemFacts(source).awaitAsList().mapTo(mutableSetOf()) { it.request_id to it.path },
+            read.queriesQueries
+                .itemsUnread(source)
+                .awaitAsList()
+                .associate { (it.request_id to it.path) to it.reason },
+            read.queriesQueries
+                .itemsThatAreOrders(source)
+                .awaitAsList()
+                .mapTo(mutableSetOf()) { it.request_id to it.json_path },
+            read.queriesQueries
+                .itemFacts(source)
+                .awaitAsList()
+                .mapTo(mutableSetOf()) { it.request_id to it.path },
         )
     }
 
@@ -64,7 +73,7 @@ private fun <T> Map<Pair<Long, String>, T>.byItem(items: Map<Long, Set<String>>)
         }.toMap()
 
 /** Where [spot] is among all the items of the download [source], counted from 0, or null if it isn't one of them. */
-internal suspend fun MoneyManagerDatabase.itemIndex(
+internal suspend fun LedgerDatabase.itemIndex(
     source: Long,
     spot: SourceSpot,
 ): Int? {
@@ -76,7 +85,11 @@ internal suspend fun MoneyManagerDatabase.itemIndex(
             }
 
             is SourceSpot.Row -> {
-                val request = downloadsQueries.requestIds(source).awaitAsList().getOrNull(spot.position.sheet.toInt())
+                val request =
+                    read.downloadsQueries
+                        .requestIds(source)
+                        .awaitAsList()
+                        .getOrNull(spot.position.sheet.toInt())
                 val first = items.indexOfFirst { it.requestId == request }
                 val at = first + spot.position.row.toInt()
                 if (first >= 0 && items.getOrNull(at)?.requestId == request) at else -1
@@ -89,7 +102,7 @@ internal suspend fun MoneyManagerDatabase.itemIndex(
  * The items of the download [source] that are [filter] and hold [words], in the order that they came, up to [limit] of
  * them.
  */
-internal suspend fun MoneyManagerDatabase.itemLines(
+internal suspend fun LedgerDatabase.itemLines(
     source: Long,
     limit: Int,
     filter: RowFilter,

@@ -2,7 +2,7 @@ package com.moneymanager.test.database
 
 import app.cash.sqldelight.db.use
 import com.moneymanager.database.FileLedgerStore
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.files.readBytes
 import com.moneymanager.sqlite3.driver.fileSqliteDriver
 import kotlinx.io.files.Path
@@ -10,7 +10,7 @@ import kotlinx.io.files.SystemFileSystem
 import kotlinx.io.files.SystemTemporaryDirectory
 import kotlin.random.Random
 
-actual fun testLedgers(onCreate: suspend (MoneyManagerDatabase) -> Unit): TestLedgers {
+actual fun testLedgers(onCreate: suspend (LedgerDatabase) -> Unit): TestLedgers {
     val path = Path(SystemTemporaryDirectory, "mm-ledger-${Random.nextLong().toULong()}.db")
     return TestLedgers(FileLedgerStore(onCreate), path.toString()) { SystemFileSystem.delete(path, mustExist = false) }
 }

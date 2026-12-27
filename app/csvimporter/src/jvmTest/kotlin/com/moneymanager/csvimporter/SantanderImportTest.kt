@@ -1,7 +1,7 @@
 package com.moneymanager.csvimporter
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.Fact
@@ -25,7 +25,7 @@ class SantanderImportTest {
         runTest {
             withInMemoryLedger { database ->
                 assertEquals(RequestStatus.SAVED, database.import().status)
-                val queries = database.entitiesQueries
+                val queries = database.read.entitiesQueries
                 val accounts = queries.entitiesOfKind("ACCOUNT").awaitAsList()
                 assertEquals(
                     setOf(
@@ -63,7 +63,7 @@ class SantanderImportTest {
                     payees.map { Triple("27/03/2021", "-25.00", "BILL PAYMENT VIA FASTER PAYMENT TO $it REFERENCE X , MANDATE NO 1") }
                 val read = readFile(SourceFile("santander.qif", santanderQif(rows), SANTANDER), AT) as FileReading.Read
                 assertEquals(RequestStatus.SAVED, database.applyRequest(ImportRequest(listOf(read.file), AT.onTestDevice())).status)
-                val queries = database.entitiesQueries
+                val queries = database.read.entitiesQueries
                 assertEquals(
                     (payees + "Santander").toSet(),
                     queries
@@ -88,11 +88,27 @@ class SantanderImportTest {
         runTest {
             withInMemoryLedger { database ->
                 database.import()
-                val legs = database.ledgerQueries.allLegs().awaitAsList()
-                val accounts = database.entitiesQueries.entitiesOfKind("ACCOUNT").awaitAsList()
+                val legs =
+                    database.read.ledgerQueries
+                        .allLegs()
+                        .awaitAsList()
+                val accounts =
+                    database.read.entitiesQueries
+                        .entitiesOfKind("ACCOUNT")
+                        .awaitAsList()
                 assertEquals(RequestStatus.SAVED, database.import().status)
-                assertEquals(legs, database.ledgerQueries.allLegs().awaitAsList())
-                assertEquals(accounts, database.entitiesQueries.entitiesOfKind("ACCOUNT").awaitAsList())
+                assertEquals(
+                    legs,
+                    database.read.ledgerQueries
+                        .allLegs()
+                        .awaitAsList(),
+                )
+                assertEquals(
+                    accounts,
+                    database.read.entitiesQueries
+                        .entitiesOfKind("ACCOUNT")
+                        .awaitAsList(),
+                )
             }
         }
 
@@ -107,14 +123,14 @@ class SantanderImportTest {
                 val read = readFile(file, AT) as FileReading.Read
                 assertEquals(RequestStatus.SAVED, database.applyRequest(ImportRequest(listOf(read.file), AT.onTestDevice())).status)
                 val names =
-                    database.entitiesQueries
+                    database.read.entitiesQueries
                         .entitiesOfKind("ACCOUNT")
                         .awaitAsList()
                         .map { it.name }
                 assertEquals(setOf("Revolut", "Santander"), names.toSet())
                 assertEquals(
                     mapOf("Revolut" to "-250", "Santander" to "250"),
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .allLegs()
                         .awaitAsList()
                         .associate { it.account to it.amount },
@@ -132,7 +148,7 @@ class SantanderImportTest {
                 assertEquals(RequestStatus.SAVED, database.applyRequest(ImportRequest(listOf(read.file), AT.onTestDevice())).status)
                 assertEquals(
                     mapOf("Santander" to "-5", "Santander Fees" to "5"),
-                    database.ledgerQueries
+                    database.read.ledgerQueries
                         .allLegs()
                         .awaitAsList()
                         .associate { it.account to it.amount },
@@ -140,7 +156,7 @@ class SantanderImportTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.import() =
+    private suspend fun LedgerDatabase.import() =
         applyRequest(ImportRequest(listOf((readFile(STATEMENT, AT) as FileReading.Read).file), AT.onTestDevice()))
 
     private companion object {

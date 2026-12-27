@@ -1,0 +1,304 @@
+decisionsForReview:
+SELECT decision_unpaired.* FROM decision_unpaired
+WHERE NOT EXISTS (
+    SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision_unpaired.decision_id
+)
+ORDER BY decision_id;
+
+amountCorrectionsForLine:
+SELECT decision_amount.* FROM decision_amount
+WHERE record_line_id = ? ORDER BY decision_id;
+
+activeDecisions:
+SELECT decision_id FROM decision_in_force ORDER BY decision_id;
+
+storedDecision:
+SELECT EXISTS (SELECT 1 FROM decision WHERE id = ?);
+
+recordSource:
+SELECT source_id FROM transaction_record WHERE id = ?;
+
+changeAppVersion:
+SELECT version FROM change_app_version WHERE change_id = ?;
+
+latestRules:
+SELECT rules FROM change_rules ORDER BY change_id DESC LIMIT 1;
+
+anyChange:
+SELECT EXISTS (SELECT 1 FROM change);
+
+transactionMade:
+SELECT change_id FROM transaction_made WHERE transaction_id = ?;
+
+-- Whether this change made the transaction, or how it was before the change is kept already.
+transactionBeforeKnown:
+SELECT EXISTS (SELECT 1 FROM transaction_made WHERE transaction_id = :changed AND change_id = :change_id)
+    OR EXISTS (SELECT 1 FROM transaction_version WHERE transaction_id = :changed AND change_id = :change_id);
+
+transactionVersions:
+SELECT * FROM transaction_version WHERE transaction_id = ? ORDER BY change_id;
+
+-- The versions a change kept of transactions that are still there.
+versionsInChange:
+SELECT transaction_version.transaction_id, transaction_version.content FROM transaction_version
+JOIN ledger_transaction ON ledger_transaction.id = transaction_version.transaction_id
+WHERE transaction_version.change_id = ? ORDER BY transaction_version.transaction_id;
+
+allTransactionVersions:
+SELECT * FROM transaction_version ORDER BY transaction_id, change_id;
+
+-- The records whose transactions a decision about them can alter, without the engine rebuilding them.
+decisionRecords:
+SELECT record_id FROM decision_transaction_record WHERE decision_id = :decision
+UNION SELECT purchase_record_id FROM decision_refund WHERE decision_id = :decision;
+
+-- What undoing a change has to look at.
+decisionsOfChangeInForce:
+SELECT decision_id FROM decision_in_force WHERE change_id = ? ORDER BY decision_id;
+
+changeWithdraws:
+SELECT EXISTS (SELECT 1 FROM decision_withdrawal WHERE change_id = ?);
+
+changeExists:
+SELECT EXISTS (SELECT 1 FROM change WHERE id = ?);
+
+withdrawalChange:
+SELECT change_id FROM decision_withdrawal WHERE decision_id = ?;
+
+lineDecisionDetails:
+SELECT decision_id, 'AMOUNT' AS kind, amount AS detail FROM decision_amount WHERE record_line_id = :line
+UNION ALL SELECT decision_id, 'ACCOUNT', CAST(account_id AS TEXT) FROM decision_account WHERE record_line_id = :line
+UNION ALL SELECT decision_id, 'ASSET', CAST(asset_id AS TEXT) FROM decision_asset WHERE record_line_id = :line
+UNION ALL SELECT decision_id, 'EXCHANGED', '' FROM decision_exchanged WHERE record_line_id = :line
+UNION ALL SELECT decision_id, 'USE_LINE', fact FROM decision_use_line WHERE record_line_id = :line
+ORDER BY decision_id;
+
+decisionSources:
+SELECT source_id FROM decision_source WHERE decision_id = ? ORDER BY source_id;
+
+recordDecisions:
+SELECT decision_id FROM decision_transaction_record WHERE record_id = :record
+UNION SELECT decision_id FROM decision_same_event WHERE other_record_id = :record
+UNION SELECT decision_id FROM decision_refund WHERE purchase_record_id = :record
+UNION SELECT decision_id FROM decision_gap_answer WHERE answer_record_id = :record;
+
+decisionChange:
+SELECT change_id FROM decision WHERE id = ?;
+
+decisionInForce:
+SELECT EXISTS (SELECT 1 FROM decision_in_force WHERE decision_id = ?);
+
+lineRecord:
+SELECT record_id FROM record_line WHERE id = ?;
+
+amountsInForce:
+SELECT decision_amount.decision_id, decision_in_force.age, decision_amount.record_line_id, decision_amount.amount
+FROM decision_amount JOIN decision_in_force ON decision_in_force.decision_id = decision_amount.decision_id
+ORDER BY decision_in_force.age, decision_amount.decision_id;
+
+timestampsInForce:
+SELECT decision_timestamp.decision_id, decision_in_force.age, decision_transaction_record.record_id, decision_timestamp.timestamp,
+    decision_timestamp.date_only
+FROM decision_timestamp JOIN decision_in_force ON decision_in_force.decision_id = decision_timestamp.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_timestamp.decision_id
+ORDER BY decision_in_force.age, decision_timestamp.decision_id;
+
+descriptionsInForce:
+SELECT decision_description.decision_id, decision_in_force.age, decision_transaction_record.record_id, decision_description.description
+FROM decision_description JOIN decision_in_force ON decision_in_force.decision_id = decision_description.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_description.decision_id
+ORDER BY decision_in_force.age, decision_description.decision_id;
+
+useLinesInForce:
+SELECT decision_use_line.decision_id, decision_in_force.age, decision_use_line.record_line_id, decision_use_line.fact
+FROM decision_use_line JOIN decision_in_force ON decision_in_force.decision_id = decision_use_line.decision_id
+ORDER BY decision_in_force.age, decision_use_line.decision_id;
+
+sameEventsInForce:
+SELECT decision_same_event.decision_id, decision_in_force.age, decision_transaction_record.record_id, decision_same_event.other_record_id,
+       decision_same_event.same
+FROM decision_same_event JOIN decision_in_force ON decision_in_force.decision_id = decision_same_event.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_same_event.decision_id
+ORDER BY decision_in_force.age, decision_same_event.decision_id;
+
+voidsInForce:
+SELECT decision_void.decision_id, decision_in_force.age, decision_transaction_record.record_id, decision_void.reason
+FROM decision_void JOIN decision_in_force ON decision_in_force.decision_id = decision_void.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_void.decision_id
+ORDER BY decision_in_force.age, decision_void.decision_id;
+
+recordDecisionsInForce:
+SELECT decision_transaction_record.decision_id FROM decision_transaction_record
+JOIN decision_in_force ON decision_in_force.decision_id = decision_transaction_record.decision_id
+WHERE decision_transaction_record.record_id = ?
+ORDER BY decision_transaction_record.decision_id;
+
+notSameEntities:
+SELECT decision_entity_not_same.entity_id, decision_entity_not_same.other_entity_id FROM decision_entity_not_same
+JOIN decision_in_force ON decision_in_force.decision_id = decision_entity_not_same.decision_id
+ORDER BY decision_entity_not_same.entity_id, decision_entity_not_same.other_entity_id;
+
+-- What a decision says about an entity, as its history shows it. A chosen name shows as the name it brings.
+entityDecisionFacts:
+SELECT entity_id, 'NOT_NAME' AS fact, 'Name' AS label, name_key AS value FROM decision_entity_not_name WHERE decision_id = :decision
+UNION ALL
+SELECT entity_id, 'PATTERN', 'Pattern', pattern FROM decision_entity_pattern WHERE decision_id = :decision
+UNION ALL
+SELECT entity_id, 'INSTITUTION_NAME', institution, name_key FROM decision_entity_institution_name WHERE decision_id = :decision
+UNION ALL
+SELECT decision_entity_not_identifier.entity_id, 'NOT_IDENTIFIER', entity_identifier_type.name, decision_entity_not_identifier.value
+FROM decision_entity_not_identifier JOIN entity_identifier_type ON entity_identifier_type.id = decision_entity_not_identifier.type_id
+WHERE decision_entity_not_identifier.decision_id = :decision
+UNION ALL
+SELECT entity_id, 'MERGED_INTO', 'Merged into', CAST(into_entity_id AS TEXT) FROM decision_entity_merge WHERE decision_id = :decision
+UNION ALL
+SELECT account_id, 'NOT_OWNER', 'Owner', CAST(person_id AS TEXT) FROM decision_account_not_owner WHERE decision_id = :decision
+UNION ALL
+SELECT account_id, 'NOT_THROUGH', 'Goes through', pattern FROM decision_account_not_through WHERE decision_id = :decision;
+
+-- Every decision that names the entity, in force or not.
+decisionsAboutEntity:
+SELECT decision_id FROM decision_entity_name WHERE entity_id = :entity
+UNION SELECT decision_id FROM decision_entity_not_name WHERE entity_id = :entity
+UNION SELECT decision_id FROM decision_entity_not_identifier WHERE entity_id = :entity
+UNION SELECT decision_id FROM decision_entity_pattern WHERE entity_id = :entity
+UNION SELECT decision_id FROM decision_entity_institution_name WHERE entity_id = :entity
+UNION SELECT decision_id FROM decision_entity_merge WHERE entity_id = :entity OR into_entity_id = :entity
+UNION SELECT decision_id FROM decision_entity_not_same WHERE entity_id = :entity OR other_entity_id = :entity
+UNION SELECT decision_id FROM decision_account_not_owner WHERE account_id = :entity OR person_id = :entity
+UNION SELECT decision_id FROM decision_account_not_through WHERE account_id = :entity
+UNION SELECT decision_id FROM decision_asset_symbol WHERE asset_id = :entity;
+
+refusedNames:
+SELECT decision_entity_not_name.decision_id FROM decision_entity_not_name
+JOIN decision_in_force ON decision_in_force.decision_id = decision_entity_not_name.decision_id
+WHERE decision_entity_not_name.entity_id = ? AND decision_entity_not_name.name_key = ?;
+
+refusedIdentifiers:
+SELECT decision_entity_not_identifier.decision_id FROM decision_entity_not_identifier
+JOIN decision_in_force ON decision_in_force.decision_id = decision_entity_not_identifier.decision_id
+WHERE decision_entity_not_identifier.entity_id = ? AND decision_entity_not_identifier.type_id = ? AND decision_entity_not_identifier.value = ?;
+
+refusedThroughs:
+SELECT decision_account_not_through.decision_id FROM decision_account_not_through
+JOIN decision_in_force ON decision_in_force.decision_id = decision_account_not_through.decision_id
+WHERE decision_account_not_through.account_id = ? AND decision_account_not_through.pattern = ?;
+
+refusedOwners:
+SELECT decision_account_not_owner.decision_id FROM decision_account_not_owner
+JOIN decision_in_force ON decision_in_force.decision_id = decision_account_not_owner.decision_id
+WHERE decision_account_not_owner.account_id = ? AND decision_account_not_owner.person_id = ?;
+
+happenedInForce:
+SELECT decision_happened.decision_id, decision_in_force.age, decision_transaction_record.record_id
+FROM decision_happened JOIN decision_in_force ON decision_in_force.decision_id = decision_happened.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_happened.decision_id
+ORDER BY decision_in_force.age, decision_happened.decision_id;
+
+lineAssetsInForce:
+SELECT decision_asset.decision_id, decision_in_force.age, decision_asset.record_line_id, decision_asset.asset_id FROM decision_asset
+JOIN decision_in_force ON decision_in_force.decision_id = decision_asset.decision_id
+ORDER BY decision_in_force.age, decision_asset.decision_id;
+
+attributesDecidedInForce:
+SELECT decision_attribute.decision_id, decision_in_force.age, decision_transaction_record.record_id, decision_attribute.attribute_name_id,
+    decision_attribute.value AS decided_value
+FROM decision_attribute JOIN decision_in_force ON decision_in_force.decision_id = decision_attribute.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_attribute.decision_id
+ORDER BY decision_in_force.age, decision_attribute.decision_id;
+
+attributesRemovedInForce:
+SELECT decision_attribute_removed.decision_id, decision_in_force.age, decision_transaction_record.record_id, decision_attribute_removed.attribute_name_id
+FROM decision_attribute_removed JOIN decision_in_force ON decision_in_force.decision_id = decision_attribute_removed.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_attribute_removed.decision_id
+ORDER BY decision_in_force.age, decision_attribute_removed.decision_id;
+
+categoriesDecidedInForce:
+SELECT decision_category.decision_id, decision_in_force.age, decision_transaction_record.record_id, decision_category.category_id
+FROM decision_category JOIN decision_in_force ON decision_in_force.decision_id = decision_category.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_category.decision_id
+ORDER BY decision_in_force.age, decision_category.decision_id;
+
+noCategoriesInForce:
+SELECT decision_category_none.decision_id, decision_in_force.age, decision_transaction_record.record_id
+FROM decision_category_none JOIN decision_in_force ON decision_in_force.decision_id = decision_category_none.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_category_none.decision_id
+ORDER BY decision_in_force.age, decision_category_none.decision_id;
+
+-- A category, a detail and what something refunds are only shown: nothing that matching reads.
+decisionOnlyShows:
+SELECT EXISTS (SELECT 1 FROM decision_category WHERE decision_id = :decision)
+    OR EXISTS (SELECT 1 FROM decision_category_none WHERE decision_id = :decision)
+    OR EXISTS (SELECT 1 FROM decision_attribute WHERE decision_id = :decision)
+    OR EXISTS (SELECT 1 FROM decision_attribute_removed WHERE decision_id = :decision)
+    OR EXISTS (SELECT 1 FROM decision_refund WHERE decision_id = :decision)
+    OR EXISTS (SELECT 1 FROM decision_no_payslip WHERE decision_id = :decision)
+    -- Neither is about anything that counts: one has lost its target, the other only says that a question is closed.
+    OR EXISTS (SELECT 1 FROM decision_unpaired WHERE decision_id = :decision)
+    OR EXISTS (SELECT 1 FROM decision_question_closed WHERE decision_id = :decision);
+
+differencesUnknownInForce:
+SELECT decision_difference_unknown.decision_id, decision_in_force.age, decision_transaction_record.record_id
+FROM decision_difference_unknown
+JOIN decision_in_force ON decision_in_force.decision_id = decision_difference_unknown.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_difference_unknown.decision_id
+ORDER BY decision_in_force.age, decision_difference_unknown.decision_id;
+
+isUnpaired:
+SELECT EXISTS (SELECT 1 FROM decision_unpaired WHERE decision_id = :decision
+    AND NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = :decision));
+
+unpairedDecision:
+SELECT decision_unpaired.decision_id, decision.change_id AS made, decision_unpaired.change_id AS lost, decision_unpaired.content
+FROM decision_unpaired JOIN decision ON decision.id = decision_unpaired.decision_id
+WHERE decision_unpaired.decision_id = ?;
+
+openUnpairedDecisions:
+SELECT decision_unpaired.decision_id, decision.change_id AS made, decision_unpaired.change_id AS lost, decision_unpaired.content
+FROM decision_unpaired JOIN decision ON decision.id = decision_unpaired.decision_id
+WHERE NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision_unpaired.decision_id)
+ORDER BY decision_unpaired.decision_id;
+
+-- What a change took back, and whether what it took back had lost its target.
+withdrawnByChange:
+SELECT decision_withdrawal.decision_id, decision_unpaired.content
+FROM decision_withdrawal LEFT JOIN decision_unpaired ON decision_unpaired.decision_id = decision_withdrawal.decision_id
+WHERE decision_withdrawal.change_id = ? ORDER BY decision_withdrawal.decision_id;
+
+decisionsMadeByChange:
+SELECT EXISTS (SELECT 1 FROM decision WHERE change_id = ?);
+
+decisionTarget:
+SELECT record_id FROM decision_transaction_record WHERE decision_id = ?;
+
+-- All that a decision says, whatever it decides: the kind, what it says, the name of what it says it of (for a date,
+-- whether it has no time), and the other
+-- record or line it is about (0 if none).
+decisionDetails:
+SELECT 'AMOUNT' AS kind, amount AS detail, '' AS name, record_line_id AS target FROM decision_amount WHERE decision_id = :decision
+UNION ALL SELECT 'ACCOUNT', CAST(account_id AS TEXT), '', record_line_id FROM decision_account WHERE decision_id = :decision
+UNION ALL SELECT 'ASSET', CAST(asset_id AS TEXT), '', record_line_id FROM decision_asset WHERE decision_id = :decision
+UNION ALL SELECT 'USE_LINE', fact, '', record_line_id FROM decision_use_line WHERE decision_id = :decision
+UNION ALL SELECT 'EXCHANGED', '', '', record_line_id FROM decision_exchanged WHERE decision_id = :decision
+UNION ALL SELECT 'DATE', CAST(timestamp AS TEXT), CAST(date_only AS TEXT), 0 FROM decision_timestamp WHERE decision_id = :decision
+UNION ALL SELECT 'DESCRIPTION', description, '', 0 FROM decision_description WHERE decision_id = :decision
+UNION ALL SELECT 'VOID', reason, '', 0 FROM decision_void WHERE decision_id = :decision
+UNION ALL SELECT 'HAPPENED', '', '', 0 FROM decision_happened WHERE decision_id = :decision
+UNION ALL SELECT 'DIFFERENCE_UNKNOWN', '', '', 0 FROM decision_difference_unknown WHERE decision_id = :decision
+UNION ALL SELECT 'ADOPT', '', '', 0 FROM decision_adopt WHERE decision_id = :decision
+UNION ALL SELECT 'ATTRIBUTE', decision_attribute.value, attribute_name.name, 0 FROM decision_attribute
+    JOIN attribute_name ON attribute_name.id = decision_attribute.attribute_name_id WHERE decision_id = :decision
+UNION ALL SELECT 'ATTRIBUTE_REMOVED', '', attribute_name.name, 0 FROM decision_attribute_removed
+    JOIN attribute_name ON attribute_name.id = decision_attribute_removed.attribute_name_id WHERE decision_id = :decision
+UNION ALL SELECT 'CATEGORY', CAST(category_id AS TEXT), '', 0 FROM decision_category WHERE decision_id = :decision
+UNION ALL SELECT 'NO_CATEGORY', '', '', 0 FROM decision_category_none WHERE decision_id = :decision
+UNION ALL SELECT 'NOTHING_MISSING', '', gap_name, 0 FROM decision_gap_nothing WHERE decision_id = :decision
+UNION ALL SELECT 'NO_PAYSLIP', first_date, last_date, 0 FROM decision_no_payslip WHERE decision_id = :decision
+UNION ALL SELECT 'ANSWER', '', gap_name, answer_record_id FROM decision_gap_answer WHERE decision_id = :decision
+UNION ALL SELECT 'SAME_EVENT', CAST(same AS TEXT), '', other_record_id FROM decision_same_event WHERE decision_id = :decision
+UNION ALL SELECT 'REFUND', CAST(refund AS TEXT), '', purchase_record_id FROM decision_refund WHERE decision_id = :decision;
+
+exchangesInForce:
+SELECT decision_exchanged.decision_id, decision_in_force.age, decision_exchanged.record_line_id FROM decision_exchanged
+JOIN decision_in_force ON decision_in_force.decision_id = decision_exchanged.decision_id
+ORDER BY decision_in_force.age, decision_exchanged.decision_id;

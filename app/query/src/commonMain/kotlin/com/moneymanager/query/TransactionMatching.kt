@@ -1,11 +1,11 @@
 package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 
 /** What of a [TransactionFilter] the date index can't answer, asked of one batch of the list at a time. */
 internal class TransactionMatching private constructor(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
     private val filter: TransactionFilter,
     /** The accounts of the people asked for. */
     private val owned: Set<Long>,
@@ -18,7 +18,7 @@ internal class TransactionMatching private constructor(
     suspend fun keep(positions: List<TransactionPosition>): List<TransactionPosition> {
         if (positions.isEmpty()) return positions
         var kept = positions.map { it.id }.toSet()
-        val queries = database.transactionsQueries
+        val queries = database.read.transactionsQueries
         if (filter.text.isNotBlank()) {
             val named = kept.narrowedBy { queries.transactionsMatchingText(it, filter.text.trim()).awaitAsList() }
             kept = named + ofAmount(kept - named)
@@ -78,7 +78,7 @@ internal class TransactionMatching private constructor(
     companion object {
         /** Null if the filter needs no narrowing. */
         suspend fun of(
-            database: MoneyManagerDatabase,
+            database: LedgerDatabase,
             filter: TransactionFilter,
         ): TransactionMatching? {
             if (!filter.narrows) return null

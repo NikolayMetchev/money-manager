@@ -2,7 +2,7 @@ package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.importengineapi.MatchSuggestion
 import com.moneymanager.observationmatcher.Coverage
 import com.moneymanager.observationmatcher.CoverageKey
@@ -30,11 +30,15 @@ internal class Baseline(
 )
 
 /** What is stored of the last matching, or null if nothing there can be relied on, as after a location changed. */
-internal suspend fun MoneyManagerDatabase.baseline(): Baseline? {
-    if (suggestionsQueries.suggestionsAreOutdated().awaitAsOne()) return null
-    val transactions = ledgerQueries.matchedRecords().awaitAsList().groupBy({ it.transaction_id }, { it.record_id })
+internal suspend fun LedgerDatabase.baseline(): Baseline? {
+    if (read.suggestionsQueries.suggestionsAreOutdated().awaitAsOne()) return null
+    val transactions =
+        read.ledgerQueries
+            .matchedRecords()
+            .awaitAsList()
+            .groupBy({ it.transaction_id }, { it.record_id })
     val aside =
-        ledgerQueries
+        read.ledgerQueries
             .setAsideRecords()
             .awaitAsList()
             .filter { it.reason in WORKED_OUT_SET_ASIDE }

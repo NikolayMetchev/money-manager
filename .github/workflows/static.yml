@@ -11,7 +11,7 @@ on:
       - 'webpage/**'
       - 'tools/strategy-catalog/**'
       - 'tools/schemaspy/**'
-      - 'app/db/core/src/commonMain/sqldelight/**'
+      - 'app/db/**/*.sq'
       - '.github/workflows/static.yml'
       - '.github/actions/bazel-setup/**'
       - '.github/actions/build-pages-site/**'

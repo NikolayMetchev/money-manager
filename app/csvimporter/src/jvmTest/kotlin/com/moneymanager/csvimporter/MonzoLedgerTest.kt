@@ -31,7 +31,10 @@ class MonzoLedgerTest {
                 val request = ImportRequest(listOf(personal.file, joint.file), NOW.onTestDevice())
                 database.applyRequest(request).requireSaved()
                 database.applyRequest(request).requireSaved()
-                val legs = database.ledgerQueries.allLegs().awaitAsList()
+                val legs =
+                    database.read.ledgerQueries
+                        .allLegs()
+                        .awaitAsList()
                 assertEquals(mapOf("Monzo" to "-12", "Monzo Joint" to "12"), legs.associate { it.account to it.amount })
                 assertEquals(2, legs.size)
             }
@@ -67,7 +70,10 @@ class MonzoLedgerTest {
                     )
                 val batches = listOf(connection.read(download, NOW), connection.read(again, NOW, previous))
                 database.applyRequest(ImportRequest(time = NOW.onTestDevice(), downloads = batches)).requireSaved()
-                val legs = database.ledgerQueries.allLegs().awaitAsList()
+                val legs =
+                    database.read.ledgerQueries
+                        .allLegs()
+                        .awaitAsList()
                 val names = legs.map { it.account }.toSet()
                 assertEquals(2, names.size)
                 assertEquals(setOf("-10", "-20"), legs.filter { it.account == "Monzo" }.map { it.amount }.toSet())

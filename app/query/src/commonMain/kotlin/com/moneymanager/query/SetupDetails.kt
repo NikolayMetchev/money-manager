@@ -3,7 +3,7 @@ package com.moneymanager.query
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 
 /** An entity as it is after merges, with those merged into it, and what is said of its names and codes. */
 private class Members(
@@ -15,11 +15,11 @@ private class Members(
 }
 
 private suspend fun members(
-    database: MoneyManagerDatabase,
+    database: LedgerDatabase,
     entity: Long,
 ): Members {
     val merges =
-        database.entitiesQueries
+        database.read.entitiesQueries
             .activeMerges()
             .awaitAsList()
             .associate { it.entity_id to it.into_entity_id }
@@ -32,12 +32,15 @@ private suspend fun members(
 
 /** Who says that each of the accounts is [person]'s own, by the account it is after merges. */
 private suspend fun owned(
-    database: MoneyManagerDatabase,
+    database: LedgerDatabase,
     person: Members,
 ): Map<Long, Said> {
-    val rows = database.accountPagesQueries.ownerFactsOfPerson(person.all).awaitAsList()
+    val rows =
+        database.read.accountPagesQueries
+            .ownerFactsOfPerson(person.all)
+            .awaitAsList()
     val merges =
-        database.entitiesQueries
+        database.read.entitiesQueries
             .activeMerges()
             .awaitAsList()
             .associate { it.entity_id to it.into_entity_id }
@@ -50,12 +53,12 @@ private suspend fun owned(
 
 /** The name it is shown by with who says it, and the other names. */
 private suspend fun names(
-    database: MoneyManagerDatabase,
+    database: LedgerDatabase,
     members: Members,
     shown: String,
 ): Pair<Said, List<AboutName>> {
     val names =
-        database.accountPagesQueries
+        database.read.accountPagesQueries
             .namesOfAccount(members.all)
             .awaitAsList()
             .groupBy { it.name_key }
@@ -65,47 +68,51 @@ private suspend fun names(
 }
 
 private suspend fun codes(
-    database: MoneyManagerDatabase,
+    database: LedgerDatabase,
     members: Members,
 ): List<AboutIdentifier> =
-    database.accountPagesQueries
+    database.read.accountPagesQueries
         .identifierFactsOfAccount(members.all)
         .awaitAsList()
         .groupBy { it.type_name to it.identifier_value }
         .map { [key, rows] -> AboutIdentifier(key.first, key.second, members.said(rows.map { it.fact_id })) }
 
 private suspend fun merged(
-    database: MoneyManagerDatabase,
+    database: LedgerDatabase,
     members: Members,
 ): List<AboutMerge> =
-    database.accountPagesQueries
+    database.read.accountPagesQueries
         .mergesIntoAccount(members.all)
         .awaitAsList()
         .map(AboutMergeMapper::map)
 
 private suspend fun details(
-    database: MoneyManagerDatabase,
+    database: LedgerDatabase,
     entity: Long,
 ): List<Identifier> =
-    database.attributesQueries
+    database.read.attributesQueries
         .entityAttributes(entity)
         .awaitAsList()
         .map(EntityAttributeMapper::map)
 
 private suspend fun deletable(
-    database: MoneyManagerDatabase,
+    database: LedgerDatabase,
     entity: Long,
 ): Boolean =
-    database.entitiesQueries.sourceRecordsAbout(entity).awaitAsOne() == 0L &&
-        database.entitiesQueries.entityUses(entity).awaitAsOne() == 0L
+    database.read.entitiesQueries
+        .sourceRecordsAbout(entity)
+        .awaitAsOne() == 0L &&
+        database.read.entitiesQueries
+            .entityUses(entity)
+            .awaitAsOne() == 0L
 
 internal suspend fun personDetail(
-    database: MoneyManagerDatabase,
+    database: LedgerDatabase,
     id: Long,
 ): PersonDetail? {
     val members = members(database, id)
     val person =
-        database.queriesQueries
+        database.read.queriesQueries
             .everyPerson()
             .awaitAsList()
             .firstOrNull { it.id == members.target } ?: return null
@@ -117,7 +124,9 @@ internal suspend fun personDetail(
         members.target,
         person.name,
         person.favourite,
-        database.accountPagesQueries.nameChosenForAccount(members.target).awaitAsOne(),
+        database.read.accountPagesQueries
+            .nameChosenForAccount(members.target)
+            .awaitAsOne(),
         shownName,
         names,
         details(database, members.target),
@@ -131,7 +140,7 @@ internal suspend fun personDetail(
 
 /** Those between an account of [theirs] that isn't ours and an account that is: one for each asset of a transaction. */
 private suspend fun paymentsBetween(
-    database: MoneyManagerDatabase,
+    database: LedgerDatabase,
     snapshot: AccountSnapshot,
     theirs: List<AccountEntry>,
 ): List<PersonPayment> {
@@ -145,8 +154,11 @@ private suspend fun paymentsBetween(
     val rows =
         others
             .chunked(IN_LIMIT)
-            .flatMap { database.queriesQueries.paymentsTouching(it).awaitAsList() }
-            .distinct()
+            .flatMap {
+                database.read.queriesQueries
+                    .paymentsTouching(it)
+                    .awaitAsList()
+            }.distinct()
     return rows
         .groupBy { it.transaction_id }
         .values
@@ -180,7 +192,7 @@ private suspend fun paymentsBetween(
 }
 
 internal suspend fun assetDetail(
-    database: MoneyManagerDatabase,
+    database: LedgerDatabase,
     id: Long,
 ): AssetDetail? {
     val members = members(database, id)

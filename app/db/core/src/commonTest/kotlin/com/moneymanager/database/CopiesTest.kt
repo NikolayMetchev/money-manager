@@ -1,7 +1,6 @@
 package com.moneymanager.database
 
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.test.database.testLedgers
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runTest
@@ -37,7 +36,7 @@ class CopiesTest {
                 assertTrue(copy.database.setupDone())
                 assertEquals(
                     ledger.mark(),
-                    copy.database.ledgerQueries
+                    copy.database.read.ledgerQueries
                         .mark()
                         .awaitAsOne(),
                 )
@@ -48,13 +47,14 @@ class CopiesTest {
     fun what_was_worked_out_on_a_copy_is_refused_once_the_ledger_has_changed() =
         withLedger { ledger ->
             val recorded = ledger.onCopy { copy -> copy.recording { it.completeSetup() } }
-            ledger.database.ledgerQueries.renewMark()
+            ledger.database.write.ledgerQueries
+                .renewMark()
 
             assertFalse(ledger.write(recorded.writes))
             assertFalse(ledger.database.setupDone())
         }
 
-    private suspend fun MoneyManagerDatabase.setupDone(): Boolean = settingsQueries.setupWizardCompleted().awaitAsOne()
+    private suspend fun LedgerDatabase.setupDone(): Boolean = read.settingsQueries.setupWizardCompleted().awaitAsOne()
 
     private fun withLedger(test: suspend (Ledger) -> Unit): TestResult =
         runTest {

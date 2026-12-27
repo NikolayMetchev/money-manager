@@ -3,7 +3,7 @@ package com.moneymanager.presenter.imports
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.csvimporter.platformSqliteFiles
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.Device
 import com.moneymanager.importdirectory.typedPages
 import com.moneymanager.importer.compare
@@ -69,7 +69,7 @@ data class RowLine(
 
 /** The reading side of the Sources place. */
 class SourcePages(
-    private val database: MoneyManagerDatabase,
+    private val database: LedgerDatabase,
     folderSources: FolderSources? = null,
     private val device: () -> Device,
 ) {
@@ -282,7 +282,7 @@ class SourcePages(
         rows: List<SourceRowEntry>,
     ): Map<Pair<Long, Long>, Pair<String, ComparedEventRef>> {
         val name =
-            database.queriesQueries
+            database.read.queriesQueries
                 .sourceComparisons()
                 .awaitAsList()
                 .firstOrNull { it.source_id == source }
@@ -350,7 +350,12 @@ class SourcePages(
     suspend fun views(source: Long): List<ContentView> {
         val start = pdfs.start(source)
         if (start == null) {
-            if (database.downloadsQueries.downloadOfSource(source).awaitAsOneOrNull() == null) return listOf(ContentView.ROWS)
+            if (database.read.downloadsQueries
+                    .downloadOfSource(source)
+                    .awaitAsOneOrNull() == null
+            ) {
+                return listOf(ContentView.ROWS)
+            }
             return listOfNotNull(ContentView.ITEMS.takeIf { items(source, 1).isNotEmpty() }, ContentView.REQUESTS)
         }
         val others =

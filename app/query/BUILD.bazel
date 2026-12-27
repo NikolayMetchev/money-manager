@@ -31,6 +31,10 @@ kmp_library(
         "//utils/bigdecimal",
     ],
     deps = [
+        "//app/db/read/entities",
+        "//app/db/read/ledger",
+        "//app/db/read/sources",
+        "//app/db/schema/entities",
         "//app/importengineapi",
         "//app/model/core",
         "//app/observationmatcher",
@@ -59,6 +63,7 @@ kmp_test(
         "@maven_kmp//:sqldelight_sqlite_driver",
         "//test/app/db",
         "//app/importengineapi",
+        "//app/db/schema",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],

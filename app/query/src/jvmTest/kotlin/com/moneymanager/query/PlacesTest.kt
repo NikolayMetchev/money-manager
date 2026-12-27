@@ -2,7 +2,7 @@ package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
@@ -45,7 +45,7 @@ private val AT = Instant.parse("2026-12-01T00:00:00Z")
 
 /** What each place shows of a ledger that the engine made from one statement. */
 class PlacesTest {
-    private fun imported(block: suspend (MoneyManagerDatabase) -> Unit) =
+    private fun imported(block: suspend (LedgerDatabase) -> Unit) =
         runTest {
             withInMemoryLedger { database ->
                 database.applyRequest(ImportRequest(listOf(statement()), AT.onTestDevice())).requireSaved()
@@ -90,7 +90,7 @@ class PlacesTest {
         )
     }
 
-    private suspend fun MoneyManagerDatabase.account(name: String) =
+    private suspend fun LedgerDatabase.account(name: String) =
         AccountQueries(this).snapshot().resolveAccount(AccountRef.Name(NameMatch.Substring(name)))
 
     @Test
@@ -160,13 +160,13 @@ class PlacesTest {
     @Test
     fun `a comparison source keeps accounts apart from ours`(): Unit =
         imported { database ->
-            database.reconciliationQueries.insertComparison("Koinly")
+            database.write.reconciliationQueries.insertComparison("Koinly")
             val comparison =
-                database.reconciliationQueries
+                database.read.reconciliationQueries
                     .allComparisons()
                     .awaitAsList()
                     .single()
-            database.reconciliationQueries.addComparisonAccount(comparison.id, "Current")
+            database.write.reconciliationQueries.addComparisonAccount(comparison.id, "Current")
             val snapshot = AccountQueries(database).snapshot()
             val current = snapshot.filter(AccountCriteria()).single { it.account.name == "Current" }
             assertNull(current.comparison)

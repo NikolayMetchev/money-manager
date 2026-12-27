@@ -3,7 +3,7 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.AssetRecord
 import com.moneymanager.domain.model.EventTime
@@ -149,7 +149,10 @@ class TypedRecordsTest {
                     onlyItemises = true,
                 )
             val joined = RequestDecision.SameEvent(typedRecordId(0), bank, true)
-            val before = database.ledgerQueries.transaction(database.transactions().single()).awaitAsOne()
+            val before =
+                database.read.ledgerQueries
+                    .transaction(database.transactions().single())
+                    .awaitAsOne()
 
             val key =
                 database
@@ -158,7 +161,10 @@ class TypedRecordsTest {
                     .single()
 
             assertEquals(setOf("Everyday" to "-47.3", "Tesco" to "47.3"), database.legs())
-            val after = database.ledgerQueries.transaction(database.transactions().single()).awaitAsOne()
+            val after =
+                database.read.ledgerQueries
+                    .transaction(database.transactions().single())
+                    .awaitAsOne()
             assertEquals(before.event_date to before.description, after.event_date to after.description)
             assertEquals(listOf("Bread", "Wine"), database.parts())
 
@@ -311,43 +317,52 @@ class TypedRecordsTest {
         return FileBatch(fileName, rows, batch.copy(records = records), original)
     }
 
-    private suspend fun MoneyManagerDatabase.newPound(): Long {
-        entitiesQueries.insertIdentifierType("ASSET", "Currency code", 0)
-        val code = entitiesQueries.identifierType("ASSET", "Currency code").awaitAsOne().id
+    private suspend fun LedgerDatabase.newPound(): Long {
+        write.entitiesQueries.insertIdentifierType("ASSET", "Currency code", 0)
+        val code =
+            read.entitiesQueries
+                .identifierType("ASSET", "Currency code")
+                .awaitAsOne()
+                .id
         return createEntity(EntityKind.ASSET, "GBP", TIME, listOf(SavedIdentifier(code, "GBP")))
     }
 
-    private suspend fun MoneyManagerDatabase.pound(): Long =
-        entitiesQueries
+    private suspend fun LedgerDatabase.pound(): Long =
+        read.entitiesQueries
             .entitiesOfKind("ASSET")
             .awaitAsList()
             .single()
             .id
 
-    private suspend fun MoneyManagerDatabase.change(
+    private suspend fun LedgerDatabase.change(
         key: SourceKey,
         change: SourceChange,
     ) {
         assertNotEquals(false, changeFileSource(key, change, TIME))
     }
 
-    private suspend fun MoneyManagerDatabase.undo() {
+    private suspend fun LedgerDatabase.undo() {
         val report = applyRequest(undoRequest(changes().max(), TIME))
         assertEquals(emptyList(), report.problems)
     }
 
-    private suspend fun MoneyManagerDatabase.recordFrom(file: String): Long {
-        val source = filesQueries.fileByChecksum(file).awaitAsOne()
-        return ledgerQueries
+    private suspend fun LedgerDatabase.recordFrom(file: String): Long {
+        val source = read.filesQueries.fileByChecksum(file).awaitAsOne()
+        return read.ledgerQueries
             .sourceRecords(source)
             .awaitAsList()
             .single()
             .id
     }
 
-    private suspend fun MoneyManagerDatabase.categoriesOfAll(): List<Long> =
-        transactions().flatMap { categoriesQueries.categoryOfTransaction(it).awaitAsList() }
+    private suspend fun LedgerDatabase.categoriesOfAll(): List<Long> =
+        transactions().flatMap { read.categoriesQueries.categoryOfTransaction(it).awaitAsList() }
 
-    private suspend fun MoneyManagerDatabase.parts(): List<String> =
-        transactions().flatMap { transaction -> ledgerQueries.subLegs(transaction).awaitAsList().map { it.description } }
+    private suspend fun LedgerDatabase.parts(): List<String> =
+        transactions().flatMap { transaction ->
+            read.ledgerQueries
+                .subLegs(transaction)
+                .awaitAsList()
+                .map { it.description }
+        }
 }

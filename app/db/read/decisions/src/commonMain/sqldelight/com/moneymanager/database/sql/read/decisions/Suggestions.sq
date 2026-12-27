@@ -1,0 +1,11 @@
+suggestions:
+SELECT suggestion.id, suggestion.kind, suggestion_difference.amount AS difference, suggestion_accounts.account_id, suggestion_accounts.other_account_id
+FROM suggestion LEFT JOIN suggestion_difference ON suggestion_difference.suggestion_id = suggestion.id
+LEFT JOIN suggestion_accounts ON suggestion_accounts.suggestion_id = suggestion.id
+ORDER BY suggestion.id;
+
+suggestionRecords:
+SELECT suggestion_id, record_id FROM suggestion_record ORDER BY suggestion_id, position;
+
+suggestionsAreOutdated:
+SELECT EXISTS (SELECT 1 FROM suggestions_outdated);

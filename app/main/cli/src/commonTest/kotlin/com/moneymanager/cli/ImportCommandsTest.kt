@@ -7,10 +7,10 @@ import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.credentialvault.testing.TEST_VAULT_PASSWORD
 import com.moneymanager.credentialvault.testing.inMemoryCredentialVault
 import com.moneymanager.database.Ledger
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.LedgerStore
 import com.moneymanager.database.removeImportStrategy
 import com.moneymanager.database.saveImportStrategy
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.files.readText
 import com.moneymanager.files.writeText
 import com.moneymanager.terminal.Interrupts
@@ -82,16 +82,20 @@ private const val NEWER = "Date,Amount\n2026-05-03,-9\n"
 
 private const val PAYMENTS = """{"payments":[{"id":"p1","date":"2026-05-02","amount":"-7"}]}"""
 
-private suspend fun MoneyManagerDatabase.addFolder(
+private suspend fun LedgerDatabase.addFolder(
     name: String,
     path: String,
 ) {
-    importFoldersQueries.registerDevice(INSTALLATION, "Laptop")
-    val device = importFoldersQueries.deviceByInstallation(INSTALLATION).awaitAsOne().id
+    write.importFoldersQueries.registerDevice(INSTALLATION, "Laptop")
+    val device =
+        read.importFoldersQueries
+            .deviceByInstallation(INSTALLATION)
+            .awaitAsOne()
+            .id
     // The native driver only gives the new row's id on the connection that inserted it.
     transaction {
-        importFoldersQueries.insertFolder(name)
-        importFoldersQueries.saveLocalFolder(ledgerQueries.lastId().awaitAsOne(), device, path)
+        write.importFoldersQueries.insertFolder(name)
+        write.importFoldersQueries.saveLocalFolder(read.ledgerQueries.lastId().awaitAsOne(), device, path)
     }
 }
 

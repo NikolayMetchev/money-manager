@@ -2,8 +2,8 @@ package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
@@ -88,7 +88,7 @@ class StatedFiguresTest {
             database.applyRequest(ImportRequest(listOf(batch("Bank", rows)), TIME)).requireSaved()
             assertEquals(
                 1,
-                database.ledgerQueries
+                database.read.ledgerQueries
                     .matchedRecords()
                     .awaitAsList()
                     .size,
@@ -205,7 +205,7 @@ class StatedFiguresTest {
             assertEquals(emptyList(), withP60.disagreements)
             assertEquals(
                 3,
-                database.ledgerQueries
+                database.read.ledgerQueries
                     .matchedRecords()
                     .awaitAsList()
                     .size,
@@ -378,7 +378,7 @@ class StatedFiguresTest {
         source.encodeToByteArray(),
     )
 
-    private fun ledger(test: suspend (MoneyManagerDatabase) -> Unit) =
+    private fun ledger(test: suspend (LedgerDatabase) -> Unit) =
         runTest {
             withInMemoryLedger { database ->
                 test(database)
@@ -386,24 +386,24 @@ class StatedFiguresTest {
             }
         }
 
-    private suspend fun MoneyManagerDatabase.statedLineWith(amount: String): Long =
-        reconciliationQueries
+    private suspend fun LedgerDatabase.statedLineWith(amount: String): Long =
+        read.reconciliationQueries
             .statedAccountFigures()
             .awaitAsList()
             .single { it.amount == amount }
             .id
 
-    private suspend fun MoneyManagerDatabase.house(): Long =
-        entitiesQueries
+    private suspend fun LedgerDatabase.house(): Long =
+        read.entitiesQueries
             .entitiesOfKind("ACCOUNT")
             .awaitAsList()
             .single { it.name == "House" }
             .id
 
-    private suspend fun MoneyManagerDatabase.gbpId(): Long =
-        ledgerQueries
+    private suspend fun LedgerDatabase.gbpId(): Long =
+        read.ledgerQueries
             .transactionLegsWithAccounts(
-                ledgerQueries
+                read.ledgerQueries
                     .matchedRecords()
                     .awaitAsList()
                     .first()
