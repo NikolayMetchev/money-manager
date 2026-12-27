@@ -625,8 +625,8 @@ def kmp_test(
         jvm_flags: more JVM flags for the JVM test (Gradle's `systemProperty`s: headless Compose Desktop tests).
         flaky: retry a failing JVM test up to twice more, as the Gradle test-retry plugin does for the Compose
             modules (`maxRetries = 2`).
-        shard_count: split the JVM and Android host tests' cases over this many actions, which run at once (the native
-            and browser tests aren't split).
+        shard_count: split the JVM, Android host and native tests' cases over this many actions, which run at once (the
+            browser tests aren't split).
         device_srcs: `androidDeviceTest`'s sources: `src/androidDeviceTest/kotlin` and whatever `srcDir`s the
             module's Gradle build adds to it (the Compose UI modules share `src/commonTest/kotlin`).
         device_deps: `androidDeviceTest` dependencies, by module label.
@@ -736,6 +736,7 @@ def kmp_test(
         kmp_launcher_test(
             name = "%s_%s" % (name, target),
             size = size,
+            shard_count = shard_count,
             args = ["$(rootpath :%s)" % binary],
             data = [":" + binary] + data,
             exec_compatible_with = remote[1] if remote else [],

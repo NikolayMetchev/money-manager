@@ -52,7 +52,7 @@ const (
 	// kmp_test_jvm_flags flag …: JVM flags for the JVM tests, Gradle's `systemProperty`s (headless Compose
 	// Desktop: -Djava.awt.headless=true -Dskiko.test.harness=true).
 	testJvmFlagsDirective = "kmp_test_jvm_flags"
-	// kmp_test_shard_count <n>: split the JVM and Android host tests' cases over n actions that run at once.
+	// kmp_test_shard_count <n>: split the JVM, Android host and native tests' cases over n actions that run at once.
 	testShardCountDirective = "kmp_test_shard_count"
 	// kmp_test_flaky true: retry failing JVM tests, as the Compose modules' Gradle test-retry plugin does.
 	testFlakyDirective = "kmp_test_flaky"
