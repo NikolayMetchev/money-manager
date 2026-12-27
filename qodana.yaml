@@ -414,6 +414,12 @@ exclude:
 
   - name: UnusedSymbol
     paths:
+      # [5] - the build's own tools and the plugin fixture, whose users the scan doesn't resolve: each constant and
+      # function of the two tools is used in its own file, which a java_binary or konanc runs, and the fixture's
+      # declarations are used by its tests.
+      - bazel/kmp/checks/unuseddeps/src/com/moneymanager/bazel/kmp/checks/unuseddeps/UnusedDeps.kt
+      - bazel/kmp/native/launcher/src/com/moneymanager/bazel/kmp/nativelauncher/KonanLauncher.kt
+      - bazel/kmp/plugins/tests/src/commonMain/kotlin/com/moneymanager/bazel/plugins/Plugins.kt
       # [2] - only the web and Android entry points, which the scan has no modules for, use these.
       - screens/shell/src/commonMain/kotlin/com/moneymanager/screens/shell/ImportedDatabase.kt
       - screens/shell/src/commonMain/kotlin/com/moneymanager/screens/shell/Session.kt
