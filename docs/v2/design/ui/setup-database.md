@@ -199,7 +199,7 @@ It is reached from Set-up, from the message that the database is locked, and fro
 | **Phone** | A path for the database and the credentials file: the app has its own folder. A file is taken and saved with the phone's own dialog |
 | **Browser** | Paths too. Databases are listed from the browser's store, and "Open a file" copies one into it. Google signs in in a window of its own |
 | **Terminal** | Nothing but the look |
-| **Commands** | All of it but `mm status`, `--hydrate`, `--push` and the [passwords](../../cli.md#passwords) |
+| **Commands** | All of it but `mm status`, `--hydrate`, `--push` and the [passwords](../../../cli-json.md#passwords) |
 
 ## Alternatives rejected
 

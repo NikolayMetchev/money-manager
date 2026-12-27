@@ -28,7 +28,7 @@ internal data class Envelope<T>(
     }
 }
 
-/** Prints a command's result to stdout, as JSON (the documented contract, see `docs/v2/cli.md`) or for a person. */
+/** Prints a command's result to stdout, as JSON (the documented contract, see `docs/cli-json.md`) or for a person. */
 internal class Output(
     private val terminal: Terminal,
     private val format: OutputFormat,

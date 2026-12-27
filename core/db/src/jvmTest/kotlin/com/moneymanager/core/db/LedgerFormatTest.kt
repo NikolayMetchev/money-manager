@@ -13,6 +13,10 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
+private const val VERSION_1 =
+    "This is a Money Manager 1 database, which can't be converted. Make a new one and add your files again. " +
+        "Money Manager 1 still opens this one."
+
 class LedgerFormatTest {
     @Test
     fun `opening a version one ledger reports the version and preserves the file`() =
@@ -25,7 +29,10 @@ class LedgerFormatTest {
                 }
                 val before = SystemFileSystem.source(path).buffered().use { it.readByteArray() }
                 val failure = assertFailsWith<LedgerOpenException> { withFileLedger(path) { } }
-                assertEquals("This is a Money Manager 1 database. Open it in Money Manager 1.", failure.message)
+                assertEquals(
+                    VERSION_1,
+                    failure.message,
+                )
                 val after = SystemFileSystem.source(path).buffered().use { it.readByteArray() }
                 assertContentEquals(before, after)
             } finally {

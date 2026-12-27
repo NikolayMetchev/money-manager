@@ -340,10 +340,10 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   every place and the page of one transaction with Why; `pages/ledger` and the comparison now use it. The
   [limits](../design/ui/README.md#how-fast) are checked on a made-up ledger of 100,000 transactions.
 - [x] **A4. Commands that show something,** as text and [JSON](../design/ui/README.md#front-ends), with their documentation. `mm` of
-  `screens/cli`, for the JVM and every native target, with its commands and JSON in [cli.md](../cli.md). It has no release
+  `screens/cli`, for the JVM and every native target, with its commands and JSON in [cli-json.md](../../cli-json.md). It has no release
   assets until it replaces the old one (X3).
 - [x] **A5. Commands that do something:** import, download, unlock, upload. `mm` adds from folders and connections, reads
-  files again and moves the cloud copy, as [cli.md](../cli.md) says. What a run does is in `core/imports`, for the pages too.
+  files again and moves the cloud copy, as [cli-json.md](../../cli-json.md) says. What a run does is in `core/imports`, for the pages too.
 - [x] **A6. Sample data,** which shows every feature. And the database for the speed tests. `core/sampledata` puts an
   example of each feature into an empty database, by the built-in strategies and the engine's requests, with a test that
   names each one. `bazel build //tools/sample-db:sample_db` writes a database with 20,000 everyday payments besides.
@@ -735,9 +735,11 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   libraries no module names any more. (The SchemaSpy rules stay: `//tools/schemaspy` documents the schema of the Pages
   site with them.)
 - [ ] **X7. The documentation:** `CLAUDE.md`, `README.md`, the website, the guide to `mm`, its JSON and the documentation of
-  the tables. `docs/v2/design` becomes the app's documentation. The differences and this plan go.
-- [ ] **X8. Moving over.** What someone with an old database sees, and [what they have to
-  do](../differences/database/README.md#existing-databases).
+  the tables. `docs/v2/design` becomes the app's documentation. The differences and this plan go. Left: the differences and
+  this plan go once the other boxes are ticked.
+- [x] **X8. Moving over.** What someone with an old database sees, and [what they have to
+  do](../differences/database/README.md#existing-databases). The screen that chooses a database names version 1's and says
+  what becomes of it, and opening it says the same.
 - [ ] **X9. Version 2.0.0.** `VERSION` is raised and the branch is merged into `main`, which publishes the release, and the
   new catalogue with it.
 

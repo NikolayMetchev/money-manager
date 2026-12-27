@@ -1,7 +1,7 @@
 package com.moneymanager.screens.cli
 
 // Golden stdout of the commands over [seedQueryFixture]. A change to one is a change to the documented JSON
-// (docs/v2/cli.md): bump the schema version if it renames or removes a field.
+// (docs/cli-json.md): bump the schema version if it renames or removes a field.
 
 internal const val ACCOUNTS_GOLDEN =
     """

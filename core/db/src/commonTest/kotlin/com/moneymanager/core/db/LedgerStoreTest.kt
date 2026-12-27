@@ -17,6 +17,10 @@ import kotlin.test.assertTrue
 
 private const val MISSING_ASSET = 999L
 
+private const val VERSION_1 =
+    "This is a Money Manager 1 database, which can't be converted. Make a new one and add your files again. " +
+        "Money Manager 1 still opens this one."
+
 class LedgerStoreTest {
     @Test
     fun a_new_database_reopens_with_what_was_written() =
@@ -66,7 +70,10 @@ class LedgerStoreTest {
 
             val failure = assertFailsWith<LedgerOpenException> { store.open(location) }
 
-            assertEquals("This is a Money Manager 1 database. Open it in Money Manager 1.", failure.message)
+            assertEquals(
+                VERSION_1,
+                failure.message,
+            )
             assertContentEquals(before, readBytes())
         }
 

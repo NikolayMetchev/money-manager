@@ -28,6 +28,9 @@ interface Places {
 
     /** Where one taken from the cloud under [name] goes. */
     suspend fun locationFor(name: String): String
+
+    /** A database that version 1 of the app left on this device, or null. */
+    val version1: String? get() = null
 }
 
 /**
@@ -43,6 +46,9 @@ class StartPages(
     val gone: String? = null,
 ) {
     val hasCloud: Boolean get() = account != null
+
+    /** The database that someone who had version 1 still has, to be told what becomes of it. */
+    val version1: String? get() = places.version1
 
     /** [gone] was removed from this device once the cloud had it, and can be taken from there again. */
     val isRemoved: Boolean get() = gone != null && cloud.binding(gone) != null

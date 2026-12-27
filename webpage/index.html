@@ -149,28 +149,22 @@
         <div class="card">
           <h3>✅ Working today</h3>
           <ul>
-            <li>Accounts, categories and transactions</li>
-            <li>Basic transfers between accounts</li>
-            <li>Basic CSV importing</li>
-            <li>Audit history</li>
-            <li>Cloud-backed databases (Google Drive, encrypted)</li>
-            <li>Desktop (JVM) app</li>
-            <li>Android app</li>
-            <li><a href="app/index.html">Browser app</a> (WebAssembly, or JavaScript where the browser lacks WasmGC), with Google Drive sync: no import folders yet, and API downloads need the desktop app or the CLI</li>
-            <li><code>mm</code> command-line client (Linux, macOS, Windows)</li>
-            <li>Automated deploys</li>
+            <li>Files of banks, cards, exchanges and payroll: CSV, Excel, QIF, OFX, PDF (scanned ones too) and SQLite</li>
+            <li>Downloads from providers over their APIs, and import folders on disk or Google Drive</li>
+            <li>The same payment reported by several sources is counted once, and every figure says where it came from</li>
+            <li>Balances checked against statements, and compared with other programs</li>
+            <li>Spending by category, pay with payslips and P60s, and a history of every change</li>
+            <li>Encrypted copies of the database and of the sign-ins in the cloud</li>
+            <li>Desktop, Android, <a href="app/index.html">browser</a> (no import folders on disk, and API downloads need the desktop app or <code>mm</code>)</li>
+            <li><code>mm</code> command line and terminal app (Linux, macOS, Windows)</li>
           </ul>
         </div>
         <div class="card">
           <h3>🚧 Planned</h3>
           <ul>
-            <li>Charting and data exploration</li>
+            <li>Charts and data exploration</li>
             <li>Forecasting and budgeting</li>
-            <li>Multi-user support</li>
-            <li>Reconciliation support</li>
             <li>iOS version</li>
-            <li>AI classification of transactions</li>
-            <li>Export to GnuCash</li>
           </ul>
         </div>
       </div>
@@ -187,7 +181,7 @@
 mm transactions --account Current --from 2024-03-01
 mm --push import all</code></pre>
       <p>
-        See the <a href="cli.html">command-line guide</a> for installation, every command, the credential vault,
+        See the <a href="cli.html">command-line guide</a> for installation, the commands, the credentials file,
         the JSON output and exit codes.
       </p>
     </section>
@@ -195,15 +189,15 @@ mm --push import all</code></pre>
     <section id="concepts">
       <h2>Core concepts</h2>
       <table>
-        <tr><th>Entity</th><th>Description</th></tr>
-        <tr><td><strong>Account</strong></td><td>Financial accounts — checking, savings, credit card, cash, investment</td></tr>
-        <tr><td><strong>Category</strong></td><td>Transaction categories with a parent/child hierarchy</td></tr>
-        <tr><td><strong>Transaction</strong></td><td>Income, expense, and transfer records</td></tr>
+        <tr><th>Term</th><th>Meaning</th></tr>
+        <tr><td><strong>Source</strong></td><td>A file, a download or what a person typed. It says things, and is kept as it was</td></tr>
+        <tr><td><strong>Account</strong></td><td>Where money is, ours or somebody else's. Several names and numbers can be the same account</td></tr>
+        <tr><td><strong>Transaction</strong></td><td>One thing that happened, with an amount on each account it touched, made from what the sources say</td></tr>
+        <tr><td><strong>Category</strong></td><td>What a payment was for, in a tree</td></tr>
       </table>
       <p>
-        Monetary amounts are handled with exact arithmetic only — never floating point.
-        Values are stored as integers scaled per currency, and all parsing and calculation
-        goes through <code>BigDecimal</code>, so amounts are always precise.
+        Monetary amounts are handled with exact arithmetic only, never floating point. An amount is stored as its decimal
+        text, so no currency or coin has a fixed number of decimal places.
       </p>
       <p>
         Browse the full <a href="database/index.html">database schema documentation</a>
@@ -218,9 +212,7 @@ mm --push import all</code></pre>
         <tr><td>Language</td><td>Kotlin (Multiplatform)</td></tr>
         <tr><td>UI</td><td>Compose Multiplatform with Material 3</td></tr>
         <tr><td>Database</td><td>SQLite via SQLDelight</td></tr>
-        <tr><td>Dependency injection</td><td>Metro (compile-time DI)</td></tr>
-        <tr><td>Object mapping</td><td>Mappie</td></tr>
-        <tr><td>Build</td><td>Bazel (JDK 25)</td></tr>
+        <tr><td>Build</td><td>Bazel (JDK 27)</td></tr>
         <tr><td>Code quality</td><td>Detekt, ktlint, strict and unused-dependency checks</td></tr>
       </table>
       <p>
@@ -238,18 +230,18 @@ mm --push import all</code></pre>
 cd money-manager
 bazel build //...</code></pre>
       <p>Run the desktop app:</p>
-      <pre><code>bazel run //app/main/jvm:app</code></pre>
+      <pre><code>bazel run //screens/desktop:app</code></pre>
       <p>Build the Android debug APK and install it on a connected device or emulator:</p>
-      <pre><code>bazel build //app/main/android:debug
-adb install bazel-bin/app/main/android/debug.apk</code></pre>
+      <pre><code>bazel build --config=android //screens/android:debug
+adb install bazel-bin/screens/android/debug.apk</code></pre>
     </section>
 
     <section id="status">
       <h2>Project status</h2>
       <p>
-        Money Manager is in <strong>beta</strong>. The database schema is still evolving and
-        migrations are not yet implemented — local databases are recreated on schema changes.
-        Once the tool reaches a usefully stable state, contributions will be very welcome.
+        Money Manager is in <strong>beta</strong>. The database schema is still evolving and migrations are not yet
+        implemented, so a database is made again when the schema changes: keep the files it was made from. A database of
+        version 1 isn't converted. Make a new one and add your files again; version 1 still opens the old one.
       </p>
       <p>
         Found a bug or have an idea? Open an

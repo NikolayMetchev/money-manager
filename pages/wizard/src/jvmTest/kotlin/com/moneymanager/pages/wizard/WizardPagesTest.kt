@@ -156,4 +156,19 @@ class WizardPagesTest {
         computers { first, _ ->
             assertIs<Opened.Failed>(first.start().openFile("/nowhere/at/all.db"))
         }
+
+    @Test
+    fun `only a device that looks for version 1 names its database`() =
+        runBlocking {
+            val plain =
+                object : Places {
+                    override suspend fun newLocation() = "money.db"
+
+                    override suspend fun locationFor(name: String) = name
+                }
+
+            assertEquals(null, plain.version1)
+            // Whether this computer has one is its own affair: what is named is version 1's file and no other.
+            assertEquals(true, AppFolderPlaces.version1?.endsWith("money_manager.db") != false)
+        }
 }
