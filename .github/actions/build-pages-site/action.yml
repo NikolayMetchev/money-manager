@@ -27,3 +27,8 @@ runs:
     - name: Build the site
       shell: bash
       run: bazel build --config=all-platforms --remote_download_outputs=toplevel //webpage:site
+
+    # What released v1 apps fetch, from <pages-url>/strategy-library/. Whoever deploys copies it into the site.
+    - name: Build the v1 strategy library
+      shell: bash
+      run: bazel/pages/v1_strategy_library.sh strategy-library-v1
