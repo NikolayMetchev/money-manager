@@ -5,8 +5,8 @@ import com.moneymanager.files.writeText
 import com.moneymanager.pages.frame.Place
 import com.moneymanager.screens.frame.StartupTour
 import kotlinx.io.files.Path
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.ComparableTimeMark
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
 private val logger = Logger.withTag("StartupProbe")
