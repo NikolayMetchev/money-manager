@@ -729,7 +729,8 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   text, so later changes are still checked against it. [The list of old tests](tests-by-name.txt) stays until X2 is
   ticked. The programs were pointed at v2 with it; what X3 still asks for is the screen readers.
 - [ ] **X10. What only the old app used in the build goes:** the Metro, Mappie and Mokkery compiler plugins, the
-  SchemaSpy rules and the libraries no module names any more.
+  libraries no module names any more. (The SchemaSpy rules stay: `//tools/schemaspy` documents the schema of the Pages
+  site with them.)
 - [ ] **X7. The documentation:** `CLAUDE.md`, `README.md`, the website, the guide to `mm`, its JSON and the documentation of
   the tables. `docs/v2/design` becomes the app's documentation. The differences and this plan go.
 - [ ] **X8. Moving over.** What someone with an old database sees, and [what they have to

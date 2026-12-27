@@ -229,6 +229,8 @@ kmp_modules(
         "//screens/shell:test_module",
         "//test/screens/usable:usable_module",
         "//utils/remotestorage:remotestorage_module",
+        "//tools/schemaspy:schemaspy_module",
+        "//tools/schemaspy:test_module",
     ],
     visibility = ["//visibility:public"],
 )
