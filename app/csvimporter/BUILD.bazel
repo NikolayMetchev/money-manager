@@ -39,6 +39,7 @@ kmp_library(
     ],
     deps = [
         "//app/db/core",
+        "//app/db/schema/sources",
         "//app/importengineapi",
         "//app/importfilesource/core",
         "//app/importfilesource/localfolder",
@@ -46,6 +47,7 @@ kmp_library(
         "//app/observationmatcher",
         "//app/remotestorage/googledrive",
         "//app/strategies",
+        "//app/tasks",
         "//utils/bigdecimal",
         "//utils/coroutines",
         "//utils/parsers/csv",

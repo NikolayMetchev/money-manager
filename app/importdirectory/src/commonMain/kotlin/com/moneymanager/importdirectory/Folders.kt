@@ -9,6 +9,7 @@ import com.moneymanager.csvimporter.FolderScanner
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.query.FolderEntry
+import com.moneymanager.tasks.Progress
 import com.moneymanager.tasks.TaskScope
 import kotlin.time.Clock
 
@@ -41,11 +42,17 @@ suspend fun ImportRun.prepareFolders(
         }
         runCatchingCancellable {
             scope.child("folder:${folder.id}", folder.name, "Looking through it") {
+                // Said on the run too, which is what shows it: many files take minutes.
+                val progress = { now: Progress ->
+                    report(now)
+                    val done = index + (now.fraction ?: 0f)
+                    scope.report(Progress("${folder.name}: ${now.detail}", done / folders.size))
+                }
                 val scan =
                     if (local) {
-                        scanner.scanLocal(folder.id, strategies, again, everything)
+                        scanner.scanLocal(folder.id, strategies, again, everything, progress)
                     } else {
-                        scanner.scanDrive(folder.id, strategies, again, everything)
+                        scanner.scanDrive(folder.id, strategies, again, everything, progress)
                     }
                 adding += scanned(folder, scan)
                 "Done"
