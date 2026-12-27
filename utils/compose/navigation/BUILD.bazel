@@ -7,6 +7,7 @@ load("//bazel/kmp:defs.bzl", "kmp_library")
 kmp_library(
     name = "navigation",
     android = True,
+    android_deps = ["@maven_kmp//:androidx_compose_ui"],
     android_srcs = glob(["src/androidMain/kotlin/**/*.kt"]),
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
     jvm_deps = [

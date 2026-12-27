@@ -309,7 +309,6 @@ ANDROIDX_COMPOSE_MATERIAL_ICONS = "1.7.8"  # renovate: androidx.compose.material
 ANDROIDX_CONCURRENT_FUTURES = "1.3.0"  # renovate: androidx.concurrent:concurrent-futures
 ANDROIDX_CORE = "1.19.0"  # renovate: androidx.core:core
 ANDROIDX_LIFECYCLE = "2.11.1"  # renovate: androidx.lifecycle:lifecycle-common
-ANDROIDX_NAVIGATION3 = "1.2.2"  # renovate: androidx.navigation3:navigation3-runtime
 ANDROIDX_NAVIGATIONEVENT = "1.2.0"  # renovate: androidx.navigationevent:navigationevent
 ANDROIDX_SAVEDSTATE = "1.5.0"  # renovate: androidx.savedstate:savedstate
 ANDROIDX_SQLITE = "2.7.1"  # renovate: androidx.sqlite:sqlite
@@ -330,9 +329,7 @@ COMMONS_CODEC = "1.23.0"  # renovate: commons-codec:commons-codec
 COMMONS_COMPRESS = "1.28.0"  # renovate: org.apache.commons:commons-compress
 COMMONS_IO = "2.22.0"  # renovate: commons-io:commons-io
 COMMONS_LANG3 = "3.22.0"  # renovate: org.apache.commons:commons-lang3
-COMPOSE_CHARTS = "1.0.0"  # renovate: io.github.ehsannarmani:compose-charts
 COMPOSE_MATERIAL3_DESKTOP = "1.13.0"  # renovate: org.jetbrains.compose.material3:material3-desktop
-COMPOSE_MATERIAL_ICONS_DESKTOP = "1.7.3"  # renovate: org.jetbrains.compose.material:material-icons-core-desktop
 COMPOSE_PLUGIN = "1.13.0"  # renovate: org.jetbrains.compose.animation:animation-core-desktop
 CRYPTOGRAPHY = "0.6.0"  # renovate: dev.whyoleg.cryptography:cryptography-bigint
 ERRORPRONE = "2.54.0"  # renovate: com.google.errorprone:error_prone_annotations
@@ -341,7 +338,6 @@ GUAVA = "33.8.0-jre"  # renovate: com.google.guava:guava
 J2OBJC = "3.1"  # renovate: com.google.j2objc:j2objc-annotations
 JAVAWRITER = "2.5.1"  # renovate: com.squareup:javawriter
 JETBRAINS_ANNOTATIONS = "26.1.0"  # renovate: org.jetbrains:annotations
-JETBRAINS_NAVIGATION3 = "1.2.0"  # renovate: org.jetbrains.androidx.navigation3:navigation3-ui-desktop
 JNA = "5.19.1"  # renovate: net.java.dev.jna:jna
 JSPECIFY = "1.0.1"  # renovate: org.jspecify:jspecify
 JSR305 = "3.0.2"  # renovate: com.google.code.findbugs:jsr305
@@ -355,10 +351,6 @@ KOTLINX_IO = "0.9.3"  # renovate: org.jetbrains.kotlinx:kotlinx-io-core
 KOTLINX_SERIALIZATION = "1.13.0"  # renovate: org.jetbrains.kotlinx:kotlinx-serialization-core
 KTOR = "3.6.3"  # renovate: io.ktor:ktor-client-auth
 LOG4J = "2.26.1"  # renovate: org.apache.logging.log4j:log4j-core
-MAPPIE = "2.5.0-2.5.0"  # renovate: tech.mappie:mappie-api
-METRO = "1.6.1"  # renovate: dev.zacsweers.metro:compiler
-MOKKERY = "3.7.0"  # renovate: dev.mokkery:mokkery-core
-MOLECULE = "2.3.0"  # renovate: app.cash.molecule:molecule-runtime
 MORDANT = "3.1.1"  # renovate: com.github.ajalt.mordant:mordant-core
 MOSAIC = "0.18.0"  # renovate: com.jakewharton.mosaic:mosaic-runtime
 PLAY_SERVICES_AUTH = "22.0.0"  # renovate: com.google.android.gms:play-services-auth
@@ -382,7 +374,6 @@ SLF4J = "2.0.20"  # renovate: org.slf4j:slf4j-api
 SQLDELIGHT = "2.4.1"  # renovate: app.cash.sqldelight:android-driver
 SQLITE_JDBC = "3.55.0.0"  # renovate: org.xerial:sqlite-jdbc
 STRATA = "2.12.78"  # renovate: com.opengamma.strata:strata-basics
-TURBINE = "1.2.1"  # renovate: app.cash.turbine:turbine
 
 # npm packages the browser programs load, each with a `# renovate-npm:` comment naming the package. kotlinx-datetime
 # names @js-joda/core 3.2.0, and the time-zone database (which the browser has to bring itself) needs a newer core.
@@ -420,11 +411,6 @@ maven_kmp.install(
         "androidx-compose-ui-tooling": "androidx.compose.ui:ui-tooling:" + ANDROIDX_COMPOSE,
         "androidx-compose-ui-unit": "androidx.compose.ui:ui-unit:" + ANDROIDX_COMPOSE,
         "androidx-core": "androidx.core:core:" + ANDROIDX_CORE,
-        "androidx-navigation3-runtime": "androidx.navigation3:navigation3-runtime:" + ANDROIDX_NAVIGATION3,
-        "androidx-navigation3-runtime-desktop": "androidx.navigation3:navigation3-runtime-desktop:" + ANDROIDX_NAVIGATION3,
-        "androidx-navigation3-ui": "androidx.navigation3:navigation3-ui:" + ANDROIDX_NAVIGATION3,
-        "androidx-savedstate": "androidx.savedstate:savedstate:" + ANDROIDX_SAVEDSTATE,
-        "androidx-savedstate-desktop": "androidx.savedstate:savedstate-desktop:" + ANDROIDX_SAVEDSTATE,
         "androidx-sqlite": "androidx.sqlite:sqlite:" + ANDROIDX_SQLITE,
         "androidx-test-monitor": "androidx.test:monitor:" + ANDROIDX_TEST_MONITOR,
         "androidx-test-runner": "androidx.test:runner:" + ANDROIDX_TEST_RUNNER,
@@ -435,8 +421,6 @@ maven_kmp.install(
         "clikt-core": "com.github.ajalt.clikt:clikt-core:" + CLIKT,
         "compose-animation-core-desktop": "org.jetbrains.compose.animation:animation-core-desktop:" + COMPOSE_PLUGIN,
         "compose-animation-desktop": "org.jetbrains.compose.animation:animation-desktop:" + COMPOSE_PLUGIN,
-        "compose-charts": "io.github.ehsannarmani:compose-charts:" + COMPOSE_CHARTS,
-        "compose-charts-desktop": "io.github.ehsannarmani:compose-charts-desktop:" + COMPOSE_CHARTS,
         "compose-desktop-linux-arm64": "org.jetbrains.compose.desktop:desktop-jvm-linux-arm64:" + COMPOSE_PLUGIN,
         "compose-desktop-linux-x64": "org.jetbrains.compose.desktop:desktop-jvm-linux-x64:" + COMPOSE_PLUGIN,
         "compose-desktop-macos-arm64": "org.jetbrains.compose.desktop:desktop-jvm-macos-arm64:" + COMPOSE_PLUGIN,
@@ -445,8 +429,6 @@ maven_kmp.install(
         "compose-foundation": "org.jetbrains.compose.foundation:foundation:" + COMPOSE_PLUGIN,
         "compose-foundation-desktop": "org.jetbrains.compose.foundation:foundation-desktop:" + COMPOSE_PLUGIN,
         "compose-foundation-layout-desktop": "org.jetbrains.compose.foundation:foundation-layout-desktop:" + COMPOSE_PLUGIN,
-        "compose-material-icons-core": "org.jetbrains.compose.material:material-icons-core:" + COMPOSE_MATERIAL_ICONS_DESKTOP,
-        "compose-material-icons-core-desktop": "org.jetbrains.compose.material:material-icons-core-desktop:" + COMPOSE_MATERIAL_ICONS_DESKTOP,
         "compose-material3": "org.jetbrains.compose.material3:material3:" + COMPOSE_MATERIAL3_DESKTOP,
         "compose-material3-desktop": "org.jetbrains.compose.material3:material3-desktop:" + COMPOSE_MATERIAL3_DESKTOP,
         "compose-runtime": "org.jetbrains.compose.runtime:runtime:" + COMPOSE_PLUGIN,
@@ -464,13 +446,10 @@ maven_kmp.install(
         "cryptography-provider-openssl3-prebuilt": "dev.whyoleg.cryptography:cryptography-provider-openssl3-prebuilt:" + CRYPTOGRAPHY,
         "cryptography-provider-webcrypto": "dev.whyoleg.cryptography:cryptography-provider-webcrypto:" + CRYPTOGRAPHY,
         "cryptography-random": "dev.whyoleg.cryptography:cryptography-random:" + CRYPTOGRAPHY,
-        "jetbrains-navigation3-ui": "org.jetbrains.androidx.navigation3:navigation3-ui:" + JETBRAINS_NAVIGATION3,
-        "jetbrains-navigation3-ui-desktop": "org.jetbrains.androidx.navigation3:navigation3-ui-desktop:" + JETBRAINS_NAVIGATION3,
         # JNA calls pdfium on Android (#1190), which has no FFM.
         "jna": "net.java.dev.jna:jna:" + JNA,
         "junit": "junit:junit:" + JUNIT,
         "kermit": "co.touchlab:kermit:" + KERMIT,
-        "kermit-core": "co.touchlab:kermit-core:" + KERMIT,
         "kotlin-compose-compiler-plugin-embeddable": "org.jetbrains.kotlin:kotlin-compose-compiler-plugin-embeddable:" + KOTLIN,
         "kotlin-serialization-compiler-plugin-embeddable": "org.jetbrains.kotlin:kotlin-serialization-compiler-plugin-embeddable:" + KOTLIN,
         "kotlinx-browser": "org.jetbrains.kotlinx:kotlinx-browser:" + KOTLINX_BROWSER,
@@ -493,14 +472,6 @@ maven_kmp.install(
         "ktor-utils": "io.ktor:ktor-utils:" + KTOR,
         "log4j-core": "org.apache.logging.log4j:log4j-core:" + LOG4J,
         "log4j-slf4j2-impl": "org.apache.logging.log4j:log4j-slf4j2-impl:" + LOG4J,
-        "mappie-api": "tech.mappie:mappie-api:" + MAPPIE,
-        "mappie-compiler-plugin": "tech.mappie:mappie-compiler-plugin:" + MAPPIE,
-        "metro-compiler": "dev.zacsweers.metro:compiler:" + METRO,
-        "metro-runtime": "dev.zacsweers.metro:runtime:" + METRO,
-        "mokkery-core": "dev.mokkery:mokkery-core:" + MOKKERY,
-        "mokkery-plugin": "dev.mokkery:mokkery-plugin:" + MOKKERY,
-        "mokkery-runtime": "dev.mokkery:mokkery-runtime:" + MOKKERY,
-        "molecule-runtime": "app.cash.molecule:molecule-runtime:" + MOLECULE,
         "mordant-core": "com.github.ajalt.mordant:mordant-core:" + MORDANT,
         "mosaic-runtime": "com.jakewharton.mosaic:mosaic-runtime:" + MOSAIC,
         "mosaic-terminal": "com.jakewharton.mosaic:mosaic-terminal:" + MOSAIC,
@@ -513,7 +484,6 @@ maven_kmp.install(
         "sqldelight-android-driver": "app.cash.sqldelight:android-driver:" + SQLDELIGHT,
         "sqldelight-compiler-env": "app.cash.sqldelight:compiler-env:" + SQLDELIGHT,
         "sqldelight-async-extensions": "app.cash.sqldelight:async-extensions:" + SQLDELIGHT,
-        "sqldelight-coroutines-extensions": "app.cash.sqldelight:coroutines-extensions:" + SQLDELIGHT,
         "sqldelight-dialect-sqlite": "app.cash.sqldelight:sqlite-3-25-dialect:" + SQLDELIGHT,
         "sqldelight-gradle-plugin": "app.cash.sqldelight:gradle-plugin:" + SQLDELIGHT,
         "sqldelight-jdbc-driver": "app.cash.sqldelight:jdbc-driver:" + SQLDELIGHT,
@@ -522,7 +492,6 @@ maven_kmp.install(
         "sqldelight-sqlite-driver": "app.cash.sqldelight:sqlite-driver:" + SQLDELIGHT,
         # The holiday calendars tools/strategy-catalog generates the bundled locations from (#1183).
         "strata-basics": "com.opengamma.strata:strata-basics:" + STRATA,
-        "turbine": "app.cash.turbine:turbine:" + TURBINE,
     },
     # Gradle's classpath substitutions: these modules resolve to this version on the JVM and in common metadata,
     # whoever asks for them.
@@ -615,29 +584,23 @@ maven_kmp.install(
         "androidx-compose-ui-text": ["android"],
         "androidx-compose-ui-tooling": ["android"],
         "androidx-compose-ui-unit": ["android"],
-        "androidx-navigation3-runtime-desktop": ["jvm"],
-        "androidx-navigation3-ui": ["android"],
-        "androidx-savedstate-desktop": ["jvm"],
         "androidx-sqlite": ["android"],
         "androidx-test-monitor": ["android"],
         "androidx-test-runner": ["android"],
         "androidx-test-uiautomator": ["android"],
         "compose-animation-core-desktop": ["jvm"],
         "compose-animation-desktop": ["jvm"],
-        "compose-charts-desktop": ["jvm"],
         "compose-desktop-linux-arm64": ["jvm"],
         "compose-desktop-linux-x64": ["jvm"],
         "compose-desktop-macos-arm64": ["jvm"],
         "compose-desktop-macos-x64": ["jvm"],
         "compose-desktop-windows-x64": ["jvm"],
-        "compose-foundation": ["js", "metadataWeb", "wasmJs"],
+        "compose-foundation": ["android", "js", "jvm", "metadata", "metadataWeb", "wasmJs"],
         "compose-foundation-desktop": ["jvm"],
         "compose-foundation-layout-desktop": ["jvm"],
-        "compose-material-icons-core": ["js", "metadataWeb", "wasmJs"],
-        "compose-material-icons-core-desktop": ["jvm"],
         "compose-material3": ["js", "metadataWeb", "wasmJs"],
         "compose-material3-desktop": ["jvm"],
-        "compose-ui": ["js", "metadataWeb", "wasmJs"],
+        "compose-ui": ["android", "js", "jvm", "metadata", "metadataWeb", "wasmJs"],
         "compose-ui-desktop": ["jvm"],
         "compose-ui-geometry-desktop": ["jvm"],
         "compose-ui-graphics-desktop": ["jvm"],
@@ -645,8 +608,6 @@ maven_kmp.install(
         "compose-ui-text-desktop": ["jvm"],
         "compose-ui-unit-desktop": ["jvm"],
         "compose-ui-util-desktop": ["jvm"],
-        "jetbrains-navigation3-ui": ["js", "metadataWeb", "wasmJs"],
-        "jetbrains-navigation3-ui-desktop": ["jvm"],
         "jna": ["android"],
         "kotlin-compose-compiler-plugin-embeddable": ["jvm"],
         "kotlin-serialization-compiler-plugin-embeddable": ["jvm"],
@@ -655,9 +616,6 @@ maven_kmp.install(
         "ktor-client-cio": ["jvm"],
         "log4j-core": ["jvm"],
         "log4j-slf4j2-impl": ["jvm"],
-        "mappie-compiler-plugin": ["jvm"],
-        "metro-compiler": ["jvm"],
-        "mokkery-plugin": ["jvm"],
         "play-services-auth": ["android"],
         "sqldelight-android-driver": ["android"],
         "sqldelight-compiler-env": ["jvm"],

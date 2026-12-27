@@ -731,9 +731,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **X6. The old app is deleted,** with its tests and the checks from G3 and G6. What the comparison expected is kept as
   text, so later changes are still checked against it. [The list of old tests](tests-by-name.txt) stays until X2 is
   ticked. The programs were pointed at v2 with it; what X3 still asks for is the screen readers.
-- [ ] **X10. What only the old app used in the build goes:** the Metro, Mappie and Mokkery compiler plugins, the
+- [x] **X10. What only the old app used in the build goes:** the compiler plugins only the old app used, and the
   libraries no module names any more. (The SchemaSpy rules stay: `//tools/schemaspy` documents the schema of the Pages
-  site with them.)
+  site with them; log4j stays too, as the JVM programs' logging backend.)
 - [ ] **X7. The documentation:** `CLAUDE.md`, `README.md`, the website, the guide to `mm`, its JSON and the documentation of
   the tables. `docs/v2/design` becomes the app's documentation. The differences and this plan go. Left: the differences and
   this plan go once the other boxes are ticked.
@@ -741,7 +741,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   do](../differences/database/README.md#existing-databases). The screen that chooses a database names version 1's and says
   what becomes of it, and opening it says the same.
 - [ ] **X9. Version 2.0.0.** `VERSION` is raised and the branch is merged into `main`, which publishes the release, and the
-  new catalogue with it.
+  new catalogue with it. Left: the merge (`VERSION` is 2.0.0).
 
 ## Risks
 

@@ -54,7 +54,7 @@ kmp_ide_module = rule(
         "srcs": attr.label_list(allow_files = [".kt"]),
         "deps": attr.label_list(providers = [JavaInfo]),
         "exports": attr.label_list(providers = [JavaInfo]),
-        # Only read by the aspect, for the module's compiler plugins (Compose, Metro).
+        # Only read by the aspect, for the module's compiler plugins (Compose).
         "plugins": attr.label_list(),
         "module_name": attr.string(),
     },

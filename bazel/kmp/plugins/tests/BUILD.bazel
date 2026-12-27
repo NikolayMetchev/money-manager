@@ -3,8 +3,6 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 PLUGINS = [
     "compose",
-    "mappie",
-    "metro",
     "serialization",
 ]
 
@@ -24,7 +22,7 @@ kmp_test(
     associate = ":plugins",
     common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
     native_targets = ["linuxX64"],
-    plugins = PLUGINS + ["mokkery"],
+    plugins = PLUGINS,
     deps = [
         "//bazel/kmp/deps:kotlin_test",
         "@maven_kmp//:androidx_compose_runtime",

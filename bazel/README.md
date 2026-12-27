@@ -12,7 +12,7 @@ read what the upstream plugin passes, then pass the same.
 | Directory | What it is |
 |---|---|
 | `kmp/` | `kmp_library`, `kmp_test` and the rules around them (`defs.bzl`), the Kotlin toolchain |
-| `kmp/plugins/` | Compiler plugins: serialization, Compose, Metro, Mappie, Mokkery |
+| `kmp/plugins/` | Compiler plugins: serialization, Compose |
 | `kmp/native/` | The Kotlin/Native toolchain (konan), its pins and the repin tool |
 | `kmp/resolver/`, `kmp/deps/` | `maven_kmp`, the Maven resolver (Kotlin, built against the committed lockfile), its lockfiles and the dependency snapshot |
 | `kmp/sqldelight/`, `kmp/constants/`, `kmp/sqlite/` | SQLDelight, generated Kotlin constants, the bundled SQLite |
@@ -28,8 +28,7 @@ read what the upstream plugin passes, then pass the same.
 
 Kotlin has one version, and four things must agree on it:
 
-1. `KOTLIN` in `MODULE.bazel` (the Kotlin libraries `maven_kmp` resolves), with the Compose compiler, Metro and
-   Mappie releases built for it.
+1. `KOTLIN` in `MODULE.bazel` (the Kotlin libraries `maven_kmp` resolves), with the Compose compiler released for it.
 2. `bazel_dep(name = "rules_kotlin")` in `MODULE.bazel`: rules_kotlin bundles the compiler Bazel runs, so its
    version is the Kotlin release.
 3. `bazel/third_party/rules_kotlin/fragments.patch`, rebased onto the new rules_kotlin when it no longer applies.
@@ -60,7 +59,7 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
 - **The compile is rules_kotlin's `kt_jvm_library`, patched**: rules_kotlin has no fragment flags, so
   `third_party/rules_kotlin/fragments.patch` (via `archive_override`) adds `fragment_srcs` / `fragment_refines`
   and an `x_expect_actual_classes` option. It is Starlark only. The toolchain is `//bazel/kmp:kotlin_toolchain`
-  (`-Werror`, JVM 25, indy lambdas). ABI jars stay off: Metro and Compose metadata must reach downstream compiles.
+  (`-Werror`, JVM 27, indy lambdas). Downstream compiles see ABI jars, which keep what Compose needs.
   `.bazelrc` sets rules_kotlin's strict associates: a test's friend is only its module's jar (otherwise K2
   smart-casts the exports').
 - **Module names**: every JVM and Android compile is named as KGP names it (`screens.desktop_desktop`), because Compose's
@@ -76,16 +75,9 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
 
 ## Compiler plugins and generated code
 
-- **Plugins** (`kmp/plugins`): `kmp_library(plugins = ["serialization", "compose", "metro", "mappie"])` and
-  `kmp_test(plugins = [… "mokkery"])` name plugins. Each name applies the embeddable jar KGP uses on every platform
-  (`kt_compiler_plugin` with `target_embedded_compiler` on the JVM, `-Xplugin`/`-P` on konanc), with the options its
-  Gradle plugin passes and the runtime it adds (Metro's as an export, mappie-api, mokkery-runtime for tests). Metro
-  runs before Compose and serialization (`-Xcompiler-plugin-order`). Plugin options may use `{temp}`, a directory of
-  the compile's own (Mappie keeps state there).
-- **Metro across modules**: contribution hints (`metro/hints`) reach the graph's compile through ordinary `deps`, in
-  jars and klibs alike, because ABI jars stay off. A dep that exists only so Metro sees it (app/di/core's feature DI
-  modules) is a plain dep marked `# keep`, or named with `# gazelle:kmp_keep_dep`, which also exempts it from the
-  unused-deps check.
+- **Plugins** (`kmp/plugins`): `kmp_library(plugins = ["serialization", "compose"])` names plugins. Each name applies
+  the embeddable jar KGP uses on every platform (`kt_compiler_plugin` with `target_embedded_compiler` on the JVM,
+  `-Xplugin`/`-P` on konanc), with the options its Gradle plugin passes. Modules declare the runtimes themselves.
 - **SQLDelight** (`kmp/sqldelight`): `sqldelight_library` runs the SQLDelight compiler (`SqlDelightEnvironment`, with
   its defaults, but `generateAsync`, since the browser's worker driver can't block) over a module's `.sq` files, upstream databases' folders as dependencies, and
   `kmp_library(sqldelight = …)` compiles the result as `commonMain` (plus the runtime as an export). konanc gets the
@@ -111,8 +103,7 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
 
 - A module is its directory's `src/<sourceSet>/kotlin` dirs (plus `src/commonMain/sqldelight`). Imports become
   `deps` per platform, resolved by package to a module or to the `@maven_kmp` library whose files declare it (the
-  lockfile lists each library's packages). Plugins are inferred (`@Serializable`, `@Composable`, Metro, Mappie and
-  Mokkery imports).
+  lockfile lists each library's packages). Plugins are inferred (`@Serializable` and `@Composable`).
 - A package several libraries declare (`androidx.compose.runtime`) resolves to one a directive names, to nothing when
   those already bring every candidate, then to the one whose API brings the rest, and only then to the most specific.
   An import resolves to a library every compilation of its source set has, else per compilation (commonMain's
@@ -121,7 +112,7 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
   `metadata_deps` gives `:<name>_metadata` the one the common metadata resolves (`compose_material3`). `android.*` is the SDK.
 - Directives, for what sources can't say, are per module and not inherited: `kmp_generate true`, `kmp_targets`,
   `kmp_export <label> [sourceSet]` (an API dep: always a dep, and exported), `kmp_keep_dep <label> [sourceSet]` (a dep
-  no import explains: Metro contributors, runtime-only libraries), `kmp_plugins`, `kmp_sqldelight_package`,
+  no import explains: runtime-only libraries), `kmp_plugins`, `kmp_sqldelight_package`,
   `kmp_sqldelight_dep`, `kmp_cinterops`, `kmp_generated_srcs`, `kmp_test_size`, `kmp_test_data`,
   `kmp_test_jvm_flags`, `kmp_test_flaky`, `kmp_test_shard_count`, `kmp_android_host_tests`, `kmp_web_tests`, `kmp_device_test_srcs`,
   `kmp_device_test_resources`, `kmp_main_platform`, and the checks below. `# keep` on a dep keeps it too.
@@ -141,7 +132,7 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
 - **Dependency hygiene** (`kmp/checks/unuseddeps`): the toolchain runs rules_kotlin's strict deps as an error (a
   class used from a dep that isn't declared, or only exported by one that is, fails the compile; an export is fine),
   and every module and test gets `:<name>_unused_deps`, which fails `bazel build` when its JVM compile's jdeps used
-  none of a declared dep's own jars (not what it re-exports). Exports and `keep_deps` are exempt: Metro graphs,
+  none of a declared dep's own jars (not what it re-exports). Exports and `keep_deps` are exempt:
   SQLDelight and other generated code use them where jdeps can't see.
 - **Lint** (`kmp/lint`): every `kmp_library`/`kmp_test` gets `:<name>_ktlint` and `:<name>_detekt`, tests that run
   the tool's own `main` over the hand-written sources (generated ones are left out). ktlint is `@ktlint_cli`'s engine with `ktlint_official` and the tree's `.editorconfig` files: the sandbox isn't under the repo, so

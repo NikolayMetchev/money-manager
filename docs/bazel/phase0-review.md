@@ -11,8 +11,7 @@ maintainer's, to be recorded on #995.
 | #998 | Hermetic Kotlin/Native toolchain: distribution and every konan dependency sha256-pinned, nothing fetched at build time, nothing written to `~/.konan` |
 | #999 | Native klib compile and native tests (`kt_native_klib`, `kt_native_test_binary`, `KnTestLauncher`) |
 | #1000 | KMP Maven resolution from Gradle Module Metadata (Go resolver, lockfile, `@maven_kmp`); rules_jvm_external retired |
-| #1001 | Compose, serialization, Metro, Mappie and Mokkery on JVM and native, with KGP's own options |
-| #1002 | Metro contributions cross module boundaries (jars and klibs) |
+| #1001 | Compiler plugins (Compose, serialization) on JVM and native, with KGP's own options |
 | #1003 | SQLDelight codegen, byte-identical to Gradle's |
 | #1004 | Gazelle extension: the spike's BUILD files are generated, `--mode=diff` clean |
 | #1005 | IDE evaluation prepared; verdict pending (see `ide-evaluation.md`) |
@@ -50,7 +49,7 @@ Bazel is slower today on everything but the no-op. That is expected at this stag
 the move: with no remote cache, Bazel's advantage (reusing outputs across machines and CI runs, #1017) doesn't
 show. The likely costs, not yet profiled:
 
-- **No compile avoidance.** ABI jars are off (Metro and Compose metadata must reach downstream compiles), so
+- **No compile avoidance.** ABI jars are off (Compose metadata must reach downstream compiles), so
   an ABI-neutral edit still recompiles every dependent, on the JVM and on each native target. Gradle's
   incremental compilation skips most of that work, which is why its one-file build is so much cheaper.
 - **konanc runs as a fresh JVM per action.** It has no persistent worker, while Gradle keeps the Kotlin/Native
@@ -71,7 +70,7 @@ Both sides ran on the same machine, one after the other, with nothing else runni
   KGP always names the full hierarchy; we now do too. rules_kotlin can't fragment a srcjar, so SQLDelight output
   compiles as its own JVM target.
 - **Compiler plugins**: the same embeddable jars work on both platforms; options are copied from KGP's logged
-  arguments. Mappie keeps state between compiles, which needed a per-action temp dir.
+  arguments. A plugin that keeps state between compiles gets a per-action temp dir.
 - **Gazelle**: an MVP in a few hundred lines; one package per module made resolution exact. Exports (Gradle
   `api`) still need directives until #1007 infers them.
 - **IDE**: the open risk. The plugin only knows rules_kotlin's JVM targets, so native source sets and
