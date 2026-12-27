@@ -100,6 +100,8 @@ private class Computer(
             databases,
             clouds,
             object : Places {
+                override val version1 = "/home/jo/money_manager.db"
+
                 override suspend fun newLocation() = ledgers.location
 
                 override suspend fun locationFor(name: String) = ledgers.location
@@ -142,6 +144,7 @@ class WizardScreensTest {
         computer { computer ->
             runComposeUiTest {
                 setContent { MoneyTheme { StartScreen(computer.start, computer.vault, { null }, { null }) } }
+                waitForText("From Money Manager 1")
                 click("Start")
                 waitUntil(timeoutMillis = SLOW) { computer.databases.current.value != null }
             }

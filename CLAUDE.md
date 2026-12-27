@@ -117,9 +117,15 @@ GitHub runner. Native Tests run Bazel on a Windows and a macOS runner (`rbe-wind
 Auto-format PR runs `//:format` on every PR and pushes the fixes, so a stale BUILD file is regenerated, not reported. Dependency submission reads the lockfiles (`repo-scripts dependency-snapshot`), and
 `renovate-pins.yml` re-pins Renovate's PRs.
 
-**The v2 redesign** lives on the protected branch `v2.0.0` ([`docs/v2`](docs/v2/README.md)): work on it through PRs with
-`v2.0.0` as their base, never by pushing. Those PRs run CI and Qodana as PRs into main do. A push to `v2.0.0` runs neither.
-What is left, in order, is in [`docs/v2/plan`](docs/v2/plan/README.md).
+**The v2 redesign** ([`docs/v2`](docs/v2/README.md)) is on the protected branch `v2.0.0` until it merges into main: work on
+it through PRs with `v2.0.0` as their base, never by pushing. Those PRs run CI and Qodana as PRs into main do. A push to
+`v2.0.0` runs neither. What is left, in order, is in [`docs/v2/plan`](docs/v2/plan/README.md).
+
+**Startup time and the schema** are published: `tools/repo-scripts startup-bench` times the installed app on main's runners
+(`bazel/perf`), shown on the site's performance page, and `//tools/schemaspy:docs` builds the database pages. The desktop
+installer's AOT caches are trained by the startup probe (`MM_STARTUP_PROBE`, `screens/desktop`) on the sample database;
+`--define=aot=false` skips them, as PR builds do. `bazel/pages/v1_strategy_library.sh` keeps publishing the v1 catalogue at
+`strategy-library/` for released v1 apps.
 
 **Native**: on a pull request every Kotlin/Native job and Bazel target (the `_linuxX64`, `_linuxArm64`, `_mingwX64`, `_macosArm64` compiles and tests, the native `mm`, `bundle_native_cli`) is skipped: `bazel/ci/build_and_test.sh` leaves the native flag off (`NATIVE=false`). Label the PR `native` to run them; main and manual runs always do. Another label's event skips every job.
 
@@ -209,7 +215,7 @@ logging library or call `android.util.Log`/`println` for diagnostics. A CLI logs
 
 ## CLI
 
-`mm` (`screens/cli`) is documented in [`docs/v2/cli.md`](docs/v2/cli.md). stdout carries only the result. When you change
+`mm` (`screens/cli`) is documented in [`docs/cli-json.md`](docs/cli-json.md) and [`webpage/cli.html`](webpage/cli.html). stdout carries only the result. When you change
 a command, option, exit code, env var or release asset name, update it.
 
 ## UI

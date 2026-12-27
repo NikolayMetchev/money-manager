@@ -385,7 +385,7 @@ Pages say it from the `CloudState`, not from the lock's message.
 | **Phone** | Nothing. It is never "closed", so it uploads with the button beside the name. The bar at the bottom stays, and the overview is under "More" |
 | **Browser** | Folders on a disk, and connections. The browser itself warns when the tab is closed with changes that aren't uploaded |
 | **Terminal** | The bars. It has the overview's figures, the line, the choice and the closing question as dialogs |
-| **Commands** | No wizard and no overview. `mm status` says how it stands, `download` and `upload` do the rest, as in [the commands](../../cli.md) |
+| **Commands** | No wizard and no overview. `mm status` says how it stands, `download` and `upload` do the rest, as in [the commands](../../../cli-json.md) |
 
 ## Alternatives rejected
 

@@ -363,7 +363,7 @@ People, assets and categories are reached from Set-up, from any mention of them,
 | **Phone** | Dragging categories: "Move to…" does it |
 | **Browser** | Nothing on these pages |
 | **Terminal** | Dragging. Categories are a list that is moved with keys |
-| **Commands** | Arranging. They list and ask ([commands](../../cli.md#commands)) |
+| **Commands** | Arranging. They list and ask ([commands](../../../cli-json.md#commands)) |
 
 ## Alternatives rejected
 

@@ -88,6 +88,15 @@ fun StartScreen(
         if (removed) {
             RestoreSection(pages.gone.orEmpty(), idle, wrong) { password -> open("Downloading") { pages.restore(password) } }
         }
+        pages.version1?.let { old ->
+            Section("From Money Manager 1") {
+                Words("$old stays as it is, and Money Manager 1 still opens it. It isn't converted.")
+                Words(
+                    "Start a new database and add your files again. What APIs gave is downloaded again, as far back as each " +
+                        "provider still goes, and what you typed is typed again.",
+                )
+            }
+        }
         Section("Start a new database") {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 PrimaryButton(PageAction("Start", idle) { open("Making the database") { pages.start() } })

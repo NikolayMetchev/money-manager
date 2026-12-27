@@ -12,6 +12,10 @@ internal fun ledgerFormat(tables: Set<String>): LedgerFormat =
         else -> LedgerFormat.UNKNOWN
     }
 
+private const val VERSION_1 =
+    "This is a Money Manager 1 database, which can't be converted. Make a new one and add your files again. " +
+        "Money Manager 1 still opens this one."
+
 internal const val TABLE_NAMES = "SELECT name FROM sqlite_master WHERE type = 'table'"
 
 internal const val BUSY_TIMEOUT_MILLIS = 5_000
@@ -32,7 +36,7 @@ internal suspend fun openLedger(
 ): Ledger {
     if (exists) {
         when (format()) {
-            LedgerFormat.LEGACY -> throw LedgerOpenException("This is a Money Manager 1 database. Open it in Money Manager 1.")
+            LedgerFormat.LEGACY -> throw LedgerOpenException(VERSION_1)
             LedgerFormat.UNKNOWN -> throw LedgerOpenException("This file is not a Money Manager database.")
             LedgerFormat.V2 -> Unit
         }

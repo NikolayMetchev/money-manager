@@ -15,8 +15,9 @@ A personal finance money manager built with **Kotlin Multiplatform** and **Compo
 
 ## Version 2
 
-This branch holds the new app, built to the design in [`docs/v2`](docs/v2/README.md); what is left to do is in
-[the plan](docs/v2/plan/README.md). The released app is on `main`.
+Version 2 is a new app, built to the design in [`docs/v2/design`](docs/v2/README.md). A database made by version 1 isn't
+converted: make a new one and add your files again, as [here](docs/v2/differences/database/README.md#existing-databases).
+The old database isn't touched, and version 1 still opens it.
 
 ## Technology Stack
 
@@ -37,7 +38,7 @@ SDK itself. [`CLAUDE.md`](CLAUDE.md) has the platforms, their flags and the proj
 | `bazel run //screens/desktop:app` | Run the desktop app |
 | `bazel run --config=web //screens/web:serve -- 8080` | Serve the browser app on http://127.0.0.1:8080 |
 | `bazel build --config=android //screens/android:debug` | Android debug APK |
-| `bazel build //screens/cli:mm-jvm` | The `mm` command line ([guide](docs/v2/cli.md)) |
+| `bazel build //screens/cli:mm-jvm` | The `mm` command line ([commands and JSON](docs/cli-json.md)) |
 | `bazel build //screens/desktop:installer` | This OS's desktop installer |
 | `bazel run //:format` | Regenerate the BUILD files and format |
 
