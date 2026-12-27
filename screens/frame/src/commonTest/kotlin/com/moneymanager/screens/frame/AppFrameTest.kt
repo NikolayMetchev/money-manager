@@ -2,6 +2,7 @@ package com.moneymanager.screens.frame
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
@@ -236,5 +237,21 @@ class AppFrameTest {
 
             onNodeWithText("Sam").assertDoesNotExist()
             onNodeWithContentDescription("Back").assertDoesNotExist()
+        }
+
+    @Test
+    fun a_startup_tour_goes_to_each_place_and_says_when_it_was_shown() =
+        runComposeUiTest {
+            val shown = mutableListOf<Place>()
+            var done = false
+            val tour = StartupTour(listOf(Place.ACCOUNTS), { place, _ -> shown += place }) { done = true }
+
+            setContent {
+                CompositionLocalProvider(LocalStartupTour provides tour) { AppFrame(listOf(Items()), Place.SOURCES) }
+            }
+
+            waitUntil(timeoutMillis = 10_000) { done }
+            assertEquals(listOf(Place.ACCOUNTS), shown)
+            onNodeWithText("Open one").assertIsDisplayed()
         }
 }
