@@ -3,7 +3,7 @@ package com.moneymanager.presenter.transactions
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.Ledger
-import com.moneymanager.database.di.repositories
+import com.moneymanager.database.repository.repositories
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.domain.model.accounts.AssetKey

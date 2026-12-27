@@ -157,8 +157,9 @@ internal class HistoryCommand : SuspendingCliktCommand(name = "history") {
     private suspend fun printList() {
         var next: String? = null
         val lines =
-            runtime.database.use { ledger ->
-                val queries = ChangeQueries(ledger.database)
+            runtime.database.use { graph ->
+                val ledger = graph.ledger
+                val queries = graph.changeQueries
                 val read = queries.before(filter(ledger), limit + 1, cursor ?: Long.MAX_VALUE)
                 val shown = read.take(limit)
                 if (read.size > limit) next = shown.last().id.toString()
@@ -233,7 +234,8 @@ internal class HistoryCommand : SuspendingCliktCommand(name = "history") {
 
     private suspend fun printChange(id: Long) {
         val result =
-            runtime.database.use { ledger ->
+            runtime.database.use { graph ->
+                val ledger = graph.ledger
                 val pages = ChangePages(ledger) { ChangeStamp(Clock.System.now(), Device("mm", "mm")) }
                 val page = pages.change(id) ?: throw UsageError("There is no change $id")
                 page.toJson(pages.made(id, limit))

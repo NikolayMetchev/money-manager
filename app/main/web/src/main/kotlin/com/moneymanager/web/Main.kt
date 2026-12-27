@@ -5,10 +5,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
-import com.moneymanager.credentialvault.CredentialVaultImpl
 import com.moneymanager.credentialvault.DEFAULT_VAULT_FILE_NAME
 import com.moneymanager.credentialvault.LocalStorageVaultStorage
 import com.moneymanager.database.WebLedgerStore
+import com.moneymanager.di.params.AppParams
 import com.moneymanager.localsettings.JsonLocalSettings
 import com.moneymanager.localsettings.LocalStorageText
 import com.moneymanager.presenter.imports.FolderSources
@@ -76,44 +76,47 @@ fun main() {
 }
 
 private fun browserApp(): App {
-    val settings = JsonLocalSettings(LocalStorageText())
     val store = WebLedgerStore(WorkerSqliteChannel(WORKER_URL))
-    // The browser's databases all sit in one place, so like databases that share a folder they share one file of
-    // credentials.
-    val vault = CredentialVaultImpl(LocalStorageVaultStorage(), { VAULT_PATH }, settings)
-    vault.bindToDatabase("")
     val webClient = GoogleOAuthDefaults.webClientId
     val drive by lazy { BrowserGoogleAccessTokenSource(webClient) }
     val folders by lazy { BrowserGoogleAccessTokenSource(webClient, listOf(DRIVE_FILE_SCOPE, DRIVE_READONLY_SCOPE)) }
     val places = NamedPlaces(store)
     val platform =
         Platform(
-            deviceName = "A web browser",
             currency = null,
-            places = places,
-            folderSources = {
-                FolderSources(
-                    local = { error("A web page can't look through folders") },
-                    drive =
-                        webClient.takeIf { it.isNotEmpty() }?.let {
-                            { folder: String ->
-                                if (!folders.isSignedInWithRequiredScopes()) folders.signIn()
-                                DriveImportFileSource(folders, folder)
-                            }
-                        },
-                )
-            },
             files = { DatabaseOutside(chooseFile = rememberDatabaseImport(store, places), showsPaths = false) },
             diskFolders = false,
             wizardConnections = false,
         )
-    return App(
-        platform,
-        settings,
-        store,
-        vault,
-        driveProviders({ drive }, offered = webClient.isNotEmpty()),
-        CloudAccount(GOOGLE_DRIVE_PROVIDER_ID).takeIf { webClient.isNotEmpty() },
-        MainScope(),
-    )
+    val app =
+        App(platform) { beforeReplacing ->
+            AppParams(
+                JsonLocalSettings(LocalStorageText()),
+                store,
+                // The browser's databases all sit in one place, so like databases that share a folder they share one
+                // file of credentials.
+                LocalStorageVaultStorage(),
+                { VAULT_PATH },
+                cloudProviders = { driveProviders({ drive }, offered = webClient.isNotEmpty()) },
+                account = CloudAccount(GOOGLE_DRIVE_PROVIDER_ID).takeIf { webClient.isNotEmpty() },
+                deviceName = "A web browser",
+                scope = MainScope(),
+                places = places,
+                folderSources = {
+                    FolderSources(
+                        local = { error("A web page can't look through folders") },
+                        drive =
+                            webClient.takeIf { it.isNotEmpty() }?.let {
+                                { folder: String ->
+                                    if (!folders.isSignedInWithRequiredScopes()) folders.signIn()
+                                    DriveImportFileSource(folders, folder)
+                                }
+                            },
+                    )
+                },
+                beforeReplacing = beforeReplacing,
+            )
+        }
+    app.bindVault("")
+    return app
 }

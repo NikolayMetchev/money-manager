@@ -7,24 +7,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.moneymanager.apiimporter.HttpTransport
-import com.moneymanager.credentialvault.CredentialVault
-import com.moneymanager.credentialvault.testing.unlockedCredentialVault
 import com.moneymanager.importfilesource.ImportFileEntry
 import com.moneymanager.importfilesource.ImportFileSource
 import com.moneymanager.importfilesource.ImportSubfolder
 import com.moneymanager.presenter.imports.FolderSources
-import com.moneymanager.presenter.imports.Outside
-import com.moneymanager.presenter.imports.Runs
-import com.moneymanager.presenter.imports.SourcePages
-import com.moneymanager.tasks.TaskManager
-import com.moneymanager.test.database.TEST_DEVICE
-import com.moneymanager.test.database.testLedgers
+import com.moneymanager.test.di.unlockedVault
+import com.moneymanager.test.di.withTestGraph
 import com.moneymanager.ui.foundation.AppFrame
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 
@@ -48,19 +38,9 @@ class FolderScreensTest {
     @Test
     fun `a folder of Google Drive is chosen and its page has its settings`() =
         runBlocking {
-            val ledgers = testLedgers()
-            val ledger = ledgers.store.open(ledgers.location)
-            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            try {
-                val vault: CredentialVault = unlockedCredentialVault()
-                val runs =
-                    Runs(
-                        ledger,
-                        { TEST_DEVICE },
-                        TaskManager(scope),
-                        Outside(vault, { HttpTransport { error("No server in this test") } }) { error("Not looked through") },
-                    )
-                val pages = SourcePages(ledger.database, FolderSources(::drive, ::drive)) { TEST_DEVICE }
+            withTestGraph(dispatcher = Dispatchers.Default, folders = FolderSources(::drive, ::drive)) {
+                val vault = unlockedVault()
+                val pages = sources
                 val screens = SourceScreens(pages, runs, vault)
                 runComposeUiTest {
                     setContent { AppFrame(listOf(screens), changes = ledger.marks()) }
@@ -84,10 +64,6 @@ class FolderScreensTest {
                     onNodeWithText("Remove").performClick()
                     waitForText("Nothing has been added yet")
                 }
-            } finally {
-                scope.cancel()
-                ledger.close()
-                ledgers.delete()
             }
         }
 }

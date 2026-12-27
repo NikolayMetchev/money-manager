@@ -12,8 +12,8 @@ import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.csvimporter.readFile
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.di.repositories
 import com.moneymanager.database.registerConnection
+import com.moneymanager.database.repository.repositories
 import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.database.withFileLedger
 import com.moneymanager.database.withInMemoryLedger

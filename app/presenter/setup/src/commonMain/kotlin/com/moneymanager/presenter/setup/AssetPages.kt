@@ -1,7 +1,7 @@
 package com.moneymanager.presenter.setup
 
 import com.moneymanager.database.Ledger
-import com.moneymanager.database.di.repositories
+import com.moneymanager.database.repository.repositories
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.AssetKind
 import com.moneymanager.domain.model.ChangeStamp

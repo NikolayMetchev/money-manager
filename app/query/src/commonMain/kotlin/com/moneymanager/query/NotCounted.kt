@@ -2,7 +2,7 @@ package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.database.di.repositories
+import com.moneymanager.database.repository.repositories
 import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.domain.model.accounts.assetKey

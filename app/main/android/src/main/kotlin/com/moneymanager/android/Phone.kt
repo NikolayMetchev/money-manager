@@ -2,11 +2,11 @@ package com.moneymanager.android
 
 import android.content.Context
 import android.os.Build
-import com.moneymanager.credentialvault.CredentialVaultImpl
 import com.moneymanager.credentialvault.FileVaultStorage
 import com.moneymanager.credentialvault.vaultPathBesideDatabaseFile
 import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.database.AndroidLedgerStore
+import com.moneymanager.di.params.AppParams
 import com.moneymanager.importfilesource.localfolder.LocalFolderImportFileSource
 import com.moneymanager.importfilesource.localfolder.SafFolderImportFileSource
 import com.moneymanager.localsettings.AndroidLocalSettings
@@ -54,33 +54,12 @@ internal class Phone(
     val app: App
 
     init {
-        val settings = AndroidLocalSettings(context)
-        val vault =
-            CredentialVaultImpl(FileVaultStorage(), { vaultPathBesideDatabaseFile(store.canonical(it)) }, settings)
-        vault.bindToDatabase(store.canonical(DEFAULT_DATABASE_NAME))
         val database = AndroidGoogleAccessTokenSource(context, consent, listOf(DRIVE_FILE_SCOPE))
         // A folder's files were put there by a person, which the access to what the app made doesn't see.
         val folders = AndroidGoogleAccessTokenSource(context, consent, listOf(DRIVE_FILE_SCOPE, DRIVE_READONLY_SCOPE))
         val platform =
             Platform(
-                deviceName = Build.MODEL,
                 currency = runCatching { Currency.getInstance(Locale.getDefault()).currencyCode }.getOrNull(),
-                places = places,
-                folderSources = {
-                    FolderSources(
-                        local = { folder ->
-                            if (SafFolderImportFileSource.isDocumentTreeRef(folder)) {
-                                SafFolderImportFileSource(context.contentResolver, folder)
-                            } else {
-                                LocalFolderImportFileSource(folder)
-                            }
-                        },
-                        drive = { folder ->
-                            if (!folders.isSignedInWithRequiredScopes()) folders.signIn()
-                            DriveImportFileSource(folders, folder)
-                        },
-                    )
-                },
                 files = {
                     DatabaseOutside(
                         chooseFile = rememberDatabaseImport(store, places),
@@ -88,7 +67,37 @@ internal class Phone(
                     )
                 },
             )
-        app = App(platform, settings, store, vault, driveProviders({ database }), CloudAccount(GOOGLE_DRIVE_PROVIDER_ID), scope)
+        app =
+            App(platform) { beforeReplacing ->
+                AppParams(
+                    AndroidLocalSettings(context),
+                    store,
+                    FileVaultStorage(),
+                    { vaultPathBesideDatabaseFile(store.canonical(it)) },
+                    cloudProviders = { driveProviders({ database }) },
+                    account = CloudAccount(GOOGLE_DRIVE_PROVIDER_ID),
+                    deviceName = Build.MODEL,
+                    scope = scope,
+                    places = places,
+                    folderSources = {
+                        FolderSources(
+                            local = { folder ->
+                                if (SafFolderImportFileSource.isDocumentTreeRef(folder)) {
+                                    SafFolderImportFileSource(context.contentResolver, folder)
+                                } else {
+                                    LocalFolderImportFileSource(folder)
+                                }
+                            },
+                            drive = { folder ->
+                                if (!folders.isSignedInWithRequiredScopes()) folders.signIn()
+                                DriveImportFileSource(folders, folder)
+                            },
+                        )
+                    },
+                    beforeReplacing = beforeReplacing,
+                )
+            }
+        app.bindVault(store.canonical(DEFAULT_DATABASE_NAME))
     }
 
     /** What the app starts with, once. */

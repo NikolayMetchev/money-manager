@@ -1,10 +1,6 @@
-package com.moneymanager.database.di
+package com.moneymanager.database.repository
 
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.repository.AccountReadRepositoryImpl
-import com.moneymanager.database.repository.AssetReadRepositoryImpl
-import com.moneymanager.database.repository.CategoryReadRepositoryImpl
-import com.moneymanager.database.repository.PersonReadRepositoryImpl
 import com.moneymanager.domain.repository.AccountReadRepository
 import com.moneymanager.domain.repository.AssetReadRepository
 import com.moneymanager.domain.repository.CategoryReadRepository

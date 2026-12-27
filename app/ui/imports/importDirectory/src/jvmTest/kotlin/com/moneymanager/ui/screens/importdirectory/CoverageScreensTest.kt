@@ -16,24 +16,14 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.moneymanager.apiimporter.HttpTransport
-import com.moneymanager.credentialvault.testing.unlockedCredentialVault
-import com.moneymanager.csvimporter.FolderScanner
 import com.moneymanager.csvimporter.SourceFile
-import com.moneymanager.importfilesource.ImportFileSource
-import com.moneymanager.presenter.imports.Outside
 import com.moneymanager.presenter.imports.RunState
 import com.moneymanager.presenter.imports.Runs
-import com.moneymanager.presenter.imports.SourcePages
 import com.moneymanager.presenter.parts.PageAction
-import com.moneymanager.tasks.TaskManager
-import com.moneymanager.test.database.TEST_DEVICE
-import com.moneymanager.test.database.testLedgers
+import com.moneymanager.test.di.unlockedVault
+import com.moneymanager.test.di.withTestGraph
 import com.moneymanager.ui.foundation.AppFrame
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -63,8 +53,6 @@ private val MARCH =
         "20260331,Interest,3.00,796.60,Saver,10000001",
     )
 
-private val noFolders: suspend (String) -> ImportFileSource = { error("No folders") }
-
 private fun ComposeUiTest.waitForText(text: String) =
     waitUntil(timeoutMillis = 30_000) { onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
 
@@ -81,22 +69,10 @@ private fun coverage(
     vararg files: SourceFile,
     test: suspend ComposeUiTest.() -> Unit,
 ) = runBlocking {
-    val ledgers = testLedgers()
-    val ledger = ledgers.store.open(ledgers.location)
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    try {
-        val vault = unlockedCredentialVault()
-        val runs =
-            Runs(
-                ledger,
-                { TEST_DEVICE },
-                TaskManager(scope),
-                Outside(vault, { HttpTransport { error("No server in this test") } }) { device ->
-                    FolderScanner(ledger.database, noFolders, noFolders, device)
-                },
-            )
-        files.forEach { runs.add(it) }
-        val screens = SourceScreens(SourcePages(ledger.database) { TEST_DEVICE }, runs, vault)
+    withTestGraph(dispatcher = Dispatchers.Default) {
+        val vault = unlockedVault()
+        files.forEach { file -> runs.add(file) }
+        val screens = SourceScreens(sources, runs, vault)
         runComposeUiTest {
             setContent { AppFrame(listOf(screens), changes = ledger.marks()) }
             onAllNodesWithText("Sources").onFirst().performClick()
@@ -104,10 +80,6 @@ private fun coverage(
             onNodeWithText("What is covered").performClick()
             test()
         }
-    } finally {
-        scope.cancel()
-        ledger.close()
-        ledgers.delete()
     }
 }
 

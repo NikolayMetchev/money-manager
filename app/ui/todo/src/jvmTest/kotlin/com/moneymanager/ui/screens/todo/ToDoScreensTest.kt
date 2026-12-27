@@ -15,20 +15,11 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.moneymanager.presenter.core.Place
-import com.moneymanager.presenter.parts.SaveQueues
-import com.moneymanager.presenter.todo.ToDoPages
-import com.moneymanager.presenter.todo.ToDoSaves
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
-import com.moneymanager.test.database.onTestDevice
-import com.moneymanager.test.database.withTestLedger
+import com.moneymanager.test.di.withTestGraph
 import com.moneymanager.ui.foundation.AppFrame
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.time.Instant
 
@@ -40,21 +31,14 @@ private fun ComposeUiTest.waitForText(text: String) =
 class ToDoScreensTest {
     private fun app(test: ComposeUiTest.() -> Unit) {
         runBlocking {
-            withTestLedger { ledger ->
-                val database = ledger.database
+            withTestGraph(NOW) { database ->
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
-                var later = 0L
-                val pages =
-                    ToDoPages(ledger, { LocalDate(2026, 12, 20) }) {
-                        Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice()
-                    }
-                val scope = CoroutineScope(Dispatchers.Default)
+                val pages = toDo
                 runComposeUiTest {
-                    setContent { AppFrame(listOf(ToDoScreens(pages, ToDoSaves(pages, SaveQueues(scope)))), Place.TO_DO) }
+                    setContent { AppFrame(listOf(ToDoScreens(pages, toDoSaves)), Place.TO_DO) }
                     waitForText("Not settled yet")
                     test()
                 }
-                scope.coroutineContext.job.cancelAndJoin()
             }
         }
     }

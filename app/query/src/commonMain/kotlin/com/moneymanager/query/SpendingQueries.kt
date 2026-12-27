@@ -4,8 +4,8 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.di.repositories
 import com.moneymanager.database.feeAccountsInForce
+import com.moneymanager.database.repository.repositories
 import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.domain.model.accounts.AccountName
 import com.moneymanager.domain.model.accounts.AssetKey

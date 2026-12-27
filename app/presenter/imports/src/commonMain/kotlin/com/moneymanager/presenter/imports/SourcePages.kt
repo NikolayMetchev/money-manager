@@ -4,7 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.csvimporter.platformSqliteFiles
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.di.repositories
+import com.moneymanager.database.repository.repositories
 import com.moneymanager.domain.model.Device
 import com.moneymanager.importdirectory.typedPages
 import com.moneymanager.importer.compare

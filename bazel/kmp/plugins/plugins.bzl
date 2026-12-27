@@ -1,12 +1,23 @@
 """Compiler plugins by name, as `kmp_library(plugins = […])` and `kmp_test(plugins = […])` take them (#1001).
 
 A name stands for the plugin on every platform (`//bazel/kmp/plugins:<name>_jvm` for rules_kotlin,
-`…:<name>_native` for konanc). Modules declare the plugins' runtimes themselves.
+`…:<name>_native` for konanc) and for the runtime it needs: Metro's runtime as an `api` dependency. The other
+plugins' runtimes modules declare themselves.
 """
 
 load("@rules_java//java/common:java_info.bzl", "JavaInfo")
 
-ORDER = ["compose", "serialization", "mappie"]
+PLUGIN_EXPORTS = {"metro": ["@maven_kmp//:metro_runtime"]}
+
+# Metro's Gradle plugin runs it before Compose and serialization. The JVM toolchain always passes these
+# (//bazel/kmp:kotlinc_options); native compiles pass them when Metro is applied, as KGP does.
+METRO_ID = "dev.zacsweers.metro.compiler"
+PLUGIN_ORDER = [
+    METRO_ID + ">androidx.compose.compiler.plugins.kotlin",
+    METRO_ID + ">org.jetbrains.kotlinx.serialization",
+]
+
+ORDER = ["metro", "compose", "serialization", "mappie"]
 
 def plugin_labels(names, platform):
     """The plugin targets for `names`, in ORDER. `platform` is `jvm` or `native`."""
@@ -14,6 +25,10 @@ def plugin_labels(names, platform):
         if name not in ORDER:
             fail("unknown compiler plugin %r; known: %s" % (name, ", ".join(ORDER)))
     return [Label("//bazel/kmp/plugins:%s_%s" % (name, platform)) for name in ORDER if name in names]
+
+def plugin_exports(names):
+    """The runtimes that the plugins `names` bring as `api` dependencies."""
+    return [d for name in names for d in PLUGIN_EXPORTS.get(name, [])]
 
 NativePluginInfo = provider(
     doc = "A compiler plugin as konanc loads it: `-Xplugin=<jar>` per classpath jar, `-P plugin:<id>:<k>=<v>`.",
@@ -44,6 +59,8 @@ kt_native_plugin = rule(
 def native_plugin_args(args, plugins):
     """Adds konanc's plugin flags for `plugins` (targets with NativePluginInfo); returns their jars."""
     jars = []
+    if METRO_ID in [p[NativePluginInfo].id for p in plugins]:
+        args.add_all(PLUGIN_ORDER, format_each = "-Xcompiler-plugin-order=%s")
     for p in plugins:
         info = p[NativePluginInfo]
         for jar in info.classpath.to_list():

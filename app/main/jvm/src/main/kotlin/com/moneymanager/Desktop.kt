@@ -2,10 +2,11 @@ package com.moneymanager
 
 import com.moneymanager.browser.SystemBrowserLauncher
 import com.moneymanager.computername.computersName
-import com.moneymanager.credentialvault.CredentialVaultImpl
+import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.credentialvault.FileVaultStorage
 import com.moneymanager.credentialvault.vaultPathBesideDatabaseFile
 import com.moneymanager.database.FileLedgerStore
+import com.moneymanager.di.params.AppParams
 import com.moneymanager.importfilesource.localfolder.LocalFolderImportFileSource
 import com.moneymanager.localsettings.desktopLocalSettings
 import com.moneymanager.presenter.imports.FolderSources
@@ -27,35 +28,41 @@ import java.util.Locale
 
 /** The app on a computer, with what it opens for itself. */
 internal fun desktopApp(scope: CoroutineScope): App {
-    val settings = desktopLocalSettings
-    val vault = CredentialVaultImpl(FileVaultStorage(), ::vaultPathBesideDatabaseFile, settings)
-    vault.bindToDatabase(defaultDatabaseFile().toString())
-    return App(
-        desktopPlatform,
-        settings,
-        FileLedgerStore(),
-        vault,
-        loopbackRemoteStorageProviderFactory(vault, SystemBrowserLauncher()),
-        CloudAccount(GOOGLE_DRIVE_PROVIDER_ID).takeIf { GoogleOAuthDefaults.isConfigured },
-        scope,
+    val app =
+        App(desktopPlatform) { beforeReplacing ->
+            AppParams(
+                desktopLocalSettings,
+                FileLedgerStore(),
+                FileVaultStorage(),
+                ::vaultPathBesideDatabaseFile,
+                cloudProviders = { loopbackRemoteStorageProviderFactory(it, SystemBrowserLauncher()) },
+                account = CloudAccount(GOOGLE_DRIVE_PROVIDER_ID).takeIf { GoogleOAuthDefaults.isConfigured },
+                deviceName = computersName(),
+                scope = scope,
+                places = AppFolderPlaces,
+                folderSources = ::desktopFolders,
+                ownAccount = { id, secret -> CloudAccount(GOOGLE_DRIVE_PROVIDER_ID, GoogleDriveCredentials(id, secret).toConfig()) },
+                beforeReplacing = beforeReplacing,
+            )
+        }
+    app.bindVault(defaultDatabaseFile().toString())
+    return app
+}
+
+private fun desktopFolders(vault: CredentialVault): FolderSources {
+    val drive by lazy { googleDriveTokenSource(GoogleOAuthDefaults.providerConfig(), vault, SystemBrowserLauncher()) }
+    return FolderSources(
+        local = { LocalFolderImportFileSource(it) },
+        drive = { folder ->
+            if (!drive.isSignedInWithRequiredScopes()) drive.signIn()
+            DriveImportFileSource(drive, folder)
+        },
     )
 }
 
 private val desktopPlatform =
     Platform(
-        deviceName = computersName(),
         currency = runCatching { Currency.getInstance(Locale.getDefault()).currencyCode }.getOrNull(),
-        places = AppFolderPlaces,
-        folderSources = { vault ->
-            val drive by lazy { googleDriveTokenSource(GoogleOAuthDefaults.providerConfig(), vault, SystemBrowserLauncher()) }
-            FolderSources(
-                local = { LocalFolderImportFileSource(it) },
-                drive = { folder ->
-                    if (!drive.isSignedInWithRequiredScopes()) drive.signIn()
-                    DriveImportFileSource(drive, folder)
-                },
-            )
-        },
         files = {
             DatabaseOutside(
                 chooseFile = { chooseDatabase(save = false) },
@@ -63,5 +70,4 @@ private val desktopPlatform =
                 chooseVault = { chooseDatabase(save = false) },
             )
         },
-        ownAccount = { id, secret -> CloudAccount(GOOGLE_DRIVE_PROVIDER_ID, GoogleDriveCredentials(id, secret).toConfig()) },
     )

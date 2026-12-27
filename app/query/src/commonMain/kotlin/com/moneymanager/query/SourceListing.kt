@@ -3,7 +3,7 @@ package com.moneymanager.query
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.di.repositories
+import com.moneymanager.database.repository.repositories
 import com.moneymanager.database.sql.read.ledger.SourceListing
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.accounts.survivor

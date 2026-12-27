@@ -3,6 +3,7 @@ package com.moneymanager.bazel.plugins
 import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.runtime.Composition
 import androidx.compose.runtime.Recomposer
+import dev.zacsweers.metro.createGraph
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.descriptors.elementNames
@@ -31,4 +32,7 @@ class PluginsTest {
                 recomposer.cancel()
             }
         }
+
+    @Test
+    fun metroBuildsTheGraph() = assertEquals("Hello from Metro", createGraph<GreetingGraph>().greeting)
 }

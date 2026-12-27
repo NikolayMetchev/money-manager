@@ -29,5 +29,5 @@ suspend fun App.open(named: String? = null): StartPages {
         // It was removed from this device, and is taken from the cloud again like any other.
         gone = (startup as? Startup.Open)?.location
     }
-    return StartPages(databases, cloud, platform.places, account, gone)
+    return graph.startFrom.pages(gone)
 }

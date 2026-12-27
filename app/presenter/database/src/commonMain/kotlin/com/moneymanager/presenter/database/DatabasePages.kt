@@ -4,7 +4,7 @@ import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.database.Ledger
 import com.moneymanager.database.SpacePart
-import com.moneymanager.database.di.repositories
+import com.moneymanager.database.repository.repositories
 import com.moneymanager.database.saveCopy
 import com.moneymanager.database.sizeBytes
 import com.moneymanager.database.spaceUsed

@@ -2,6 +2,10 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android web
+# gazelle:kmp_keep_dep //app/presenter/imports jvmTest
+# gazelle:kmp_keep_dep //utils/credentialvault jvmTest
+# gazelle:kmp_keep_dep //app/presenter/why jvmTest
+# gazelle:kmp_keep_dep //app/presenter/pay jvmTest
 # gazelle:kmp_web_tests false
 # gazelle:kmp_android_host_tests false
 # gazelle:kmp_keep_dep //bazel/kmp/deps:compose_desktop_current_os jvmTest
@@ -44,30 +48,31 @@ kmp_test(
         "//bazel/kmp/deps:compose_desktop_current_os",
         "//bazel/kmp/deps:kotlin_test",
         "//app/sampledata",
-        "//app/presenter/pay",
         "//app/ui/foundation",
-        "//test/app/db",
         "@maven_kmp//:compose_ui_test_desktop",
         "@maven_kmp//:kotlinx_coroutines_core",
-        "@maven_kmp//:kotlinx_datetime",
         "//app/presenter/core",
-        "//app/presenter/why",
-        "//app/tasks",
         "//app/importer",
         "//app/csvimporter",
-        "//app/presenter/imports",
         "//app/ui/imports/importDirectory",
-        "//test/utils/credentialvault",
         "//test/utils/parsers/pdf",
+        "//test/app/di",
+        "//app/presenter/imports",
+        "//app/presenter/pay",
+        "//app/presenter/why",
         "//utils/credentialvault",
-        "//app/importfilesource/core",
-        "//app/apiimporter",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",
         "-Dskiko.test.harness=true",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
-    keep_deps = ["//bazel/kmp/deps:compose_desktop_current_os"],
+    keep_deps = [
+        "//bazel/kmp/deps:compose_desktop_current_os",
+        "//app/presenter/imports",
+        "//app/presenter/pay",
+        "//app/presenter/why",
+        "//utils/credentialvault",
+    ],
     plugins = ["compose"],
 )

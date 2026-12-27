@@ -3,6 +3,8 @@ package com.moneymanager.bazel.plugins
 import androidx.compose.runtime.AbstractApplier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import dev.zacsweers.metro.DependencyGraph
+import dev.zacsweers.metro.Provides
 import kotlinx.serialization.Serializable
 import tech.mappie.api.ObjectMappie
 
@@ -48,4 +50,12 @@ object NoNodes : AbstractApplier<Unit>(Unit) {
     ) = Unit
 
     override fun onClear() = Unit
+}
+
+@DependencyGraph
+interface GreetingGraph {
+    val greeting: String
+
+    @Provides
+    fun provideGreeting(): String = "Hello from Metro"
 }

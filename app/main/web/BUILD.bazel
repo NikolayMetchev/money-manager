@@ -75,6 +75,7 @@ kmp_library(
         "@maven_kmp//:compose_ui",
         "@maven_kmp//:kotlinx_browser",
         "@maven_kmp//:kotlinx_coroutines_core",
+        "//app/di/params",
     ],
     web_srcs = glob(["src/main/kotlin/**/*.kt"]),
     web_targets = [

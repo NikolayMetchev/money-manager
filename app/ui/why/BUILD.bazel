@@ -67,6 +67,7 @@ kmp_test(
         "//app/strategycatalog",
         "//app/importengineapi",
         "//app/model/accounts",
+        "//test/app/di",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

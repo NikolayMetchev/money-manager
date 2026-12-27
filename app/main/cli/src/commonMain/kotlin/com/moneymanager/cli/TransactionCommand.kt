@@ -6,7 +6,6 @@ import com.github.ajalt.clikt.core.UsageError
 import com.github.ajalt.clikt.core.requireObject
 import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.types.long
-import com.moneymanager.query.DetailQueries
 import com.moneymanager.query.LineEvidence
 import com.moneymanager.query.RecordDetail
 import com.moneymanager.query.SourceSummary
@@ -126,8 +125,8 @@ internal class TransactionCommand : SuspendingCliktCommand(name = "transaction")
 
     override suspend fun run() {
         val detail =
-            runtime.database.use { ledger ->
-                val queries = DetailQueries(ledger.database)
+            runtime.database.use { graph ->
+                val queries = graph.detailQueries
                 queries.transaction(id)?.let { found ->
                     found.toJson(found.legs.associate { it.leg.id to queries.evidence(it.leg.id) })
                 }

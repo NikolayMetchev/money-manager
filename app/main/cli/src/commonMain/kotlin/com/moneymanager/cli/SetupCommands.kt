@@ -6,8 +6,6 @@ import com.github.ajalt.clikt.core.requireObject
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.types.enum
 import com.github.ajalt.mordant.table.table
-import com.moneymanager.database.di.repositories
-import com.moneymanager.query.SetupQueries
 import com.moneymanager.strategycatalog.StoredStrategy
 import com.moneymanager.strategycatalog.StrategyFiles
 import kotlinx.serialization.Serializable
@@ -57,8 +55,8 @@ internal class PeopleCommand : SuspendingCliktCommand(name = "people") {
 
     override suspend fun run() {
         val people =
-            runtime.database.use { ledger ->
-                ledger.database.repositories.people.people().map { person ->
+            runtime.database.use { graph ->
+                graph.peopleRepository.people().map { person ->
                     PersonJson(person.id, person.name, person.favourite, person.accounts.map { it.toJson() })
                 }
             }
@@ -86,9 +84,10 @@ internal class StrategiesCommand : SuspendingCliktCommand(name = "strategies") {
 
     override suspend fun run() {
         val strategies =
-            runtime.database.use { ledger ->
+            runtime.database.use { graph ->
+                val ledger = graph.ledger
                 val ids =
-                    SetupQueries(ledger.database)
+                    graph.setupQueries
                         .strategies()
                         .filterNot { it.removed }
                         .associate { it.name to it.id }
@@ -127,8 +126,8 @@ internal class ImportDirsCommand : SuspendingCliktCommand(name = "import-dirs") 
 
     override suspend fun run() {
         val folders =
-            runtime.database.use { ledger ->
-                SetupQueries(ledger.database).folders().map { folder ->
+            runtime.database.use { graph ->
+                graph.setupQueries.folders().map { folder ->
                     ImportFolderJson(
                         folder.id,
                         folder.name,

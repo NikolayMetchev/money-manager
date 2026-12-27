@@ -6,16 +6,7 @@ import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.UsageError
 import com.github.ajalt.clikt.core.requireObject
 import com.github.ajalt.clikt.core.terminal
-import com.moneymanager.computername.computersName
-import com.moneymanager.csvimporter.FolderScanner
-import com.moneymanager.presenter.core.DeviceMemory
-import com.moneymanager.presenter.imports.FolderSources
-import com.moneymanager.presenter.wizard.AppFolderPlaces
-import com.moneymanager.remotestorage.googledrive.GOOGLE_DRIVE_PROVIDER_ID
-import com.moneymanager.remotestorage.googledrive.GoogleOAuthDefaults
-import com.moneymanager.remotestorage.sync.CloudAccount
 import com.moneymanager.session.defaultDatabaseFile
-import com.moneymanager.strategycatalog.Catalogue
 import com.moneymanager.terminal.StderrRegion
 import com.moneymanager.tui.DialogPrompter
 import com.moneymanager.tui.NotATerminalException
@@ -52,8 +43,6 @@ internal class TuiCommand : SuspendingCliktCommand(name = "tui") {
 internal class CliTerminalHost(
     private val runtime: CliRuntime,
 ) : TerminalHost {
-    private val platform = runtime.platform
-
     override suspend fun withDatabase(
         location: String?,
         prompter: DialogPrompter,
@@ -63,28 +52,7 @@ internal class CliTerminalHost(
         val before = database.problem
         val printSignIn: (String) -> Unit = { prompter.inform("Sign in to Google", it) }
         database.session(at = location, prompter = prompter, printSignIn = printSignIn) { session ->
-            val browser = platform.browser(runtime.noBrowser, true, printSignIn)
-            use(
-                OpenDatabase(
-                    session.databases,
-                    session.cloud,
-                    session.vault,
-                    DeviceMemory(platform.settings()),
-                    platform::device,
-                    platform.http,
-                    { ledger, device ->
-                        val drive = platform.driveFolder(session.vault, browser)
-                        FolderScanner(ledger.database, platform.localFolder, drive, device)
-                    },
-                    FolderSources(platform.localFolder, platform.driveFolder(session.vault, browser)),
-                    { session.unlockCloud() },
-                    CloudAccount(GOOGLE_DRIVE_PROVIDER_ID).takeIf { GoogleOAuthDefaults.isConfigured },
-                    platform.cloud(session.vault, browser),
-                    { Catalogue(platform.http()) },
-                    AppFolderPlaces,
-                    computersName(),
-                ),
-            )
+            use(OpenDatabase(session.app) { session.unlockCloud() })
         }
         return database.problem.takeIf { it != before }
     }

@@ -8,12 +8,10 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.moneymanager.presenter.checks.ChecksPages
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
-import com.moneymanager.test.database.onTestDevice
-import com.moneymanager.test.database.withTestLedger
+import com.moneymanager.test.di.withTestGraph
 import com.moneymanager.ui.foundation.AppFrame
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -32,14 +30,9 @@ private fun ComposeUiTest.open(text: String) {
 class ChecksScreensTest {
     private fun app(test: ComposeUiTest.() -> Unit) {
         runBlocking {
-            withTestLedger { ledger ->
-                val database = ledger.database
+            withTestGraph(NOW) { database ->
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
-                var later = 0L
-                val pages =
-                    ChecksPages(ledger) {
-                        Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice()
-                    }
+                val pages = checks
                 runComposeUiTest {
                     setContent { AppFrame(listOf(ChecksScreens(pages)), Place.CHECKS) }
                     waitForText("Statement balances")
@@ -77,9 +70,9 @@ class EmptyChecksScreensTest {
     @Test
     fun `with nothing to compare it says how to start`() {
         runBlocking {
-            withTestLedger { ledger ->
+            withTestGraph(NOW) {
                 runComposeUiTest {
-                    setContent { AppFrame(listOf(ChecksScreens(ChecksPages(ledger) { NOW.onTestDevice() })), Place.CHECKS) }
+                    setContent { AppFrame(listOf(ChecksScreens(checks)), Place.CHECKS) }
                     waitForText("Nothing states a balance yet")
                 }
             }

@@ -2,7 +2,7 @@ package com.moneymanager.presenter.setup
 
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.database.Ledger
-import com.moneymanager.database.di.repositories
+import com.moneymanager.database.repository.repositories
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.importer.addLocalFolder
 import com.moneymanager.importer.folderName

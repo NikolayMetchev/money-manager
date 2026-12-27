@@ -9,17 +9,12 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.moneymanager.presenter.accounts.AccountsPages
 import com.moneymanager.presenter.core.Place
-import com.moneymanager.presenter.search.SearchPages
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
-import com.moneymanager.test.database.onTestDevice
-import com.moneymanager.test.database.withTestLedger
+import com.moneymanager.test.di.withTestGraph
 import com.moneymanager.ui.foundation.AppFrame
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.time.Instant
 
@@ -40,12 +35,9 @@ private fun ComposeUiTest.type(words: String) {
 class SearchScreensTest {
     private fun app(test: ComposeUiTest.() -> Unit) {
         runBlocking {
-            withTestLedger { ledger ->
-                val database = ledger.database
+            withTestGraph(NOW) { database ->
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
-                val accounts = AccountsPages(ledger, { LocalDate(2026, 12, 20) }, { NOW.onTestDevice() })
-                // The database in memory has one connection, so the reads take turns.
-                val screens = SearchScreens(SearchPages(database, accounts, Dispatchers.Unconfined))
+                val screens = SearchScreens(search)
                 runComposeUiTest {
                     setContent { AppFrame(listOf(screens), Place.ACCOUNTS) }
                     test()

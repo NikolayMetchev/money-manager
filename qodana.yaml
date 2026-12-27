@@ -8,6 +8,9 @@
 # .qodana/profile.xml, not excluded here.
 #
 # The recurring defects, referenced by number below:
+#   [1] Metro DI — @Provides functions and @BindingContainer objects are only reached through the graph
+#       Metro generates, so the linter reports them as unused. (.idea/misc.xml marks them as entry points,
+#       but a Bazel-model scan opens the checkout without .idea, so the DI modules are excluded by path.)
 #   [2] Per-module KMP import — the linter resolves each module in isolation, so symbols
 #       consumed from another module (expect/actual counterparts, platform impls wired from
 #       the programs, test fixtures in test/*, parameters whose non-constant callers live elsewhere)
@@ -357,6 +360,8 @@ exclude:
   # fakes stubbing constants.
   - name: SameReturnValue
     paths:
+      # [1] — the Metro plugin test's fixture provides a constant so the test can assert the graph built it.
+      - bazel/kmp/plugins/tests/src/commonMain/kotlin/com/moneymanager/bazel/plugins/Plugins.kt
       # [5] — Android signs in through Google Identity Services, so its openInSystemBrowser actual is always false.
       - utils/browser/src/androidMain/kotlin/com/moneymanager/browser/OpenInSystemBrowser.android.kt
       # [5] — actuals whose answer is fixed on their platform: Linux terminals always take VT sequences, and native
@@ -418,6 +423,34 @@ exclude:
 
   - name: UnusedSymbol
     paths:
+      # [5] - only the Android and browser programs call it, which the scan has no module for.
+      - app/ui/core/src/commonMain/kotlin/com/moneymanager/ui/DriveProviders.kt
+      # [1] — the DI modules.
+      - app/di/core/src
+      - app/db/di/src
+      - app/presenter/accounts/di/src
+      - app/presenter/checks/di/src
+      - app/presenter/core/di/src
+      - app/presenter/database/di/src
+      - app/presenter/history/di/src
+      - app/presenter/imports/di/src
+      - app/presenter/ledger/di/src
+      - app/presenter/overview/di/src
+      - app/presenter/pay/di/src
+      - app/presenter/search/di/src
+      - app/presenter/setup/di/src
+      - app/presenter/spending/di/src
+      - app/presenter/status/di/src
+      - app/presenter/strategy/di/src
+      - app/presenter/todo/di/src
+      - app/presenter/transactions/di/src
+      - app/presenter/why/di/src
+      - app/presenter/wizard/di/src
+      - app/query/di/src
+      - app/remotestorage/sync/di/src
+      - app/session/di/src
+      - utils/credentialvault/di/src
+      - bazel/kmp/plugins/tests/metro/contributor/src
       # [5] - Mappie calls these converters from the code it generates, and FilesSaverLauncher's own launch calls its private
       # functions, which the scan doesn't resolve. PortableRegex's actual is what every user of the regex module gets.
       - app/query/src/commonMain/kotlin/com/moneymanager/query/AccountQueries.kt

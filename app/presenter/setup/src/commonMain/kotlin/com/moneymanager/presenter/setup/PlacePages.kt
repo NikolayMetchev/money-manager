@@ -2,7 +2,7 @@ package com.moneymanager.presenter.setup
 
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.database.Ledger
-import com.moneymanager.database.di.repositories
+import com.moneymanager.database.repository.repositories
 import com.moneymanager.domain.model.AssetKind
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.setup.AssetEntry

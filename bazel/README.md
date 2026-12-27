@@ -12,7 +12,7 @@ read what the upstream plugin passes, then pass the same.
 | Directory | What it is |
 |---|---|
 | `kmp/` | `kmp_library`, `kmp_test` and the rules around them (`defs.bzl`), the Kotlin toolchain |
-| `kmp/plugins/` | Compiler plugins: serialization, Compose, Mappie |
+| `kmp/plugins/` | Compiler plugins: serialization, Compose, Metro, Mappie |
 | `kmp/native/` | The Kotlin/Native toolchain (konan), its pins and the repin tool |
 | `kmp/resolver/`, `kmp/deps/` | `maven_kmp`, the Maven resolver (Kotlin, built against the committed lockfile), its lockfiles and the dependency snapshot |
 | `kmp/sqldelight/`, `kmp/constants/`, `kmp/sqlite/` | SQLDelight, generated Kotlin constants, the bundled SQLite |
@@ -28,7 +28,7 @@ read what the upstream plugin passes, then pass the same.
 
 Kotlin has one version, and four things must agree on it:
 
-1. `KOTLIN` in `MODULE.bazel` (the Kotlin libraries `maven_kmp` resolves), with the Compose compiler and
+1. `KOTLIN` in `MODULE.bazel` (the Kotlin libraries `maven_kmp` resolves), with the Compose compiler, Metro and
    Mappie releases built for it.
 2. `bazel_dep(name = "rules_kotlin")` in `MODULE.bazel`: rules_kotlin bundles the compiler Bazel runs, so its
    version is the Kotlin release.
@@ -76,10 +76,14 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
 
 ## Compiler plugins and generated code
 
-- **Plugins** (`kmp/plugins`): `kmp_library(plugins = ["serialization", "compose", "mappie"])` names plugins. Each name applies
+- **Plugins** (`kmp/plugins`): `kmp_library(plugins = ["serialization", "compose", "metro", "mappie"])` names plugins. Each name applies
   the embeddable jar KGP uses on every platform (`kt_compiler_plugin` with `target_embedded_compiler` on the JVM,
-  `-Xplugin`/`-P` on konanc), with the options its Gradle plugin passes. Modules declare the runtimes themselves. Plugin options may use `{temp}`, a directory of
-  the compile's own (Mappie keeps state there).
+  `-Xplugin`/`-P` on konanc), with the options its Gradle plugin passes. Metro brings its runtime as an export (mappie-api and the others' runtimes
+  modules declare themselves). Metro runs before Compose and serialization (`-Xcompiler-plugin-order`). Plugin options
+  may use `{temp}`, a directory of the compile's own (Mappie keeps state there).
+- **Metro across modules**: contribution hints (`metro/hints`) reach the graph's compile through ordinary `deps`, in
+  jars and klibs alike. A dep that exists only so Metro sees it (app/di/core's feature DI modules) is a plain dep
+  marked `# keep`, or named with `# gazelle:kmp_keep_dep`, which also exempts it from the unused-deps check.
 - **SQLDelight** (`kmp/sqldelight`): `sqldelight_library` runs the SQLDelight compiler (`SqlDelightEnvironment`, with
   its defaults, but `generateAsync`, since the browser's worker driver can't block) over a module's `.sq` files, upstream databases' folders as dependencies, and
   `kmp_library(sqldelight = …)` compiles the result as `commonMain` (plus the runtime as an export). konanc gets the
@@ -105,7 +109,7 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
 
 - A module is its directory's `src/<sourceSet>/kotlin` dirs (plus `src/commonMain/sqldelight`). Imports become
   `deps` per platform, resolved by package to a module or to the `@maven_kmp` library whose files declare it (the
-  lockfile lists each library's packages). Plugins are inferred (`@Serializable`, `@Composable` and Mappie
+  lockfile lists each library's packages). Plugins are inferred (`@Serializable`, `@Composable`, Metro and Mappie
   imports).
 - A package several libraries declare (`androidx.compose.runtime`) resolves to one a directive names, to nothing when
   those already bring every candidate, then to the one whose API brings the rest, and only then to the most specific.
@@ -135,7 +139,7 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
 - **Dependency hygiene** (`kmp/checks/unuseddeps`): the toolchain runs rules_kotlin's strict deps as an error (a
   class used from a dep that isn't declared, or only exported by one that is, fails the compile; an export is fine),
   and every module and test gets `:<name>_unused_deps`, which fails `bazel build` when its JVM compile's jdeps used
-  none of a declared dep's own jars (not what it re-exports). Exports and `keep_deps` are exempt:
+  none of a declared dep's own jars (not what it re-exports). Exports and `keep_deps` are exempt: Metro graphs,
   SQLDelight and other generated code use them where jdeps can't see.
 - **Lint** (`kmp/lint`): every `kmp_library`/`kmp_test` gets `:<name>_ktlint` and `:<name>_detekt`, tests that run
   the tool's own `main` over the hand-written sources (generated ones are left out). ktlint is `@ktlint_cli`'s engine with `ktlint_official` and the tree's `.editorconfig` files: the sandbox isn't under the repo, so

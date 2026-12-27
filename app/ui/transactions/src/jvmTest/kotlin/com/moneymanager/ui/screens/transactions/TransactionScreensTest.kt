@@ -16,13 +16,8 @@ import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestDecision
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.presenter.core.Place
-import com.moneymanager.presenter.parts.SaveQueues
 import com.moneymanager.presenter.parts.counted
-import com.moneymanager.presenter.todo.ToDoPages
-import com.moneymanager.presenter.todo.ToDoSaves
 import com.moneymanager.presenter.transactions.FormAccount
-import com.moneymanager.presenter.transactions.TransactionPages
-import com.moneymanager.presenter.why.WhyPages
 import com.moneymanager.query.CategoryFilter
 import com.moneymanager.query.TransactionFilter
 import com.moneymanager.query.TransactionQueries
@@ -30,14 +25,10 @@ import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
 import com.moneymanager.test.database.PAID_TIME
 import com.moneymanager.test.database.PaidFile
-import com.moneymanager.test.database.onTestDevice
-import com.moneymanager.test.database.withTestLedger
+import com.moneymanager.test.di.withTestGraph
 import com.moneymanager.ui.foundation.AppFrame
 import com.moneymanager.ui.screens.todo.ToDoScreens
 import com.moneymanager.ui.screens.why.WhyScreens
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -54,22 +45,17 @@ class TransactionScreensTest {
     @Test
     fun `a payment is changed on its form from the list and the save can be undone`(): Unit =
         runBlocking {
-            withTestLedger { ledger ->
-                val database = ledger.database
+            withTestGraph(NOW) { database ->
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
-                // A ledger in memory has one connection, so everything reads and saves on the thread that asks.
-                val scope = CoroutineScope(Dispatchers.Unconfined)
-                var later = NOW.toEpochMilliseconds()
-                val stamp = { Instant.fromEpochMilliseconds(++later).onTestDevice() }
-                val pages = TransactionPages(ledger, stamp, SaveQueues(scope), dispatcher = Dispatchers.Unconfined)
+                val pages = payments
                 val transactions = TransactionScreens(pages) { LocalDate(2026, 12, 20) }
-                val changes = MutableStateFlow("0")
+                val ledgerChanged = MutableStateFlow("0")
                 runComposeUiTest {
                     setContent {
                         AppFrame(
-                            listOf(transactions, WhyScreens(WhyPages(ledger, stamp), transactions)),
+                            listOf(transactions, WhyScreens(why, transactions)),
                             opensWith = Place.TRANSACTIONS,
-                            changes = changes,
+                            changes = ledgerChanged,
                         )
                     }
                     waitForText("transactions")
@@ -83,22 +69,17 @@ class TransactionScreensTest {
 
                     waitForText("Undo")
                     waitUntil(timeoutMillis = 30_000) { !pages.saves.state.value.busy }
-                    changes.value = "1"
+                    ledgerChanged.value = "1"
                     waitForText("Seeds")
                 }
-                scope.cancel()
             }
         }
 
     @Test
     fun `a payment is joined with another from its page after seeing what that does`(): Unit =
         runBlocking {
-            withTestLedger { ledger ->
-                val database = ledger.database
-                val scope = CoroutineScope(Dispatchers.Unconfined)
-                var later = NOW.toEpochMilliseconds()
-                val stamp = { Instant.fromEpochMilliseconds(++later).onTestDevice() }
-                val pages = TransactionPages(ledger, stamp, SaveQueues(scope), dispatcher = Dispatchers.Unconfined)
+            withTestGraph(NOW) { database ->
+                val pages = payments
                 val today = LocalDate(2026, 12, 20)
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
                 val asset =
@@ -119,14 +100,14 @@ class TransactionScreensTest {
                             .asset(asset)
                     pages.save(open, form, today)
                 }
-                val changes = MutableStateFlow("0")
+                val ledgerChanged = MutableStateFlow("0")
                 val transactions = TransactionScreens(pages) { today }
                 runComposeUiTest {
                     setContent {
                         AppFrame(
-                            listOf(transactions, WhyScreens(WhyPages(ledger, stamp), transactions)),
+                            listOf(transactions, WhyScreens(why, transactions)),
                             opensWith = Place.TRANSACTIONS,
-                            changes = changes,
+                            changes = ledgerChanged,
                         )
                     }
                     waitForText("Studio landlord")
@@ -143,27 +124,22 @@ class TransactionScreensTest {
                     waitUntil(timeoutMillis = 30_000) {
                         onAllNodesWithText("Are these one payment?").fetchSemanticsNodes().isEmpty()
                     }
-                    changes.value = "1"
+                    ledgerChanged.value = "1"
                     waitForText("Join with another")
                 }
                 assertEquals(
                     1,
                     TransactionQueries(database).page(TransactionFilter(text = "Studio"), limit = 10).rows.size,
                 )
-                scope.cancel()
             }
         }
 
     @Test
     fun `many payments are chosen and given a category together`() =
         runBlocking {
-            withTestLedger { ledger ->
-                val database = ledger.database
+            withTestGraph(NOW) { database ->
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
-                val scope = CoroutineScope(Dispatchers.Unconfined)
-                var later = NOW.toEpochMilliseconds()
-                val stamp = { Instant.fromEpochMilliseconds(++later).onTestDevice() }
-                val pages = TransactionPages(ledger, stamp, SaveQueues(scope), dispatcher = Dispatchers.Unconfined)
+                val pages = payments
                 val transactions = TransactionScreens(pages) { LocalDate(2026, 12, 20) }
                 val all = pages.list.all(TransactionFilter())
                 val category = pages.choices().categories.first()
@@ -180,15 +156,13 @@ class TransactionScreensTest {
                     waitForText("Add")
                 }
                 assertEquals(all, pages.list.all(TransactionFilter(category = CategoryFilter.Of(category.id))))
-                scope.cancel()
             }
         }
 
     @Test
     fun `what isnt counted is listed and leads to its question`() =
         runBlocking {
-            withTestLedger { ledger ->
-                val database = ledger.database
+            withTestGraph(NOW) { database ->
                 val files =
                     listOf("Santander" to "-650", "Card" to "-640").map { [source, amount] ->
                         PaidFile("Everyday", amount, "Card bill", source = source).batch()
@@ -202,13 +176,9 @@ class TransactionScreensTest {
                 database.applyRequest(
                     ImportRequest(time = PAID_TIME, decisions = listOf(RequestDecision.SameEvent(records[0], records[1], true))),
                 )
-                val scope = CoroutineScope(Dispatchers.Unconfined)
-                var later = NOW.toEpochMilliseconds()
-                val stamp = { Instant.fromEpochMilliseconds(++later).onTestDevice() }
-                val pages = TransactionPages(ledger, stamp, SaveQueues(scope), dispatcher = Dispatchers.Unconfined)
+                val pages = payments
                 val transactions = TransactionScreens(pages) { LocalDate(2026, 12, 20) }
-                val toDo = ToDoPages(ledger, { LocalDate(2026, 12, 20) }, stamp)
-                val questions = ToDoScreens(toDo, ToDoSaves(toDo, SaveQueues(scope)))
+                val questions = ToDoScreens(toDo, toDoSaves)
                 runComposeUiTest {
                     setContent { AppFrame(listOf(transactions, questions), opensWith = Place.TRANSACTIONS) }
                     waitForText("Not counted yet")
@@ -216,7 +186,6 @@ class TransactionScreensTest {
                     waitForText("What each source says")
                     waitForText("is right")
                 }
-                scope.cancel()
             }
         }
 }

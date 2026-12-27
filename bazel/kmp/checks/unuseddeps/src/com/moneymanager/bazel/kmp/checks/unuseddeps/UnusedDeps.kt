@@ -26,8 +26,8 @@ fun main(args: Array<String>) {
         if (unused.isNotEmpty()) {
             System.err.println(
                 "${options["module"]} declares dependencies its compile never uses:\n  ${unused.joinToString("\n  ")}\n" +
-                    "Remove the import or directive that brings each one; one that's only needed at run time (such " +
-                    "as an engine found by discovery) is a `# gazelle:kmp_keep_dep`.",
+                    "Remove the import or directive that brings each one; one that's only needed at run time (a Metro " +
+                    "contributor, an engine found by discovery) is a `# gazelle:kmp_keep_dep`.",
             )
             exitProcess(1)
         }

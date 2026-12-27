@@ -10,16 +10,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.moneymanager.presenter.core.Place
-import com.moneymanager.presenter.pay.PayPages
-import com.moneymanager.presenter.why.WhyPages
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
-import com.moneymanager.test.database.onTestDevice
-import com.moneymanager.test.database.withTestLedger
+import com.moneymanager.test.di.withTestGraph
 import com.moneymanager.ui.foundation.AppFrame
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.time.Instant
 
@@ -34,24 +30,19 @@ private fun ComposeUiTest.click(text: String) {
 }
 
 class PayScreensTest {
-    private val changes = MutableStateFlow("0")
+    private val ledgerChanged = MutableStateFlow("0")
 
     private fun app(test: ComposeUiTest.() -> Unit) {
         runBlocking {
-            withTestLedger { ledger ->
-                val database = ledger.database
+            withTestGraph(NOW) { database ->
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
-                var later = 0L
-                val pages =
-                    PayPages(ledger, { LocalDate(2026, 12, 20) }) {
-                        Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice()
-                    }
+                val pages = pay
                 runComposeUiTest {
                     setContent {
                         AppFrame(
-                            listOf(PayScreens(pages, WhyPages(ledger) { Instant.fromEpochSeconds(0).onTestDevice() })),
+                            listOf(PayScreens(pages, why)),
                             Place.PAY,
-                            changes = changes,
+                            changes = ledgerChanged,
                         )
                     }
                     waitForText("To check")
@@ -73,7 +64,7 @@ class PayScreensTest {
             onAllNodes(hasText("Fill in a payslip") and hasClickAction()).onLast().performClick()
             // The frame reads pages again when the ledger says that it changed.
             waitForText("To check")
-            changes.value = "1"
+            ledgerChanged.value = "1"
             waitForText("Nothing to check")
         }
 

@@ -8,6 +8,7 @@ import com.moneymanager.presenter.setup.SetupRef
 import com.moneymanager.presenter.setup.StrategyPageRef
 import com.moneymanager.remotestorage.sync.CloudAccount
 import com.moneymanager.remotestorage.testing.InMemoryCloud
+import com.moneymanager.test.di.temporaryFile
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemTemporaryDirectory
 import kotlin.test.Test

@@ -4,15 +4,22 @@ import com.github.ajalt.clikt.core.UsageError
 import com.moneymanager.archive.ArchiveDecryptionException
 import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.credentialvault.CredentialVault
-import com.moneymanager.credentialvault.CredentialVaultImpl
 import com.moneymanager.credentialvault.vaultPathBesideDatabaseFile
 import com.moneymanager.database.Ledger
+import com.moneymanager.di.AppGraph
+import com.moneymanager.di.DatabaseGraph
+import com.moneymanager.di.createAppGraph
+import com.moneymanager.di.params.AppParams
+import com.moneymanager.di.params.DatabaseParams
 import com.moneymanager.files.expandTilde
-import com.moneymanager.presenter.core.DeviceMemory
-import com.moneymanager.presenter.core.deviceName
+import com.moneymanager.presenter.imports.FolderSources
+import com.moneymanager.presenter.wizard.AppFolderPlaces
+import com.moneymanager.remotestorage.googledrive.GOOGLE_DRIVE_PROVIDER_ID
+import com.moneymanager.remotestorage.googledrive.GoogleOAuthDefaults
 import com.moneymanager.remotestorage.sync.ChangesNotInCloud
 import com.moneymanager.remotestorage.sync.CloseChoice
 import com.moneymanager.remotestorage.sync.CloseProblem
+import com.moneymanager.remotestorage.sync.CloudAccount
 import com.moneymanager.remotestorage.sync.CloudBinding
 import com.moneymanager.remotestorage.sync.CloudCopy
 import com.moneymanager.remotestorage.sync.CloudDatabases
@@ -20,6 +27,7 @@ import com.moneymanager.remotestorage.sync.NoCloudCopy
 import com.moneymanager.remotestorage.sync.close
 import com.moneymanager.session.Databases
 import com.moneymanager.session.Startup
+import com.moneymanager.strategycatalog.Catalogue
 import com.moneymanager.terminal.Prompter
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
@@ -39,15 +47,20 @@ internal data class CloudOptions(
 
 /** An open database and what belongs to it, for as long as a command runs. */
 internal class CliSession(
-    val databases: Databases,
-    val cloud: CloudDatabases,
-    val vault: CredentialVault,
+    val app: AppGraph,
     private val console: Console,
     /** Who is asked: the console, or the dialogs of the full-screen terminal. */
     private val prompter: Prompter,
     /** The database wasn't here and was fetched from the cloud for this command. */
     val restored: Boolean,
 ) {
+    val databases: Databases get() = app.databases
+    val cloud: CloudDatabases get() = app.cloud
+    val vault: CredentialVault get() = app.vault
+
+    /** The pages and reads of the open database. */
+    fun database(): DatabaseGraph = app.createDatabaseGraph(DatabaseParams(ledger, app.params.scope))
+
     /** A download replaces it, so it is asked for each time. */
     val ledger: Ledger get() = checkNotNull(databases.current.value)
 
@@ -107,8 +120,8 @@ internal class CliDatabase(
 
     suspend fun <T> use(
         dropRestoredCopy: Boolean = false,
-        block: suspend (Ledger) -> T,
-    ): T = session(dropRestoredCopy) { block(it.ledger) }
+        block: suspend (DatabaseGraph) -> T,
+    ): T = session(dropRestoredCopy) { block(it.database()) }
 
     /**
      * Opens the database, runs [block] on it and closes it. With [dropRestoredCopy], a copy fetched from the cloud only
@@ -125,17 +138,33 @@ internal class CliDatabase(
         block: suspend (CliSession) -> T,
     ): T =
         coroutineScope {
-            val settings = platform.settings()
-            val vault = CredentialVaultImpl(platform.vaultStorage, ::vaultPathBesideDatabaseFile, settings)
             val browser = platform.browser(options.noBrowser, console.interactive, printSignIn)
-            val deviceName = { DeviceMemory(settings).deviceName(console.computersName()) }
-            val cloud = CloudDatabases(platform.store, settings, platform.cloud(vault, browser), deviceName)
-            val databases = Databases(platform.store, settings, cloud)
+            val app =
+                createAppGraph(
+                    AppParams(
+                        platform.settings(),
+                        platform.store,
+                        platform.vaultStorage,
+                        ::vaultPathBesideDatabaseFile,
+                        cloudProviders = { platform.cloud(it, browser) },
+                        account = CloudAccount(GOOGLE_DRIVE_PROVIDER_ID).takeIf { GoogleOAuthDefaults.isConfigured },
+                        deviceName = console.computersName(),
+                        scope = this,
+                        places = AppFolderPlaces,
+                        folderSources = { FolderSources(platform.localFolder, platform.driveFolder(it, browser)) },
+                        catalogue = { Catalogue(platform.http()) },
+                        http = platform.http,
+                        backsUpCredentials = false,
+                    ),
+                )
+            val databases = app.databases
+            val cloud = app.cloud
+            val vault = app.vault
             val location = if (at == null) locate(databases) else platform.store.canonical(at)
             vault.bindToDatabase(location)
             val unlocker = launch { VaultUnlocker(vault, console, prompter).answerRequests() }
             val restored = cloud.binding(location) != null && !platform.store.exists(location)
-            val session = CliSession(databases, cloud, vault, console, prompter, restored)
+            val session = CliSession(app, console, prompter, restored)
             try {
                 if (restored) session.restore(location, copy)
                 if (at != null && !platform.store.exists(location) && cloud.binding(location) == null) {

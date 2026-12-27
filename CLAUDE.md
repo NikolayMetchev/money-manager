@@ -33,6 +33,7 @@ different names. It also turned up dead config and features that only built-ins 
 
 - **Language**: Kotlin | **Build**: Bazel | **JVM**: 27 (bytecode as new as Kotlin targets)
 - **Database**: SQLite via SQLDelight
+- **Dependency injection**: Metro (see **Dependency injection**)
 - **UI**: Compose Multiplatform with Material 3
 - **Code Quality**: Detekt, ktlint | **Logging**: Kermit
 
@@ -177,6 +178,7 @@ The layers depend downwards only: `app/main`, `app/ui` and `app/tui` → `app/pr
 | `db/repository`, `db/di` | The repository implementations, and the repositories over an open database |
 | `observationmatcher`, `reconciliation` | Which records are one event, and pairing with a comparison source. Neither reads the database |
 | `importengineapi` | What is asked of the engine and what it reports: `ImportRequest`, `ImportReport` |
+| `di/` | The app's two Metro graphs (`di/core`), their scopes and what a front end hands to them (`di/params`) |
 | `importer` | The engine: applies an `ImportRequest` |
 | `strategies`, `strategycatalog` | The built-in strategies; a person's own and the published catalogue |
 | `csvimporter`, `apiimporter` | Reading files, and reading APIs |
@@ -187,6 +189,21 @@ The layers depend downwards only: `app/main`, `app/ui` and `app/tui` → `app/pr
 | `presenter/` | What each page shows and what can be done there, for every front end |
 | `ui/`, `tui` | How it looks: the Compose screens (`ui/core` is the app's shell, `ui/components` and `ui/foundation` are shared), and `mm tui` |
 | `main/` | The programs: `jvm` (desktop), `android` (with `android-smoketest`), `web`, `cli` (`mm`) |
+
+## Dependency injection
+
+Metro wires the app. `AppGraph` (`app/di/core`) holds what there is one of; its extension `DatabaseGraph` holds the pages,
+reads and services of one open database. A front end says what only it knows in `AppParams` and `DatabaseParams`
+(`app/di/params`) and takes everything else from a graph: don't construct by hand what a graph can provide.
+
+Application code doesn't depend on Metro. A module that is wired in has a sister `di` module beside it
+(`app/presenter/pay/di`), holding `@BindingContainer` objects contributed to `AppScope` or `DatabaseScope`; `app/di/core`
+keeps a `# gazelle:kmp_keep_dep` on each, as Metro merges what is on its compile classpath. A new binding goes in the sister
+module of what it provides. Generated code can need a type that nothing imports, which strict deps reports: add it with
+`kmp_keep_dep` in the `di` module.
+
+Tests take their graphs from `test/app/di`: `withTestGraph` for a new database wired as the app wires it, and
+`testAppParams` for a whole app over memory. A test says only what it is about.
 
 ## Money
 

@@ -18,12 +18,11 @@ import com.moneymanager.importer.applyRequest
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.core.TransactionRef
 import com.moneymanager.presenter.parts.PageAction
-import com.moneymanager.presenter.why.WhyPages
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
 import com.moneymanager.strategycatalog.StrategyFiles
 import com.moneymanager.test.database.onTestDevice
-import com.moneymanager.test.database.withTestLedger
+import com.moneymanager.test.di.withTestGraph
 import com.moneymanager.ui.components.PageColumn
 import com.moneymanager.ui.components.TextAction
 import com.moneymanager.ui.foundation.AppFrame
@@ -96,8 +95,7 @@ class PdfSourceTest {
     @Test
     fun `an amount of a PDF leads to its page with the line marked`(): Unit =
         runBlocking {
-            withTestLedger { ledger ->
-                val database = ledger.database
+            withTestGraph(NOW) { database ->
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
                 val before =
                     database.read.ledgerQueries
@@ -115,7 +113,7 @@ class PdfSourceTest {
                         .awaitAsList()
                         .map { it.transaction_id }
                         .first { it !in before }
-                val pages = WhyPages(ledger) { NOW.onTestDevice() }
+                val pages = why
 
                 runComposeUiTest {
                     setContent { AppFrame(listOf(Payment(id), WhyScreens(pages))) }

@@ -35,7 +35,7 @@ const (
 	sqldelightDepDirective = "kmp_sqldelight_dep"
 	// kmp_lock_file path: the maven_kmp lockfile, for resolving library imports.
 	lockFileDirective = "kmp_lock_file"
-	// kmp_keep_dep label [sourceSet]: a dependency no import explains (a service found at run time, a
+	// kmp_keep_dep label [sourceSet]: a dependency no import explains (a Metro contributor the graph merges, a
 	// runtime-only library), added to the source set's deps (default commonMain; commonTest for the tests).
 	// Repeatable; `kmp_export` still makes it an export.
 	keepDepDirective = "kmp_keep_dep"
