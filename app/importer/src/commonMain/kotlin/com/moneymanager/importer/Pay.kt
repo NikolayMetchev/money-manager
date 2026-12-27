@@ -68,7 +68,7 @@ internal suspend fun MoneyManagerDatabase.payslipPeriods(): List<PayslipPeriod> 
  * The payslips that are missing, from the periods of those that are here (ui/pay.md, "When things aren't normal"). Pay by
  * the month is missing every month that was skipped. Weekly pay may be fortnightly or four-weekly, so a payslip is missing
  * only where a step is longer than those around it. One whose period isn't known fills the hole that its pay day falls in,
- * and a person can say that there was none ([RequestDecision.NoPayslip]).
+ * and a person can say that there was none (`RequestDecision.NoPayslip`).
  */
 suspend fun MoneyManagerDatabase.missingPayslips(): List<MissingPayslip> {
     val periods = payslipPeriods()
@@ -160,7 +160,7 @@ suspend fun MoneyManagerDatabase.unexplainedPay(near: ClosedRange<LocalDate>? = 
         }.sortedWith(compareBy({ it.subject }, { it.date }, { it.transaction }))
 }
 
-/** See [RequestDecision.NoPayslip]: the decision is about the payslip before the hole. */
+/** See `RequestDecision.NoPayslip`: the decision is about the payslip before the hole. */
 internal suspend fun MoneyManagerDatabase.sayNoPayslip(
     record: Long,
     from: LocalDate,

@@ -2,7 +2,6 @@ package com.moneymanager.strategycatalog
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import com.moneymanager.apiimporter.connections
 import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.credentialvault.VaultState

@@ -6,7 +6,6 @@ import com.moneymanager.csvimporter.Item
 import com.moneymanager.csvimporter.ItemRow
 import com.moneymanager.csvimporter.Segment
 import com.moneymanager.csvimporter.ServerNotAllowedException
-import com.moneymanager.csvimporter.read
 import com.moneymanager.csvimporter.segments
 import com.moneymanager.csvimporter.serverOf
 import com.moneymanager.domain.model.EventTime

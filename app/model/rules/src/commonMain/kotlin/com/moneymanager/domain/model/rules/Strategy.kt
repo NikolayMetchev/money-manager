@@ -5,8 +5,8 @@ import kotlinx.serialization.Serializable
 
 /**
  * A strategy: one kind of file, or one provider's API, read into import batches. It is data, a JSON document a person can
- * edit, save to a file and give to someone else (docs/v2/design/import-engine/strategies.md). [StrategyJson] reads and
- * writes it, refusing any field it doesn't know, and [problems] says what else is wrong in it.
+ * edit, save to a file and give to someone else (docs/v2/design/import-engine/strategies.md). `StrategyJson` reads and
+ * writes it, refusing any field it doesn't know, and `problems` says what else is wrong in it.
  */
 @Serializable
 data class Strategy(

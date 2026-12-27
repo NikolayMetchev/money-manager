@@ -6,7 +6,6 @@ import com.moneymanager.domain.model.Place
 import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.rules.Condition
 import com.moneymanager.domain.model.rules.Value
-import com.moneymanager.domain.model.rules.text
 
 /** What a value gives on one row of a sample: nothing where it is blank. */
 class Given(
