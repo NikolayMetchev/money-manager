@@ -1,12 +1,12 @@
 package com.moneymanager.presenter.transactions
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.counted
 import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.presenter.parts.figure
-import com.moneymanager.query.AccountKey
 import com.moneymanager.query.LegLine
 import com.moneymanager.query.NotCounted
 import com.moneymanager.query.TransactionRow

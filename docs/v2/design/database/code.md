@@ -42,5 +42,15 @@ A view, index or trigger is in the lowest module that sees everything it names.
 
 `app/db/core` opens a database. Its `LedgerDatabase` gives the queries over it as `read` and `write`.
 
-There are no repository interfaces yet, so whatever holds a `LedgerDatabase` can write
+## Repositories
+
+| Module | Holds |
+|---|---|
+| `app/model/accounts` | The types that the Accounts place reads |
+| `app/model/repository/read` | The `*ReadRepository` interfaces, which speak in model types |
+| `app/db/repository` | Their implementations, over the read modules |
+| `app/db/di` | `Repositories`: the repositories over one database, as `LedgerDatabase.repositories` |
+
+Accounts are read this way, through `AccountReadRepository`. The other areas are still read straight from `read`, by
+`app/query` and the engine, and writing has no interfaces yet, so whatever holds a `LedgerDatabase` can write
 ([#2091](https://github.com/NikolayMetchev/money-manager/issues/2091)).

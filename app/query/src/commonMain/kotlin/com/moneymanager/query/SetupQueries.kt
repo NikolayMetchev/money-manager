@@ -5,6 +5,12 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.di.repositories
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AccountName
+import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.domain.model.accounts.Identifier
+import com.moneymanager.domain.model.accounts.survivor
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
@@ -76,13 +82,13 @@ class SetupQueries(
     private val database: LedgerDatabase,
 ) {
     suspend fun people(): List<PersonEntry> {
-        val accounts = AccountQueries(database).snapshot()
+        val accounts = database.repositories.accounts.snapshot()
         val favourites =
             database.read.queriesQueries
                 .everyPerson()
                 .awaitAsList()
                 .associate { it.id to it.favourite }
-        val merges = merges(database)
+        val merges = database.repositories.accounts.merges()
         val names =
             database.read.queriesQueries
                 .everyName()
@@ -121,7 +127,11 @@ class SetupQueries(
     suspend fun assetsHeld(): List<AssetHeld> =
         database.transactionWithResult {
             val merged = mergesInForce()
-            val own = AccountQueries(database).snapshot().accounts.filter { it.own }
+            val own =
+                database.repositories.accounts
+                    .snapshot()
+                    .accounts
+                    .filter { it.own }
             val held =
                 own
                     .flatMap { it.balances }

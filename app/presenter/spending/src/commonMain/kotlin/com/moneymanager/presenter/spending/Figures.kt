@@ -1,10 +1,10 @@
 package com.moneymanager.presenter.spending
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.domain.model.accounts.AssetName
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.figure
-import com.moneymanager.query.AssetName
 
 internal val ZERO = BigDecimal.ZERO
 

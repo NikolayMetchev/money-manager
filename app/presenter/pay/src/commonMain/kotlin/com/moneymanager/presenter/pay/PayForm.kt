@@ -2,12 +2,12 @@ package com.moneymanager.presenter.pay
 
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.domain.model.SourceKey
+import com.moneymanager.domain.model.accounts.AccountName
+import com.moneymanager.domain.model.accounts.AssetName
 import com.moneymanager.presenter.parts.TypedAmount
 import com.moneymanager.presenter.parts.dateProblem
 import com.moneymanager.presenter.parts.typedAmount
 import com.moneymanager.presenter.parts.typedDate
-import com.moneymanager.query.AccountName
-import com.moneymanager.query.AssetName
 import com.moneymanager.query.PayLineKind
 import com.moneymanager.query.PossiblePayment
 import kotlinx.datetime.LocalDate

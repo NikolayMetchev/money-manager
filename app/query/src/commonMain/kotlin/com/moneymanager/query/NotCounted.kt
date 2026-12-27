@@ -2,6 +2,10 @@ package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.di.repositories
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.domain.model.accounts.assetKey
 
 /** The reason of an event that waits because what it was written in could be several assets. */
 const val UNRESOLVED_ASSET = "Unresolved asset"
@@ -92,7 +96,7 @@ suspend fun TransactionQueries.notCounted(filter: TransactionFilter = Transactio
                     lines,
                 )
             }
-        val owned = if (filter.people.isEmpty()) emptySet() else accountsOwnedBy(database, filter.people)
+        val owned = if (filter.people.isEmpty()) emptySet() else database.repositories.accounts.accountsOwnedBy(filter.people)
         val sources = SourceQueries(database)
         val names = mutableMapOf<Long, String>()
         val sourceOf = records.associate { it.record_id to it.source_id }

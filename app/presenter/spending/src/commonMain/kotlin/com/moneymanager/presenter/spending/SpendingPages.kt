@@ -3,6 +3,8 @@ package com.moneymanager.presenter.spending
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.ChangeStamp
+import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.domain.model.accounts.AssetName
 import com.moneymanager.importengineapi.CategoryChoice
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestDecision
@@ -12,8 +14,6 @@ import com.moneymanager.importer.undoRequest
 import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.parts.SaveQueues
 import com.moneymanager.presenter.parts.Signs
-import com.moneymanager.query.AssetKey
-import com.moneymanager.query.AssetName
 import com.moneymanager.query.CategoryFilter
 import com.moneymanager.query.CategoryNode
 import com.moneymanager.query.HistoryQueries

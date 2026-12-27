@@ -3,8 +3,10 @@ package com.moneymanager.query
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.di.repositories
 import com.moneymanager.database.sql.read.ledger.SourceListing
 import com.moneymanager.domain.model.SourceKey
+import com.moneymanager.domain.model.accounts.survivor
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -168,7 +170,7 @@ internal suspend fun LedgerDatabase.sourceOverview(id: Long): SourceOverview? {
 
 /** Everything the app has been told, with what the list can be narrowed by. */
 internal suspend fun LedgerDatabase.sourceList(): SourceList {
-    val merges = merges(this)
+    val merges = repositories.accounts.merges()
     val statements =
         read.queriesQueries
             .sourceStatementAccounts()

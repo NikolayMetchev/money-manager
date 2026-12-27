@@ -254,6 +254,10 @@ kmp_modules(
         "//app/db/write/entities:entities_module",
         "//app/db/write/ledger:ledger_module",
         "//app/db/write/sources:sources_module",
+        "//app/db/di:di_module",
+        "//app/db/repository:repository_module",
+        "//app/model/accounts:accounts_module",
+        "//app/model/repository/read:read_module",
     ],
     visibility = ["//visibility:public"],
 )

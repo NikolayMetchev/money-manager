@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.presenter.core.TransactionRef
 import com.moneymanager.presenter.imports.SourceRef
 import com.moneymanager.presenter.parts.PageAction
@@ -36,7 +37,6 @@ import com.moneymanager.presenter.transactions.dated
 import com.moneymanager.presenter.transactions.withFee
 import com.moneymanager.presenter.transactions.withLine
 import com.moneymanager.presenter.transactions.withPart
-import com.moneymanager.query.AccountKey
 import com.moneymanager.ui.components.AppDialog
 import com.moneymanager.ui.components.DateInput
 import com.moneymanager.ui.components.DetailPage

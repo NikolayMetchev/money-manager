@@ -20,6 +20,7 @@ kmp_library(
         "js",
     ],
     deps = [
+        "//app/model/accounts",
         "//app/presenter/core",
         "//app/presenter/imports",
         "//app/presenter/parts",

@@ -12,6 +12,7 @@ import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.csvimporter.readFile
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.di.repositories
 import com.moneymanager.database.registerConnection
 import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.database.withFileLedger
@@ -39,7 +40,6 @@ import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.createEntity
 import com.moneymanager.importer.requireSaved
 import com.moneymanager.importer.setEntityPattern
-import com.moneymanager.query.AccountQueries
 import com.moneymanager.strategycatalog.CatalogueInstaller
 import kotlinx.io.files.Path
 import kotlinx.serialization.Serializable
@@ -156,7 +156,7 @@ private suspend fun replayFiles(
         progress("Comparing balances")
         // Read as the Accounts page reads them.
         Balances(
-            AccountQueries(database).snapshot().accounts.flatMap { entry ->
+            database.repositories.accounts.snapshot().accounts.flatMap { entry ->
                 entry.balances.map { Holding(entry.account.name, it.asset.symbol) to it.value }
             },
         )

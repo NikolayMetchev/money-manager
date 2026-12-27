@@ -7,10 +7,10 @@ import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.mordant.rendering.TextAlign
 import com.github.ajalt.mordant.table.table
-import com.moneymanager.query.AccountCriteria
-import com.moneymanager.query.AccountEntry
-import com.moneymanager.query.AccountQueries
-import com.moneymanager.query.Identifier
+import com.moneymanager.database.di.repositories
+import com.moneymanager.domain.model.accounts.AccountCriteria
+import com.moneymanager.domain.model.accounts.AccountEntry
+import com.moneymanager.domain.model.accounts.Identifier
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 
@@ -91,7 +91,9 @@ internal class AccountsCommand : SuspendingCliktCommand(name = "accounts") {
         val criteria = AccountCriteria(owners = owners.toSet(), name = account, includeComparison = includeComparison)
         val accounts =
             runtime.database.use { ledger ->
-                val snapshot = AccountQueries(ledger.database).snapshot()
+                val snapshot =
+                    ledger.database.repositories.accounts
+                        .snapshot()
                 resolvingNames { snapshot.filter(criteria) }.map { it.toJson() }
             }
         runtime.output.emit(accounts, ListSerializer(AccountJson.serializer())) { rows ->
@@ -133,7 +135,9 @@ internal class BalancesCommand : SuspendingCliktCommand(name = "balances") {
             )
         val balances =
             runtime.database.use { ledger ->
-                val snapshot = AccountQueries(ledger.database).snapshot()
+                val snapshot =
+                    ledger.database.repositories.accounts
+                        .snapshot()
                 resolvingNames { snapshot.filter(criteria) }.flatMap { entry ->
                     entry.balances.map {
                         AccountBalanceJson(

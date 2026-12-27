@@ -3,6 +3,8 @@ package com.moneymanager.query
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.di.repositories
+import com.moneymanager.domain.model.accounts.Amount
 
 /** What the rows of one part of a list say beyond their amounts. */
 internal class RowLabels(
@@ -42,7 +44,12 @@ internal class RowLabels(
                     .awaitAsList()
                     .associate { it.transaction_id to CategoryName(it.id, it.name) },
                 queries.refundsAmong(transactions).awaitAsList().toSet(),
-                if (people.isEmpty()) ownAccountsAmong(database, accounts) else accountsOwnedBy(database, people),
+                if (people.isEmpty()) {
+                    database.repositories.accounts.ownAccountsAmong(accounts)
+                } else {
+                    database.repositories.accounts
+                        .accountsOwnedBy(people)
+                },
             )
         }
     }

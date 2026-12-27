@@ -1,4 +1,4 @@
-package com.moneymanager.query
+package com.moneymanager.database.repository
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
@@ -8,32 +8,33 @@ import com.moneymanager.database.accountLocationsInForce
 import com.moneymanager.database.feeAccountsInForce
 import com.moneymanager.database.sql.read.ledger.AccountActivity
 import com.moneymanager.database.sql.read.ledger.ActivityOfAccount
+import com.moneymanager.database.sql.read.ledger.EveryIdentifier
+import com.moneymanager.database.sql.read.ledger.EveryPerson
 import com.moneymanager.database.sql.read.ledger.accountPages.AccountCountedLegs
 import com.moneymanager.database.sql.read.ledger.accountPages.UnlinkedCountedLegs
+import com.moneymanager.domain.model.accounts.AccountEntry
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AccountName
+import com.moneymanager.domain.model.accounts.AccountPeriod
+import com.moneymanager.domain.model.accounts.AccountSnapshot
+import com.moneymanager.domain.model.accounts.Amount
+import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.domain.model.accounts.AssetName
+import com.moneymanager.domain.model.accounts.Identifier
+import com.moneymanager.domain.model.accounts.PeriodLength
+import com.moneymanager.domain.model.accounts.PersonName
+import com.moneymanager.domain.model.accounts.accountKey
+import com.moneymanager.domain.model.accounts.assetKey
+import com.moneymanager.domain.model.accounts.survivor
+import com.moneymanager.domain.repository.AccountReadRepository
 import tech.mappie.api.ObjectMappie
 
-/** What one account had in a day, a month or a year, in one asset. [start] is `2026-03-14`, `2026-03` or `2026`. */
-data class AccountPeriod(
-    val start: String,
-    val asset: AssetName,
-    val cameIn: BigDecimal,
-    val wentOut: BigDecimal,
-    /** The transactions that moved something. */
-    val payments: Int,
-)
+internal const val IN_LIMIT = 500
 
-enum class PeriodLength(
-    internal val characters: Int,
-) {
-    DAY(10),
-    MONTH(7),
-}
-
-/** The Accounts place: what do I have, and where? */
-class AccountQueries(
+class AccountReadRepositoryImpl(
     private val database: LedgerDatabase,
-) {
-    suspend fun snapshot(): AccountSnapshot =
+) : AccountReadRepository {
+    override suspend fun snapshot(): AccountSnapshot =
         database.transactionWithResult {
             val context = context()
             val balances = balances(context.assets)
@@ -73,8 +74,7 @@ class AccountQueries(
             AccountSnapshot((ours + unlinked).sortedBy { it.account.name.lowercase() } + comparisons, context.people)
         }
 
-    /** One account, as [snapshot] gives it, without reading what the others hold. Null if there is no such account. */
-    suspend fun account(id: Long): AccountEntry? =
+    override suspend fun account(id: Long): AccountEntry? =
         database.transactionWithResult {
             val context = context()
             val target = context.survivor(id)
@@ -109,11 +109,10 @@ class AccountQueries(
             )
         }
 
-    /** What [account] had in each day, month or year that it moved something in, oldest first, in each asset or in [asset]. */
-    suspend fun periods(
+    override suspend fun periods(
         account: AccountKey,
         by: PeriodLength,
-        asset: AssetKey? = null,
+        asset: AssetKey?,
     ): List<AccountPeriod> =
         database.transactionWithResult {
             val queries = database.read.accountPagesQueries
@@ -279,7 +278,7 @@ class AccountQueries(
             identifiers,
             people,
             owners,
-            ownAccounts(database),
+            ownAccounts(),
             database.feeAccountsInForce(),
             database.read.entitiesQueries
                 .idleFeeAccounts()
@@ -290,7 +289,7 @@ class AccountQueries(
                 .awaitAsList()
                 .toSet(),
             database.accountLocationsInForce().mapValues { calendars.getValue(it.value) },
-            toldApart(database),
+            toldApart(),
             assets(),
         )
     }
@@ -336,76 +335,69 @@ class AccountQueries(
             .groupBy({ it.key.first }, { Amount(names.getValue(it.key.second), it.value) })
             .mapValues { [_, amounts] -> amounts.sortedBy { it.asset.symbol } }
     }
-}
 
-/**
- * The accounts that are ours (accounts.md, "Which accounts are ours"): those with a statement of their own, those that a
- * person said the owner of, and those owned by a favourite or by somebody who also owns one with a statement. A payment
- * that names a friend doesn't make the friend's account ours, though it says who owns it.
- */
-internal suspend fun ownAccounts(database: LedgerDatabase): Set<Long> {
-    val merges = merges(database)
-    val queries = database.read.queriesQueries
-    val stated = queries.accountsWithStatements().awaitAsList().mapTo(mutableSetOf()) { survivor(it, merges) }
-    val said =
-        database.read.accountPagesQueries
-            .accountsOwnedByTypedFact()
-            .awaitAsList()
+    // Written out: in Kotlin/Wasm, Mappie cannot map between two types of other modules.
+    private object EveryIdentifierMapper {
+        fun map(from: EveryIdentifier): Identifier = Identifier(from.type, from.value_)
+    }
+
+    private object PersonNameMapper {
+        fun map(from: EveryPerson): PersonName = PersonName(from.id, from.name)
+    }
+
+    override suspend fun ownAccounts(): Set<Long> {
+        val merges = merges()
+        val queries = database.read.queriesQueries
+        val stated = queries.accountsWithStatements().awaitAsList().mapTo(mutableSetOf()) { survivor(it, merges) }
+        val said =
+            database.read.accountPagesQueries
+                .accountsOwnedByTypedFact()
+                .awaitAsList()
+                .mapTo(mutableSetOf()) { survivor(it, merges) }
+        val owners = queries.everyOwner().awaitAsList().map { survivor(it.account_id, merges) to survivor(it.person_id, merges) }
+        val mine =
+            queries
+                .everyPerson()
+                .awaitAsList()
+                .filter { it.favourite }
+                .mapTo(mutableSetOf()) { survivor(it.id, merges) }
+        owners.filter { it.first in stated }.forEach { mine += it.second }
+        return stated + said + owners.filter { it.second in mine }.map { it.first }
+    }
+
+    override suspend fun ownAccountsAmong(accounts: Set<Long>): Set<Long> {
+        val merges = merges()
+        val queries = database.read.queriesQueries
+        // A line can still name an account that was merged into one of these.
+        val named = accounts + merges.keys.filter { survivor(it, merges) in accounts }
+        val stated =
+            named
+                .chunked(IN_LIMIT)
+                .flatMap {
+                    database.read.transactionsQueries
+                        .accountsWithStatementsAmong(it)
+                        .awaitAsList()
+                }
+        return (queries.everyOwner().awaitAsList().map { it.account_id } + stated)
             .mapTo(mutableSetOf()) { survivor(it, merges) }
-    val owners = queries.everyOwner().awaitAsList().map { survivor(it.account_id, merges) to survivor(it.person_id, merges) }
-    val mine =
-        queries
-            .everyPerson()
+            .intersect(accounts)
+    }
+
+    override suspend fun accountsOwnedBy(people: Set<Long>): Set<Long> {
+        val merges = merges()
+        val owners = people + merges.keys.filter { survivor(it, merges) in people }
+        return database.read.queriesQueries
+            .everyOwner()
             .awaitAsList()
-            .filter { it.favourite }
-            .mapTo(mutableSetOf()) { survivor(it.id, merges) }
-    owners.filter { it.first in stated }.forEach { mine += it.second }
-    return stated + said + owners.filter { it.second in mine }.map { it.first }
+            .filter { it.person_id in owners }
+            .mapTo(mutableSetOf()) { survivor(it.account_id, merges) }
+    }
+
+    override suspend fun merges(): Map<Long, Long> =
+        database.read.entitiesQueries
+            .activeMerges()
+            .awaitAsList()
+            .associate { it.entity_id to it.into_entity_id }
+
+    override suspend fun toldApart(): Map<Long, String> = namesToldApart(database)
 }
-
-/** [ownAccounts] of these accounts only, without reading every statement. */
-internal suspend fun ownAccountsAmong(
-    database: LedgerDatabase,
-    accounts: Set<Long>,
-): Set<Long> {
-    val merges = merges(database)
-    val queries = database.read.queriesQueries
-    // A line can still name an account that was merged into one of these.
-    val named = accounts + merges.keys.filter { survivor(it, merges) in accounts }
-    val stated =
-        named
-            .chunked(IN_LIMIT)
-            .flatMap {
-                database.read.transactionsQueries
-                    .accountsWithStatementsAmong(it)
-                    .awaitAsList()
-            }
-    return (queries.everyOwner().awaitAsList().map { it.account_id } + stated)
-        .mapTo(mutableSetOf()) { survivor(it, merges) }
-        .intersect(accounts)
-}
-
-/** The accounts that any of these people own. */
-internal suspend fun accountsOwnedBy(
-    database: LedgerDatabase,
-    people: Set<Long>,
-): Set<Long> {
-    val merges = merges(database)
-    val owners = people + merges.keys.filter { survivor(it, merges) in people }
-    return database.read.queriesQueries
-        .everyOwner()
-        .awaitAsList()
-        .filter { it.person_id in owners }
-        .mapTo(mutableSetOf()) { survivor(it.account_id, merges) }
-}
-
-internal suspend fun merges(database: LedgerDatabase): Map<Long, Long> =
-    database.read.entitiesQueries
-        .activeMerges()
-        .awaitAsList()
-        .associate { it.entity_id to it.into_entity_id }
-
-internal fun survivor(
-    id: Long,
-    merges: Map<Long, Long>,
-): Long = generateSequence(id) { merges[it] }.take(merges.size + 1).last()

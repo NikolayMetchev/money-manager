@@ -25,6 +25,8 @@ import com.moneymanager.database.sql.read.sources.ConnectionProblems
 import com.moneymanager.database.sql.read.sources.OrderAttributes
 import com.moneymanager.database.sql.read.sources.WaitingAccountFiles
 import com.moneymanager.database.sql.schema.entities.Category
+import com.moneymanager.domain.model.accounts.Identifier
+import com.moneymanager.domain.model.accounts.PersonName
 import kotlinx.datetime.LocalDate
 import tech.mappie.api.ObjectMappie
 
@@ -41,15 +43,26 @@ internal object AboutComparisonMapper : ObjectMappie<ComparisonAccountsOfAccount
 
 internal object GiverMapper : ObjectMappie<FactSources, Giver>()
 
-internal object EntityAttributeMapper : ObjectMappie<EntityAttributes, Identifier>()
+// Written out: in Kotlin/Wasm, Mappie cannot map between two types of other modules.
+internal object EntityAttributeMapper {
+    fun map(from: EntityAttributes): Identifier = Identifier(from.type, from.value_)
+}
 
-internal object TransactionAttributeMapper : ObjectMappie<TransactionAttributes, Identifier>()
+internal object TransactionAttributeMapper {
+    fun map(from: TransactionAttributes): Identifier = Identifier(from.type, from.value_)
+}
 
-internal object OrderAttributeMapper : ObjectMappie<OrderAttributes, Identifier>()
+internal object OrderAttributeMapper {
+    fun map(from: OrderAttributes): Identifier = Identifier(from.type, from.value_)
+}
 
-internal object EveryIdentifierMapper : ObjectMappie<EveryIdentifier, Identifier>()
+internal object EveryIdentifierMapper {
+    fun map(from: EveryIdentifier): Identifier = Identifier(from.type, from.value_)
+}
 
-internal object PersonNameMapper : ObjectMappie<EveryPerson, PersonName>()
+internal object PersonNameMapper {
+    fun map(from: EveryPerson): PersonName = PersonName(from.id, from.name)
+}
 
 internal object CategoryNameMapper : ObjectMappie<Category, CategoryName>()
 

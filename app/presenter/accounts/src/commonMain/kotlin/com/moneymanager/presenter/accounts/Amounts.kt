@@ -1,12 +1,12 @@
 package com.moneymanager.presenter.accounts
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.domain.model.accounts.Amount
+import com.moneymanager.domain.model.accounts.AssetName
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.presenter.parts.figure
-import com.moneymanager.query.Amount
-import com.moneymanager.query.AssetName
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime

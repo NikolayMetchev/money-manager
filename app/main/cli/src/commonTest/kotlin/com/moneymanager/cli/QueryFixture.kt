@@ -4,6 +4,7 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.di.repositories
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.AssetRecord
@@ -18,6 +19,9 @@ import com.moneymanager.domain.model.Reading
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.Standing
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AccountRef
+import com.moneymanager.domain.model.accounts.NameMatch
 import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importengineapi.FileBatch
 import com.moneymanager.importengineapi.ImportRequest
@@ -26,10 +30,6 @@ import com.moneymanager.importer.addEntityFacts
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.createEntity
 import com.moneymanager.importer.requireSaved
-import com.moneymanager.query.AccountKey
-import com.moneymanager.query.AccountQueries
-import com.moneymanager.query.AccountRef
-import com.moneymanager.query.NameMatch
 import com.moneymanager.strategycatalog.StrategyFiles
 import com.moneymanager.test.database.onTestDevice
 import kotlinx.datetime.LocalDate
@@ -67,7 +67,10 @@ internal suspend fun seedQueryFixture(
     database.applyRequest(ImportRequest(listOf(statement(payments)), AT.onTestDevice())).requireSaved()
 
     suspend fun account(name: String): Long {
-        val entry = AccountQueries(database).snapshot().resolveAccount(AccountRef.Name(NameMatch.Substring(name)))
+        val entry =
+            database.repositories.accounts
+                .snapshot()
+                .resolveAccount(AccountRef.Name(NameMatch.Substring(name)))
         return (entry.account.key as AccountKey.Linked).id
     }
     val alice = database.createEntity(EntityKind.PERSON, "Alice Smith", AT.onTestDevice())

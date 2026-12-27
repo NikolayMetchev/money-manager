@@ -1,18 +1,18 @@
 package com.moneymanager.presenter.accounts
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.domain.model.accounts.AccountEntry
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AccountSnapshot
+import com.moneymanager.domain.model.accounts.Amount
+import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.domain.model.accounts.Identifier
 import com.moneymanager.importengineapi.BalanceCheck
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.Standing
 import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.presenter.parts.matchesQuery
-import com.moneymanager.query.AccountEntry
-import com.moneymanager.query.AccountKey
-import com.moneymanager.query.AccountSnapshot
-import com.moneymanager.query.Amount
-import com.moneymanager.query.AssetKey
-import com.moneymanager.query.Identifier
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus

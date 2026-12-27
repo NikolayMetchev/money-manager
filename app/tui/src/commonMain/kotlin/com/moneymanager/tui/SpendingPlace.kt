@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.jakewharton.mosaic.layout.KeyEvent
+import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.importengineapi.CategoryChoice
 import com.moneymanager.presenter.accounts.AccountRef
 import com.moneymanager.presenter.core.Place
@@ -22,7 +23,6 @@ import com.moneymanager.presenter.spending.SpendingCategoryRef
 import com.moneymanager.presenter.spending.SpendingOverview
 import com.moneymanager.presenter.spending.UncategorisedRef
 import com.moneymanager.presenter.transactions.TransactionListRef
-import com.moneymanager.query.AssetKey
 import kotlin.math.abs
 import kotlin.math.roundToInt
 

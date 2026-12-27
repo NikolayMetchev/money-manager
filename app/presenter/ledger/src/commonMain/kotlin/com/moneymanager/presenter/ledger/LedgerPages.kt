@@ -3,10 +3,10 @@ package com.moneymanager.presenter.ledger
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.di.repositories
+import com.moneymanager.domain.model.accounts.AccountCriteria
+import com.moneymanager.domain.model.accounts.OwnerRef
 import com.moneymanager.presenter.core.PersonChoice
-import com.moneymanager.query.AccountCriteria
-import com.moneymanager.query.AccountQueries
-import com.moneymanager.query.OwnerRef
 import com.moneymanager.query.PageAnchor
 import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.TransactionFilter
@@ -37,7 +37,7 @@ data class TransactionSummary(
 class LedgerPages(
     private val database: LedgerDatabase,
 ) {
-    private val accountQueries = AccountQueries(database)
+    private val accountQueries = database.repositories.accounts
     private val transactionQueries = TransactionQueries(database)
 
     suspend fun people(): List<PersonChoice> = SetupQueries(database).people().map { PersonChoice(it.id, it.name, it.favourite) }

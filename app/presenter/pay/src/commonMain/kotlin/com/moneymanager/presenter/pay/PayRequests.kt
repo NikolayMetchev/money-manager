@@ -5,6 +5,8 @@ import com.moneymanager.domain.model.EventTime
 import com.moneymanager.domain.model.LineFigure
 import com.moneymanager.domain.model.PayPeriod
 import com.moneymanager.domain.model.TransactionIdentifier
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.domain.model.rules.TypedPay
 import com.moneymanager.domain.model.rules.TypedPayKind
 import com.moneymanager.domain.model.rules.TypedPayLine
@@ -15,8 +17,6 @@ import com.moneymanager.importengineapi.TypedPart
 import com.moneymanager.importengineapi.TypedRecord
 import com.moneymanager.importengineapi.TypedTotal
 import com.moneymanager.presenter.parts.typedDate
-import com.moneymanager.query.AccountKey
-import com.moneymanager.query.AssetKey
 import com.moneymanager.query.PayFigures
 import com.moneymanager.query.PayLineKind
 import kotlinx.datetime.DatePeriod

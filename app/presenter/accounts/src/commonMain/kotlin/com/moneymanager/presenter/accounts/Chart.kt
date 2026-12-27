@@ -1,9 +1,9 @@
 package com.moneymanager.presenter.accounts
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.domain.model.accounts.AccountPeriod
 import com.moneymanager.importengineapi.BalanceCheck
 import com.moneymanager.presenter.parts.dateText
-import com.moneymanager.query.AccountPeriod
 import kotlinx.datetime.LocalDate
 
 /** A place in a chart: across and up from 0 to 1. */

@@ -1,6 +1,7 @@
 package com.moneymanager.query
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.di.repositories
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.EventTime
 import com.moneymanager.domain.model.Fact
@@ -11,6 +12,7 @@ import com.moneymanager.domain.model.OrderQuantity
 import com.moneymanager.domain.model.OrderRecord
 import com.moneymanager.domain.model.OrderSide
 import com.moneymanager.domain.model.OrderState
+import com.moneymanager.domain.model.accounts.AccountKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -63,7 +65,7 @@ class OrdersQueriesTest {
                 ),
             )
             val account =
-                AccountQueries(database)
+                database.repositories.accounts
                     .snapshot()
                     .accounts
                     .single()

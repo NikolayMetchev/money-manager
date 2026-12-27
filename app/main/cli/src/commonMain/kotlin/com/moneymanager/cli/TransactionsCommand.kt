@@ -12,9 +12,9 @@ import com.github.ajalt.clikt.parameters.types.restrictTo
 import com.github.ajalt.mordant.rendering.TextAlign
 import com.github.ajalt.mordant.table.table
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.query.AccountQueries
-import com.moneymanager.query.AssetKey
-import com.moneymanager.query.AssetRef
+import com.moneymanager.database.di.repositories
+import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.domain.model.accounts.AssetRef
 import com.moneymanager.query.MAX_PAGE_ROWS
 import com.moneymanager.query.PageAnchor
 import com.moneymanager.query.SetupQueries
@@ -62,7 +62,7 @@ internal class TransactionsCommand : SuspendingCliktCommand(name = "transactions
                 val database = ledger.database
                 val key =
                     account?.let { ref ->
-                        val snapshot = AccountQueries(database).snapshot()
+                        val snapshot = database.repositories.accounts.snapshot()
                         resolvingNames { snapshot.resolveAccount(ref) }.account.key
                     }
                 val filter = TransactionFilter(key, from, to, asset?.let { resolveAsset(database, it) })
@@ -111,7 +111,7 @@ internal class TransactionsCommand : SuspendingCliktCommand(name = "transactions
                 }
                 known.singleOrNull()?.let { AssetKey.Linked(it.id) }
                     // An asset that amounts only name.
-                    ?: AccountQueries(database)
+                    ?: database.repositories.accounts
                         .snapshot()
                         .availableAssets
                         .firstOrNull { it.symbol.equals(ref.symbol, ignoreCase = true) }

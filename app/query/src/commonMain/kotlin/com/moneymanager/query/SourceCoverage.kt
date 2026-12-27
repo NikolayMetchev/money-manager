@@ -2,6 +2,8 @@ package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.di.repositories
+import com.moneymanager.domain.model.accounts.survivor
 import kotlinx.datetime.LocalDate
 
 /** A source in use, and the days that its records are about. */
@@ -51,8 +53,8 @@ internal suspend fun LedgerDatabase.sourceCoverageNow(): SourceCoverage {
                 reaches[source.id],
             )
         }
-    val merges = merges(this)
-    val own = ownAccounts(this)
+    val merges = repositories.accounts.merges()
+    val own = repositories.accounts.ownAccounts()
     val names =
         read.queriesQueries
             .allAccountNames()

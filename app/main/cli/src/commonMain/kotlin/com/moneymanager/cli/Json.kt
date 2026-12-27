@@ -1,8 +1,8 @@
 package com.moneymanager.cli
 
-import com.moneymanager.query.AccountKey
-import com.moneymanager.query.AccountName
-import com.moneymanager.query.AssetKey
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AccountName
+import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.query.LegLine
 import kotlinx.serialization.Serializable
 

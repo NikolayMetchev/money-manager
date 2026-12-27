@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.jakewharton.mosaic.ui.Color
+import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.transactions.AccountScope
 import com.moneymanager.presenter.transactions.AddPaymentRef
@@ -31,7 +32,6 @@ import com.moneymanager.presenter.transactions.rest
 import com.moneymanager.presenter.transactions.withFee
 import com.moneymanager.presenter.transactions.withLine
 import com.moneymanager.presenter.transactions.withPart
-import com.moneymanager.query.AccountKey
 
 /** The form that changes [transaction], or adds a payment. */
 internal data class PaymentFormRef(

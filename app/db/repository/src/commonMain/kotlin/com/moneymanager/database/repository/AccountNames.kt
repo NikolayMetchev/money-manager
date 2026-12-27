@@ -1,4 +1,4 @@
-package com.moneymanager.query
+package com.moneymanager.database.repository
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.database.LedgerDatabase
@@ -18,11 +18,23 @@ private class Traits(
     val all = listOf(number, owner, institution, since)
 }
 
-/**
- * What tells each account that shares its name with another from those others. An account that has the name alone isn't
- * in the answer. It is worked out here only, so that rows, pickers and commands say the same.
- */
-internal suspend fun toldApart(database: LedgerDatabase): Map<Long, String> {
+/** The first trait that none of the others has, else all of them. */
+private fun told(
+    mine: Traits,
+    group: List<Traits>,
+): String {
+    mine.all.forEachIndexed { index, value ->
+        if (value.isNotEmpty() && group.count { it.all[index] == value } == 1) return value
+    }
+    return mine.all.filter { it.isNotEmpty() }.joinToString(", ")
+}
+
+private fun spoken(date: String): String {
+    val [year, month, day] = date.split('-')
+    return "${day.toInt()} ${MONTHS[month.toInt() - 1]} $year"
+}
+
+internal suspend fun namesToldApart(database: LedgerDatabase): Map<Long, String> {
     val queries = database.read.accountPagesQueries
     val names = queries.sharedAccountNames().awaitAsList()
     if (names.isEmpty()) return emptyMap()
@@ -74,20 +86,4 @@ internal suspend fun toldApart(database: LedgerDatabase): Map<Long, String> {
         .flatMap { group -> group.map { account -> account.id to told(traits.getValue(account.id), group.map { traits.getValue(it.id) }) } }
         .filter { it.second.isNotEmpty() }
         .toMap()
-}
-
-/** The first trait that none of the others has, else all of them. */
-private fun told(
-    mine: Traits,
-    group: List<Traits>,
-): String {
-    mine.all.forEachIndexed { index, value ->
-        if (value.isNotEmpty() && group.count { it.all[index] == value } == 1) return value
-    }
-    return mine.all.filter { it.isNotEmpty() }.joinToString(", ")
-}
-
-private fun spoken(date: String): String {
-    val [year, month, day] = date.split('-')
-    return "${day.toInt()} ${MONTHS[month.toInt() - 1]} $year"
 }

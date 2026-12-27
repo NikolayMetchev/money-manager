@@ -4,6 +4,8 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.Ledger
 import com.moneymanager.domain.model.ChangeStamp
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.importdirectory.previewOnCopy
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestDecision
@@ -18,8 +20,6 @@ import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.figure
 import com.moneymanager.presenter.why.called
 import com.moneymanager.presenter.why.consequences
-import com.moneymanager.query.AccountKey
-import com.moneymanager.query.AssetKey
 import com.moneymanager.query.DetailQueries
 import com.moneymanager.query.LegLine
 import com.moneymanager.query.LikelyMatch

@@ -19,6 +19,7 @@ kmp_library(
     ],
     deps = [
         "//app/importdirectory",
+        "//app/model/accounts",
         "//app/model/core",
         "//app/presenter/accounts",
         "//app/presenter/core",
@@ -61,11 +62,11 @@ kmp_test(
         "//app/csvimporter",
         "@maven_kmp//:sqldelight_async_extensions",
         "@maven_kmp//:androidx_compose_runtime",
-        "//app/query",
         "//app/presenter/accounts",
         "@maven_kmp//:compose_ui_desktop",
         "//app/strategycatalog",
         "//app/importengineapi",
+        "//app/model/accounts",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

@@ -21,6 +21,7 @@ kmp_library(
     ],
     deps = [
         "//app/db/core",
+        "//app/db/di",
         "//app/presenter/accounts",
         "//app/presenter/checks",
         "//app/presenter/core",

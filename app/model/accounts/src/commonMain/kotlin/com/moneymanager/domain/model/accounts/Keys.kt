@@ -1,7 +1,6 @@
-package com.moneymanager.query
+package com.moneymanager.domain.model.accounts
 
 import com.moneymanager.bigdecimal.BigDecimal
-import kotlin.time.Instant
 
 /** Which account is meant. Amounts name an account of ours, or only words; a comparison source keeps accounts of its own. */
 sealed interface AccountKey {
@@ -50,46 +49,18 @@ data class AccountName(
     val told: String = "",
 )
 
-/** One amount of one transaction. [balanceAfter] is set when one account is listed, on that account's own amounts. */
-data class LegLine(
-    val id: Long,
-    val account: AccountName,
-    val asset: AssetName,
-    val amount: BigDecimal,
-    /** What the account's own statement says, else the transaction's date. */
-    val date: String,
-    /** Null if only the date is known. */
-    val time: Instant?,
-    val balanceAfter: BigDecimal? = null,
-    /** What the amount was made of. It never counts by itself. */
-    val parts: List<Part> = emptyList(),
-)
-
-internal fun instantOf(
-    timestamp: Long,
-    dateOnly: Long,
-): Instant? = if (dateOnly == 1L) null else Instant.fromEpochMilliseconds(timestamp)
-
-internal fun accountKey(
+fun accountKey(
     id: Long?,
     name: String,
 ): AccountKey = id?.let { AccountKey.Linked(it) } ?: AccountKey.Named(name)
 
-internal fun assetKey(
+fun assetKey(
     id: Long?,
     symbol: String,
 ): AssetKey = id?.let { AssetKey.Linked(it) } ?: AssetKey.Named(symbol)
 
-/** The form the SQL compares an asset filter with. */
-internal fun AssetKey?.sqlKey(): String =
-    when (this) {
-        null -> ""
-        is AssetKey.Linked -> "i$id"
-        is AssetKey.Named -> "n$symbol"
-    }
-
-/** SQLite takes a limited number of values in one `IN`, so ids are asked for in parts. */
-internal const val IN_LIMIT = 500
-
-/** The most rows that one [TransactionQueries.page] holds. */
-const val MAX_PAGE_ROWS = IN_LIMIT
+/** The entity that [id] is after [merges], which maps each merged one to what it was merged into. */
+fun survivor(
+    id: Long,
+    merges: Map<Long, Long>,
+): Long = generateSequence(id) { merges[it] }.take(merges.size + 1).last()

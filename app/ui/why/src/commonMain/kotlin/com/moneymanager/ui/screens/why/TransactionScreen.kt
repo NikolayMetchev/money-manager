@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.presenter.accounts.AccountRef
 import com.moneymanager.presenter.accounts.UnidentifiedRef
 import com.moneymanager.presenter.core.ChangeRef
@@ -19,7 +20,6 @@ import com.moneymanager.presenter.why.History
 import com.moneymanager.presenter.why.SourcePlaceRef
 import com.moneymanager.presenter.why.TransactionWhy
 import com.moneymanager.presenter.why.WhyPages
-import com.moneymanager.query.AccountKey
 import com.moneymanager.ui.components.DetailPage
 import com.moneymanager.ui.components.LinkRow
 import com.moneymanager.ui.components.LocalWriteLock

@@ -4,7 +4,14 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.di.repositories
 import com.moneymanager.database.feeAccountsInForce
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AccountName
+import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.domain.model.accounts.AssetName
+import com.moneymanager.domain.model.accounts.accountKey
+import com.moneymanager.domain.model.accounts.assetKey
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
@@ -239,8 +246,8 @@ class SpendingQueries(
     ): SpendingGaps =
         database.transactionWithResult {
             val queries = database.read.queriesQueries
-            val everyone = ownAccounts(database)
-            val own = if (people.isEmpty()) everyone else accountsOwnedBy(database, people)
+            val everyone = database.repositories.accounts.ownAccounts()
+            val own = if (people.isEmpty()) everyone else database.repositories.accounts.accountsOwnedBy(people)
             val owned =
                 if (people.isEmpty()) {
                     emptySet()
@@ -362,7 +369,13 @@ class SpendingQueries(
         span: DateSpan,
         people: Set<Long>,
     ): Read {
-        val own = if (people.isEmpty()) ownAccounts(database) else accountsOwnedBy(database, people)
+        val own =
+            if (people.isEmpty()) {
+                database.repositories.accounts.ownAccounts()
+            } else {
+                database.repositories.accounts
+                    .accountsOwnedBy(people)
+            }
         val queries = database.read.queriesQueries
         val fees = database.feeAccountsInForce().values.toSet()
         val categories = queries.everyTransactionCategory().awaitAsList().associate { it.transaction_id to it.category_id }
@@ -477,7 +490,7 @@ class SpendingQueries(
                 .allAccountNames()
                 .awaitAsList()
                 .associate { it.id to it.name },
-            toldApart(database),
+            database.repositories.accounts.toldApart(),
         )
 }
 

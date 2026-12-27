@@ -2,6 +2,7 @@ package com.moneymanager.tui
 
 import androidx.compose.runtime.Composable
 import com.jakewharton.mosaic.ui.Color
+import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.presenter.imports.SourceRef
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.todo.QuestionPageRef
@@ -10,7 +11,6 @@ import com.moneymanager.presenter.transactions.TransactionActions
 import com.moneymanager.presenter.why.FactPart
 import com.moneymanager.presenter.why.History
 import com.moneymanager.presenter.why.TransactionWhy
-import com.moneymanager.query.AccountKey
 
 internal val TRANSACTION_KEYS =
     listOf(

@@ -6,6 +6,7 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.Ledger
 import com.moneymanager.domain.model.ChangeStamp
+import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.importdirectory.Change
 import com.moneymanager.importdirectory.applyUnlessMoreOnCopy
 import com.moneymanager.importdirectory.previewOnCopy
@@ -35,7 +36,6 @@ import com.moneymanager.presenter.transactions.FormLine
 import com.moneymanager.presenter.transactions.PaymentForm
 import com.moneymanager.presenter.why.SourcePlaceRef
 import com.moneymanager.presenter.why.consequences
-import com.moneymanager.query.AccountKey
 import com.moneymanager.query.CheckLeg
 import com.moneymanager.query.CheckQueries
 import com.moneymanager.query.PayQueries

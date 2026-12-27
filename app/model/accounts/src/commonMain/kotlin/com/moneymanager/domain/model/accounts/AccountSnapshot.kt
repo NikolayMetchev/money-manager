@@ -1,4 +1,4 @@
-package com.moneymanager.query
+package com.moneymanager.domain.model.accounts
 
 import com.moneymanager.bigdecimal.BigDecimal
 

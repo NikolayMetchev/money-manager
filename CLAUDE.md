@@ -171,9 +171,10 @@ The layers depend downwards only: `app/main`, `app/ui` and `app/tui` → `app/pr
 
 | Directory | Holds |
 |---|---|
-| `model/` | The types: `model/core`, and `model/rules` (the vocabulary a strategy is written in) |
+| `model/` | The types: `model/core`, `model/rules` (the vocabulary a strategy is written in), `model/accounts`, and the repository interfaces in `model/repository` |
 | `db/schema`, `db/read`, `db/write` | The `.sq` files: tables, views and triggers; `SELECT`s; and modifications, each divided by area ([layout](docs/v2/design/database/code.md)) |
 | `db/core` | `LedgerStore`, and `LedgerDatabase`: the queries of an open database, as `read` and `write` |
+| `db/repository`, `db/di` | The repository implementations, and the repositories over an open database |
 | `observationmatcher`, `reconciliation` | Which records are one event, and pairing with a comparison source. Neither reads the database |
 | `importengineapi` | What is asked of the engine and what it reports: `ImportRequest`, `ImportReport` |
 | `importer` | The engine: applies an `ImportRequest` |

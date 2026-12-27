@@ -3,6 +3,7 @@ package com.moneymanager.presenter.transactions
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.database.Ledger
 import com.moneymanager.database.integrityProblems
+import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.applyRequest
@@ -10,7 +11,6 @@ import com.moneymanager.importer.createCategory
 import com.moneymanager.importer.createEntity
 import com.moneymanager.presenter.parts.SaveQueues
 import com.moneymanager.presenter.parts.Saves
-import com.moneymanager.query.AccountKey
 import com.moneymanager.query.DetailQueries
 import com.moneymanager.query.TransactionDetail
 import com.moneymanager.test.database.PAID_TIME

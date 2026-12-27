@@ -9,13 +9,13 @@ import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.mordant.table.table
 import com.moneymanager.database.Ledger
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.di.repositories
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.Device
+import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.presenter.checks.ChecksPages
 import com.moneymanager.presenter.checks.headline
 import com.moneymanager.presenter.core.BalanceCheckRef
-import com.moneymanager.query.AccountKey
-import com.moneymanager.query.AccountQueries
 import com.moneymanager.query.CheckQueries
 import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.ToDoQueries
@@ -124,7 +124,12 @@ internal class ChecksCommand : SuspendingCliktCommand(name = "checks") {
     private suspend fun printAccount() {
         val result =
             runtime.database.use { ledger ->
-                val entry = resolvingNames { AccountQueries(ledger.database).snapshot().resolveAccount(checkNotNull(account)) }
+                val entry =
+                    resolvingNames {
+                        ledger.database.repositories.accounts
+                            .snapshot()
+                            .resolveAccount(checkNotNull(account))
+                    }
                 val id = (entry.account.key as? AccountKey.Linked)?.id ?: throw UsageError("No statement is of this account")
                 val queries = CheckQueries(ledger.database)
                 val pages = pages(ledger)

@@ -3,6 +3,7 @@ package com.moneymanager.query
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.di.repositories
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
@@ -18,6 +19,11 @@ import com.moneymanager.domain.model.Reading
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.Standing
+import com.moneymanager.domain.model.accounts.AccountCriteria
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AccountRef
+import com.moneymanager.domain.model.accounts.NameMatch
+import com.moneymanager.domain.model.accounts.OwnerRef
 import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importengineapi.FileBatch
 import com.moneymanager.importengineapi.ImportRequest
@@ -91,13 +97,15 @@ class PlacesTest {
     }
 
     private suspend fun LedgerDatabase.account(name: String) =
-        AccountQueries(this).snapshot().resolveAccount(AccountRef.Name(NameMatch.Substring(name)))
+        this.repositories.accounts
+            .snapshot()
+            .resolveAccount(AccountRef.Name(NameMatch.Substring(name)))
 
     @Test
     fun `accounts named only by a removed file disappear and return with the same ids`(): Unit =
         imported { database ->
             val before =
-                AccountQueries(database)
+                database.repositories.accounts
                     .snapshot()
                     .accounts
                     .map { it.account.key }
@@ -109,7 +117,7 @@ class PlacesTest {
                 ).requireSaved()
             assertEquals(
                 setOf(AccountKey.Linked(typed)),
-                AccountQueries(database)
+                database.repositories.accounts
                     .snapshot()
                     .accounts
                     .map { it.account.key }
@@ -123,7 +131,7 @@ class PlacesTest {
                 ).requireSaved()
             assertEquals(
                 before + AccountKey.Linked(typed),
-                AccountQueries(database)
+                database.repositories.accounts
                     .snapshot()
                     .accounts
                     .map { it.account.key }
@@ -145,7 +153,7 @@ class PlacesTest {
             val renamed = database.account("Main")
             assertEquals(listOf("Jo Bloggs"), renamed.owners.map { it.name })
             assertEquals(listOf("Current"), renamed.otherNames)
-            val snapshot = AccountQueries(database).snapshot()
+            val snapshot = database.repositories.accounts.snapshot()
             assertEquals(listOf(renamed), snapshot.filter(AccountCriteria(owners = setOf(OwnerRef.Name("jo bloggs")))))
             assertEquals(
                 listOf("Main"),
@@ -167,7 +175,7 @@ class PlacesTest {
                     .awaitAsList()
                     .single()
             database.write.reconciliationQueries.addComparisonAccount(comparison.id, "Current")
-            val snapshot = AccountQueries(database).snapshot()
+            val snapshot = database.repositories.accounts.snapshot()
             val current = snapshot.filter(AccountCriteria()).single { it.account.name == "Current" }
             assertNull(current.comparison)
             val theirs = snapshot.filter(AccountCriteria(includeComparison = true)).single { it.comparison != null }
