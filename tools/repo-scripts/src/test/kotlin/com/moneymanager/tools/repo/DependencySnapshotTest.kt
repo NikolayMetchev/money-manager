@@ -27,6 +27,12 @@ class DependencySnapshotTest {
         )
         assertEquals(true, resolved.contains(""""relationship":"indirect""""))
     }
+
+    @Test
+    fun `the median of an even count is the mean of the middle two`() {
+        assertEquals(2.5, median(listOf(4.0, 1.0, 3.0, 2.0)))
+        assertEquals(12.3, round1(12.34))
+    }
 }
 
 class DependencySnapshotMoreTest {
