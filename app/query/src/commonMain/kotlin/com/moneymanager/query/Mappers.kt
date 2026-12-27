@@ -7,7 +7,6 @@ import com.moneymanager.database.sql.read.ledger.ChangeEntities
 import com.moneymanager.database.sql.read.ledger.ComparisonAccountsOfAccount
 import com.moneymanager.database.sql.read.ledger.CoverageStatements
 import com.moneymanager.database.sql.read.ledger.EveryIdentifier
-import com.moneymanager.database.sql.read.ledger.EveryPerson
 import com.moneymanager.database.sql.read.ledger.FactSources
 import com.moneymanager.database.sql.read.ledger.InstitutionNamesOfAccount
 import com.moneymanager.database.sql.read.ledger.ItemEntities
@@ -26,7 +25,6 @@ import com.moneymanager.database.sql.read.sources.OrderAttributes
 import com.moneymanager.database.sql.read.sources.WaitingAccountFiles
 import com.moneymanager.database.sql.schema.entities.Category
 import com.moneymanager.domain.model.accounts.Identifier
-import com.moneymanager.domain.model.accounts.PersonName
 import kotlinx.datetime.LocalDate
 import tech.mappie.api.ObjectMappie
 
@@ -58,10 +56,6 @@ internal object OrderAttributeMapper {
 
 internal object EveryIdentifierMapper {
     fun map(from: EveryIdentifier): Identifier = Identifier(from.type, from.value_)
-}
-
-internal object PersonNameMapper {
-    fun map(from: EveryPerson): PersonName = PersonName(from.id, from.name)
 }
 
 internal object CategoryNameMapper : ObjectMappie<Category, CategoryName>()

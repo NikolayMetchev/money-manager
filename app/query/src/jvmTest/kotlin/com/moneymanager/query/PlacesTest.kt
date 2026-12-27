@@ -5,6 +5,7 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.di.repositories
 import com.moneymanager.database.withInMemoryLedger
+import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.AssetRecord
@@ -22,6 +23,7 @@ import com.moneymanager.domain.model.Standing
 import com.moneymanager.domain.model.accounts.AccountCriteria
 import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.domain.model.accounts.AccountRef
+import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.domain.model.accounts.NameMatch
 import com.moneymanager.domain.model.accounts.OwnerRef
 import com.moneymanager.importengineapi.EntityKind
@@ -137,6 +139,41 @@ class PlacesTest {
                     .map { it.account.key }
                     .toSet(),
             )
+        }
+
+    @Test
+    fun `asking for a person keeps what their accounts had`(): Unit =
+        imported { database ->
+            val current = (database.account("Current").account.key as AccountKey.Linked).id
+            val jo = database.createEntity(EntityKind.PERSON, "Jo Bloggs", AT.onTestDevice())
+            database.addEntityFacts(current, listOf(TypedFact.Owner(jo)), AT.onTestDevice())
+
+            assertEquals(
+                setOf(current),
+                database.repositories.accounts.accountsOwnedBy(setOf(jo)),
+            )
+            val queries = TransactionQueries(database)
+            val theirs = TransactionFilter(people = setOf(jo))
+            assertEquals(2, queries.page(theirs, limit = 10).rows.size)
+            assertEquals(queries.totals(), queries.totals(theirs))
+            val march = listOf(DateSpan(LocalDate(2026, 3, 1), LocalDate(2026, 3, 31)))
+            val spending = SpendingQueries(database)
+            assertEquals(spending.periods(march), spending.periods(march, setOf(jo)))
+            assertEquals(emptyList(), queries.page(TransactionFilter(asset = AssetKey.Named("XYZ")), limit = 10).rows)
+        }
+
+    @Test
+    fun `accounts of one name are told apart by their numbers`(): Unit =
+        imported { database ->
+            val shop = (database.account("Shop").account.key as AccountKey.Linked).id
+            val employer = (database.account("Employer").account.key as AccountKey.Linked).id
+
+            fun number(digits: String) = TypedFact.AccountId(AccountIdentifier.BankAccount("GB", "000000", digits))
+            database.addEntityFacts(shop, listOf(number("00001111")), AT.onTestDevice())
+            database.addEntityFacts(employer, listOf(number("00002222")), AT.onTestDevice())
+            database.renameEntity(employer, "Shop", AT.onTestDevice())
+
+            assertEquals(mapOf(shop to "··1111", employer to "··2222"), database.repositories.accounts.toldApart())
         }
 
     @Test
