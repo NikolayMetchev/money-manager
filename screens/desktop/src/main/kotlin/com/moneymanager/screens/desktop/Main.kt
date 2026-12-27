@@ -1,12 +1,15 @@
 package com.moneymanager.screens.desktop
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.Window
@@ -31,6 +34,7 @@ import com.moneymanager.pages.sources.ReportRef
 import com.moneymanager.pages.wizard.StartPages
 import com.moneymanager.screens.cloud.CloseDialog
 import com.moneymanager.screens.frame.ErrorScreen
+import com.moneymanager.screens.frame.LocalStartupTour
 import com.moneymanager.screens.parts.AskDialog
 import com.moneymanager.screens.parts.Loading
 import com.moneymanager.screens.shell.App
@@ -127,6 +131,7 @@ private fun ApplicationScope.MainWindow(
     var closing by remember { mutableStateOf<CloseQuestion?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     var closed by remember { mutableStateOf(false) }
+    val probe = remember { StartupProbe.fromEnvironment(onDone = ::exitApplication) }
     val scope = rememberCoroutineScope()
     Window(
         onCloseRequest = {
@@ -140,6 +145,10 @@ private fun ApplicationScope.MainWindow(
         title = ledger?.let { "$TITLE: ${Path(it.location).name}" } ?: TITLE,
         state = rememberWindowState(width = 1000.dp, height = 700.dp),
     ) {
+        LaunchedEffect(Unit) {
+            withFrameNanos { }
+            probe?.reached("first-frame")
+        }
         if (closed) {
             Plain(app) { Loading(what = "Closing") }
             problem?.let { says ->
@@ -153,10 +162,12 @@ private fun ApplicationScope.MainWindow(
                 }
             }
         } else {
-            AppContent(app, start) { session, show ->
-                fileDrops { files ->
-                    session.add(files)
-                    show(ReportRef)
+            CompositionLocalProvider(LocalStartupTour provides probe?.tour) {
+                AppContent(app, start) { session, show ->
+                    fileDrops { files ->
+                        session.add(files)
+                        show(ReportRef)
+                    }
                 }
             }
         }

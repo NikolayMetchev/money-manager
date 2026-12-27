@@ -1,7 +1,7 @@
 load("@rules_java//java:java_binary.bzl", "java_binary")
 load("@rules_java//java:java_test.bzl", "java_test")
 load("//bazel/kmp:defs.bzl", "kmp_library")
-load("//bazel/kmp/jpackage:jpackage.bzl", "jlink_runtime", "jpackage_app_image", "jpackage_installer")
+load("//bazel/kmp/jpackage:jpackage.bzl", "aot_app_image", "jlink_runtime", "jpackage_app_image", "jpackage_installer")
 load("//bazel/kmp/r8:r8.bzl", "r8_jars")
 
 # gazelle:kmp_generate true
@@ -39,6 +39,7 @@ kmp_library(
         "//screens/database",
         "//screens/shell",
         "@maven_kmp//:kermit",
+        "//pages/frame",
     ],
     jvm_srcs = glob(["src/main/kotlin/**/*.kt"]),
     plugins = ["compose"],
@@ -145,6 +146,8 @@ jlink_runtime(
         "java.desktop",
         "java.logging",
         "jdk.crypto.ec",
+        # What a screen reader on Windows speaks through (Java Access Bridge).
+        "jdk.accessibility",
         "java.sql",
         "jdk.unsupported",
     ],
@@ -175,6 +178,29 @@ jpackage_app_image(
     version_file = "//:VERSION",
 )
 
+# The startup's classes, loaded and linked ahead of time: each launcher runs once on the sample database, the desktop app
+# through its startup probe as far as Transactions, mm-jvm as far as an account's transactions.
+aot_app_image(
+    name = "app_image_aot",
+    app_image = ":app_image",
+    database = "//tools/sample-db:sample_db",
+    host = select({
+        "@platforms//os:linux": False,
+        "//conditions:default": True,
+    }),
+    tags = ["manual"],
+    trainings = {
+        "MoneyManager": "@env MM_STARTUP_PROBE={probe}",
+        "mm-jvm": "\n".join([
+            "--format",
+            "json",
+            "transactions",
+            "--account",
+            "^Monzo$",
+        ]),
+    },
+)
+
 # CI downloads the two production artifacts into ci-inputs before selecting this configuration.
 config_setting(
     name = "prebuilt_desktop",
@@ -189,7 +215,10 @@ config_setting(
 
 jpackage_installer(
     name = "installer",
-    app_image = ":app_image",
+    app_image = select({
+        "//bazel/kmp/jpackage:no_aot": ":app_image",
+        "//conditions:default": ":app_image_aot",
+    }),
     args = select({
         "@platforms//os:windows": [
             "--win-dir-chooser",

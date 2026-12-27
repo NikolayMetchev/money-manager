@@ -116,6 +116,9 @@ fun AppFrame(
 
     fun goTo(place: Place) = moveTo(navigation.open(Location(place)))
 
+    val tour = LocalStartupTour.current
+    LaunchedEffect(tour) { tour?.run(::goTo) }
+
     fun seeTask(task: Long): PageAction? =
         leadsTo(task)?.let { ref -> PageAction("See what changed") { moveTo(navigation.open(Location(Place.HISTORY).opened(0, ref))) } }
 

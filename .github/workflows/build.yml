@@ -587,12 +587,13 @@ jobs:
       - name: Package and smoke-test the installer
         env:
           PRODUCTION: ${{ github.event_name != 'pull_request' }}
+          INSTALLER_AOT: ${{ github.event_name != 'pull_request' }}
           INSTALLER_NATIVE_CLI: ${{ github.event_name != 'pull_request' || (runner.os == 'Linux' && needs.changes.outputs.native == 'true') }}
         run: |
           if [ "$PRODUCTION" = true ]; then
             flags=(--define=prebuilt_desktop=true)
           else
-            flags=(--define=r8_optimize=false --define=native_optimize=false)
+            flags=(--define=r8_optimize=false --define=native_optimize=false --define=aot=false)
             if [ "$INSTALLER_NATIVE_CLI" = true ]; then flags+=(--config=native --define=bundle_native_cli=true); fi
           fi
           bazel build "${flags[@]}" --remote_download_outputs=toplevel //screens/desktop:installer
