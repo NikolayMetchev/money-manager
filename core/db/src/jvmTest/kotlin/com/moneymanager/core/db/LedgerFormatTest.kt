@@ -39,4 +39,18 @@ class LedgerFormatTest {
                 SystemFileSystem.delete(path, mustExist = false)
             }
         }
+
+    @Test
+    fun `a database is found again whatever characters its path has`() =
+        runTest {
+            val path = Path(SystemTemporaryDirectory, "mm ~#?%-${Random.nextLong().toULong()}.db")
+            try {
+                withFileLedger(path) { }
+
+                // The second time it is there already, so its format is read through a URI made of the path.
+                withFileLedger(path) { }
+            } finally {
+                SystemFileSystem.delete(path, mustExist = false)
+            }
+        }
 }
