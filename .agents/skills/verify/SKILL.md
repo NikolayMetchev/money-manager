@@ -17,7 +17,7 @@ Xwayland :9 -geometry 1600x1000 -decorate -retro &
 XWAYLAND_PID=$!
 
 # 2. Launch the app inside it in the background (first window paint takes ~15s once the build is cached)
-DISPLAY=:9 bazel run //screens/desktop:app &
+DISPLAY=:9 bazel run //app/main/jvm:app &
 APP_PID=$!
 
 # 3. Screenshot (ImageMagick `import` works against the nested server; no WM needed)
@@ -37,7 +37,7 @@ the nested display).
 ## Gotchas
 
 - Without `--db` the app opens the **user's real last-used database**. Run it on a scratch one instead
-  (`bazel run //screens/desktop:app -- --db <scratchpad>/verify.db`), or keep to read-only navigation.
+  (`bazel run //app/main/jvm:app -- --db <scratchpad>/verify.db`), or keep to read-only navigation.
 - `xset` is not installed; test the server with `import` or `pgrep -f 'Xwayland :9'` instead.
 - Cleanup: `kill $APP_PID` (or close the app window — either exits cleanly), then
   `kill $XWAYLAND_PID`. Kill the captured PIDs, not by pattern, to avoid hitting the user's

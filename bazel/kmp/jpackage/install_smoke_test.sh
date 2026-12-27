@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs the desktop installer `//screens/desktop:installer` built (deb, dmg or msi, by host) and checks the
+# Installs the desktop installer `//app/main/jvm:installer` built (deb, dmg or msi, by host) and checks the
 # installed app: `mm-jvm version` and the bundled native `mm version` print the version, `mm-jvm pdf-lines` reads a
 # PDF through the bundled pdfium, and the desktop app starts and stays up (#1020). CI runs it on fresh runners; it needs
 # root on Linux (apt) and a display (Linux: Xvfb).

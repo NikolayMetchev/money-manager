@@ -7,8 +7,8 @@ load("//bazel/pages:pages.bzl", "tool_output_dir")
 kmp_library(
     name = "strategy-catalog",
     jvm_deps = [
-        "//core/model",
-        "//core/strategy",
+        "//app/model/core",
+        "//app/csvimporter",
         "//tools/crypto-dataset",
         "@maven_kmp//:strata_basics",
     ],
@@ -21,8 +21,8 @@ kmp_test(
     associate = ":strategy-catalog",
     jvm_deps = [
         "//bazel/kmp/deps:kotlin_test",
-        "//core/model",
-        "//core/strategy",
+        "//app/model/core",
+        "//app/csvimporter",
         "//tools/crypto-dataset",
     ],
     jvm_srcs = glob(["src/test/kotlin/**/*.kt"]),

@@ -1,0 +1,110 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_android_host_tests false
+# gazelle:kmp_device_test_srcs src/commonTest/kotlin
+# gazelle:kmp_keep_dep @maven_kmp//:androidx_test_runner androidDeviceTest
+
+kmp_library(
+    name = "imports",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    plugins = ["serialization"],
+    visibility = ["//visibility:public"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    deps = [
+        "//app/csvimporter",
+        "//app/db/core",
+        "//app/importdirectory",
+        "//app/importer",
+        "//app/importfilesource/core",
+        "//app/model/core",
+        "//app/presenter/core",
+        "//app/presenter/parts",
+        "//app/presenter/strategy",
+        "//app/query",
+        "//app/tasks",
+        "//utils/bigdecimal",
+        "//utils/coroutines",
+        "//utils/credentialvault",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:kotlinx_serialization_core",
+        "@maven_kmp//:kotlinx_serialization_json",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    associate = ":imports",
+    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    device_deps = [
+        "//app/tasks",
+        "//bazel/kmp/deps:kotlin_test",
+        "//app/db/core",
+        "//app/importer",
+        "//app/model/core",
+        "//app/query",
+        "//app/sampledata",
+        "//app/csvimporter",
+        "//app/presenter/parts",
+        "//app/presenter/strategy",
+        "//test/app/db",
+        "//test/utils/credentialvault",
+        "//utils/bigdecimal",
+        "//utils/credentialvault",
+        "//app/importfilesource/core",
+        "@maven_kmp//:androidx_test_runner",
+        "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:kotlinx_datetime",
+    ],
+    device_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    jvm_deps = [
+        "@maven_kmp//:poi_ooxml",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    keep_deps = ["@maven_kmp//:androidx_test_runner"],
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    plugins = ["serialization"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    deps = [
+        "//app/csvimporter",
+        "//app/db/core",
+        "//app/importer",
+        "//app/importfilesource/core",
+        "//app/model/core",
+        "//app/presenter/parts",
+        "//app/presenter/strategy",
+        "//app/query",
+        "//app/sampledata",
+        "//app/tasks",
+        "//bazel/kmp/deps:kotlin_test",
+        "//test/app/db",
+        "//test/utils/credentialvault",
+        "//utils/bigdecimal",
+        "//utils/credentialvault",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:kotlinx_datetime",
+    ],
+)

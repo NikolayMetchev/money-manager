@@ -1,6 +1,6 @@
 package com.moneymanager.tools.strategycatalog
 
-import com.moneymanager.core.model.CatalogueLocation
+import com.moneymanager.domain.model.CatalogueLocation
 import com.opengamma.strata.basics.date.HolidayCalendarIds
 import com.opengamma.strata.basics.date.HolidayCalendars
 import java.time.DayOfWeek

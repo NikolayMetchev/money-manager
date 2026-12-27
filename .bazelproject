@@ -17,11 +17,11 @@ allow_manual_targets_sync: true
 # The release packaging: `:release_jars` is a JavaInfo (R8's output), so a sync would shrink the app (minutes,
 # even remote) for jars no module needs. Everything here is manual and only reached by allow_manual_targets_sync.
 targets:
-  -//screens/desktop:release_jars
-  -//screens/desktop:release
-  -//screens/desktop:release_service_providers_test
-  -//screens/desktop:app_image
-  -//screens/desktop:installer
+  -//app/main/jvm:release_jars
+  -//app/main/jvm:release
+  -//app/main/jvm:release_service_providers_test
+  -//app/main/jvm:app_image
+  -//app/main/jvm:installer
   # These run a Kotlin tool while building, which compiles the app a second time in the exec configuration. A sync
   # that reaches one gets two copies of every such module over the same sources: references are counted against
   # one copy and declarations reported on the other, so Qodana's full scan finds hundreds of "unused" symbols.

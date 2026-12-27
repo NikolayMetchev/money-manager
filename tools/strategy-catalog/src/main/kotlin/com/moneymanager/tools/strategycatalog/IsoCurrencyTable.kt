@@ -1,6 +1,6 @@
 package com.moneymanager.tools.strategycatalog
 
-import com.moneymanager.core.model.AssetKind
+import com.moneymanager.domain.model.AssetKind
 import java.util.Locale
 import java.util.Currency as JavaCurrency
 

@@ -1,0 +1,196 @@
+package com.moneymanager.importer
+
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.domain.model.ChangeStamp
+import com.moneymanager.domain.model.EventTime
+import com.moneymanager.domain.model.GapKind
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.Serializable
+
+/** Something a record's source left out, which nobody has answered and nothing has worked out yet. */
+data class OpenGap(
+    val record: Long,
+    val name: String,
+    val kind: GapKind,
+)
+
+/** The account of a line a person types. */
+@Serializable
+sealed interface AnswerAccount {
+    /** An account the database has. */
+    @Serializable
+    data class Known(
+        val account: Long,
+    ) : AnswerAccount
+
+    /** An account the answer names for the first time. */
+    @Serializable
+    data class New(
+        val name: String,
+    ) : AnswerAccount
+
+    /** Where the fees of this account go. If it has no fee account yet, the answer opens it. */
+    @Serializable
+    data class Fees(
+        val account: Long,
+    ) : AnswerAccount
+
+    /** Where the fees of an account go that the answer names, and that may not be there yet. Both are made with it. */
+    @Serializable
+    data class NewFees(
+        val name: String,
+    ) : AnswerAccount
+
+    /** Nobody knows where it went. It stays on Unidentified. */
+    @Serializable
+    data object Unknown : AnswerAccount
+}
+
+/** One amount of an answer. Every line of an answer is a claim, as a person is not the account's statement. */
+data class AnswerLine(
+    val account: AnswerAccount,
+    val asset: Long,
+    val amount: BigDecimal,
+)
+
+/** An answer that another source's record suggests, for a person to take or leave. */
+data class GapSuggestion(
+    val gap: OpenGap,
+    val lines: List<AnswerLine>,
+    /** The record it was worked out from. */
+    val from: Long,
+)
+
+/**
+ * The gaps that are still open. One is closed by a person's answer, or by saying there is nothing to add. A part of an event
+ * is also closed once the event adds up without Unidentified. Another event is closed once a source without that gap lists
+ * the account line by line for that day.
+ */
+suspend fun MoneyManagerDatabase.openGaps(): List<OpenGap> {
+    val unanswered =
+        this.reconciliationQueries
+            .openGaps()
+            .awaitAsList()
+            .map { OpenGap(it.record_id, it.name, GapKind.valueOf(it.kind)) }
+    if (unanswered.isEmpty()) return emptyList()
+    val records = this.recordsForMatching().associateBy { it.id }
+    val gapNames =
+        this.reconciliationQueries
+            .allGaps()
+            .awaitAsList()
+            .groupBy({ it.record_id }, { it.name })
+    return unanswered.filterNot { gap ->
+        when (gap.kind) {
+            GapKind.PART -> this.addsUpWithoutUnidentified(gap.record)
+            GapKind.EVENT -> records[gap.record]?.let { listedWithoutGap(it, gap.name, records.values, gapNames) } == true
+        }
+    }
+}
+
+private suspend fun MoneyManagerDatabase.addsUpWithoutUnidentified(record: Long): Boolean {
+    val transaction = this.ledgerQueries.recordTransaction(record).awaitAsOneOrNull() ?: return false
+    return this.ledgerQueries
+        .transactionLegsWithAccounts(transaction)
+        .awaitAsList()
+        .none { it.account_id == null && it.account == UNIDENTIFIED }
+}
+
+/** Another source speaks for the record's account before and after that day, and none of its records has that gap. */
+private fun listedWithoutGap(
+    record: Record,
+    gap: String,
+    records: Collection<Record>,
+    gapNames: Map<Long, List<String>>,
+): Boolean {
+    if (!record.speaks) return false
+    val account = record.own.movement
+    return records
+        .filter { it.speaks && it.source != record.source && it.own.movement.sameAccountAs(account) }
+        .groupBy { it.source }
+        .values
+        .any { listed ->
+            listed.minOf { it.date } <= record.date && record.date <= listed.maxOf { it.date } &&
+                listed.none { gap in gapNames[it.id].orEmpty() }
+        }
+}
+
+internal fun Movement.sameAccountAs(other: Movement): Boolean =
+    if (accountId != null && other.accountId != null) accountId == other.accountId else account == other.account
+
+/**
+ * Answers a gap with lines a person typed. The answer is a record of its own, from a source of kind PERSON, so nothing that
+ * reads transactions has to know that a gap was there. A part of an event is said to be the same event as the record.
+ */
+suspend fun MoneyManagerDatabase.answerGap(
+    record: Long,
+    gap: String,
+    lines: List<AnswerLine>,
+    at: ChangeStamp,
+): Long {
+    require(lines.isNotEmpty()) { "An answer needs a line" }
+    require(lines.none { it.amount.compareTo(BigDecimal.ZERO) == 0 }) { "An answer's line moves something" }
+    lines.forEach { requireFitsLedger(it.amount) }
+    val kind = this.openGapKind(record, gap)
+    return decide(at, listOf(record)) { change ->
+        val answer = this.typedAnswer(record, gap, lines, change, at)
+        this.refreshAccountRecognition(change)
+        this.refreshAssetRecognition(change)
+        if (kind == GapKind.PART) {
+            newDecision(change, record).also { this.decisionsQueries.decideSameEvent(it, answer, 1L) }
+        }
+        newDecision(change, record).also { this.reconciliationQueries.answerGap(it, gap, answer) }
+    }
+}
+
+/** Says that nothing is missing after all. */
+suspend fun MoneyManagerDatabase.nothingMissing(
+    record: Long,
+    gap: String,
+    at: ChangeStamp,
+): Long {
+    this.openGapKind(record, gap)
+    return decide(at, listOf(record)) { change ->
+        newDecision(change, record).also { this.reconciliationQueries.dismissGap(it, gap) }
+    }
+}
+
+private suspend fun MoneyManagerDatabase.openGapKind(
+    record: Long,
+    gap: String,
+): GapKind {
+    val named =
+        this.reconciliationQueries
+            .gapsForRecord(record)
+            .awaitAsList()
+            .singleOrNull { it.name == gap }
+    requireNotNull(named) { "The record has no such gap" }
+    require(
+        this.reconciliationQueries
+            .openGaps()
+            .awaitAsList()
+            .any { it.record_id == record && it.name == gap },
+    ) {
+        "The gap is answered already"
+    }
+    return GapKind.valueOf(named.kind)
+}
+
+private suspend fun MoneyManagerDatabase.typedAnswer(
+    record: Long,
+    gap: String,
+    lines: List<AnswerLine>,
+    change: Long,
+    at: ChangeStamp,
+): Long {
+    val ledger = this.ledgerQueries
+    val date = LocalDate.parse(ledger.recordById(record).awaitAsOne().event_date)
+    // The answer for half of an exchange is its other half.
+    val exchanged = ledger.exchangedLines().awaitAsList().toSet()
+    val half = ledger.recordLines(record).awaitAsList().any { it.id in exchanged }
+    val typed = lines.map { TypedLine(it.account, it.asset, it.amount, exchanged = half) }
+    return insertTypedRecord(newTypedSource(change, at), TypedRecord(EventTime.DateOnly(date), gap, typed), change, at)
+}

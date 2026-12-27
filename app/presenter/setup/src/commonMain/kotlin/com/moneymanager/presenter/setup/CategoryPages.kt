@@ -1,0 +1,35 @@
+package com.moneymanager.presenter.setup
+
+import com.moneymanager.database.Ledger
+import com.moneymanager.domain.model.ChangeStamp
+import com.moneymanager.importer.Edit
+import com.moneymanager.presenter.accounts.Saving
+import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.query.SetupQueries
+
+/** The tree of categories and what can be done with one. */
+class CategoryPages internal constructor(
+    ledger: Ledger,
+    stamp: () -> ChangeStamp,
+) : Requests(Saving(ledger), stamp) {
+    private val queries = SetupQueries(ledger.database)
+
+    suspend fun tree(): CategoryTree = categoryTree(queries.categories())
+
+    suspend fun add(
+        name: String,
+        parent: Long?,
+    ): Outcome = save(Edit.CreateCategory(name.trim(), parent))
+
+    suspend fun change(
+        category: Long,
+        name: String,
+        parent: Long?,
+    ): Outcome = save(Edit.ChangeCategory(category, name.trim(), parent))
+
+    /** The payments given the category are given [replacement], or none. */
+    suspend fun remove(
+        category: Long,
+        replacement: Long?,
+    ): Outcome = save(Edit.RemoveCategory(category, replacement))
+}

@@ -49,11 +49,11 @@ timeout; use at least 20 minutes.
 |---------|-------------|
 | `bazel build //...` | Build the JVM and common code: the JVM compiles, the commonMain metadata checks, the module and dependency checks. Android, Kotlin/Native and the browser are optional (see **Optional platforms**); `--config=all-platforms` builds everything, including every platform's compile and the host's `mm` |
 | `bazel test //...` | The JVM tests, ktlint, detekt, the lockfile tests and the other checks; `--config=all-platforms` adds the Android host tests, the host's native tests, the browser tests and Android lint |
-| `bazel run //screens/desktop:app` | Run the desktop app |
-| `bazel run //screens/desktop:app_jfr` | Run the desktop app under Java Flight Recorder (method sampling); writes `profile.jfr` in the repo root on exit |
-| `bazel run --config=web //screens/web:serve -- 8080` | Serve the browser app (`//screens/web:dist`) on http://127.0.0.1:8080 |
-| `bazel build --config=android //screens/android:debug` | Debug APK (`bazel-bin/screens/android/debug.apk`; `adb install` it) |
-| `bazel build --config=native //screens/cli:mm` / `bazel build //screens/cli:mm-jvm` | The host's native `mm` / the JVM `mm-jvm` (`bazel-bin/screens/cli/mm-jvm/bin/mm-jvm`) |
+| `bazel run //app/main/jvm:app` | Run the desktop app |
+| `bazel run //app/main/jvm:app_jfr` | Run the desktop app under Java Flight Recorder (method sampling); writes `profile.jfr` in the repo root on exit |
+| `bazel run --config=web //app/main/web:serve -- 8080` | Serve the browser app (`//app/main/web:dist`) on http://127.0.0.1:8080 |
+| `bazel build --config=android //app/main/android:debug` | Debug APK (`bazel-bin/app/main/android/debug.apk`; `adb install` it) |
+| `bazel build --config=native //app/main/cli:mm` / `bazel build //app/main/cli:mm-jvm` | The host's native `mm` / the JVM `mm-jvm` (`bazel-bin/app/main/cli/mm-jvm/bin/mm-jvm`) |
 | `bazel test --config=device //...` | Android device tests, on the device adb picks, else on the API 36 emulator Bazel downloads and boots |
 | `bazel run //:format` | Regenerate the BUILD files (Gazelle), then ktlint -F |
 | `bazel run //:gazelle` | Regenerate the BUILD files only |
@@ -69,7 +69,7 @@ Flags and configs:
 - **Optional platforms**: Android, Kotlin/Native and the browser (wasmJs, js) are off by default. Each is a flag (`//bazel/kmp/platforms:android|native|web`,
   `jvm` is on) and a target only one of them builds is `target_compatible_with = <PLATFORM>_ONLY` (`bazel/kmp/optional.bzl`): incompatible
   unless its flag is on. A wildcard skips an incompatible target, so a plain `bazel build //...` or `bazel test //...` does the JVM alone, and
-  naming one (`bazel build //screens/android:debug`) fails as incompatible without `--config=android`. The configs combine:
+  naming one (`bazel build //app/main/android:debug`) fails as incompatible without `--config=android`. The configs combine:
   `--config=android`, `--config=native`, `--config=web`, `--config=all-platforms`, and `--config=no-jvm` to leave the JVM out
   (`--config=no-jvm --config=android` is Android alone). Incompatibility spreads to whatever depends on a target, so only a platform's roots need
   it: the `kmp_*` macros add it to what they emit, so Gazelle needs no change, and a hand-written Android, native or browser target adds
@@ -86,15 +86,15 @@ Flags and configs:
   BuildBuddy, anonymously. The executors run our image (`bazel/platforms/rbe/Dockerfile`, published by
   `rbe-image.yml`, its digest pinned in `//bazel/platforms:rbe_linux_x64`), so the Compose UI tests run remotely too.
 - `--stamp` writes the git commit into the release APK (`META-INF/version-control-info.textproto`); releases pass it.
-- `--define=r8_optimize=false` skips R8's optimizer in `//screens/desktop:release` (shrinking alone checks the keep
+- `--define=r8_optimize=false` skips R8's optimizer in `//app/main/jvm:release` (shrinking alone checks the keep
   rules, and the optimizer is most of R8's time); CI's PR installer builds pass it. The desktop app is shrunk by
-  R8 in class-file mode; its keep rules work around R8 bugs in that output (see `screens/desktop/r8-rules.pro`).
+  R8 in class-file mode; its keep rules work around R8 bugs in that output (see `app/main/jvm/r8-rules.pro`).
 - `--define=native_optimize=false` links the native executables (`mm`) as debug links against the compiler caches
   (`-g`, no `-opt`): ~15 seconds where the optimised, uncached link is ~8 minutes on BuildBuddy and ~14 on the macOS
   runner. Only the host's own target has caches, so the Windows `mm.exe` link is just unoptimised. CI passes it for
   debug links and leaves it off in production builds.
 - `--define=bundle_native_cli=true` puts the host's native `mm` into the desktop installer
-  (`//screens/desktop:installer`: a deb, dmg or msi on its own OS only).
+  (`//app/main/jvm:installer`: a deb, dmg or msi on its own OS only).
 
 On code pushes to main and on manual runs, `build.yml` builds the optimized native `mm` release assets
 for Linux x64, Linux arm64, macOS arm64 and Windows x64. Each desktop OS builds its optimized JVM app image in parallel
@@ -102,10 +102,10 @@ with its native CLI. Once both are ready, that OS's installer job downloads them
 `--define=prebuilt_desktop=true`, and smoke-tests the deb, dmg or msi. Release publishes those installers and the
 standalone native assets.
 
-Releases: `//screens/android:release` (R8, unsigned), `//screens/desktop:installer`, and `//screens/cli:mm-linux-x64`,
+Releases: `//app/main/android:release` (R8, unsigned), `//app/main/jvm:installer`, and `//app/main/cli:mm-linux-x64`,
 `:mm-linux-arm64`, `:mm-windows-x64`, `:mm-macos-arm64` (the Apple one only on macOS). The release smoke test,
-`bazel test --config=device //screens/android-smoketest:smoketest_test`, installs the debug-signed minified APK
-(`//screens/android:release_debug_signed`) on a device and drives first run; CI runs it with the other device tests in Android Instrumented Tests, whenever the android flag is on. Cut a release by bumping `VERSION`: every push to main that changes code checks whether `v<VERSION>` is tagged, and if not builds the release beside the usual CI, and once `CI Passed` succeeds the Release job tags the commit `v<VERSION>` and publishes it (`build.yml`; retry with "Re-run failed jobs").
+`bazel test --config=device //app/main/android-smoketest:smoketest_test`, installs the debug-signed minified APK
+(`//app/main/android:release_debug_signed`) on a device and drives first run; CI runs it with the other device tests in Android Instrumented Tests, whenever the android flag is on. Cut a release by bumping `VERSION`: every push to main that changes code checks whether `v<VERSION>` is tagged, and if not builds the release beside the usual CI, and once `CI Passed` succeeds the Release job tags the commit `v<VERSION>` and publishes it (`build.yml`; retry with "Re-run failed jobs").
 
 **CI**: every workflow sets Bazel up through `.github/actions/bazel-setup` (on RBE without the disk cache, which
 BuildBuddy's cache already holds). `build.yml`'s Build and Test, on Linux (RBE), is `bazel/ci/build_and_test.sh`:
@@ -123,7 +123,7 @@ it through PRs with `v2.0.0` as their base, never by pushing. Those PRs run CI a
 
 **Startup time and the schema** are published: `tools/repo-scripts startup-bench` times the installed app on main's runners
 (`bazel/perf`), shown on the site's performance page, and `//tools/schemaspy:docs` builds the database pages. The desktop
-installer's AOT caches are trained by the startup probe (`MM_STARTUP_PROBE`, `screens/desktop`) on the sample database;
+installer's AOT caches are trained by the startup probe (`MM_STARTUP_PROBE`, `app/main/jvm`) on the sample database;
 `--define=aot=false` skips them, as PR builds do. `bazel/pages/v1_strategy_library.sh` keeps publishing the v1 catalogue at
 `strategy-library/` for released v1 apps.
 
@@ -141,7 +141,7 @@ Linux production JVM build runs that check on the optimized jars.
 
 **Android**: likewise on a pull request no Android target is built or tested: the `_android` compiles and host tests, the device tests' APKs, the app, its lint and the smoke test (`ANDROID=false` in `bazel/ci/build_and_test.sh` leaves the android flag off, and `coverage.sh` leaves them out too) and not the Android Instrumented Tests job. Label the PR `android` to run them; main and manual runs always do. Another label's event skips every job.
 
-**Web**: likewise the browser targets (`_wasmJs`, `_js`, their Node tests, `//screens/web`) are left out of a pull request (`WEB=false` leaves the web flag off). Label the PR `web` to run them; main and manual runs always do. Another label's event skips every job.
+**Web**: likewise the browser targets (`_wasmJs`, `_js`, their Node tests, `//app/main/web`) are left out of a pull request (`WEB=false` leaves the web flag off). Label the PR `web` to run them; main and manual runs always do. Another label's event skips every job.
 
 **Dokka**: label a PR `dokka` to build `//webpage:site` (the KDoc, strategy catalog and web app) as the Pages deploy does, without deploying. No other PR job builds it, and `static.yml` runs only once merged.
 
@@ -178,7 +178,7 @@ A module is a directory with a `BUILD.bazel` that Gazelle writes. The layers dep
 ## Database
 
 The design is [`docs/v2/design/database`](docs/v2/design/database/README.md); the schema and queries are the `.sq` files
-in `core/db`.
+in `app/db/core`.
 
 - **Async queries**: the queries are generated with `generateAsync`, because the browser's worker driver can't block, so
   every query and transaction suspends on every platform. Read with `awaitAsList`/`awaitAsOne`/`awaitAsOneOrNull`, never
@@ -188,13 +188,13 @@ in `core/db`.
 - **No versioning or migrations yet** (BETA): don't write backward-compatible changes.
 - Store booleans as INTEGER (0/1). Don't use `AS Boolean` in `.sq` files.
 - **Nullable columns are a code smell**: put a value only some rows have in its own table keyed by the row.
-- Writes go through the engine (`core/engine`), which keeps the change history; pages and commands read through
-  `core/queries`.
+- Writes go through the engine (`app/importer`), which keeps the change history; pages and commands read through
+  `app/query`.
 
 ## Databases, cloud and credentials
 
-Which database is open is decided by `Databases` (`core/session`) over a `LedgerStore` (`core/db`), for every front end.
-Its copy in the cloud is `CloudDatabases` (`core/cloud`), which `Databases` takes as its hooks. Secrets never live in the
+Which database is open is decided by `Databases` (`app/session`) over a `LedgerStore` (`app/db/core`), for every front end.
+Its copy in the cloud is `CloudDatabases` (`app/remotestorage/sync`), which `Databases` takes as its hooks. Secrets never live in the
 database: `utils/credentialvault` keeps them in one encrypted, password-protected file. The password is never stored.
 
 ## Imports
@@ -215,14 +215,14 @@ logging library or call `android.util.Log`/`println` for diagnostics. A CLI logs
 
 ## CLI
 
-`mm` (`screens/cli`) is documented in [`docs/cli-json.md`](docs/cli-json.md) and [`webpage/cli.html`](webpage/cli.html). stdout carries only the result. When you change
+`mm` (`app/main/cli`) is documented in [`docs/cli-json.md`](docs/cli-json.md) and [`webpage/cli.html`](webpage/cli.html). stdout carries only the result. When you change
 a command, option, exit code, env var or release asset name, update it.
 
 ## UI
 
 Compose Multiplatform with Material 3; the design is [`docs/v2/design/ui`](docs/v2/design/ui/README.md). What a page
 shows and does lives in `pages/`, so `screens/` and the terminal don't each re-derive it. Every dialog, list and control
-that two pages use belongs in `screens/parts`.
+that two pages use belongs in `app/ui/components`.
 
 ## Development Guidelines
 

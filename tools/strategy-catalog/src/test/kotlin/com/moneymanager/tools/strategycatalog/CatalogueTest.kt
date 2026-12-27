@@ -1,12 +1,12 @@
 package com.moneymanager.tools.strategycatalog
 
-import com.moneymanager.core.model.AssetIdentifier
-import com.moneymanager.core.model.CatalogueIndex
-import com.moneymanager.core.model.CatalogueKind
-import com.moneymanager.core.model.CatalogueLocation
-import com.moneymanager.core.model.EntityCatalogue
-import com.moneymanager.core.model.catalogueJson
-import com.moneymanager.core.strategy.StrategyJson
+import com.moneymanager.csvimporter.StrategyJson
+import com.moneymanager.domain.model.AssetIdentifier
+import com.moneymanager.domain.model.CatalogueIndex
+import com.moneymanager.domain.model.CatalogueKind
+import com.moneymanager.domain.model.CatalogueLocation
+import com.moneymanager.domain.model.EntityCatalogue
+import com.moneymanager.domain.model.catalogueJson
 import java.io.File
 import java.security.MessageDigest
 import kotlin.test.Test

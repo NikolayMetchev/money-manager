@@ -1,0 +1,76 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_export //app/db/core
+# gazelle:kmp_export //app/query
+# gazelle:kmp_export //app/presenter/why
+
+kmp_library(
+    name = "setup",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    plugins = ["serialization"],
+    visibility = ["//visibility:public"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    exports = [
+        "//app/db/core",
+        "//app/presenter/why",
+        "//app/query",
+    ],
+    deps = [
+        "//app/csvimporter",
+        "//app/importdirectory",
+        "//app/importer",
+        "//app/model/core",
+        "//app/presenter/accounts",
+        "//app/presenter/core",
+        "//app/presenter/parts",
+        "//app/remotestorage/core",
+        "//app/remotestorage/sync",
+        "//utils/bigdecimal",
+        "//utils/coroutines",
+        "//utils/credentialvault",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:kotlinx_serialization_core",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    associate = ":setup",
+    jvm_deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "//app/importer",
+        "//app/model/core",
+        "//app/sampledata",
+        "//app/presenter/core",
+        "//app/presenter/parts",
+        "//test/app/db",
+        "//utils/localsettings",
+        "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:kotlinx_datetime",
+        "//app/presenter/accounts",
+        "//app/presenter/why",
+        "@maven_kmp//:sqldelight_async_extensions",
+        "//app/db/core",
+        "//app/remotestorage/sync",
+        "//app/csvimporter",
+        "//test/utils/credentialvault",
+        "//utils/credentialvault",
+        "//test/app/remotestorage",
+    ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    plugins = ["serialization"],
+)

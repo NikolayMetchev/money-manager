@@ -1,0 +1,64 @@
+load("@rules_java//java:java_binary.bzl", "java_binary")
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# The files that v2 reads the same way as `main` does (docs/v2/plan, G4): the scenarios, and `main`'s balances for them.
+# gazelle:kmp_generate true
+# Every scenario imports its files into a fresh database.
+# gazelle:kmp_test_size medium
+# The old database is read over JDBC, which names no class of the driver.
+# gazelle:kmp_keep_dep @maven_kmp//:org_xerial_sqlite_jdbc jvmMain
+
+kmp_library(
+    name = "comparison",
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    jvm_deps = [
+        "//app/db/core",
+        "//app/importer",
+        "//app/model/core",
+        "//app/query",
+        "//app/csvimporter",
+        "@maven_kmp//:kotlinx_serialization_json",
+        "@maven_kmp//:kermit",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_io_core",
+        "@maven_kmp//:kotlinx_serialization_core",
+        "@maven_kmp//:org_xerial_sqlite_jdbc",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
+    jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
+    keep_deps = ["@maven_kmp//:org_xerial_sqlite_jdbc"],
+    plugins = ["serialization"],
+    visibility = ["//visibility:public"],
+    deps = ["//utils/bigdecimal"],
+)
+
+kmp_test(
+    name = "test",
+    size = "medium",
+    associate = ":comparison",
+    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    jvm_deps = [
+        "//app/db/core",
+        "//app/importer",
+        "//app/query",
+        "//app/presenter/ledger",
+        "//test/app/db",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    plugins = ["serialization"],
+    deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "//utils/bigdecimal",
+        "//utils/parsers/csv",
+        "@maven_kmp//:kotlinx_coroutines_test",
+    ],
+)
+
+# The comparison on one's own files and database (see RealFiles.kt). It is a program and not a test, as the output of a test
+# is uploaded to BuildBuddy.
+java_binary(
+    name = "real_files",
+    main_class = "com.moneymanager.test.comparison.RealFilesKt",
+    runtime_deps = [":comparison_jvm"],
+)

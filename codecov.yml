@@ -29,5 +29,5 @@ comment:
 # The desktop and Android entry points are the same: no test starts the app through main() or its Activity.
 ignore:
   - "**/src/androidMain/**"
-  - "screens/desktop/src/main/**"
-  - "screens/android/src/main/**"
+  - "app/main/jvm/src/main/**"
+  - "app/main/android/src/main/**"

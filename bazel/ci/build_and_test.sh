@@ -53,7 +53,7 @@ bazel fetch "${hubs[@]}"
 extra=()
 if [ "$NATIVE" = true ]; then
   # The production job or a PR installer already links mm. A native-only PR still checks the link here.
-  if [ "${LINK_MM:-true}" = false ]; then extra+=(-//screens/cli:mm); fi
+  if [ "${LINK_MM:-true}" = false ]; then extra+=(-//app/main/cli:mm); fi
   # A fork's PR has no BuildBuddy key, so no arm64 executor to run them on.
   if [ -n "${BUILDBUDDY_API_KEY:-}" ]; then
     arm64_tests=$(bazel query "${flags[@]}" 'attr(name, "_linuxArm64$", tests(//...))') || exit 1

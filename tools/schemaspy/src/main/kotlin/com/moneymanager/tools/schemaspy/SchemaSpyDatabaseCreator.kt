@@ -1,6 +1,6 @@
 package com.moneymanager.tools.schemaspy
 
-import com.moneymanager.core.db.withFileLedger
+import com.moneymanager.database.withFileLedger
 import kotlinx.io.files.Path
 
 /** Writes an empty database to the path given, for SchemaSpy to document its schema. */

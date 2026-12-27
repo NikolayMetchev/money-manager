@@ -146,9 +146,9 @@ mm version</code></pre>
       <h3>From source</h3>
       <p>The build is <a href="https://bazel.build">Bazel</a>: install <a href="https://github.com/bazelbuild/bazelisk">bazelisk</a> as <code>bazel</code>.</p>
       <pre><code># The native binary for this machine, or the JVM one, which is quicker to build
-bazel build --config=native //screens/cli:mm
-bazel build //screens/cli:mm-jvm
-bazel-bin/screens/cli/mm-jvm/bin/mm-jvm version</code></pre>
+bazel build --config=native //app/main/cli:mm
+bazel build //app/main/cli:mm-jvm
+bazel-bin/app/main/cli/mm-jvm/bin/mm-jvm version</code></pre>
     </section>
 
     <section id="databases">

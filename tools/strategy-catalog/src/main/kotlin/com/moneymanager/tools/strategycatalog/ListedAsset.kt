@@ -1,6 +1,6 @@
 package com.moneymanager.tools.strategycatalog
 
-import com.moneymanager.core.model.AssetKind
+import com.moneymanager.domain.model.AssetKind
 import com.moneymanager.tools.cryptodataset.CryptoDatasetEntry
 
 /** A currency or a coin of the list, and the other codes and names it goes by. */

@@ -1,0 +1,145 @@
+package com.moneymanager.importdirectory
+
+import com.moneymanager.csvimporter.FileReading
+import com.moneymanager.csvimporter.FolderScan
+import com.moneymanager.csvimporter.SourceFile
+import com.moneymanager.csvimporter.WaitingFile
+import com.moneymanager.domain.model.AccountRecord
+import com.moneymanager.domain.model.SourceKey
+import com.moneymanager.importer.Edit
+import com.moneymanager.importer.RequestDecision
+
+/**
+ * What one run would add: files, folders, downloads and files to read again, all read and none of it saved. It is added as one
+ * change, after one report: [ImportRun.preview] and then [ImportRun.confirm]. What a person answers makes a new one, with
+ * nothing fetched or read again.
+ */
+class Adding internal constructor(
+    internal val found: FolderScan,
+    /** Where each source of [found] comes from. */
+    internal val origins: Map<SourceKey, Origin> = emptyMap(),
+    /** Files that weren't read, which a person may be able to help with. */
+    val questions: List<Question> = emptyList(),
+    internal val folders: List<PreparedFolder> = emptyList(),
+    internal val downloads: List<PreparedConnection> = emptyList(),
+    /** What is already decided: files left as they are, and connections held back. */
+    internal val files: List<FileOutcome> = emptyList(),
+    internal val downloadOutcomes: List<DownloadOutcome> = emptyList(),
+    internal val attention: List<Attention> = emptyList(),
+    /** The sources of folders and connections that are added without asking. See [ImportRun.addUnasked]. */
+    internal val unasked: Set<SourceKey> = emptySet(),
+    /** Connections that are held until a person agrees to where their secrets go. See [ImportRun.agree]. */
+    val toAgree: List<ServerAgreement> = emptyList(),
+) {
+    /** Whether a file of a folder would take the place of one that is there. */
+    suspend fun replacesFiles(): Boolean = found.replacements().isNotEmpty()
+
+    /** Whether there is nothing to save. What needs a person is said by [ImportRun.confirm] all the same. */
+    val isEmpty: Boolean get() = found.isEmpty
+
+    operator fun plus(other: Adding): Adding =
+        Adding(
+            found + other.found,
+            origins + other.origins,
+            questions + other.questions,
+            folders + other.folders,
+            downloads + other.downloads,
+            files + other.files,
+            downloadOutcomes + other.downloadOutcomes,
+            attention + other.attention,
+            unasked + other.unasked,
+            toAgree + other.toAgree,
+        )
+
+    /** Without the file or download of [source], which stays where it is. */
+    fun leavingOut(source: SourceKey): Adding = with(found = found.leaving(source))
+
+    /** Without the file that [question] asks about, which stays where it is. */
+    fun leavingOut(question: Question): Adding = with(questions = questions - question)
+
+    /** With what a person changed beside adding, such as "It is one I have". */
+    fun changing(
+        edits: List<Edit>,
+        decisions: List<RequestDecision> = emptyList(),
+    ): Adding = with(found = found.changing(edits, decisions))
+
+    internal fun asking(agreements: List<ServerAgreement>): Adding =
+        Adding(found, origins, questions, folders, downloads, files, downloadOutcomes, attention, unasked, toAgree + agreements)
+
+    /** With more that a person is told about this run. */
+    internal fun noting(
+        files: List<FileOutcome>,
+        downloadOutcomes: List<DownloadOutcome>,
+        attention: List<Attention>,
+    ): Adding =
+        Adding(
+            found,
+            origins,
+            questions,
+            folders,
+            downloads,
+            this.files + files,
+            this.downloadOutcomes + downloadOutcomes,
+            this.attention + attention,
+            unasked,
+            toAgree,
+        )
+
+    /** Without what was said when [connection] was held, to say it anew. */
+    internal fun withoutHeld(connection: String): Adding =
+        Adding(
+            found,
+            origins,
+            questions,
+            folders,
+            downloads,
+            files,
+            downloadOutcomes.filterNot { it.connection == connection && it.status == RunStatus.HELD },
+            attention.filterNot { it.kind == AttentionKind.CONNECTION && it.subject == connection },
+            unasked,
+            toAgree.filterNot { it.connection == connection },
+        )
+
+    internal fun with(
+        found: FolderScan = this.found,
+        origins: Map<SourceKey, Origin> = this.origins,
+        questions: List<Question> = this.questions,
+    ): Adding = Adding(found, origins, questions, folders, downloads, files, downloadOutcomes, attention, unasked, toAgree)
+}
+
+/** The folder a source was found in, if any, and what to call it. */
+internal data class Origin(
+    val folder: String?,
+    val name: String,
+)
+
+/** A file that wasn't read: no strategy fits it, several do, or something is missing. */
+class Question internal constructor(
+    val folder: String?,
+    /** Where it is inside the folder, or its name. */
+    val path: String,
+    val file: SourceFile,
+    val reading: FileReading,
+    /** The account a person chose for it before. */
+    internal val account: AccountRecord? = file.account,
+    internal val waiting: WaitingFile? = null,
+    /** The strategy that a person chose to read it with, if any. */
+    internal val readAs: String? = null,
+)
+
+/** A folder of the run: looked through, or with what became of looking. */
+internal data class PreparedFolder(
+    val name: String,
+    val status: RunStatus? = null,
+)
+
+/** A download that is kept and isn't added. */
+internal class PreparedConnection(
+    val connection: String,
+    val strategy: String,
+    val source: SourceKey,
+    /** What the download says went wrong, already without any secret. */
+    val errors: List<String>,
+    /** It was stored before, and is read again. */
+    val again: Boolean = false,
+)

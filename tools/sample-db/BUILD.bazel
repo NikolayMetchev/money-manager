@@ -30,12 +30,12 @@ genrule(
 kmp_library(
     name = "sample-db",
     jvm_deps = [
-        "//core/db",
-        "//core/engine",
-        "//core/sampledata",
+        "//app/db/core",
+        "//app/importer",
+        "//app/sampledata",
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_io_core",
-        "//core/model",
+        "//app/model/core",
     ],
     jvm_srcs = glob(["src/main/kotlin/**/*.kt"]),
     visibility = ["//visibility:public"],
@@ -46,7 +46,7 @@ kmp_test(
     associate = ":sample-db",
     jvm_deps = [
         "//bazel/kmp/deps:kotlin_test",
-        "//core/db",
+        "//app/db/core",
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_io_core",
         "@maven_kmp//:sqldelight_async_extensions",

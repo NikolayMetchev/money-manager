@@ -705,7 +705,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   its name, and a tablet and a phone held sideways got [what a short or wide screen needs](../design/ui/look.md). The
   browser build without WasmGC starts, tried by saying that the browser has none. Google was never signed in to: the browser's
   sign-in and copy in the cloud ran against a made-up Google. **Only the owner can check:** signing in on a real phone, which
-  needs an Android OAuth client for `com.moneymanager.v2` and the certificate that signs the app, signing in in a browser
+  needs an Android OAuth client for `com.moneymanager` and the certificate that signs the app, signing in in a browser
   with a real web client, the dialogs of a real phone and its cloud providers, and a real browser without WasmGC.
 - [x] **U32. Everything by keyboard,** readable by a screen reader, and with large type. What has the focus has a ring, Tab
   leaves a field of several lines, a day of a coverage bar is chosen with the arrow keys, every control has a name, and

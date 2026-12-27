@@ -1,14 +1,14 @@
 package com.moneymanager.tools.sampledb
 
-import com.moneymanager.core.db.completeSetup
-import com.moneymanager.core.db.setLedgerDefaultCurrency
-import com.moneymanager.core.db.withFileLedger
-import com.moneymanager.core.engine.EntityKind
-import com.moneymanager.core.engine.createEntity
-import com.moneymanager.core.model.ChangeStamp
-import com.moneymanager.core.sampledata.SAMPLE_DEVICE
-import com.moneymanager.core.sampledata.SampleSize
-import com.moneymanager.core.sampledata.generateSampleData
+import com.moneymanager.database.completeSetup
+import com.moneymanager.database.setLedgerDefaultCurrency
+import com.moneymanager.database.withFileLedger
+import com.moneymanager.domain.model.ChangeStamp
+import com.moneymanager.importer.EntityKind
+import com.moneymanager.importer.createEntity
+import com.moneymanager.sampledata.SAMPLE_DEVICE
+import com.moneymanager.sampledata.SampleSize
+import com.moneymanager.sampledata.generateSampleData
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.files.Path
 import java.io.File

@@ -40,7 +40,7 @@ while read -r test shards; do
   done
 done <<<"$tests"
 
-libs="attr(name, '_($platforms)\$', kind('kt_jvm_library', //core/... + //pages/... + //screens/... + //utils/... + //tools/...))
+libs="attr(name, '_($platforms)\$', kind('kt_jvm_library', //app/... + //utils/... + //tools/...))
   except attr(name, '_sqldelight_', //...)"
 bazel build "${flags[@]}" -- $(bazel query "${flags[@]}" "$libs")
 # A class both platforms compile reports the JVM jar's bytecode, which is what the JVM tests ran: the reporter keeps

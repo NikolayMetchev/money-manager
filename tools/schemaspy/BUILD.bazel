@@ -7,7 +7,7 @@ load("//bazel/pages:pages.bzl", "schemaspy_docs")
 kmp_library(
     name = "schemaspy",
     jvm_deps = [
-        "//core/db",
+        "//app/db/core",
         "@maven_kmp//:kotlinx_io_core",
     ],
     jvm_srcs = glob(["src/main/kotlin/**/*.kt"]),

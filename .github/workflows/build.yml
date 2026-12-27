@@ -484,13 +484,13 @@ jobs:
           GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
           GOOGLE_OAUTH_CLIENT_SECRET: ${{ secrets.GOOGLE_OAUTH_CLIENT_SECRET }}
         run: |
-          bazel build --config=native --remote_download_outputs=toplevel //screens/cli:${{ env.MM_ASSET }}
+          bazel build --config=native --remote_download_outputs=toplevel //app/main/cli:${{ env.MM_ASSET }}
 
       - name: Upload mm (${{ env.MM_PLATFORM }})
         uses: actions/upload-artifact@v7
         with:
           name: release-mm-${{ env.MM_PLATFORM }}
-          path: bazel-bin/screens/cli/${{ env.MM_ASSET }}.${{ env.MM_PLATFORM == 'Windows' && 'exe' || 'tar.gz' }}
+          path: bazel-bin/app/main/cli/${{ env.MM_ASSET }}.${{ env.MM_PLATFORM == 'Windows' && 'exe' || 'tar.gz' }}
           if-no-files-found: error
           retention-days: 7
 
@@ -596,17 +596,17 @@ jobs:
             flags=(--define=r8_optimize=false --define=native_optimize=false --define=aot=false)
             if [ "$INSTALLER_NATIVE_CLI" = true ]; then flags+=(--config=native --define=bundle_native_cli=true); fi
           fi
-          bazel build "${flags[@]}" --remote_download_outputs=toplevel //screens/desktop:installer
+          bazel build "${flags[@]}" --remote_download_outputs=toplevel //app/main/jvm:installer
           if [ "$PRODUCTION" = false ] && [ "$RUNNER_OS" = Linux ]; then
-            bazel test "${flags[@]}" //screens/desktop:release_service_providers_test
+            bazel test "${flags[@]}" //app/main/jvm:release_service_providers_test
           fi
-          bazel/kmp/jpackage/install_smoke_test.sh bazel-bin/screens/desktop/installer "$(cat VERSION)"
+          bazel/kmp/jpackage/install_smoke_test.sh bazel-bin/app/main/jvm/installer "$(cat VERSION)"
 
       - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request'
         with:
           name: installer-${{ runner.os }}
-          path: bazel-bin/screens/desktop/installer/*
+          path: bazel-bin/app/main/jvm/installer/*
           if-no-files-found: error
           retention-days: 7
 
@@ -700,12 +700,12 @@ jobs:
           java-version: ${{ steps.jdk.outputs.version }}
 
       - name: Extract the app image
-        run: mkdir image && tar -xf screens/desktop/ci-inputs/image.tar -C image
+        run: mkdir image && tar -xf app/main/jvm/ci-inputs/image.tar -C image
 
       - name: Time startup
         env:
           MM_SUFFIX: ${{ runner.os == 'Windows' && '.exe' || '' }}
-        run: STARTUP_BENCH_LABEL="$ImageOS $ImageVersion" bazel/perf/startup_bench.sh image "screens/desktop/ci-inputs/mm${MM_SUFFIX}" bench "startup-${{ runner.os }}.jsonl"
+        run: STARTUP_BENCH_LABEL="$ImageOS $ImageVersion" bazel/perf/startup_bench.sh image "app/main/jvm/ci-inputs/mm${MM_SUFFIX}" bench "startup-${{ runner.os }}.jsonl"
 
       - name: Upload the startup times
         uses: actions/upload-artifact@v7
@@ -781,12 +781,12 @@ jobs:
           cache-name: android-release
 
       - name: Build release APK
-        run: bazel build --config=android --stamp --remote_download_outputs=toplevel //screens/android:release
+        run: bazel build --config=android --stamp --remote_download_outputs=toplevel //app/main/android:release
 
       # Gradle's name for an unsigned release APK, which the release has always carried.
       - name: Name the release APK
         if: needs.changes.outputs.release != ''
-        run: mkdir -p dist && cp bazel-bin/screens/android/release.apk dist/android-release-unsigned.apk
+        run: mkdir -p dist && cp bazel-bin/app/main/android/release.apk dist/android-release-unsigned.apk
 
       - name: Upload the release APK
         if: needs.changes.outputs.release != ''
