@@ -2158,20 +2158,20 @@ app/main/cli/src/commonTest/kotlin/com/moneymanager/cli/ConsoleProgressTest.kt
   aPromptClearsTheBarsUntilItIsAnswered -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ConsoleProgressTest.kt: aPromptClearsTheBarsUntilItIsAnswered
 app/main/cli/src/commonTest/kotlin/com/moneymanager/cli/ImportCommandsTest.kt
   importAllImportsBothAndListsWhatNeedsAPerson -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt: importAllImportsBothAndListsWhatNeedsAPerson
-  importAllLeavesTheSameBalancesAsTheDesktopServices
+  importAllLeavesTheSameBalancesAsTheDesktopServices -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt: importAllImportsBothAndListsWhatNeedsAPerson
   importDirsGolden -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt: importDirsGolden
   importReimportRunsOverTheImportedFilesAndKeepsTheBalances -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt: readingAgainKeepsTheBalancesAndWritesOnlyWhatChanged
   importReimportForceRunsFilesNothingTheyReadChanged -> differs
   importReimportWithNothingImportedDoesNothing -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt: readingAgainWithNothingAddedDoesNothing
   importReimportWithAnUnknownFolderIsAUsageError -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt: importWithAnUnknownFolderIsAUsageError
   importReimportLeavesAFileWhoseStrategyIsGoneAlone -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt: readingAgainLeavesAFileWhoseStrategyIsGoneAlone
-  aRefusedReimportIsReportedAsNeedingAttention
+  aRefusedReimportIsReportedAsNeedingAttention -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt: aReplacedFileThatWouldLoseTransactionsWaitsForAPerson
   importDirsDownloadOnlyStagesWithoutImporting -> differs
   importDirsWithAnUnknownFolderIsAUsageError -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt: importWithAnUnknownFolderIsAUsageError
   importApisImportsTheNewSessions -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt: importApisDownloadsOnlyWhatIsNew
   importApisReportsARejectedTokenAsNeedingAttention -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt: importApisReportsARejectedTokenAsNeedingAttention
   importAllPrintsItsPlanInTheTable -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/ImportCommandsTest.kt: importPrintsATableInATerminal
-  planSummaryNamesOnlyWhatChanged
+  planSummaryNamesOnlyWhatChanged -> differs
 app/main/cli/src/commonTest/kotlin/com/moneymanager/cli/MmCommandTest.kt
   printsTheVersionAsJsonWhenStdoutIsRedirected -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/MmCommandTest.kt: printsTheVersionAsJsonWhenStdoutIsRedirected
   printsATableInATerminal -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/MmCommandTest.kt: printsATableInATerminal
@@ -2213,7 +2213,7 @@ app/main/cli/src/commonTest/kotlin/com/moneymanager/cli/VaultUnlockerTest.kt
   promptsAgainAfterAWrongPassword -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/VaultUnlockerTest.kt: promptsAgainAfterAWrongPassword
   offersToCreateAVaultAtTheDefaultPath -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/VaultUnlockerTest.kt: offersToCreateAVaultAtTheDefaultPath
   createsNothingWithoutATerminal -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/VaultUnlockerTest.kt: createsNothingWithoutATerminal
-  inTheTuiTheSameUnlockAsksThroughADialog
+  inTheTuiTheSameUnlockAsksThroughADialog -> screens/terminal/src/commonTest/kotlin/com/moneymanager/screens/terminal/WidgetsTest.kt: aSecretIsAnsweredFromTheKeysTypedIntoItsDialog
 app/query/src/commonTest/kotlin/com/moneymanager/query/AccountJsonTest.kt
   accountsSerializeWithDecimalStringAmounts -> screens/cli/src/commonTest/kotlin/com/moneymanager/screens/cli/QueryCommandsTest.kt: amountsAreExactDecimalStringsWithoutTrailingZeros
 app/query/src/commonTest/kotlin/com/moneymanager/query/AccountQueryTest.kt
@@ -2273,7 +2273,7 @@ tools/bench-db/src/test/kotlin/com/moneymanager/tools/benchdb/BenchDbToolTest.kt
   writesThePeopleAccountsAndTransfers -> tools/sample-db/src/test/kotlin/com/moneymanager/tools/sampledb/SampleDbToolTest.kt: writes the people and accounts and transactions over a stale file
   emptyWritesNoAccounts -> tools/sample-db/src/test/kotlin/com/moneymanager/tools/sampledb/SampleDbToolTest.kt: an empty database has no accounts
 tools/crypto-dataset/src/test/kotlin/com/moneymanager/tools/cryptodataset/CryptoDatasetToolTest.kt
-  bundledArtifactIsWellFormedAndLarge
+  bundledArtifactIsWellFormedAndLarge -> tools/crypto-dataset/src/test/kotlin/com/moneymanager/tools/cryptodataset/DatasetTest.kt: theBundledListIsLargeAndNamesPopularCoins
 
 == The support for tests
 test/app/db/src/webTest/kotlin/com/moneymanager/test/database/WebDatabaseManagerTest.kt

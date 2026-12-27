@@ -11,7 +11,7 @@ one works in the new design is in the [differences](../differences/).
 - [x] Merge accounts or people, and undo it: E9, U10, U22
 - [x] Owners, and filtering accounts by owner, name and asset: U3, U10
 - [x] Other names, patterns and bank details of an account, card numbers included: E2, U10
-- [ ] An account with several identities, such as one whose sort code changed: E2
+- [x] An account with several identities, such as one whose sort code changed: E2
 - [x] Fee accounts: D3, E18, U10
 - [x] A location for an account, and one for the database, with their holidays: D11, U22
 - [x] People, with other names and details: U22
@@ -30,18 +30,18 @@ one works in the new design is in the [differences](../differences/).
 - [x] Say that two records are one payment, or aren't: E8, U8
 - [x] Orders on an exchange, and the trades that filled them: E11, U10
 - [x] Payments through other accounts, such as Curve and PayPal: E7, S17, S18
-- [ ] Amounts in another currency on a card statement: E5, U8
+- [x] Amounts in another currency on a card statement: E5, U8
 
 ## Files
 
-- [ ] CSV, Excel, QIF, OFX, PDF and SQLite files: S2, S3, S4
+- [x] CSV, Excel, QIF, OFX, PDF and SQLite files: S2, S3, S4
 - [x] Scanned PDFs, and typing in what can't be read: S3, U12c, U16
 - [x] Seeing a file as it is: its rows, its PDF, its text, its tables: U12b
 - [x] From a row to its transaction, and back: U6, U12
 - [x] Finding the strategy for a file, or choosing one: S1, U12c
 - [x] Add one file, or all, with progress, and stop half way: U3, U12
 - [x] Read a file again after a strategy changed, and see what will differ: E4, E10, U12
-- [ ] Remove what a file made, ignore it, restore it: E4, U12, U12d
+- [x] Remove what a file made, ignore it, restore it: E4, U12, U12d
 - [x] Folders on disk and on Google Drive, with those inside them: S7, U22a
 - [x] An account for a folder: S7, U22a
 - [x] Download a folder again: S7, U12d
@@ -90,7 +90,7 @@ one works in the new design is in the [differences](../differences/).
 - [x] Several databases, and switching between them: A1, U22b
 - [x] A database on Google Drive, encrypted, that is locked when a newer copy exists: A2, U28
 - [x] Choosing what to keep when closing: A2, U28
-- [ ] A backup of the password-protected file: S6, U22b, A8
+- [x] A backup of the password-protected file: S6, U22b, A8
 - [x] The wizard: U28, with the steps for connections and shared strategies in U22a
 - [x] It remembers filters and the place that was open: A7, U3
 - [x] What takes up space in a database, and tidying it: D12, U22b
@@ -118,12 +118,12 @@ What people get that `main` doesn't have:
 - [x] One search over everything: U29
 - [x] Every figure leads to the place in the file where it was read: U6, U6a
 - [x] What an import will change is shown before it happens: E10, U12
-- [ ] Everything that a person did can be undone: E8, U20
+- [x] Everything that a person did can be undone: E8, U20
 - [x] Spending by category, given to payments: U26
 - [x] One filter by person, for the whole app: U3
 - [x] What an account is worth, if a source says so: E14, U10
 - [x] A dashboard: U28
-- [ ] A dark look: U2
+- [x] A dark look: U2
 
 ## Not carried over, on purpose
 
