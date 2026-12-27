@@ -722,7 +722,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   app, try Narrator on Windows, VoiceOver on a Mac, TalkBack on a phone and one in the browser.
 - [ ] **X4. Every platform:** all labels on one pull request, with installers, the smoke test, and a start no slower than on
   `main`. The installer has its AOT caches again, trained by the startup probe on the sample database (`app_image_aot`). The
-  startup tracking on the Pages site went with the old app: give the new one that too.
+  startup times are tracked again, on the Pages site's performance page. Left: the labelled pull request.
 - [ ] **X5. Lived with.** The owner uses it for real, beside the old one, until nothing is missing. What comes up becomes an
   item here.
 - [x] **X6. The old app is deleted,** with its tests and the checks from G3 and G6. What the comparison expected is kept as
