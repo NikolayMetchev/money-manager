@@ -559,7 +559,7 @@ internal class PageContext(
             database.queriesQueries
                 .everyIdentifier()
                 .awaitAsList()
-                .filter { it.identifier_value.equals(subject.code, ignoreCase = true) }
+                .filter { it.value_.equals(subject.code, ignoreCase = true) }
                 .map { it.entity_id }
                 .toSet()
         val provider = subject.providerCode

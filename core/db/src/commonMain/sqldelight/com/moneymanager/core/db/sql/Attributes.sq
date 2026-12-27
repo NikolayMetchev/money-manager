@@ -131,7 +131,7 @@ INSERT INTO record_attribute (record_id, attribute_name_id, value) VALUES (?, ?,
 ON CONFLICT (record_id, attribute_name_id) DO UPDATE SET value = excluded.value;
 
 transactionAttributes:
-SELECT attribute_name.name, transaction_attribute.attribute_value
+SELECT attribute_name.name AS type, transaction_attribute.attribute_value AS value
 FROM transaction_attribute JOIN attribute_name ON attribute_name.id = transaction_attribute.attribute_name_id
 WHERE transaction_id = ? ORDER BY attribute_name.name;
 
@@ -149,7 +149,7 @@ removeEntityAttribute:
 DELETE FROM entity_attribute WHERE entity_id = ? AND attribute_name_id = ?;
 
 entityAttributes:
-SELECT attribute_name.name, entity_attribute.value AS attribute_value
+SELECT attribute_name.name AS type, entity_attribute.value AS value
 FROM entity_attribute JOIN attribute_name ON attribute_name.id = entity_attribute.attribute_name_id
 WHERE entity_id = ? ORDER BY attribute_name.name;
 

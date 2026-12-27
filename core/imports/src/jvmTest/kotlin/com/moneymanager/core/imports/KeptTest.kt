@@ -199,8 +199,8 @@ class KeptTest {
                     .connectionProblems()
                     .awaitAsList()
                     .single()
-            assertEquals("Alice", kept.name)
-            assertTrue("500" in kept.message, kept.message)
+            assertEquals("Alice", kept.connection)
+            assertTrue("500" in kept.reason, kept.reason)
 
             inTask { run.prepareDownloads(it, vault, Bank, setOf("Bank"), full = false) }
             assertEquals(emptyList(), database.strategiesQueries.connectionProblems().awaitAsList())

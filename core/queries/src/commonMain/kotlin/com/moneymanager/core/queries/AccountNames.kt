@@ -55,7 +55,7 @@ internal suspend fun toldApart(database: MoneyManagerDatabase): Map<Long, String
                 .activityOfAccount(it)
                 .awaitAsList()
                 .singleOrNull()
-                ?.first_date
+                ?.first
         }
     val traits =
         ids.associateWith { id ->

@@ -259,7 +259,7 @@ INSERT OR IGNORE INTO file_waiting_account (source_id) VALUES (?);
 
 -- Only those that are still waiting: not added since, nor left out.
 waitingAccountFiles:
-SELECT source_file.source_id, source_file.name, source_file.checksum, source.produced_at
+SELECT source_file.source_id AS source, source_file.name, source_file.checksum, source.produced_at
 FROM file_waiting_account
 JOIN source_file ON source_file.source_id = file_waiting_account.source_id
 JOIN source ON source.id = file_waiting_account.source_id

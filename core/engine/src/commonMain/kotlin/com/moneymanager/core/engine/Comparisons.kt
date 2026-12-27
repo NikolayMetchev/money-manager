@@ -75,6 +75,7 @@ internal suspend fun MoneyManagerDatabase.comparisonState(comparison: Long): Com
         matchingEvidenceQueries
             .allIdentifiers()
             .awaitAsList()
+            // By hand until a Mappie release has Mr-Mappie/mappie#470: its mapper would not link on Wasm.
             .groupBy({ it.record_id }, { TransactionIdentifier(it.name, it.identifier_value) })
     val rows = reconciliationQueries.comparisonLines(comparison).awaitAsList()
     val records =

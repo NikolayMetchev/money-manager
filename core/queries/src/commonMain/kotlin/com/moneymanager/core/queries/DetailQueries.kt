@@ -159,11 +159,11 @@ class DetailQueries(
                 stored.event_date,
                 stored.description,
                 stored.void_reason,
-                queries.categoryOfTransaction(id).awaitAsOneOrNull()?.let { CategoryName(it.id, it.name) },
+                queries.categoryOfTransaction(id).awaitAsOneOrNull()?.let(CategoryNameMapper::map),
                 database.attributesQueries
                     .transactionAttributes(id)
                     .awaitAsList()
-                    .map { Identifier(it.name, it.attribute_value) },
+                    .map(TransactionAttributeMapper::map),
                 legs,
                 records,
                 database.transactionsQueries
@@ -181,9 +181,10 @@ class DetailQueries(
                 database.transactionsQueries.typedRecordsOfTransaction(id).awaitAsList().map {
                     TypedSaid(it.record_id, typedJson.decodeFromString<TypedRecord>(it.content).copy(key = SourceKey(it.source_key)))
                 },
-                database.transactionsQueries.linesOfTransaction(id).awaitAsList().map {
-                    SupportingLine(it.leg_id, it.line_id, it.record_id, it.standing == "OWN")
-                },
+                database.transactionsQueries
+                    .linesOfTransaction(id)
+                    .awaitAsList()
+                    .map(SupportingLineMapper::map),
                 ledger
                     .feeLines()
                     .awaitAsList()
@@ -233,7 +234,7 @@ class DetailQueries(
         database.transactionsQueries
             .lastCategoryOfAccount(account)
             .awaitAsOneOrNull()
-            ?.let { CategoryName(it.id, it.name) }
+            ?.let(CategoryNameMapper::map)
 
     /** The names of the details that are in use. */
     suspend fun attributeNames(): List<String> = database.transactionsQueries.attributeNames().awaitAsList()

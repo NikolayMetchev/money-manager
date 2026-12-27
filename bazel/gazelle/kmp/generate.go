@@ -88,6 +88,7 @@ var pluginSignals = []struct {
 }{
 	{"serialization", func(l string) bool { return strings.Contains(l, "@Serializable") }},
 	{"compose", func(l string) bool { return strings.Contains(l, "@Composable") }},
+	{"mappie", func(l string) bool { return strings.HasPrefix(l, "import tech.mappie.") }},
 }
 
 func scan(dir string, sets []sourceSet) (*scanned, []sourceSet) {

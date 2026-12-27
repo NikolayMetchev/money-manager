@@ -114,7 +114,7 @@ everyName:
 SELECT entity_id, name FROM entity_name ORDER BY entity_id, name;
 
 everyIdentifier:
-SELECT entity_identifier.entity_id, entity_identifier_type.name, entity_identifier.value AS identifier_value
+SELECT entity_identifier.entity_id, entity_identifier_type.name AS type, entity_identifier.value AS value
 FROM entity_identifier JOIN entity_identifier_type ON entity_identifier_type.id = entity_identifier.type_id
 ORDER BY entity_identifier.entity_id, entity_identifier_type.name, entity_identifier.value;
 
@@ -227,7 +227,7 @@ AND (sheet_row.sheet > :sheet OR (sheet_row.sheet = :sheet AND sheet_row.row_num
 ORDER BY sheet_row.sheet, sheet_row.row_number LIMIT :size;
 
 rowOutcomes:
-SELECT record_line_row.line_id, transaction_record.id AS record_id,
+SELECT record_line_row.line_id AS line, transaction_record.id AS record,
     coalesce(transaction_record_match.transaction_id, 0) AS transaction_id, coalesce(record_set_aside.reason, '') AS set_aside
 FROM record_line_row
 JOIN record_line ON record_line.id = record_line_row.line_id
@@ -284,13 +284,13 @@ changeSources:
 SELECT change_source.source_id, change_source.action FROM change_source WHERE change_source.change_id = ? ORDER BY change_source.source_id;
 
 changeEntities:
-SELECT entity_history.entity_id, entity.name AS entity_name, entity.kind, entity_history.action, entity_history.label,
+SELECT entity_history.entity_id AS entity, entity.name AS name, entity.kind, entity_history.action, entity_history.label,
     entity_history.value
 FROM entity_history LEFT JOIN entity ON entity.id = entity_history.entity_id
 WHERE entity_history.change_id = ? ORDER BY entity_history.id;
 
 transactionChanges:
-SELECT change.id, change.happened_at, transaction_version.content FROM transaction_version
+SELECT change.id AS change, change.happened_at, transaction_version.content AS before FROM transaction_version
 JOIN change ON change.id = transaction_version.change_id
 WHERE transaction_version.transaction_id = ? ORDER BY change.id DESC;
 
@@ -541,7 +541,7 @@ WHERE NOT EXISTS (SELECT 1 FROM source_catalog WHERE source_catalog.source_id = 
     AND (:only = 0 OR source.id = :only);
 
 sourcePlaces:
-SELECT import_folder_file_source.source_id, import_folder.id AS folder_id, import_folder.name AS folder_name,
+SELECT import_folder_file_source.source_id, import_folder.id AS folder, import_folder.name AS folder_name,
     import_folder_file.path
 FROM import_folder_file_source
 JOIN import_folder_file ON import_folder_file.id = import_folder_file_source.file_id
@@ -549,7 +549,7 @@ JOIN import_folder ON import_folder.id = import_folder_file.folder_id
 ORDER BY import_folder.name, import_folder_file.path;
 
 waitingFolderFiles:
-SELECT import_folder.id AS folder_id, import_folder.name AS folder_name, import_folder_not_added.path,
+SELECT import_folder.id AS folder_id, import_folder.name AS folder, import_folder_not_added.path,
     import_folder_not_added.reason
 FROM import_folder_not_added JOIN import_folder ON import_folder.id = import_folder_not_added.folder_id
 ORDER BY import_folder.name, import_folder_not_added.path;
@@ -581,9 +581,9 @@ FROM (
 
 -- For what is covered: the first and last day of each source that is a statement of an account.
 coverageStatements:
-SELECT leg_account.account_id, transaction_record.source_id,
-    coalesce(min(transaction_record.event_date), '') AS first_date,
-    coalesce(max(transaction_record.event_date), '') AS last_date
+SELECT leg_account.account_id, transaction_record.source_id AS source,
+    coalesce(min(transaction_record.event_date), '') AS first,
+    coalesce(max(transaction_record.event_date), '') AS last
 FROM record_line
 JOIN record_line_match ON record_line_match.line_id = record_line.id
 JOIN leg_account ON leg_account.leg_id = record_line_match.leg_id
@@ -598,7 +598,7 @@ SELECT source_id, CAST(max(covers_until) AS INTEGER) AS covers_until
 FROM api_download_coverage GROUP BY source_id;
 
 sourceHistory:
-SELECT change.id, change.happened_at, device.name AS device, change_source.action
+SELECT change.id AS change, change.happened_at, device.name AS device, change_source.action
 FROM change_source
 JOIN change ON change.id = change_source.change_id
 JOIN device ON device.id = change.device_id
@@ -690,7 +690,7 @@ ORDER BY order_record.order_id;
 
 -- An item is a path of one answer: what was read from it is at that path or below. '~' sorts after every character of a path.
 itemOutcomes:
-SELECT DISTINCT record_line_json_path.line_id, transaction_record.id AS record_id,
+SELECT DISTINCT record_line_json_path.line_id AS line, transaction_record.id AS record,
     coalesce(transaction_record_match.transaction_id, 0) AS transaction_id, coalesce(record_set_aside.reason, '') AS set_aside
 FROM record_line_json_path
 JOIN record_line ON record_line.id = record_line_json_path.line_id
@@ -766,8 +766,8 @@ WHERE record_line_asset.record_line_id IS NULL AND record_line.standing <> 'STAT
 ORDER BY record_line.id;
 
 recordIdentifiers:
-SELECT entity_record_fact.entity_record_id, entity_identifier_type.name AS type_name, entity_identifier_type.shareable,
-    entity_record_identifier.value AS identifier_value,
+SELECT entity_record_fact.entity_record_id, entity_identifier_type.name AS type, entity_identifier_type.shareable,
+    entity_record_identifier.value AS code,
     EXISTS (SELECT 1 FROM asset_provider_code_type WHERE asset_provider_code_type.type_id = entity_identifier_type.id) AS provider_code
 FROM entity_record_fact
 JOIN entity_record_identifier ON entity_record_identifier.fact_id = entity_record_fact.id

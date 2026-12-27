@@ -16,6 +16,9 @@ class PluginsTest {
         assertEquals(listOf("name", "accountNumber"), serializer<Payee>().descriptor.elementNames.toList())
 
     @Test
+    fun mappieGeneratesTheMapping() = assertEquals(Payee("Rent", 7), PayeeRowMapper.map(PayeeRow("Rent", 7)))
+
+    @Test
     fun composeRunsAComposition() =
         runTest {
             withContext(BroadcastFrameClock()) {

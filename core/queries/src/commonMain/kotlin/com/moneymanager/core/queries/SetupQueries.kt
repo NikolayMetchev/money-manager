@@ -91,7 +91,7 @@ class SetupQueries(
         val identifiers =
             database.queriesQueries.everyIdentifier().awaitAsList().groupBy(
                 { survivor(it.entity_id, merges) },
-                { Identifier(it.name, it.identifier_value) },
+                EveryIdentifierMapper::map,
             )
         return accounts.people.map { person ->
             PersonEntry(
@@ -179,7 +179,7 @@ class SetupQueries(
             val identifiers =
                 database.queriesQueries.everyIdentifier().awaitAsList().groupBy(
                     { it.entity_id },
-                    { Identifier(it.name, it.identifier_value) },
+                    EveryIdentifierMapper::map,
                 )
             database.queriesQueries.everyAsset().awaitAsList().map {
                 AssetEntry(

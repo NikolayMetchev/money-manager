@@ -161,19 +161,15 @@ internal suspend fun accountAbout(
             .awaitAsList()
             .groupBy { it.pattern }
             .map { [pattern, rows] -> AboutThrough(pattern, said(rows.map { it.fact_id })) },
-        queries.patternsOfAccount(members).awaitAsList().map { AboutPattern(it.pattern, it.decision_id, it.happened_at) },
-        queries.institutionNamesOfAccount(members).awaitAsList().map {
-            AboutInstitutionName(it.institution, it.name_key, it.decision_id, it.happened_at)
-        },
-        queries.mergesIntoAccount(members).awaitAsList().map {
-            AboutMerge(it.entity_id, it.name, it.decision_id, it.happened_at)
-        },
+        queries.patternsOfAccount(members).awaitAsList().map(AboutPatternMapper::map),
+        queries.institutionNamesOfAccount(members).awaitAsList().map(AboutInstitutionNameMapper::map),
+        queries.mergesIntoAccount(members).awaitAsList().map(AboutMergeMapper::map),
         database.feeAccountsInForce()[target]?.let { AccountName(AccountKey.Linked(it), linked.getValue(it), told[it].orEmpty()) },
         database.accountLocationsInForce()[target]?.let { LocationName(it, calendars.getValue(it)) },
         database.attributesQueries
             .entityAttributes(target)
             .awaitAsList()
-            .map { Identifier(it.name, it.attribute_value) },
-        queries.comparisonAccountsOfAccount(members).awaitAsList().map { AboutComparison(it.comparison, it.account_name) },
+            .map(EntityAttributeMapper::map),
+        queries.comparisonAccountsOfAccount(members).awaitAsList().map(AboutComparisonMapper::map),
     )
 }

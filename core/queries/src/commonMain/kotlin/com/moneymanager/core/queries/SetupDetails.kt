@@ -78,9 +78,10 @@ private suspend fun merged(
     database: MoneyManagerDatabase,
     members: Members,
 ): List<AboutMerge> =
-    database.accountPagesQueries.mergesIntoAccount(members.all).awaitAsList().map {
-        AboutMerge(it.entity_id, it.name, it.decision_id, it.happened_at)
-    }
+    database.accountPagesQueries
+        .mergesIntoAccount(members.all)
+        .awaitAsList()
+        .map(AboutMergeMapper::map)
 
 private suspend fun details(
     database: MoneyManagerDatabase,
@@ -89,7 +90,7 @@ private suspend fun details(
     database.attributesQueries
         .entityAttributes(entity)
         .awaitAsList()
-        .map { Identifier(it.name, it.attribute_value) }
+        .map(EntityAttributeMapper::map)
 
 private suspend fun deletable(
     database: MoneyManagerDatabase,

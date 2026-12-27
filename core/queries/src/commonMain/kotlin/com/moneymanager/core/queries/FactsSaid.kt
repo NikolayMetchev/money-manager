@@ -33,7 +33,5 @@ internal suspend fun factsSaid(
         entities
             .chunked(IN_LIMIT)
             .flatMap { database.accountPagesQueries.factSources(it).awaitAsList() }
-            .groupBy({ it.fact_id }) {
-                Giver(it.fact_id, it.source_id, it.name, it.produced_at, it.typed, it.placed)
-            },
+            .groupBy({ it.fact }, GiverMapper::map),
     )

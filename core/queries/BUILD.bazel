@@ -19,6 +19,7 @@ kmp_library(
         "macosArm64",
         "mingwX64",
     ],
+    plugins = ["mappie"],
     visibility = ["//visibility:public"],
     web_targets = [
         "wasmJs",
@@ -34,6 +35,7 @@ kmp_library(
         "//utils/regex",
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:kotlinx_serialization_json",
+        "@maven_kmp//:mappie_api",
         "@maven_kmp//:sqldelight_async_extensions",
     ],
 )
@@ -63,6 +65,7 @@ kmp_test(
         "macosArm64",
         "mingwX64",
     ],
+    plugins = ["mappie"],
     web_targets = [
         "wasmJs",
         "js",

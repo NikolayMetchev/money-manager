@@ -98,7 +98,7 @@ class CryptoComApiTest {
                         "Order type" to "LIMIT",
                         "Time in force" to "GOOD_TILL_CANCEL",
                     ),
-                    orders.orderAttributes(record.id).awaitAsList().associate { it.name to it.attribute_value },
+                    orders.orderAttributes(record.id).awaitAsList().associate { it.type to it.value_ },
                 )
             }
         }
