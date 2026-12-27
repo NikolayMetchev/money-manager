@@ -1,4 +1,4 @@
-package com.moneymanager.importdirectory
+package com.moneymanager.apiimport
 
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.apiimporter.Connection
@@ -15,6 +15,16 @@ import com.moneymanager.csvimporter.FolderScan
 import com.moneymanager.csvimporter.ServerNotAllowedException
 import com.moneymanager.csvimporter.serverOf
 import com.moneymanager.domain.model.ChangeStamp
+import com.moneymanager.importdirectory.Adding
+import com.moneymanager.importdirectory.Attention
+import com.moneymanager.importdirectory.AttentionKind
+import com.moneymanager.importdirectory.DownloadOutcome
+import com.moneymanager.importdirectory.ImportRun
+import com.moneymanager.importdirectory.Origin
+import com.moneymanager.importdirectory.PreparedConnection
+import com.moneymanager.importdirectory.RunStatus
+import com.moneymanager.importdirectory.ServerAgreement
+import com.moneymanager.importdirectory.nothing
 import com.moneymanager.importer.keep
 import com.moneymanager.strategycatalog.StoredStrategy
 import com.moneymanager.strategycatalog.StrategyFiles

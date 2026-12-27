@@ -30,7 +30,6 @@ kmp_library(
         "//app/strategycatalog",
         "//app/tasks",
         "//utils/coroutines",
-        "//utils/credentialvault",
         "@maven_kmp//:sqldelight_async_extensions",
     ],
 )
@@ -53,6 +52,7 @@ kmp_test(
         "//app/query",
         "//app/importfilesource/core",
         "//app/apiimporter",
+        "//app/apiimport",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
 )

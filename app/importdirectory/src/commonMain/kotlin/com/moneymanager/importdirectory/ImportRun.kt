@@ -19,7 +19,7 @@ import com.moneymanager.strategycatalog.StrategyFiles
  * settle. Make one for a run, call what is wanted, then take the [outcome].
  */
 class ImportRun private constructor(
-    internal val database: MoneyManagerDatabase,
+    val database: MoneyManagerDatabase,
     val device: Device,
     private val setAsideBefore: Set<Long>,
     private val decisionsBefore: Set<Long>,
@@ -28,7 +28,7 @@ class ImportRun private constructor(
 ) {
     internal val folders = mutableListOf<FolderOutcome>()
     internal val files = mutableListOf<FileOutcome>()
-    internal val downloads = mutableListOf<DownloadOutcome>()
+    val downloads = mutableListOf<DownloadOutcome>()
     private val attention = mutableListOf<Attention>()
     private val made = mutableSetOf<Long>()
     private val changed = mutableSetOf<Long>()

@@ -113,4 +113,4 @@ private fun scanned(
 
 private fun ImportRun.empty(): FolderScan = FolderScan.of(database, ChangeStamp(Clock.System.now(), device))
 
-internal fun ImportRun.nothing(): Adding = Adding(empty())
+fun ImportRun.nothing(): Adding = Adding(empty())

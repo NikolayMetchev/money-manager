@@ -235,6 +235,7 @@ kmp_modules(
         "//app/model/rules:rules_module",
         "//app/strategies:strategies_module",
         "//app/strategycatalog:strategycatalog_module",
+        "//app/apiimport:apiimport_module",
     ],
     visibility = ["//visibility:public"],
 )

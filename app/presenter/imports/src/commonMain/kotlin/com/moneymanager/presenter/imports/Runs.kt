@@ -1,6 +1,8 @@
 package com.moneymanager.presenter.imports
 
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.apiimport.agree
+import com.moneymanager.apiimport.prepareDownloads
 import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.csvimporter.FolderScanner
@@ -19,10 +21,8 @@ import com.moneymanager.importdirectory.Question
 import com.moneymanager.importdirectory.Replaced
 import com.moneymanager.importdirectory.ServerAgreement
 import com.moneymanager.importdirectory.addUnasked
-import com.moneymanager.importdirectory.agree
 import com.moneymanager.importdirectory.answer
 import com.moneymanager.importdirectory.confirm
-import com.moneymanager.importdirectory.prepareDownloads
 import com.moneymanager.importdirectory.prepareFiles
 import com.moneymanager.importdirectory.prepareFilesFor
 import com.moneymanager.importdirectory.prepareFolderAgain

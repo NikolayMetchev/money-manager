@@ -136,7 +136,7 @@ data class TransactionPage(
 
 /** The Transactions place, and an account's transactions with the balance after each. */
 class TransactionQueries(
-    internal val database: MoneyManagerDatabase,
+    val database: MoneyManagerDatabase,
 ) {
     /**
      * Up to [limit] rows that fit [filter].

@@ -9,6 +9,8 @@ import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.multiple
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.types.enum
+import com.moneymanager.apiimport.agree
+import com.moneymanager.apiimport.prepareDownloads
 import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.csvimporter.FolderScanner
 import com.moneymanager.csvimporter.serverOf
@@ -18,9 +20,7 @@ import com.moneymanager.importdirectory.ImportOutcome
 import com.moneymanager.importdirectory.ImportRun
 import com.moneymanager.importdirectory.Replaced
 import com.moneymanager.importdirectory.ServerAgreement
-import com.moneymanager.importdirectory.agree
 import com.moneymanager.importdirectory.confirm
-import com.moneymanager.importdirectory.prepareDownloads
 import com.moneymanager.importdirectory.prepareFolders
 import com.moneymanager.importdirectory.prepareReadAgain
 import com.moneymanager.importdirectory.previewToSaveAtOnce

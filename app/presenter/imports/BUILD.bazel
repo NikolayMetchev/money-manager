@@ -23,6 +23,7 @@ kmp_library(
         "js",
     ],
     deps = [
+        "//app/apiimport",
         "//app/apiimporter",
         "//app/csvimporter",
         "//app/db/core",

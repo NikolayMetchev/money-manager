@@ -14,14 +14,14 @@ import com.moneymanager.importer.RequestDecision
  * change, after one report: [ImportRun.preview] and then [ImportRun.confirm]. What a person answers makes a new one, with
  * nothing fetched or read again.
  */
-class Adding internal constructor(
-    internal val found: FolderScan,
+class Adding(
+    val found: FolderScan,
     /** Where each source of [found] comes from. */
     internal val origins: Map<SourceKey, Origin> = emptyMap(),
     /** Files that weren't read, which a person may be able to help with. */
     val questions: List<Question> = emptyList(),
     internal val folders: List<PreparedFolder> = emptyList(),
-    internal val downloads: List<PreparedConnection> = emptyList(),
+    val downloads: List<PreparedConnection> = emptyList(),
     /** What is already decided: files left as they are, and connections held back. */
     internal val files: List<FileOutcome> = emptyList(),
     internal val downloadOutcomes: List<DownloadOutcome> = emptyList(),
@@ -63,7 +63,7 @@ class Adding internal constructor(
         decisions: List<RequestDecision> = emptyList(),
     ): Adding = with(found = found.changing(edits, decisions))
 
-    internal fun asking(agreements: List<ServerAgreement>): Adding =
+    fun asking(agreements: List<ServerAgreement>): Adding =
         Adding(found, origins, questions, folders, downloads, files, downloadOutcomes, attention, unasked, toAgree + agreements)
 
     /** With more that a person is told about this run. */
@@ -86,7 +86,7 @@ class Adding internal constructor(
         )
 
     /** Without what was said when [connection] was held, to say it anew. */
-    internal fun withoutHeld(connection: String): Adding =
+    fun withoutHeld(connection: String): Adding =
         Adding(
             found,
             origins,
@@ -108,13 +108,13 @@ class Adding internal constructor(
 }
 
 /** The folder a source was found in, if any, and what to call it. */
-internal data class Origin(
+data class Origin(
     val folder: String?,
     val name: String,
 )
 
 /** A file that wasn't read: no strategy fits it, several do, or something is missing. */
-class Question internal constructor(
+class Question(
     val folder: String?,
     /** Where it is inside the folder, or its name. */
     val path: String,
@@ -128,13 +128,13 @@ class Question internal constructor(
 )
 
 /** A folder of the run: looked through, or with what became of looking. */
-internal data class PreparedFolder(
+data class PreparedFolder(
     val name: String,
     val status: RunStatus? = null,
 )
 
 /** A download that is kept and isn't added. */
-internal class PreparedConnection(
+class PreparedConnection(
     val connection: String,
     val strategy: String,
     val source: SourceKey,
@@ -142,4 +142,15 @@ internal class PreparedConnection(
     val errors: List<String>,
     /** It was stored before, and is read again. */
     val again: Boolean = false,
+)
+
+/**
+ * A connection that was held, with nothing sent, because its secrets weren't given for [servers], which its strategy now
+ * sends them to. A person is told them and agrees with [ImportRun.agree].
+ */
+class ServerAgreement(
+    val connection: String,
+    val strategy: String,
+    val servers: Set<String>,
+    val full: Boolean,
 )

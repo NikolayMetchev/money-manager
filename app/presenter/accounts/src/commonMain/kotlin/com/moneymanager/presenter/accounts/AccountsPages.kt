@@ -60,7 +60,7 @@ class AccountsPages(
     private val today: () -> LocalDate,
     internal val stamp: () -> ChangeStamp,
 ) {
-    internal val database = ledger.database
+    val database = ledger.database
     internal val accounts = AccountQueries(database)
     private val checks = CheckQueries(database)
     internal val details = DetailQueries(database)
