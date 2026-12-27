@@ -37,7 +37,7 @@ java_binary(
     runtime_deps = [":strategy-catalog_jvm"],
 )
 
-# The catalogue, at v2-catalogue/ in this directory, for the Pages site.
+# The catalogue, at strategy-library/ in this directory, for the Pages site.
 tool_output_dir(
     name = "catalog_site",
     tool = ":tool",

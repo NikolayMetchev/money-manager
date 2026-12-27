@@ -21,14 +21,9 @@ runs:
       shell: bash
       run: sudo apt-get update && sudo apt-get install -y graphviz
 
-    # //webpage:site is webpage/'s pages with the schema docs (database/), the strategy catalog (v2-catalogue/, which the app fetches from
-    # <pages-url>/v2-catalogue/index.json), the KDoc (kdoc/), the browser app (app/, #84) and the module graph
-    # (modules-graph.json) at their paths (#1027).
+    # //webpage:site is webpage/'s pages with the schema docs (database/), the strategy catalog (strategy-library/, which
+    # the app fetches from <pages-url>/strategy-library/index.json), the KDoc (kdoc/), the browser app (app/, #84) and
+    # the module graph (modules-graph.json) at their paths (#1027).
     - name: Build the site
       shell: bash
       run: bazel build --config=all-platforms --remote_download_outputs=toplevel //webpage:site
-
-    # What released v1 apps fetch, from <pages-url>/strategy-library/. Whoever deploys copies it into the site.
-    - name: Build the v1 strategy library
-      shell: bash
-      run: bazel/pages/v1_strategy_library.sh strategy-library-v1

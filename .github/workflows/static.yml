@@ -61,7 +61,6 @@ jobs:
           mkdir -p site
           cp -R bazel-bin/webpage/site/. site/
           chmod -R u+w site
-          cp -R strategy-library-v1 site/strategy-library
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
         with:

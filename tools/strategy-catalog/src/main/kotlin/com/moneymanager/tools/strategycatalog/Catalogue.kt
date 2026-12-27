@@ -15,9 +15,9 @@ import com.moneymanager.tools.cryptodataset.bundledCryptoRows
 import java.io.File
 import java.security.MessageDigest
 
-/** Writes the catalogue into `v2-catalogue` under [webpageDir], replacing what was there. */
+/** Writes the catalogue into `strategy-library` under [webpageDir], replacing what was there. */
 internal fun generateCatalogue(webpageDir: File) {
-    val directory = File(webpageDir, "v2-catalogue")
+    val directory = File(webpageDir, "strategy-library")
     directory.deleteRecursively()
     directory.mkdirs()
     val entries = mutableListOf<CatalogueEntry>()
