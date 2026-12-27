@@ -98,7 +98,7 @@ protected. It would also break every branch and pull request that started from i
   each with its reason. So are the files that v2 can't read yet, each with the item that changes that. Since X6 it compares with the old app's balances, kept as
   text.
 - [x] **G5. The comparison on real files.** The same, for a folder and an old database on one's own computer: a program,
-  `//test/comparison:real_files` at commit `2b754c5ca`. It also reads the API downloads that the old database kept. The old
+  `//test/comparison:real_files`. It also reads the API downloads that the old database kept. The old
   balances are the ones in that database, so they have in them what was done there by hand. It only prints, and nothing of
   it is ever committed.
 - [x] **G6. No test gets lost.** A check failed when a test of the old app was added, or was deleted before something
@@ -715,7 +715,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 ## X. The switch
 
 - [ ] **X1. Every real file gives the same balances,** or the owner agreed to the difference. The program that compares
-  them went with the old app: run it from commit `2b754c5ca`, with `bazel run //test/comparison:real_files`.
+  them, `//test/comparison:real_files`, reads the old database with SQL, so it works without the old app. Build it with
+  `bazel build --config=rbe //test/comparison:real_files` and start `bazel-bin/test/comparison/real_files` yourself:
+  `bazel run` would send the paths to BuildBuddy. Left: the owner's run on their own files.
 - [ ] **X2. Every box is ticked** in [features](features.md) and [tests](tests.md).
 - [ ] **X3. The programs start the new app:** desktop, Android, browser, `mm` and its terminal. The desktop installer's
   runtime includes `jdk.accessibility`, without which a screen reader on Windows hears nothing. Left: with the installed
