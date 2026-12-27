@@ -731,7 +731,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **X6. The old app is deleted,** with its tests and the checks from G3 and G6. What the comparison expected is kept as
   text, so later changes are still checked against it. [The list of old tests](tests-by-name.txt) stays until X2 is
   ticked. The programs were pointed at v2 with it; what X3 still asks for is the screen readers.
-- [x] **X10. What only the old app used in the build goes:** the Metro, Mappie and Mokkery compiler plugins, the
+- [x] **X10. What only the old app used in the build goes:** the compiler plugins only the old app used, and the
   libraries no module names any more. (The SchemaSpy rules stay: `//tools/schemaspy` documents the schema of the Pages
   site with them; log4j stays too, as the JVM programs' logging backend.)
 - [ ] **X7. The documentation:** `CLAUDE.md`, `README.md`, the website, the guide to `mm`, its JSON and the documentation of
