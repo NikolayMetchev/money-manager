@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.moneymanager.core.cloud.CloudAccount
 import com.moneymanager.core.cloud.CloudDatabases
+import com.moneymanager.core.cloud.CredentialBackup
 import com.moneymanager.core.db.FileLedgerStore
 import com.moneymanager.core.db.ownCheck
 import com.moneymanager.core.session.Databases
@@ -69,6 +70,7 @@ private class Only(
 class DatabaseScreensTest {
     private fun app(
         page: SetupPage,
+        cloudKeys: InMemoryCloud = InMemoryCloud(),
         test: ComposeUiTest.(Path) -> Unit,
     ) {
         val folder = Files.createTempDirectory("databases")
@@ -101,7 +103,8 @@ class DatabaseScreensTest {
                 account,
             )
         val list = DatabasesPages(databases, cloud, StartPages(databases, cloud, places, account), places, scope)
-        val screens = DatabaseScreens(database, list, CredentialsPages(vault))
+        val backup = CredentialBackup(vault, cloudKeys, settings)
+        val screens = DatabaseScreens(database, list, CredentialsPages(vault, backup, account))
         try {
             runComposeUiTest {
                 setContent { AppFrame(listOf(Only(screens, SetupRef(page)))) }
@@ -157,4 +160,46 @@ class DatabaseScreensTest {
             click("Lock now")
             waitForText("Unlock")
         }
+
+    @Test
+    fun `the credentials file is backed up from its page`() {
+        val keys = InMemoryCloud()
+        app(SetupPage.CREDENTIALS, keys) {
+            click("Turn on")
+            waitForText("Up to date")
+            keys.offline = true
+            click("Back up now")
+            waitForText("Not backed up")
+            keys.offline = false
+            keys.signInRefused = true
+            click("Back up now")
+            waitForText("Sign in again")
+            onAllNodes(hasText("Sign in") and hasClickAction()).onFirst().performScrollTo().performClick()
+            waitForText("Up to date")
+            click("Stop backing up")
+            waitForText("Turn on")
+        }
+    }
+
+    @Test
+    fun `a backup with another password is joined once that is typed`() {
+        val keys = InMemoryCloud()
+        runBlocking {
+            val elsewhere = inMemoryCredentialVault()
+            elsewhere.create(checkNotNull(elsewhere.defaultPath()), "another password")
+            CredentialBackup(elsewhere, keys, InMemoryLocalSettings()).turnOn(CloudAccount(InMemoryCloud.ID))
+        }
+        app(SetupPage.CREDENTIALS, keys) {
+            click("Turn on")
+            waitForText("The backup has another password")
+            click("Type its password")
+            onAllNodes(hasSetTextAction()).onLast().performTextInput("not it")
+            click("Join them")
+            waitForText("isn't the backup's password")
+            click("Type its password")
+            onAllNodes(hasSetTextAction()).onLast().performTextInput("another password")
+            click("Join them")
+            waitForText("they were joined")
+        }
+    }
 }
