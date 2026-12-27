@@ -8,16 +8,14 @@ import com.moneymanager.remotestorage.RemoteFile
 import com.moneymanager.remotestorage.RemoteStorageProvider
 import com.moneymanager.remotestorage.RemoteStorageProviderFactory
 import com.moneymanager.test.core.cloud.InMemoryCloud
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 private const val FILE = "money-manager.credentials"
-private const val SETTLED = 10_000L
 
 private class MemoryStorage : VaultStorage {
     private val files = mutableMapOf<String, ByteArray>()
@@ -98,7 +96,6 @@ private class Revisioned(
     private fun revised(file: RemoteFile) = file.copy(revisionId = revisions[file.id]?.toString())
 }
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class CredentialBackupTest {
     private val cloud = InMemoryCloud()
     private val account = CloudAccount(InMemoryCloud.ID)
@@ -238,10 +235,14 @@ class CredentialBackupTest {
             val device = Keys(cloud)
             device.make()
             device.backup.turnOn(account)
+            val sent = CompletableDeferred<Unit>()
+            cloud.folder("Credentials").beforeUpload = { sent.complete(Unit) }
             backgroundScope.launch { device.backup.keepUp() }
             device.add("Monzo")
-            advanceUntilIdle()
-            advanceTimeBy(SETTLED)
+            // Awaited, not timed: a browser encrypts in real time, which the test's clock doesn't wait for.
+            sent.await()
+            // Waits for the sync that is sending it.
+            device.backup.sync()
 
             val other = Keys(cloud)
             other.make()
@@ -251,9 +252,9 @@ class CredentialBackupTest {
             cloud.signedOut = true
             val signIns = cloud.signIns
             device.add("Wise")
-            advanceTimeBy(SETTLED)
+            val asked = device.backup.state.first { it is BackupState.NeedsSignIn }
 
-            assertEquals(BackupState.NeedsSignIn("Sign in to back the file up"), device.backup.state.value)
+            assertEquals(BackupState.NeedsSignIn("Sign in to back the file up"), asked)
             assertEquals(signIns, cloud.signIns)
         }
 }
