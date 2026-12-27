@@ -35,6 +35,24 @@ private class Disk {
     // Downloads wait until this many of them have been asked for.
     var together = 0
 
+    // Paths that fail to be downloaded, or to be listed.
+    val broken = mutableSetOf<String>()
+
+    // Drive says what each file holds, and knows a file by an id that renaming it leaves alone.
+    var hashed = false
+    private val ids = mutableMapOf<String, String>()
+
+    private fun idOf(path: String) = ids.getOrPut(path) { if (hashed) "id-${ids.size}" else path }
+
+    fun rename(
+        from: String,
+        to: String,
+    ) {
+        ids[to] = idOf(from)
+        ids.remove(from)
+        files[to] = files.remove(from)!!
+    }
+
     fun put(
         path: String,
         text: String,
@@ -46,13 +64,22 @@ private class Disk {
         object : ImportFileSource {
             val under = if (ref == "root") "" else "$ref/"
 
-            override suspend fun list(): List<ImportFileEntry> =
-                files.keys
+            override suspend fun list(): List<ImportFileEntry> {
+                check(ref !in broken) { "$ref can't be listed" }
+                return files.keys
                     .asSequence()
                     .filter { it.startsWith(under) && '/' !in it.removePrefix(under) }
                     .sorted()
-                    .map { ImportFileEntry(it, it.removePrefix(under), null) }
+                    .map { ImportFileEntry(idOf(it), it.removePrefix(under), null, remoteContentHash = hashOf(it)) }
                     .toList()
+            }
+
+            private fun hashOf(path: String) =
+                files
+                    .getValue(path)
+                    .contentHashCode()
+                    .toString()
+                    .takeIf { hashed }
 
             override suspend fun listSubfolders(): List<ImportSubfolder> =
                 files.keys
@@ -67,7 +94,9 @@ private class Disk {
             override suspend fun download(fileRef: String): ByteArray {
                 asked.update { it + 1 }
                 asked.first { it >= together }
-                return files.getValue(fileRef)
+                val path = files.keys.first { idOf(it) == fileRef }
+                check(path !in broken) { "$path can't be read" }
+                return files.getValue(path)
             }
         }
 }
@@ -132,6 +161,39 @@ private fun folders(test: suspend Folders.() -> Unit) =
 private val SAVINGS_TEXT = SAVINGS.bytes.decodeToString()
 
 class FoldersTest {
+    @Test
+    fun `a file and a folder that fail do not stop the others`() =
+        folders {
+            disk.put("bank/savings.csv", SAVINGS_TEXT)
+            disk.put("bank/torn.csv", "Foo,Bar\n1,2\n")
+            disk.put("bank/locked/other.csv", "Foo,Bar\n3,4\n")
+            disk.broken += listOf("bank/torn.csv", "bank/locked")
+            addLocal()
+
+            val view = report { runs.lookForNew() }
+
+            assertTrue(view.sections.any { it.title == "2 payments are added" }, view.toString())
+            val said = view.toString()
+            assertTrue("bank/torn.csv can't be read" in said, said)
+            assertTrue("bank/locked can't be listed" in said, said)
+        }
+
+    @Test
+    fun `a file of Drive that is as it was is not fetched again even when renamed`() =
+        folders {
+            disk.hashed = true
+            disk.put("savings.csv", SAVINGS_TEXT)
+            settings.addDrive(DriveChoice("root", "Statements"))
+            lookAndAdd()
+            val before = disk.downloads
+
+            assertEquals("Nothing is new", (after { runs.lookForNew() } as RunState.Message).says)
+            disk.rename("savings.csv", "2026.csv")
+            after { runs.lookForNew() }
+
+            assertEquals(before, disk.downloads)
+        }
+
     @Test
     fun `download new looks in the folders too`() =
         folders {
