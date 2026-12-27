@@ -2,7 +2,7 @@ package com.moneymanager.presenter.search
 
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.di.repositories
+import com.moneymanager.database.repository.repositories
 import com.moneymanager.presenter.accounts.AccountsPages
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.figure

@@ -17,22 +17,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.moneymanager.importengineapi.CategoryChoice
 import com.moneymanager.presenter.core.Place
-import com.moneymanager.presenter.parts.SaveQueues
 import com.moneymanager.presenter.spending.Assignment
 import com.moneymanager.presenter.spending.GroupOrder
 import com.moneymanager.presenter.spending.SpendingPages
-import com.moneymanager.presenter.transactions.TransactionPages
-import com.moneymanager.presenter.why.WhyPages
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
-import com.moneymanager.test.database.onTestDevice
-import com.moneymanager.test.database.withTestLedger
+import com.moneymanager.test.di.withTestGraph
 import com.moneymanager.ui.foundation.AppFrame
 import com.moneymanager.ui.screens.transactions.TransactionScreens
 import com.moneymanager.ui.screens.why.WhyScreens
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -50,7 +43,7 @@ private fun ComposeUiTest.click(text: String) {
 }
 
 class SpendingScreensTest {
-    private val changes = MutableStateFlow("0")
+    private val ledgerChanged = MutableStateFlow("0")
 
     private fun app(
         width: Dp = 1024.dp,
@@ -59,30 +52,24 @@ class SpendingScreensTest {
         test: ComposeUiTest.() -> Unit,
     ) {
         runBlocking {
-            withTestLedger { ledger ->
-                val database = ledger.database
+            withTestGraph(NOW) { database ->
                 generateSampleData(database, SampleSize(200), seed = 1, now = NOW)
-                var later = 0L
-                val scope = CoroutineScope(Dispatchers.Unconfined)
-                val stamp = { Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice() }
-                val pages =
-                    SpendingPages(database, { LocalDate(2026, 12, 20) }, stamp, SaveQueues(scope), dispatcher = Dispatchers.Unconfined)
-                val transactions = TransactionPages(ledger, stamp, SaveQueues(scope), dispatcher = Dispatchers.Unconfined)
+                val pages = spending
+                val transactions = payments
                 before(pages)
                 val screens =
                     TransactionScreens(transactions) { LocalDate(2026, 12, 20) }.let {
-                        listOf(SpendingScreens(pages, transactions), it, WhyScreens(WhyPages(ledger, stamp), it))
+                        listOf(SpendingScreens(pages, transactions), it, WhyScreens(why, it))
                     }
                 runComposeUiTest {
                     setContent {
                         Box(Modifier.requiredSize(width, 768.dp)) {
-                            AppFrame(screens, opensWith, changes = changes)
+                            AppFrame(screens, opensWith, changes = ledgerChanged)
                         }
                     }
                     waitForText(if (opensWith == Place.SPENDING) "Went out" else "transactions")
                     test()
                 }
-                scope.cancel()
             }
         }
     }

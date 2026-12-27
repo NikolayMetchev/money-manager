@@ -1,6 +1,6 @@
 package com.moneymanager.query
 
-import com.moneymanager.database.di.repositories
+import com.moneymanager.database.repository.repositories
 import com.moneymanager.database.withInMemoryLedger
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test

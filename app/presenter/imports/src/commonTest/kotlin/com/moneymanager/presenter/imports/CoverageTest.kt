@@ -5,7 +5,7 @@ import com.moneymanager.apiimporter.HttpReply
 import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.csvimporter.SourceFile
-import com.moneymanager.database.di.repositories
+import com.moneymanager.database.repository.repositories
 import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.domain.model.EventTime
 import com.moneymanager.importengineapi.AnswerAccount

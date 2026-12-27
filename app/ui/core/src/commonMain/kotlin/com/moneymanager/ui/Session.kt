@@ -4,60 +4,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.moneymanager.coroutines.ioDispatcher
-import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.database.Ledger
-import com.moneymanager.database.LedgerStore
-import com.moneymanager.database.ownCheck
-import com.moneymanager.domain.model.ChangeStamp
-import com.moneymanager.domain.model.Device
-import com.moneymanager.localsettings.LocalSettings
-import com.moneymanager.presenter.accounts.AccountsPages
-import com.moneymanager.presenter.checks.ChecksPages
-import com.moneymanager.presenter.checks.OwnCheck
+import com.moneymanager.di.AppGraph
+import com.moneymanager.di.DatabaseGraph
+import com.moneymanager.di.createAppGraph
+import com.moneymanager.di.params.AppParams
+import com.moneymanager.di.params.DatabaseParams
 import com.moneymanager.presenter.core.APPEARANCE
-import com.moneymanager.presenter.core.DeviceMemory
 import com.moneymanager.presenter.core.LAST_PLACE
 import com.moneymanager.presenter.core.OWNER_FILTER
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.core.TEXT_SIZE
-import com.moneymanager.presenter.core.deviceName
-import com.moneymanager.presenter.core.installation
-import com.moneymanager.presenter.database.CredentialsPages
-import com.moneymanager.presenter.database.DatabasePages
-import com.moneymanager.presenter.database.DatabasesPages
-import com.moneymanager.presenter.database.DeviceRows
-import com.moneymanager.presenter.database.rememberCheck
-import com.moneymanager.presenter.history.ChangePages
 import com.moneymanager.presenter.history.HISTORY_FILTER
-import com.moneymanager.presenter.history.HistoryPages
 import com.moneymanager.presenter.imports.ReportRef
 import com.moneymanager.presenter.imports.SOURCE_FILTER
-import com.moneymanager.presenter.ledger.LedgerPages
-import com.moneymanager.presenter.overview.OverviewPages
-import com.moneymanager.presenter.parts.SaveQueues
-import com.moneymanager.presenter.pay.PayPages
-import com.moneymanager.presenter.search.SearchPages
-import com.moneymanager.presenter.setup.CataloguePages
-import com.moneymanager.presenter.setup.SetupPages
-import com.moneymanager.presenter.setup.SharingPages
-import com.moneymanager.presenter.spending.SpendingPages
-import com.moneymanager.presenter.status.CloudPages
-import com.moneymanager.presenter.strategy.EditorPages
-import com.moneymanager.presenter.todo.ToDoPages
-import com.moneymanager.presenter.todo.ToDoSaves
-import com.moneymanager.presenter.transactions.TransactionPages
-import com.moneymanager.presenter.why.WhyPages
-import com.moneymanager.presenter.wizard.StartPages
-import com.moneymanager.presenter.wizard.WizardPages
-import com.moneymanager.query.StatusQueries
-import com.moneymanager.remotestorage.RemoteStorageProviderFactory
-import com.moneymanager.remotestorage.sync.CloudAccount
-import com.moneymanager.remotestorage.sync.CloudDatabases
 import com.moneymanager.remotestorage.sync.CloudState
-import com.moneymanager.remotestorage.sync.CredentialBackup
-import com.moneymanager.session.Databases
-import com.moneymanager.strategycatalog.Catalogue
 import com.moneymanager.tasks.TaskManager
 import com.moneymanager.ui.audit.HistoryScreens
 import com.moneymanager.ui.components.Leaving
@@ -83,31 +45,28 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZoneContext
-import kotlinx.datetime.todayIn
-import kotlin.time.Clock
 
 /** What the app is, whichever database is open. */
 class App(
     internal val platform: Platform,
-    settings: LocalSettings,
-    store: LedgerStore,
-    internal val vault: CredentialVault,
-    internal val providers: RemoteStorageProviderFactory,
-    /** The account that the app's own client signs in with. Null where it has none. */
-    internal val account: CloudAccount?,
-    /** Outlives the pages. */
-    internal val scope: CoroutineScope,
+    params: (beforeReplacing: suspend () -> Boolean) -> AppParams,
 ) {
-    internal val memory = DeviceMemory(settings)
-    internal val cloud = CloudDatabases(store, settings, providers, { memory.deviceName(platform.deviceName) })
-    val databases = Databases(store, settings, cloud)
-
-    internal val backup = CredentialBackup(vault, providers, settings).also { scope.launch(ioDispatcher) { it.keepUp() } }
-
     /** Waits for what is being saved, and asks what to do if that goes wrong. */
     val leaving = Leaving()
 
-    val cloudPages = CloudPages(databases, cloud, memory, scope, leaving::settle)
+    internal val graph: AppGraph = createAppGraph(params(leaving::settle))
+
+    /** Outlives the pages. */
+    internal val scope: CoroutineScope = graph.params.scope
+    internal val vault = graph.vault
+    internal val providers = graph.providers
+    internal val account = graph.params.account
+    internal val memory = graph.memory
+    internal val cloud = graph.cloud
+    val databases = graph.databases
+    val cloudPages = graph.cloudPages
+
+    internal val backup = graph.backup.also { scope.launch(ioDispatcher) { it.keepUp() } }
 
     /** Waits for what is being saved. False when the person wants to stay. */
     internal val settle: suspend () -> Boolean = leaving::settle
@@ -118,7 +77,13 @@ class App(
     var textSize by mutableStateOf(memory.device[TEXT_SIZE])
         internal set
 
-    val device: () -> Device = { Device(memory.installation(), memory.deviceName(platform.deviceName)) }
+    val device get() = graph.device
+
+    /** The time and device of a change made now. */
+    val stamp get() = graph.stamp
+
+    /** Takes the credentials file that goes with the database at [location]. */
+    fun bindVault(location: String) = vault.bindToDatabase(location)
 
     /** How the open database and its copy in the cloud stand, again whenever that changes. */
     fun status(): Flow<CloudState?> = cloud.status(databases)
@@ -128,63 +93,41 @@ class App(
 class Session internal constructor(
     val app: App,
     val ledger: Ledger,
-    /** Whether the wizard has to come first. */
-    val needsWizard: Boolean,
 ) {
-    private val database = ledger.database
-    private val stamp = { ChangeStamp(Clock.System.now(), app.device()) }
-    private val today = { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) }
-    private val remembered = app.memory.database(ledger.location)
-    val tasks = TaskManager(app.scope)
-    private val ownCheck =
-        OwnCheck(ran = { remembered.rememberCheck(today(), it) }) { ledger.ownCheck() }
-            .also { check -> app.scope.launch(ioDispatcher) { check.run() } }
+    /** Whether the wizard has to come first. */
+    var needsWizard = false
+        private set
+
+    private val pages: DatabaseGraph =
+        app.graph.createDatabaseGraph(
+            DatabaseParams(
+                ledger,
+                app.scope,
+                leaveProblem = ::leaveProblem,
+                beforeReplacing = app.settle,
+                onTextSize = { app.textSize = it },
+                onAppearance = { app.appearance = it },
+            ),
+        )
+    private val remembered = pages.memory
+    val tasks: TaskManager get() = pages.params.tasks
 
     /** Every save that nobody waits for, which closing waits for. */
-    val saves = SaveQueues(app.scope)
-    private val toDoPages = ToDoPages(ledger, today, stamp)
-    private val toDoSaves = ToDoSaves(toDoPages, saves)
-    private val transactionPages = TransactionPages(ledger, stamp, saves)
-    private val spendingPages = SpendingPages(database, today, stamp, saves)
-    private val sources = sources(ledger, app.vault, app.device, tasks, app.platform.folderSources(app.vault))
-    private val why = WhyPages(ledger, stamp)
-    private val evidence = EntityEvidence(why)
-    private val catalogue = CataloguePages(ledger, app.device) { Catalogue() }
-    private val sharing = SharingPages(database, remembered, app.account, app.providers)
-    private val databasePages =
-        DatabasePages(
-            ledger,
-            remembered,
-            ownCheck,
-            CloudPages(app.databases, app.cloud, app.memory, app.scope, app.settle),
-            app.account,
-            app.platform.ownAccount,
-        )
-    private val databasesPages =
-        DatabasesPages(
-            app.databases,
-            app.cloud,
-            StartPages(app.databases, app.cloud, app.platform.places, app.account),
-            app.platform.places,
-            app.scope,
-            beforeLeaving = ::leaveProblem,
-        )
-    private val deviceRows = DeviceRows(ledger, databasePages, databasesPages, app.cloud, app.vault)
-    private val setup =
-        SetupPages(
-            ledger,
-            stamp,
-            app.memory,
-            app.platform.deviceName,
-            catalogue,
-            app.vault,
-            sharing,
-            deviceRows::row,
-            onAppearance = { app.appearance = it },
-            onTextSize = { app.textSize = it },
-        )
+    val saves get() = pages.params.saves
 
-    internal val people = LedgerPages(database)::people
+    private val evidence = EntityEvidence(pages.why)
+
+    internal val people = pages.people::people
+
+    init {
+        app.scope.launch(ioDispatcher) { pages.ownCheck.run() }
+    }
+
+    /** Sees whether the wizard has to come first, which is not where the copy in the cloud is ahead of this one. */
+    internal suspend fun lookForWizard() {
+        val locked = app.cloud.binding(ledger.location)?.behind == true
+        needsWizard = !pages.statusQueries.status().setUp && !locked
+    }
 
     private suspend fun leaveProblem(): String? =
         when {
@@ -194,12 +137,12 @@ class Session internal constructor(
         }
 
     /** Reads files that a person dropped on the app, or shared with it, for a report of what adding them would do. */
-    fun add(files: List<SourceFile>) = sources.runs.addFiles(files)
+    fun add(files: List<SourceFile>) = pages.runs.addFiles(files)
 
     internal val changes: Flow<String> = ledger.marks()
     internal val rememberedPeople get() = remembered[OWNER_FILTER]
 
-    internal fun changeOf(task: Long): Long? = sources.runs.changeOf(task)
+    internal fun changeOf(task: Long): Long? = pages.runs.changeOf(task)
 
     internal fun rememberPeople(chosen: Set<Long>) {
         remembered[OWNER_FILTER] = chosen
@@ -209,18 +152,18 @@ class Session internal constructor(
         app.memory.device[LAST_PLACE] = place
     }
 
-    internal val wizard = WizardPages(ledger, app.cloud, app.account, app.memory, setup.places)
+    internal val wizard get() = pages.wizard
 
     internal val wizardContent =
         WizardContent(
-            catalogue,
-            setup.places,
-            sources.pages,
+            pages.catalogue,
+            pages.setupPages.places,
+            pages.sources,
             currency = app.platform.currency,
             timeZone = TimeZoneContext.System.currentTimeZone().id,
             folders = app.platform.diskFolders,
-            connections = setup.connections.takeIf { app.platform.wizardConnections },
-            sharing = sharing,
+            connections = pages.setupPages.connections.takeIf { app.platform.wizardConnections },
+            sharing = pages.sharing,
         )
 
     /**
@@ -232,57 +175,51 @@ class Session internal constructor(
         copy: (String) -> Unit,
         files: DatabaseOutside,
     ): List<Screens> {
-        val toDo = ToDoScreens(toDoPages, toDoSaves, sources.runs)
-        val transactions = TransactionScreens(transactionPages)
-        val why = WhyPages(ledger, stamp)
-        val pay = PayScreens(PayPages(ledger, today, stamp), why)
+        val toDo = ToDoScreens(pages.toDo, pages.toDoSaves, pages.runs)
+        val transactions = TransactionScreens(pages.payments)
+        val pay = PayScreens(pages.pay, pages.why)
         val history =
-            HistoryScreens(HistoryPages(database), ChangePages(ledger, stamp), app.scope, remembered[HISTORY_FILTER]) {
+            HistoryScreens(pages.history, pages.changes, app.scope, remembered[HISTORY_FILTER]) {
                 remembered[HISTORY_FILTER] = it
             }
         return listOf(
-            OverviewScreens(OverviewPages(ledger, today, stamp), sources.runs, app.platform.diskFolders),
+            OverviewScreens(pages.overview, pages.runs, app.platform.diskFolders),
             transactions,
-            WhyScreens(why, pay.extras(toDo.extras(transactions))),
-            SearchScreens(SearchPages(database, AccountsPages(ledger, today, stamp))),
-            AccountsScreens(AccountsPages(ledger, today, stamp), evidence, pay),
-            ChecksScreens(ChecksPages(ledger, stamp), ownCheck),
+            WhyScreens(pages.why, pay.extras(toDo.extras(transactions))),
+            SearchScreens(pages.search),
+            AccountsScreens(pages.accounts, evidence, pay),
+            ChecksScreens(pages.checks, pages.ownCheck),
             pay,
             StrategyScreens(
-                EditorPages(ledger, stamp, app.vault, remembered),
+                pages.editor,
                 app.scope,
                 readAgain = { keys ->
-                    sources.runs.readAgain(keys)
+                    pages.runs.readAgain(keys)
                     open(ReportRef)
                 },
             ) { source, name ->
-                sources.runs.readAs(source, name)
+                pages.runs.readAs(source, name)
                 replace(ReportRef)
             },
-            SpendingScreens(spendingPages, transactionPages, remembered),
-            SourceScreens(sources.pages, sources.runs, app.vault, app.platform.diskFolders, remembered[SOURCE_FILTER]) {
+            SpendingScreens(pages.spending, pages.payments, remembered),
+            SourceScreens(pages.sources, pages.runs, app.vault, app.platform.diskFolders, remembered[SOURCE_FILTER]) {
                 remembered[SOURCE_FILTER] = it
             },
             toDo,
             history,
             SetupScreens(
-                setup,
+                pages.setupPages,
                 evidence,
                 runWizard,
                 SetupOutside(
-                    download = { sources.runs.download(connections = setOf(it)) },
-                    review = sources.runs::review,
+                    download = { pages.runs.download(connections = setOf(it)) },
+                    review = pages.runs::review,
                     copy = copy,
                     diskFolders = app.platform.diskFolders,
                 ),
                 app.vault.state,
             ),
-            DatabaseScreens(
-                databasePages,
-                databasesPages,
-                CredentialsPages(app.vault, app.backup, app.account ?: app.cloud.binding(ledger.location)?.account),
-                files,
-            ),
+            DatabaseScreens(pages.databasePages, pages.databases, pages.credentials, files),
         )
     }
 }
@@ -292,6 +229,5 @@ internal suspend fun session(
     ledger: Ledger,
 ): Session {
     app.vault.bindToDatabase(ledger.location)
-    val locked = app.cloud.binding(ledger.location)?.behind == true
-    return Session(app, ledger, needsWizard = !StatusQueries(ledger.database).status().setUp && !locked)
+    return Session(app, ledger).also { it.lookForWizard() }
 }

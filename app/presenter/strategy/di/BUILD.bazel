@@ -1,0 +1,31 @@
+load("//bazel/kmp:defs.bzl", "kmp_library")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+
+kmp_library(
+    name = "di",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    plugins = ["metro"],
+    visibility = ["//visibility:public"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    deps = [
+        "//app/di/params",
+        "//app/di/scope",
+        "//app/model/core",
+        "//app/presenter/core",
+        "//app/presenter/strategy",
+        "//utils/credentialvault",
+        "@maven_kmp//:metro_runtime",
+    ],
+)

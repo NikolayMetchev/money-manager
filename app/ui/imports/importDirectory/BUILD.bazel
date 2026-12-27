@@ -2,6 +2,7 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android web
+# gazelle:kmp_keep_dep //utils/credentialvault jvmTest
 # gazelle:kmp_web_tests false
 # gazelle:kmp_android_host_tests false
 # gazelle:kmp_keep_dep //bazel/kmp/deps:compose_desktop_current_os jvmTest
@@ -49,15 +50,12 @@ kmp_test(
     name = "test",
     associate = ":importDirectory",
     jvm_deps = [
-        "//app/tasks",
         "//bazel/kmp/deps:compose_desktop_current_os",
         "//bazel/kmp/deps:kotlin_test",
         "//app/csvimporter",
         "//app/presenter/imports",
         "//app/ui/foundation",
         "//test/app/db",
-        "//test/utils/credentialvault",
-        "//utils/credentialvault",
         "//app/importfilesource/core",
         "@maven_kmp//:compose_ui_test_desktop",
         "@maven_kmp//:kotlinx_coroutines_core",
@@ -68,15 +66,19 @@ kmp_test(
         "@maven_kmp//:sqldelight_sqlite_driver",
         "//app/query",
         "@maven_kmp//:compose_ui_desktop",
-        "//app/apiimporter",
         "//app/strategycatalog",
         "//app/importengineapi",
+        "//test/app/di",
+        "//utils/credentialvault",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",
         "-Dskiko.test.harness=true",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
-    keep_deps = ["//bazel/kmp/deps:compose_desktop_current_os"],
+    keep_deps = [
+        "//bazel/kmp/deps:compose_desktop_current_os",
+        "//utils/credentialvault",
+    ],
     plugins = ["compose"],
 )

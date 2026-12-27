@@ -33,14 +33,11 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import com.moneymanager.credentialvault.testing.inMemoryCredentialVault
-import com.moneymanager.localsettings.JsonLocalSettings
-import com.moneymanager.localsettings.SettingsText
-import com.moneymanager.presenter.imports.FolderSources
 import com.moneymanager.presenter.wizard.NamedPlaces
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
 import com.moneymanager.test.database.testLedgers
+import com.moneymanager.test.di.testAppParams
 import com.moneymanager.ui.components.LocalFingers
 import com.moneymanager.ui.components.LocalSystemBack
 import com.moneymanager.ui.screens.database.DatabaseOutside
@@ -56,6 +53,7 @@ import java.io.Serializable
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 private val NOW = Instant.parse("2026-12-20T00:00:00Z")
@@ -75,16 +73,6 @@ private val SMALL = 600.dp
 private const val LARGEST_TYPE = 2f
 
 private const val SCREEN = "screen"
-
-private class MemoryText : SettingsText {
-    private var text: String? = null
-
-    override fun read(): String? = text
-
-    override fun write(text: String) {
-        this.text = text
-    }
-}
 
 /**
  * What a phone can keep of a page while it is away, which is less than a computer can: a list's keys and what a page
@@ -186,25 +174,18 @@ abstract class EveryPageTest(
             val ledgers = testLedgers()
             val store = ledgers.store
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            val vault = inMemoryCredentialVault()
-            val platform =
-                Platform(
-                    deviceName = "Test phone",
-                    currency = "GBP",
-                    places = NamedPlaces(store),
-                    folderSources = { FolderSources(local = { error("No folders") }) },
-                    files = { DatabaseOutside(chooseFile = { null }, showsPaths = false) },
-                )
+            val platform = Platform(currency = "GBP", files = { DatabaseOutside(chooseFile = { null }, showsPaths = false) })
             val app =
-                App(
-                    platform,
-                    JsonLocalSettings(MemoryText()),
-                    store,
-                    vault,
-                    driveProviders({ error("No Drive") }, offered = false),
-                    account = null,
-                    scope,
-                )
+                App(platform) { beforeReplacing ->
+                    testAppParams(
+                        scope,
+                        store,
+                        places = NamedPlaces(store),
+                        deviceName = "Test phone",
+                        clock = Clock.System,
+                        beforeReplacing = beforeReplacing,
+                    )
+                }
             val ledger =
                 app.databases.create(ledgers.location) { made ->
                     generateSampleData(made.database, SampleSize(0), seed = 1, now = NOW)

@@ -7,7 +7,6 @@ import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.mordant.rendering.TextAlign
 import com.github.ajalt.mordant.table.table
-import com.moneymanager.database.di.repositories
 import com.moneymanager.domain.model.accounts.AccountCriteria
 import com.moneymanager.domain.model.accounts.AccountEntry
 import com.moneymanager.domain.model.accounts.Identifier
@@ -90,10 +89,8 @@ internal class AccountsCommand : SuspendingCliktCommand(name = "accounts") {
     override suspend fun run() {
         val criteria = AccountCriteria(owners = owners.toSet(), name = account, includeComparison = includeComparison)
         val accounts =
-            runtime.database.use { ledger ->
-                val snapshot =
-                    ledger.database.repositories.accounts
-                        .snapshot()
+            runtime.database.use { graph ->
+                val snapshot = graph.accountRepository.snapshot()
                 resolvingNames { snapshot.filter(criteria) }.map { it.toJson() }
             }
         runtime.output.emit(accounts, ListSerializer(AccountJson.serializer())) { rows ->
@@ -134,10 +131,8 @@ internal class BalancesCommand : SuspendingCliktCommand(name = "balances") {
                 nonZeroOnly = nonZero,
             )
         val balances =
-            runtime.database.use { ledger ->
-                val snapshot =
-                    ledger.database.repositories.accounts
-                        .snapshot()
+            runtime.database.use { graph ->
+                val snapshot = graph.accountRepository.snapshot()
                 resolvingNames { snapshot.filter(criteria) }.flatMap { entry ->
                     entry.balances.map {
                         AccountBalanceJson(

@@ -16,7 +16,6 @@ import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importer.createEntity
 import com.moneymanager.presenter.core.Place
-import com.moneymanager.presenter.parts.SaveQueues
 import com.moneymanager.presenter.transactions.AddPaymentRef
 import com.moneymanager.presenter.transactions.FormAccount
 import com.moneymanager.presenter.transactions.FormFee
@@ -25,20 +24,16 @@ import com.moneymanager.presenter.transactions.FormPart
 import com.moneymanager.presenter.transactions.PaymentForm
 import com.moneymanager.presenter.transactions.TransactionPages
 import com.moneymanager.presenter.transactions.withPart
-import com.moneymanager.presenter.why.WhyPages
 import com.moneymanager.query.TransactionFilter
 import com.moneymanager.query.TransactionQueries
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
 import com.moneymanager.test.database.onTestDevice
-import com.moneymanager.test.database.withTestLedger
+import com.moneymanager.test.di.withTestGraph
 import com.moneymanager.ui.foundation.AppFrame
 import com.moneymanager.ui.foundation.PaneContent
 import com.moneymanager.ui.foundation.Screens
 import com.moneymanager.ui.screens.why.WhyScreens
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -68,18 +63,12 @@ private class App(
 class PaymentFormScreensTest {
     private fun app(test: suspend App.() -> Unit) =
         runBlocking {
-            withTestLedger { ledger ->
-                val database = ledger.database
+            withTestGraph(NOW) { database ->
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
-                // A ledger in memory has one connection, so everything reads and saves on the thread that asks.
-                val scope = CoroutineScope(Dispatchers.Unconfined)
-                var later = NOW.toEpochMilliseconds()
-                val stamp = { Instant.fromEpochMilliseconds(++later).onTestDevice() }
-                val pages = TransactionPages(ledger, stamp, SaveQueues(scope), dispatcher = Dispatchers.Unconfined)
+                val pages = payments
                 val transactions = TransactionScreens(pages) { TODAY }
-                val why = WhyScreens(WhyPages(ledger, stamp), transactions)
+                val why = WhyScreens(why, transactions)
                 App(database, pages, MutableStateFlow("0"), why, transactions).test()
-                scope.cancel()
             }
         }
 

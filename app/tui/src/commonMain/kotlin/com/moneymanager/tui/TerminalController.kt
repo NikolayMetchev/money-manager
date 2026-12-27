@@ -4,7 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import co.touchlab.kermit.Logger
-import com.moneymanager.query.StatusQueries
 import com.moneymanager.tasks.TaskManager
 import com.moneymanager.terminal.TasksInterruptedException
 import kotlinx.coroutines.CancellationException
@@ -92,7 +91,15 @@ class TerminalController(
                                 val session = Session(opened, TaskManager(this), this, ::open)
                                 val ledger = checkNotNull(opened.databases.current.value)
                                 val locked = opened.cloud.binding(ledger.location)?.behind == true
-                                if (!locked && !StatusQueries(ledger.database).status().setUp) session.open(WizardRef)
+                                if (!locked &&
+                                    !session
+                                        .pages(ledger)
+                                        .statusQueries
+                                        .status()
+                                        .setUp
+                                ) {
+                                    session.open(WizardRef)
+                                }
                                 database = TerminalDatabase(opened, session)
                                 busy = null
                                 leave = leaving.receive()

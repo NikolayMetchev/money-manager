@@ -1,41 +1,18 @@
 package com.moneymanager.tui
 
-import com.moneymanager.apiimporter.HttpTransport
-import com.moneymanager.credentialvault.CredentialVault
-import com.moneymanager.csvimporter.FolderScanner
-import com.moneymanager.database.Ledger
-import com.moneymanager.domain.model.Device
-import com.moneymanager.presenter.core.DeviceMemory
-import com.moneymanager.presenter.imports.FolderSources
-import com.moneymanager.presenter.wizard.Places
-import com.moneymanager.remotestorage.RemoteStorageProviderFactory
-import com.moneymanager.remotestorage.sync.CloudAccount
-import com.moneymanager.remotestorage.sync.CloudDatabases
-import com.moneymanager.session.Databases
-import com.moneymanager.strategycatalog.Catalogue
+import com.moneymanager.di.AppGraph
 
 /** An open database and what the terminal needs beside it. */
 class OpenDatabase(
-    val databases: Databases,
-    val cloud: CloudDatabases,
-    val vault: CredentialVault,
-    val memory: DeviceMemory,
-    val device: () -> Device,
-    val http: () -> HttpTransport,
-    /** Looks through the import folders, on this device and on Google Drive. */
-    val scanner: (Ledger, Device) -> FolderScanner,
-    /** Opens folders to browse and to find files in. */
-    val folders: FolderSources,
+    val app: AppGraph,
     /** Takes the password of the copy in the cloud until one opens it. */
     val unlockCloud: suspend () -> Unit,
-    /** The cloud that a database can be shared through or kept in, or null where there is none. */
-    val account: CloudAccount?,
-    val providers: RemoteStorageProviderFactory,
-    val catalogue: () -> Catalogue,
-    /** Where new databases go. */
-    val places: Places,
-    val computersName: String,
-)
+) {
+    val databases get() = app.databases
+    val cloud get() = app.cloud
+    val vault get() = app.vault
+    val memory get() = app.memory
+}
 
 /**
  * How the terminal opens and closes databases. The command line supplies it, so that `mm tui` follows the same rules as

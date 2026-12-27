@@ -2,6 +2,10 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
 # gazelle:kmp_targets linuxArm64 linuxX64 macosArm64 mingwX64
+# gazelle:kmp_export //app/di/params
+# gazelle:kmp_keep_dep //app/model/repository/read
+# gazelle:kmp_export //app/session
+# gazelle:kmp_keep_dep //app/presenter/ledger
 # gazelle:kmp_plugins compose
 # The native tests open a database each and take 7 minutes on Linux and more than 15 on a macOS runner.
 # gazelle:kmp_test_size enormous
@@ -11,6 +15,10 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 kmp_library(
     name = "tui",
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    keep_deps = [
+        "//app/model/repository/read",
+        "//app/presenter/ledger",
+    ],
     native_targets = [
         "linuxArm64",
         "linuxX64",
@@ -19,14 +27,18 @@ kmp_library(
     ],
     plugins = ["compose"],
     visibility = ["//visibility:public"],
+    exports = [
+        "//app/di/params",
+        "//app/session",
+    ],
     deps = [
-        "//app/apiimporter",
         "//app/csvimporter",
         "//app/db/core",
-        "//app/db/di",
+        "//app/di/core",
         "//app/importengineapi",
         "//app/model/accounts",
         "//app/model/core",
+        "//app/model/repository/read",
         "//app/presenter/accounts",
         "//app/presenter/checks",
         "//app/presenter/core",
@@ -45,9 +57,7 @@ kmp_library(
         "//app/presenter/why",
         "//app/presenter/wizard",
         "//app/query",
-        "//app/remotestorage/core",
         "//app/remotestorage/sync",
-        "//app/session",
         "//app/strategycatalog",
         "//app/tasks",
         "//app/terminal",
@@ -83,12 +93,11 @@ kmp_test(
     shard_count = 8,
     deps = [
         "//app/apiimporter",
-        "//app/csvimporter",
         "//app/db/core",
-        "//app/db/di",
+        "//app/db/repository",
+        "//app/di/core",
         "//app/importengineapi",
         "//app/importer",
-        "//app/importfilesource/localfolder",
         "//app/model/accounts",
         "//app/model/core",
         "//app/presenter/accounts",
@@ -101,14 +110,12 @@ kmp_test(
         "//app/presenter/spending",
         "//app/presenter/todo",
         "//app/presenter/transactions",
-        "//app/presenter/wizard",
         "//app/query",
         "//app/remotestorage/sync",
         "//app/sampledata",
-        "//app/session",
-        "//app/strategycatalog",
         "//bazel/kmp/deps:kotlin_test",
         "//test/app/db",
+        "//test/app/di",
         "//test/app/remotestorage",
         "//test/utils/credentialvault",
         "//utils/bigdecimal",

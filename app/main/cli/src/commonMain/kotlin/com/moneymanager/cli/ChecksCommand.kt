@@ -7,22 +7,14 @@ import com.github.ajalt.clikt.core.UsageError
 import com.github.ajalt.clikt.core.requireObject
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.mordant.table.table
-import com.moneymanager.database.Ledger
-import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.di.repositories
-import com.moneymanager.domain.model.ChangeStamp
-import com.moneymanager.domain.model.Device
+import com.moneymanager.di.DatabaseGraph
 import com.moneymanager.domain.model.accounts.AccountKey
-import com.moneymanager.presenter.checks.ChecksPages
 import com.moneymanager.presenter.checks.headline
 import com.moneymanager.presenter.core.BalanceCheckRef
-import com.moneymanager.query.CheckQueries
-import com.moneymanager.query.ToDoQueries
 import com.moneymanager.reconciliation.ComparedLeg
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
-import kotlin.time.Clock
 import kotlin.time.Instant
 
 /** The first page of Checks: each thing that was compared. [says] is how it differs, and is empty if it agrees. */
@@ -100,8 +92,8 @@ internal class ChecksCommand : SuspendingCliktCommand(name = "checks") {
 
     private suspend fun printAll() {
         val checks =
-            runtime.database.use { ledger ->
-                val pages = pages(ledger)
+            runtime.database.use { graph ->
+                val pages = graph.checks
                 val balances = pages.balances(emptySet())
                 val comparisons = pages.comparisons(emptySet())
                 val pay = pages.totals()
@@ -122,16 +114,16 @@ internal class ChecksCommand : SuspendingCliktCommand(name = "checks") {
 
     private suspend fun printAccount() {
         val result =
-            runtime.database.use { ledger ->
+            runtime.database.use { graph ->
                 val entry =
                     resolvingNames {
-                        ledger.database.repositories.accounts
+                        graph.accountRepository
                             .snapshot()
                             .resolveAccount(checkNotNull(account))
                     }
                 val id = (entry.account.key as? AccountKey.Linked)?.id ?: throw UsageError("No statement is of this account")
-                val queries = CheckQueries(ledger.database)
-                val pages = pages(ledger)
+                val queries = graph.checkQueries
+                val pages = graph.checks
                 val checks =
                     queries.statementBalances().filter { it.accountId == id }.map { check ->
                         val page = pages.balance(BalanceCheckRef(id, check.account, check.asset))
@@ -171,11 +163,11 @@ internal class ChecksCommand : SuspendingCliktCommand(name = "checks") {
 
     private suspend fun printComparison(name: String) {
         val result =
-            runtime.database.use { ledger ->
-                val queries = CheckQueries(ledger.database)
+            runtime.database.use { graph ->
+                val queries = graph.checkQueries
                 val names = queries.comparisons()
                 if (name !in names) throw UsageError("No comparison is called $name. There is: ${names.joinToString().ifEmpty { "none" }}")
-                differences(ledger.database, queries, name)
+                differences(graph, name)
             }
         runtime.output.emit(result, ComparisonDiffJson.serializer()) { compared ->
             table {
@@ -190,10 +182,11 @@ internal class ChecksCommand : SuspendingCliktCommand(name = "checks") {
     }
 
     private suspend fun differences(
-        database: LedgerDatabase,
-        queries: CheckQueries,
+        graph: DatabaseGraph,
         name: String,
     ): ComparisonDiffJson {
+        val queries = graph.checkQueries
+        val database = graph.ledger.database
         val compared = queries.comparison(name).compared
         val accounts =
             database.read.queriesQueries
@@ -201,7 +194,7 @@ internal class ChecksCommand : SuspendingCliktCommand(name = "checks") {
                 .awaitAsList()
                 .associate { it.id to it.name }
         val assets =
-            database.repositories.assets
+            graph.assets
                 .assets()
                 .associate { it.id to it.symbol }
 
@@ -211,7 +204,7 @@ internal class ChecksCommand : SuspendingCliktCommand(name = "checks") {
         ) = DifferingJson(day(leg.time), accounts[leg.group].orEmpty(), assets[leg.asset].orEmpty(), leg.amount.toString(), description)
 
         val theirs = compared.onlyTheirs.sortedBy { it.time }
-        val words = ToDoQueries(database).records(theirs.map { it.movement }.distinct()).associateBy { it.id }
+        val words = graph.toDoQueries.records(theirs.map { it.movement }.distinct()).associateBy { it.id }
         val ours = compared.onlyOurs.sortedBy { it.time }
         val legs = queries.legs(ours.map { it.id }).associateBy { it.id }
         return ComparisonDiffJson(
@@ -220,9 +213,6 @@ internal class ChecksCommand : SuspendingCliktCommand(name = "checks") {
             ours.map { line(it, legs[it.id]?.description.orEmpty()) },
         )
     }
-
-    /** The pages only read here, so the stamp of a change is never asked for. */
-    private fun pages(ledger: Ledger) = ChecksPages(ledger) { ChangeStamp(Clock.System.now(), Device("mm", "mm")) }
 
     private fun day(at: Instant): String = at.toLocalDateTime(TimeZone.UTC).date.toString()
 }

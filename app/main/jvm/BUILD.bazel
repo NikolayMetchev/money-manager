@@ -42,6 +42,7 @@ kmp_library(
         "//app/presenter/core",
         "//app/importengineapi",
         "@maven_kmp//:org_slf4j_slf4j_api",
+        "//app/di/params",
     ],
     jvm_srcs = glob(["src/main/kotlin/**/*.kt"]),
     plugins = ["compose"],

@@ -1,5 +1,6 @@
 load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
 load("@rules_kotlin//kotlin:core.bzl", "define_kt_toolchain", "kt_kotlinc_options")
+load("//bazel/kmp/plugins:plugins.bzl", "PLUGIN_ORDER")
 
 bzl_library(
     name = "defs",
@@ -12,6 +13,7 @@ kt_kotlinc_options(
     name = "kotlinc_options",
     # allWarningsAsErrors.
     warn = "error",
+    x_compiler_plugin_order = PLUGIN_ORDER,
     x_expect_actual_classes = True,
     # Gradle's default; rules_kotlin's is "class".
     x_lambdas = "indy",
@@ -23,7 +25,7 @@ define_kt_toolchain(
     # unused half is //bazel/kmp/checks's kmp_unused_deps: rules_kotlin's also counts what a dep re-exports.
     experimental_strict_kotlin_deps = "error",
     # Downstream compiles see ABI jars, so a body-only change doesn't recompile dependents. The ABI keeps
-    # Compose's $stable fields; a module whose dependents need
+    # Metro's contribution hints (metro/hints) and Compose's $stable fields; a module whose dependents need
     # more opts out with `tags = ["kt_abi_plugin_incompatible"]` on its kmp_library.
     experimental_use_abi_jars = True,
     # .bazelrc's java_language_version, which repo-scripts repin bytecode sets: the JDK's, or the newest the

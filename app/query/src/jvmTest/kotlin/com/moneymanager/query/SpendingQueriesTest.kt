@@ -2,7 +2,7 @@ package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.di.repositories
+import com.moneymanager.database.repository.repositories
 import com.moneymanager.domain.model.ImportRecord
 import com.moneymanager.domain.model.LineAccount
 import com.moneymanager.domain.model.TransactionIdentifier

@@ -5,7 +5,7 @@ import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.CategoryChange
 import com.moneymanager.database.Ledger
 import com.moneymanager.database.TransactionVersion
-import com.moneymanager.database.di.repositories
+import com.moneymanager.database.repository.repositories
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.importdirectory.Change
 import com.moneymanager.importdirectory.previewOnCopy

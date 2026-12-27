@@ -127,7 +127,7 @@ internal class TryStrategyCommand : SuspendingCliktCommand(name = "try-strategy"
         }
 
     private suspend fun stored(wanted: String): Strategy {
-        val stored = runtime.database.use { ledger -> StrategyFiles(ledger.database).stored() }
+        val stored = runtime.database.use { graph -> StrategyFiles(graph.ledger.database).stored() }
         return when (val found = stored.firstOrNull { it.name == wanted }) {
             is StoredStrategy.Readable -> found.strategy
             is StoredStrategy.Unreadable -> throw UsageError("""The strategy "$wanted" can't be read: ${found.problems.joinToString()}""")

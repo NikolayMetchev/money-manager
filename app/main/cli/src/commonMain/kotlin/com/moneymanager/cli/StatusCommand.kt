@@ -10,7 +10,6 @@ import com.moneymanager.credentialvault.FileVaultStorage
 import com.moneymanager.credentialvault.VaultState
 import com.moneymanager.credentialvault.vaultPathBesideDatabaseFile
 import com.moneymanager.localsettings.LocalSettings
-import com.moneymanager.query.StatusQueries
 import kotlinx.coroutines.flow.first
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -77,7 +76,7 @@ internal class StatusCommand(
                     session.cloud.check(ledger)
                 }
                 val binding = session.cloud.binding(ledger.location)
-                val held = StatusQueries(ledger.database).status()
+                val held = session.database().statusQueries.status()
                 val counts = held.counts
                 StatusJson(
                     version = runtime.version,

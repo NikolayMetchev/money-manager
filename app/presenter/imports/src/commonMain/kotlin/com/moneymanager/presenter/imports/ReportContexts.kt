@@ -1,7 +1,7 @@
 package com.moneymanager.presenter.imports
 
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.di.repositories
+import com.moneymanager.database.repository.repositories
 import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.query.SourceQueries
 

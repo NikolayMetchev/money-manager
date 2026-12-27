@@ -34,7 +34,7 @@ load(":optional.bzl", "ANDROID_ONLY", "JVM_ONLY", "NATIVE_ONLY", "WEB_ONLY")
 load(":resources.bzl", "kmp_resource_jar")
 load(":web.bzl", "kt_web_klib", "kt_web_test_program")
 load(":native.bzl", "BUILDS_ON", "FAMILIES", "REMOTE_TEST_PLATFORMS", "RUNS_ON", "konan_static_library", "kt_native_cinterop", "kt_native_executable", "kt_native_klib", "kt_native_test_binary")
-load("//bazel/kmp/plugins:plugins.bzl", "plugin_labels")
+load("//bazel/kmp/plugins:plugins.bzl", "plugin_exports", "plugin_labels")
 load("//bazel/kmp/android:apk.bzl", "android_apk")
 load("//bazel/kmp/android:device_test.bzl", "INSTRUMENTATION_RUNNER", "android_device_test")
 load("@android_sdk//:versions.bzl", "COMPILE_SDK", "MIN_SDK")
@@ -290,7 +290,7 @@ def kmp_library(
         jvm_android_exports: `jvmAndroidMain` `api` dependencies.
         jvm_exports: `jvmMain` `api` dependencies.
         android_exports: `androidMain` `api` dependencies.
-        plugins: compiler plugins by name (`serialization`, `compose`, `mappie`; see
+        plugins: compiler plugins by name (`serialization`, `compose`, `metro`, `mappie`; see
             //bazel/kmp/plugins:plugins.bzl), applied on every platform with the runtime they bring.
         sqldelight: a `sqldelight_library` whose generated Kotlin joins `commonMain`. The SQLDelight runtime
             becomes an `api` dependency, as the SQLDelight Gradle plugin makes it.
@@ -402,6 +402,8 @@ def kmp_library(
                 visibility = ["//visibility:private"],
             )
         jvm_android_exports = jvm_android_exports + [":" + name + "_sqldelight"]
+    brought = plugin_exports(plugins)
+    exports = exports + [d for d in brought if d not in exports]
     deps = [d for d in deps if d not in exports]
     if jvm:
         kt_jvm_library(
@@ -660,6 +662,7 @@ def kmp_test(
     declared = deps + jvm_android_deps + jvm_deps
     android_deps = jvm_android_deps + android_deps
     jvm_deps = jvm_android_deps + jvm_deps
+    deps = deps + plugin_exports(plugins)
     # Tests with only native sources have no JVM test, as KGP's jvmTest finds no sources (utils/sqlite3).
     if fragments.srcs:
         lib = name + "_jvm_lib"
@@ -699,7 +702,7 @@ def kmp_test(
         )
         _jvm_test(name + "_android", lib, size, flaky, shard_count, [], data, [Label("//bazel/kmp/android:mockable_android_jar")], ANDROID_ONLY)
     if device_srcs:
-        _device_test(name, associate, device_srcs, plugins = plugins, deps = device_deps,
+        _device_test(name, associate, device_srcs, plugins = plugins, deps = device_deps + plugin_exports(plugins),
                      manifest = device_manifest, resources = device_resources)
     if forbidden_deps:
         _forbidden_deps(

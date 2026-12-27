@@ -21,7 +21,6 @@ import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.csvimporter.readFile
 import com.moneymanager.database.LedgerOpenException
 import com.moneymanager.domain.model.AccountRecord
-import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.Fact
 import com.moneymanager.files.lastModifiedEpochMs
 import com.moneymanager.files.readBytes
@@ -48,7 +47,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.files.Path
 import java.awt.GraphicsEnvironment
-import kotlin.time.Clock
 import kotlin.time.Instant
 
 private const val TITLE = "Money Manager 2"
@@ -108,7 +106,7 @@ private suspend fun run(
     try {
         if (files.isNotEmpty()) {
             val ledger = checkNotNull(app.databases.current.value) { "Files are added to a database that is open. Name one with --db." }
-            ledger.database.applyRequest(ImportRequest(files, ChangeStamp(Clock.System.now(), app.device()))).requireSaved()
+            ledger.database.applyRequest(ImportRequest(files, app.stamp)).requireSaved()
         }
         // The installer's smoke test waits for this line.
         logger.i { "Money Manager started" }

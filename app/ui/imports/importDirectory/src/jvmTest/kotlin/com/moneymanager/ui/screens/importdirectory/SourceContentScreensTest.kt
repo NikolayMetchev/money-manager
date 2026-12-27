@@ -15,20 +15,15 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runComposeUiTest
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
-import com.moneymanager.apiimporter.HttpTransport
-import com.moneymanager.credentialvault.testing.unlockedCredentialVault
 import com.moneymanager.csvimporter.FileReading
-import com.moneymanager.csvimporter.FolderScanner
 import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.csvimporter.readFile
 import com.moneymanager.database.Ledger
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.applyRequest
-import com.moneymanager.importfilesource.ImportFileSource
 import com.moneymanager.presenter.imports.ContentView
 import com.moneymanager.presenter.imports.ListState
-import com.moneymanager.presenter.imports.Outside
 import com.moneymanager.presenter.imports.RunState
 import com.moneymanager.presenter.imports.Runs
 import com.moneymanager.presenter.imports.SourceFilter
@@ -38,15 +33,11 @@ import com.moneymanager.query.SourceState
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
 import com.moneymanager.strategycatalog.StrategyFiles
-import com.moneymanager.tasks.TaskManager
-import com.moneymanager.test.database.TEST_DEVICE
 import com.moneymanager.test.database.onTestDevice
-import com.moneymanager.test.database.withTestLedger
+import com.moneymanager.test.di.unlockedVault
+import com.moneymanager.test.di.withTestGraph
 import com.moneymanager.ui.foundation.AppFrame
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -57,7 +48,6 @@ import kotlin.time.Instant
 
 private val NOW = Instant.parse("2026-12-20T00:00:00Z")
 private const val NEW_LINE = "\n"
-private val noFolders: suspend (String) -> ImportFileSource = { error("No folders") }
 
 /** A one page PDF with [lines], written out by hand. */
 private fun pdf(lines: List<String>): ByteArray {
@@ -138,28 +128,14 @@ private fun shown(
     filter: SourceFilter = SourceFilter(),
     test: suspend ComposeUiTest.(Shown) -> Unit,
 ) = runBlocking {
-    withTestLedger { ledger ->
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        try {
-            val vault = unlockedCredentialVault()
-            val runs =
-                Runs(
-                    ledger,
-                    { TEST_DEVICE },
-                    TaskManager(scope),
-                    Outside(vault, { HttpTransport { error("No server in this test") } }) { device ->
-                        FolderScanner(ledger.database, noFolders, noFolders, device)
-                    },
-                )
-            val pages = SourcePages(ledger.database) { TEST_DEVICE }
-            val screens = SourceScreens(pages, runs, vault, remembered = filter)
-            runComposeUiTest {
-                setContent { AppFrame(listOf(screens), changes = ledger.marks()) }
-                onAllNodesWithText("Sources").onFirst().performClick()
-                test(Shown(ledger, pages, runs))
-            }
-        } finally {
-            scope.cancel()
+    withTestGraph(now = NOW, dispatcher = Dispatchers.Default) {
+        val vault = unlockedVault()
+        val pages = sources
+        val screens = SourceScreens(pages, runs, vault, remembered = filter)
+        runComposeUiTest {
+            setContent { AppFrame(listOf(screens), changes = ledger.marks()) }
+            onAllNodesWithText("Sources").onFirst().performClick()
+            test(Shown(ledger, pages, runs))
         }
     }
 }

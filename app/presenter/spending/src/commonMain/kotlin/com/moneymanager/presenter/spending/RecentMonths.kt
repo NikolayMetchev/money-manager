@@ -2,7 +2,7 @@ package com.moneymanager.presenter.spending
 
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.di.repositories
+import com.moneymanager.database.repository.repositories
 import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.domain.model.setup.withAllIn
 import com.moneymanager.presenter.parts.Figure

@@ -4,6 +4,7 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 PLUGINS = [
     "compose",
     "mappie",
+    "metro",
     "serialization",
 ]
 

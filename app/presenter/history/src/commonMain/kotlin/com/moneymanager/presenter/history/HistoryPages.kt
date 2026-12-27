@@ -2,7 +2,7 @@ package com.moneymanager.presenter.history
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.di.repositories
+import com.moneymanager.database.repository.repositories
 import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.query.ChangeFacts
 import com.moneymanager.query.ChangeFilter

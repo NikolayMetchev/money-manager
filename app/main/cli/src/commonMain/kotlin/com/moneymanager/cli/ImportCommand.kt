@@ -25,7 +25,6 @@ import com.moneymanager.importdirectory.prepareFolders
 import com.moneymanager.importdirectory.prepareReadAgain
 import com.moneymanager.importdirectory.previewToSaveAtOnce
 import com.moneymanager.query.FolderEntry
-import com.moneymanager.query.SetupQueries
 import com.moneymanager.strategycatalog.StoredStrategy
 import com.moneymanager.strategycatalog.StrategyFiles
 import com.moneymanager.tasks.TaskManager
@@ -257,7 +256,7 @@ private suspend fun CliRuntime.runImport(
     database.session { session ->
         val run = ImportRun.start(session.ledger, platform.device())
         // Names are looked up before any task starts, so that a mistyped one is only a usage error.
-        val folders = resolve(SetupQueries(session.ledger.database).folders(), folderNames, "import folder") { it.name }
+        val folders = resolve(session.database().setupQueries.folders(), folderNames, "import folder") { it.name }
         val strategies = session.apiStrategies(strategyNames)
         coroutineScope {
             val manager = TaskManager(this)

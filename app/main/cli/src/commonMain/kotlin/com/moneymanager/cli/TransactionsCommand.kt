@@ -11,15 +11,13 @@ import com.github.ajalt.clikt.parameters.types.int
 import com.github.ajalt.clikt.parameters.types.restrictTo
 import com.github.ajalt.mordant.rendering.TextAlign
 import com.github.ajalt.mordant.table.table
-import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.di.repositories
+import com.moneymanager.di.DatabaseGraph
 import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.domain.model.accounts.AssetRef
 import com.moneymanager.query.MAX_PAGE_ROWS
 import com.moneymanager.query.PageAnchor
 import com.moneymanager.query.TransactionFilter
 import com.moneymanager.query.TransactionPosition
-import com.moneymanager.query.TransactionQueries
 import com.moneymanager.query.parseDate
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -57,16 +55,15 @@ internal class TransactionsCommand : SuspendingCliktCommand(name = "transactions
 
     override suspend fun run() {
         val [rows, next] =
-            runtime.database.use { ledger ->
-                val database = ledger.database
+            runtime.database.use { graph ->
                 val key =
                     account?.let { ref ->
-                        val snapshot = database.repositories.accounts.snapshot()
+                        val snapshot = graph.accountRepository.snapshot()
                         resolvingNames { snapshot.resolveAccount(ref) }.account.key
                     }
-                val filter = TransactionFilter(key, from, to, asset?.let { resolveAsset(database, it) })
+                val filter = TransactionFilter(key, from, to, asset?.let { resolveAsset(graph, it) })
                 val anchor = cursor?.let { PageAnchor.Older(it) } ?: PageAnchor.Newest
-                val page = TransactionQueries(database).page(filter, limit, anchor)
+                val page = graph.transactionQueries.page(filter, limit, anchor)
                 page.rows.map { row ->
                     TransactionJson(row.id, row.date, row.description, row.voidReason, row.legs.map { it.toJson() })
                 } to page.older?.encode()
@@ -94,7 +91,7 @@ internal class TransactionsCommand : SuspendingCliktCommand(name = "transactions
     }
 
     private suspend fun resolveAsset(
-        database: LedgerDatabase,
+        graph: DatabaseGraph,
         ref: AssetRef,
     ): AssetKey =
         when (ref) {
@@ -104,7 +101,7 @@ internal class TransactionsCommand : SuspendingCliktCommand(name = "transactions
 
             is AssetRef.Symbol -> {
                 val known =
-                    database.repositories.assets
+                    graph.assets
                         .assets()
                         .filter { it.symbol.equals(ref.symbol, ignoreCase = true) }
                 if (known.size > 1) {
@@ -113,7 +110,7 @@ internal class TransactionsCommand : SuspendingCliktCommand(name = "transactions
                 }
                 known.singleOrNull()?.let { AssetKey.Linked(it.id) }
                     // An asset that amounts only name.
-                    ?: database.repositories.accounts
+                    ?: graph.accountRepository
                         .snapshot()
                         .availableAssets
                         .firstOrNull { it.symbol.equals(ref.symbol, ignoreCase = true) }

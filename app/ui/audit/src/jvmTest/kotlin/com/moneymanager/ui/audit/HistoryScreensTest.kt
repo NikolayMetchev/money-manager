@@ -13,12 +13,10 @@ import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.importer.createCategory
 import com.moneymanager.presenter.core.Place
-import com.moneymanager.presenter.history.ChangePages
-import com.moneymanager.presenter.history.HistoryPages
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
 import com.moneymanager.test.database.onTestDevice
-import com.moneymanager.test.database.withTestLedger
+import com.moneymanager.test.di.withTestGraph
 import com.moneymanager.ui.components.LocalWriteLock
 import com.moneymanager.ui.foundation.AppFrame
 import kotlinx.coroutines.CoroutineScope
@@ -45,14 +43,11 @@ class HistoryScreensTest {
         test: ComposeUiTest.() -> Unit,
     ) {
         runBlocking {
-            withTestLedger { ledger ->
-                val database = ledger.database
+            withTestGraph(NOW) { database ->
                 if (sample) generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
-                var later = 0L
-                val stamp = { Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice() }
-                seed(database, stamp())
+                seed(database, NOW.onTestDevice())
                 val screens =
-                    HistoryScreens(HistoryPages(database), ChangePages(ledger, stamp), CoroutineScope(Dispatchers.Unconfined))
+                    HistoryScreens(history, changes, CoroutineScope(Dispatchers.Unconfined))
                 runComposeUiTest {
                     setContent {
                         CompositionLocalProvider(LocalWriteLock provides locked) { AppFrame(listOf(screens), Place.HISTORY) }

@@ -23,18 +23,15 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.moneymanager.presenter.accounts.AccountRef
-import com.moneymanager.presenter.accounts.AccountsPages
 import com.moneymanager.presenter.accounts.Payment
 import com.moneymanager.presenter.accounts.PaymentFilter
 import com.moneymanager.presenter.accounts.PaymentWindow
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.parts.PageAction
-import com.moneymanager.presenter.why.WhyPages
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
-import com.moneymanager.test.database.onTestDevice
-import com.moneymanager.test.database.withTestLedger
+import com.moneymanager.test.di.withTestGraph
 import com.moneymanager.ui.components.LocalWriteLock
 import com.moneymanager.ui.components.PageColumn
 import com.moneymanager.ui.components.TextAction
@@ -44,7 +41,6 @@ import com.moneymanager.ui.foundation.Screens
 import com.moneymanager.ui.screens.why.EntityEvidence
 import com.moneymanager.ui.screens.why.WhyScreens
 import kotlinx.coroutines.runBlocking
-import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.time.Instant
 
@@ -67,17 +63,14 @@ class AccountsScreensTest {
         test: ComposeUiTest.() -> Unit,
     ) {
         runBlocking {
-            withTestLedger { ledger ->
-                val database = ledger.database
+            withTestGraph(NOW) { database ->
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
-                var later = 0L
-                val stamp = { Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice() }
-                val pages = AccountsPages(ledger, { LocalDate(2026, 12, 20) }, stamp)
-                val evidence = EntityEvidence(WhyPages(ledger, stamp))
+                val pages = accounts
+                val evidence = EntityEvidence(why)
                 runComposeUiTest {
                     setContent {
                         CompositionLocalProvider(LocalWriteLock provides lock) {
-                            val why = WhyScreens(WhyPages(ledger, stamp))
+                            val why = WhyScreens(why)
                             AppFrame(listOf(AccountsScreens(pages, evidence), why), Place.ACCOUNTS)
                         }
                     }
@@ -156,10 +149,9 @@ class AccountsScreensTest {
     @Test
     fun `an account opened at a payment has it in sight and marked`() =
         runBlocking {
-            withTestLedger { ledger ->
-                val database = ledger.database
+            withTestGraph(NOW) { database ->
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
-                val pages = AccountsPages(ledger, { LocalDate(2026, 12, 20) }) { NOW.onTestDevice() }
+                val pages = accounts
                 val accounts = pages.list(emptySet())
                 val [account, payments] =
                     accounts.groups
@@ -169,7 +161,7 @@ class AccountsScreensTest {
                         .maxBy { it.second.lines.size }
                 // Far enough down that it isn't in sight unless the list goes to it.
                 val old = payments.lines.filterIsInstance<Payment>().let { it[it.size * 2 / 3] }
-                val evidence = EntityEvidence(WhyPages(ledger) { NOW.onTestDevice() })
+                val evidence = EntityEvidence(why)
                 val leads = LeadsTo(AccountRef(account, at = old.transaction))
                 runComposeUiTest {
                     setContent { AppFrame(listOf(leads, AccountsScreens(pages, evidence))) }

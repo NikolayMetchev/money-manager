@@ -25,7 +25,7 @@ kmp_library(
         "//utils/bigdecimal",
     ],
     deps = [
-        "//app/db/di",
+        "//app/db/repository",
         "//app/model/accounts",
         "//app/presenter/core",
         "//app/query",

@@ -2,6 +2,21 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android web
+# gazelle:kmp_export //app/di/params
+# gazelle:kmp_keep_dep //app/presenter/wizard/di
+# gazelle:kmp_keep_dep //app/presenter/database
+# gazelle:kmp_keep_dep //app/importdirectory
+# gazelle:kmp_keep_dep //app/presenter/spending
+# gazelle:kmp_keep_dep //app/presenter/strategy
+# gazelle:kmp_keep_dep //app/presenter/accounts
+# gazelle:kmp_keep_dep //app/presenter/search
+# gazelle:kmp_keep_dep //app/presenter/overview
+# gazelle:kmp_keep_dep //app/presenter/pay
+# gazelle:kmp_keep_dep //app/presenter/transactions
+# gazelle:kmp_keep_dep //app/presenter/todo
+# gazelle:kmp_keep_dep //app/presenter/setup
+# gazelle:kmp_keep_dep //app/presenter/checks
+# gazelle:kmp_keep_dep //app/presenter/why
 # gazelle:kmp_web_tests false
 # gazelle:kmp_android_host_tests false
 # gazelle:kmp_plugins compose
@@ -26,6 +41,22 @@ kmp_library(
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
     js_deps = ["@maven_kmp//:compose_material3"],
     jvm_deps = ["@maven_kmp//:compose_material3_desktop"],
+    keep_deps = [
+        "//app/importdirectory",
+        "//app/presenter/accounts",
+        "//app/presenter/checks",
+        "//app/presenter/database",
+        "//app/presenter/overview",
+        "//app/presenter/pay",
+        "//app/presenter/search",
+        "//app/presenter/setup",
+        "//app/presenter/spending",
+        "//app/presenter/strategy",
+        "//app/presenter/todo",
+        "//app/presenter/transactions",
+        "//app/presenter/why",
+        "//app/presenter/wizard/di",
+    ],
     metadata_deps = ["@maven_kmp//:compose_material3"],
     plugins = ["compose"],
     visibility = ["//visibility:public"],
@@ -35,6 +66,7 @@ kmp_library(
         "js",
     ],
     exports = [
+        "//app/di/params",
         "//app/importfilesource/core",
         "//app/presenter/core",
         "//app/presenter/parts",
@@ -47,16 +79,15 @@ kmp_library(
         "//app/tasks",
     ],
     deps = [
-        "//app/apiimporter",
         "//app/csvimporter",
         "//app/db/core",
-        "//app/model/core",
+        "//app/di/core",
+        "//app/importdirectory",
         "//app/presenter/accounts",
         "//app/presenter/checks",
         "//app/presenter/database",
         "//app/presenter/history",
         "//app/presenter/imports",
-        "//app/presenter/ledger",
         "//app/presenter/overview",
         "//app/presenter/pay",
         "//app/presenter/search",
@@ -66,8 +97,7 @@ kmp_library(
         "//app/presenter/todo",
         "//app/presenter/transactions",
         "//app/presenter/why",
-        "//app/query",
-        "//app/strategycatalog",
+        "//app/presenter/wizard/di",
         "//app/ui/accounts",
         "//app/ui/audit",
         "//app/ui/cloud",
@@ -88,8 +118,6 @@ kmp_library(
         "//app/ui/wizard",
         "//utils/compose/filePicker",
         "//utils/coroutines",
-        "//utils/credentialvault",
-        "//utils/localsettings",
         "@maven_kmp//:androidx_compose_runtime",
         "@maven_kmp//:compose_ui",
         "@maven_kmp//:kotlinx_coroutines_core",
@@ -105,13 +133,10 @@ kmp_test(
         "//bazel/kmp/deps:compose_desktop_current_os",
         "//bazel/kmp/deps:kotlin_test",
         "//app/sampledata",
-        "//app/presenter/imports",
         "//app/presenter/wizard",
         "//app/ui/database",
         "//app/ui/components",
         "//test/app/db",
-        "//test/utils/credentialvault",
-        "//utils/localsettings",
         "@maven_kmp//:androidx_compose_runtime",
         "@maven_kmp//:androidx_compose_runtime_runtime_saveable",
         "@maven_kmp//:compose_foundation_layout_desktop",
@@ -119,6 +144,7 @@ kmp_test(
         "@maven_kmp//:compose_ui_test_desktop",
         "@maven_kmp//:kotlinx_coroutines_core",
         "//test/app/ui",
+        "//test/app/di",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

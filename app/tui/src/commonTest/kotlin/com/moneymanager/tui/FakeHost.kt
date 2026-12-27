@@ -9,31 +9,25 @@ import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.credentialvault.UnlockRequest
 import com.moneymanager.credentialvault.VaultState
 import com.moneymanager.credentialvault.testing.InMemoryLocalSettings
-import com.moneymanager.credentialvault.testing.inMemoryCredentialVault
-import com.moneymanager.csvimporter.FolderScanner
+import com.moneymanager.di.createAppGraph
 import com.moneymanager.importer.finishSetup
-import com.moneymanager.importfilesource.localfolder.LocalFolderImportFileSource
 import com.moneymanager.presenter.core.DeviceMemory
 import com.moneymanager.presenter.core.LAST_PLACE
 import com.moneymanager.presenter.core.Place
-import com.moneymanager.presenter.imports.FolderSources
-import com.moneymanager.presenter.wizard.Places
 import com.moneymanager.remotestorage.sync.CloudAccount
-import com.moneymanager.remotestorage.sync.CloudDatabases
 import com.moneymanager.remotestorage.testing.InMemoryCloud
-import com.moneymanager.session.Databases
-import com.moneymanager.strategycatalog.Catalogue
-import com.moneymanager.test.database.TEST_DEVICE
 import com.moneymanager.test.database.TestLedgers
 import com.moneymanager.test.database.testLedgers
+import com.moneymanager.test.di.TemporaryPlaces
+import com.moneymanager.test.di.testAppParams
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.io.files.Path
-import kotlinx.io.files.SystemTemporaryDirectory
-import kotlin.random.Random
+import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -56,12 +50,27 @@ internal class FakeHost(
 ) : TerminalHost {
     val store = (startup ?: testLedgers()).store
     private val settings = InMemoryLocalSettings().also { DeviceMemory(it).device[LAST_PLACE] = startsAt }
-    val vault = inMemoryCredentialVault()
-    val closed = mutableListOf<String>()
     val inCloud = InMemoryCloud()
 
     /** Where databases that the app makes go, so that none is made in the app's own folder. */
     val places = TemporaryPlaces()
+
+    private val app =
+        createAppGraph(
+            testAppParams(
+                CoroutineScope(SupervisorJob()),
+                store,
+                settings = settings,
+                cloud = inCloud,
+                account = account,
+                places = places,
+                published = published,
+                deviceName = "This computer",
+                clock = Clock.System,
+            ),
+        )
+    val vault = app.vault
+    val closed = mutableListOf<String>()
 
     override suspend fun withDatabase(
         location: String?,
@@ -69,10 +78,8 @@ internal class FakeHost(
         use: suspend (OpenDatabase) -> Unit,
     ): String? =
         coroutineScope {
-            val cloud = CloudDatabases(store, settings, inCloud, { TEST_DEVICE.name })
-            val databases = Databases(store, settings, cloud)
             val wanted = location ?: checkNotNull(startup) { "No database to open" }.location
-            val opened = if (store.exists(wanted)) databases.open(wanted) else databases.create(wanted)
+            val opened = if (store.exists(wanted)) app.databases.open(wanted) else app.databases.create(wanted)
             vault.bindToDatabase(opened.location)
             if (setUp) opened.database.finishSetup()
             val unlocking =
@@ -88,47 +95,16 @@ internal class FakeHost(
                     }
                 }
             try {
-                use(
-                    OpenDatabase(
-                        databases,
-                        cloud,
-                        vault,
-                        DeviceMemory(settings),
-                        { TEST_DEVICE },
-                        { HttpTransport { error("No server in this test") } },
-                        { ledger, device ->
-                            FolderScanner(ledger.database, { LocalFolderImportFileSource(it) }, { error("No Drive in this test") }, device)
-                        },
-                        FolderSources({ LocalFolderImportFileSource(it) }),
-                        { },
-                        account = account,
-                        providers = inCloud,
-                        catalogue = { Catalogue(published, "https://example.invalid") },
-                        places = places,
-                        computersName = "This computer",
-                    ),
-                )
+                use(OpenDatabase(app) { })
             } finally {
                 unlocking.cancel()
                 closed += opened.location
-                databases.close()
+                app.databases.close()
             }
             "Didn't upload".takeIf { opened.location == refuseClosing }
         }
 
     override fun suggested(): String? = null
-}
-
-/** Files that only the test sees, each name once. */
-internal fun temporaryFile(name: String): String =
-    Path(SystemTemporaryDirectory, "money-manager-${Random.nextLong().toULong()}-$name").toString()
-
-internal class TemporaryPlaces : Places {
-    val made = mutableListOf<String>()
-
-    override suspend fun newLocation(): String = locationFor("money")
-
-    override suspend fun locationFor(name: String): String = temporaryFile("$name.db").also(made::add)
 }
 
 /** Runs the terminal on [startup] in a screen wide enough for a whole test database path. */

@@ -8,6 +8,9 @@
 # .qodana/profile.xml, not excluded here.
 #
 # The recurring defects, referenced by number below:
+#   [1] Metro DI — @Provides functions and @BindingContainer objects are only reached through the graph
+#       Metro generates, so the linter reports them as unused. (.idea/misc.xml marks them as entry points,
+#       but a Bazel-model scan opens the checkout without .idea, so the DI modules are excluded by path.)
 #   [2] Per-module KMP import — the linter resolves each module in isolation, so symbols
 #       consumed from another module (expect/actual counterparts, platform impls wired from
 #       the programs, test fixtures in test/*, parameters whose non-constant callers live elsewhere)
@@ -392,6 +395,31 @@ exclude:
   # fixtures consumed from other modules ([2]); interface-mandated override parameters of fakes and no-op actuals ([4]).
   - name: unused
     paths:
+      # [1] — the DI modules.
+      - app/db/di/src
+      - app/presenter/accounts/di/src
+      - app/presenter/checks/di/src
+      - app/presenter/core/di/src
+      - app/presenter/database/di/src
+      - app/presenter/history/di/src
+      - app/presenter/imports/di/src
+      - app/presenter/ledger/di/src
+      - app/presenter/overview/di/src
+      - app/presenter/pay/di/src
+      - app/presenter/search/di/src
+      - app/presenter/setup/di/src
+      - app/presenter/spending/di/src
+      - app/presenter/status/di/src
+      - app/presenter/strategy/di/src
+      - app/presenter/todo/di/src
+      - app/presenter/transactions/di/src
+      - app/presenter/why/di/src
+      - app/presenter/wizard/di/src
+      - app/query/di/src
+      - app/remotestorage/sync/di/src
+      - app/session/di/src
+      - utils/credentialvault/di/src
+      - app/di/core/src
       # [5] — Android's openInSystemBrowser actual ignores the URL it can't open.
       - utils/browser/src/androidMain/kotlin/com/moneymanager/browser/OpenInSystemBrowser.android.kt
       # revisionId in toDomain is unused by design (positional match for the generated mapper —

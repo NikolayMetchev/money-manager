@@ -18,11 +18,9 @@ import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.core.TransactionRef
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.why.TransactionWhy
-import com.moneymanager.presenter.why.WhyPages
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
-import com.moneymanager.test.database.onTestDevice
-import com.moneymanager.test.database.withTestLedger
+import com.moneymanager.test.di.withTestGraph
 import com.moneymanager.ui.components.LocalWriteLock
 import com.moneymanager.ui.components.PageColumn
 import com.moneymanager.ui.components.TextAction
@@ -61,10 +59,9 @@ class WhyScreensTest {
     @Test
     fun `an amount opens its reasons and they lead to the row of the file`(): Unit =
         runBlocking {
-            withTestLedger { ledger ->
-                val database = ledger.database
+            withTestGraph(NOW) { database ->
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
-                val pages = WhyPages(ledger) { NOW.onTestDevice() }
+                val pages = why
                 // A transaction with an amount that a row of a file says.
                 val found: Pair<TransactionWhy, String> =
                     (1L..200L).firstNotNullOf { id ->
