@@ -9,6 +9,12 @@ import com.moneymanager.domain.model.ImportSubLine
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.Standing
 import com.moneymanager.domain.model.TransactionIdentifier
+import com.moneymanager.observationmatcher.Line
+import com.moneymanager.observationmatcher.Movement
+import com.moneymanager.observationmatcher.Record
+import com.moneymanager.observationmatcher.UNIDENTIFIED
+import com.moneymanager.observationmatcher.Via
+import com.moneymanager.observationmatcher.match
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

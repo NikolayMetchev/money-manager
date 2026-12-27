@@ -15,6 +15,10 @@ import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.Standing
 import com.moneymanager.domain.model.StatedFigure
 import com.moneymanager.domain.model.TransactionIdentifier
+import com.moneymanager.observationmatcher.Line
+import com.moneymanager.observationmatcher.Movement
+import com.moneymanager.observationmatcher.Record
+import com.moneymanager.observationmatcher.pairRecords
 import kotlin.time.Instant
 
 internal suspend fun MoneyManagerDatabase.storedRecords(

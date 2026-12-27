@@ -4,6 +4,16 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.Standing
 import com.moneymanager.domain.model.TransactionIdentifier
+import com.moneymanager.observationmatcher.Decided
+import com.moneymanager.observationmatcher.Line
+import com.moneymanager.observationmatcher.Matched
+import com.moneymanager.observationmatcher.Movement
+import com.moneymanager.observationmatcher.Record
+import com.moneymanager.observationmatcher.RecordDecisions
+import com.moneymanager.observationmatcher.UNIDENTIFIED
+import com.moneymanager.observationmatcher.Word
+import com.moneymanager.observationmatcher.matchAll
+import com.moneymanager.observationmatcher.plain
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus

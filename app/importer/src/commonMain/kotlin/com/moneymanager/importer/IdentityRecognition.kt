@@ -4,6 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.observationmatcher.nameKey
 import com.moneymanager.regex.PortableRegex
 import com.moneymanager.regex.compileRegex
 import com.moneymanager.regex.firstMatch

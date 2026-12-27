@@ -1,12 +1,12 @@
 package com.moneymanager.presenter.checks
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.importer.ComparedLeg
 import com.moneymanager.presenter.parts.TypedAmount
 import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.presenter.parts.figure
 import com.moneymanager.presenter.parts.typedAmount
 import com.moneymanager.presenter.parts.typedDate
+import com.moneymanager.reconciliation.ComparedLeg
 import kotlinx.datetime.LocalDate
 
 /** Which events of a comparison are shown. Dates and amounts include both ends, and amounts are without a sign. */

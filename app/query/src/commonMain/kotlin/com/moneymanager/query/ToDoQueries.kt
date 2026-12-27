@@ -17,7 +17,6 @@ import com.moneymanager.importer.NotListed
 import com.moneymanager.importer.OpenGap
 import com.moneymanager.importer.QuestionKind
 import com.moneymanager.importer.QuestionRef
-import com.moneymanager.importer.SuggestionKind
 import com.moneymanager.importer.Suggestions
 import com.moneymanager.importer.UnexplainedPay
 import com.moneymanager.importer.closedQuestions
@@ -28,6 +27,7 @@ import com.moneymanager.importer.putOffQuestions
 import com.moneymanager.importer.suggestions
 import com.moneymanager.importer.unexplainedPay
 import com.moneymanager.importer.unreadableQuestion
+import com.moneymanager.observationmatcher.SuggestionKind
 import kotlinx.datetime.LocalDate
 import tech.mappie.api.ObjectMappie
 

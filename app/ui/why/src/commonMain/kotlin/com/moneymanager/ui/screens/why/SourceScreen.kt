@@ -223,7 +223,7 @@ private fun Item(
 
 /** A name and its value. A marked one has a bar beside it, and says so to a screen reader. */
 @Composable
-internal fun Named(
+fun Named(
     name: String,
     value: String,
     marked: Boolean,

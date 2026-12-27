@@ -1,4 +1,4 @@
-package com.moneymanager.importer
+package com.moneymanager.observationmatcher
 
 import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.AccountRecord
@@ -10,7 +10,7 @@ private const val GB_IBAN_LENGTH = 22
 private const val GB_SORT_CODE_START = 8
 private const val GB_ACCOUNT_NUMBER_START = 14
 
-internal fun nameKey(name: String): String =
+fun nameKey(name: String): String =
     name
         .trim()
         .split(' ', '\t', '\n', '\r')
@@ -18,7 +18,7 @@ internal fun nameKey(name: String): String =
         .joinToString(" ")
         .lowercase()
 
-internal fun AccountIdentifier.normalised(): AccountIdentifier =
+fun AccountIdentifier.normalised(): AccountIdentifier =
     when (this) {
         is AccountIdentifier.BankAccount -> {
             copy(country = country.uppercase(), bankCode = bankCode.filterNot { it.isWhitespace() || it == '-' }, number = number.trim())
@@ -51,7 +51,7 @@ internal fun AccountIdentifier.normalised(): AccountIdentifier =
         }
     }
 
-internal fun AccountRecord.displayName(): String =
+fun AccountRecord.displayName(): String =
     names.firstNotNullOfOrNull { it.value.trim().takeIf(String::isNotEmpty) }
         ?: identifiers.firstNotNullOfOrNull { fact ->
             when (val id = fact.value.normalised()) {
@@ -64,7 +64,7 @@ internal fun AccountRecord.displayName(): String =
         } ?: error("An account needs a name or a unique identifier")
 
 /** Equal names alone cannot resolve conflicting identifiers or an ambiguous identity. */
-internal fun recogniseAccount(
+fun recogniseAccount(
     reported: AccountRecord,
     known: List<AccountRecord>,
 ): AccountRecord? {
@@ -78,7 +78,7 @@ internal fun recogniseAccount(
     }
 }
 
-internal fun recognisePerson(
+fun recognisePerson(
     reported: PersonRecord,
     known: List<PersonRecord>,
 ): PersonRecord? {
@@ -114,7 +114,7 @@ private fun AssetIdentifier.publicCode(): String? =
         else -> null
     }
 
-internal fun AssetRecord.displayCode(): String? =
+fun AssetRecord.displayCode(): String? =
     identifiers.firstNotNullOfOrNull { it.value.publicCode() }
         ?: identifiers.firstNotNullOfOrNull { fact ->
             when (val value = fact.value) {

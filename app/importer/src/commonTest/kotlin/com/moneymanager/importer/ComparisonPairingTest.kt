@@ -1,6 +1,9 @@
 package com.moneymanager.importer
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.reconciliation.ComparedLeg
+import com.moneymanager.reconciliation.PairedBy
+import com.moneymanager.reconciliation.pairComparison
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

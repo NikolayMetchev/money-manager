@@ -1,9 +1,9 @@
-package com.moneymanager.importer
+package com.moneymanager.observationmatcher
 
 import com.moneymanager.bigdecimal.BigDecimal
 
 /** The value without an exponent, as sources write it. */
-internal fun BigDecimal.plain(): String {
+fun BigDecimal.plain(): String {
     val text = toString()
     val exponentAt = text.indexOfFirst { it == 'E' || it == 'e' }
     if (exponentAt < 0) return text
@@ -22,7 +22,7 @@ internal fun BigDecimal.plain(): String {
     return if (negative) "-$body" else body
 }
 
-internal fun BigDecimal.decimals(): Int = plain().substringAfter('.', "").length
+fun BigDecimal.decimals(): Int = plain().substringAfter('.', "").length
 
 private fun BigDecimal.truncated(decimals: Int): BigDecimal {
     val text = plain()
@@ -41,7 +41,7 @@ private fun BigDecimal.rounded(decimals: Int): BigDecimal {
 }
 
 /** Sources round differently, so two amounts agree if they do at the decimals both give, cut or rounded. */
-internal fun agreeAtCommonDecimals(
+fun agreeAtCommonDecimals(
     first: BigDecimal,
     second: BigDecimal,
 ): Boolean {
@@ -59,13 +59,12 @@ const val LEDGER_DECIMALS = 18
 fun BigDecimal.fitsLedger(): Boolean = decimals() <= LEDGER_DECIMALS
 
 /** An amount the ledger can't hold is refused, never rounded. */
-internal fun requireFitsLedger(amount: BigDecimal) =
-    require(amount.fitsLedger()) { "An amount has more than $LEDGER_DECIMALS decimal places" }
+fun requireFitsLedger(amount: BigDecimal) = require(amount.fitsLedger()) { "An amount has more than $LEDGER_DECIMALS decimal places" }
 
 private val TWO = BigDecimal("2")
 
 /** The amount × 10^18 as a whole number, the form sub-lines and sub-legs are stored in. */
-internal fun BigDecimal.toLedgerUnits(): String {
+fun BigDecimal.toLedgerUnits(): String {
     requireFitsLedger(this)
     val text = plain()
     val negative = text.startsWith('-')

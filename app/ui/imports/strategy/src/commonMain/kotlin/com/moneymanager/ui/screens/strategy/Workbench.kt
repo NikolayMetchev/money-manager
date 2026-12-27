@@ -199,7 +199,7 @@ private fun Mark(
 
 /** What the chosen row becomes, each part with the number of the rule that gave it. */
 @Composable
-internal fun Record(
+fun Record(
     state: EditorState,
     session: EditorSession,
     onRule: () -> Unit = {},

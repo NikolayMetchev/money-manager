@@ -236,6 +236,8 @@ kmp_modules(
         "//app/strategies:strategies_module",
         "//app/strategycatalog:strategycatalog_module",
         "//app/apiimport:apiimport_module",
+        "//app/observationmatcher:observationmatcher_module",
+        "//app/reconciliation:reconciliation_module",
     ],
     visibility = ["//visibility:public"],
 )

@@ -1,8 +1,9 @@
 package com.moneymanager.importer
 
+import com.moneymanager.observationmatcher.nameKey
 import kotlin.time.Instant
 
-internal data class IdentityReport(
+data class IdentityReport(
     val id: Long,
     val source: Long,
     val producedAt: Instant,
@@ -28,7 +29,7 @@ internal data class IdentityReport(
     val shared get() = identifiers.filter { it.shareable } + identifiers.mapNotNull { it.accountNumber() }
 }
 
-internal class IdentityGroup(
+class IdentityGroup(
     val reports: MutableList<IdentityReport> = mutableListOf(),
     val forced: Long? = null,
 ) {
@@ -182,7 +183,7 @@ internal fun groupIdentities(
     return index.groups.filter { group -> group.reports.any { !it.catalog } }
 }
 
-internal fun IdentityGroup.displayName(): String =
+fun IdentityGroup.displayName(): String =
     reports
         .sortedWith(compareByDescending<IdentityReport> { it.typed }.thenByDescending { it.own }.thenByDescending { it.producedAt })
         .firstNotNullOfOrNull { it.names.firstOrNull() }

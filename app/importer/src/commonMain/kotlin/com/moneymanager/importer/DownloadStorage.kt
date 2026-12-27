@@ -6,6 +6,9 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.database.preserveTransactionVersion
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.Place
+import com.moneymanager.observationmatcher.Line
+import com.moneymanager.observationmatcher.Record
+import com.moneymanager.observationmatcher.recognise
 import kotlinx.serialization.json.Json
 
 private val publicHeaders =
@@ -133,7 +136,7 @@ private fun List<Record>.placedAt(download: DownloadBatch): List<Record> =
         )
     }
 
-internal fun Line.places(items: Map<com.moneymanager.domain.model.SourceRow, Place.JsonPath>): List<Place.JsonPath> =
+fun Line.places(items: Map<com.moneymanager.domain.model.SourceRow, Place.JsonPath>): List<Place.JsonPath> =
     (jsonPaths + rows.mapNotNull(items::get)).distinct()
 
 /** Where each line of the download [source] is, with its response numbered by its place among the requests. */

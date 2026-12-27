@@ -3,6 +3,16 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.observationmatcher.Coverage
+import com.moneymanager.observationmatcher.CoverageKey
+import com.moneymanager.observationmatcher.MATCHING_ORDER
+import com.moneymanager.observationmatcher.Matched
+import com.moneymanager.observationmatcher.Record
+import com.moneymanager.observationmatcher.StatementKey
+import com.moneymanager.observationmatcher.Suggestion
+import com.moneymanager.observationmatcher.coverage
+import com.moneymanager.observationmatcher.matchAll
+import com.moneymanager.observationmatcher.statementKey
 
 // Matching only what a change can reach (import-engine/README.md, "Matching everything, or only what changed"). The answer is
 // that of matching everything, as long as whatever a step of matching asks about two records is one of the relations here.

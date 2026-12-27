@@ -2,6 +2,8 @@ package com.moneymanager.importer
 
 import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.TransactionIdentifier
+import com.moneymanager.observationmatcher.Record
+import com.moneymanager.observationmatcher.pairRecords
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

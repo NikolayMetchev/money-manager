@@ -4,6 +4,8 @@ import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.Fact
 import com.moneymanager.domain.model.PersonRecord
+import com.moneymanager.observationmatcher.recogniseAccount
+import com.moneymanager.observationmatcher.recognisePerson
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

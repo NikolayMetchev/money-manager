@@ -12,8 +12,10 @@ import com.moneymanager.domain.model.Fact
 import com.moneymanager.domain.model.PersonIdentifier
 import com.moneymanager.domain.model.PersonRecord
 import com.moneymanager.domain.model.Place
+import com.moneymanager.observationmatcher.nameKey
+import com.moneymanager.observationmatcher.normalised
 
-internal data class ReportedIdentifier(
+data class ReportedIdentifier(
     val type: String,
     val value: String,
     val shareable: Boolean,

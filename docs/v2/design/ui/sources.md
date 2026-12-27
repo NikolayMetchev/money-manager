@@ -425,7 +425,7 @@ questions about a file. **A file can be dropped anywhere in the app,** and "Add 
 
 ### What has to be added
 
-**There is,** in the engine and `core/imports`:
+**There is,** in the engine and `app/importdirectory`:
 
 - **A report** that says what each payment was and is and which sources caused it, counts each source by payment, lists the
   rows left out and unread, describes the new accounts, has the balances and checks of the accounts with statements, and
@@ -446,7 +446,7 @@ questions about a file. **A file can be dropped anywhere in the app,** and "Add 
 - **A folder file that can't be read is remembered,** and is only fetched and read again when it or the strategies change, or
   when a person asks. One that a person leaves out is in `import_folder_skipped`.
 - **How near a file is** to each strategy is `nearness`, beside `recognise`, and `firstStrategy` gives the strategy that the
-  editor starts from (both in `core/strategy`, `Nearness.kt`). `prepareReadAgain` reads a file as a chosen strategy, or with
+  editor starts from (both in `app/csvimporter`, `Nearness.kt`). `prepareReadAgain` reads a file as a chosen strategy, or with
   pages that a person typed.
 - **A preview is worked out on a copy** of the database, so the pages show what is saved meanwhile. Confirming writes what
   was previewed, without working it out again. If anything was saved in between, it says so and writes nothing.
@@ -455,8 +455,8 @@ questions about a file. **A file can be dropped anywhere in the app,** and "Add 
 (`SourceQueries.overview`), and what is covered (U12a, `SourceQueries.coverage`: for each account the first and last day of
 each source that is its statement, and up to when each download covers), each with a limit in `QuerySpeedTest`. Holes are
 found from these and `checkBalances`. Adding a folder is `addLocalFolder` or `addDriveFolder`, and its settings are in `FolderSettings.kt`
-(`core/engine`). Its page is `FolderPages` (`pages/sources`). The filters are applied to the list by the page
-(`pages/sources`, `SourceFilter`), a source's rows are filtered by `SourceQueries.rowsShown`, its PDF pages are
+(`app/importer`). Its page is `FolderPages` (`app/presenter/imports`). The filters are applied to the list by the page
+(`app/presenter/imports`, `SourceFilter`), a source's rows are filtered by `SourceQueries.rowsShown`, its PDF pages are
 `PdfQueries`, and the tables of a SQLite file are `platformSqliteFiles`. Still to come:
 
 - **The rest of a source's content** (U12e): what [Why](evidence.md#what-has-to-be-added) adds, the rows under the file's

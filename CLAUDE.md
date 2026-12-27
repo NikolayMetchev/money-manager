@@ -155,19 +155,35 @@ workflow because label events start it: any other label's run skips, without can
 
 ## Project Structure
 
-A module is a directory with a `BUILD.bazel` that Gazelle writes. The layers depend downwards only: `screens/` → `pages/`
-→ `core/` → `utils/`.
+A module is a directory with a `BUILD.bazel` that Gazelle writes. Application code is in `app/`, `test/` and `utils/` only, and a module has the path and name v1 gave it where v1 had one.
+The layers depend downwards only: `app/main`, `app/ui` and `app/tui` → `app/presenter` → the rest of `app/` → `utils/`.
 
 | Directory | Holds |
 |---|---|
 | `bazel/` | The build: the Kotlin Multiplatform rules (`bazel/kmp`), the Gazelle extension that writes every `BUILD.bazel` (`bazel/gazelle/kmp`), the Maven resolver and its lockfiles, the module checks — see [`bazel/README.md`](bazel/README.md) |
-| `core/` | Nothing that draws. `model` (the types, `ImportBatch`), `db` (schema, SQL, `LedgerStore`), `engine` (applies an `ImportRequest`, matching and reconciliation), `strategy` (built-in and user strategies, file and API reading, the catalogue), `queries` (the one place pages and commands read the ledger), `session` (`Databases`), `cloud` (`CloudDatabases`), `imports` (folders, downloads, reading again), `sampledata` (a database that shows every feature) |
-| `pages/` | What each page shows and what can be done there, for every front end |
-| `screens/` | How it looks: the Compose screens per page, `parts` and `frame` shared between them, `shell` (the app), and the programs — `desktop`, `android` (with `android-smoketest`), `web`, `cli` (`mm`) and `terminal` (`mm tui`) |
-| `utils/` | Platform helpers that know nothing of transactions: `bigdecimal`, `currency`, `regex` (`compileRegex`, the one way to compile a person's pattern), `files`, `coroutines` (`ioDispatcher`), `archive` (compress and encrypt), `credentialvault`, `localsettings`, `rest` (request signing), `httpclient` (the one place the Ktor engine is chosen), `googledrive`, `remotestorage`, `importfilesource`, `browser`, `computername`, `sqlite3`, `tasks` (`Progress`, `TaskManager`), `terminal` (Mosaic), `humanreadable`, `compose/*`, `parsers/{csv,qif,ofx,xlsx,pdf,ocr}` |
-| `test/` | Test support only: `core`, `screens`, `utils`, and `comparison`, which gives made-up files to the app and checks the balances against those the old app gave (`main`'s, kept in `MainBalances.kt`) |
+| `app/` | The application, listed below |
+| `utils/` | Platform helpers that know nothing of transactions: `bigdecimal`, `currency`, `regex` (`compileRegex`, the one way to compile a person's pattern), `files`, `coroutines` (`ioDispatcher`), `archive` (compress and encrypt), `credentialvault`, `localsettings`, `rest` (request signing), `httpclient` (the one place the Ktor engine is chosen), `browser`, `computername`, `sqlite3`, `humanreadable`, `compose/*`, `parsers/{csv,qif,ofx,xlsx,pdf,ocr}` |
+| `test/` | Test support only: `app` (ledgers, cloud storage and UI checks for tests), `utils`, and `app/comparison`, which gives made-up files to the app and checks the balances against those the old app gave (`main`'s, kept in `MainBalances.kt`) |
 | `tools/` | `crypto-dataset` (the coin list), `strategy-catalog` (the published `v2-catalogue/`), `sample-db` (a database for speed tests), `repo-scripts`, `android-device-test`, `android-studio` |
 | `webpage/` | The Pages site |
+
+`app/` holds, from the bottom:
+
+| Directory | Holds |
+|---|---|
+| `model/` | The types: `model/core`, and `model/rules` (the vocabulary a strategy is written in) |
+| `db/core` | Schema, SQL, `LedgerStore` |
+| `observationmatcher`, `reconciliation` | Which records are one event, and pairing with a comparison source. Neither reads the database |
+| `importer` | The engine: applies an `ImportRequest` |
+| `strategies`, `strategycatalog` | The built-in strategies; a person's own and the published catalogue |
+| `csvimporter`, `apiimporter` | Reading files, and reading APIs |
+| `importdirectory`, `apiimport` | Folders, adding and reading again; downloading from connections |
+| `query` | The one place pages and commands read the ledger |
+| `session`, `remotestorage/` | `Databases`, and its copy in the cloud (`remotestorage/sync`, `CloudDatabases`) with Google Drive |
+| `importfilesource`, `tasks`, `terminal`, `sampledata` | Where files come from, progress of long work, Mosaic parts, a database that shows every feature |
+| `presenter/` | What each page shows and what can be done there, for every front end |
+| `ui/`, `tui` | How it looks: the Compose screens (`ui/core` is the app's shell, `ui/components` and `ui/foundation` are shared), and `mm tui` |
+| `main/` | The programs: `jvm` (desktop), `android` (with `android-smoketest`), `web`, `cli` (`mm`) |
 
 ## Money
 
@@ -221,7 +237,7 @@ a command, option, exit code, env var or release asset name, update it.
 ## UI
 
 Compose Multiplatform with Material 3; the design is [`docs/v2/design/ui`](docs/v2/design/ui/README.md). What a page
-shows and does lives in `pages/`, so `screens/` and the terminal don't each re-derive it. Every dialog, list and control
+shows and does lives in `app/presenter`, so `app/ui` and the terminal don't each re-derive it. Every dialog, list and control
 that two pages use belongs in `app/ui/components`.
 
 ## Development Guidelines

@@ -1,9 +1,9 @@
-package com.moneymanager.importer
+package com.moneymanager.observationmatcher
 
 import com.moneymanager.domain.model.Standing
 
 /** Pairs each record at most once, starting with the strongest surviving evidence. */
-internal fun pairRecords(
+fun pairRecords(
     stored: List<Record>,
     incoming: List<Record>,
     coordinatesValid: Boolean,

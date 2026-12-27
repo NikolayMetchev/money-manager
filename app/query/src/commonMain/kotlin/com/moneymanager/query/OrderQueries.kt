@@ -5,7 +5,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.feeAccountsInForce
 import com.moneymanager.database.sql.MoneyManagerDatabase
-import com.moneymanager.importer.fromLedgerUnits
+import com.moneymanager.observationmatcher.fromLedgerUnits
 
 /** What the newest source says of an order. */
 data class OrderTerms(

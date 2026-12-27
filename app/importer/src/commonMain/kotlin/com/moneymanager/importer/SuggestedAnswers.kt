@@ -4,6 +4,12 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.GapKind
+import com.moneymanager.observationmatcher.DEFAULT_WINDOW
+import com.moneymanager.observationmatcher.Record
+import com.moneymanager.observationmatcher.businessDaysApart
+import com.moneymanager.observationmatcher.feeAccountName
+import com.moneymanager.observationmatcher.recordsFitWindow
+import com.moneymanager.observationmatcher.timeDistance
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 

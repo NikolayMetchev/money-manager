@@ -23,8 +23,8 @@ import com.moneymanager.domain.model.StatedFigure
 import com.moneymanager.domain.model.Unread
 import com.moneymanager.domain.model.rules.LineIs
 import com.moneymanager.domain.model.rules.Strategy
-import com.moneymanager.importer.LEDGER_DECIMALS
-import com.moneymanager.importer.fitsLedger
+import com.moneymanager.observationmatcher.LEDGER_DECIMALS
+import com.moneymanager.observationmatcher.fitsLedger
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlin.time.Instant

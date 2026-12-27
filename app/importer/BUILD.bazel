@@ -9,6 +9,7 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_export //app/db/core
 # gazelle:kmp_export //app/model/core
+# gazelle:kmp_export //app/reconciliation
 # gazelle:kmp_keep_dep @maven_kmp//:sqldelight_sqlite_driver jvmTest
 # gazelle:kmp_android_host_tests false
 
@@ -42,8 +43,10 @@ kmp_library(
     exports = [
         "//app/db/core",
         "//app/model/core",
+        "//app/reconciliation",
     ],
     deps = [
+        "//app/observationmatcher",
         "//utils/bigdecimal",
         "//utils/regex",
         "@maven_kmp//:cryptography_core",
@@ -62,6 +65,7 @@ kmp_test(
     jvm_deps = [
         "@maven_kmp//:sqldelight_sqlite_driver",
         "//app/sampledata",
+        "//app/observationmatcher",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],
@@ -79,6 +83,7 @@ kmp_test(
     deps = [
         "//app/db/core",
         "//app/model/core",
+        "//app/reconciliation",
         "//bazel/kmp/deps:kotlin_test",
         "//test/app/db",
         "//utils/bigdecimal",

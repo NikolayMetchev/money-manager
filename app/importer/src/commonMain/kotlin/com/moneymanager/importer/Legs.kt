@@ -2,6 +2,19 @@ package com.moneymanager.importer
 
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.domain.model.Standing
+import com.moneymanager.observationmatcher.ChosenFact
+import com.moneymanager.observationmatcher.Decided
+import com.moneymanager.observationmatcher.Line
+import com.moneymanager.observationmatcher.Moment
+import com.moneymanager.observationmatcher.Movement
+import com.moneymanager.observationmatcher.Record
+import com.moneymanager.observationmatcher.SubLine
+import com.moneymanager.observationmatcher.UNIDENTIFIED
+import com.moneymanager.observationmatcher.agreeAtCommonDecimals
+import com.moneymanager.observationmatcher.decimals
+import com.moneymanager.observationmatcher.partialSweepOf
+import com.moneymanager.observationmatcher.plain
+import com.moneymanager.observationmatcher.sameAmountAs
 import kotlin.time.Instant
 
 /** A leg worked out from a group of records, and the lines that support it. */

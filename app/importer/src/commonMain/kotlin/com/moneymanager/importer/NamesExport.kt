@@ -12,6 +12,7 @@ import com.moneymanager.domain.model.Fact
 import com.moneymanager.domain.model.PersonIdentifier
 import com.moneymanager.domain.model.PersonRecord
 import com.moneymanager.domain.model.catalogueJson
+import com.moneymanager.observationmatcher.nameKey
 
 /** What a names file holds, said before it is saved: it has the names of people and their account numbers. */
 data class NamesExport(

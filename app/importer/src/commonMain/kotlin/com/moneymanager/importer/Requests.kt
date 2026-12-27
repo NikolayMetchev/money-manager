@@ -5,6 +5,7 @@ import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.EventTime
 import com.moneymanager.domain.model.SourceKey
+import com.moneymanager.observationmatcher.ChosenFact
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate

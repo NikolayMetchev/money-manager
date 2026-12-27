@@ -16,7 +16,7 @@ import com.moneymanager.terminal.fit
  * One line of a page. A line with a [key] can be chosen, and Enter does [open]; the others are only read. Every page of
  * the terminal is a list of these, so that they all move and scroll alike.
  */
-internal data class Line(
+data class Line(
     val text: String,
     val key: Any? = null,
     val style: TextStyle = TextStyle.Unspecified,

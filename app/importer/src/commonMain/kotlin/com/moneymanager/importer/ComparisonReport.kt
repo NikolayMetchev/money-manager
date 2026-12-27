@@ -4,6 +4,9 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.reconciliation.Compared
+import com.moneymanager.reconciliation.ComparedLeg
+import com.moneymanager.reconciliation.pairComparison
 import kotlin.time.Instant
 
 /** What a comparison and our accounts say, paired: see [pairComparison]. Records and decisions are named by their ids. */

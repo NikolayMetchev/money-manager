@@ -32,6 +32,7 @@ kmp_library(
     ],
     deps = [
         "//app/model/core",
+        "//app/observationmatcher",
         "//utils/regex",
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:kotlinx_serialization_json",

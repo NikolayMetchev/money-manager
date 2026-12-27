@@ -3,9 +3,13 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.sql.MoneyManagerDatabase
-import kotlinx.datetime.LocalDate
+import com.moneymanager.observationmatcher.ChosenFact
+import com.moneymanager.observationmatcher.Decided
+import com.moneymanager.observationmatcher.Moment
+import com.moneymanager.observationmatcher.RecordDecisions
+import com.moneymanager.observationmatcher.Word
+import com.moneymanager.observationmatcher.fromLedgerUnits
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
@@ -72,9 +76,6 @@ internal suspend fun MoneyManagerDatabase.decisionsInForce(): DecisionsInForce {
             .toSet()
     return DecisionsInForce(amounts, accounts, assets, chosen, records, exchanged)
 }
-
-/** A date with no time is kept as the start of that day in UTC, so it reads back as the same day everywhere. */
-internal fun timestampOf(date: LocalDate): Long = date.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
 
 internal fun dateOf(timestamp: Long): String =
     Instant

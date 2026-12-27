@@ -31,6 +31,7 @@ kmp_library(
     deps = [
         "//app/importdirectory",
         "//app/model/core",
+        "//app/observationmatcher",
         "//app/presenter/core",
         "//app/presenter/imports",
         "//app/presenter/parts",

@@ -23,6 +23,7 @@ import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.Standing
 import com.moneymanager.domain.model.StatedFigure
 import com.moneymanager.domain.model.TransactionIdentifier
+import com.moneymanager.observationmatcher.plain
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.DateTimeUnit

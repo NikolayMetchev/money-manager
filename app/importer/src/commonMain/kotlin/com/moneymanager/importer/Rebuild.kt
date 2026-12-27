@@ -5,6 +5,11 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.preserveTransactionVersion
 import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.observationmatcher.Moment
+import com.moneymanager.observationmatcher.Movement
+import com.moneymanager.observationmatcher.SubLine
+import com.moneymanager.observationmatcher.fromLedgerUnits
+import com.moneymanager.observationmatcher.toLedgerUnits
 
 internal suspend fun MoneyManagerDatabase.matchedRecordSets(): Map<Set<Long>, Long> =
     ledgerQueries

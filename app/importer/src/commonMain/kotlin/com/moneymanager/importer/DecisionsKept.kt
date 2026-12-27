@@ -7,6 +7,7 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.sql.Record_line
 import com.moneymanager.database.sql.Transaction_record
+import com.moneymanager.observationmatcher.ChosenFact
 
 /**
  * Removing a source keeps its decisions where it can (history.md, "Decisions"). One about a line moves to another live

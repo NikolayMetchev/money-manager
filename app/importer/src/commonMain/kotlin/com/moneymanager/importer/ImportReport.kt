@@ -7,6 +7,7 @@ import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.sql.ReportLegs
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.Unread
+import com.moneymanager.observationmatcher.plain
 import kotlin.time.Instant
 
 enum class RequestStatus {

@@ -1,6 +1,6 @@
 package com.moneymanager.presenter.why
 
-import com.moneymanager.importer.ChosenFact
+import com.moneymanager.observationmatcher.ChosenFact
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.query.AccountKey
 

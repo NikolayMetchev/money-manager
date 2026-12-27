@@ -296,7 +296,7 @@ they have this". A link to one event opens the parts that it is in, and marks it
 | Which comparisons there are | `CheckQueries.comparisons` | 1 second |
 | One comparison | `CheckQueries.comparison`. A trial with 60,000 events of theirs and 100,000 transactions of ours took under 2 seconds | 10 seconds |
 | One total | `CheckQueries.totals` | 10 seconds for all of them |
-| The app's own check | `integrityProblems` and `foreignKeyProblems` in `core/db`. A trial on 100,000 transactions took 1 second | 10 seconds, in the background |
+| The app's own check | `integrityProblems` and `foreignKeyProblems` in `app/db/core`. A trial on 100,000 transactions took 1 second | 10 seconds, in the background |
 
 **A comparison is worked out as a whole,** as one pair can depend on any other. The page keeps the result, which is only
 numbers, until the database's [mark](../database/history.md#knowing-that-something-changed) changes. Names and descriptions

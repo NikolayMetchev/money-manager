@@ -6,6 +6,7 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.sql.PayLegs
 import com.moneymanager.domain.model.ChangeStamp
+import com.moneymanager.observationmatcher.UNIDENTIFIED
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate

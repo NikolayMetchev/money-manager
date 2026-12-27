@@ -1,11 +1,8 @@
 package com.moneymanager.presenter.checks
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.importer.ComparedLeg
-import com.moneymanager.importer.ComparedPair
 import com.moneymanager.importer.ComparisonReport
 import com.moneymanager.importer.NotComparedReason
-import com.moneymanager.importer.PairedBy
 import com.moneymanager.presenter.core.ComparedEventRef
 import com.moneymanager.presenter.core.TransactionRef
 import com.moneymanager.presenter.parts.Signs
@@ -15,6 +12,9 @@ import com.moneymanager.presenter.transactions.FormFee
 import com.moneymanager.presenter.transactions.PaymentForm
 import com.moneymanager.query.CheckLeg
 import com.moneymanager.query.QuestionRecord
+import com.moneymanager.reconciliation.ComparedLeg
+import com.moneymanager.reconciliation.ComparedPair
+import com.moneymanager.reconciliation.PairedBy
 import kotlin.math.abs
 import kotlin.time.Duration
 import kotlin.time.Instant

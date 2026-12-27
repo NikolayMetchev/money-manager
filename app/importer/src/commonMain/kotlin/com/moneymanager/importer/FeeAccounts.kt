@@ -4,9 +4,8 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.database.feeAccountsInForce
 import com.moneymanager.database.sql.MoneyManagerDatabase
-
-/** What the app calls a fee account, until a person names it. */
-internal fun feeAccountName(account: String): String = "$account Fees"
+import com.moneymanager.observationmatcher.Movement
+import com.moneymanager.observationmatcher.feeAccountName
 
 /**
  * The fee account of the account [charged]. If it has none yet, the charged account's id with a minus stands in for the one
@@ -40,7 +39,7 @@ internal suspend fun MoneyManagerDatabase.openFeeAccounts(
     }
 }
 
-private val Movement.awaitsFeeAccount: Boolean get() = accountId != null && accountId < 0
+private val Movement.awaitsFeeAccount: Boolean get() = accountId?.let { it < 0 } == true
 
 /** The fee account of an account as it is after merges, opened if it has none. */
 internal suspend fun MoneyManagerDatabase.feeAccountOf(

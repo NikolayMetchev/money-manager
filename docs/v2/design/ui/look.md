@@ -77,6 +77,6 @@ statement.
 
 ## How the pictures are made
 
-The reusable parts live in `pages/parts` and `screens/parts`. The fonts are embedded so that each platform draws the same letters. Named columns are used for tables such as Checks and the strategy editor.
+The reusable parts live in `app/presenter/parts` and `app/ui/components`. The fonts are embedded so that each platform draws the same letters. Named columns are used for tables such as Checks and the strategy editor.
 
-Run `bazel test --config=rbe //screens/parts:test_jvm` to compare the light, dark and large-type pictures. Run `screens/parts/draw-pictures.sh` to regenerate the pictures after an intentional change.
+Run `bazel test --config=rbe //app/ui/components:test_jvm` to compare the light, dark and large-type pictures. Run `app/ui/components/draw-pictures.sh` to regenerate the pictures after an intentional change.

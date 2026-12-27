@@ -63,7 +63,7 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
   (`-Werror`, JVM 27, indy lambdas). Downstream compiles see ABI jars, which keep what Compose needs.
   `.bazelrc` sets rules_kotlin's strict associates: a test's friend is only its module's jar (otherwise K2
   smart-casts the exports').
-- **Module names**: every JVM and Android compile is named as KGP names it (`screens.desktop_desktop`), because Compose's
+- **Module names**: every JVM and Android compile is named as KGP names it (`app.main.jvm_jvm`), because Compose's
   lambda class names and `internal` members carry it. `app/main/android` is `kmp_main_platform android` (only
   `:android_android`, Kotlin module `android`); `app/main/jvm` is a JVM-only module whose leaf is `src/main` and
   `src/test`.
@@ -295,7 +295,7 @@ it is relative, so it runs under any prefix.
 
 ## Desktop
 
-- **Compose UI**: Compose modules (`screens/*`, `utils/compose/*`) have no native `kmp_targets`. JVM
+- **Compose UI**: Compose modules (`app/ui/*`, `utils/compose/*`) have no native `kmp_targets`. JVM
   classpath resources are one jar per compilation (`kmp_resource_jar`, `kmp/resources.bzl`),
   `src/{common,jvmAndroid,jvm}{Main,Test}/resources` merged with the later source set winning a clash.
   `kmp_test_jvm_flags` are the headless system properties, `kmp_test_flaky true` retries (`flaky`, up to 3 runs). They run on BuildBuddy

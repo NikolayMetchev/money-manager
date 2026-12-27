@@ -8,6 +8,10 @@ import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.EventTime
 import com.moneymanager.domain.model.GapKind
+import com.moneymanager.observationmatcher.Record
+import com.moneymanager.observationmatcher.UNIDENTIFIED
+import com.moneymanager.observationmatcher.requireFitsLedger
+import com.moneymanager.observationmatcher.sameAccountAs
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 
@@ -117,9 +121,6 @@ private fun listedWithoutGap(
                 listed.none { gap in gapNames[it.id].orEmpty() }
         }
 }
-
-internal fun Movement.sameAccountAs(other: Movement): Boolean =
-    if (accountId != null && other.accountId != null) accountId == other.accountId else account == other.account
 
 /**
  * Answers a gap with lines a person typed. The answer is a record of its own, from a source of kind PERSON, so nothing that

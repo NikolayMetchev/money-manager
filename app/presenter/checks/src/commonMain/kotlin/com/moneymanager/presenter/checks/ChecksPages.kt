@@ -16,7 +16,6 @@ import com.moneymanager.importer.BalancePoint
 import com.moneymanager.importer.ComparisonReport
 import com.moneymanager.importer.ImportRequest
 import com.moneymanager.importer.NotComparedReason
-import com.moneymanager.importer.PairedBy
 import com.moneymanager.importer.RequestDecision
 import com.moneymanager.importer.RequestStatus
 import com.moneymanager.importer.TotalPoint
@@ -45,6 +44,7 @@ import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.SourceCoverage
 import com.moneymanager.query.SourceQueries
 import com.moneymanager.query.ToDoQueries
+import com.moneymanager.reconciliation.PairedBy
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate

@@ -1,4 +1,4 @@
-package com.moneymanager.importer
+package com.moneymanager.observationmatcher
 
 import com.moneymanager.bigdecimal.BigDecimal
 import kotlin.math.abs
@@ -20,7 +20,7 @@ internal class LaterSteps(
     val suggestions: List<Suggestion>,
 )
 
-internal data class Suggestion(
+data class Suggestion(
     val kind: SuggestionKind,
     val records: List<Record>,
     val difference: BigDecimal? = null,
@@ -45,7 +45,7 @@ enum class SuggestionKind {
 }
 
 /** Whether a person said that two records are not one event. Such a pair is neither joined nor asked about again. */
-internal fun interface Refused {
+fun interface Refused {
     fun between(
         first: Record,
         second: Record,
@@ -81,13 +81,13 @@ private fun BigDecimal.positive() = this > BigDecimal.ZERO
 private fun total(values: List<BigDecimal>) = values.fold(BigDecimal.ZERO) { sum, value -> sum + value }
 
 /** An own line that says [movement]: its account and asset, and which way the money went. */
-internal fun ownKeys(
+fun ownKeys(
     movement: Movement,
     strategy: String?,
 ): List<LineKey> = movementKeys(LineRole.OWN, movement, movement.amount.positive(), strategy)
 
 /** A claim about the account and asset of [movement]. */
-internal fun claimedKeys(
+fun claimedKeys(
     movement: Movement,
     strategy: String?,
 ): List<LineKey> = movementKeys(LineRole.CLAIMED, movement, null, strategy)
@@ -207,7 +207,7 @@ private fun setsAddingUpTo(
  * The records of one source that step 5 could ever make part of the target, whatever else is matched by then: those of the
  * sets that add up to it, or all of them where there are more than it tries, as then others move up when some are matched.
  */
-internal fun possibleParts(
+fun possibleParts(
     target: Record,
     fromSource: List<Record>,
 ): List<Record> {
@@ -277,7 +277,7 @@ private fun ownsAddUp(
         (!target.trade || agreeAtCommonDecimals(total(parts.map { it.claim.movement.amount }), target.claim.movement.amount))
 
 /** The account and the asset a line is about. */
-internal data class StatementKey(
+data class StatementKey(
     val accountId: Long?,
     val account: String,
     val asset: Any,
@@ -289,18 +289,18 @@ internal data class StatementKey(
  * without that person's statement, unless we have one of the account in another asset: then it is ours, whatever a bank
  * calls its holder.
  */
-internal fun Record.claimIsOpen(statements: Set<StatementKey>): Boolean {
+fun Record.claimIsOpen(statements: Set<StatementKey>): Boolean {
     val key = claim.movement.statementKey()
     return claim.movement.account == UNIDENTIFIED ||
         (key !in statements && (!claim.namesOwner || statements.any { it.accountId == key.accountId && it.account == key.account }))
 }
 
-internal fun Movement.statementKey() = StatementKey(accountId, if (accountId == null) account else "", assetId ?: asset)
+fun Movement.statementKey() = StatementKey(accountId, if (accountId == null) account else "", assetId ?: asset)
 
 /** What the claim says arrived is what [own] says: a fee may have come off on the way. */
 private fun Record.claimSays(own: Movement): Boolean = claim.movement.let { sameAsset(it, own) && it.amount.compareTo(own.amount) == 0 }
 
-internal fun aloneFits(
+fun aloneFits(
     first: Record,
     second: Record,
     open: (Record) -> Boolean,
@@ -375,7 +375,7 @@ private fun amountAndTimeAlone(
     return pairs to records.filter { it !in paired }
 }
 
-internal fun halvesFit(
+fun halvesFit(
     first: Record,
     second: Record,
 ): Boolean {
@@ -454,7 +454,7 @@ private fun namedButDifferent(
 }
 
 /** The namer's claim is about the named record's account, and the named record doesn't name somebody else. */
-internal fun names(
+fun names(
     namer: Record,
     named: Record,
 ): Boolean {
@@ -463,7 +463,7 @@ internal fun names(
         (other.account == UNIDENTIFIED || sameAccountOrName(other, namer.own.movement))
 }
 
-internal fun differenceBetween(
+fun differenceBetween(
     namer: Record,
     named: Record,
 ): Suggestion? {

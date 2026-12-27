@@ -11,7 +11,6 @@ import com.moneymanager.database.Ledger
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.Device
-import com.moneymanager.importer.ComparedLeg
 import com.moneymanager.presenter.checks.ChecksPages
 import com.moneymanager.presenter.checks.headline
 import com.moneymanager.presenter.core.BalanceCheckRef
@@ -20,6 +19,7 @@ import com.moneymanager.query.AccountQueries
 import com.moneymanager.query.CheckQueries
 import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.ToDoQueries
+import com.moneymanager.reconciliation.ComparedLeg
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable

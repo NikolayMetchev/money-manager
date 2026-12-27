@@ -14,6 +14,7 @@ import com.moneymanager.domain.model.PersonIdentifier
 import com.moneymanager.domain.model.PersonRecord
 import com.moneymanager.domain.model.Place
 import com.moneymanager.domain.model.catalogueJson
+import com.moneymanager.observationmatcher.nameKey
 
 /** Keep whole catalogues, but only turn their entries into evidence when another source mentions them. */
 internal suspend fun MoneyManagerDatabase.materialiseCatalogueRecords(kind: String) {

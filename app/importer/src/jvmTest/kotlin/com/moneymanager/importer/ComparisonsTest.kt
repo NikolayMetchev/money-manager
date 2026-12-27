@@ -21,6 +21,9 @@ import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.Standing
 import com.moneymanager.domain.model.TransactionIdentifier
+import com.moneymanager.observationmatcher.plain
+import com.moneymanager.reconciliation.ComparedLeg
+import com.moneymanager.reconciliation.PairedBy
 import com.moneymanager.test.database.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test

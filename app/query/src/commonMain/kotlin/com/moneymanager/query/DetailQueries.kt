@@ -6,7 +6,7 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.importer.TypedRecord
-import com.moneymanager.importer.fromLedgerUnits
+import com.moneymanager.observationmatcher.fromLedgerUnits
 import kotlinx.serialization.json.Json
 
 /** Part of an amount, as an item on a receipt. It never counts by itself. */

@@ -1,4 +1,4 @@
-package com.moneymanager.importer
+package com.moneymanager.observationmatcher
 
 internal data class CandidatePair(
     val first: Int,

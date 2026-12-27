@@ -19,11 +19,13 @@ Status: **for review**. How the [design](../design/) becomes the app, one pull r
 
   | Directory | Holds |
   |---|---|
-  | `core/` | The model, database, engine, strategies, queries and services. Nothing that draws |
-  | `pages/` | What each page shows and what can be done there, for every front end |
-  | `screens/` | How it looks, and the programs |
+  | `app/` | The application: the model, database, engine and services; `presenter/`, what each page shows and does; `ui/`, `tui` and `main/`, how it looks and the programs |
+  | `utils/` | Helpers that know nothing of the application |
+  | `test/` | Test support |
 
-- **What `main` gives is kept as text:** `//test/comparison` gives the same files to v2 and checks the balances against
+  The layout is v1's: a module v1 also had is at its v1 path. [CLAUDE.md](../../../CLAUDE.md#project-structure) lists them.
+
+- **What `main` gives is kept as text:** `//test/app/comparison` gives the same files to v2 and checks the balances against
   those the old app gave.
 
 ## Order
@@ -92,13 +94,13 @@ protected. It would also break every branch and pull request that started from i
 - [x] **G2. [Bring in `main`](#bringing-in-main)** for the first time, and write down how it is done.
 - [x] **G3. An empty new app.** (Its check went with the old app, in X6.) The three directories with their first modules, the check that they don't use old code
   (`//bazel/checks:old_and_new_apart_test`), and a second desktop program that opens an empty window (`bazel run
-  //screens/desktop:app`). Its database is another file, so that it can't touch a real one.
-- [x] **G4. The comparison.** A test (`//test/comparison`) gave the same files to both apps and compared the [balance of
+  //app/main/jvm:app`). Its database is another file, so that it can't touch a real one.
+- [x] **G4. The comparison.** A test (`//test/app/comparison`) gave the same files to both apps and compared the [balance of
   every account and asset](../differences/database/README.md#what-must-not-change). Differences that are intended are listed,
   each with its reason. So are the files that v2 can't read yet, each with the item that changes that. Since X6 it compares with the old app's balances, kept as
   text.
 - [x] **G5. The comparison on real files.** The same, for a folder and an old database on one's own computer: a program,
-  `//test/comparison:real_files`. It also reads the API downloads that the old database kept. The old
+  `//test/app/comparison:real_files`. It also reads the API downloads that the old database kept. The old
   balances are the ones in that database, so they have in them what was done there by hand. It only prints, and nothing of
   it is ever committed.
 - [x] **G6. No test gets lost.** A check failed when a test of the old app was added, or was deleted before something
@@ -140,7 +142,7 @@ made-up transfer throughout. A balance alone can't tell whether it appeared as t
   functions. Start with hand-built batches. One [request](../design/import-engine/README.md#ways-in) saves both.
   Test a failed write and a repeat. Neither changes the mark, balances or history.
 - [x] **F4. Reading a strategy:** [values, conditions, rules and lines](../design/import-engine/strategies.md), enough for
-  these two files. Wire the real reader and engine into `NewApp.balances(Gift)` in `//test/comparison`.
+  these two files. Wire the real reader and engine into `NewApp.balances(Gift)` in `//test/app/comparison`.
   Add a Monzo and Marcus scenario to the shared corpus. Remove any newly supported cases from `NOT_YET`.
 - [x] **F5. Three plain pages:** accounts, a transaction, and [why](../design/ui/evidence.md#why), down to the marked cell of
   the file. Start A3 with these queries and use them again in U6, U8 and U10.
@@ -150,7 +152,7 @@ made-up transfer throughout. A balance alone can't tell whether it appeared as t
 The desktop slice can read these two statements at startup. Pass the Monzo account name and absolute paths to the CSVs.
 
 ```sh
-bazel run --config=rbe //screens/desktop:app -- 'Account 40005678' /path/to/monzo.csv /path/to/marcus.csv
+bazel run --config=rbe //app/main/jvm:app -- 'Account 40005678' /path/to/monzo.csv /path/to/marcus.csv
 ```
 
 For the transfer in the comparison corpus, Marcus identifies the other account as `40005678`. The slice uses the
@@ -330,29 +332,29 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 
 ## A. Around the app
 
-- [x] **A1. Opening, creating and switching databases.** `LedgerStore` (`core/db`) opens a database on every platform and
-  `Databases` (`core/session`) decides which one, switches, and remembers it on the device under its own keys. When the last
+- [x] **A1. Opening, creating and switching databases.** `LedgerStore` (`app/db/core`) opens a database on every platform and
+  `Databases` (`app/session`) decides which one, switches, and remembers it on the device under its own keys. When the last
   one is gone, the desktop app offers the default database; the others are on Set-up's Databases page.
-- [x] **A2. A database in the cloud,** encrypted, with its sign-in and the choices when closing. `CloudDatabases` (`core/cloud`)
+- [x] **A2. A database in the cloud,** encrypted, with its sign-in and the choices when closing. `CloudDatabases` (`app/remotestorage/sync`)
   uploads, downloads, compares by the [mark](../design/database/history.md#the-copy-in-the-cloud), locks writes while a newer
   copy exists and decides what closing may delete. Asking the person is U28's.
-- [x] **A3. Queries,** one for each page, with a limit on how long each may take on a large database. `core/queries` reads
-  every place and the page of one transaction with Why; `pages/ledger` and the comparison now use it. The
+- [x] **A3. Queries,** one for each page, with a limit on how long each may take on a large database. `app/query` reads
+  every place and the page of one transaction with Why; `app/presenter/ledger` and the comparison now use it. The
   [limits](../design/ui/README.md#how-fast) are checked on a made-up ledger of 100,000 transactions.
 - [x] **A4. Commands that show something,** as text and [JSON](../design/ui/README.md#front-ends), with their documentation. `mm` of
-  `screens/cli`, for the JVM and every native target, with its commands and JSON in [cli-json.md](../../cli-json.md). It has no release
+  `app/main/cli`, for the JVM and every native target, with its commands and JSON in [cli-json.md](../../cli-json.md). It has no release
   assets until it replaces the old one (X3).
 - [x] **A5. Commands that do something:** import, download, unlock, upload. `mm` adds from folders and connections, reads
-  files again and moves the cloud copy, as [cli-json.md](../../cli-json.md) says. What a run does is in `core/imports`, for the pages too.
-- [x] **A6. Sample data,** which shows every feature. And the database for the speed tests. `core/sampledata` puts an
+  files again and moves the cloud copy, as [cli-json.md](../../cli-json.md) says. What a run does is in `app/importdirectory`, for the pages too.
+- [x] **A6. Sample data,** which shows every feature. And the database for the speed tests. `app/sampledata` puts an
   example of each feature into an empty database, by the built-in strategies and the engine's requests, with a test that
   names each one. `bazel build //tools/sample-db:sample_db` writes a database with 20,000 everyday payments besides.
   Excel and SQLite files have no example.
 - [x] **A7. What a device remembers,** such as filters and the [place that was open
-  last](../design/ui/README.md#what-the-app-opens-with). `pages/frame` has `DeviceMemory`, which keeps typed values for the
+  last](../design/ui/README.md#what-the-app-opens-with). `app/presenter/core` has `DeviceMemory`, which keeps typed values for the
   device or for one database on it, and `opening`, which says what the app opens with. The desktop app returns to the last place.
 - [x] **A8. The credentials file in the cloud:** its encrypted bytes backed up, and merged when two devices changed it.
-  `CredentialBackup` in `core/cloud` does it, and the Credentials page turns it on.
+  `CredentialBackup` in `app/remotestorage/sync` does it, and the Credentials page turns it on.
 
 ## U. Pages
 
@@ -379,7 +381,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U6. Build:** Why, and what changed. A transaction says what each amount, date and description rests on
   (`explainTransaction`), with the records that say so and what joined them, offers "Use this", "Not the same payment"
   and "Undo", and has its history (`WhyQueries`). A record opens its source at the row or item, with the cells that were
-  used marked. The pages are in `pages/why`, drawn by `screens/why`.
+  used marked. The pages are in `app/presenter/why`, drawn by `app/ui/why`.
 - [x] **U6a. The rest of a source.** A PDF's page with the line marked, an item's place among the others, all five things a
   row can have become with the rule that left one out, and long lists of records and rows read in parts. Also in a
   transaction: the holidays when saying what joined two records, what is in the way of one that isn't counted yet, the one
@@ -412,7 +414,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U8b. The rest of the form:** exchanges, more than two accounts, fees and what an amount was made of. A changed
   account asks whether only this payment or all of them. Adding looks for the same payment first. Under a field that was
   changed, what the source says, with "Put back". A typed payment can be removed. One form does all of it
-  (`pages/transactions`: `PaymentForm`, `openForm`, `FormChange`), and types only the amounts that no source has.
+  (`app/presenter/transactions`: `PaymentForm`, `openForm`, `FormChange`), and types only the amounts that no source has.
 - [x] **U8d. What the form still lacks.** The price of an exchange ("1 BTC was 15 ETH") on its page and while it is
   typed, two dates where the two sides differ, a fee paid by an account that is typed in the same save, a form that says
   what changed while it was open and keeps what was typed, the largest ten of hundreds of amounts, a suggested category for
@@ -420,7 +422,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U8c. The rest of the list:** payments that aren't counted yet, and their page. Choosing many and changing them at
   once. A list of a hundred thousand that keeps only what is near in memory, and opening it at one of them. What isn't
   counted is listed at its date and opens its question of To do. "Select" gives the chosen, or all that fit, a category,
-  a detail or "didn't happen" as one change. The list keeps a window of 500 rows (`pages/transactions`:
+  a detail or "didn't happen" as one change. The list keeps a window of 500 rows (`app/presenter/transactions`:
   `TransactionList`, `ListWindow`).
 - [x] **U9. Design:** [Accounts](../design/ui/accounts.md), with orders and merging. Ours by owner, a page for a shop or a
   friend that says what was paid there, orders, telling apart what has one name, and merging with a preview.
@@ -430,7 +432,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   also one that a file gives. The report says which balances change, which accounts go and where two met. Editing a detail
   works for people and assets too, which U21a needn't add.
 - [x] **U10. Build:** Accounts, with orders and merging. The list with totals, the page of an account of ours and of a shop
-  (`pages/accounts`, `screens/accounts`), About with who says each fact, orders, adding, renaming, typing facts and worth,
+  (`app/presenter/accounts`, `app/ui/accounts`), About with who says each fact, orders, adding, renaming, typing facts and worth,
   deleting the unused, and merging with a preview. A page asks before saving what changes transactions.
 - [x] **U10a. The rest of [the design of Accounts](../design/ui/accounts.md).** Finding by words and "Didn't happen" among an
   account's payments, older ones by scrolling, what goes through an account, an opening balance, an order's average price,
@@ -442,7 +444,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   left is not matching (U10d).
 - [x] **U10c. Accounts, from a payment and while scrolling.** An account's name on the page of a transaction leads to that
   account, at that payment, which is in the middle and marked; in the terminal it is `o` on an amount. While the payments
-  of an account are scrolled fast, their date is said over them (`DateWhileScrolling`, `screens/parts`). Done before U31.
+  of an account are scrolled fast, their date is said over them (`DateWhileScrolling`, `app/ui/components`). Done before U31.
 - [x] **U10d. The rest of what a preview costs.** A change of edits and decisions reads the records once and makes again
   only those it says something else about, keeps the transactions whose records are the same, writes only the links that
   differ, and reports by comparing only the transactions it wrote. Tests work out each such change whole too and compare.
@@ -477,7 +479,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   if something else was saved meanwhile. Their pages take the open `Ledger` rather than its database.
 - [x] **U12. Build:** [Sources](../design/ui/sources.md), with adding and the report. The list, a source's page with its rows or
   what its download asked, adding files, looking through folders and downloading, the report before and after with Undo, and
-  read again, remove, restore and erase. In `pages/sources` and `screens/sources`; the desktop app shows them.
+  read again, remove, restore and erase. In `app/presenter/imports` and `app/ui/imports/importDirectory`; the desktop app shows them.
 - [x] **U12a. Build:** Sources, [what is covered](../design/ui/sources.md#what-is-covered): which days each account has a
   statement or a download for, and the holes. A bar for each account or strategy, a line for each kind of source, the
   sources of a day, what a balance says is missing, and "Add" for it. It takes over the old tests of the import timeline.
@@ -492,14 +494,14 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   strategies, the editor and "Read it as"; a PDF is typed page by page beside its picture; a file is dropped on the desktop
   app, and the terminal does the same but for the picture and the drop.
 - [x] **U12d. [Folders](../design/ui/sources.md#folders):** a folder's page and settings, Google Drive folders, downloading a
-  folder again, adding without asking, and leaving a file or a folder out. A folder's page is in `pages/sources`, shown by
+  folder again, adding without asking, and leaving a file or a folder out. A folder's page is in `app/presenter/imports`, shown by
   the desktop app and the terminal. Folders of Google Drive are browsed and added, every file of a folder can be downloaded
   again, what was added without asking is shown afterwards, and a moved folder is found again.
 - [x] **U12e. The rest of a [source's page](../design/ui/sources.md#a-source).** A file's rows under its columns, with an
   Excel file's sheets and filters on a column, a download's items with what became of each, copying why one failed, a
-  download saved as a file and read back, and exporting files, several at once too. Built: `pages/sources` has the grid
+  download saved as a file and read back, and exporting files, several at once too. Built: `app/presenter/imports` has the grid
   and the items, a column's name opens the values to tick (on a phone, "Filter a column"), a download file (`DownloadFile`
-  in `core/strategy`) is added like any other file, and the terminal exports a source with `e`.
+  in `app/csvimporter`) is added like any other file, and the terminal exports a source with `e`.
 - [x] **U12f. A link to a row** opens the [source there](../design/ui/sources.md#a-source), in the middle and marked, with
   the filters off. The links are the rows that a report couldn't read and those of a question in To do about them
   (`SourceRowRef`, with a `SourceSpot` of a file's row or a download's item). The terminal's source page lists no rows.
@@ -528,7 +530,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   since U16a.
 - [x] **U14c. Closing waits for pending saves.** Closing the app, or replacing the database with the copy in the cloud, waits
   for what the pages are still saving, asks before it drops one that waits for an answer, and does so before the question
-  about the cloud. Every queue is made by `SaveQueues` (`pages/parts`), so none is forgotten. The app now also ends when its
+  about the cloud. Every queue is made by `SaveQueues` (`app/presenter/parts`), so none is forgotten. The app now also ends when its
   window is closed: the queues that waited for more kept it running.
 - [x] **U15. Design:** [Pay](../design/ui/pay.md): all pay, a payslip, a year with its P60, and a pension, also without P60s.
 - [x] **U15a. What pay needs from the engine.** Totals count their own payday, a year that starts half way and a missing payslip
@@ -603,7 +605,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   with U9a, and what the cloud copy needs with U27a. See [Set-up](../design/ui/setup.md#what-has-to-be-added) and [what comes
   in](../design/ui/setup-imports.md#what-has-to-be-added). What [the database
   page](../design/ui/setup-database.md#what-has-to-be-added) lists is all with the page (U22b).
-- [x] **U22. Build:** Set-up, with people and assets. `pages/setup` and `screens/setup`: the list, people and their pages,
+- [x] **U22. Build:** Set-up, with people and assets. `app/presenter/setup` and `app/ui/settings`: the list, people and their pages,
   assets and theirs, the tree of categories, locations, defaults and this device. Locations and defaults are now changes of
   the engine (`Edit.SaveLocation` and the like), which matches everything again. What comes in and the database are U22a
   and U22b.
@@ -611,22 +613,22 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   opens the editor), the catalogue (with
   "From catalogue" on assets and locations, whose installer then matches again), sharing, connections, folders, and names
   taken to another database or added from one. The assets' and categories' counts lead to their payments. Each
-  is a page of `pages/setup` with its screen. The wizard shares the catalogue, sharing and connections with them. A
+  is a page of `app/presenter/setup` with its screen. The wizard shares the catalogue, sharing and connections with them. A
   folder's own page is U12d's.
 - [x] **U22b. Build:** [The database and the device](../design/ui/setup-database.md): the database's card with its copy in
   the cloud, its check, what takes up space and saving a copy, then databases and credentials. Each is a
-  page of `pages/database` with its screen in `screens/database`, reached from Set-up's list, on the desktop. The terminal's
+  page of `app/presenter/database` with its screen in `app/ui/database`, reached from Set-up's list, on the desktop. The terminal's
   share of them is in U30a.
 - [x] **U23. Design:** [The strategy editor](../design/ui/strategy-editor.md). One editor for files and APIs, on a real file,
   with the row, the rules and the record in view, and what each change does to the whole file.
 - [x] **U23a. What the strategy editor needs of the readers.** Which rule gave each part, where a problem is, reading a file
   step by step, a try of a provider's server, secrets that only go to their own servers, and renaming. The list is in [the
-  design](../design/ui/strategy-editor.md#what-has-to-be-added). Done before U24. `core/strategy` has `OpenedFile`
+  design](../design/ui/strategy-editor.md#what-has-to-be-added). Done before U24. `app/csvimporter` has `OpenedFile`
   (a file tried with one draft), `Trace`, `Problem`, `tryServer`, `guessStrategy` and `patternFrom`, and a connection's
   secrets only go to the [servers they were given for](../design/import-engine/downloads.md).
 - [x] **U23b. Agreeing to a new server.** A download that names a server the secrets weren't given for is held, and the
   report in Sources names it with "Send its secrets to …", which agrees and downloads that connection again. `mm import`
-  asks in a terminal and takes `--allow-server` (`ServerAgreement` and `ImportRun.agree`, `core/imports`). Typing the
+  asks in a terminal and takes `--allow-server` (`ServerAgreement`, `app/importdirectory`, and `ImportRun.agree`, `app/apiimport`). Typing the
   secrets again is on the connection's page (U22a).
 - [x] **U24. Build:** The strategy editor. It opens from a source's page, on a file that was read with the strategy or one from
   the computer. It has the rows, the rules and what a row becomes side by side, what differs from the saved strategy, which
@@ -671,8 +673,8 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   and `look` asks nothing: what would open a browser or ask a password fails quietly. A copy says when and by which device
   it was uploaded, the device keeps the last change that the two agreed at, and whichever copy loses is set aside as a
   database, also for [Set-up](../design/ui/setup-database.md#two-copies-that-differ).
-- [x] **U28. Build:** [The wizard, the overview and locking](../design/ui/wizard.md). `pages/overview`, `pages/cloud` and
-  `pages/wizard` with their screens: the Overview place, the line above every page of a database with a copy, the choice of
+- [x] **U28. Build:** [The wizard, the overview and locking](../design/ui/wizard.md). `app/presenter/overview`, `app/presenter/status` and
+  `app/presenter/wizard` with their screens: the Overview place, the line above every page of a database with a copy, the choice of
   two copies and the question before closing, choosing a database, and the wizard with the catalogue, the defaults,
   folders and the copy. The desktop app uses them. The wizard's connections step and shared strategies came with U22a.
 - [x] **U28a. A lock greys out what writes.** A page's action says whether it writes, and so do the shared tick box, choices,
@@ -682,9 +684,9 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 **Then what goes across all of them:**
 
 - [x] **U29. [Search](../design/ui/README.md#search)** over everything. A page that is opened from the places or with Ctrl K
-  (`pages/search`, `screens/search`): accounts, people, payments and files, by old names, numbers and amounts. The box of
+  (`app/presenter/search`, `app/ui/search`): accounts, people, payments and files, by old names, numbers and amounts. The box of
   Transactions now finds amounts and identifiers too.
-- [x] **U30. The terminal,** with the pages that make sense there. `mm tui` (`screens/terminal`): Accounts and an account,
+- [x] **U30. The terminal,** with the pages that make sense there. `mm tui` (`app/tui`): Accounts and an account,
   Transactions and a transaction with where each figure came from, Sources with adding, looking, downloading, reading again
   and removing and their report, and the database, its cloud copy and the credentials file. What it leaves out is U30a.
 - [x] **U30a. The rest of the terminal.** To do, Checks, Pay, Spending, the overview, the rest of Set-up (people, assets,
@@ -692,10 +694,10 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   size, tidying and copy, the other databases, what the credentials file holds, and the wizard's questions. On its pages:
   the actions on a transaction, adding and changing transactions, accounts and balances, the unidentified account, orders,
   and marking several payments. A command that tries a strategy on a file and shows each record with its rule numbers.
-  History is U20a. Built: `screens/terminal` has a place for each of the ten, on the same `pages` as the windows; what
+  History is U20a. Built: `app/tui` has a place for each of the ten, on the same `pages` as the windows; what
   writes isn't offered while the database is locked; `mm try-strategy` is the command.
-- [x] **U31. The phone and the browser,** gone through page by page. `screens/android` and `screens/web` start the new app,
-  which shares `screens/shell` with the desktop one. Actions wrap on a narrow screen, system back and the browser's Back go
+- [x] **U31. The phone and the browser,** gone through page by page. `app/main/android` and `app/main/web` start the new app,
+  which shares `app/ui/core` with the desktop one. Actions wrap on a narrow screen, system back and the browser's Back go
   back, no path is shown, a copy can be saved, shared and dropped files are added, and the browser says that banks refuse
   it and warns before a tab with changes is closed. `EveryPageTest` opens the places at a phone's width. The Android app asks for the large heap, as
   a preview of [a large database](../design/import-engine/README.md#what-still-grows-with-the-database) needs it. What
@@ -710,14 +712,14 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U32. Everything by keyboard,** readable by a screen reader, and with large type. What has the focus has a ring, Tab
   leaves a field of several lines, a day of a coverage bar is chosen with the arrow keys, every control has a name, and
   words wrap rather than being cut in large type. Set-up has a text size, as a computer's Java has none. `EveryPageTest`
-  walks the pages on a phone and in a window, in normal and large type, and fails for what `test/screens/usable` finds.
+  walks the pages on a phone and in a window, in normal and large type, and fails for what `test/app/ui` finds.
   No screen reader was tried: the semantics are tested, and Java has none to offer one on Linux.
 
 ## X. The switch
 
 - [ ] **X1. Every real file gives the same balances,** or the owner agreed to the difference. The program that compares
-  them, `//test/comparison:real_files`, reads the old database with SQL, so it works without the old app. Build it with
-  `bazel build --config=rbe //test/comparison:real_files` and start `bazel-bin/test/comparison/real_files` yourself:
+  them, `//test/app/comparison:real_files`, reads the old database with SQL, so it works without the old app. Build it with
+  `bazel build --config=rbe //test/app/comparison:real_files` and start `bazel-bin/test/app/comparison/real_files` yourself:
   `bazel run` would send the paths to BuildBuddy. Left: the owner's run on their own files.
 - [ ] **X2. Every box is ticked** in [features](features.md) and [tests](tests.md).
 - [ ] **X3. The programs start the new app:** desktop, Android, browser, `mm` and its terminal. The desktop installer's

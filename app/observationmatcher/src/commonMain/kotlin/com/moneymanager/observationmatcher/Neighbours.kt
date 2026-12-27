@@ -1,4 +1,4 @@
-package com.moneymanager.importer
+package com.moneymanager.observationmatcher
 
 import com.moneymanager.bigdecimal.BigDecimal
 import kotlinx.datetime.LocalDate
@@ -8,7 +8,7 @@ import kotlinx.datetime.LocalDate
  * of every record that shares a key and could fit the matching window, in order: the caller still checks each one exactly,
  * so the answer is the one trying every pair would give.
  */
-internal class Neighbours(
+class Neighbours(
     records: List<Record>,
     keys: (Record) -> Collection<Any>,
 ) {
@@ -70,7 +70,7 @@ internal class Neighbours(
  * How far from a day a record can be that pairs with one of that day: as many business days as the widest window of
  * `records`, counting every record's holidays as closed, which leaves the fewest business days and so reaches furthest.
  */
-internal class Bounds private constructor(
+class Bounds private constructor(
     private val limit: Int,
     private val closed: Set<Long>,
     private val weekends: Int,
@@ -119,7 +119,7 @@ private fun Record.epochDays(): List<Long> =
     } ?: days.map { it.toEpochDays() }
 
 /** What a line says, to be found by another that says the same: see [Neighbours]. */
-internal data class LineKey(
+data class LineKey(
     val role: LineRole,
     val account: AccountKeyPart,
     /** The asset and which way the money went, if the lookup asks for those too. */
@@ -129,16 +129,15 @@ internal data class LineKey(
     val strategy: String? = null,
 )
 
-internal enum class LineRole { OWN, CLAIMED }
+enum class LineRole { OWN, CLAIMED }
 
 /** The keys a movement's account is found by: two movements are about one account only if they share one. */
-internal fun Movement.accountKeys(): List<AccountKeyPart> =
-    listOfNotNull(accountId?.let { AccountKeyPart.Id(it) }, AccountKeyPart.Name(account))
+fun Movement.accountKeys(): List<AccountKeyPart> = listOfNotNull(accountId?.let { AccountKeyPart.Id(it) }, AccountKeyPart.Name(account))
 
 /** As [accountKeys], of the asset. */
-internal fun Movement.assetKeys(): List<AccountKeyPart> = listOfNotNull(assetId?.let { AccountKeyPart.Id(it) }, AccountKeyPart.Name(asset))
+fun Movement.assetKeys(): List<AccountKeyPart> = listOfNotNull(assetId?.let { AccountKeyPart.Id(it) }, AccountKeyPart.Name(asset))
 
-internal sealed interface AccountKeyPart {
+sealed interface AccountKeyPart {
     data class Id(
         val id: Long,
     ) : AccountKeyPart
@@ -149,7 +148,7 @@ internal sealed interface AccountKeyPart {
 }
 
 /** The size of an amount, whatever its sign and however many zeros it was written with. */
-internal fun BigDecimal.sizeKey(): String {
+fun BigDecimal.sizeKey(): String {
     val text = abs().plain()
     return if ('.' in text) text.trimEnd('0').trimEnd('.') else text
 }

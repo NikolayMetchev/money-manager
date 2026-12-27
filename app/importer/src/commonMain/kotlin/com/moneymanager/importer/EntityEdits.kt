@@ -10,6 +10,8 @@ import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.AssetKind
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.PersonIdentifier
+import com.moneymanager.observationmatcher.LEDGER_DECIMALS
+import com.moneymanager.observationmatcher.nameKey
 import com.moneymanager.regex.compileRegex
 
 /** What an entity is. Each kind has its own table, so a leg can only point at an account and an asset. */

@@ -11,7 +11,6 @@ import com.moneymanager.importdirectory.LeftOutOf
 import com.moneymanager.importdirectory.applyUnlessMoreOnCopy
 import com.moneymanager.importdirectory.leftOutOf
 import com.moneymanager.importdirectory.previewOnCopy
-import com.moneymanager.importer.ChosenFact
 import com.moneymanager.importer.Explanation
 import com.moneymanager.importer.FactReason
 import com.moneymanager.importer.ImportReport
@@ -22,6 +21,7 @@ import com.moneymanager.importer.RequestStatus
 import com.moneymanager.importer.Rests
 import com.moneymanager.importer.explainTransaction
 import com.moneymanager.importer.undoRequest
+import com.moneymanager.observationmatcher.ChosenFact
 import com.moneymanager.presenter.parts.MINUS
 import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.parts.Preview

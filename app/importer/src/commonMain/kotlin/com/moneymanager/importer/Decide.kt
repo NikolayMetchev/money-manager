@@ -12,6 +12,9 @@ import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.EventTime
 import com.moneymanager.domain.model.Fact
+import com.moneymanager.observationmatcher.ChosenFact
+import com.moneymanager.observationmatcher.timestampOf
+import com.moneymanager.observationmatcher.toLedgerUnits
 
 /**
  * Corrects the amounts of lines, one decision for each, in one change. Both sides of a payment are one edit, so the

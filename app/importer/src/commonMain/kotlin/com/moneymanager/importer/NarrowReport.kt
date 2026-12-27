@@ -7,6 +7,7 @@ import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.sql.ReportLegs
 import com.moneymanager.database.survivorOf
 import com.moneymanager.domain.model.SourceKey
+import com.moneymanager.observationmatcher.plain
 
 // The report of a change that brings no source. Only the transactions that it rewrites can be different, so only those are
 // read, before they are written and after, and what an account holds is read only where one of them moved it. It says what

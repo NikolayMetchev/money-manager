@@ -4,6 +4,9 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.observationmatcher.ChosenFact
+import com.moneymanager.observationmatcher.Word
+import com.moneymanager.observationmatcher.plain
 import kotlin.time.Instant
 
 /** A record added or read again since a decision gives another value for the fact it settled: "a newer record says 47.3". */

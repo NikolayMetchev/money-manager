@@ -13,6 +13,7 @@ import com.moneymanager.domain.model.ImportRecord
 import com.moneymanager.domain.model.ImportSubLine
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.TransactionIdentifier
+import com.moneymanager.observationmatcher.nameKey
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test

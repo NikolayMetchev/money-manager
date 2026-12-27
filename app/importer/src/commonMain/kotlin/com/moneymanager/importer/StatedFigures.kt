@@ -8,6 +8,8 @@ import com.moneymanager.database.sql.StatedAccountFigures
 import com.moneymanager.database.survivorOf
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.SourceKey
+import com.moneymanager.observationmatcher.endOfDay
+import com.moneymanager.observationmatcher.requireFitsLedger
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant

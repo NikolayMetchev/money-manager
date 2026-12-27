@@ -1,6 +1,8 @@
 package com.moneymanager.importer
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.observationmatcher.SuggestionKind
+import com.moneymanager.observationmatcher.plain
 
 /** A question for a person: are these records one event? */
 data class MatchSuggestion(

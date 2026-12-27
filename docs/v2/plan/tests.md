@@ -25,7 +25,7 @@ Each group has a box, which is ticked when all of its cases are covered.
 [tests-by-name.txt](tests-by-name.txt) lists every test of every group. When v2 covers one, its line says so:
 
 ```text
-the old test -> core/engine/src/commonTest/kotlin/com/moneymanager/core/engine/SomeTest.kt: the new test
+the old test -> app/importer/src/commonTest/kotlin/com/moneymanager/importer/SomeTest.kt: the new test
 ```
 
 The old tests went with the old app (X6), and with them the check that compared the list with the code. Read one on

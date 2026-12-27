@@ -42,6 +42,7 @@ kmp_library(
         "//app/importfilesource/core",
         "//app/importfilesource/localfolder",
         "//app/model/core",
+        "//app/observationmatcher",
         "//app/remotestorage/googledrive",
         "//app/strategies",
         "//utils/bigdecimal",

@@ -12,6 +12,9 @@ import com.moneymanager.domain.model.Place
 import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.Standing
 import com.moneymanager.domain.model.StatedFigure
+import com.moneymanager.observationmatcher.displayCode
+import com.moneymanager.observationmatcher.displayName
+import com.moneymanager.observationmatcher.requireFitsLedger
 
 /** Checks the file transport and the transfer shapes the engine currently accepts. */
 internal fun checkBatches(request: ImportRequest): List<FileBatch> {

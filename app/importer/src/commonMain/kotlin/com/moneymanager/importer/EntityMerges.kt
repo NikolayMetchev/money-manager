@@ -6,6 +6,9 @@ import com.moneymanager.database.ownFirst
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.Standing
+import com.moneymanager.observationmatcher.Line
+import com.moneymanager.observationmatcher.Movement
+import com.moneymanager.observationmatcher.Record
 import kotlin.math.abs
 
 /** What became of asking to merge two entities. */

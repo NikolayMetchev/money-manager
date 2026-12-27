@@ -1,6 +1,30 @@
 package com.moneymanager.importer
 
 import com.moneymanager.domain.model.TransactionIdentifier
+import com.moneymanager.observationmatcher.AccountKeyPart
+import com.moneymanager.observationmatcher.Bounds
+import com.moneymanager.observationmatcher.CopyKey
+import com.moneymanager.observationmatcher.LineKey
+import com.moneymanager.observationmatcher.LineRole
+import com.moneymanager.observationmatcher.Movement
+import com.moneymanager.observationmatcher.Neighbours
+import com.moneymanager.observationmatcher.Record
+import com.moneymanager.observationmatcher.accountKeys
+import com.moneymanager.observationmatcher.aloneFits
+import com.moneymanager.observationmatcher.assetKeys
+import com.moneymanager.observationmatcher.claimIsOpen
+import com.moneymanager.observationmatcher.claimedBy
+import com.moneymanager.observationmatcher.claimedKeys
+import com.moneymanager.observationmatcher.differenceBetween
+import com.moneymanager.observationmatcher.halvesFit
+import com.moneymanager.observationmatcher.matchStep
+import com.moneymanager.observationmatcher.nameKey
+import com.moneymanager.observationmatcher.names
+import com.moneymanager.observationmatcher.ownKeys
+import com.moneymanager.observationmatcher.possibleParts
+import com.moneymanager.observationmatcher.recordsFitWindow
+import com.moneymanager.observationmatcher.sizeKey
+import com.moneymanager.observationmatcher.tradeDebits
 import kotlin.concurrent.Volatile
 
 /** A record as matching sees it: in halves if money passed through, and then as a whole too, as answers see it. */

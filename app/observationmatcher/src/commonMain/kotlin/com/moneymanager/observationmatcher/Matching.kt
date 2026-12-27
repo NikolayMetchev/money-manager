@@ -1,4 +1,4 @@
-package com.moneymanager.importer
+package com.moneymanager.observationmatcher
 
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.domain.model.SourceKey
@@ -7,20 +7,20 @@ import com.moneymanager.domain.model.Standing
 import kotlinx.datetime.LocalDate
 import kotlin.math.abs
 
-internal const val DEFAULT_WINDOW = 3
+const val DEFAULT_WINDOW = 3
 private const val MILLIS_PER_DAY = 86_400_000L
 private const val SWEEP_TIME_MILLIS = 2_000L
 internal const val DAYS_A_WEEK = 7L
 private const val THURSDAY = 3L
 
 /** The weekend of a record whose account is nowhere in particular. */
-internal const val SATURDAY_SUNDAY = 0x60
+const val SATURDAY_SUNDAY = 0x60
 internal const val EVERY_DAY = 0x7f
 
 /** How many ways a pair at one distance in time can be preferred to another: its other sides agree, a person said so. */
 private const val PAIR_PREFERENCES = 4
 
-internal fun matchingWindow(
+fun matchingWindow(
     first: Int?,
     second: Int?,
 ): Int =
@@ -31,7 +31,7 @@ internal fun matchingWindow(
         else -> maxOf(first, second)
     }
 
-internal fun businessDaysApart(
+fun businessDaysApart(
     first: LocalDate,
     second: LocalDate,
     limit: Int,
@@ -56,7 +56,7 @@ internal fun businessDaysApart(
  * Whether the day is one of a weekend, whose days are bits from Monday. Worked out from the number of the day, whose first was
  * a Thursday, as matching asks too often to build dates.
  */
-internal fun rests(
+fun rests(
     epochDay: Long,
     weekend: Int,
 ): Boolean = weekend and (1 shl (epochDay + THURSDAY).mod(DAYS_A_WEEK).toInt()) != 0
@@ -71,9 +71,9 @@ private fun closedOn(
     return date in holidays || date in alsoClosed
 }
 
-internal fun weekendOf(isoDays: Collection<Int>): Int = isoDays.fold(0) { bits, day -> bits or (1 shl (day - 1)) }
+fun weekendOf(isoDays: Collection<Int>): Int = isoDays.fold(0) { bits, day -> bits or (1 shl (day - 1)) }
 
-internal fun recordsFitWindow(
+fun recordsFitWindow(
     first: Record,
     second: Record,
 ): Boolean {
@@ -86,34 +86,34 @@ internal fun recordsFitWindow(
     }
 }
 
-internal data class AccountKey(
+data class AccountKey(
     val id: Long?,
     val name: String,
 )
 
 private fun Movement.accountKey(): AccountKey = AccountKey(accountId, if (accountId == null) account else "")
 
-internal data class CoverageKey(
+data class CoverageKey(
     val source: String,
     val account: AccountKey,
 )
 
-internal data class Coverage(
+data class Coverage(
     val first: String,
     val last: String,
 ) {
     operator fun contains(date: String): Boolean = date in first..last
 }
 
-internal fun coverage(records: List<Record>): Map<CoverageKey, Coverage> =
+fun coverage(records: List<Record>): Map<CoverageKey, Coverage> =
     records
         .groupBy {
             CoverageKey(it.source.value, it.own.movement.accountKey())
         }.mapValues { [_, values] -> Coverage(values.minOf { it.date }, values.maxOf { it.date }) }
 
-internal fun match(records: List<Record>): List<List<Record>> = matchAll(records).groups
+fun match(records: List<Record>): List<List<Record>> = matchAll(records).groups
 
-internal class Matched(
+class Matched(
     val groups: List<List<Record>>,
     val suggestions: List<Suggestion>,
 )
@@ -126,7 +126,7 @@ internal class Matched(
  * [records] matched, as part of [everything]: what a statement covers and which accounts we have statements of are those of
  * all the records.
  */
-internal fun matchAll(
+fun matchAll(
     records: List<Record>,
     everything: List<Record> = records,
 ): Matched {
@@ -168,7 +168,7 @@ internal fun matchAll(
  * The record speaks for an account, at about the time the answer was given for, and its own line is what the answer claims,
  * or what it claims arrived somewhere nobody knows.
  */
-internal fun claimedBy(
+fun claimedBy(
     answer: Record,
     record: Record,
 ): Boolean =
@@ -194,7 +194,7 @@ private fun Movement.sameAssetAndAmount(other: Movement): Boolean =
         amount.compareTo(other.amount) == 0
 
 /** The order records are taken in, which decides between matches that are as good. */
-internal val MATCHING_ORDER: Comparator<Record> =
+val MATCHING_ORDER: Comparator<Record> =
     compareByDescending<Record> { it.producedAt }
         .thenBy { it.source.value }
         .thenBy { it.firstRow()?.sheet }
@@ -352,7 +352,7 @@ private fun withLaterSteps(
 private fun repeats(group: List<Record>): Boolean =
     group.none { it.trade } && group.all { it.speaks && sameAccount(it.own.movement, group.first().own.movement) }
 
-internal fun timeDistance(
+fun timeDistance(
     first: Record,
     second: Record,
 ): Long =
@@ -399,7 +399,7 @@ private fun groupsFit(
             }
         }
 
-internal fun matchStep(
+fun matchStep(
     first: Record,
     second: Record,
     coverage: Map<CoverageKey, Coverage>,
@@ -468,7 +468,7 @@ private fun tradesAgree(
 }
 
 /** A second source can retain only part of a sweep, including the fee on the credit for that portion. */
-internal fun partialSweepOf(
+fun partialSweepOf(
     partial: Record,
     complete: Record,
     values: (Line) -> List<Movement> = Line::variants,
@@ -491,7 +491,7 @@ internal fun partialSweepOf(
         partial.lines.any { it.feeOf?.let(partial.lines::getOrNull) === credit }
 }
 
-internal fun Record.tradeDebits(): List<Line> =
+fun Record.tradeDebits(): List<Line> =
     if (trade) lines.filter { it.standing == Standing.Own && it.movement.amount < BigDecimal.ZERO } else emptyList()
 
 private fun fits(
@@ -504,7 +504,7 @@ private fun landings(
     values: (Line) -> List<Movement>,
 ): List<Movement> = values(claim).flatMap(claim::landingsOf)
 
-internal const val UNIDENTIFIED = "Unidentified"
+const val UNIDENTIFIED = "Unidentified"
 
 private fun Record.firstRow() = lines.flatMap { it.rows }.minWithOrNull(compareBy(SourceRow::sheet, SourceRow::row))
 
@@ -523,7 +523,7 @@ private fun decidedPairs(ordered: List<Record>): List<Pair<Int, Int>> {
 }
 
 /** What makes records of one source copies of each other: nothing a match reads tells them apart. */
-internal data class CopyKey(
+data class CopyKey(
     val date: String,
     val description: String,
     val lines: List<Movement>,
@@ -621,7 +621,7 @@ private fun Matched.joiningHalves(passing: List<Record>): Matched {
     return Matched(joined, suggestions.map { it.copy(records = it.records.map { record -> whole[record] ?: record }.distinct()) })
 }
 
-internal fun coverageKey(
+fun coverageKey(
     record: Record,
     movement: Movement,
 ): CoverageKey = CoverageKey(record.source.value, movement.accountKey())
