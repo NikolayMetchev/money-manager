@@ -8,8 +8,6 @@
 # .qodana/profile.xml, not excluded here.
 #
 # The recurring defects, referenced by number below:
-#   [1] Metro DI — @Provides and graph members (the Metro plugin test's fixtures) are only reached through the graph Metro
-#       generates, so the linter reports them as unused.
 #   [2] Per-module KMP import — the linter resolves each module in isolation, so symbols
 #       consumed from another module (expect/actual counterparts, platform impls wired from
 #       the programs, test fixtures in test/*, parameters whose non-constant callers live elsewhere)
@@ -193,8 +191,6 @@ exclude:
       # [5] — the native SQLite callback indexes CPointer with the kotlinx.cinterop.get extension.
       - core/strategy/src/nativeMain/kotlin/com/moneymanager/core/strategy/PlatformSqlite.kt
 
-  # Mokkery `calls { (code) -> ... it.code == code }` — the lambda parameter comes from the mock
-  # invocation at runtime; the condition is not constant.
   - name: KotlinConstantConditions
     paths:
       # [5] - the values come from declarations the linter doesn't resolve.
@@ -362,8 +358,6 @@ exclude:
       # [5] — actuals whose answer is fixed on their platform: Linux terminals always take VT sequences, and native
       # and the browser have no locale to give a default currency.
       - utils/currency/src/nonJvmMain/kotlin/com/moneymanager/currency/Currency.kt
-      # [1] — the Metro plugin test's fixture provides a constant so the test can assert the graph built it.
-      - bazel/kmp/plugins/tests/src/commonMain/kotlin/com/moneymanager/bazel/plugins/Plugins.kt
       # The browser rules' fixture: each platform's actual names its platform.
       - bazel/kmp/web/tests/greeting/jvm/greeting/Platform.kt
       - utils/terminal/src/linuxMain/kotlin/com/moneymanager/terminal/VirtualTerminal.linux.kt
@@ -390,7 +384,7 @@ exclude:
       - utils/archive/src/commonMain/kotlin/com/moneymanager/archive/ArchiveCodec.kt
       - utils/rest/src/commonMain/kotlin/com/moneymanager/rest/ApiRequestSigner.kt
 
-  # [1]+[2]+[4] — the unused-symbol family. Every entry verified: expect/actual factories, platform impls and test
+  # [2]+[4] — the unused-symbol family. Every entry verified: expect/actual factories, platform impls and test
   # fixtures consumed from other modules ([2]); interface-mandated override parameters of fakes and no-op actuals ([4]).
   - name: unused
     paths:
@@ -494,9 +488,6 @@ exclude:
       - utils/regex/src/commonMain/kotlin/com/moneymanager/regex/CompileRegex.kt
       - utils/regex/src/commonMain/kotlin/com/moneymanager/regex/PortableRegex.kt
       - utils/regex/src/nativeMain/kotlin/com/moneymanager/regex/PortableRegex.kt
-      # [1] — Metro binding containers (and the Metro plugin test's fixtures).
-      - bazel/kmp/plugins/tests/metro/contributor/src/commonMain/kotlin/com/moneymanager/bazel/metro/contributor/GreetingModule.kt
-      - bazel/kmp/plugins/tests/src/commonMain/kotlin/com/moneymanager/bazel/plugins/Plugins.kt
       # [5] — the browser rules' fixture: greeting() is called by the web-only hello program, in no module.
       - bazel/kmp/web/tests/greeting/common/greeting/Greeting.kt
       # [5] — throttleLatest's callers chain it on SQLDelight queries' asFlow(), whose generated types the linter

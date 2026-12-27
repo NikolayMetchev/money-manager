@@ -31,6 +31,7 @@ kmp_library(
     android_deps = [
         "@maven_kmp//:androidx_compose_material3",
         "@maven_kmp//:androidx_compose_ui_text",
+        "@maven_kmp//:androidx_compose_ui",
     ],
     android_srcs = glob(["src/androidMain/kotlin/**/*.kt"]),
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),

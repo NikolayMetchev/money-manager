@@ -34,7 +34,7 @@ load(":optional.bzl", "ANDROID_ONLY", "JVM_ONLY", "NATIVE_ONLY", "WEB_ONLY")
 load(":resources.bzl", "kmp_resource_jar")
 load(":web.bzl", "kt_web_klib", "kt_web_test_program")
 load(":native.bzl", "BUILDS_ON", "FAMILIES", "REMOTE_TEST_PLATFORMS", "RUNS_ON", "konan_static_library", "kt_native_cinterop", "kt_native_executable", "kt_native_klib", "kt_native_test_binary")
-load("//bazel/kmp/plugins:plugins.bzl", "plugin_deps", "plugin_labels")
+load("//bazel/kmp/plugins:plugins.bzl", "plugin_labels")
 load("//bazel/kmp/android:apk.bzl", "android_apk")
 load("//bazel/kmp/android:device_test.bzl", "INSTRUMENTATION_RUNNER", "android_device_test")
 load("@android_sdk//:versions.bzl", "COMPILE_SDK", "MIN_SDK")
@@ -290,7 +290,7 @@ def kmp_library(
         jvm_android_exports: `jvmAndroidMain` `api` dependencies.
         jvm_exports: `jvmMain` `api` dependencies.
         android_exports: `androidMain` `api` dependencies.
-        plugins: compiler plugins by name (`serialization`, `compose`, `metro`, `mappie`; see
+        plugins: compiler plugins by name (`serialization`, `compose`; see
             //bazel/kmp/plugins:plugins.bzl), applied on every platform with the runtime they bring.
         sqldelight: a `sqldelight_library` whose generated Kotlin joins `commonMain`. The SQLDelight runtime
             becomes an `api` dependency, as the SQLDelight Gradle plugin makes it.
@@ -353,8 +353,8 @@ def kmp_library(
     if forbidden_deps:
         bytecode = {p: name + "_" + p for p in (["jvm"] if jvm else []) + (["android"] if android else [])}
         _forbidden_deps(name, forbidden_deps, bytecode, {t: name + "_" + t for t in native_targets + web_targets}, BUILDS_ON)
-    # Exports are kmp_export directives, a person's say-so (some only generated code uses: Metro's graph,
-    # SQLDelight's queries), so only what imports brought is checked.
+    # Exports are kmp_export directives, a person's say-so (some only generated code uses: SQLDelight's
+    # queries), so only what imports brought is checked.
     declared = deps + jvm_android_deps + (jvm_deps if jvm else android_deps)
     dokka_srcs = struct(
         common_srcs = common_srcs,
@@ -370,7 +370,6 @@ def kmp_library(
     native_deps = native_deps + cinterops
     fragments = _jvm_fragments("Main", common_srcs, jvm_android_srcs, jvm_srcs)
     module_name = _module_name(native_targets, jvm)
-    brought = plugin_deps(plugins)
     generated_native = []
     if sqldelight:
         exports = exports + [d for d in ["@maven_kmp//:sqldelight_runtime"] if d not in exports]
@@ -403,8 +402,7 @@ def kmp_library(
                 visibility = ["//visibility:private"],
             )
         jvm_android_exports = jvm_android_exports + [":" + name + "_sqldelight"]
-    exports = exports + brought.exports
-    deps = [d for d in deps + brought.deps if d not in exports]
+    deps = [d for d in deps if d not in exports]
     if jvm:
         kt_jvm_library(
             name = name + "_jvm",
@@ -616,7 +614,7 @@ def kmp_test(
         web_deps: `webTest` dependencies.
         wasm_js_deps: `wasmJsTest` dependencies.
         js_deps: `jsTest` dependencies.
-        plugins: compiler plugins by name, as for kmp_library, plus `mokkery`.
+        plugins: compiler plugins by name, as for kmp_library.
         data: files the tests read at run time, from the workspace root (the runfiles' working directory).
         size: the Bazel test size. Gradle has no test timeout, so the default is medium (300 s); give a slower
             suite a bigger one.
@@ -659,11 +657,9 @@ def kmp_test(
         "js_deps": js_deps,
     })
     fragments = _jvm_fragments("Test", common_srcs, jvm_android_srcs, jvm_srcs)
-    brought = plugin_deps(plugins)
     declared = deps + jvm_android_deps + jvm_deps
     android_deps = jvm_android_deps + android_deps
     jvm_deps = jvm_android_deps + jvm_deps
-    deps = deps + brought.deps + brought.exports
     # Tests with only native sources have no JVM test, as KGP's jvmTest finds no sources (utils/sqlite3).
     if fragments.srcs:
         lib = name + "_jvm_lib"
@@ -703,7 +699,7 @@ def kmp_test(
         )
         _jvm_test(name + "_android", lib, size, flaky, shard_count, [], data, [Label("//bazel/kmp/android:mockable_android_jar")], ANDROID_ONLY)
     if device_srcs:
-        _device_test(name, associate, device_srcs, deps_of_plugins = brought, plugins = plugins, deps = device_deps,
+        _device_test(name, associate, device_srcs, plugins = plugins, deps = device_deps,
                      manifest = device_manifest, resources = device_resources)
     if forbidden_deps:
         _forbidden_deps(
@@ -780,7 +776,7 @@ def kmp_test(
             target_compatible_with = WEB_ONLY,
         )
 
-def _device_test(name, associate, srcs, deps_of_plugins, plugins, deps, manifest, resources):
+def _device_test(name, associate, srcs, plugins, deps, manifest, resources):
     """`:<name>_device`: a library's device tests, as AGP builds and runs them (its `androidDeviceTest`)."""
     lib = name + "_device_lib"
     resource_jars = []
@@ -799,7 +795,7 @@ def _device_test(name, associate, srcs, deps_of_plugins, plugins, deps, manifest
         testonly = True,
         srcs = srcs,
         associates = [platform_label(associate, "android")],
-        deps = _on("android", deps + deps_of_plugins.deps + deps_of_plugins.exports) +
+        deps = _on("android", deps) +
                [Label("//bazel/kmp/android:android_jar")],
         plugins = plugin_labels(plugins, "jvm"),
         resource_jars = resource_jars,
