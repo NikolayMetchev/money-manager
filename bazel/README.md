@@ -63,9 +63,9 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
   (`-Werror`, JVM 27, indy lambdas). Downstream compiles see ABI jars, which keep what Compose needs.
   `.bazelrc` sets rules_kotlin's strict associates: a test's friend is only its module's jar (otherwise K2
   smart-casts the exports').
-- **Module names**: every JVM and Android compile is named as KGP names it (`screens.desktop_desktop`), because Compose's
-  lambda class names and `internal` members carry it. `screens/android` is `kmp_main_platform android` (only
-  `:android_android`, Kotlin module `android`); `screens/desktop` is a JVM-only module whose leaf is `src/main` and
+- **Module names**: every JVM and Android compile is named as KGP names it (`app.main.jvm_jvm`), because Compose's
+  lambda class names and `internal` members carry it. `app/main/android` is `kmp_main_platform android` (only
+  `:android_android`, Kotlin module `android`); `app/main/jvm` is a JVM-only module whose leaf is `src/main` and
   `src/test`.
 - **commonMain metadata check** (`kmp/metadata.bzl`): every module with native targets gets `:<name>_metadata`,
   commonMain compiled alone (konan's metadata compiler, the native plugins, `-Werror`) against its deps' common
@@ -281,7 +281,7 @@ on (a topological depset), because the linker takes a class from the first libra
 kotlinx-browser redeclares `kotlin-dom-api-compat`'s DOM classes with the overloads libraries are compiled against
 (`EventTarget.addEventListener(String, (Event) -> Unit)`, which Compose and ktor call and 2.4's dom-api-compat lacks).
 
-**The app** (`screens/web`) is `kmp_main_platform web`: its `src/main` compiles for the browser targets alone, and
+**The app** (`app/main/web`) is `kmp_main_platform web`: its `src/main` compiles for the browser targets alone, and
 `kt_web_executable` links it once per target. `kt_web_dist` lays out the site (`:dist`): `index.html` and `loader.mjs`
 (`site/`) at the root, each program in `wasmJs/` or `js/` with Skiko's runtime jar unpacked beside it
 (`skiko.mjs`, `skiko.wasm`; `@skiko_wasm_runtime`, the `skiko-runtime` jar of skiko-wasm-js, and Skiko's klibs are forced to the same
@@ -289,13 +289,13 @@ kotlinx-browser redeclares `kotlin-dom-api-compat`'s DOM classes with the overlo
 against no other), and the programs' npm packages under `node_modules/`. Browsers don't resolve bare imports and a
 worker can't use an import map, so `web/dist.mjs` rewrites each bare import to a relative path, resolved as a bundler would
 for the browser (`exports` with the `browser` condition, else `module`, else `main`). The loader picks wasmJs when the
-browser validates a tiny WasmGC module, js otherwise (`?target=js` forces it). `bazel run //screens/web:serve -- 8080`
+browser validates a tiny WasmGC module, js otherwise (`?target=js` forces it). `bazel run //app/main/web:serve -- 8080`
 serves the site on 127.0.0.1 with Node (`web/serve.mjs`), and Pages publishes it at `<pages-url>/app/`. Every path in
 it is relative, so it runs under any prefix.
 
 ## Desktop
 
-- **Compose UI**: Compose modules (`screens/*`, `utils/compose/*`) have no native `kmp_targets`. JVM
+- **Compose UI**: Compose modules (`app/ui/*`, `utils/compose/*`) have no native `kmp_targets`. JVM
   classpath resources are one jar per compilation (`kmp_resource_jar`, `kmp/resources.bzl`),
   `src/{common,jvmAndroid,jvm}{Main,Test}/resources` merged with the later source set winning a clash.
   `kmp_test_jvm_flags` are the headless system properties, `kmp_test_flaky true` retries (`flaky`, up to 3 runs). They run on BuildBuddy
@@ -303,7 +303,7 @@ it is relative, so it runs under any prefix.
   `compose.desktop.currentOs` is `//bazel/kmp/deps:compose_desktop_current_os`, a `select` on the
   target OS and CPU, kept on jvmTest with `kmp_keep_dep`. Test JVMs set `skiko.data.path` under `TEST_TMPDIR`, since
   the sandbox keeps `~/.skiko` read-only.
-- **The app and R8** (`kmp/r8`): `//screens/desktop:app` is a hand-written `java_binary` adding the runtime-only deps
+- **The app and R8** (`kmp/r8`): `//app/main/jvm:app` is a hand-written `java_binary` adding the runtime-only deps
   (the CLI, `currentOs`, log4j). `r8_jars` shrinks the whole runtime classpath into one jar (`desktop.jar`) with
   R8 in class-file mode and compatibility mode (`R8Runner`, the `@r8` install), with the JDK the build runs
   on as the library (R8 reads a JDK home, not jmods), Compose's `default-compose-desktop-rules.pro` (read from the
@@ -314,7 +314,7 @@ it is relative, so it runs under any prefix.
 - **Installers** (`kmp/jpackage`): `jlink_runtime`, `jpackage_app_image` and `jpackage_installer`, with the arguments
   Compose's packaging passes. `JPackageRunner` lays out jpackage's input as Compose does (skiko's natives unpacked
   from whichever jar holds them next to the jars, macOS's `Info.plist` and ad-hoc signing on Apple Silicon) and reads Compose's default icons and
-  entitlements from the plugin jar. jpackage packages only for its host: `//screens/desktop:installer` is a deb, dmg or
+  entitlements from the plugin jar. jpackage packages only for its host: `//app/main/jvm:installer` is a deb, dmg or
   msi by OS (WiX 3.11 is `@wix`), and its action runs locally (dpkg-deb/fakeroot, hdiutil, WiX).
   `--define=bundle_native_cli=true` adds the host's native `mm` under `lib/cli`. `install_smoke_test.sh` installs it
   and starts the app, `mm-jvm` and `mm`.
@@ -370,9 +370,9 @@ it is relative, so it runs under any prefix.
   macOS and Windows follow the same path untested. Each target boots its own emulator, so to run many boot one for
   all of them: `bazel run --config=device //tools/android-device-test:with-emulator -- bazel test --config=device //...` (CI
   does; the second target on runs in seconds). rules_android's emulator rules aren't used: they can't take APKs built outside them. The release
-  smoke test is `//screens/android-smoketest:smoketest_test` (its own test APK, the release variant not
-  debuggable), which installs `//screens/android:release_debug_signed` first.
-- **Lint** (`lint.bzl`): `//screens/android:lint` runs the lint AGP does (`@android_lint`'s lint-gradle,
+  smoke test is `//app/main/android-smoketest:smoketest_test` (its own test APK, the release variant not
+  debuggable), which installs `//app/main/android:release_debug_signed` first.
+- **Lint** (`lint.bzl`): `//app/main/android:lint` runs the lint AGP does (`@android_lint`'s lint-gradle,
   always AGP + 23) over a lint model built from the APK's `AndroidAppInfo`:
   namespace, SDK levels, merged manifest, classes and R.jar, and every AAR extracted (its `lint.jar`, `public.txt`,
   `annotations.zip`), with the module's `disable` list. Not in its model: build-tools' `core-lambda-stubs.jar` and
@@ -392,7 +392,7 @@ it is relative, so it runs under any prefix.
 - **Tools**: `tools/*` are ordinary modules plus `java_binary`s.
   `bazel run //tools/crypto-dataset:generate` writes into the workspace (`BUILD_WORKSPACE_DIRECTORY`).
 - **Pages** (`pages/`): `//webpage:site` is the artifact `static.yml` uploads: `webpage/*.html`, the strategy catalog,
-  `kdoc/` and the browser app (`app/`, `//screens/web:dist`). `modules-graph.json` (`//webpage:modules-graph`, `module_graph`) is every module's
+  `kdoc/` and the browser app (`app/`, `//app/main/web:dist`). `modules-graph.json` (`//webpage:modules-graph`, `module_graph`) is every module's
   and every `kmp_test`'s dependencies on other modules, by the attribute declaring them (`deps`, `exports`,
   `jvm_deps`, `device_deps`, …): each `kmp_library` and `kmp_test` emits `:<name>_module` (`kmp/module_info.bzl`)
   with its deps as written, and Gazelle lists them all in `//:modules`.

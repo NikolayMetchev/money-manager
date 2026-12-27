@@ -1,9 +1,9 @@
 package com.moneymanager.tools.sampledb
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.core.db.integrityProblems
-import com.moneymanager.core.db.sql.MoneyManagerDatabase
-import com.moneymanager.core.db.withFileLedger
+import com.moneymanager.database.integrityProblems
+import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.database.withFileLedger
 import kotlinx.coroutines.runBlocking
 import kotlinx.io.files.Path
 import java.io.File

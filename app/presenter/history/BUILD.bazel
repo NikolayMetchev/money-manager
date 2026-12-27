@@ -1,0 +1,72 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_export //app/db/core
+# gazelle:kmp_export //app/importer
+# gazelle:kmp_export //app/query
+# gazelle:kmp_export //app/presenter/parts
+# gazelle:kmp_export //app/presenter/imports
+
+kmp_library(
+    name = "history",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    plugins = ["serialization"],
+    visibility = ["//visibility:public"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    exports = [
+        "//app/db/core",
+        "//app/importer",
+        "//app/presenter/imports",
+        "//app/presenter/parts",
+        "//app/query",
+    ],
+    deps = [
+        "//app/importdirectory",
+        "//app/importengineapi",
+        "//app/model/core",
+        "//app/presenter/accounts",
+        "//app/presenter/core",
+        "//app/presenter/setup",
+        "//utils/bigdecimal",
+        "//utils/coroutines",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:kotlinx_serialization_core",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    associate = ":history",
+    jvm_deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "//app/db/core",
+        "//app/importer",
+        "//app/model/core",
+        "//app/query",
+        "//test/app/db",
+        "//utils/bigdecimal",
+        "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:sqldelight_async_extensions",
+        "//app/sampledata",
+        "//app/presenter/accounts",
+        "//app/presenter/setup",
+        "//app/presenter/core",
+        "//app/importengineapi",
+    ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    plugins = ["serialization"],
+)

@@ -1,0 +1,80 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_export //app/db/core
+# gazelle:kmp_export //app/importer
+# gazelle:kmp_export //utils/bigdecimal
+# gazelle:kmp_keep_dep @maven_kmp//:sqldelight_sqlite_driver jvmTest
+# The speed test makes a ledger of a hundred thousand transactions.
+# gazelle:kmp_test_size medium
+
+kmp_library(
+    name = "query",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    plugins = ["mappie"],
+    visibility = ["//visibility:public"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    exports = [
+        "//app/db/core",
+        "//app/importer",
+        "//utils/bigdecimal",
+    ],
+    deps = [
+        "//app/importengineapi",
+        "//app/model/core",
+        "//app/observationmatcher",
+        "//utils/regex",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:kotlinx_serialization_json",
+        "@maven_kmp//:mappie_api",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    size = "medium",
+    android = True,
+    associate = ":query",
+    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    jvm_deps = [
+        "//app/db/core",
+        "//app/importer",
+        "//app/model/core",
+        "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:sqldelight_async_extensions",
+        "@maven_kmp//:sqldelight_runtime",
+        "@maven_kmp//:sqldelight_sqlite_driver",
+        "//test/app/db",
+        "//app/importengineapi",
+    ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    plugins = ["mappie"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "//utils/bigdecimal",
+    ],
+)

@@ -1,0 +1,60 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+
+kmp_library(
+    name = "importdirectory",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    visibility = ["//visibility:public"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    deps = [
+        "//app/apiimporter",
+        "//app/csvimporter",
+        "//app/db/core",
+        "//app/importengineapi",
+        "//app/importer",
+        "//app/model/core",
+        "//app/model/rules",
+        "//app/query",
+        "//app/strategies",
+        "//app/strategycatalog",
+        "//app/tasks",
+        "//utils/coroutines",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    associate = ":importdirectory",
+    jvm_deps = [
+        "//app/tasks",
+        "//bazel/kmp/deps:kotlin_test",
+        "//app/db/core",
+        "//app/importer",
+        "//app/model/core",
+        "//app/csvimporter",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:sqldelight_async_extensions",
+        "//test/app/db",
+        "//test/utils/credentialvault",
+        "//app/query",
+        "//app/importfilesource/core",
+        "//app/apiimporter",
+        "//app/apiimport",
+        "//app/importengineapi",
+    ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+)

@@ -1,0 +1,33 @@
+load("//bazel/kmp:defs.bzl", "kmp_library")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+
+kmp_library(
+    name = "apiimport",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    visibility = ["//visibility:public"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    deps = [
+        "//app/apiimporter",
+        "//app/csvimporter",
+        "//app/importdirectory",
+        "//app/importer",
+        "//app/model/core",
+        "//app/strategycatalog",
+        "//app/tasks",
+        "//utils/coroutines",
+        "//utils/credentialvault",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
+)

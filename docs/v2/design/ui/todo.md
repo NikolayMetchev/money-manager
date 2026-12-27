@@ -380,7 +380,7 @@ from an account. Going back from any of them returns to the question, with what 
 | "Are these one?", for payments | `ToDoQueries.possibleMatches`, which matches everything again. U13a keeps the answer | 90 seconds, and much less after U13a |
 | "Are these one account?" | `accountSuggestions`, in the engine, from the same matching | The same |
 | Suggested answers to gaps | `suggestedAnswers`, in the engine, from the stored transactions and the comparisons. It matches nothing again | |
-| Decisions that lost their target | `unpairedDecisions`, with `lostDecisionCandidates`, in `core/db` and the engine | |
+| Decisions that lost their target | `unpairedDecisions`, with `lostDecisionCandidates`, in `app/db/core` and the engine | |
 | A preview, or saving | `previewRequest`, `ImportPreview.confirm`, `applyRequest` | Seconds, in the background |
 
 ### What has to be added

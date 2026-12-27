@@ -316,7 +316,7 @@ the amount in question unfolded.
 | A row of a source, or an item of a download, and what became of it | `WhyQueries.row`, `.item` and `.items` | 1 second |
 | The rows around one | `WhyQueries.around` | 1 second |
 | A PDF's page, its lines, their boxes and how it was read | `PdfQueries.place` | 1 second |
-| The rule that left a row out, which isn't stored | `leftOutOf`, in `core/imports`, which reads the source again without saving | As long as reading the source |
+| The rule that left a row out, which isn't stored | `leftOutOf`, in `app/importdirectory`, which reads the source again without saving | As long as reading the source |
 | A transaction that is gone, and what took its place | `WhyQueries.gone` | 1 second |
 | "A newer one says" | `newerEvidence`, in the engine | With the transaction |
 | The history of a transaction, as differences | `WhyQueries.history` | 1 second |

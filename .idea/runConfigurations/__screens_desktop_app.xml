@@ -1,7 +1,7 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="//screens/desktop:app" type="BazelRunConfigurationType">
+  <configuration default="false" name="//app/main/jvm:app" type="BazelRunConfigurationType">
     <bsp-state handler-provider-id="JvmRunHandlerProvider" check-visibility="true">
-      <bsp-target>@//screens/desktop:app</bsp-target>
+      <bsp-target>@//app/main/jvm:app</bsp-target>
       <handler-state />
     </bsp-state>
     <method v="2">

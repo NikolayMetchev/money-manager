@@ -1,0 +1,200 @@
+package com.moneymanager
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.ApplicationScope
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import co.touchlab.kermit.Logger
+import com.moneymanager.csvimporter.FileReading
+import com.moneymanager.csvimporter.SourceFile
+import com.moneymanager.csvimporter.readFile
+import com.moneymanager.database.LedgerOpenException
+import com.moneymanager.domain.model.AccountRecord
+import com.moneymanager.domain.model.ChangeStamp
+import com.moneymanager.domain.model.Fact
+import com.moneymanager.files.lastModifiedEpochMs
+import com.moneymanager.files.readBytes
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importer.applyRequest
+import com.moneymanager.importer.requireSaved
+import com.moneymanager.presenter.imports.ReportRef
+import com.moneymanager.presenter.parts.PageAction
+import com.moneymanager.presenter.wizard.StartPages
+import com.moneymanager.remotestorage.sync.CloseQuestion
+import com.moneymanager.ui.App
+import com.moneymanager.ui.AppContent
+import com.moneymanager.ui.Plain
+import com.moneymanager.ui.components.AskDialog
+import com.moneymanager.ui.components.Loading
+import com.moneymanager.ui.foundation.ErrorScreen
+import com.moneymanager.ui.foundation.LocalStartupTour
+import com.moneymanager.ui.open
+import com.moneymanager.ui.screens.cloud.CloseDialog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.io.files.Path
+import java.awt.GraphicsEnvironment
+import kotlin.time.Clock
+import kotlin.time.Instant
+
+private const val TITLE = "Money Manager 2"
+
+private val logger = Logger.withTag("Main")
+
+/**
+ * CSV files can be supplied at startup, with their account first. `--db <file>` before them opens, or
+ * creates, that database rather than the one opened last.
+ */
+fun main(args: Array<String>) {
+    // On Linux, AWT's FileDialog uses an in-process GTK file chooser whose text rendering breaks when the JDK's bundled
+    // libfreetype clashes with the system GTK's (blank labels, libfreetype errors). Fall back to AWT's own dialog. Must be
+    // set before AWT initialises.
+    if (System
+            .getProperty("os.name")
+            .orEmpty()
+            .lowercase()
+            .contains("linux")
+    ) {
+        System.setProperty("sun.awt.disableGtkFileDialogs", "true")
+    }
+    val named = args.getOrNull(1).takeIf { args.firstOrNull() == "--db" }
+    val imports = if (named == null) args.toList() else args.drop(2)
+    try {
+        runBlocking { run(named, imports, this) }
+    } catch (failure: LedgerOpenException) {
+        couldNotStart(checkNotNull(failure.message))
+    } catch (expected: Exception) {
+        couldNotStart(expected.message ?: "Something went wrong.", expected.stackTraceToString())
+    }
+}
+
+private suspend fun run(
+    named: String?,
+    imports: List<String>,
+    scope: CoroutineScope,
+) {
+    val files =
+        imports
+            .drop(1)
+            .map { name ->
+                val path = Path(name)
+                val account = AccountRecord(listOf(Fact(imports.first())), emptyList())
+                val source = SourceFile(path.name, readBytes(path), account)
+                when (val reading = readFile(source, Instant.fromEpochMilliseconds(lastModifiedEpochMs(path)))) {
+                    is FileReading.Read -> reading.file
+                    FileReading.NotRecognised -> error("No strategy reads $name")
+                    is FileReading.CannotRead -> error(reading.reason)
+                    is FileReading.Several -> error("$name fits ${reading.strategies.joinToString()}")
+                }
+            }.distinctBy { it.batch.source }
+    val app = desktopApp(scope)
+    // What can be opened without asking is opened before the window; anything else is chosen in it.
+    val start = app.open(named)
+    try {
+        if (files.isNotEmpty()) {
+            val ledger = checkNotNull(app.databases.current.value) { "Files are added to a database that is open. Name one with --db." }
+            ledger.database.applyRequest(ImportRequest(files, ChangeStamp(Clock.System.now(), app.device()))).requireSaved()
+        }
+        // The installer's smoke test waits for this line.
+        logger.i { "Money Manager started" }
+        application(exitProcessOnExit = false) { MainWindow(app, start) }
+    } finally {
+        // The save queues wait for more for as long as they are let, which would keep the app running without a window.
+        scope.coroutineContext.job.children
+            .toList()
+            .forEach { it.cancelAndJoin() }
+        app.databases.close()
+    }
+}
+
+/** The one window, and the question before it closes. */
+@Composable
+private fun ApplicationScope.MainWindow(
+    app: App,
+    start: StartPages,
+) {
+    val ledger by app.databases.current.collectAsState()
+    var closing by remember { mutableStateOf<CloseQuestion?>(null) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var closed by remember { mutableStateOf(false) }
+    val probe = remember { DesktopStartupProbe.fromEnvironment(onDone = ::exitApplication) }
+    val scope = rememberCoroutineScope()
+    Window(
+        onCloseRequest = {
+            scope.launch {
+                // First, as a save that is waited for is one more change that the cloud hasn't.
+                if (!app.leaving.settle()) return@launch
+                val question = if (ledger == null) null else app.cloudPages.closeQuestion()
+                if (question == null) exitApplication() else closing = question
+            }
+        },
+        title = ledger?.let { "$TITLE: ${Path(it.location).name}" } ?: TITLE,
+        state = rememberWindowState(width = 1000.dp, height = 700.dp),
+    ) {
+        LaunchedEffect(Unit) {
+            withFrameNanos { }
+            probe?.reached("first-frame")
+        }
+        if (closed) {
+            Plain(app) { Loading(what = "Closing") }
+            problem?.let { says ->
+                Plain(app) {
+                    AskDialog(
+                        "Closed",
+                        listOf(says),
+                        PageAction("Close") { exitApplication() },
+                        PageAction("Exit") { exitApplication() },
+                    )
+                }
+            }
+        } else {
+            CompositionLocalProvider(LocalStartupTour provides probe?.tour) {
+                AppContent(app, start) { session, show ->
+                    fileDrops { files ->
+                        session.add(files)
+                        show(ReportRef)
+                    }
+                }
+            }
+        }
+        closing?.let { question ->
+            Plain(app, filled = false) {
+                CloseDialog(app.cloudPages, question, onCancel = { closing = null }) { says ->
+                    closing = null
+                    if (says == null) {
+                        exitApplication()
+                    } else {
+                        problem = says
+                        closed = true
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Says why the app can't start, instead of only printing it: a person who started it from an icon sees no output. */
+private fun couldNotStart(
+    message: String,
+    details: String? = null,
+) {
+    System.err.println(details ?: message)
+    if (GraphicsEnvironment.isHeadless()) return
+    application(exitProcessOnExit = false) {
+        Window(onCloseRequest = ::exitApplication, title = TITLE) { ErrorScreen(message, details) }
+    }
+}

@@ -247,7 +247,7 @@ flowchart LR
 ### How fast
 
 Every query has a limit on a ledger of 100,000 transactions, all in one account, checked by `QuerySpeedTest` in
-`core/queries`. The limits are several times what a CI machine takes, so that only a query that got much slower fails.
+`app/query`. The limits are several times what a CI machine takes, so that only a query that got much slower fails.
 
 | Query | Limit |
 |---|---|

@@ -1,0 +1,141 @@
+package com.moneymanager.ui
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.moneymanager.presenter.core.ChangeRef
+import com.moneymanager.presenter.core.Opening
+import com.moneymanager.presenter.core.PageRef
+import com.moneymanager.presenter.core.Place
+import com.moneymanager.presenter.core.opening
+import com.moneymanager.presenter.wizard.StartPages
+import com.moneymanager.ui.components.Loading
+import com.moneymanager.ui.components.LocalWriteLock
+import com.moneymanager.ui.components.MoneyTheme
+import com.moneymanager.ui.components.rememberCopy
+import com.moneymanager.ui.foundation.AppFrame
+import com.moneymanager.ui.screens.cloud.CloudHeader
+import com.moneymanager.ui.screens.wizard.StartScreen
+import com.moneymanager.ui.screens.wizard.WizardScreen
+
+/**
+ * What the app shows: choosing a database, the wizard, or the places, and the question about what is being saved.
+ *
+ * [outside] is what the front end adds to the places of an open database, such as taking files that are dropped on it.
+ * It is told how to show a page.
+ */
+@Composable
+fun AppContent(
+    app: App,
+    start: StartPages,
+    outside: @Composable (Session, show: (PageRef) -> Unit) -> Modifier = { _, _ -> Modifier },
+) {
+    // The person's own size of text, on top of the device's.
+    val density = LocalDensity.current
+    val sized = Density(density.density, density.fontScale * app.textSize.factor)
+    CompositionLocalProvider(LocalDensity provides sized) { Content(app, start, outside) }
+}
+
+@Composable
+private fun Content(
+    app: App,
+    start: StartPages,
+    outside: @Composable (Session, show: (PageRef) -> Unit) -> Modifier,
+) {
+    val ledger by app.databases.current.collectAsState()
+    val session by produceState<Session?>(null, ledger) { value = ledger?.let { session(app, it) } }
+    var everOpened by remember { mutableStateOf(ledger != null) }
+    if (ledger != null) everOpened = true
+    val files = app.platform.files()
+    val open = session?.takeIf { it.ledger === ledger }
+    app.leaving.queues = session?.saves
+    when {
+        !everOpened -> {
+            Plain(app) {
+                StartScreen(
+                    start,
+                    app.vault,
+                    { files.chooseFile?.invoke() },
+                    files.chooseNew?.let { choose -> { choose(NEW_DATABASE_FILE) } },
+                )
+            }
+        }
+
+        open == null -> {
+            Plain(app) { Loading(what = "Opening") }
+        }
+
+        else -> {
+            OpenDatabase(open, outside)
+        }
+    }
+    Plain(app, filled = false) { app.leaving.Question() }
+}
+
+private const val NEW_DATABASE_FILE = "money.db"
+
+@Composable
+private fun OpenDatabase(
+    session: Session,
+    outside: @Composable (Session, show: (PageRef) -> Unit) -> Modifier,
+) {
+    val app = session.app
+    var wizard by remember(session) { mutableStateOf(session.needsWizard) }
+    var opensWith by remember(session) { mutableStateOf(openingPlace(session)) }
+    val lock by session.ledger.writeLocks.collectAsState()
+    val copy = rememberCopy()
+    val files = app.platform.files()
+    CompositionLocalProvider(LocalWriteLock provides lock) {
+        if (wizard) {
+            Plain(app) {
+                WizardScreen(session.wizard, session.wizardContent) {
+                    opensWith = Place.FIRST
+                    wizard = false
+                }
+            }
+        } else {
+            val screens = remember(session) { session.screens({ wizard = true }, copy, files) }
+            AppFrame(
+                screens,
+                opensWith,
+                app.appearance,
+                people = session.people,
+                rememberedPeople = session.rememberedPeople,
+                onPeople = session::rememberPeople,
+                changes = session.changes,
+                tasks = session.tasks,
+                leadsTo = { task -> session.changeOf(task)?.let(::ChangeRef) },
+                header = { CloudHeader(app.cloudPages, app.vault) },
+                onOpen = session::opened,
+                drops = { show -> outside(session, show) },
+            )
+        }
+    }
+}
+
+private fun openingPlace(session: Session): Place {
+    val opening = opening(hasDatabase = true, isSetUp = true, session.app.memory)
+    return (opening as? Opening.At)?.place ?: Place.FIRST
+}
+
+/** A screen of the app's look that isn't in the frame of the places. */
+@Composable
+fun Plain(
+    app: App,
+    filled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    MoneyTheme(app.appearance) {
+        if (filled) Surface(Modifier.fillMaxSize()) { content() } else content()
+    }
+}

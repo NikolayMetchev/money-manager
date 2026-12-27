@@ -1,16 +1,16 @@
 package com.moneymanager.tools.strategycatalog
 
-import com.moneymanager.core.model.AssetIdentifier
-import com.moneymanager.core.model.AssetKind
-import com.moneymanager.core.model.AssetRecord
-import com.moneymanager.core.model.CatalogueEntry
-import com.moneymanager.core.model.CatalogueIndex
-import com.moneymanager.core.model.CatalogueKind
-import com.moneymanager.core.model.EntityCatalogue
-import com.moneymanager.core.model.Fact
-import com.moneymanager.core.model.catalogueJson
-import com.moneymanager.core.strategy.StrategyJson
-import com.moneymanager.core.strategy.builtInStrategies
+import com.moneymanager.builtin.builtInStrategies
+import com.moneymanager.csvimporter.StrategyJson
+import com.moneymanager.domain.model.AssetIdentifier
+import com.moneymanager.domain.model.AssetKind
+import com.moneymanager.domain.model.AssetRecord
+import com.moneymanager.domain.model.CatalogueEntry
+import com.moneymanager.domain.model.CatalogueIndex
+import com.moneymanager.domain.model.CatalogueKind
+import com.moneymanager.domain.model.EntityCatalogue
+import com.moneymanager.domain.model.Fact
+import com.moneymanager.domain.model.catalogueJson
 import com.moneymanager.tools.cryptodataset.bundledCryptoRows
 import java.io.File
 import java.security.MessageDigest

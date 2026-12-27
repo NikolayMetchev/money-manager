@@ -1,0 +1,37 @@
+load("//bazel/kmp:defs.bzl", "kmp_library")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_export //app/model/rules
+
+kmp_library(
+    name = "strategycatalog",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    visibility = ["//visibility:public"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    exports = ["//app/model/rules"],
+    deps = [
+        "//app/apiimporter",
+        "//app/csvimporter",
+        "//app/db/core",
+        "//app/importengineapi",
+        "//app/importer",
+        "//app/model/core",
+        "//app/remotestorage/core",
+        "//app/strategies",
+        "//utils/credentialvault",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:kotlinx_serialization_json",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
+)

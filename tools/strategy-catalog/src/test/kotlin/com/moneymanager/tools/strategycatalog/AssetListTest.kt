@@ -1,6 +1,6 @@
 package com.moneymanager.tools.strategycatalog
 
-import com.moneymanager.core.model.AssetKind
+import com.moneymanager.domain.model.AssetKind
 import com.moneymanager.tools.cryptodataset.CryptoDatasetEntry
 import com.moneymanager.tools.cryptodataset.bundledCryptoRows
 import kotlin.test.Test

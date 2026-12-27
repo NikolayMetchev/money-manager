@@ -1,11 +1,11 @@
 # `mm`: the command line and its JSON
 
-The commands of `//screens/cli`, and the JSON they print, which scripts can rely on. [The guide](../webpage/cli.html) says
+The commands of `//app/main/cli`, and the JSON they print, which scripts can rely on. [The guide](../webpage/cli.html) says
 how to install `mm`.
 
 ```sh
-bazel run --config=rbe //screens/cli:mm-jvm -- --db ~/money.db accounts
-bazel build --config=rbe --config=native //screens/cli:mm
+bazel run --config=rbe //app/main/cli:mm-jvm -- --db ~/money.db accounts
+bazel build --config=rbe --config=native //app/main/cli:mm
 ```
 
 ## Options and exit codes

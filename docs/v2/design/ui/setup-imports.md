@@ -167,7 +167,7 @@ location of its own is at the default one.
 | Turns sharing on, and syncs | `StrategyLibrary.status` and `sync` | Turning it off keeps both sides |
 | Adds or replaces a connection | `Connections.register`, `saveSecrets` | Removing it |
 | Renames or removes a connection | **New** | Adding it again |
-| Adds or removes a folder | The functions of `FolderSettings.kt` (`core/engine`) | Adding it again |
+| Adds or removes a folder | The functions of `FolderSettings.kt` (`app/importer`) | Adding it again |
 | Adds or changes a location | `saveHolidayCalendar`. Removing is **new** | Changing it back |
 | Chooses a default | `setLedgerDefaultCurrency`, `setLedgerDefaultLocation` | Choosing the other |
 
@@ -210,7 +210,7 @@ an import that a strategy left rows out of.
 
 ### What has to be added
 
-**There is,** in the engine and `core/strategy`:
+**There is,** in the engine and `app/csvimporter`:
 
 - **What was added from the catalogue is remembered,** with its checksum, as the library's baseline is. `CatalogueInstaller.states`
   says for each entry of the catalogue which of the states above it is in. For assets, the source's checksum does.
@@ -231,7 +231,7 @@ does a location from the catalogue.
 - **`SetupQueries.connections`:** how the last download went, and why it failed, which
   [U11b](sources.md#what-has-to-be-added) stores.
 - **`SetupQueries.folders`:** also what is left out, and the device that has it. The functions for adding, removing and
-  settings are in `FolderSettings.kt` (`core/engine`), and what is left out is in `FolderEntry` already.
+  settings are in `FolderSettings.kt` (`app/importer`), and what is left out is in `FolderEntry` already.
 - **`SetupQueries.locations`:** each with its holidays, weekend days and the accounts there.
 - **Sharing is remembered for each database on this device:** that it is on, and which account.
 

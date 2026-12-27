@@ -1,0 +1,130 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android web
+# gazelle:kmp_web_tests false
+# gazelle:kmp_android_host_tests false
+# gazelle:kmp_plugins compose
+# What a front end is given and hands over in the signatures of this module.
+# gazelle:kmp_export //app/presenter/status
+# gazelle:kmp_export //app/remotestorage/sync
+# gazelle:kmp_export //app/presenter/parts
+# gazelle:kmp_export //app/tasks
+# gazelle:kmp_export //app/presenter/core
+# gazelle:kmp_export //app/presenter/wizard
+# gazelle:kmp_export //app/session
+# gazelle:kmp_export //app/remotestorage/core
+# gazelle:kmp_export //app/remotestorage/googledrive
+# gazelle:kmp_export //app/importfilesource/core
+# gazelle:kmp_keep_dep //bazel/kmp/deps:compose_desktop_current_os jvmTest
+# gazelle:kmp_test_jvm_flags -Djava.awt.headless=true -Dskiko.test.harness=true
+
+kmp_library(
+    name = "core",
+    android = True,
+    android_deps = ["@maven_kmp//:androidx_compose_material3"],
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    js_deps = ["@maven_kmp//:compose_material3"],
+    jvm_deps = ["@maven_kmp//:compose_material3_desktop"],
+    metadata_deps = ["@maven_kmp//:compose_material3"],
+    plugins = ["compose"],
+    visibility = ["//visibility:public"],
+    wasm_js_deps = ["@maven_kmp//:compose_material3"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    exports = [
+        "//app/importfilesource/core",
+        "//app/presenter/core",
+        "//app/presenter/parts",
+        "//app/presenter/status",
+        "//app/presenter/wizard",
+        "//app/remotestorage/core",
+        "//app/remotestorage/googledrive",
+        "//app/remotestorage/sync",
+        "//app/session",
+        "//app/tasks",
+    ],
+    deps = [
+        "//app/apiimporter",
+        "//app/csvimporter",
+        "//app/db/core",
+        "//app/model/core",
+        "//app/presenter/accounts",
+        "//app/presenter/checks",
+        "//app/presenter/database",
+        "//app/presenter/history",
+        "//app/presenter/imports",
+        "//app/presenter/ledger",
+        "//app/presenter/overview",
+        "//app/presenter/pay",
+        "//app/presenter/search",
+        "//app/presenter/setup",
+        "//app/presenter/spending",
+        "//app/presenter/strategy",
+        "//app/presenter/todo",
+        "//app/presenter/transactions",
+        "//app/presenter/why",
+        "//app/query",
+        "//app/strategycatalog",
+        "//app/ui/accounts",
+        "//app/ui/audit",
+        "//app/ui/cloud",
+        "//app/ui/components",
+        "//app/ui/database",
+        "//app/ui/foundation",
+        "//app/ui/imports/importDirectory",
+        "//app/ui/imports/payslips",
+        "//app/ui/imports/reconciliation",
+        "//app/ui/imports/strategy",
+        "//app/ui/overview",
+        "//app/ui/search",
+        "//app/ui/settings",
+        "//app/ui/spending",
+        "//app/ui/todo",
+        "//app/ui/transactions",
+        "//app/ui/why",
+        "//app/ui/wizard",
+        "//utils/compose/filePicker",
+        "//utils/coroutines",
+        "//utils/credentialvault",
+        "//utils/localsettings",
+        "@maven_kmp//:androidx_compose_runtime",
+        "@maven_kmp//:compose_ui",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:org_jetbrains_compose_foundation_foundation_layout",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    associate = ":core",
+    jvm_deps = [
+        "//bazel/kmp/deps:compose_desktop_current_os",
+        "//bazel/kmp/deps:kotlin_test",
+        "//app/sampledata",
+        "//app/presenter/imports",
+        "//app/presenter/wizard",
+        "//app/ui/database",
+        "//app/ui/components",
+        "//test/app/db",
+        "//test/utils/credentialvault",
+        "//utils/localsettings",
+        "@maven_kmp//:androidx_compose_runtime",
+        "@maven_kmp//:androidx_compose_runtime_runtime_saveable",
+        "@maven_kmp//:compose_foundation_layout_desktop",
+        "@maven_kmp//:compose_ui_desktop",
+        "@maven_kmp//:compose_ui_test_desktop",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "//test/app/ui",
+    ],
+    jvm_flags = [
+        "-Djava.awt.headless=true",
+        "-Dskiko.test.harness=true",
+    ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    keep_deps = ["//bazel/kmp/deps:compose_desktop_current_os"],
+    plugins = ["compose"],
+)

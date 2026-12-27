@@ -230,10 +230,10 @@ mm --push import all</code></pre>
 cd money-manager
 bazel build //...</code></pre>
       <p>Run the desktop app:</p>
-      <pre><code>bazel run //screens/desktop:app</code></pre>
+      <pre><code>bazel run //app/main/jvm:app</code></pre>
       <p>Build the Android debug APK and install it on a connected device or emulator:</p>
-      <pre><code>bazel build --config=android //screens/android:debug
-adb install bazel-bin/screens/android/debug.apk</code></pre>
+      <pre><code>bazel build --config=android //app/main/android:debug
+adb install bazel-bin/app/main/android/debug.apk</code></pre>
     </section>
 
     <section id="status">

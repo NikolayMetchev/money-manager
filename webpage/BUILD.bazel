@@ -7,7 +7,7 @@ pages_site(
     name = "site",
     srcs = glob(["*.html"]),
     generated = {
-        "//screens/web:dist": "app",
+        "//app/main/web:dist": "app",
         "//tools/schemaspy:docs": "database",
         ":kdoc": "kdoc",
         "//tools/strategy-catalog:catalog_site": ".",

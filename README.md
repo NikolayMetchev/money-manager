@@ -35,11 +35,11 @@ SDK itself. [`CLAUDE.md`](CLAUDE.md) has the platforms, their flags and the proj
 | Command | Description |
 |---------|-------------|
 | `bazel build //...` / `bazel test //...` | Build and test the JVM targets (`--config=all-platforms` for everything) |
-| `bazel run //screens/desktop:app` | Run the desktop app |
-| `bazel run --config=web //screens/web:serve -- 8080` | Serve the browser app on http://127.0.0.1:8080 |
-| `bazel build --config=android //screens/android:debug` | Android debug APK |
-| `bazel build //screens/cli:mm-jvm` | The `mm` command line ([commands and JSON](docs/cli-json.md)) |
-| `bazel build //screens/desktop:installer` | This OS's desktop installer |
+| `bazel run //app/main/jvm:app` | Run the desktop app |
+| `bazel run --config=web //app/main/web:serve -- 8080` | Serve the browser app on http://127.0.0.1:8080 |
+| `bazel build --config=android //app/main/android:debug` | Android debug APK |
+| `bazel build //app/main/cli:mm-jvm` | The `mm` command line ([commands and JSON](docs/cli-json.md)) |
+| `bazel build //app/main/jvm:installer` | This OS's desktop installer |
 | `bazel run //:format` | Regenerate the BUILD files and format |
 
 ## License
