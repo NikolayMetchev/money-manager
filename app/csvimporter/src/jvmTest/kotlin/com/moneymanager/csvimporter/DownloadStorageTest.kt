@@ -2,6 +2,8 @@ package com.moneymanager.csvimporter
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.apiimporter.Connections
+import com.moneymanager.apiimporter.HttpReply
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault
 import com.moneymanager.database.integrityProblems
 import com.moneymanager.database.saveImportStrategy

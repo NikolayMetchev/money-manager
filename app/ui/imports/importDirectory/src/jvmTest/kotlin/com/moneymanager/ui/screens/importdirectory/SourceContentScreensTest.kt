@@ -15,12 +15,11 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runComposeUiTest
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault
 import com.moneymanager.csvimporter.FileReading
 import com.moneymanager.csvimporter.FolderScanner
-import com.moneymanager.csvimporter.HttpTransport
 import com.moneymanager.csvimporter.SourceFile
-import com.moneymanager.csvimporter.StrategyFiles
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.csvimporter.readFile
 import com.moneymanager.database.Ledger
@@ -38,6 +37,7 @@ import com.moneymanager.query.SourceKind
 import com.moneymanager.query.SourceState
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
+import com.moneymanager.strategycatalog.StrategyFiles
 import com.moneymanager.tasks.TaskManager
 import com.moneymanager.test.database.TEST_DEVICE
 import com.moneymanager.test.database.onTestDevice

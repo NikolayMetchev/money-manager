@@ -9,9 +9,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.moneymanager.apiimporter.ServerTry
+import com.moneymanager.apiimporter.TriedCall
 import com.moneymanager.credentialvault.CredentialVault
-import com.moneymanager.csvimporter.ServerTry
-import com.moneymanager.csvimporter.TriedCall
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.strategy.EditorSession
 import com.moneymanager.presenter.strategy.EditorState

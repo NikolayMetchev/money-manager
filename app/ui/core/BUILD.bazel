@@ -47,6 +47,7 @@ kmp_library(
         "//app/tasks",
     ],
     deps = [
+        "//app/apiimporter",
         "//app/csvimporter",
         "//app/db/core",
         "//app/model/core",
@@ -66,6 +67,7 @@ kmp_library(
         "//app/presenter/transactions",
         "//app/presenter/why",
         "//app/query",
+        "//app/strategycatalog",
         "//app/ui/accounts",
         "//app/ui/audit",
         "//app/ui/cloud",

@@ -2,8 +2,8 @@ package com.moneymanager.test.comparison
 
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
-import com.moneymanager.csvimporter.FileKind
 import com.moneymanager.csvimporter.fileKindOf
+import com.moneymanager.domain.model.rules.FileKind
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import java.nio.file.Path

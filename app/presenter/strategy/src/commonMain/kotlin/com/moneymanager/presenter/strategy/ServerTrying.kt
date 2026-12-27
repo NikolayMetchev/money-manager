@@ -1,10 +1,10 @@
 package com.moneymanager.presenter.strategy
 
+import com.moneymanager.apiimporter.ServerTry
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.credentialvault.CredentialVaultLockedException
-import com.moneymanager.csvimporter.ServerTry
-import com.moneymanager.csvimporter.Strategy
 import com.moneymanager.csvimporter.secretServers
+import com.moneymanager.domain.model.rules.Strategy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update

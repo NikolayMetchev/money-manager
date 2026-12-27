@@ -1,5 +1,6 @@
 package com.moneymanager.csvimporter
 
+import com.moneymanager.builtin.builtInStrategies
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

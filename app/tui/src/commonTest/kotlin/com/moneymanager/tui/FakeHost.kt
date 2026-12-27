@@ -5,13 +5,12 @@ import com.jakewharton.mosaic.terminal.KeyboardEvent
 import com.jakewharton.mosaic.terminal.Terminal
 import com.jakewharton.mosaic.testing.TestMosaic
 import com.jakewharton.mosaic.testing.runMosaicTest
+import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.credentialvault.UnlockRequest
 import com.moneymanager.credentialvault.VaultState
 import com.moneymanager.credentialvault.testing.InMemoryLocalSettings
 import com.moneymanager.credentialvault.testing.inMemoryCredentialVault
-import com.moneymanager.csvimporter.Catalogue
 import com.moneymanager.csvimporter.FolderScanner
-import com.moneymanager.csvimporter.HttpTransport
 import com.moneymanager.importer.finishSetup
 import com.moneymanager.importfilesource.localfolder.LocalFolderImportFileSource
 import com.moneymanager.presenter.core.DeviceMemory
@@ -23,6 +22,7 @@ import com.moneymanager.remotestorage.sync.CloudAccount
 import com.moneymanager.remotestorage.sync.CloudDatabases
 import com.moneymanager.remotestorage.testing.InMemoryCloud
 import com.moneymanager.session.Databases
+import com.moneymanager.strategycatalog.Catalogue
 import com.moneymanager.test.database.TEST_DEVICE
 import com.moneymanager.test.database.TestLedgers
 import com.moneymanager.test.database.testLedgers

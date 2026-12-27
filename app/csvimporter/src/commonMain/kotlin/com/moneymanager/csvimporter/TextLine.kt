@@ -3,6 +3,9 @@ package com.moneymanager.csvimporter
 import com.moneymanager.domain.model.Fact
 import com.moneymanager.domain.model.Place
 import com.moneymanager.domain.model.SourceRow
+import com.moneymanager.domain.model.rules.Rule
+import com.moneymanager.domain.model.rules.Strategy
+import com.moneymanager.domain.model.rules.TextRow
 import com.moneymanager.regex.firstMatch
 import com.moneymanager.regex.groupRange
 

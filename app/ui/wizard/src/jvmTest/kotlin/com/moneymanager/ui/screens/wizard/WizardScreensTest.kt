@@ -19,7 +19,6 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import com.moneymanager.credentialvault.testing.inMemoryCredentialVault
-import com.moneymanager.csvimporter.Catalogue
 import com.moneymanager.localsettings.LocalSettings
 import com.moneymanager.presenter.core.DeviceMemory
 import com.moneymanager.presenter.imports.SourcePages
@@ -32,6 +31,7 @@ import com.moneymanager.query.StatusQueries
 import com.moneymanager.remotestorage.sync.CloudDatabases
 import com.moneymanager.remotestorage.testing.InMemoryCloud
 import com.moneymanager.session.Databases
+import com.moneymanager.strategycatalog.Catalogue
 import com.moneymanager.test.database.TEST_DEVICE
 import com.moneymanager.test.database.TestLedgers
 import com.moneymanager.test.database.onTestDevice

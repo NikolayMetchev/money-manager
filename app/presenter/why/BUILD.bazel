@@ -29,10 +29,10 @@ kmp_library(
         "//app/query",
     ],
     deps = [
-        "//app/csvimporter",
         "//app/model/core",
         "//app/presenter/core",
         "//app/presenter/parts",
+        "//app/strategycatalog",
         "//utils/bigdecimal",
         "//utils/coroutines",
         "@maven_kmp//:kotlinx_coroutines_core",
@@ -58,6 +58,9 @@ kmp_test(
         "//app/csvimporter",
         "@maven_kmp//:kotlinx_datetime",
         "//utils/bigdecimal",
+        "//app/apiimporter",
+        "//app/strategies",
+        "//app/strategycatalog",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
 )

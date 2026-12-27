@@ -13,8 +13,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.moneymanager.csvimporter.Case
-import com.moneymanager.csvimporter.Value
+import com.moneymanager.domain.model.rules.Case
+import com.moneymanager.domain.model.rules.Value
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.strategy.ValueKind
 import com.moneymanager.presenter.strategy.completions

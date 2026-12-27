@@ -9,12 +9,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.moneymanager.csvimporter.Paging
-import com.moneymanager.csvimporter.PagingKind
-import com.moneymanager.csvimporter.Request
+import com.moneymanager.apiimporter.plan
 import com.moneymanager.csvimporter.WINDOW_FORMAT_NAMES
-import com.moneymanager.csvimporter.Window
-import com.moneymanager.csvimporter.plan
+import com.moneymanager.domain.model.rules.Paging
+import com.moneymanager.domain.model.rules.PagingKind
+import com.moneymanager.domain.model.rules.Request
+import com.moneymanager.domain.model.rules.Window
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.strategy.EditorSession
 import com.moneymanager.presenter.strategy.EditorState

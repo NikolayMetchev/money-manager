@@ -1,5 +1,10 @@
 package com.moneymanager.csvimporter
 
+import com.moneymanager.domain.model.rules.Condition
+import com.moneymanager.domain.model.rules.FileKind
+import com.moneymanager.domain.model.rules.Recognise
+import com.moneymanager.domain.model.rules.Strategy
+
 /** How near a file is to being one of a strategy's. */
 class Nearness(
     val strategy: Strategy,

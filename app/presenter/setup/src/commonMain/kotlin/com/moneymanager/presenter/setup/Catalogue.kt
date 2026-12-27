@@ -2,12 +2,6 @@ package com.moneymanager.presenter.setup
 
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.coroutines.runCatchingCancellable
-import com.moneymanager.csvimporter.Catalogue
-import com.moneymanager.csvimporter.CatalogueInstaller
-import com.moneymanager.csvimporter.CatalogueItem
-import com.moneymanager.csvimporter.CatalogueState
-import com.moneymanager.csvimporter.DifferingPart
-import com.moneymanager.csvimporter.differingParts
 import com.moneymanager.database.Ledger
 import com.moneymanager.domain.model.CatalogueIndex
 import com.moneymanager.domain.model.CatalogueKind
@@ -19,6 +13,12 @@ import com.moneymanager.presenter.core.DeviceMemory
 import com.moneymanager.presenter.core.Remembered
 import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.presenter.parts.matchesQuery
+import com.moneymanager.strategycatalog.Catalogue
+import com.moneymanager.strategycatalog.CatalogueInstaller
+import com.moneymanager.strategycatalog.CatalogueItem
+import com.moneymanager.strategycatalog.CatalogueState
+import com.moneymanager.strategycatalog.DifferingPart
+import com.moneymanager.strategycatalog.differingParts
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable

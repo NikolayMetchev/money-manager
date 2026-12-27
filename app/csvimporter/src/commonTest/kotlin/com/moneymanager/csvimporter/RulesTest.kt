@@ -4,6 +4,7 @@ import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.EventTime
 import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.TransactionIdentifier
+import com.moneymanager.domain.model.rules.Strategy
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -1,5 +1,10 @@
 package com.moneymanager.csvimporter
 
+import com.moneymanager.apiimporter.OVERLAP
+import com.moneymanager.apiimporter.TimeWindow
+import com.moneymanager.apiimporter.windowText
+import com.moneymanager.apiimporter.windows
+import com.moneymanager.domain.model.rules.Window
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

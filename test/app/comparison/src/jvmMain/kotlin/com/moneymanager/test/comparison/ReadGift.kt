@@ -1,20 +1,16 @@
 package com.moneymanager.test.comparison
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.csvimporter.CatalogueInstaller
-import com.moneymanager.csvimporter.Connection
-import com.moneymanager.csvimporter.FileKind
+import com.moneymanager.apiimporter.Connection
+import com.moneymanager.apiimporter.itemsByRequest
+import com.moneymanager.apiimporter.read
+import com.moneymanager.apiimporter.readDownload
+import com.moneymanager.apiimporter.replay
+import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.csvimporter.FileReading
 import com.moneymanager.csvimporter.SourceFile
-import com.moneymanager.csvimporter.Strategy
 import com.moneymanager.csvimporter.StrategyJson
-import com.moneymanager.csvimporter.Value
-import com.moneymanager.csvimporter.builtInStrategies
-import com.moneymanager.csvimporter.itemsByRequest
-import com.moneymanager.csvimporter.read
-import com.moneymanager.csvimporter.readDownload
 import com.moneymanager.csvimporter.readFile
-import com.moneymanager.csvimporter.replay
 import com.moneymanager.database.registerConnection
 import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.database.sql.MoneyManagerDatabase
@@ -30,6 +26,9 @@ import com.moneymanager.domain.model.Device
 import com.moneymanager.domain.model.EntityCatalogue
 import com.moneymanager.domain.model.Fact
 import com.moneymanager.domain.model.catalogueJson
+import com.moneymanager.domain.model.rules.FileKind
+import com.moneymanager.domain.model.rules.Strategy
+import com.moneymanager.domain.model.rules.Value
 import com.moneymanager.importer.DownloadBatch
 import com.moneymanager.importer.EntityKind
 import com.moneymanager.importer.FileBatch
@@ -41,6 +40,7 @@ import com.moneymanager.importer.createEntity
 import com.moneymanager.importer.requireSaved
 import com.moneymanager.importer.setEntityPattern
 import com.moneymanager.query.AccountQueries
+import com.moneymanager.strategycatalog.CatalogueInstaller
 import kotlinx.io.files.Path
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json

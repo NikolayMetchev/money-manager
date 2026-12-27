@@ -16,14 +16,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.coroutines.runCatchingCancellable
-import com.moneymanager.csvimporter.CatalogueState
-import com.moneymanager.csvimporter.DifferingPart
 import com.moneymanager.domain.model.CatalogueKind
 import com.moneymanager.presenter.imports.ReportRef
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.setup.CatalogueLine
 import com.moneymanager.presenter.setup.CataloguePage
 import com.moneymanager.presenter.setup.CataloguePages
+import com.moneymanager.strategycatalog.CatalogueState
+import com.moneymanager.strategycatalog.DifferingPart
 import com.moneymanager.ui.components.AppDialog
 import com.moneymanager.ui.components.Empty
 import com.moneymanager.ui.components.FilterBar

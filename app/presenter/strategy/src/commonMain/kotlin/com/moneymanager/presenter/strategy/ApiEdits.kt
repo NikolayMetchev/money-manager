@@ -1,21 +1,21 @@
 package com.moneymanager.presenter.strategy
 
-import com.moneymanager.csvimporter.Api
-import com.moneymanager.csvimporter.Auth
-import com.moneymanager.csvimporter.ExchangeAuth
-import com.moneymanager.csvimporter.JwtAlgorithm
-import com.moneymanager.csvimporter.JwtAuth
-import com.moneymanager.csvimporter.Paging
-import com.moneymanager.csvimporter.PagingKind
-import com.moneymanager.csvimporter.Placement
-import com.moneymanager.csvimporter.Request
-import com.moneymanager.csvimporter.RequestPlan
-import com.moneymanager.csvimporter.SignAlgorithm
-import com.moneymanager.csvimporter.SignAuth
-import com.moneymanager.csvimporter.Strategy
+import com.moneymanager.apiimporter.RequestPlan
 import com.moneymanager.csvimporter.StrategyJson
-import com.moneymanager.csvimporter.TokenAuth
-import com.moneymanager.csvimporter.Window
+import com.moneymanager.domain.model.rules.Api
+import com.moneymanager.domain.model.rules.Auth
+import com.moneymanager.domain.model.rules.ExchangeAuth
+import com.moneymanager.domain.model.rules.JwtAlgorithm
+import com.moneymanager.domain.model.rules.JwtAuth
+import com.moneymanager.domain.model.rules.Paging
+import com.moneymanager.domain.model.rules.PagingKind
+import com.moneymanager.domain.model.rules.Placement
+import com.moneymanager.domain.model.rules.Request
+import com.moneymanager.domain.model.rules.SignAlgorithm
+import com.moneymanager.domain.model.rules.SignAuth
+import com.moneymanager.domain.model.rules.Strategy
+import com.moneymanager.domain.model.rules.TokenAuth
+import com.moneymanager.domain.model.rules.Window
 
 /** Changes how the server is talked to. Unchanged for a strategy of files. */
 fun Strategy.withApi(edit: Api.() -> Api): Strategy = api?.let { copy(api = it.edit()) } ?: this

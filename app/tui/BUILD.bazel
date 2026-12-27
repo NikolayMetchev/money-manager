@@ -20,6 +20,7 @@ kmp_library(
     plugins = ["compose"],
     visibility = ["//visibility:public"],
     deps = [
+        "//app/apiimporter",
         "//app/csvimporter",
         "//app/db/core",
         "//app/importer",
@@ -45,6 +46,7 @@ kmp_library(
         "//app/remotestorage/core",
         "//app/remotestorage/sync",
         "//app/session",
+        "//app/strategycatalog",
         "//app/tasks",
         "//app/terminal",
         "//utils/coroutines",
@@ -78,6 +80,7 @@ kmp_test(
     plugins = ["compose"],
     shard_count = 8,
     deps = [
+        "//app/apiimporter",
         "//app/csvimporter",
         "//app/db/core",
         "//app/importer",
@@ -98,6 +101,7 @@ kmp_test(
         "//app/remotestorage/sync",
         "//app/sampledata",
         "//app/session",
+        "//app/strategycatalog",
         "//bazel/kmp/deps:kotlin_test",
         "//test/app/db",
         "//test/app/remotestorage",

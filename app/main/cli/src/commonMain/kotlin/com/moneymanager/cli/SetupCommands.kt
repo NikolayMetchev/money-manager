@@ -6,9 +6,9 @@ import com.github.ajalt.clikt.core.requireObject
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.types.enum
 import com.github.ajalt.mordant.table.table
-import com.moneymanager.csvimporter.StoredStrategy
-import com.moneymanager.csvimporter.StrategyFiles
 import com.moneymanager.query.SetupQueries
+import com.moneymanager.strategycatalog.StoredStrategy
+import com.moneymanager.strategycatalog.StrategyFiles
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 

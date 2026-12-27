@@ -1,19 +1,19 @@
 package com.moneymanager.presenter.strategy
 
-import com.moneymanager.csvimporter.AccountPart
-import com.moneymanager.csvimporter.AssetPart
-import com.moneymanager.csvimporter.GapKindPart
-import com.moneymanager.csvimporter.GapPart
-import com.moneymanager.csvimporter.LineAccountPart
-import com.moneymanager.csvimporter.LineIs
-import com.moneymanager.csvimporter.LinePart
-import com.moneymanager.csvimporter.OrderPart
-import com.moneymanager.csvimporter.PayPeriodPart
-import com.moneymanager.csvimporter.PersonPart
-import com.moneymanager.csvimporter.RecordKey
-import com.moneymanager.csvimporter.TextRow
-import com.moneymanager.csvimporter.Then
-import com.moneymanager.csvimporter.Value
+import com.moneymanager.domain.model.rules.AccountPart
+import com.moneymanager.domain.model.rules.AssetPart
+import com.moneymanager.domain.model.rules.GapKindPart
+import com.moneymanager.domain.model.rules.GapPart
+import com.moneymanager.domain.model.rules.LineAccountPart
+import com.moneymanager.domain.model.rules.LineIs
+import com.moneymanager.domain.model.rules.LinePart
+import com.moneymanager.domain.model.rules.OrderPart
+import com.moneymanager.domain.model.rules.PayPeriodPart
+import com.moneymanager.domain.model.rules.PersonPart
+import com.moneymanager.domain.model.rules.RecordKey
+import com.moneymanager.domain.model.rules.TextRow
+import com.moneymanager.domain.model.rules.Then
+import com.moneymanager.domain.model.rules.Value
 
 /** What a value is read as, which says how it is shown and what it can be made of. */
 enum class ValueKind {

@@ -19,11 +19,15 @@ kmp_library(
         "js",
     ],
     deps = [
+        "//app/apiimporter",
         "//app/csvimporter",
         "//app/db/core",
         "//app/importer",
         "//app/model/core",
+        "//app/model/rules",
         "//app/query",
+        "//app/strategies",
+        "//app/strategycatalog",
         "//app/tasks",
         "//utils/coroutines",
         "//utils/credentialvault",
@@ -48,6 +52,7 @@ kmp_test(
         "//test/utils/credentialvault",
         "//app/query",
         "//app/importfilesource/core",
+        "//app/apiimporter",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
 )

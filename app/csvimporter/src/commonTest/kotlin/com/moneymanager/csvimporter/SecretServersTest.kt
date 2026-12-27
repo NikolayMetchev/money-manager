@@ -1,5 +1,8 @@
 package com.moneymanager.csvimporter
 
+import com.moneymanager.apiimporter.Downloader
+import com.moneymanager.apiimporter.HttpReply
+import com.moneymanager.domain.model.rules.Strategy
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

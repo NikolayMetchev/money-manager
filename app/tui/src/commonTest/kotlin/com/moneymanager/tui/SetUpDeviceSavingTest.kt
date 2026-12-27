@@ -1,7 +1,7 @@
 package com.moneymanager.tui
 
-import com.moneymanager.csvimporter.HttpReply
-import com.moneymanager.csvimporter.HttpTransport
+import com.moneymanager.apiimporter.HttpReply
+import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.domain.model.CatalogueEntry
 import com.moneymanager.domain.model.CatalogueIndex
 import com.moneymanager.domain.model.CatalogueKind

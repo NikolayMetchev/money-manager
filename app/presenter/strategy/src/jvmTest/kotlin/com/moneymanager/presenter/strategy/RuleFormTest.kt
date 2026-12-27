@@ -1,16 +1,16 @@
 package com.moneymanager.presenter.strategy
 
-import com.moneymanager.csvimporter.LineAccountPart
-import com.moneymanager.csvimporter.LineIs
-import com.moneymanager.csvimporter.LinePart
+import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.csvimporter.OpenedFile
-import com.moneymanager.csvimporter.Rule
 import com.moneymanager.csvimporter.SourceFile
-import com.moneymanager.csvimporter.Strategy
 import com.moneymanager.csvimporter.StrategyJson
-import com.moneymanager.csvimporter.Then
-import com.moneymanager.csvimporter.Value
-import com.moneymanager.csvimporter.builtInStrategies
+import com.moneymanager.domain.model.rules.LineAccountPart
+import com.moneymanager.domain.model.rules.LineIs
+import com.moneymanager.domain.model.rules.LinePart
+import com.moneymanager.domain.model.rules.Rule
+import com.moneymanager.domain.model.rules.Strategy
+import com.moneymanager.domain.model.rules.Then
+import com.moneymanager.domain.model.rules.Value
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals

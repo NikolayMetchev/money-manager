@@ -1,8 +1,8 @@
 package com.moneymanager.presenter.strategy
 
-import com.moneymanager.csvimporter.Strategy
 import com.moneymanager.csvimporter.StrategyException
 import com.moneymanager.csvimporter.StrategyJson
+import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.presenter.core.Memory
 import com.moneymanager.presenter.core.Remembered
 import kotlinx.serialization.builtins.MapSerializer

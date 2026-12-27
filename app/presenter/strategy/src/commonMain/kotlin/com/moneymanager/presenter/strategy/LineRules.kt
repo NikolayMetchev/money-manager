@@ -1,11 +1,11 @@
 package com.moneymanager.presenter.strategy
 
-import com.moneymanager.csvimporter.FileKind
 import com.moneymanager.csvimporter.Marked
-import com.moneymanager.csvimporter.Rule
-import com.moneymanager.csvimporter.TextRow
-import com.moneymanager.csvimporter.Then
 import com.moneymanager.csvimporter.patternFrom
+import com.moneymanager.domain.model.rules.FileKind
+import com.moneymanager.domain.model.rules.Rule
+import com.moneymanager.domain.model.rules.TextRow
+import com.moneymanager.domain.model.rules.Then
 
 /**
  * Adds a text rule that captures the [marked] parts of [line] and of the lines like it. Returns why it can't be made, or

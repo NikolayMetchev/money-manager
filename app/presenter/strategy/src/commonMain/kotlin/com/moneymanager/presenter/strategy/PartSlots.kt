@@ -1,17 +1,17 @@
 package com.moneymanager.presenter.strategy
 
-import com.moneymanager.csvimporter.AccountPart
-import com.moneymanager.csvimporter.AssetPart
-import com.moneymanager.csvimporter.BankPart
-import com.moneymanager.csvimporter.FigurePart
-import com.moneymanager.csvimporter.LineAccountPart
-import com.moneymanager.csvimporter.LineIs
-import com.moneymanager.csvimporter.LinePart
-import com.moneymanager.csvimporter.OrderPart
-import com.moneymanager.csvimporter.PeriodPart
-import com.moneymanager.csvimporter.PersonPart
-import com.moneymanager.csvimporter.Then
-import com.moneymanager.csvimporter.Value
+import com.moneymanager.domain.model.rules.AccountPart
+import com.moneymanager.domain.model.rules.AssetPart
+import com.moneymanager.domain.model.rules.BankPart
+import com.moneymanager.domain.model.rules.FigurePart
+import com.moneymanager.domain.model.rules.LineAccountPart
+import com.moneymanager.domain.model.rules.LineIs
+import com.moneymanager.domain.model.rules.LinePart
+import com.moneymanager.domain.model.rules.OrderPart
+import com.moneymanager.domain.model.rules.PeriodPart
+import com.moneymanager.domain.model.rules.PersonPart
+import com.moneymanager.domain.model.rules.Then
+import com.moneymanager.domain.model.rules.Value
 
 private val STANDINGS =
     mapOf(

@@ -3,7 +3,6 @@ package com.moneymanager.tui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.moneymanager.csvimporter.DifferingPart
 import com.moneymanager.presenter.accounts.PaymentFilter
 import com.moneymanager.presenter.accounts.PaymentWindow
 import com.moneymanager.presenter.setup.CatalogueLine
@@ -11,6 +10,7 @@ import com.moneymanager.presenter.transactions.ListWindow
 import com.moneymanager.query.AssetKey
 import com.moneymanager.query.TransactionFilter
 import com.moneymanager.query.TransactionPosition
+import com.moneymanager.strategycatalog.DifferingPart
 import kotlinx.datetime.LocalDate
 
 // What each place keeps while the person is elsewhere.

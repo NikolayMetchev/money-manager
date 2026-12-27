@@ -1,16 +1,16 @@
 package com.moneymanager.sampledata
 
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import com.moneymanager.csvimporter.Connection
-import com.moneymanager.csvimporter.Strategy
-import com.moneymanager.csvimporter.StrategyFiles
+import com.moneymanager.apiimporter.Connection
+import com.moneymanager.apiimporter.read
+import com.moneymanager.apiimporter.replay
+import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.csvimporter.StrategyJson
-import com.moneymanager.csvimporter.builtInStrategies
-import com.moneymanager.csvimporter.read
-import com.moneymanager.csvimporter.replay
 import com.moneymanager.database.registerConnection
 import com.moneymanager.domain.model.SourceKey
+import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.importer.ImportRequest
+import com.moneymanager.strategycatalog.StrategyFiles
 
 /** An answer of Monzo's API, kept as a download is: with its strategy, its connection and what was asked. */
 internal suspend fun SampleContext.addDownload() {

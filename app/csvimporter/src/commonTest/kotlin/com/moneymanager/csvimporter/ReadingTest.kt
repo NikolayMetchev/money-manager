@@ -6,6 +6,7 @@ import com.moneymanager.domain.model.Fact
 import com.moneymanager.domain.model.LineAccount
 import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.Unread
+import com.moneymanager.domain.model.rules.FileKind
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

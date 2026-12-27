@@ -13,20 +13,20 @@ import com.moneymanager.csvimporter.RowResult
 import com.moneymanager.csvimporter.RowTrace
 import com.moneymanager.csvimporter.Sample
 import com.moneymanager.csvimporter.SourceFile
-import com.moneymanager.csvimporter.StoredStrategy
-import com.moneymanager.csvimporter.Strategy
 import com.moneymanager.csvimporter.StrategyException
-import com.moneymanager.csvimporter.StrategyFiles
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.csvimporter.accountOf
 import com.moneymanager.csvimporter.amountInWords
 import com.moneymanager.csvimporter.inWords
 import com.moneymanager.csvimporter.rowResults
 import com.moneymanager.domain.model.SourceRow
+import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.files.expandTilde
 import com.moneymanager.files.isRegularFile
 import com.moneymanager.files.readBytes
 import com.moneymanager.files.readText
+import com.moneymanager.strategycatalog.StoredStrategy
+import com.moneymanager.strategycatalog.StrategyFiles
 import kotlinx.io.files.Path
 import kotlinx.serialization.Serializable
 

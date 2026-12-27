@@ -1,14 +1,14 @@
 package com.moneymanager.presenter.imports
 
-import com.moneymanager.csvimporter.DownloadFile
+import com.moneymanager.apiimporter.DownloadFile
+import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.csvimporter.SourceFile
-import com.moneymanager.csvimporter.StrategyFiles
 import com.moneymanager.csvimporter.StrategyJson
-import com.moneymanager.csvimporter.builtInStrategies
 import com.moneymanager.query.RowFilter
 import com.moneymanager.query.SourceKind
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
+import com.moneymanager.strategycatalog.StrategyFiles
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals

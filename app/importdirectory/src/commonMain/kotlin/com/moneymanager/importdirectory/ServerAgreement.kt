@@ -1,8 +1,8 @@
 package com.moneymanager.importdirectory
 
+import com.moneymanager.apiimporter.Connections
+import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.credentialvault.CredentialVault
-import com.moneymanager.csvimporter.Connections
-import com.moneymanager.csvimporter.HttpTransport
 import com.moneymanager.tasks.TaskScope
 import kotlin.time.Clock
 import kotlin.time.Instant

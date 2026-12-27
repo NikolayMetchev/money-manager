@@ -3,8 +3,8 @@ package com.moneymanager.presenter.strategy
 import com.moneymanager.csvimporter.DatabaseTable
 import com.moneymanager.csvimporter.Problem
 import com.moneymanager.csvimporter.ReadingDifference
-import com.moneymanager.csvimporter.Strategy
 import com.moneymanager.domain.model.SourceRow
+import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.importer.ImportReport
 import com.moneymanager.presenter.parts.counted
 

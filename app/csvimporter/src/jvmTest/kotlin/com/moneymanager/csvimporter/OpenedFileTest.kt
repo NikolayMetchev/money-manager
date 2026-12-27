@@ -1,5 +1,7 @@
 package com.moneymanager.csvimporter
 
+import com.moneymanager.apiimporter.DownloadFile
+import com.moneymanager.apiimporter.Exchange
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext

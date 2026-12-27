@@ -2,6 +2,8 @@ package com.moneymanager.csvimporter
 
 import com.moneymanager.domain.model.Fact
 import com.moneymanager.domain.model.SourceRow
+import com.moneymanager.domain.model.rules.FileKind
+import com.moneymanager.domain.model.rules.Strategy
 
 /** A file's table as it was read: every row, the heading among them, and what is above it. */
 class Table(

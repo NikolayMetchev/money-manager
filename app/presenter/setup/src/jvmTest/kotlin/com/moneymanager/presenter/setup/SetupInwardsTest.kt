@@ -1,13 +1,10 @@
 package com.moneymanager.presenter.setup
 
+import com.moneymanager.apiimporter.HttpCall
+import com.moneymanager.apiimporter.HttpReply
+import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault
-import com.moneymanager.csvimporter.Catalogue
-import com.moneymanager.csvimporter.CatalogueState
-import com.moneymanager.csvimporter.HttpCall
-import com.moneymanager.csvimporter.HttpReply
-import com.moneymanager.csvimporter.HttpTransport
-import com.moneymanager.csvimporter.KeepSide
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.database.Ledger
 import com.moneymanager.domain.model.CatalogueEntry
@@ -24,6 +21,9 @@ import com.moneymanager.remotestorage.sync.CloudAccount
 import com.moneymanager.remotestorage.testing.InMemoryCloud
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
+import com.moneymanager.strategycatalog.Catalogue
+import com.moneymanager.strategycatalog.CatalogueState
+import com.moneymanager.strategycatalog.KeepSide
 import com.moneymanager.test.database.TEST_DEVICE
 import com.moneymanager.test.database.onTestDevice
 import com.moneymanager.test.database.withTestLedger

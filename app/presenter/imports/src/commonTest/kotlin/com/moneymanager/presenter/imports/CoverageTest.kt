@@ -1,9 +1,9 @@
 package com.moneymanager.presenter.imports
 
+import com.moneymanager.apiimporter.Connections
+import com.moneymanager.apiimporter.HttpReply
+import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.csvimporter.Connections
-import com.moneymanager.csvimporter.HttpReply
-import com.moneymanager.csvimporter.HttpTransport
 import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.domain.model.EventTime

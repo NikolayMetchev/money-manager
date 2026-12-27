@@ -5,13 +5,13 @@ import com.github.ajalt.clikt.core.terminal
 import com.github.ajalt.mordant.rendering.AnsiLevel
 import com.github.ajalt.mordant.terminal.Terminal
 import com.github.ajalt.mordant.terminal.TerminalRecorder
+import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.browser.BrowserLauncher
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.credentialvault.CredentialVaultImpl
 import com.moneymanager.credentialvault.FileVaultStorage
 import com.moneymanager.credentialvault.testing.InMemoryLocalSettings
 import com.moneymanager.credentialvault.vaultPathBesideDatabaseFile
-import com.moneymanager.csvimporter.HttpTransport
 import com.moneymanager.database.LedgerStore
 import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.remotestorage.sync.CloudAccount

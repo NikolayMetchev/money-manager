@@ -8,7 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.csvimporter.DatabaseTable
-import com.moneymanager.csvimporter.Value
+import com.moneymanager.domain.model.rules.Value
 import com.moneymanager.presenter.strategy.EditorSession
 import com.moneymanager.presenter.strategy.EditorState
 import com.moneymanager.ui.components.TextInput

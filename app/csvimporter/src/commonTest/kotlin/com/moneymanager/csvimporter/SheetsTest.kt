@@ -1,5 +1,6 @@
 package com.moneymanager.csvimporter
 
+import com.moneymanager.domain.model.rules.FileKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

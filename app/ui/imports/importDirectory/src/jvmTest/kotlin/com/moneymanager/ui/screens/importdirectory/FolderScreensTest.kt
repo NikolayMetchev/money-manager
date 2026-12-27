@@ -7,9 +7,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
+import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault
-import com.moneymanager.csvimporter.HttpTransport
 import com.moneymanager.importfilesource.ImportFileEntry
 import com.moneymanager.importfilesource.ImportFileSource
 import com.moneymanager.importfilesource.ImportSubfolder

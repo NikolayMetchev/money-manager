@@ -2,6 +2,7 @@ package com.moneymanager.csvimporter
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.builtin.REVOLUT_CSV
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AssetIdentifier

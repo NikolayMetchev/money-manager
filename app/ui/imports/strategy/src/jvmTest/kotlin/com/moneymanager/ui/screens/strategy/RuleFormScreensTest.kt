@@ -11,7 +11,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.moneymanager.csvimporter.FileReading
 import com.moneymanager.csvimporter.SourceFile
-import com.moneymanager.csvimporter.StrategyFiles
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.csvimporter.readFile
 import com.moneymanager.domain.model.AccountRecord
@@ -23,6 +22,7 @@ import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.core.StrategyRef
 import com.moneymanager.presenter.strategy.EditorPages
+import com.moneymanager.strategycatalog.StrategyFiles
 import com.moneymanager.test.database.onTestDevice
 import com.moneymanager.test.database.withTestLedger
 import com.moneymanager.ui.foundation.AppFrame

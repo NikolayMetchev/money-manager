@@ -15,6 +15,8 @@ import com.moneymanager.domain.model.catalogueJson
 import com.moneymanager.importer.ImportRequest
 import com.moneymanager.importer.RequestStatus
 import com.moneymanager.importer.applyRequest
+import com.moneymanager.strategycatalog.Catalogue
+import com.moneymanager.strategycatalog.CatalogueInstaller
 import com.moneymanager.test.database.TEST_DEVICE
 import com.moneymanager.test.database.onTestDevice
 import kotlinx.coroutines.test.runTest

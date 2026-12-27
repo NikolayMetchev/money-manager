@@ -7,7 +7,6 @@ import com.github.ajalt.clikt.core.UsageError
 import com.github.ajalt.clikt.core.requireObject
 import com.github.ajalt.clikt.core.terminal
 import com.moneymanager.computername.computersName
-import com.moneymanager.csvimporter.Catalogue
 import com.moneymanager.csvimporter.FolderScanner
 import com.moneymanager.presenter.core.DeviceMemory
 import com.moneymanager.presenter.imports.FolderSources
@@ -16,6 +15,7 @@ import com.moneymanager.remotestorage.googledrive.GOOGLE_DRIVE_PROVIDER_ID
 import com.moneymanager.remotestorage.googledrive.GoogleOAuthDefaults
 import com.moneymanager.remotestorage.sync.CloudAccount
 import com.moneymanager.session.defaultDatabaseFile
+import com.moneymanager.strategycatalog.Catalogue
 import com.moneymanager.terminal.StderrRegion
 import com.moneymanager.tui.DialogPrompter
 import com.moneymanager.tui.NotATerminalException

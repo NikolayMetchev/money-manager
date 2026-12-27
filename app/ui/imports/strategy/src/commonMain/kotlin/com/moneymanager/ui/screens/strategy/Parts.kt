@@ -10,7 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.csvimporter.Problem
-import com.moneymanager.csvimporter.Value
+import com.moneymanager.domain.model.rules.Value
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.strategy.added
 import com.moneymanager.presenter.strategy.renamedAt

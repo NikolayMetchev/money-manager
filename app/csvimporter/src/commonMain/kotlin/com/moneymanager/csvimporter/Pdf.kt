@@ -3,6 +3,8 @@ package com.moneymanager.csvimporter
 import com.moneymanager.domain.model.Fact
 import com.moneymanager.domain.model.Place
 import com.moneymanager.domain.model.SourceRow
+import com.moneymanager.domain.model.rules.FileKind
+import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.importer.PdfLineAddress
 import com.moneymanager.importer.PdfLineBox
 import com.moneymanager.importer.PdfMethod

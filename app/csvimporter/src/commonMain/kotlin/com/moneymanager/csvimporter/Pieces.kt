@@ -17,6 +17,18 @@ import com.moneymanager.domain.model.PersonIdentifier
 import com.moneymanager.domain.model.PersonRecord
 import com.moneymanager.domain.model.Place
 import com.moneymanager.domain.model.TransactionIdentifier
+import com.moneymanager.domain.model.rules.AccountPart
+import com.moneymanager.domain.model.rules.AssetPart
+import com.moneymanager.domain.model.rules.GapKindPart
+import com.moneymanager.domain.model.rules.LineAccountPart
+import com.moneymanager.domain.model.rules.LineIs
+import com.moneymanager.domain.model.rules.LinePart
+import com.moneymanager.domain.model.rules.OrderPart
+import com.moneymanager.domain.model.rules.PayPeriodPart
+import com.moneymanager.domain.model.rules.PersonPart
+import com.moneymanager.domain.model.rules.Rule
+import com.moneymanager.domain.model.rules.Then
+import com.moneymanager.domain.model.rules.Value
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -279,7 +291,7 @@ private fun Evaluation.fillLine(
 }
 
 /** What [part] says about an account, or null if it says nothing. */
-internal fun Evaluation.account(part: AccountPart): AccountRecord? {
+fun Evaluation.account(part: AccountPart): AccountRecord? {
     val identifiers = mutableListOf<Fact<AccountIdentifier>>()
     part.bank?.let { bank ->
         val country = text(bank.country)
@@ -310,14 +322,14 @@ internal fun Evaluation.account(part: AccountPart): AccountRecord? {
     return AccountRecord(names, identifiers, owners, through)
 }
 
-internal fun Evaluation.person(part: PersonPart): PersonRecord? {
+fun Evaluation.person(part: PersonPart): PersonRecord? {
     val names = listOfNotNull(part.name?.let { text(it) }?.let { Fact(it.value.trim(), it.places) })
     val identifiers = part.ids.mapNotNull { [type, value] -> text(value)?.let { Fact(PersonIdentifier(type, it.value.trim()), it.places) } }
     if (names.isEmpty() && identifiers.isEmpty()) return null
     return PersonRecord(names, identifiers)
 }
 
-internal fun Evaluation.asset(part: AssetPart): AssetRecord? {
+fun Evaluation.asset(part: AssetPart): AssetRecord? {
     val identifiers = mutableListOf<Fact<AssetIdentifier>>()
     part.currency?.let { text(it) }?.let { identifiers += Fact(AssetIdentifier.CurrencyCode(it.value.trim()), it.places) }
     part.ticker?.let { text(it) }?.let { identifiers += Fact(AssetIdentifier.Ticker(it.value.trim()), it.places) }
@@ -364,7 +376,8 @@ private fun Evaluation.fillOrder(
     if (order.quantity == null) order.quantity = part.quantity?.let { amount(it) }?.value
     if (order.quantityAgainst == null) order.quantityAgainst = part.quantityAgainst?.let { amount(it) }?.value
     if (order.limit == null) order.limit = part.limit?.let { amount(it) }
-    if (part.placed != null && order.placed == null && text(part.placed) != null) {
-        piece.problems += "the order's time \"${text(part.placed)?.value}\" fits none of its formats"
+    val placed = part.placed
+    if (placed != null && order.placed == null && text(placed) != null) {
+        piece.problems += "the order's time \"${text(placed)?.value}\" fits none of its formats"
     }
 }

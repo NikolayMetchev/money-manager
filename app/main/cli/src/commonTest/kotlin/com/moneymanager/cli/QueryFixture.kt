@@ -1,9 +1,8 @@
 package com.moneymanager.cli
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.csvimporter.StrategyFiles
+import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.csvimporter.StrategyJson
-import com.moneymanager.csvimporter.builtInStrategies
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
@@ -31,6 +30,7 @@ import com.moneymanager.query.AccountKey
 import com.moneymanager.query.AccountQueries
 import com.moneymanager.query.AccountRef
 import com.moneymanager.query.NameMatch
+import com.moneymanager.strategycatalog.StrategyFiles
 import com.moneymanager.test.database.onTestDevice
 import kotlinx.datetime.LocalDate
 import kotlin.time.Instant

@@ -4,8 +4,6 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.coroutines.runCatchingCancellable
-import com.moneymanager.csvimporter.StoredStrategy
-import com.moneymanager.csvimporter.StrategyFiles
 import com.moneymanager.database.Ledger
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.importdirectory.Change
@@ -46,6 +44,8 @@ import com.moneymanager.query.SourceRowEntry
 import com.moneymanager.query.TransactionDetail
 import com.moneymanager.query.WholeVersion
 import com.moneymanager.query.WhyQueries
+import com.moneymanager.strategycatalog.StoredStrategy
+import com.moneymanager.strategycatalog.StrategyFiles
 import kotlinx.coroutines.withContext
 
 /** Where one line says what it says. */

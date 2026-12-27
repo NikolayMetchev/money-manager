@@ -4,9 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import com.moneymanager.csvimporter.CatalogueState
-import com.moneymanager.csvimporter.DifferingPart
-import com.moneymanager.csvimporter.KeepSide
 import com.moneymanager.domain.model.CatalogueKind
 import com.moneymanager.files.expandTilde
 import com.moneymanager.files.isRegularFile
@@ -22,6 +19,9 @@ import com.moneymanager.presenter.setup.ProviderChoice
 import com.moneymanager.presenter.setup.SetupPage
 import com.moneymanager.presenter.setup.SetupRef
 import com.moneymanager.presenter.setup.StrategyPageRef
+import com.moneymanager.strategycatalog.CatalogueState
+import com.moneymanager.strategycatalog.DifferingPart
+import com.moneymanager.strategycatalog.KeepSide
 import kotlinx.io.files.Path
 
 private fun MutableList<Line>.partLines(parts: List<DifferingPart>) =

@@ -136,7 +136,7 @@ class ItemRow(
 }
 
 /** What the path finds within [element], at [at]: an object read with `[*]` gives each value's key. */
-internal fun walkJson(
+fun walkJson(
     element: JsonElement,
     at: String,
     steps: List<Step>,
@@ -164,7 +164,7 @@ internal fun walkJson(
 }
 
 /** The items of [response] at [path], which may be an array (each element) or an object read with `[*]`; all of it without one. */
-internal fun itemsOf(
+fun itemsOf(
     response: JsonElement,
     path: String?,
     index: Int?,
@@ -180,7 +180,7 @@ internal fun itemsOf(
     }
 }
 
-internal sealed interface Step {
+sealed interface Step {
     data class Field(
         val name: String,
     ) : Step
@@ -193,7 +193,7 @@ internal sealed interface Step {
 }
 
 /** `owners[0].name` as its steps. */
-internal fun steps(path: String): List<Step> =
+fun steps(path: String): List<Step> =
     path.split('.').flatMap { part ->
         val name = part.substringBefore('[')
         val indexes =

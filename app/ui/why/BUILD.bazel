@@ -64,6 +64,7 @@ kmp_test(
         "//app/query",
         "//app/presenter/accounts",
         "@maven_kmp//:compose_ui_desktop",
+        "//app/strategycatalog",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

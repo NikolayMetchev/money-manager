@@ -1,5 +1,7 @@
 package com.moneymanager.csvimporter
 
+import com.moneymanager.builtin.TYPED_PAY
+import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.domain.model.ACCOUNT_NOT_CHOSEN
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.ImportBatch
@@ -7,6 +9,9 @@ import com.moneymanager.domain.model.MatchingWindow
 import com.moneymanager.domain.model.Reading
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.SourceRow
+import com.moneymanager.domain.model.rules.FileKind
+import com.moneymanager.domain.model.rules.Strategy
+import com.moneymanager.domain.model.rules.TYPED_PAY_MARK
 import com.moneymanager.importer.FileBatch
 import com.moneymanager.importer.KeptFile
 import com.moneymanager.importer.PdfContent
@@ -262,7 +267,7 @@ suspend fun keptFile(
     time: Instant,
 ): KeptFile = KeptFile(SourceKey(fileChecksum(file.identityBytes())), file.name, file.bytes, time)
 
-internal suspend fun fileChecksum(bytes: ByteArray): String =
+suspend fun fileChecksum(bytes: ByteArray): String =
     CryptographyProvider.Default
         .get(SHA256)
         .hasher()

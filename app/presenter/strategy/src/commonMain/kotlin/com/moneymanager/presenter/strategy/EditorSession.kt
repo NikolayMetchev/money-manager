@@ -1,14 +1,12 @@
 package com.moneymanager.presenter.strategy
 
-import com.moneymanager.csvimporter.DownloadFile
-import com.moneymanager.csvimporter.FileKind
-import com.moneymanager.csvimporter.OpenedDownload
+import com.moneymanager.apiimporter.DownloadFile
+import com.moneymanager.apiimporter.OpenedDownload
+import com.moneymanager.apiimporter.ServerTry
 import com.moneymanager.csvimporter.OpenedFile
 import com.moneymanager.csvimporter.Problem
 import com.moneymanager.csvimporter.Sample
-import com.moneymanager.csvimporter.ServerTry
 import com.moneymanager.csvimporter.SourceFile
-import com.moneymanager.csvimporter.Strategy
 import com.moneymanager.csvimporter.StrategyException
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.csvimporter.compareReadings
@@ -18,6 +16,8 @@ import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.Fact
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.SourceRow
+import com.moneymanager.domain.model.rules.FileKind
+import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.presenter.parts.counted
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope

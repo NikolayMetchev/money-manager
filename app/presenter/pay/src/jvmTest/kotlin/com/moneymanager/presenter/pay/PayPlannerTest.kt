@@ -1,8 +1,8 @@
 package com.moneymanager.presenter.pay
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.csvimporter.TypedPay
-import com.moneymanager.csvimporter.TypedPayTotal
+import com.moneymanager.domain.model.rules.TypedPay
+import com.moneymanager.domain.model.rules.TypedPayTotal
 import com.moneymanager.query.PayLineKind
 import com.moneymanager.query.PayProblem
 import com.moneymanager.query.PayQueries

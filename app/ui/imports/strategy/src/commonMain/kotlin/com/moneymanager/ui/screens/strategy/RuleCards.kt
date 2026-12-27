@@ -17,7 +17,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.moneymanager.csvimporter.Problem
-import com.moneymanager.csvimporter.Rule
+import com.moneymanager.domain.model.rules.Rule
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.strategy.EditorSession
 import com.moneymanager.presenter.strategy.EditorState

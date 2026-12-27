@@ -1,5 +1,7 @@
 package com.moneymanager.csvimporter
 
+import com.moneymanager.apiimporter.Connections
+import com.moneymanager.apiimporter.MissingSecretException
 import com.moneymanager.credentialvault.bundleOrNull
 import com.moneymanager.credentialvault.testing.TEST_VAULT_PASSWORD
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault

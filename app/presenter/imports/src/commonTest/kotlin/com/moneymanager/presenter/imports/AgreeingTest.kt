@@ -1,8 +1,8 @@
 package com.moneymanager.presenter.imports
 
-import com.moneymanager.csvimporter.Connections
-import com.moneymanager.csvimporter.HttpReply
-import com.moneymanager.csvimporter.HttpTransport
+import com.moneymanager.apiimporter.Connections
+import com.moneymanager.apiimporter.HttpReply
+import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.database.saveImportStrategy
 import kotlin.test.Test
 import kotlin.test.assertEquals

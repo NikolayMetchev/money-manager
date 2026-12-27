@@ -9,7 +9,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
-import com.moneymanager.csvimporter.builtInStrategies
+import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.core.StrategyRef

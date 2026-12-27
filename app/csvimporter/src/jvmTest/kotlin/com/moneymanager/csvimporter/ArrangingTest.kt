@@ -1,6 +1,9 @@
 package com.moneymanager.csvimporter
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import com.moneymanager.apiimporter.Connections
+import com.moneymanager.apiimporter.connections
+import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.credentialvault.bundleOrNull
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault
 import com.moneymanager.database.saveHolidayCalendar
@@ -11,6 +14,9 @@ import com.moneymanager.domain.model.CatalogueIndex
 import com.moneymanager.domain.model.CatalogueKind
 import com.moneymanager.domain.model.CatalogueLocation
 import com.moneymanager.domain.model.catalogueJson
+import com.moneymanager.strategycatalog.CatalogueInstaller
+import com.moneymanager.strategycatalog.CatalogueState
+import com.moneymanager.strategycatalog.StrategyFiles
 import com.moneymanager.test.database.TEST_DEVICE
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DayOfWeek

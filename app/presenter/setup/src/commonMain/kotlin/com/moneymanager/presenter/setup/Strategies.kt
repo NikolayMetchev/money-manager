@@ -1,18 +1,18 @@
 package com.moneymanager.presenter.setup
 
+import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.coroutines.ioDispatcher
-import com.moneymanager.csvimporter.DifferingPart
-import com.moneymanager.csvimporter.StoredStrategy
-import com.moneymanager.csvimporter.Strategy
 import com.moneymanager.csvimporter.StrategyException
-import com.moneymanager.csvimporter.StrategyFiles
 import com.moneymanager.csvimporter.StrategyJson
-import com.moneymanager.csvimporter.builtInStrategies
-import com.moneymanager.csvimporter.differingParts
 import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.presenter.parts.matchesQuery
 import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.SourceQueries
+import com.moneymanager.strategycatalog.DifferingPart
+import com.moneymanager.strategycatalog.StoredStrategy
+import com.moneymanager.strategycatalog.StrategyFiles
+import com.moneymanager.strategycatalog.differingParts
 import kotlinx.coroutines.withContext
 
 /** One strategy of the list. */

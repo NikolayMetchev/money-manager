@@ -3,8 +3,8 @@ package com.moneymanager.presenter.pay
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.csvimporter.FileReading
 import com.moneymanager.csvimporter.SourceFile
-import com.moneymanager.csvimporter.TypedPay
 import com.moneymanager.csvimporter.readFile
+import com.moneymanager.domain.model.rules.TypedPay
 import com.moneymanager.pdf.testing.PdfText
 import com.moneymanager.pdf.testing.minimalPdfPages
 import com.moneymanager.query.PayLineKind

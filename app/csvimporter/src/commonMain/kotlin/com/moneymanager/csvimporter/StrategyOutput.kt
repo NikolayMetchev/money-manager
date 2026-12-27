@@ -21,6 +21,8 @@ import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.Standing
 import com.moneymanager.domain.model.StatedFigure
 import com.moneymanager.domain.model.Unread
+import com.moneymanager.domain.model.rules.LineIs
+import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.importer.LEDGER_DECIMALS
 import com.moneymanager.importer.fitsLedger
 import kotlinx.datetime.TimeZone

@@ -2,6 +2,7 @@ package com.moneymanager.csvimporter
 
 import com.moneymanager.domain.model.Fact
 import com.moneymanager.domain.model.SourceRow
+import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.importer.DatabaseRow
 import kotlinx.serialization.json.Json
 

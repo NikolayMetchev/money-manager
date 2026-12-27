@@ -1,5 +1,7 @@
 package com.moneymanager.csvimporter
 
+import com.moneymanager.builtin.ACCOINTING_EXCEL
+import com.moneymanager.builtin.KOINLY_CSV
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

@@ -2,11 +2,6 @@ package com.moneymanager.presenter.setup
 
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.coroutines.runCatchingCancellable
-import com.moneymanager.csvimporter.DifferingPart
-import com.moneymanager.csvimporter.KeepSide
-import com.moneymanager.csvimporter.LibraryItem
-import com.moneymanager.csvimporter.LibraryState
-import com.moneymanager.csvimporter.StrategyLibrary
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.presenter.core.Memory
 import com.moneymanager.presenter.core.Remembered
@@ -14,6 +9,11 @@ import com.moneymanager.remotestorage.RemoteStorageProvider
 import com.moneymanager.remotestorage.RemoteStorageProviderFactory
 import com.moneymanager.remotestorage.sync.CloudAccount
 import com.moneymanager.remotestorage.unattended
+import com.moneymanager.strategycatalog.DifferingPart
+import com.moneymanager.strategycatalog.KeepSide
+import com.moneymanager.strategycatalog.LibraryItem
+import com.moneymanager.strategycatalog.LibraryState
+import com.moneymanager.strategycatalog.StrategyLibrary
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer

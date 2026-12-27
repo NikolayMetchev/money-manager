@@ -1,14 +1,14 @@
 package com.moneymanager.presenter.pay
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.csvimporter.TypedPay
-import com.moneymanager.csvimporter.TypedPayKind
-import com.moneymanager.csvimporter.TypedPayLine
-import com.moneymanager.csvimporter.TypedPayTotal
 import com.moneymanager.domain.model.EventTime
 import com.moneymanager.domain.model.LineFigure
 import com.moneymanager.domain.model.PayPeriod
 import com.moneymanager.domain.model.TransactionIdentifier
+import com.moneymanager.domain.model.rules.TypedPay
+import com.moneymanager.domain.model.rules.TypedPayKind
+import com.moneymanager.domain.model.rules.TypedPayLine
+import com.moneymanager.domain.model.rules.TypedPayTotal
 import com.moneymanager.importer.AnswerAccount
 import com.moneymanager.importer.TypedLine
 import com.moneymanager.importer.TypedPart

@@ -1,13 +1,13 @@
 package com.moneymanager.presenter.setup
 
 import com.moneymanager.coroutines.ioDispatcher
-import com.moneymanager.csvimporter.CatalogueInstaller
 import com.moneymanager.database.Ledger
 import com.moneymanager.domain.model.Device
 import com.moneymanager.importdirectory.Change
 import com.moneymanager.importdirectory.changeOnCopy
 import com.moneymanager.importer.NamesExport
 import com.moneymanager.importer.exportNames
+import com.moneymanager.strategycatalog.CatalogueInstaller
 import kotlinx.coroutines.withContext
 
 /** The names file's name, which says what it holds. */

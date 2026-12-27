@@ -13,7 +13,7 @@ import kotlin.time.Instant
  * One of a time value's formats: `iso`, `seconds`, `milliseconds`, or a pattern of the letters `y M d H h m s S a E X Z`, as
  * in `dd/MM/yyyy HH:mm`. A pattern reads month names in English. Anything else in it, or in quotes, must be there as written.
  */
-internal sealed interface TimeFormat {
+sealed interface TimeFormat {
     /** What [text] says, in [zone] if it doesn't say its offset. A date without a year needs [yearFrom]. */
     fun parse(
         text: String,

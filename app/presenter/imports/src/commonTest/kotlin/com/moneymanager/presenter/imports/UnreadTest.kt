@@ -1,12 +1,12 @@
 package com.moneymanager.presenter.imports
 
 import com.moneymanager.csvimporter.SourceFile
-import com.moneymanager.csvimporter.StrategyFiles
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.presenter.strategy.EditorPages
 import com.moneymanager.query.SourceState
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
+import com.moneymanager.strategycatalog.StrategyFiles
 import com.moneymanager.test.database.TEST_DEVICE
 import kotlinx.coroutines.flow.first
 import kotlin.test.Test

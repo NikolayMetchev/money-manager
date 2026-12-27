@@ -4,6 +4,7 @@ import com.moneymanager.domain.model.ImportLine
 import com.moneymanager.domain.model.ImportRecord
 import com.moneymanager.domain.model.LineAccount
 import com.moneymanager.domain.model.SourceRow
+import com.moneymanager.domain.model.rules.Strategy
 
 /** A CSV strategy with [columns] and [rules], given as JSON, and anything else the strategy says in [more]. */
 internal fun csvStrategy(

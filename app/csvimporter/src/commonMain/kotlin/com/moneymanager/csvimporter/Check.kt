@@ -1,5 +1,20 @@
 package com.moneymanager.csvimporter
 
+import com.moneymanager.domain.model.rules.AccountPart
+import com.moneymanager.domain.model.rules.AssetPart
+import com.moneymanager.domain.model.rules.Condition
+import com.moneymanager.domain.model.rules.FileKind
+import com.moneymanager.domain.model.rules.LineAccountPart
+import com.moneymanager.domain.model.rules.LineIs
+import com.moneymanager.domain.model.rules.LinePart
+import com.moneymanager.domain.model.rules.OrderPart
+import com.moneymanager.domain.model.rules.PayPeriodPart
+import com.moneymanager.domain.model.rules.PersonPart
+import com.moneymanager.domain.model.rules.Recognise
+import com.moneymanager.domain.model.rules.Rule
+import com.moneymanager.domain.model.rules.Strategy
+import com.moneymanager.domain.model.rules.Then
+import com.moneymanager.domain.model.rules.Value
 import com.moneymanager.regex.compileRegex
 import kotlinx.datetime.LocalDate
 
@@ -150,7 +165,7 @@ private class StrategyChecker(
         then.order?.let { checkOrder("$at.order", it) }
         then.record?.let { record ->
             checkValue("$at.record", record.key)
-            if (record.within != null && record.within <= 0) fail("$at.record.within", "a number of seconds above zero")
+            if (record.within?.let { it <= 0 } == true) fail("$at.record.within", "a number of seconds above zero")
         }
         named = null
     }

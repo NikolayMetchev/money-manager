@@ -17,6 +17,7 @@ import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.createEntity
 import com.moneymanager.importer.exportNames
 import com.moneymanager.importer.mergeEntity
+import com.moneymanager.strategycatalog.CatalogueInstaller
 import com.moneymanager.test.database.TEST_DEVICE
 import com.moneymanager.test.database.onTestDevice
 import kotlinx.coroutines.test.runTest

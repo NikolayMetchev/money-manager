@@ -1,8 +1,6 @@
 package com.moneymanager.presenter.setup
 
 import com.moneymanager.credentialvault.CredentialVault
-import com.moneymanager.csvimporter.StoredStrategy
-import com.moneymanager.csvimporter.StrategyFiles
 import com.moneymanager.database.Ledger
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.importer.addLocalFolder
@@ -16,6 +14,8 @@ import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.core.TEXT_SIZE
 import com.moneymanager.presenter.core.TextSize
 import com.moneymanager.query.SetupQueries
+import com.moneymanager.strategycatalog.StoredStrategy
+import com.moneymanager.strategycatalog.StrategyFiles
 
 /** A line of the Set-up list: how many there are, and if something needs a person, that instead. */
 data class HomeRow(

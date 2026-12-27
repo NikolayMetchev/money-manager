@@ -2,6 +2,7 @@ package com.moneymanager.csvimporter
 
 import com.moneymanager.csv.CsvParseOptions
 import com.moneymanager.csv.CsvParser
+import com.moneymanager.domain.model.rules.FileKind
 import com.moneymanager.ofx.OfxDateTime
 import com.moneymanager.ofx.OfxParser
 import com.moneymanager.qif.QifParser

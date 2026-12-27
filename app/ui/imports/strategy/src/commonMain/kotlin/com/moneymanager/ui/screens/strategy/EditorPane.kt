@@ -23,9 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.compose.filepicker.rememberMultipleBinaryFilePicker
-import com.moneymanager.csvimporter.FileKind
 import com.moneymanager.database.Ledger
 import com.moneymanager.domain.model.SourceKey
+import com.moneymanager.domain.model.rules.FileKind
 import com.moneymanager.presenter.core.StrategyRef
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.setup.ConnectionRef

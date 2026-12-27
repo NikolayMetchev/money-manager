@@ -1,8 +1,8 @@
 package com.moneymanager.presenter.imports
 
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
-import com.moneymanager.csvimporter.DownloadFile
-import com.moneymanager.csvimporter.downloadFile
+import com.moneymanager.apiimporter.DownloadFile
+import com.moneymanager.apiimporter.downloadFile
 import com.moneymanager.database.sql.MoneyManagerDatabase
 
 /** A source as a file: a file's bytes as they came, or a download's requests and responses. */

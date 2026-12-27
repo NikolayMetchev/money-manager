@@ -1,12 +1,12 @@
 package com.moneymanager.importdirectory
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import com.moneymanager.apiimporter.Connections
+import com.moneymanager.apiimporter.HttpCall
+import com.moneymanager.apiimporter.HttpReply
+import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault
-import com.moneymanager.csvimporter.Connections
 import com.moneymanager.csvimporter.FolderScanner
-import com.moneymanager.csvimporter.HttpCall
-import com.moneymanager.csvimporter.HttpReply
-import com.moneymanager.csvimporter.HttpTransport
 import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.database.Ledger
 import com.moneymanager.database.integrityProblems

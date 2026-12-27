@@ -9,10 +9,10 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
+import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault
 import com.moneymanager.csvimporter.FolderScanner
-import com.moneymanager.csvimporter.HttpTransport
 import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.csvimporter.keptFile
 import com.moneymanager.importer.keep

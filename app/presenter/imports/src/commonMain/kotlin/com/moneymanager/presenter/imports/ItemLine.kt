@@ -1,8 +1,8 @@
 package com.moneymanager.presenter.imports
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.csvimporter.DownloadedItem
-import com.moneymanager.csvimporter.downloadedItems
+import com.moneymanager.apiimporter.DownloadedItem
+import com.moneymanager.apiimporter.downloadedItems
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.query.RowFilter
 import com.moneymanager.query.SourceSpot

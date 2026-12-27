@@ -231,6 +231,10 @@ kmp_modules(
         "//app/remotestorage/core:core_module",
         "//tools/schemaspy:schemaspy_module",
         "//tools/schemaspy:test_module",
+        "//app/apiimporter:apiimporter_module",
+        "//app/model/rules:rules_module",
+        "//app/strategies:strategies_module",
+        "//app/strategycatalog:strategycatalog_module",
     ],
     visibility = ["//visibility:public"],
 )

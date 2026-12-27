@@ -8,9 +8,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.moneymanager.csvimporter.FileKind
-import com.moneymanager.csvimporter.Recognise
-import com.moneymanager.csvimporter.Strategy
+import com.moneymanager.domain.model.rules.FileKind
+import com.moneymanager.domain.model.rules.Recognise
+import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.strategy.EditorSession
 import com.moneymanager.presenter.strategy.EditorState

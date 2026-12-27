@@ -9,10 +9,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.moneymanager.csvimporter.Condition
-import com.moneymanager.csvimporter.Sign
-import com.moneymanager.csvimporter.Value
 import com.moneymanager.csvimporter.patternOf
+import com.moneymanager.domain.model.rules.Condition
+import com.moneymanager.domain.model.rules.Sign
+import com.moneymanager.domain.model.rules.Value
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.strategy.patternProblem
 import com.moneymanager.ui.components.PickerButton

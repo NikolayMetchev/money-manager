@@ -1,9 +1,9 @@
 package com.moneymanager.presenter.imports
 
+import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault
 import com.moneymanager.csvimporter.FolderScanner
-import com.moneymanager.csvimporter.HttpTransport
 import com.moneymanager.database.Ledger
 import com.moneymanager.domain.model.Device
 import com.moneymanager.importfilesource.ImportFileEntry

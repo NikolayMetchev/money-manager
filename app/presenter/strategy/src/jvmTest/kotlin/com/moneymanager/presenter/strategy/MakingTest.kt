@@ -1,13 +1,13 @@
 package com.moneymanager.presenter.strategy
 
-import com.moneymanager.csvimporter.FileKind
 import com.moneymanager.csvimporter.SourceFile
-import com.moneymanager.csvimporter.StrategyFiles
-import com.moneymanager.csvimporter.Value
 import com.moneymanager.csvimporter.keptFile
 import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.domain.model.rules.FileKind
+import com.moneymanager.domain.model.rules.Value
 import com.moneymanager.importer.keep
 import com.moneymanager.query.SourceQueries
+import com.moneymanager.strategycatalog.StrategyFiles
 import com.moneymanager.test.database.withTestLedger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

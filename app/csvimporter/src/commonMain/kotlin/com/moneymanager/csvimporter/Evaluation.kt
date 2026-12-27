@@ -3,6 +3,10 @@ package com.moneymanager.csvimporter
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.domain.model.EventTime
 import com.moneymanager.domain.model.Fact
+import com.moneymanager.domain.model.rules.Case
+import com.moneymanager.domain.model.rules.Condition
+import com.moneymanager.domain.model.rules.Sign
+import com.moneymanager.domain.model.rules.Value
 import com.moneymanager.regex.PortableRegex
 import com.moneymanager.regex.compileRegex
 import com.moneymanager.regex.firstMatch
@@ -14,7 +18,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
 /** What a strategy compiles once for all of its rows: patterns, templates and time formats. */
-internal class Compiled {
+class Compiled {
     private val regexes = HashMap<String, PortableRegex>()
     private val templates = HashMap<String, List<Segment>>()
     private val formats = HashMap<String, TimeFormat>()
@@ -29,7 +33,7 @@ internal class Compiled {
     fun zone(id: String): TimeZone? = zones.getOrPut(id) { runCatching { TimeZoneContext.System.get(id) }.getOrNull() }
 }
 
-internal sealed interface Segment {
+sealed interface Segment {
     data class Literal(
         val text: String,
     ) : Segment
@@ -40,7 +44,7 @@ internal sealed interface Segment {
 }
 
 /** `"{Payee} {Reference}"` as text and columns. */
-internal fun segments(template: String): List<Segment> {
+fun segments(template: String): List<Segment> {
     val segments = mutableListOf<Segment>()
     var at = 0
     while (at < template.length) {
@@ -70,7 +74,7 @@ internal fun Value.columns(): List<String> =
     }
 
 /** One row's values, seen through what the rules so far have [sets]. */
-internal class Evaluation(
+class Evaluation(
     private val row: Row,
     private val sets: Map<String, Fact<String>>,
     private val compiled: Compiled,
@@ -244,19 +248,21 @@ internal class Evaluation(
 
     fun holds(condition: Condition): Boolean {
         val values = all(condition.value)
+        val isAny = condition.isAny
+        val matches = condition.matches
         val holds =
             when {
-                condition.isAny != null -> {
+                isAny != null -> {
                     val wanted =
-                        condition.isAny
+                        isAny
                             .flatMap { all(it) }
                             .map { it.value.trim() }
                             .toSet()
                     values.any { it.value.trim() in wanted }
                 }
 
-                condition.matches != null -> {
-                    val regex = compiled.regex(condition.matches)
+                matches != null -> {
+                    val regex = compiled.regex(matches)
                     values.any { regex.containsMatchIn(it.value) }
                 }
 

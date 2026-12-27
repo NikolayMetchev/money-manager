@@ -1,8 +1,8 @@
 package com.moneymanager.ui.screens.strategy
 
 import androidx.compose.runtime.compositionLocalOf
-import com.moneymanager.csvimporter.Condition
-import com.moneymanager.csvimporter.Value
+import com.moneymanager.domain.model.rules.Condition
+import com.moneymanager.domain.model.rules.Value
 import com.moneymanager.presenter.strategy.FormatAdvice
 import com.moneymanager.presenter.strategy.ValueKind
 

@@ -1,5 +1,7 @@
 package com.moneymanager.csvimporter
 
+import com.moneymanager.apiimporter.Exchange
+import com.moneymanager.apiimporter.readDownload
 import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.Unread
 import kotlin.test.Test

@@ -12,13 +12,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import com.moneymanager.credentialvault.CredentialVault
-import com.moneymanager.csvimporter.KeepSide
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.parts.Standing
 import com.moneymanager.presenter.setup.SharedItem
 import com.moneymanager.presenter.setup.SharingPage
 import com.moneymanager.presenter.setup.SharingPages
 import com.moneymanager.presenter.setup.Synced
+import com.moneymanager.strategycatalog.KeepSide
 import com.moneymanager.ui.components.AppDialog
 import com.moneymanager.ui.components.CredentialsPrompt
 import com.moneymanager.ui.components.ListRow

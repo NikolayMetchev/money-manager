@@ -2,35 +2,35 @@ package com.moneymanager.presenter.strategy
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.apiimporter.Connections
+import com.moneymanager.apiimporter.HttpTransport
+import com.moneymanager.apiimporter.OpenedDownload
+import com.moneymanager.apiimporter.PlatformTransport
+import com.moneymanager.apiimporter.ServerTry
+import com.moneymanager.apiimporter.connections
+import com.moneymanager.apiimporter.keptResponses
+import com.moneymanager.apiimporter.tryServer
+import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.credentialvault.CredentialVault
-import com.moneymanager.csvimporter.Connections
 import com.moneymanager.csvimporter.FirstStrategy
-import com.moneymanager.csvimporter.HttpTransport
-import com.moneymanager.csvimporter.OpenedDownload
 import com.moneymanager.csvimporter.OpenedFile
-import com.moneymanager.csvimporter.PlatformTransport
-import com.moneymanager.csvimporter.ServerTry
 import com.moneymanager.csvimporter.SourceFile
-import com.moneymanager.csvimporter.StoredStrategy
-import com.moneymanager.csvimporter.Strategy
-import com.moneymanager.csvimporter.StrategyFiles
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.csvimporter.allowingColumns
-import com.moneymanager.csvimporter.builtInStrategies
-import com.moneymanager.csvimporter.connections
 import com.moneymanager.csvimporter.firstStrategy
-import com.moneymanager.csvimporter.keptResponses
 import com.moneymanager.csvimporter.secretServers
-import com.moneymanager.csvimporter.tryServer
 import com.moneymanager.database.Ledger
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.Fact
 import com.moneymanager.domain.model.SourceKey
+import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.importdirectory.typedPages
 import com.moneymanager.presenter.core.Memory
 import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.SourceQueries
+import com.moneymanager.strategycatalog.StoredStrategy
+import com.moneymanager.strategycatalog.StrategyFiles
 
 /** How many of the files that were read with a strategy are offered to try it on. */
 private const val OFFERED_FILES = 20

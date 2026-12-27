@@ -1,11 +1,10 @@
 package com.moneymanager.importdirectory
 
+import com.moneymanager.apiimporter.DownloadFile
 import com.moneymanager.coroutines.runCatchingCancellable
-import com.moneymanager.csvimporter.DownloadFile
 import com.moneymanager.csvimporter.FileReading
 import com.moneymanager.csvimporter.FolderScan
 import com.moneymanager.csvimporter.SourceFile
-import com.moneymanager.csvimporter.Strategy
 import com.moneymanager.csvimporter.askingForAccount
 import com.moneymanager.csvimporter.keptFile
 import com.moneymanager.csvimporter.readFile
@@ -13,6 +12,7 @@ import com.moneymanager.csvimporter.whyNot
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.SourceKey
+import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.importer.keep
 import com.moneymanager.tasks.TaskScope
 import kotlin.time.Clock

@@ -8,6 +8,10 @@ import com.moneymanager.domain.model.PayPeriod
 import com.moneymanager.domain.model.Standing
 import com.moneymanager.domain.model.StatedFigure
 import com.moneymanager.domain.model.TransactionIdentifier
+import com.moneymanager.domain.model.rules.TypedPay
+import com.moneymanager.domain.model.rules.TypedPayKind
+import com.moneymanager.domain.model.rules.TypedPayLine
+import com.moneymanager.domain.model.rules.TypedPayTotal
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test

@@ -1,18 +1,18 @@
 package com.moneymanager.presenter.strategy
 
-import com.moneymanager.csvimporter.AccountPart
-import com.moneymanager.csvimporter.Case
-import com.moneymanager.csvimporter.Condition
-import com.moneymanager.csvimporter.LineAccountPart
-import com.moneymanager.csvimporter.LineIs
-import com.moneymanager.csvimporter.LinePart
 import com.moneymanager.csvimporter.Marked
-import com.moneymanager.csvimporter.Rule
-import com.moneymanager.csvimporter.Strategy
-import com.moneymanager.csvimporter.Then
-import com.moneymanager.csvimporter.Value
 import com.moneymanager.csvimporter.patternFrom
 import com.moneymanager.csvimporter.patternOf
+import com.moneymanager.domain.model.rules.AccountPart
+import com.moneymanager.domain.model.rules.Case
+import com.moneymanager.domain.model.rules.Condition
+import com.moneymanager.domain.model.rules.LineAccountPart
+import com.moneymanager.domain.model.rules.LineIs
+import com.moneymanager.domain.model.rules.LinePart
+import com.moneymanager.domain.model.rules.Rule
+import com.moneymanager.domain.model.rules.Strategy
+import com.moneymanager.domain.model.rules.Then
+import com.moneymanager.domain.model.rules.Value
 
 /** What a part of a cell can be used as. */
 enum class PartUse(

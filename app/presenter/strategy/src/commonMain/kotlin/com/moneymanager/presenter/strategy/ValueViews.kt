@@ -1,8 +1,6 @@
 package com.moneymanager.presenter.strategy
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.csvimporter.Condition
-import com.moneymanager.csvimporter.Value
 import com.moneymanager.csvimporter.countFitting
 import com.moneymanager.csvimporter.dayAndMonthSwapped
 import com.moneymanager.csvimporter.fittingDateFormats
@@ -10,6 +8,8 @@ import com.moneymanager.csvimporter.given
 import com.moneymanager.csvimporter.holds
 import com.moneymanager.csvimporter.values
 import com.moneymanager.domain.model.SourceRow
+import com.moneymanager.domain.model.rules.Condition
+import com.moneymanager.domain.model.rules.Value
 import com.moneymanager.regex.compileRegex
 
 /** What a value gives on the chosen row, in words. */

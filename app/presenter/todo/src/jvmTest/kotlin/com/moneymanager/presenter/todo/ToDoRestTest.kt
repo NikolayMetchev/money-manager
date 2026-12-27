@@ -1,8 +1,8 @@
 package com.moneymanager.presenter.todo
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import com.moneymanager.apiimporter.Connections
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault
-import com.moneymanager.csvimporter.Connections
 import com.moneymanager.database.integrityProblems
 import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.domain.model.ACCOUNT_NOT_CHOSEN

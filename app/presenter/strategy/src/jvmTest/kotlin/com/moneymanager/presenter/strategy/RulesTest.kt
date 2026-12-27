@@ -1,12 +1,12 @@
 package com.moneymanager.presenter.strategy
 
-import com.moneymanager.csvimporter.Condition
-import com.moneymanager.csvimporter.Rule
-import com.moneymanager.csvimporter.Sign
-import com.moneymanager.csvimporter.Strategy
-import com.moneymanager.csvimporter.Then
-import com.moneymanager.csvimporter.Value
-import com.moneymanager.csvimporter.builtInStrategies
+import com.moneymanager.builtin.builtInStrategies
+import com.moneymanager.domain.model.rules.Condition
+import com.moneymanager.domain.model.rules.Rule
+import com.moneymanager.domain.model.rules.Sign
+import com.moneymanager.domain.model.rules.Strategy
+import com.moneymanager.domain.model.rules.Then
+import com.moneymanager.domain.model.rules.Value
 import com.moneymanager.test.database.withTestLedger
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test

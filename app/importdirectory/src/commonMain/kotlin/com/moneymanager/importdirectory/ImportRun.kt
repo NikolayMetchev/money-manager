@@ -1,18 +1,18 @@
 package com.moneymanager.importdirectory
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.csvimporter.StoredStrategy
-import com.moneymanager.csvimporter.Strategy
-import com.moneymanager.csvimporter.StrategyFiles
-import com.moneymanager.csvimporter.builtInStrategies
+import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.database.Ledger
 import com.moneymanager.database.LedgerLockedException
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.Device
+import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.importer.ImportReport
 import com.moneymanager.importer.RequestStatus
 import com.moneymanager.importer.SourceReport
 import com.moneymanager.importer.suggestions
+import com.moneymanager.strategycatalog.StoredStrategy
+import com.moneymanager.strategycatalog.StrategyFiles
 
 /**
  * One run of adding, downloading or reading again, by any front end: it collects what happened and what a person has to

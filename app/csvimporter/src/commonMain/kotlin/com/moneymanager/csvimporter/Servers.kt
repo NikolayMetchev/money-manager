@@ -1,5 +1,7 @@
 package com.moneymanager.csvimporter
 
+import com.moneymanager.domain.model.rules.Strategy
+
 /**
  * The server of [url] as secrets are bound to it: its scheme, host and port, in lower case and without a default port. Null
  * for an address whose server every program might not read the same way, which nothing secret is ever sent to: one with a

@@ -1,16 +1,14 @@
 package com.moneymanager.presenter.why
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.csvimporter.Connection
+import com.moneymanager.apiimporter.Connection
+import com.moneymanager.apiimporter.read
+import com.moneymanager.apiimporter.replay
+import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.csvimporter.FileReading
 import com.moneymanager.csvimporter.SourceFile
-import com.moneymanager.csvimporter.StoredStrategy
-import com.moneymanager.csvimporter.StrategyFiles
 import com.moneymanager.csvimporter.StrategyJson
-import com.moneymanager.csvimporter.builtInStrategies
-import com.moneymanager.csvimporter.read
 import com.moneymanager.csvimporter.readFile
-import com.moneymanager.csvimporter.replay
 import com.moneymanager.database.integrityProblems
 import com.moneymanager.database.registerConnection
 import com.moneymanager.database.saveImportStrategy
@@ -20,6 +18,8 @@ import com.moneymanager.importer.Join
 import com.moneymanager.importer.JoinedBy
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.query.RowPosition
+import com.moneymanager.strategycatalog.StoredStrategy
+import com.moneymanager.strategycatalog.StrategyFiles
 import com.moneymanager.test.database.onTestDevice
 import com.moneymanager.test.database.withTestLedger
 import kotlinx.coroutines.test.runTest

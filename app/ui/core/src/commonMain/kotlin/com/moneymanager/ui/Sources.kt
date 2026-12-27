@@ -1,8 +1,8 @@
 package com.moneymanager.ui
 
+import com.moneymanager.apiimporter.PlatformTransport
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.csvimporter.FolderScanner
-import com.moneymanager.csvimporter.PlatformTransport
 import com.moneymanager.database.Ledger
 import com.moneymanager.domain.model.Device
 import com.moneymanager.presenter.imports.FolderSources

@@ -1,7 +1,7 @@
 package com.moneymanager.ui.screens.settings
 
 import androidx.compose.runtime.Composable
-import com.moneymanager.csvimporter.DifferingPart
+import com.moneymanager.strategycatalog.DifferingPart
 import com.moneymanager.ui.components.Remark
 import com.moneymanager.ui.components.Theme
 import com.moneymanager.ui.components.Words

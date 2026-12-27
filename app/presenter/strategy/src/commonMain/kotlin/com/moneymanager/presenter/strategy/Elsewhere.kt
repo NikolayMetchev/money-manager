@@ -1,9 +1,9 @@
 package com.moneymanager.presenter.strategy
 
-import com.moneymanager.csvimporter.StoredStrategy
-import com.moneymanager.csvimporter.Strategy
-import com.moneymanager.csvimporter.builtInStrategies
-import com.moneymanager.csvimporter.differences
+import com.moneymanager.builtin.builtInStrategies
+import com.moneymanager.domain.model.rules.Strategy
+import com.moneymanager.strategycatalog.StoredStrategy
+import com.moneymanager.strategycatalog.differences
 
 /** What became of the stored strategy while it was edited: what it is now, and where it differs from what was opened. */
 data class Elsewhere(

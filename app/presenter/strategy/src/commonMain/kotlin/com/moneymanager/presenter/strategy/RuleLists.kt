@@ -1,8 +1,8 @@
 package com.moneymanager.presenter.strategy
 
-import com.moneymanager.csvimporter.Rule
-import com.moneymanager.csvimporter.Strategy
-import com.moneymanager.csvimporter.Then
+import com.moneymanager.domain.model.rules.Rule
+import com.moneymanager.domain.model.rules.Strategy
+import com.moneymanager.domain.model.rules.Then
 
 /** One of a strategy's lists of rules. */
 sealed interface RuleList {

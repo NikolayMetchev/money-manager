@@ -3,15 +3,15 @@ package com.moneymanager.presenter.strategy
 import com.moneymanager.csvimporter.DifferenceKind
 import com.moneymanager.csvimporter.FileReading
 import com.moneymanager.csvimporter.SourceFile
-import com.moneymanager.csvimporter.StrategyFiles
 import com.moneymanager.csvimporter.StrategyJson
-import com.moneymanager.csvimporter.Value
 import com.moneymanager.csvimporter.readFile
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.Fact
+import com.moneymanager.domain.model.rules.Value
 import com.moneymanager.importer.ImportRequest
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.requireSaved
+import com.moneymanager.strategycatalog.StrategyFiles
 import com.moneymanager.test.database.onTestDevice
 import com.moneymanager.test.database.withTestLedger
 import kotlinx.coroutines.CoroutineScope

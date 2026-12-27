@@ -11,8 +11,6 @@ import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.types.enum
 import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.csvimporter.FolderScanner
-import com.moneymanager.csvimporter.StoredStrategy
-import com.moneymanager.csvimporter.StrategyFiles
 import com.moneymanager.csvimporter.serverOf
 import com.moneymanager.database.Ledger
 import com.moneymanager.importdirectory.Adding
@@ -28,6 +26,8 @@ import com.moneymanager.importdirectory.prepareReadAgain
 import com.moneymanager.importdirectory.previewToSaveAtOnce
 import com.moneymanager.query.FolderEntry
 import com.moneymanager.query.SetupQueries
+import com.moneymanager.strategycatalog.StoredStrategy
+import com.moneymanager.strategycatalog.StrategyFiles
 import com.moneymanager.tasks.TaskManager
 import com.moneymanager.tasks.TaskScope
 import kotlinx.coroutines.CompletableDeferred

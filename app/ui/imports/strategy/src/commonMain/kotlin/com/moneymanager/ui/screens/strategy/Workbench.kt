@@ -20,8 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.moneymanager.csvimporter.Strategy
-import com.moneymanager.csvimporter.Value
+import com.moneymanager.domain.model.rules.Strategy
+import com.moneymanager.domain.model.rules.Value
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.strategy.Changed
 import com.moneymanager.presenter.strategy.EditorSession

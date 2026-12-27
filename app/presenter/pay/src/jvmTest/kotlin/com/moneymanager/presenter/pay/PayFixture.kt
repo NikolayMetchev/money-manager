@@ -3,10 +3,6 @@ package com.moneymanager.presenter.pay
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.csvimporter.FileReading
 import com.moneymanager.csvimporter.SourceFile
-import com.moneymanager.csvimporter.TypedPay
-import com.moneymanager.csvimporter.TypedPayKind
-import com.moneymanager.csvimporter.TypedPayLine
-import com.moneymanager.csvimporter.TypedPayTotal
 import com.moneymanager.csvimporter.readFile
 import com.moneymanager.database.Ledger
 import com.moneymanager.domain.model.AccountRecord
@@ -23,6 +19,10 @@ import com.moneymanager.domain.model.Reading
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.Standing
+import com.moneymanager.domain.model.rules.TypedPay
+import com.moneymanager.domain.model.rules.TypedPayKind
+import com.moneymanager.domain.model.rules.TypedPayLine
+import com.moneymanager.domain.model.rules.TypedPayTotal
 import com.moneymanager.importer.FileBatch
 import com.moneymanager.importer.ImportRequest
 import com.moneymanager.importer.applyRequest

@@ -1,9 +1,9 @@
 package com.moneymanager.presenter.strategy
 
-import com.moneymanager.csvimporter.Condition
-import com.moneymanager.csvimporter.Rule
-import com.moneymanager.csvimporter.Sign
-import com.moneymanager.csvimporter.Value
+import com.moneymanager.domain.model.rules.Condition
+import com.moneymanager.domain.model.rules.Rule
+import com.moneymanager.domain.model.rules.Sign
+import com.moneymanager.domain.model.rules.Value
 
 /** A value in one line, with columns in braces. */
 fun Value.inWords(): String =

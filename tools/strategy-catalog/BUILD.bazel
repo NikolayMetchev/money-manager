@@ -11,6 +11,7 @@ kmp_library(
         "//app/csvimporter",
         "//tools/crypto-dataset",
         "@maven_kmp//:strata_basics",
+        "//app/strategies",
     ],
     jvm_srcs = glob(["src/main/kotlin/**/*.kt"]),
     visibility = ["//visibility:public"],

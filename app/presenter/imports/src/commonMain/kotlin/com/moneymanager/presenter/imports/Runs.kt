@@ -1,9 +1,9 @@
 package com.moneymanager.presenter.imports
 
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.csvimporter.FolderScanner
-import com.moneymanager.csvimporter.HttpTransport
 import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.database.Ledger
 import com.moneymanager.domain.model.AccountRecord

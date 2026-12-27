@@ -1,5 +1,8 @@
 package com.moneymanager.csvimporter
 
+import com.moneymanager.apiimporter.nextToken
+import com.moneymanager.domain.model.rules.Paging
+import com.moneymanager.domain.model.rules.PagingKind
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals

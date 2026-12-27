@@ -1,6 +1,6 @@
 package com.moneymanager.ui.screens.strategy
 
-import com.moneymanager.csvimporter.FileKind
+import com.moneymanager.domain.model.rules.FileKind
 import com.moneymanager.presenter.strategy.EditorState
 
 /** The sections of the editor, as far as a strategy has them. */

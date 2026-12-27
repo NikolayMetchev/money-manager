@@ -1,11 +1,11 @@
 package com.moneymanager.cli
 
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.apiimporter.Connections
+import com.moneymanager.apiimporter.HttpReply
+import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.credentialvault.testing.TEST_VAULT_PASSWORD
 import com.moneymanager.credentialvault.testing.inMemoryCredentialVault
-import com.moneymanager.csvimporter.Connections
-import com.moneymanager.csvimporter.HttpReply
-import com.moneymanager.csvimporter.HttpTransport
 import com.moneymanager.database.Ledger
 import com.moneymanager.database.LedgerStore
 import com.moneymanager.database.removeImportStrategy

@@ -1,9 +1,8 @@
 package com.moneymanager.tui
 
+import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.credentialvault.CredentialVault
-import com.moneymanager.csvimporter.Catalogue
 import com.moneymanager.csvimporter.FolderScanner
-import com.moneymanager.csvimporter.HttpTransport
 import com.moneymanager.database.Ledger
 import com.moneymanager.domain.model.Device
 import com.moneymanager.presenter.core.DeviceMemory
@@ -13,6 +12,7 @@ import com.moneymanager.remotestorage.RemoteStorageProviderFactory
 import com.moneymanager.remotestorage.sync.CloudAccount
 import com.moneymanager.remotestorage.sync.CloudDatabases
 import com.moneymanager.session.Databases
+import com.moneymanager.strategycatalog.Catalogue
 
 /** An open database and what the terminal needs beside it. */
 class OpenDatabase(

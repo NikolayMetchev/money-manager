@@ -2,13 +2,13 @@ package com.moneymanager.importdirectory
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
-import com.moneymanager.csvimporter.Download
-import com.moneymanager.csvimporter.DownloadFile
+import com.moneymanager.apiimporter.Download
+import com.moneymanager.apiimporter.DownloadFile
+import com.moneymanager.apiimporter.connections
+import com.moneymanager.apiimporter.itemsByRequest
+import com.moneymanager.apiimporter.keptResponses
+import com.moneymanager.apiimporter.read
 import com.moneymanager.csvimporter.FolderScan
-import com.moneymanager.csvimporter.connections
-import com.moneymanager.csvimporter.itemsByRequest
-import com.moneymanager.csvimporter.keptResponses
-import com.moneymanager.csvimporter.read
 import com.moneymanager.database.registerConnection
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.importer.keep

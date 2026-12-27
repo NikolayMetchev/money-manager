@@ -14,7 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.moneymanager.csvimporter.Then
+import com.moneymanager.domain.model.rules.Then
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.strategy.Block
 import com.moneymanager.presenter.strategy.Slot

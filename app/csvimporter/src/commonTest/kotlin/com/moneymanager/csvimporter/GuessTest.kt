@@ -3,6 +3,7 @@ package com.moneymanager.csvimporter
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.Fact
 import com.moneymanager.domain.model.SourceRow
+import com.moneymanager.domain.model.rules.FileKind
 import com.moneymanager.regex.compileRegex
 import com.moneymanager.regex.firstMatch
 import kotlin.test.Test

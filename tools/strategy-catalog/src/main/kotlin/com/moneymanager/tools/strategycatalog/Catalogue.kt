@@ -1,7 +1,7 @@
 package com.moneymanager.tools.strategycatalog
 
+import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.csvimporter.StrategyJson
-import com.moneymanager.csvimporter.builtInStrategies
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.AssetKind
 import com.moneymanager.domain.model.AssetRecord

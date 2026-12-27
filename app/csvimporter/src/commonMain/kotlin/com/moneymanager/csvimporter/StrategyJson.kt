@@ -1,5 +1,6 @@
 package com.moneymanager.csvimporter
 
+import com.moneymanager.domain.model.rules.Strategy
 import kotlinx.serialization.json.Json
 
 /** A strategy that can't be used, and everything that is wrong with it. */

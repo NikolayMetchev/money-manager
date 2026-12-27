@@ -1,15 +1,15 @@
 package com.moneymanager.presenter.strategy
 
-import com.moneymanager.csvimporter.Api
-import com.moneymanager.csvimporter.FileKind
 import com.moneymanager.csvimporter.FirstStrategy
 import com.moneymanager.csvimporter.GuessedPart
 import com.moneymanager.csvimporter.OpenedFile
-import com.moneymanager.csvimporter.Request
 import com.moneymanager.csvimporter.SourceFile
-import com.moneymanager.csvimporter.Strategy
 import com.moneymanager.csvimporter.StrategyGuess
 import com.moneymanager.csvimporter.nearness
+import com.moneymanager.domain.model.rules.Api
+import com.moneymanager.domain.model.rules.FileKind
+import com.moneymanager.domain.model.rules.Request
+import com.moneymanager.domain.model.rules.Strategy
 
 /** What a strategy for [file] is first called: the file's name without its ending and whatever numbers it. */
 fun strategyNameFor(file: String): String =

@@ -1,7 +1,5 @@
 package com.moneymanager.presenter.wizard
 
-import com.moneymanager.csvimporter.StoredStrategy
-import com.moneymanager.csvimporter.StrategyFiles
 import com.moneymanager.database.Ledger
 import com.moneymanager.importer.finishSetup
 import com.moneymanager.importer.readablePath
@@ -15,6 +13,8 @@ import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.StatusQueries
 import com.moneymanager.remotestorage.sync.CloudAccount
 import com.moneymanager.remotestorage.sync.CloudDatabases
+import com.moneymanager.strategycatalog.StoredStrategy
+import com.moneymanager.strategycatalog.StrategyFiles
 import com.moneymanager.tasks.Progress
 
 /** The steps of the wizard, in order. */

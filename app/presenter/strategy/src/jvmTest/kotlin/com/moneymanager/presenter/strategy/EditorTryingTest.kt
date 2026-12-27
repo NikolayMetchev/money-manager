@@ -1,12 +1,12 @@
 package com.moneymanager.presenter.strategy
 
 import com.moneymanager.csvimporter.SourceFile
-import com.moneymanager.csvimporter.StrategyFiles
-import com.moneymanager.csvimporter.Value
 import com.moneymanager.database.Ledger
+import com.moneymanager.domain.model.rules.Value
 import com.moneymanager.pdf.testing.PdfText
 import com.moneymanager.pdf.testing.minimalPdf
 import com.moneymanager.query.SourceQueries
+import com.moneymanager.strategycatalog.StrategyFiles
 import com.moneymanager.test.database.withTestLedger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope

@@ -1,26 +1,26 @@
 package com.moneymanager.presenter.imports
 
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.csvimporter.FileReading
 import com.moneymanager.csvimporter.OpenedFile
 import com.moneymanager.csvimporter.SourceFile
-import com.moneymanager.csvimporter.Strategy
-import com.moneymanager.csvimporter.StrategyFiles
 import com.moneymanager.csvimporter.askingForAccount
-import com.moneymanager.csvimporter.builtInStrategies
 import com.moneymanager.csvimporter.fileKindOf
 import com.moneymanager.csvimporter.nearness
 import com.moneymanager.csvimporter.readFile
 import com.moneymanager.csvimporter.whyNot
 import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.importdirectory.fileStrategies
 import com.moneymanager.importdirectory.pdfText
 import com.moneymanager.query.SourceItem
 import com.moneymanager.query.SourceKind
 import com.moneymanager.query.SourceList
 import com.moneymanager.query.SourceState
+import com.moneymanager.strategycatalog.StrategyFiles
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
 

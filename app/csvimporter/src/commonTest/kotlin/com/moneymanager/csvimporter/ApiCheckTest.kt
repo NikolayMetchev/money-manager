@@ -1,5 +1,6 @@
 package com.moneymanager.csvimporter
 
+import com.moneymanager.apiimporter.readDownload
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

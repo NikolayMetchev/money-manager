@@ -1,5 +1,17 @@
 package com.moneymanager.csvimporter
 
+import com.moneymanager.domain.model.rules.Api
+import com.moneymanager.domain.model.rules.Auth
+import com.moneymanager.domain.model.rules.Condition
+import com.moneymanager.domain.model.rules.Encoding
+import com.moneymanager.domain.model.rules.Paging
+import com.moneymanager.domain.model.rules.PagingKind
+import com.moneymanager.domain.model.rules.Placement
+import com.moneymanager.domain.model.rules.Request
+import com.moneymanager.domain.model.rules.Strategy
+import com.moneymanager.domain.model.rules.Value
+import com.moneymanager.domain.model.rules.Window
+
 /** What is wrong with the API part of a strategy: [check] gives it to [fail]. */
 internal class ApiChecker(
     private val strategy: Strategy,
@@ -112,7 +124,7 @@ internal class ApiChecker(
         if (paging.send.isBlank()) fail("$where.send", "the query parameter that asks for a page")
         if (paging.kind != PagingKind.OFFSET && paging.read == null) fail("$where.read", "what gives the next page")
         if (paging.kind == PagingKind.OFFSET && paging.read != null) fail("$where.read", "an offset is counted")
-        if (paging.size != null && paging.size < 1) fail("$where.size", "at least one")
+        if (paging.size?.let { it < 1 } == true) fail("$where.size", "at least one")
         if (paging.sizeParameter != null && paging.size == null) fail("$where.sizeParameter", "needs a size")
         if (paging.link && paging.kind != PagingKind.TOKEN) fail("$where.link", "only a token is a link")
         if (paging.pages && paging.kind != PagingKind.OFFSET) fail("$where.pages", "only an offset counts pages")
@@ -128,7 +140,7 @@ internal class ApiChecker(
         where: String,
         window: Window,
     ) {
-        if (window.days != null && window.days < 1) fail("$where.days", "at least one")
+        if (window.days?.let { it < 1 } == true) fail("$where.days", "at least one")
         if (window.goBack < 1) fail("$where.goBack", "at least one day")
         if (window.format !in WINDOW_FORMAT_NAMES) fail("$where.format", "one of ${WINDOW_FORMAT_NAMES.joinToString()}")
         window.skip.forEachIndexed { index, condition -> checkCondition("$where.skip[$index]", condition) }

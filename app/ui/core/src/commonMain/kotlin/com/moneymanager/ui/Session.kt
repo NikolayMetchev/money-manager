@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.credentialvault.CredentialVault
-import com.moneymanager.csvimporter.Catalogue
 import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.database.Ledger
 import com.moneymanager.database.LedgerStore
@@ -58,6 +57,7 @@ import com.moneymanager.remotestorage.sync.CloudDatabases
 import com.moneymanager.remotestorage.sync.CloudState
 import com.moneymanager.remotestorage.sync.CredentialBackup
 import com.moneymanager.session.Databases
+import com.moneymanager.strategycatalog.Catalogue
 import com.moneymanager.tasks.TaskManager
 import com.moneymanager.ui.audit.HistoryScreens
 import com.moneymanager.ui.components.Leaving

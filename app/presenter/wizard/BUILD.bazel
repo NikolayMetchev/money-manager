@@ -29,7 +29,6 @@ kmp_library(
         "//app/tasks",
     ],
     deps = [
-        "//app/csvimporter",
         "//app/importer",
         "//app/presenter/core",
         "//app/presenter/parts",
@@ -37,6 +36,7 @@ kmp_library(
         "//app/presenter/status",
         "//app/remotestorage/sync",
         "//app/session",
+        "//app/strategycatalog",
         "//utils/archive",
         "//utils/coroutines",
         "//utils/files",

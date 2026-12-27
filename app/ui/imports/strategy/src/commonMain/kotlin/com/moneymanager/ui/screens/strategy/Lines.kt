@@ -20,9 +20,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.moneymanager.csvimporter.FileKind
 import com.moneymanager.csvimporter.Marked
-import com.moneymanager.csvimporter.TextRow
+import com.moneymanager.domain.model.rules.FileKind
+import com.moneymanager.domain.model.rules.TextRow
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.strategy.EditorSession
 import com.moneymanager.presenter.strategy.EditorState

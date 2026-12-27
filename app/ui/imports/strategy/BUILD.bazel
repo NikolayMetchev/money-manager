@@ -18,10 +18,12 @@ kmp_library(
         "js",
     ],
     deps = [
+        "//app/apiimporter",
         "//app/csvimporter",
         "//app/db/core",
         "//app/importer",
         "//app/model/core",
+        "//app/model/rules",
         "//app/presenter/core",
         "//app/presenter/imports",
         "//app/presenter/parts",
@@ -58,6 +60,8 @@ kmp_test(
         "//app/model/core",
         "//app/csvimporter",
         "//test/app/db",
+        "//app/strategies",
+        "//app/strategycatalog",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

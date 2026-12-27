@@ -2,7 +2,7 @@ package com.moneymanager.tui
 
 import com.jakewharton.mosaic.terminal.AnsiLevel
 import com.jakewharton.mosaic.testing.TestMosaic
-import com.moneymanager.csvimporter.HttpTransport
+import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.remotestorage.sync.CloudAccount
