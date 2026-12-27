@@ -8,6 +8,7 @@ import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.folderAccountForPath
 import com.moneymanager.database.isSkippedFolderPath
+import com.moneymanager.database.sql.schema.sources.Import_folder_file
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.Device
@@ -27,6 +28,13 @@ import com.moneymanager.importfilesource.ImportFileSource
 import com.moneymanager.importfilesource.localfolder.LocalFolderImportFileSource
 import com.moneymanager.remotestorage.googledrive.DriveImportFileSource
 import com.moneymanager.remotestorage.googledrive.GoogleAccessTokenSource
+import com.moneymanager.tasks.Progress
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -249,6 +257,7 @@ class FolderScanner(
         strategies: List<Strategy> = builtInStrategies,
         again: Set<String> = emptySet(),
         everything: Boolean = false,
+        progress: (Progress) -> Unit = {},
     ): FolderScan {
         val root =
             requireNotNull(
@@ -257,7 +266,7 @@ class FolderScanner(
                     .awaitAsList()
                     .firstOrNull { it.id == folder },
             )
-        return scan(folder, root.path, strategies, clock(), true, local, again, everything)
+        return scan(Walk(folder, true, local, strategies, clock(), again, everything, progress), root.path)
     }
 
     suspend fun scanDrive(
@@ -265,6 +274,7 @@ class FolderScanner(
         strategies: List<Strategy> = builtInStrategies,
         again: Set<String> = emptySet(),
         everything: Boolean = false,
+        progress: (Progress) -> Unit = {},
     ): FolderScan {
         val root =
             requireNotNull(
@@ -273,27 +283,34 @@ class FolderScanner(
                     .awaitAsList()
                     .firstOrNull { it.id == folder },
             )
-        return scan(folder, root.drive_id, strategies, clock(), false, drive, again, everything)
+        return scan(Walk(folder, false, drive, strategies, clock(), again, everything, progress), root.drive_id)
     }
 
     private suspend fun scan(
-        folder: Long,
+        walk: Walk,
         root: String,
-        strategies: List<Strategy>,
-        time: Instant,
-        localFolder: Boolean,
-        open: suspend (String) -> ImportFileSource,
-        again: Set<String>,
-        everything: Boolean,
     ): FolderScan {
-        val walk = Walk(folder, localFolder, open, strategies, time, again, everything)
-        walk.visit(root, "")
+        walk.look(root)
         walk.forgetWhatIsGone()
         return FolderScan(
             database,
-            ImportRequest(walk.files.values.toList(), ChangeStamp(time, device), folderLinks = walk.links),
+            ImportRequest(walk.files.values.toList(), ChangeStamp(walk.time, device), folderLinks = walk.links),
             walk.problems,
         )
+    }
+
+    /** What listing a folder found. */
+    private sealed interface Listed {
+        class File(
+            val source: ImportFileSource,
+            val entry: ImportFileEntry,
+            val path: String,
+        ) : Listed
+
+        class Failed(
+            val path: String,
+            val why: Throwable,
+        ) : Listed
     }
 
     private inner class Walk(
@@ -305,6 +322,7 @@ class FolderScanner(
         val again: Set<String>,
         /** Every file is fetched, also one that hasn't changed or couldn't be read before. */
         val everything: Boolean,
+        val progress: (Progress) -> Unit,
     ) {
         private val strategiesRead = strategies.map { StrategyJson.write(it) }.sorted().joinToString("\n")
         private val seen = mutableSetOf<String>()
@@ -314,60 +332,126 @@ class FolderScanner(
         val problems = mutableListOf<ScanProblem>()
         private val visited = mutableSetOf<String>()
 
-        suspend fun visit(
-            ref: String,
-            parent: String,
-        ) {
-            if (!visited.add(ref) || database.isSkippedFolderPath(folder, parent)) return
-            val source = open(ref)
-            for (entry in source.list()) {
-                if (fileKindOf(entry.name) == null) continue
-                val path = child(parent, entry.name)
-                if (!database.isSkippedFolderPath(folder, path)) {
-                    keepingOn(path) { read(source, entry, path) }
-                }
-            }
-            for (subfolder in source.listSubfolders()) {
-                val path = child(parent, subfolder.name)
-                keepingOn(path) { visit(subfolder.ref, path) }
+        /** Guards what folders and files that are looked at together share: [visited] and the counts. */
+        private val lock = Mutex()
+        private var listed = 0
+        private var fetched = 0
+
+        /**
+         * Lists every folder, then fetches and reads every file, many at once. What each file brings is applied in the order
+         * that they were listed, so that the result doesn't depend on which arrived first.
+         */
+        suspend fun look(root: String) {
+            progress(Progress("Listing files"))
+            val found = list(root, "")
+            val total = found.count { it is Listed.File }
+            coroutineScope {
+                found
+                    .map { item ->
+                        when (item) {
+                            is Listed.Failed -> CompletableDeferred(failure(item.path, item.why))
+                            is Listed.File -> async { fetch(item, total) }
+                        }
+                    }.forEach { it.await().invoke() }
             }
         }
 
         // One file or folder that fails to be fetched or read never stops the rest.
-        private suspend fun keepingOn(
+        private suspend fun list(
+            ref: String,
+            parent: String,
+        ): List<Listed> {
+            val first = lock.withLock { visited.add(ref) }
+            if (!first || database.isSkippedFolderPath(folder, parent)) return emptyList()
+            val source = open(ref)
+            val here =
+                source.list().filter { fileKindOf(it.name) != null }.mapNotNull { entry ->
+                    val path = child(parent, entry.name)
+                    Listed.File(source, entry, path).takeUnless { database.isSkippedFolderPath(folder, path) }
+                }
+            lock.withLock {
+                listed += here.size
+                progress(Progress("Listing files: $listed found"))
+            }
+            val inside =
+                coroutineScope {
+                    source
+                        .listSubfolders()
+                        .map { subfolder ->
+                            val path = child(parent, subfolder.name)
+                            async {
+                                runCatchingCancellable { list(subfolder.ref, path) }
+                                    .getOrElse { listOf(Listed.Failed(path, it)) }
+                            }
+                        }.awaitAll()
+                }
+            return here + inside.flatten()
+        }
+
+        private suspend fun fetch(
+            file: Listed.File,
+            total: Int,
+        ): Apply {
+            val key = if (localFolder) file.path else file.entry.ref
+            val apply =
+                runCatchingCancellable { read(file.source, file.entry, file.path, key) }.getOrElse { why ->
+                    val failed = failure(file.path, why)
+                    val marked: Apply = {
+                        seen += key
+                        failed()
+                    }
+                    marked
+                }
+            lock.withLock {
+                fetched++
+                progress(Progress.counted("$fetched of $total files: ${file.entry.name}", fetched, total))
+            }
+            return apply
+        }
+
+        private fun failure(
             path: String,
-            block: suspend () -> Unit,
-        ) {
-            runCatchingCancellable { block() }.onFailure {
+            why: Throwable,
+        ): Apply =
+            {
                 failed = true
-                problems += ScanProblem(path, it.message ?: "It can't be read")
+                problems += ScanProblem(path, why.message ?: "It can't be read")
+            }
+
+        /** What there is to do for a file that the listing shows to be as it was, or null if it has to be fetched. */
+        private suspend fun unchanged(
+            looked: Import_folder_file?,
+            previous: Long?,
+            remoteVersion: String?,
+            path: String,
+            key: String,
+        ): Apply? {
+            if (looked == null || previous == null || remoteVersion == null) return null
+            if (remoteVersion != looked.version || !hasReading(previous)) return null
+            if (looked.path == path) return { seen += key }
+            val checksum =
+                database.read.filesQueries
+                    .sourceChecksum(previous)
+                    .awaitAsOne()
+            val moved = FolderLink(folder, key, path, remoteVersion, SourceKey(checksum), looked.version, previous)
+            return {
+                seen += key
+                links += moved
             }
         }
 
+        /** Fetches and reads one file, without changing anything: that is done by what it returns. */
         private suspend fun read(
             source: ImportFileSource,
             entry: ImportFileEntry,
             path: String,
-        ) {
-            val key = if (localFolder) path else entry.ref
+            key: String,
+        ): Apply {
             val folders = database.read.importFoldersQueries
-            seen += key
             val old = folders.folderFile(folder, key).awaitAsOneOrNull()
             val previous = old?.let { folders.folderFileSource(it.id).awaitAsOneOrNull() }
             val remoteVersion = entry.remoteContentHash?.let { "remote:$it" }
-            val looked = old.takeUnless { everything }
-            if (looked != null && previous != null && remoteVersion != null) {
-                if (remoteVersion == looked.version && hasReading(previous)) {
-                    if (looked.path != path) {
-                        val checksum =
-                            database.read.filesQueries
-                                .sourceChecksum(previous)
-                                .awaitAsOne()
-                        links += FolderLink(folder, key, path, remoteVersion, SourceKey(checksum), looked.version, previous)
-                    }
-                    return
-                }
-            }
+            unchanged(old.takeUnless { everything }, previous, remoteVersion, path, key)?.let { return it }
             val account =
                 database
                     .folderAccountForPath(folder, path)
@@ -390,13 +474,14 @@ class FolderScanner(
                             .awaitAsOneOrNull()
                             ?.let { s -> hasReading(s) } == true
                     }
-            if (unreadable != null && remoteVersion == unreadable.version) {
-                problems += ScanProblem(path, unreadable.reason)
-                return
+            val stillUnreadable: Apply = {
+                seen += key
+                problems += ScanProblem(path, checkNotNull(unreadable).reason)
             }
+            if (unreadable != null && remoteVersion == unreadable.version) return stillUnreadable
             // Its source was erased, so this version of it stays away without even being fetched.
             val erased = old != null && previous == null
-            if (erased && remoteVersion == old.version) return
+            if (erased && remoteVersion == old.version) return { seen += key }
             val bytes = source.download(entry.ref)
             val checksum = fileChecksum(bytes)
             val version = remoteVersion ?: "sha256:$checksum"
@@ -406,30 +491,28 @@ class FolderScanner(
                     .fileByChecksum(checksum)
                     .awaitAsOneOrNull()
             // The erased content may also be here under another name. Added again by hand, it is known and only linked.
-            if (known == null && folders.erasedFolderVersion(version).awaitAsOne()) return
+            if (known == null && folders.erasedFolderVersion(version).awaitAsOne()) return { seen += key }
             val unread = known == null || !hasReading(known)
             // A file on a disk has no version but its bytes, so it is opened and not read. Unless it was added since.
-            if (unread && version == unreadable?.version) {
-                problems += ScanProblem(path, unreadable.reason)
-                return
-            }
-            if (unread) {
-                if (identity !in files) {
-                    val chosen = account?.let { AccountRecord(listOf(Fact(it)), emptyList()) }
-                    val sourceFile = SourceFile(entry.name, bytes, chosen)
-                    val reading = readFile(sourceFile, time, strategies).askingForAccount(chosen)
+            if (unread && version == unreadable?.version) return stillUnreadable
+            val chosen = account?.let { AccountRecord(listOf(Fact(it)), emptyList()) }
+            val sourceFile = SourceFile(entry.name, bytes, chosen)
+            val reading = if (unread) readFile(sourceFile, time, strategies).askingForAccount(chosen) else null
+            val changed = old?.version != version || previous != known || old.path != path
+            return apply@{
+                seen += key
+                // Two of one content are one source, which the first of them brings.
+                if (reading != null && identity !in files) {
                     if (reading is FileReading.Read) {
                         files[identity] = reading.file
                     } else {
                         val link = FolderLink(folder, key, path, version, identity, old?.version, previous)
                         remember(key, path, version, checksum, readers, reading.whyNot())
                         problems += ScanProblem(path, reading.whyNot(), WaitingFile(sourceFile, link, reading))
-                        return
+                        return@apply
                     }
                 }
-            }
-            if (old?.version != version || previous != known || old.path != path) {
-                links += FolderLink(folder, key, path, version, identity, old?.version, previous)
+                if (changed) links += FolderLink(folder, key, path, version, identity, old?.version, previous)
             }
         }
 
@@ -475,6 +558,9 @@ class FolderScanner(
                     .awaitAsOne()
     }
 }
+
+/** Changes a scan by what one file or folder brought. */
+private typealias Apply = suspend () -> Unit
 
 /** Where the files are inside [root], which [open] opens. Nothing is fetched. */
 suspend fun pathsInside(

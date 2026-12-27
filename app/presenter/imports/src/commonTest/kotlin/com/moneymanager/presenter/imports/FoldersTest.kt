@@ -14,7 +14,9 @@ import com.moneymanager.tasks.TaskManager
 import com.moneymanager.test.database.TEST_DEVICE
 import com.moneymanager.test.database.testLedgers
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -27,7 +29,11 @@ private val OTHER_DEVICE = Device("9".repeat(32), "Kitchen laptop")
 /** Folders on a disk and on Google Drive, in memory. A folder's id and a file's are their paths. */
 private class Disk {
     val files = mutableMapOf<String, ByteArray>()
-    var downloads = 0
+    private val asked = MutableStateFlow(0)
+    val downloads get() = asked.value
+
+    // Downloads wait until this many of them have been asked for.
+    var together = 0
 
     fun put(
         path: String,
@@ -59,7 +65,8 @@ private class Disk {
                     .toList()
 
             override suspend fun download(fileRef: String): ByteArray {
-                downloads++
+                asked.update { it + 1 }
+                asked.first { it >= together }
                 return files.getValue(fileRef)
             }
         }
@@ -125,6 +132,32 @@ private fun folders(test: suspend Folders.() -> Unit) =
 private val SAVINGS_TEXT = SAVINGS.bytes.decodeToString()
 
 class FoldersTest {
+    @Test
+    fun `download new looks in the folders too`() =
+        folders {
+            disk.put("bank/savings.csv", SAVINGS_TEXT)
+            addLocal()
+
+            val view = report { runs.download() }
+
+            assertTrue(view.sections.any { it.title == "2 payments are added" }, view.toString())
+        }
+
+    // Fetched one after another, the first would wait for the second for ever.
+    @Test
+    fun `the files of a folder and of those inside it are fetched together`() =
+        folders {
+            disk.put("bank/one.csv", SAVINGS_TEXT)
+            disk.put("bank/inside/two.csv", "Foo,Bar\n1,2\n")
+            disk.together = 2
+            addLocal()
+
+            val view = report { runs.lookForNew() }
+
+            assertEquals(2, disk.downloads)
+            assertTrue(view.sections.any { it.title == "2 payments are added" }, view.toString())
+        }
+
     @Test
     fun `a folder lists its files and those it cannot read`() =
         folders {
