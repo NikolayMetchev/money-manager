@@ -12,6 +12,8 @@ import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.domain.model.accounts.AssetName
 import com.moneymanager.domain.model.accounts.accountKey
 import com.moneymanager.domain.model.accounts.assetKey
+import com.moneymanager.domain.model.setup.CategoryNode
+import com.moneymanager.domain.model.setup.withAllIn
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
@@ -25,20 +27,6 @@ private val LONG_UNUSED = DatePeriod(months = 3)
 /** An account whose last payment is this close to the end isn't said to be behind. */
 private val NOT_BEHIND = DatePeriod(days = 7)
 
-data class CategoryNode(
-    val id: Long,
-    val name: String,
-    val parent: Long?,
-)
-
-/** [category] and all that is part of it. */
-fun List<CategoryNode>.withAllIn(category: Long): Set<Long> {
-    val children = groupBy { it.parent }
-    return generateSequence(listOf(category)) { level ->
-        level.flatMap { children[it].orEmpty() }.map { it.id }.ifEmpty { null }
-    }.flatten().toSet()
-}
-
 /**
  * The Spending place: what did the money go on? Moving money between our own accounts isn't spending it, so what counts is
  * how much each transaction changed what we hold. A transaction that changes our holdings both ways is an exchange, of which
@@ -47,11 +35,6 @@ fun List<CategoryNode>.withAllIn(category: Long): Set<Long> {
 class SpendingQueries(
     private val database: LedgerDatabase,
 ) {
-    suspend fun categories(): List<CategoryNode> =
-        database.read.queriesQueries.categoryTree().awaitAsList().map {
-            CategoryNode(it.id, it.name, it.parent_id.takeIf { parent -> parent != 0L })
-        }
-
     /** The totals of the days from [from] to [to], both included, with pay among them. */
     suspend fun period(
         from: LocalDate,
@@ -88,7 +71,12 @@ class SpendingQueries(
         people: Set<Long> = emptySet(),
     ): List<SpendingPaid> =
         database.transactionWithResult {
-            val wanted = (category as? CategoryFilter.Of)?.let { categories().withAllIn(it.category) }
+            val wanted =
+                (category as? CategoryFilter.Of)?.let {
+                    database.repositories.categories
+                        .nodes()
+                        .withAllIn(it.category)
+                }
             val read = read(span, people)
             val payslips =
                 if (wanted == null) {
@@ -177,7 +165,10 @@ class SpendingQueries(
                     .flatMap { queries.transactionsByIds(it).awaitAsList() }
                     .associate { it.id to it.description }
             val names = accountNames()
-            val categories = categories().associateBy { it.id }
+            val categories =
+                database.repositories.categories
+                    .nodes()
+                    .associateBy { it.id }
             val named = categories.values.groupBy { plain(it.name) }
             // The newest source comes last, so its words are the ones that stay.
             val said =

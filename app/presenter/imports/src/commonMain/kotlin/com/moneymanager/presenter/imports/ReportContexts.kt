@@ -3,7 +3,6 @@ package com.moneymanager.presenter.imports
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.di.repositories
 import com.moneymanager.domain.model.accounts.AccountKey
-import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.SourceQueries
 
 /** What a report's words need from [database]. */
@@ -12,7 +11,7 @@ suspend fun reportContext(database: LedgerDatabase): ReportContext {
         database.repositories.accounts
             .snapshot()
             .accounts
-    val assets = SetupQueries(database).assets()
+    val assets = database.repositories.assets.assets()
     return ReportContext(
         decimals =
             assets

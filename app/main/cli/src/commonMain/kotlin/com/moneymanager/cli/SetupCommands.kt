@@ -6,6 +6,7 @@ import com.github.ajalt.clikt.core.requireObject
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.types.enum
 import com.github.ajalt.mordant.table.table
+import com.moneymanager.database.di.repositories
 import com.moneymanager.query.SetupQueries
 import com.moneymanager.strategycatalog.StoredStrategy
 import com.moneymanager.strategycatalog.StrategyFiles
@@ -57,7 +58,7 @@ internal class PeopleCommand : SuspendingCliktCommand(name = "people") {
     override suspend fun run() {
         val people =
             runtime.database.use { ledger ->
-                SetupQueries(ledger.database).people().map { person ->
+                ledger.database.repositories.people.people().map { person ->
                     PersonJson(person.id, person.name, person.favourite, person.accounts.map { it.toJson() })
                 }
             }

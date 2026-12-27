@@ -7,7 +7,6 @@ import com.moneymanager.database.sql.read.ledger.ChangeEntities
 import com.moneymanager.database.sql.read.ledger.ComparisonAccountsOfAccount
 import com.moneymanager.database.sql.read.ledger.CoverageStatements
 import com.moneymanager.database.sql.read.ledger.EveryIdentifier
-import com.moneymanager.database.sql.read.ledger.FactSources
 import com.moneymanager.database.sql.read.ledger.InstitutionNamesOfAccount
 import com.moneymanager.database.sql.read.ledger.ItemEntities
 import com.moneymanager.database.sql.read.ledger.LinesOfTransaction
@@ -24,6 +23,7 @@ import com.moneymanager.database.sql.read.sources.ConnectionProblems
 import com.moneymanager.database.sql.read.sources.OrderAttributes
 import com.moneymanager.database.sql.read.sources.WaitingAccountFiles
 import com.moneymanager.database.sql.schema.entities.Category
+import com.moneymanager.domain.model.accounts.AboutMerge
 import com.moneymanager.domain.model.accounts.Identifier
 import kotlinx.datetime.LocalDate
 import tech.mappie.api.ObjectMappie
@@ -35,11 +35,12 @@ internal object AboutPatternMapper : ObjectMappie<PatternsOfAccount, AboutPatter
 
 internal object AboutInstitutionNameMapper : ObjectMappie<InstitutionNamesOfAccount, AboutInstitutionName>()
 
-internal object AboutMergeMapper : ObjectMappie<MergesIntoAccount, AboutMerge>()
+// Written out: in Kotlin/Wasm, Mappie cannot map between two types of other modules.
+internal object AboutMergeMapper {
+    fun map(from: MergesIntoAccount): AboutMerge = AboutMerge(from.account, from.name, from.decision, from.at)
+}
 
 internal object AboutComparisonMapper : ObjectMappie<ComparisonAccountsOfAccount, AboutComparison>()
-
-internal object GiverMapper : ObjectMappie<FactSources, Giver>()
 
 // Written out: in Kotlin/Wasm, Mappie cannot map between two types of other modules.
 internal object EntityAttributeMapper {

@@ -2,12 +2,13 @@ package com.moneymanager.presenter.setup
 
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.database.Ledger
+import com.moneymanager.database.di.repositories
 import com.moneymanager.domain.model.AssetKind
 import com.moneymanager.domain.model.ChangeStamp
+import com.moneymanager.domain.model.setup.AssetEntry
 import com.moneymanager.importengineapi.Edit
 import com.moneymanager.presenter.accounts.Saving
 import com.moneymanager.presenter.parts.Outcome
-import com.moneymanager.query.AssetEntry
 import com.moneymanager.query.SetupQueries
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -52,7 +53,7 @@ class PlacePages internal constructor(
 
     suspend fun defaults(): DefaultsPage {
         val currencies =
-            queries
+            database.repositories.assets
                 .assetsHeld()
                 .filter { held -> held.asset.isCurrency() }
                 .map { Option(it.asset.id, it.asset.symbol, it.asset.name) }

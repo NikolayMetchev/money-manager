@@ -258,6 +258,7 @@ kmp_modules(
         "//app/db/repository:repository_module",
         "//app/model/accounts:accounts_module",
         "//app/model/repository/read:read_module",
+        "//app/model/setup:setup_module",
     ],
     visibility = ["//visibility:public"],
 )

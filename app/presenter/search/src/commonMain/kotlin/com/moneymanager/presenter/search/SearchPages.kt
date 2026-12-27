@@ -2,6 +2,7 @@ package com.moneymanager.presenter.search
 
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.di.repositories
 import com.moneymanager.presenter.accounts.AccountsPages
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.figure
@@ -9,7 +10,6 @@ import com.moneymanager.presenter.transactions.ListModel
 import com.moneymanager.presenter.transactions.ListWindow
 import com.moneymanager.presenter.transactions.TransactionList
 import com.moneymanager.presenter.transactions.TransactionListRef
-import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.SourceQueries
 import com.moneymanager.query.TransactionFilter
 import com.moneymanager.query.TransactionQueries
@@ -41,7 +41,7 @@ class SearchPages(
         withContext(dispatcher) {
             val list = accounts.list(emptySet())
             val every = list.groups.flatMap { it.accounts } + list.empty + list.unused + list.others
-            SearchIndex(every, SetupQueries(database).peopleToArrange(), SourceQueries(database).listing())
+            SearchIndex(every, database.repositories.people.peopleToArrange(), SourceQueries(database).listing())
         }
 
     /** The newest payments that fit [query]: by the words, and by the amount where it is one. */

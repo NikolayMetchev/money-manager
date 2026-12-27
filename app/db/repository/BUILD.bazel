@@ -24,8 +24,10 @@ kmp_library(
     exports = ["//app/model/repository/read"],
     deps = [
         "//app/db/core",
+        "//app/db/read/entities",
         "//app/db/read/ledger",
         "//app/model/accounts",
+        "//app/model/setup",
         "//utils/bigdecimal",
         "@maven_kmp//:mappie_api",
         "@maven_kmp//:sqldelight_async_extensions",

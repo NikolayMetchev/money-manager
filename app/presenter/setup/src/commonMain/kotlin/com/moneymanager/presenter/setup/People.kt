@@ -4,6 +4,10 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.domain.model.accounts.AccountEntry
 import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.domain.model.accounts.Amount
+import com.moneymanager.domain.model.accounts.Said
+import com.moneymanager.domain.model.setup.PersonDetail
+import com.moneymanager.domain.model.setup.PersonEntry
+import com.moneymanager.domain.model.setup.PersonPayment
 import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.accounts.AccountRef
 import com.moneymanager.presenter.accounts.assetOrder
@@ -17,10 +21,6 @@ import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.why.FactSource
 import com.moneymanager.presenter.why.according
 import com.moneymanager.presenter.why.sourcesOf
-import com.moneymanager.query.PersonDetail
-import com.moneymanager.query.PersonEntry
-import com.moneymanager.query.PersonPayment
-import com.moneymanager.query.Said
 
 data class PersonRow(
     val id: Long,

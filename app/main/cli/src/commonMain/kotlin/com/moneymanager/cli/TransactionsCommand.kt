@@ -17,7 +17,6 @@ import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.domain.model.accounts.AssetRef
 import com.moneymanager.query.MAX_PAGE_ROWS
 import com.moneymanager.query.PageAnchor
-import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.TransactionFilter
 import com.moneymanager.query.TransactionPosition
 import com.moneymanager.query.TransactionQueries
@@ -104,7 +103,10 @@ internal class TransactionsCommand : SuspendingCliktCommand(name = "transactions
             }
 
             is AssetRef.Symbol -> {
-                val known = SetupQueries(database).assets().filter { it.symbol.equals(ref.symbol, ignoreCase = true) }
+                val known =
+                    database.repositories.assets
+                        .assets()
+                        .filter { it.symbol.equals(ref.symbol, ignoreCase = true) }
                 if (known.size > 1) {
                     val candidates = known.joinToString { "${it.name} (id ${it.id})" }
                     throw UsageError("Several assets are '${ref.symbol}': $candidates")

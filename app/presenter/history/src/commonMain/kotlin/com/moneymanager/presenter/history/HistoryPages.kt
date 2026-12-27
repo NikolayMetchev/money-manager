@@ -7,7 +7,6 @@ import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.query.ChangeFacts
 import com.moneymanager.query.ChangeFilter
 import com.moneymanager.query.ChangeQueries
-import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.SourceQueries
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -51,7 +50,6 @@ class HistoryPages(
     /** What the filters can be set to. */
     suspend fun choices(): HistoryChoices {
         val accounts = database.repositories.accounts.snapshot()
-        val setup = SetupQueries(database)
         val gone = queries.goneEntities().map { Pick(it.first, it.second) }
         val goneIds = gone.mapTo(mutableSetOf()) { it.id }
         return HistoryChoices(
@@ -66,7 +64,7 @@ class HistoryPages(
                     .filterNot { it.id in goneIds }
                     .sortedBy { it.name.lowercase() },
             assets =
-                setup
+                database.repositories.assets
                     .assets()
                     .map { Pick(it.id, it.symbol) }
                     .filterNot { it.id in goneIds }

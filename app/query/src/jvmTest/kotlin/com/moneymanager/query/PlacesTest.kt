@@ -194,7 +194,7 @@ class PlacesTest {
             assertEquals(listOf(renamed), snapshot.filter(AccountCriteria(owners = setOf(OwnerRef.Name("jo bloggs")))))
             assertEquals(
                 listOf("Main"),
-                SetupQueries(database)
+                database.repositories.people
                     .people()
                     .single()
                     .accounts
@@ -279,7 +279,12 @@ class PlacesTest {
                 listOf(Triple(food, "0", "12.5"), Triple(null, "100", "0")),
                 lines.map { Triple(it.category, it.cameIn.toString(), it.wentOut.toString()) },
             )
-            assertEquals(listOf("Food"), spending.categories().map { it.name })
+            assertEquals(
+                listOf("Food"),
+                database.repositories.categories
+                    .nodes()
+                    .map { it.name },
+            )
             assertEquals("Food", DetailQueries(database).transaction(shop.id)?.category?.name)
         }
 
@@ -293,7 +298,12 @@ class PlacesTest {
             assertEquals(emptyList(), CheckQueries(database).worth(1))
             assertEquals(emptyList(), CheckQueries(database).comparisons())
             val setup = SetupQueries(database)
-            assertEquals(listOf("GBP"), setup.assets().map { it.symbol })
+            assertEquals(
+                listOf("GBP"),
+                database.repositories.assets
+                    .assets()
+                    .map { it.symbol },
+            )
             assertEquals(emptyList(), setup.strategies())
             assertEquals(emptyList(), setup.connections())
             assertEquals(emptyList(), setup.folders())

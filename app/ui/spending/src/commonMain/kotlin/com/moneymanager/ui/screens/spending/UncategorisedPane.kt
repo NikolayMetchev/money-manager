@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.moneymanager.domain.model.setup.CategoryNode
 import com.moneymanager.importengineapi.CategoryChoice
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.core.TransactionRef
@@ -35,7 +36,6 @@ import com.moneymanager.presenter.spending.SpendingPages
 import com.moneymanager.presenter.spending.UncategorisedGroupRef
 import com.moneymanager.presenter.spending.UncategorisedModel
 import com.moneymanager.presenter.transactions.TransactionPages
-import com.moneymanager.query.CategoryNode
 import com.moneymanager.ui.components.AmountText
 import com.moneymanager.ui.components.Choices
 import com.moneymanager.ui.components.Empty

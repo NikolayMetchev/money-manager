@@ -274,15 +274,19 @@ class QuerySpeedTest {
         val questions = timed("are these one", Limits.PART) { ToDoQueries(database).areTheseOne() }
         assertEquals(TRANSACTIONS / PER_SUGGESTION, questions.matches.size)
         val setup = SetupQueries(database)
-        timed("people", Limits.EVERYTHING) { setup.people() }
+        timed("people", Limits.EVERYTHING) { database.repositories.people.people() }
         timed("totals", Limits.EVERYTHING) { checks.allTotals() }
-        timed("assets", Limits.EVERYTHING) { setup.assets() }
-        timed("people to arrange", Limits.EVERYTHING) { setup.peopleToArrange() }
-        timed("assets held", Limits.EVERYTHING) { setup.assetsHeld() }
-        timed("categories", Limits.EVERYTHING) { setup.categories() }
+        timed("assets", Limits.EVERYTHING) { database.repositories.assets.assets() }
+        timed("people to arrange", Limits.EVERYTHING) { database.repositories.people.peopleToArrange() }
+        timed("assets held", Limits.EVERYTHING) { database.repositories.assets.assetsHeld() }
+        timed("categories", Limits.EVERYTHING) { database.repositories.categories.categories() }
         timed("locations", Limits.PART) { setup.locations() }
-        val asset = setup.assets().first().id
-        timed("one asset", Limits.EVERYTHING) { setup.asset(asset)!! }
+        val asset =
+            database.repositories.assets
+                .assets()
+                .first()
+                .id
+        timed("one asset", Limits.EVERYTHING) { database.repositories.assets.asset(asset)!! }
         val account =
             (
                 accounts.accounts

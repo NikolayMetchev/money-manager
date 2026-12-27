@@ -4,15 +4,15 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.domain.model.accounts.AssetName
+import com.moneymanager.domain.model.setup.CategoryNode
+import com.moneymanager.domain.model.setup.withAllIn
 import com.moneymanager.presenter.core.leftOutByPerson
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.dateText
-import com.moneymanager.query.CategoryNode
 import com.moneymanager.query.SpendingGaps
 import com.moneymanager.query.SpendingLine
 import com.moneymanager.query.SpendingPay
 import com.moneymanager.query.SpendingPeriod
-import com.moneymanager.query.withAllIn
 
 /** Which side of a period's payments is meant. */
 internal enum class Side(

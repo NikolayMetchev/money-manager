@@ -37,6 +37,7 @@ kmp_library(
         "//app/model/accounts",
         "//app/model/core",
         "//app/model/rules",
+        "//app/model/setup",
         "//app/presenter/accounts",
         "//app/presenter/core",
         "//app/presenter/parts",

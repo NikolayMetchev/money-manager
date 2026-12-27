@@ -5,6 +5,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.Ledger
+import com.moneymanager.database.di.repositories
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.importdirectory.Change
@@ -40,7 +41,6 @@ import com.moneymanager.query.CheckLeg
 import com.moneymanager.query.CheckQueries
 import com.moneymanager.query.PayQueries
 import com.moneymanager.query.QuestionRecord
-import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.SourceCoverage
 import com.moneymanager.query.SourceQueries
 import com.moneymanager.query.ToDoQueries
@@ -75,7 +75,6 @@ class ChecksPages(
     private val queries = CheckQueries(database)
     private val pay = PayQueries(database)
     private val words = ToDoQueries(database)
-    private val setup = SetupQueries(database)
     private val sources = SourceQueries(database)
     private var reports: Map<String, ComparisonReport> = emptyMap()
     private var reportMark: String = ""
@@ -120,7 +119,10 @@ class ChecksPages(
         return all.filter { check -> check.accountId == null || check.accountId in shown }
     }
 
-    private suspend fun decimalsBySymbol(): Map<String, Int> = setup.assets().associate { it.symbol to (it.decimals?.toInt() ?: 0) }
+    private suspend fun decimalsBySymbol(): Map<String, Int> =
+        database.repositories.assets
+            .assets()
+            .associate { it.symbol to (it.decimals?.toInt() ?: 0) }
 
     suspend fun balances(people: Set<Long>): BalanceList {
         val checks = checks(people)
@@ -179,7 +181,11 @@ class ChecksPages(
                     )
                 findings(facts, amountText)
             }
-        val assetId = setup.assets().firstOrNull { it.symbol == check.asset }?.id
+        val assetId =
+            database.repositories.assets
+                .assets()
+                .firstOrNull { it.symbol == check.asset }
+                ?.id
         val account = check.accountId?.let { FormAccount.Known(it, check.account) }
         val adds =
             check.breaks.map { broken ->
@@ -260,7 +266,10 @@ class ChecksPages(
         return queries.comparisons().flatMap { name ->
             val report = report(name)
             if (report.links.none { it.account == account }) return@flatMap emptyList()
-            val symbols = setup.assets().associate { it.id to it.symbol }
+            val symbols =
+                database.repositories.assets
+                    .assets()
+                    .associate { it.id to it.symbol }
             report.compared.onlyTheirs
                 .filter { it.group == account && symbols[it.asset] == check.asset }
                 .map { OnlyInComparison(name, it.movement, dayOf(it.time).toString(), it.amount, name) }
@@ -272,7 +281,7 @@ class ChecksPages(
         people: Set<Long>,
         filter: ComparisonFilter = ComparisonFilter(),
     ): ComparisonRead {
-        val assets = setup.assets()
+        val assets = database.repositories.assets.assets()
         val report = report(name)
         val decided = report.links.flatMap { it.decisions } + report.noneOfOurs.flatMap { it.decisions }
         return ComparisonRead(
@@ -363,7 +372,10 @@ class ChecksPages(
                 .groupBy { it.account.orEmpty() }
                 .mapValues { [_, lines] -> lines.map { it.record }.distinct().size }
         val suggestions = read.report.unlinked.associateWith { suggestedAccount(it, read.accounts) }
-        val symbols = setup.assets().associate { it.id to it.symbol }
+        val symbols =
+            database.repositories.assets
+                .assets()
+                .associate { it.id to it.symbol }
         val assets =
             (
                 read.report.compared.onlyTheirs + read.report.compared.onlyOurs +

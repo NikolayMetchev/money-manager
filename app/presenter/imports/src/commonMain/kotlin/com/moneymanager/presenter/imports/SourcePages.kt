@@ -4,6 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.csvimporter.platformSqliteFiles
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.di.repositories
 import com.moneymanager.domain.model.Device
 import com.moneymanager.importdirectory.typedPages
 import com.moneymanager.importer.compare
@@ -17,7 +18,6 @@ import com.moneymanager.query.PdfPlace
 import com.moneymanager.query.PdfQueries
 import com.moneymanager.query.RowFilter
 import com.moneymanager.query.RowPosition
-import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.SourceKind
 import com.moneymanager.query.SourceList
 import com.moneymanager.query.SourceOverview
@@ -99,7 +99,9 @@ class SourcePages(
         CoverageData(
             sources.coverage(),
             CheckQueries(database).statementBalances(),
-            SetupQueries(database).assets().associate { it.symbol to (it.decimals?.toInt() ?: 0) },
+            database.repositories.assets
+                .assets()
+                .associate { it.symbol to (it.decimals?.toInt() ?: 0) },
         )
 
     /** Null if it is gone, as when it was erased. */

@@ -9,6 +9,7 @@ import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.domain.model.accounts.PeriodLength
+import com.moneymanager.domain.model.setup.AssetEntry
 import com.moneymanager.importengineapi.Edit
 import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importengineapi.ImportRequest
@@ -20,7 +21,6 @@ import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.suggestions
 import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.todo.ToDoPages
-import com.moneymanager.query.AssetEntry
 import com.moneymanager.query.CheckQueries
 import com.moneymanager.query.DetailQueries
 import com.moneymanager.query.OrderQueries
@@ -173,7 +173,12 @@ class AccountsPages(
 
     suspend fun order(id: Long): OrderPage? {
         val detail = orderQueries.order(id) ?: return null
-        return orderPage(detail, setup.assets().associate { it.symbol to (it.decimals?.toInt() ?: 0) })
+        return orderPage(
+            detail,
+            database.repositories.assets
+                .assets()
+                .associate { it.symbol to (it.decimals?.toInt() ?: 0) },
+        )
     }
 
     suspend fun choices(): Choices {
@@ -188,7 +193,9 @@ class AccountsPages(
                 (entry.account.key as? AccountKey.Linked)?.let { Choice(it.id, entry.account.name, entry.account.told, entry.own) }
             },
             calendars.map { Choice(it.id, it.name) },
-            setup.assets().map { entry: AssetEntry -> Choice(entry.id, entry.symbol) },
+            database.repositories.assets
+                .assets()
+                .map { entry: AssetEntry -> Choice(entry.id, entry.symbol) },
         )
     }
 

@@ -47,10 +47,11 @@ A view, index or trigger is in the lowest module that sees everything it names.
 | Module | Holds |
 |---|---|
 | `app/model/accounts` | The types that the Accounts place reads |
+| `app/model/setup` | The types of people, assets and categories |
 | `app/model/repository/read` | The `*ReadRepository` interfaces, which speak in model types |
 | `app/db/repository` | Their implementations, over the read modules |
 | `app/db/di` | `Repositories`: the repositories over one database, as `LedgerDatabase.repositories` |
 
-Accounts are read this way, through `AccountReadRepository`. The other areas are still read straight from `read`, by
+Accounts, people, assets and categories are read this way. The other areas are still read straight from `read`, by
 `app/query` and the engine, and writing has no interfaces yet, so whatever holds a `LedgerDatabase` can write
 ([#2091](https://github.com/NikolayMetchev/money-manager/issues/2091)).

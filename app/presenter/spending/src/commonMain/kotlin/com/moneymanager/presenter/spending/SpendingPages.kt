@@ -2,9 +2,12 @@ package com.moneymanager.presenter.spending
 
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.di.repositories
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.domain.model.accounts.AssetName
+import com.moneymanager.domain.model.setup.CategoryNode
+import com.moneymanager.domain.model.setup.withAllIn
 import com.moneymanager.importengineapi.CategoryChoice
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestDecision
@@ -15,12 +18,10 @@ import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.parts.SaveQueues
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.query.CategoryFilter
-import com.moneymanager.query.CategoryNode
 import com.moneymanager.query.HistoryQueries
 import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.SpendingQueries
 import com.moneymanager.query.TransactionFilter
-import com.moneymanager.query.withAllIn
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
@@ -49,7 +50,12 @@ class SpendingPages(
 
     fun today(): LocalDate = today.invoke()
 
-    suspend fun categories(): List<CategoryNode> = withContext(dispatcher) { queries.categories().sortedBy { it.name.lowercase() } }
+    suspend fun categories(): List<CategoryNode> =
+        withContext(dispatcher) {
+            database.repositories.categories
+                .nodes()
+                .sortedBy { it.name.lowercase() }
+        }
 
     /** The month of the latest payment. */
     suspend fun start(): Period =
@@ -74,7 +80,7 @@ class SpendingPages(
             val gaps = queries.gaps(period.span, people)
             val payments = now.lines.isNotEmpty() || now.pay.isNotEmpty()
             val nearest = if (payments) null else nearest(period)
-            val categories = queries.categories()
+            val categories = database.repositories.categories.nodes()
             val key = asset?.key
             SpendingOverview(
                 period,
@@ -115,7 +121,7 @@ class SpendingPages(
         people: Set<Long>,
     ): CategoryModel? =
         withContext(dispatcher) {
-            val categories = queries.categories()
+            val categories = database.repositories.categories.nodes()
             val node = categories.firstOrNull { it.id == category } ?: return@withContext null
             val all = categories.withAllIn(category)
             val columns = columnsOf(period, COLUMNS)

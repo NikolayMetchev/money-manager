@@ -6,41 +6,13 @@ import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.accountLocationsInForce
 import com.moneymanager.database.di.repositories
 import com.moneymanager.database.feeAccountsInForce
+import com.moneymanager.domain.model.accounts.AboutIdentifier
+import com.moneymanager.domain.model.accounts.AboutMerge
+import com.moneymanager.domain.model.accounts.AboutName
 import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.domain.model.accounts.AccountName
 import com.moneymanager.domain.model.accounts.Identifier
-
-/** Who says a fact: files and connections by name, and whether a person typed it too. */
-data class Said(
-    val sources: List<String>,
-    val byYou: Boolean,
-    /** One for each source that says it, newest first. */
-    val givers: List<Giver> = emptyList(),
-)
-
-/** A source that says a fact, with the [fact] to open its place with. */
-data class Giver(
-    val fact: Long,
-    val source: Long,
-    /** The file's name or the connection's; empty for what a person typed, or what has been erased. */
-    val name: String,
-    /** When the source was made. */
-    val at: String,
-    val typed: Boolean,
-    /** It says where it was read: in a cell or at a path. */
-    val placed: Boolean,
-)
-
-data class AboutName(
-    val name: String,
-    val said: Said,
-)
-
-data class AboutIdentifier(
-    val type: String,
-    val value: String,
-    val said: Said,
-)
+import com.moneymanager.domain.model.accounts.Said
 
 data class AboutOwner(
     val person: Long,
@@ -65,14 +37,6 @@ data class AboutInstitutionName(
     val institution: String,
     val name: String,
     val decision: Long,
-    val at: String,
-)
-
-data class AboutMerge(
-    val account: Long,
-    val name: String,
-    val decision: Long,
-    /** When it was merged. */
     val at: String,
 )
 
@@ -127,7 +91,7 @@ internal suspend fun accountAbout(
             .associate { it.id to it.name }
     val name = linked[target] ?: return null
     val queries = database.read.accountPagesQueries
-    val facts = factsSaid(database, members)
+    val facts = database.repositories.accounts.factsSaid(members)
 
     fun said(of: List<Long>): Said = facts.said(of)
 

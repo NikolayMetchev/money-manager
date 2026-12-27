@@ -34,6 +34,7 @@ kmp_library(
         "//app/importengineapi",
         "//app/model/accounts",
         "//app/model/core",
+        "//app/model/setup",
         "//app/presenter/core",
         "//app/presenter/parts",
         "//app/presenter/todo",

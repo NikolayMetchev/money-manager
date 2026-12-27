@@ -1,7 +1,7 @@
 package com.moneymanager.presenter.why
 
+import com.moneymanager.domain.model.accounts.Said
 import com.moneymanager.presenter.core.PageRef
-import com.moneymanager.query.Said
 
 /** How many sources are named where one line says who says something. */
 private const val SOURCES_NAMED = 2

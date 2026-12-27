@@ -22,15 +22,22 @@ class PeoplePages internal constructor(
     private val database = ledger.database
     private val queries = SetupQueries(database)
 
-    suspend fun list(): List<PersonRow> = personRows(queries.peopleToArrange())
+    suspend fun list(): List<PersonRow> = personRows(database.repositories.people.peopleToArrange())
 
     /** Null if there is no such person. */
-    suspend fun page(id: Long): PersonPage? = queries.person(id)?.let { personPage(it, queries.defaults().currency) }
+    suspend fun page(id: Long): PersonPage? =
+        database.repositories.people
+            .person(id)
+            ?.let { personPage(it, queries.defaults().currency) }
 
     suspend fun add(name: String): Outcome = save(Edit.Create(EntityKind.PERSON, name.trim()))
 
     /** The person that has [name], to open what was just added. */
-    suspend fun named(name: String): Long? = queries.peopleToArrange().lastOrNull { it.name == name.trim() }?.id
+    suspend fun named(name: String): Long? =
+        database.repositories.people
+            .peopleToArrange()
+            .lastOrNull { it.name == name.trim() }
+            ?.id
 
     suspend fun addName(
         person: Long,
@@ -50,7 +57,7 @@ class PeoplePages internal constructor(
                 .awaitAsList()
                 .mapTo(mutableSetOf()) { it.entity_id }
         val theirs =
-            queries
+            database.repositories.people
                 .person(person)
                 ?.accounts
                 .orEmpty()
@@ -71,16 +78,24 @@ class PeoplePages internal constructor(
     ): Outcome = save(Edit.AddFacts(account, listOf(TypedFact.Owner(person))))
 
     /** Those that [person] can be merged with. */
-    suspend fun others(person: Long): List<Option> = queries.peopleToArrange().filter { it.id != person }.map { Option(it.id, it.name) }
+    suspend fun others(person: Long): List<Option> =
+        database.repositories.people
+            .peopleToArrange()
+            .filter { it.id != person }
+            .map { Option(it.id, it.name) }
 
     /** Merges [other] into [person], after saying what moves. */
     suspend fun merge(
         person: Long,
         other: Long,
     ): Outcome {
-        val staying = queries.person(person)?.name.orEmpty()
+        val staying =
+            database.repositories.people
+                .person(person)
+                ?.name
+                .orEmpty()
         val note =
-            queries.person(other)?.let {
+            database.repositories.people.person(other)?.let {
                 "$staying gets ${counted(it.accounts.size.toLong(), "account")} and the names of ${it.name}. " +
                     "This can be undone on this page."
             }

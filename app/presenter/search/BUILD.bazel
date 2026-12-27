@@ -29,7 +29,9 @@ kmp_library(
         "//app/presenter/transactions",
     ],
     deps = [
+        "//app/db/di",
         "//app/model/accounts",
+        "//app/model/setup",
         "//app/presenter/core",
         "//app/presenter/imports",
         "//app/presenter/setup",

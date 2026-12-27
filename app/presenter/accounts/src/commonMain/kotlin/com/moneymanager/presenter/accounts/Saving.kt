@@ -3,6 +3,7 @@ package com.moneymanager.presenter.accounts
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.Ledger
+import com.moneymanager.database.di.repositories
 import com.moneymanager.importdirectory.Change
 import com.moneymanager.importdirectory.applyUnlessMoreOnCopy
 import com.moneymanager.importdirectory.previewOnCopy
@@ -13,7 +14,6 @@ import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.parts.Preview
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.figure
-import com.moneymanager.query.SetupQueries
 import kotlinx.coroutines.withContext
 
 /**
@@ -24,8 +24,6 @@ class Saving(
     private val ledger: Ledger,
     private val metWords: (Int) -> String = { "They paid each other in ${counted(it.toLong(), "payment")}, so they can't be one." },
 ) {
-    private val setup = SetupQueries(ledger.database)
-
     /** Saves at once what changes no payment, and otherwise shows what it would do. */
     suspend fun save(request: ImportRequest): Outcome =
         work {
@@ -84,7 +82,10 @@ class Saving(
         }
 
     private suspend fun consequences(report: ImportReport): List<String> {
-        val assets = setup.assets().associateBy { it.id }
+        val assets =
+            ledger.database.repositories.assets
+                .assets()
+                .associateBy { it.id }
         val balances =
             report.balanceChanges.map { change ->
                 val known = change.asset?.let(assets::get)

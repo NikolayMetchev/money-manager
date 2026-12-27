@@ -38,7 +38,10 @@ class SpendingQueriesTest {
 
     /** Category, asset, came in and went out, of each line. */
     private suspend fun LedgerDatabase.spending(period: Pair<LocalDate, LocalDate>): List<String> {
-        val names = SpendingQueries(this).categories().associate { it.id to it.name }
+        val names =
+            this.repositories.categories
+                .nodes()
+                .associate { it.id to it.name }
         return SpendingQueries(this)
             .period(period.first, period.second)
             .map { "${it.category?.let(names::get) ?: "none"} ${it.asset.symbol} in ${it.cameIn} out ${it.wentOut}" }
