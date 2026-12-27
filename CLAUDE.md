@@ -125,8 +125,7 @@ it through PRs with `v2.0.0` as their base, never by pushing. Those PRs run CI a
 **Startup time and the schema** are published: `tools/repo-scripts startup-bench` times the installed app on main's runners
 (`bazel/perf`), shown on the site's performance page, and `//tools/schemaspy:docs` builds the database pages. The desktop
 installer's AOT caches are trained by the startup probe (`MM_STARTUP_PROBE`, `app/main/jvm`) on the sample database;
-`--define=aot=false` skips them, as PR builds do. `bazel/pages/v1_strategy_library.sh` keeps publishing the v1 catalogue at
-`strategy-library/` for released v1 apps.
+`--define=aot=false` skips them, as PR builds do.
 
 **Native**: on a pull request every Kotlin/Native job and Bazel target (the `_linuxX64`, `_linuxArm64`, `_mingwX64`, `_macosArm64` compiles and tests, the native `mm`, `bundle_native_cli`) is skipped: `bazel/ci/build_and_test.sh` leaves the native flag off (`NATIVE=false`). Label the PR `native` to run them; main and manual runs always do. Another label's event skips every job.
 
@@ -165,7 +164,7 @@ The layers depend downwards only: `app/main`, `app/ui` and `app/tui` → `app/pr
 | `app/` | The application, listed below |
 | `utils/` | Platform helpers that know nothing of transactions: `bigdecimal`, `currency`, `regex` (`compileRegex`, the one way to compile a person's pattern), `files`, `coroutines` (`ioDispatcher`), `archive` (compress and encrypt), `credentialvault`, `localsettings`, `rest` (request signing), `httpclient` (the one place the Ktor engine is chosen), `browser`, `computername`, `sqlite3`, `humanreadable`, `compose/*`, `parsers/{csv,qif,ofx,xlsx,pdf,ocr}` |
 | `test/` | Test support only: `app` (ledgers, cloud storage and UI checks for tests), `utils`, and `app/comparison`, which gives made-up files to the app and checks the balances against those the old app gave (`main`'s, kept in `MainBalances.kt`) |
-| `tools/` | `crypto-dataset` (the coin list), `strategy-catalog` (the published `v2-catalogue/`), `sample-db` (a database for speed tests), `repo-scripts`, `android-device-test`, `android-studio` |
+| `tools/` | `crypto-dataset` (the coin list), `strategy-catalog` (the published `strategy-library/`), `sample-db` (a database for speed tests), `repo-scripts`, `android-device-test`, `android-studio` |
 | `webpage/` | The Pages site |
 
 `app/` holds, from the bottom:

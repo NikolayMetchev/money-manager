@@ -19,7 +19,7 @@ class CatalogueTest {
         val webpageDir = createTempDir()
         try {
             generateCatalogue(webpageDir)
-            checkCatalogue(File(webpageDir, "v2-catalogue"))
+            checkCatalogue(File(webpageDir, "strategy-library"))
         } finally {
             webpageDir.deleteRecursively()
         }
@@ -56,7 +56,7 @@ class CatalogueTest {
     fun `regenerating replaces stale artifacts`() {
         val webpageDir = createTempDir()
         try {
-            val siteDir = File(webpageDir, "v2-catalogue").apply { mkdirs() }
+            val siteDir = File(webpageDir, "strategy-library").apply { mkdirs() }
             val stale = File(siteDir, "strategy-removed.json").apply { writeText("{}") }
             generateCatalogue(webpageDir)
             assertTrue(!stale.exists(), "stale artifacts from a previous run are cleared")

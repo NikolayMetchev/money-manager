@@ -42,7 +42,7 @@ private const val UNREADABLE = "unreadable"
 /** Fetches the portable v2 library. Artifact checksums identify changes without installing them. */
 class Catalogue(
     private val http: HttpTransport = PlatformTransport(),
-    private val url: String = "https://nikolaymetchev.github.io/money-manager/v2-catalogue",
+    private val url: String = "https://nikolaymetchev.github.io/money-manager/strategy-library",
 ) {
     suspend fun index(): CatalogueIndex = catalogueJson.decodeFromString(fetch("index.json"))
 

@@ -68,6 +68,3 @@ webpage/kdoc/
 bazel-remote-grpc.log
 execution_log.binpb.zst
 /user.bazelrc
-
-# The v1 strategy library, built into the Pages site from the last v1 release tag
-strategy-library-v1/
