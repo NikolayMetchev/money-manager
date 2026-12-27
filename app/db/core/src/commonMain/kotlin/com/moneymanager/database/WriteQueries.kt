@@ -11,7 +11,6 @@ import com.moneymanager.database.sql.write.entities.CataloguesQueries
 import com.moneymanager.database.sql.write.entities.CategoriesQueries
 import com.moneymanager.database.sql.write.entities.EntitiesQueries
 import com.moneymanager.database.sql.write.entities.SettingsQueries
-import com.moneymanager.database.sql.write.ledger.IntegrityChecksQueries
 import com.moneymanager.database.sql.write.ledger.LedgerQueries
 import com.moneymanager.database.sql.write.ledger.MatchingEvidenceQueries
 import com.moneymanager.database.sql.write.sources.DownloadsQueries
@@ -44,7 +43,6 @@ class WriteQueries internal constructor(
     val categoriesQueries: CategoriesQueries get() = entities.categoriesQueries
     val entitiesQueries: EntitiesQueries get() = entities.entitiesQueries
     val settingsQueries: SettingsQueries get() = entities.settingsQueries
-    val integrityChecksQueries: IntegrityChecksQueries get() = ledger.integrityChecksQueries
     val ledgerQueries: LedgerQueries get() = ledger.ledgerQueries
     val matchingEvidenceQueries: MatchingEvidenceQueries get() = ledger.matchingEvidenceQueries
     val downloadsQueries: DownloadsQueries get() = sources.downloadsQueries
