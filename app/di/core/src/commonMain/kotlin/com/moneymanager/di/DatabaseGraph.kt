@@ -38,18 +38,10 @@ import com.moneymanager.presenter.wizard.WizardPages
 import com.moneymanager.query.ChangeQueries
 import com.moneymanager.query.CheckQueries
 import com.moneymanager.query.DetailQueries
-import com.moneymanager.query.HistoryQueries
-import com.moneymanager.query.LikelyQueries
-import com.moneymanager.query.OrderQueries
-import com.moneymanager.query.PayQueries
-import com.moneymanager.query.PdfQueries
 import com.moneymanager.query.SetupQueries
-import com.moneymanager.query.SourceQueries
-import com.moneymanager.query.SpendingQueries
 import com.moneymanager.query.StatusQueries
 import com.moneymanager.query.ToDoQueries
 import com.moneymanager.query.TransactionQueries
-import com.moneymanager.query.WhyQueries
 import dev.zacsweers.metro.GraphExtension
 import dev.zacsweers.metro.Provides
 
@@ -93,18 +85,10 @@ interface DatabaseGraph {
     val changeQueries: ChangeQueries
     val checkQueries: CheckQueries
     val detailQueries: DetailQueries
-    val historyQueries: HistoryQueries
-    val likelyQueries: LikelyQueries
-    val orderQueries: OrderQueries
-    val payQueries: PayQueries
-    val pdfQueries: PdfQueries
     val setupQueries: SetupQueries
-    val sourceQueries: SourceQueries
-    val spendingQueries: SpendingQueries
     val statusQueries: StatusQueries
     val toDoQueries: ToDoQueries
     val transactionQueries: TransactionQueries
-    val whyQueries: WhyQueries
 
     @GraphExtension.Factory
     interface Factory {

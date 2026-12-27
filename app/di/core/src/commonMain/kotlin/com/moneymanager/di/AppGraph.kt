@@ -8,7 +8,6 @@ import com.moneymanager.domain.model.Device
 import com.moneymanager.presenter.core.DeviceMemory
 import com.moneymanager.presenter.status.CloudPages
 import com.moneymanager.presenter.status.di.OF_THE_APP
-import com.moneymanager.presenter.wizard.StartPages
 import com.moneymanager.presenter.wizard.di.StartFrom
 import com.moneymanager.remotestorage.RemoteStorageProviderFactory
 import com.moneymanager.remotestorage.sync.CloudDatabases
@@ -37,7 +36,6 @@ interface AppGraph : DatabaseGraph.Factory {
     @Named(OF_THE_APP)
     val cloudPages: CloudPages
     val startFrom: StartFrom
-    val startPages: StartPages
 
     /** This device, as every change says it. */
     val device: Device
