@@ -4,9 +4,9 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.Ledger
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.importer.ImportRequest
-import com.moneymanager.importer.RequestDecision
-import com.moneymanager.importer.RequestStatus
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestDecision
+import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.query.TransactionQueries

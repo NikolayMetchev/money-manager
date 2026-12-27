@@ -7,7 +7,7 @@ import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.Device
-import com.moneymanager.importer.RequestStatus
+import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.tasks.TaskManager
 import com.moneymanager.tasks.TaskScope
 import kotlinx.coroutines.CompletableDeferred

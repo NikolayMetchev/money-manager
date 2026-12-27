@@ -4,6 +4,10 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.SourceKey
+import com.moneymanager.importengineapi.FileBatch
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestDecision
+import com.moneymanager.importengineapi.SourceChange
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs

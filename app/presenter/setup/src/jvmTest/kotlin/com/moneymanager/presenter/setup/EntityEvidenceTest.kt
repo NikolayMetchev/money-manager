@@ -4,7 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.database.Ledger
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.importer.TypedFact
+import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.localsettings.LocalSettings
 import com.moneymanager.presenter.accounts.AccountsPages
 import com.moneymanager.presenter.core.DeviceMemory

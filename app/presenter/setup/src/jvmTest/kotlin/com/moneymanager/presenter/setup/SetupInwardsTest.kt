@@ -13,7 +13,7 @@ import com.moneymanager.domain.model.CatalogueKind
 import com.moneymanager.domain.model.CatalogueLocation
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.catalogueJson
-import com.moneymanager.importer.RequestStatus
+import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.localsettings.LocalSettings
 import com.moneymanager.presenter.core.DeviceMemory
 import com.moneymanager.presenter.parts.Outcome

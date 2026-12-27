@@ -7,9 +7,9 @@ import com.moneymanager.database.LedgerLockedException
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.Device
 import com.moneymanager.domain.model.rules.Strategy
-import com.moneymanager.importer.ImportReport
-import com.moneymanager.importer.RequestStatus
-import com.moneymanager.importer.SourceReport
+import com.moneymanager.importengineapi.ImportReport
+import com.moneymanager.importengineapi.RequestStatus
+import com.moneymanager.importengineapi.SourceReport
 import com.moneymanager.importer.suggestions
 import com.moneymanager.strategycatalog.StoredStrategy
 import com.moneymanager.strategycatalog.StrategyFiles

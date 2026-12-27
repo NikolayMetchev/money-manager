@@ -4,10 +4,10 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.domain.model.SourceKey
-import com.moneymanager.importer.Edit
-import com.moneymanager.importer.ImportRequest
-import com.moneymanager.importer.SourceChange
-import com.moneymanager.importer.TypedFact
+import com.moneymanager.importengineapi.Edit
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.SourceChange
+import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.importer.accountWithIdentifier
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.Outcome

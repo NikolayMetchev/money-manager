@@ -2,7 +2,7 @@ package com.moneymanager.presenter.accounts
 
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.domain.model.SourceKey
-import com.moneymanager.importer.BalanceCheck
+import com.moneymanager.importengineapi.BalanceCheck
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.Standing
 import com.moneymanager.presenter.transactions.FormAccount

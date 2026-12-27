@@ -13,7 +13,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.moneymanager.database.sql.MoneyManagerDatabase
-import com.moneymanager.importer.EntityKind
+import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importer.createEntity
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.parts.SaveQueues

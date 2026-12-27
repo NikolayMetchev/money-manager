@@ -174,6 +174,7 @@ The layers depend downwards only: `app/main`, `app/ui` and `app/tui` → `app/pr
 | `model/` | The types: `model/core`, and `model/rules` (the vocabulary a strategy is written in) |
 | `db/core` | Schema, SQL, `LedgerStore` |
 | `observationmatcher`, `reconciliation` | Which records are one event, and pairing with a comparison source. Neither reads the database |
+| `importengineapi` | What is asked of the engine and what it reports: `ImportRequest`, `ImportReport` |
 | `importer` | The engine: applies an `ImportRequest` |
 | `strategies`, `strategycatalog` | The built-in strategies; a person's own and the published catalogue |
 | `csvimporter`, `apiimporter` | Reading files, and reading APIs |

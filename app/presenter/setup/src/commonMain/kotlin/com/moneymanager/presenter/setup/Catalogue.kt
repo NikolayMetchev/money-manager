@@ -8,7 +8,7 @@ import com.moneymanager.domain.model.CatalogueKind
 import com.moneymanager.domain.model.Device
 import com.moneymanager.importdirectory.Change
 import com.moneymanager.importdirectory.changeOnCopy
-import com.moneymanager.importer.RequestStatus
+import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.presenter.core.DeviceMemory
 import com.moneymanager.presenter.core.Remembered
 import com.moneymanager.presenter.parts.dateText

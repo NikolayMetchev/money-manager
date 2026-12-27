@@ -1,8 +1,8 @@
 package com.moneymanager.presenter.accounts
 
 import com.moneymanager.domain.model.AccountIdentifier
-import com.moneymanager.importer.Setting
-import com.moneymanager.importer.TypedFact
+import com.moneymanager.importengineapi.Setting
+import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.why.FactSource
 import com.moneymanager.presenter.why.according

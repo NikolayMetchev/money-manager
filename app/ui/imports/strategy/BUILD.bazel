@@ -21,7 +21,7 @@ kmp_library(
         "//app/apiimporter",
         "//app/csvimporter",
         "//app/db/core",
-        "//app/importer",
+        "//app/importengineapi",
         "//app/model/core",
         "//app/model/rules",
         "//app/presenter/core",
@@ -62,6 +62,7 @@ kmp_test(
         "//test/app/db",
         "//app/strategies",
         "//app/strategycatalog",
+        "//app/importengineapi",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

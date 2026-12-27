@@ -7,6 +7,8 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.TransactionIdentifier
+import com.moneymanager.importengineapi.AnswerAccount
+import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.observationmatcher.plain
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone

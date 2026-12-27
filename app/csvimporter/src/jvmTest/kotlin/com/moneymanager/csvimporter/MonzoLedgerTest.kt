@@ -11,7 +11,7 @@ import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.Fact
-import com.moneymanager.importer.ImportRequest
+import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.requireSaved
 import com.moneymanager.test.database.onTestDevice

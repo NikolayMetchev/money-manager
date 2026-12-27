@@ -5,11 +5,11 @@ package com.moneymanager.sampledata
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.domain.model.AccountIdentifier
-import com.moneymanager.importer.Edit
-import com.moneymanager.importer.EntityKind
-import com.moneymanager.importer.ImportRequest
-import com.moneymanager.importer.RequestDecision
-import com.moneymanager.importer.TypedFact
+import com.moneymanager.importengineapi.Edit
+import com.moneymanager.importengineapi.EntityKind
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestDecision
+import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.importer.addEntityFacts
 import com.moneymanager.importer.createEntity
 import kotlinx.datetime.TimeZone

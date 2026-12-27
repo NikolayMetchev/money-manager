@@ -1,12 +1,12 @@
 package com.moneymanager.presenter.todo
 
 import com.moneymanager.domain.model.SourceKey
-import com.moneymanager.importer.Edit
-import com.moneymanager.importer.EntityKind
-import com.moneymanager.importer.QuestionRef
-import com.moneymanager.importer.RequestDecision
-import com.moneymanager.importer.TypedFact
-import com.moneymanager.importer.TypedRecord
+import com.moneymanager.importengineapi.Edit
+import com.moneymanager.importengineapi.EntityKind
+import com.moneymanager.importengineapi.QuestionRef
+import com.moneymanager.importengineapi.RequestDecision
+import com.moneymanager.importengineapi.TypedFact
+import com.moneymanager.importengineapi.TypedRecord
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.parts.Figure

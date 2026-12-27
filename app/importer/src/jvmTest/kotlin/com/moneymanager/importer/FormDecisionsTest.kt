@@ -9,6 +9,16 @@ import com.moneymanager.domain.model.EventTime
 import com.moneymanager.domain.model.Outcome
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.TransactionIdentifier
+import com.moneymanager.importengineapi.AnswerAccount
+import com.moneymanager.importengineapi.CategoryChoice
+import com.moneymanager.importengineapi.EntityKind
+import com.moneymanager.importengineapi.FileBatch
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestDecision
+import com.moneymanager.importengineapi.RequestStatus
+import com.moneymanager.importengineapi.SourceChange
+import com.moneymanager.importengineapi.TypedLine
+import com.moneymanager.importengineapi.TypedRecord
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals

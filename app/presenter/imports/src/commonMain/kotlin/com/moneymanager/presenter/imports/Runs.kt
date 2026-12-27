@@ -32,11 +32,11 @@ import com.moneymanager.importdirectory.preview
 import com.moneymanager.importdirectory.previewOnCopy
 import com.moneymanager.importdirectory.sourceKey
 import com.moneymanager.importdirectory.without
-import com.moneymanager.importer.Edit
-import com.moneymanager.importer.ImportReport
-import com.moneymanager.importer.ImportRequest
-import com.moneymanager.importer.RequestStatus
-import com.moneymanager.importer.SourceChange
+import com.moneymanager.importengineapi.Edit
+import com.moneymanager.importengineapi.ImportReport
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestStatus
+import com.moneymanager.importengineapi.SourceChange
 import com.moneymanager.importer.requireSaved
 import com.moneymanager.importer.undoRequest
 import com.moneymanager.presenter.parts.PageAction

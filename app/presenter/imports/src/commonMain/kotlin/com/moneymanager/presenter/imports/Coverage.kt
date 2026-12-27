@@ -1,7 +1,7 @@
 package com.moneymanager.presenter.imports
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.importer.BalanceCheck
+import com.moneymanager.importengineapi.BalanceCheck
 import com.moneymanager.presenter.core.leftOutByPerson
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.dateText

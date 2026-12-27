@@ -1,6 +1,6 @@
 package com.moneymanager.sampledata
 
-import com.moneymanager.importer.ImportRequest
+import com.moneymanager.importengineapi.ImportRequest
 
 /** A year of monthly payslips with one missing, and the P60 of the whole year, as if typed from their PDFs. */
 internal suspend fun SampleContext.addPayslips() {

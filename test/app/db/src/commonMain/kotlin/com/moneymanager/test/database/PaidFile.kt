@@ -15,7 +15,7 @@ import com.moneymanager.domain.model.Reading
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.Standing
-import com.moneymanager.importer.FileBatch
+import com.moneymanager.importengineapi.FileBatch
 import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 

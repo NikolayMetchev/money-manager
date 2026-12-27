@@ -1,4 +1,4 @@
-package com.moneymanager.importer
+package com.moneymanager.importengineapi
 
 import com.moneymanager.domain.model.ImportBatch
 import com.moneymanager.domain.model.Place

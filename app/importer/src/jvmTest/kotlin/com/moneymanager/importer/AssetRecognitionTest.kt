@@ -11,6 +11,8 @@ import com.moneymanager.domain.model.Fact
 import com.moneymanager.domain.model.ImportBatch
 import com.moneymanager.domain.model.Reading
 import com.moneymanager.domain.model.SourceKey
+import com.moneymanager.importengineapi.FileBatch
+import com.moneymanager.importengineapi.ImportRequest
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

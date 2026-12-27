@@ -40,6 +40,7 @@ kmp_library(
         "//app/ui/core",
         "@maven_kmp//:kermit",
         "//app/presenter/core",
+        "//app/importengineapi",
     ],
     jvm_srcs = glob(["src/main/kotlin/**/*.kt"]),
     plugins = ["compose"],

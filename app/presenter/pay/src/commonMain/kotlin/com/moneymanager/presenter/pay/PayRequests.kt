@@ -9,11 +9,11 @@ import com.moneymanager.domain.model.rules.TypedPay
 import com.moneymanager.domain.model.rules.TypedPayKind
 import com.moneymanager.domain.model.rules.TypedPayLine
 import com.moneymanager.domain.model.rules.TypedPayTotal
-import com.moneymanager.importer.AnswerAccount
-import com.moneymanager.importer.TypedLine
-import com.moneymanager.importer.TypedPart
-import com.moneymanager.importer.TypedRecord
-import com.moneymanager.importer.TypedTotal
+import com.moneymanager.importengineapi.AnswerAccount
+import com.moneymanager.importengineapi.TypedLine
+import com.moneymanager.importengineapi.TypedPart
+import com.moneymanager.importengineapi.TypedRecord
+import com.moneymanager.importengineapi.TypedTotal
 import com.moneymanager.presenter.parts.typedDate
 import com.moneymanager.query.AccountKey
 import com.moneymanager.query.AssetKey

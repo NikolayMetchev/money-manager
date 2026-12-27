@@ -3,8 +3,8 @@ package com.moneymanager.csvimporter
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.database.integrityProblems
 import com.moneymanager.database.withInMemoryLedger
-import com.moneymanager.importer.ImportRequest
-import com.moneymanager.importer.RequestStatus
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.test.database.onTestDevice
 import kotlinx.coroutines.test.runTest

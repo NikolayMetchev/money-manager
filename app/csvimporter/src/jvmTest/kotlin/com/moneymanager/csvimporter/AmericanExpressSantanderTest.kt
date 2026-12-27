@@ -8,11 +8,11 @@ import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.Fact
 import com.moneymanager.domain.model.SourceKey
-import com.moneymanager.importer.FileBatch
-import com.moneymanager.importer.ImportRequest
-import com.moneymanager.importer.RequestDecision
-import com.moneymanager.importer.RequestStatus
-import com.moneymanager.importer.SourceChange
+import com.moneymanager.importengineapi.FileBatch
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestDecision
+import com.moneymanager.importengineapi.RequestStatus
+import com.moneymanager.importengineapi.SourceChange
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.test.database.onTestDevice
 import kotlinx.coroutines.test.runTest

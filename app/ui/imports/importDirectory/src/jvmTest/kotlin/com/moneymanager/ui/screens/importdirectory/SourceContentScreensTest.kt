@@ -23,7 +23,7 @@ import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.csvimporter.readFile
 import com.moneymanager.database.Ledger
-import com.moneymanager.importer.ImportRequest
+import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importfilesource.ImportFileSource
 import com.moneymanager.presenter.imports.ContentView

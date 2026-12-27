@@ -29,11 +29,11 @@ import com.moneymanager.domain.model.catalogueJson
 import com.moneymanager.domain.model.rules.FileKind
 import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.domain.model.rules.Value
-import com.moneymanager.importer.DownloadBatch
-import com.moneymanager.importer.EntityKind
-import com.moneymanager.importer.FileBatch
-import com.moneymanager.importer.ImportRequest
-import com.moneymanager.importer.TypedFact
+import com.moneymanager.importengineapi.DownloadBatch
+import com.moneymanager.importengineapi.EntityKind
+import com.moneymanager.importengineapi.FileBatch
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.importer.addEntityFacts
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.createEntity

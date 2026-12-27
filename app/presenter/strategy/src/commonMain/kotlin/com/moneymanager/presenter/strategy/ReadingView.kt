@@ -15,7 +15,7 @@ import com.moneymanager.domain.model.Outcome
 import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.Standing
 import com.moneymanager.domain.model.StatedFigure
-import com.moneymanager.importer.PdfLineBox
+import com.moneymanager.importengineapi.PdfLineBox
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.presenter.parts.figure

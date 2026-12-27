@@ -15,7 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.moneymanager.importer.AnswerAccount
+import com.moneymanager.importengineapi.AnswerAccount
 import com.moneymanager.presenter.checks.AccountGroup
 import com.moneymanager.presenter.checks.BucketKey
 import com.moneymanager.presenter.checks.BucketView

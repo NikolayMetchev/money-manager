@@ -23,8 +23,8 @@ import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.importdirectory.changeOnCopy
 import com.moneymanager.importdirectory.previewOnCopy
-import com.moneymanager.importer.ImportReport
-import com.moneymanager.importer.ImportRequest
+import com.moneymanager.importengineapi.ImportReport
+import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.keep
 import com.moneymanager.importer.previewRequest
 import com.moneymanager.strategycatalog.StrategyFiles

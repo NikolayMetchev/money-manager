@@ -70,6 +70,7 @@ kmp_test(
         "@maven_kmp//:compose_ui_desktop",
         "//app/apiimporter",
         "//app/strategycatalog",
+        "//app/importengineapi",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

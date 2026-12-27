@@ -4,7 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.database.Ledger
 import com.moneymanager.domain.model.AssetKind
 import com.moneymanager.domain.model.ChangeStamp
-import com.moneymanager.importer.Edit
+import com.moneymanager.importengineapi.Edit
 import com.moneymanager.presenter.accounts.Saving
 import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.query.AssetEntry

@@ -8,6 +8,13 @@ import com.moneymanager.database.CategoryState
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.SourceKey
+import com.moneymanager.importengineapi.Edit
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestDecision
+import com.moneymanager.importengineapi.SavedIdentifier
+import com.moneymanager.importengineapi.SourceChange
+import com.moneymanager.importengineapi.TypedFact
+import com.moneymanager.importengineapi.TypedRecord
 import kotlinx.serialization.json.Json
 
 /** The request of [planUndo], for a caller that only needs to know that there is one. */

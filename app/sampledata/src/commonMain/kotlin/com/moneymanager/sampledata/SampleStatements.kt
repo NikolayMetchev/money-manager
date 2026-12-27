@@ -2,8 +2,8 @@
 
 package com.moneymanager.sampledata
 
-import com.moneymanager.importer.ImportRequest
-import com.moneymanager.importer.SourceChange
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.SourceChange
 
 internal const val MONZO_FILE = "monzo-statement.csv"
 internal const val SANTANDER_FILE = "santander.qif"

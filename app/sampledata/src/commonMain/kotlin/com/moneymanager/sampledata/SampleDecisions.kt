@@ -5,10 +5,10 @@ package com.moneymanager.sampledata
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.domain.model.EventTime
-import com.moneymanager.importer.AnswerAccount
-import com.moneymanager.importer.AnswerLine
-import com.moneymanager.importer.ImportRequest
-import com.moneymanager.importer.RequestDecision
+import com.moneymanager.importengineapi.AnswerAccount
+import com.moneymanager.importengineapi.AnswerLine
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestDecision
 
 /** What a person does about what files say: void, correct, refund, answer a gap, link a comparison's account and remove. */
 internal suspend fun SampleContext.addDecisions() {

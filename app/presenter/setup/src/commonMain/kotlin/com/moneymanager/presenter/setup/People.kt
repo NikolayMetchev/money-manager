@@ -1,7 +1,7 @@
 package com.moneymanager.presenter.setup
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.importer.TypedFact
+import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.accounts.AccountRef
 import com.moneymanager.presenter.accounts.assetOrder
 import com.moneymanager.presenter.accounts.counted

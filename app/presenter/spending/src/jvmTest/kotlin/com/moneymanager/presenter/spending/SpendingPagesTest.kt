@@ -2,7 +2,7 @@ package com.moneymanager.presenter.spending
 
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
-import com.moneymanager.importer.CategoryChoice
+import com.moneymanager.importengineapi.CategoryChoice
 import com.moneymanager.presenter.parts.SaveQueues
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData

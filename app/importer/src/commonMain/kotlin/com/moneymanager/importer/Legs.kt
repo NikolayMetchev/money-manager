@@ -2,6 +2,7 @@ package com.moneymanager.importer
 
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.domain.model.Standing
+import com.moneymanager.importengineapi.Unbalanced
 import com.moneymanager.observationmatcher.ChosenFact
 import com.moneymanager.observationmatcher.Decided
 import com.moneymanager.observationmatcher.Line

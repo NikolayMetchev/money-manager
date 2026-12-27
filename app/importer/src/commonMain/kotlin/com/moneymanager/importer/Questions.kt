@@ -5,33 +5,15 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.SourceKey
+import com.moneymanager.importengineapi.QuestionKind
+import com.moneymanager.importengineapi.QuestionRef
 import kotlinx.datetime.LocalDate
 
 // What To do asks isn't stored (reconciliation.md, "Closing and putting off"). Only that a person closed or put off a
 // question is, by its kind and by what it is about.
 
-enum class QuestionKind {
-    WHOSE_ACCOUNT,
-    WHICH_ASSET,
-    GAP,
-    SAME_EVENT,
-    SAME_ACCOUNT,
-    SET_ASIDE,
-    UNREADABLE,
-    NOT_LISTED,
-    LOST_DECISION,
-    PAY,
-    SOURCE,
-}
-
 /** The kinds that no other decision answers, so a person can leave them as they are. */
 private val CLOSABLE = setOf(QuestionKind.UNREADABLE, QuestionKind.NOT_LISTED)
-
-/** A question by what it is asked about, in words that stay when a source is read again. It has no ids. */
-data class QuestionRef(
-    val kind: QuestionKind,
-    val subject: String,
-)
 
 /** The rows or items of a source that can't be read for one reason. */
 fun unreadableQuestion(

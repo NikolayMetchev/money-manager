@@ -11,8 +11,8 @@ import com.moneymanager.database.registerConnection
 import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
-import com.moneymanager.importer.ImportRequest
-import com.moneymanager.importer.RequestStatus
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.test.database.onTestDevice
 import kotlinx.coroutines.test.runTest

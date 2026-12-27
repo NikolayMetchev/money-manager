@@ -8,6 +8,14 @@ import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.Place
 import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.TransactionIdentifier
+import com.moneymanager.importengineapi.FileBatch
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.PdfContent
+import com.moneymanager.importengineapi.PdfLineAddress
+import com.moneymanager.importengineapi.PdfMethod
+import com.moneymanager.importengineapi.PdfPageContent
+import com.moneymanager.importengineapi.PdfTextLine
+import com.moneymanager.importengineapi.SourceChange
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

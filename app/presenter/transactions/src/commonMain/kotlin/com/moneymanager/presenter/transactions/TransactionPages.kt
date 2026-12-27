@@ -7,11 +7,11 @@ import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.importdirectory.Change
 import com.moneymanager.importdirectory.applyUnlessMoreOnCopy
 import com.moneymanager.importdirectory.previewOnCopy
-import com.moneymanager.importer.ImportReport
-import com.moneymanager.importer.ImportRequest
-import com.moneymanager.importer.RequestDecision
-import com.moneymanager.importer.RequestStatus
-import com.moneymanager.importer.SourceChange
+import com.moneymanager.importengineapi.ImportReport
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestDecision
+import com.moneymanager.importengineapi.RequestStatus
+import com.moneymanager.importengineapi.SourceChange
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.explainTransaction
 import com.moneymanager.importer.undoRequest

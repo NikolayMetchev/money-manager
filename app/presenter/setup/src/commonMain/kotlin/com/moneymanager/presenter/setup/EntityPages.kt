@@ -1,11 +1,11 @@
 package com.moneymanager.presenter.setup
 
 import com.moneymanager.domain.model.ChangeStamp
-import com.moneymanager.importer.Edit
-import com.moneymanager.importer.ImportRequest
-import com.moneymanager.importer.RequestDecision
-import com.moneymanager.importer.Setting
-import com.moneymanager.importer.TypedFact
+import com.moneymanager.importengineapi.Edit
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestDecision
+import com.moneymanager.importengineapi.Setting
+import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.accounts.Saving
 import com.moneymanager.presenter.parts.Outcome
 

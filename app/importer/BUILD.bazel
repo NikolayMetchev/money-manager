@@ -8,6 +8,7 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 # gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_webcrypto webMain
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_export //app/db/core
+# gazelle:kmp_export //app/importengineapi
 # gazelle:kmp_export //app/model/core
 # gazelle:kmp_export //app/reconciliation
 # gazelle:kmp_keep_dep @maven_kmp//:sqldelight_sqlite_driver jvmTest
@@ -42,6 +43,7 @@ kmp_library(
     ],
     exports = [
         "//app/db/core",
+        "//app/importengineapi",
         "//app/model/core",
         "//app/reconciliation",
     ],
@@ -82,6 +84,7 @@ kmp_test(
     ],
     deps = [
         "//app/db/core",
+        "//app/importengineapi",
         "//app/model/core",
         "//app/reconciliation",
         "//bazel/kmp/deps:kotlin_test",

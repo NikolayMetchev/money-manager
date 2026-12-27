@@ -17,8 +17,8 @@ import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.Device
 import com.moneymanager.domain.model.Fact
-import com.moneymanager.importer.EntityKind
-import com.moneymanager.importer.RequestStatus
+import com.moneymanager.importengineapi.EntityKind
+import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importer.addLocalFolder
 import com.moneymanager.importer.createEntity
 import com.moneymanager.importfilesource.ImportFileEntry

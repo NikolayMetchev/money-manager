@@ -36,6 +36,7 @@ kmp_library(
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_io_core",
         "//app/model/core",
+        "//app/importengineapi",
     ],
     jvm_srcs = glob(["src/main/kotlin/**/*.kt"]),
     visibility = ["//visibility:public"],

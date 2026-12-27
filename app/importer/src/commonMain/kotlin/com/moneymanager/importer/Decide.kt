@@ -12,6 +12,8 @@ import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.EventTime
 import com.moneymanager.domain.model.Fact
+import com.moneymanager.importengineapi.AnswerAccount
+import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.observationmatcher.ChosenFact
 import com.moneymanager.observationmatcher.timestampOf
 import com.moneymanager.observationmatcher.toLedgerUnits

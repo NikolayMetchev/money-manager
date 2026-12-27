@@ -18,8 +18,8 @@ import com.moneymanager.domain.model.Reading
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.Standing
-import com.moneymanager.importer.FileBatch
-import com.moneymanager.importer.ImportRequest
+import com.moneymanager.importengineapi.FileBatch
+import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.requireSaved
 import com.moneymanager.test.database.onTestDevice

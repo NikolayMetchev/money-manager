@@ -1,7 +1,7 @@
 package com.moneymanager.presenter.history
 
 import com.moneymanager.database.sql.MoneyManagerDatabase
-import com.moneymanager.importer.ImportReport
+import com.moneymanager.importengineapi.ImportReport
 import com.moneymanager.presenter.imports.ReportKind
 import com.moneymanager.presenter.imports.ReportRow
 import com.moneymanager.presenter.imports.ReportSection

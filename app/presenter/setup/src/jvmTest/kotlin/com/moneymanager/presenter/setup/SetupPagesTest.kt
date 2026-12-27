@@ -1,7 +1,7 @@
 package com.moneymanager.presenter.setup
 
 import com.moneymanager.domain.model.AssetKind
-import com.moneymanager.importer.TypedFact
+import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.localsettings.LocalSettings
 import com.moneymanager.presenter.core.APPEARANCE
 import com.moneymanager.presenter.core.Appearance

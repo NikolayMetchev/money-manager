@@ -7,10 +7,10 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.domain.model.EventTime
-import com.moneymanager.importer.AnswerAccount
-import com.moneymanager.importer.ImportRequest
-import com.moneymanager.importer.TypedLine
-import com.moneymanager.importer.TypedRecord
+import com.moneymanager.importengineapi.AnswerAccount
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.TypedLine
+import com.moneymanager.importengineapi.TypedRecord
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.requireSaved
 import com.moneymanager.query.CoveredAccount

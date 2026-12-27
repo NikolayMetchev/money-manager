@@ -6,6 +6,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.database.preserveTransactionVersion
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.Place
+import com.moneymanager.importengineapi.DownloadBatch
 import com.moneymanager.observationmatcher.Line
 import com.moneymanager.observationmatcher.Record
 import com.moneymanager.observationmatcher.recognise

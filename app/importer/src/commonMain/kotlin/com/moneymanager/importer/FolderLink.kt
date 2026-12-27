@@ -6,17 +6,8 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.SourceKey
-
-/** What a scan observed at a place, with the previous version and source it must still replace. */
-data class FolderLink(
-    val folder: Long,
-    val fileKey: String,
-    val path: String,
-    val version: String,
-    val source: SourceKey,
-    val previousVersion: String?,
-    val previousSource: Long?,
-)
+import com.moneymanager.importengineapi.FolderLink
+import com.moneymanager.importengineapi.SourceChange
 
 /** Saves a scan's places first. Only then are sources without any remaining place eligible for removal. */
 internal suspend fun MoneyManagerDatabase.applyFolderLinks(

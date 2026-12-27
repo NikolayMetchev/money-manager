@@ -8,7 +8,7 @@ import com.moneymanager.csvimporter.readFile
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.Fact
 import com.moneymanager.domain.model.rules.Value
-import com.moneymanager.importer.ImportRequest
+import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.requireSaved
 import com.moneymanager.strategycatalog.StrategyFiles

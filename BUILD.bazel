@@ -238,6 +238,7 @@ kmp_modules(
         "//app/apiimport:apiimport_module",
         "//app/observationmatcher:observationmatcher_module",
         "//app/reconciliation:reconciliation_module",
+        "//app/importengineapi:importengineapi_module",
     ],
     visibility = ["//visibility:public"],
 )

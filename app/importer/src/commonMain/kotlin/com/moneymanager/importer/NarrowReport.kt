@@ -7,6 +7,12 @@ import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.sql.ReportLegs
 import com.moneymanager.database.survivorOf
 import com.moneymanager.domain.model.SourceKey
+import com.moneymanager.importengineapi.EntityKind
+import com.moneymanager.importengineapi.ImportReport
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestStatus
+import com.moneymanager.importengineapi.ShownTransaction
+import com.moneymanager.importengineapi.Waiting
 import com.moneymanager.observationmatcher.plain
 
 // The report of a change that brings no source. Only the transactions that it rewrites can be different, so only those are

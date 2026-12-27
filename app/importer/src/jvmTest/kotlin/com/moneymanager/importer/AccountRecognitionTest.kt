@@ -11,6 +11,8 @@ import com.moneymanager.domain.model.LineAccount
 import com.moneymanager.domain.model.PersonIdentifier
 import com.moneymanager.domain.model.PersonRecord
 import com.moneymanager.domain.model.Reading
+import com.moneymanager.importengineapi.FileBatch
+import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.test.database.insertTestChange
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test

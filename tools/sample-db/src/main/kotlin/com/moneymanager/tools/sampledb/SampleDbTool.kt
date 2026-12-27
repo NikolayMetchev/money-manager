@@ -4,7 +4,7 @@ import com.moneymanager.database.completeSetup
 import com.moneymanager.database.setLedgerDefaultCurrency
 import com.moneymanager.database.withFileLedger
 import com.moneymanager.domain.model.ChangeStamp
-import com.moneymanager.importer.EntityKind
+import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importer.createEntity
 import com.moneymanager.sampledata.SAMPLE_DEVICE
 import com.moneymanager.sampledata.SampleSize

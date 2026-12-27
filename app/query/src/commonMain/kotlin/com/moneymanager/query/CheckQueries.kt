@@ -4,8 +4,8 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.importengineapi.BalanceCheck
 import com.moneymanager.importer.AccountWorth
-import com.moneymanager.importer.BalanceCheck
 import com.moneymanager.importer.ComparisonReport
 import com.moneymanager.importer.TotalCheck
 import com.moneymanager.importer.accountWorth

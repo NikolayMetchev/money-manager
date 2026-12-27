@@ -15,7 +15,7 @@ import com.moneymanager.database.renameConnection
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.rules.Connect
 import com.moneymanager.domain.model.rules.Strategy
-import com.moneymanager.importer.DownloadBatch
+import com.moneymanager.importengineapi.DownloadBatch
 import com.moneymanager.rest.generateScaKeyPair
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject

@@ -6,8 +6,8 @@ import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.csvimporter.WaitingFile
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.SourceKey
-import com.moneymanager.importer.Edit
-import com.moneymanager.importer.RequestDecision
+import com.moneymanager.importengineapi.Edit
+import com.moneymanager.importengineapi.RequestDecision
 
 /**
  * What one run would add: files, folders, downloads and files to read again, all read and none of it saved. It is added as one

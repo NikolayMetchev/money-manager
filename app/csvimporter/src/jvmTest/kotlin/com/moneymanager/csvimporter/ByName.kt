@@ -1,7 +1,7 @@
 package com.moneymanager.csvimporter
 
 import com.moneymanager.database.sql.MoneyManagerDatabase
-import com.moneymanager.importer.BalanceCheck
+import com.moneymanager.importengineapi.BalanceCheck
 import com.moneymanager.importer.checkAllBalances
 
 /** For tests, which know accounts by their names. */

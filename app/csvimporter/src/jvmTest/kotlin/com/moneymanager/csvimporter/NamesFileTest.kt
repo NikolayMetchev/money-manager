@@ -7,11 +7,11 @@ import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.EntityCatalogue
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.catalogueJson
-import com.moneymanager.importer.EntityKind
-import com.moneymanager.importer.ImportRequest
-import com.moneymanager.importer.RequestStatus
-import com.moneymanager.importer.SourceChange
-import com.moneymanager.importer.TypedFact
+import com.moneymanager.importengineapi.EntityKind
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestStatus
+import com.moneymanager.importengineapi.SourceChange
+import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.importer.addEntityFacts
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.createEntity

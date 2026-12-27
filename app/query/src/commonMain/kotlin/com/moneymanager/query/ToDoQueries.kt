@@ -10,13 +10,13 @@ import com.moneymanager.database.sql.QuestionLines
 import com.moneymanager.database.unpairedDecisions
 import com.moneymanager.domain.model.ACCOUNT_NOT_CHOSEN
 import com.moneymanager.domain.model.SourceKey
-import com.moneymanager.importer.AccountSuggestion
-import com.moneymanager.importer.MatchSuggestion
+import com.moneymanager.importengineapi.AccountSuggestion
+import com.moneymanager.importengineapi.MatchSuggestion
+import com.moneymanager.importengineapi.QuestionKind
+import com.moneymanager.importengineapi.QuestionRef
 import com.moneymanager.importer.MissingPayslip
 import com.moneymanager.importer.NotListed
 import com.moneymanager.importer.OpenGap
-import com.moneymanager.importer.QuestionKind
-import com.moneymanager.importer.QuestionRef
 import com.moneymanager.importer.Suggestions
 import com.moneymanager.importer.UnexplainedPay
 import com.moneymanager.importer.closedQuestions

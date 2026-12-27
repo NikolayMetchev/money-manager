@@ -7,10 +7,10 @@ import com.moneymanager.database.LedgerCopy
 import com.moneymanager.database.onCopy
 import com.moneymanager.database.write
 import com.moneymanager.domain.model.SourceKey
+import com.moneymanager.importengineapi.ImportReport
+import com.moneymanager.importengineapi.RequestStatus
+import com.moneymanager.importengineapi.staleReport
 import com.moneymanager.importer.ImportPreview
-import com.moneymanager.importer.ImportReport
-import com.moneymanager.importer.RequestStatus
-import com.moneymanager.importer.staleReport
 
 /** What [Adding] would do. Confirm it to save it, or drop it and nothing has changed. */
 class Previewed internal constructor(

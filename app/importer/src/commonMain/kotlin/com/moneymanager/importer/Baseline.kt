@@ -3,6 +3,7 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.importengineapi.MatchSuggestion
 import com.moneymanager.observationmatcher.Coverage
 import com.moneymanager.observationmatcher.CoverageKey
 import com.moneymanager.observationmatcher.MATCHING_ORDER

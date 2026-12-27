@@ -28,6 +28,7 @@ kmp_library(
     ],
     deps = [
         "//app/importdirectory",
+        "//app/importengineapi",
         "//app/model/core",
         "//app/presenter/core",
         "//app/presenter/parts",
@@ -56,6 +57,7 @@ kmp_test(
         "@maven_kmp//:sqldelight_async_extensions",
         "//utils/bigdecimal",
         "//app/importer",
+        "//app/importengineapi",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
 )

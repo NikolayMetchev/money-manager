@@ -12,6 +12,10 @@ import com.moneymanager.domain.model.Place
 import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.Standing
 import com.moneymanager.domain.model.StatedFigure
+import com.moneymanager.importengineapi.DownloadBatch
+import com.moneymanager.importengineapi.FileBatch
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.PdfMethod
 import com.moneymanager.observationmatcher.displayCode
 import com.moneymanager.observationmatcher.displayName
 import com.moneymanager.observationmatcher.requireFitsLedger
@@ -22,7 +26,7 @@ internal fun checkBatches(request: ImportRequest): List<FileBatch> {
     return request.files.onEach { file ->
         val batch = file.batch
         require(batch.source.value.isNotBlank() && file.fileName.isNotBlank()) { "Missing file identity" }
-        require(file.catalogueName == null || (batch.catalogue && file.catalogueName.isNotBlank())) { "Invalid catalogue name" }
+        require(file.catalogueName?.let { batch.catalogue && it.isNotBlank() } != false) { "Invalid catalogue name" }
         require(file.rows.keys.all { it.sheet >= 0 && it.row >= 0 }) { "Invalid row address" }
         require(file.sheets.keys.all { it >= 0 })
         require(file.sheets.values.all { it.name.isNotBlank() })

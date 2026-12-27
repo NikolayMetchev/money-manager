@@ -33,6 +33,7 @@ kmp_library(
     ],
     deps = [
         "//app/importdirectory",
+        "//app/importengineapi",
         "//app/model/core",
         "//app/presenter/accounts",
         "//app/presenter/core",
@@ -64,6 +65,7 @@ kmp_test(
         "//app/presenter/accounts",
         "//app/presenter/setup",
         "//app/presenter/core",
+        "//app/importengineapi",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     plugins = ["serialization"],

@@ -1,9 +1,9 @@
 package com.moneymanager.importdirectory
 
-import com.moneymanager.importer.Edit
-import com.moneymanager.importer.EntityKind
-import com.moneymanager.importer.ImportRequest
-import com.moneymanager.importer.RequestStatus
+import com.moneymanager.importengineapi.Edit
+import com.moneymanager.importengineapi.EntityKind
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importer.applyUnlessMore
 import com.moneymanager.test.database.onTestDevice
 import com.moneymanager.test.database.withTestLedger

@@ -19,7 +19,7 @@ import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.Fact
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.rules.Strategy
-import com.moneymanager.importer.FileBatch
+import com.moneymanager.importengineapi.FileBatch
 import com.moneymanager.query.FolderEntry
 import com.moneymanager.query.PdfQueries
 import com.moneymanager.tasks.TaskScope

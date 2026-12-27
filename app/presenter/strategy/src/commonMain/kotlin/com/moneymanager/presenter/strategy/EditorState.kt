@@ -5,7 +5,7 @@ import com.moneymanager.csvimporter.Problem
 import com.moneymanager.csvimporter.ReadingDifference
 import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.rules.Strategy
-import com.moneymanager.importer.ImportReport
+import com.moneymanager.importengineapi.ImportReport
 import com.moneymanager.presenter.parts.counted
 
 /** Which rows of the sample are listed. */

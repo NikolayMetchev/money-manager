@@ -1,7 +1,7 @@
 package com.moneymanager.presenter.accounts
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.importer.BalanceCheck
+import com.moneymanager.importengineapi.BalanceCheck
 import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.query.AccountPeriod
 import kotlinx.datetime.LocalDate

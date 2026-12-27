@@ -1,7 +1,7 @@
 package com.moneymanager.presenter.checks
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.importer.AnswerAccount
+import com.moneymanager.importengineapi.AnswerAccount
 import com.moneymanager.presenter.core.ComparedEventRef
 import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.parts.figure

@@ -15,7 +15,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.moneymanager.importer.CategoryChoice
+import com.moneymanager.importengineapi.CategoryChoice
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.parts.SaveQueues
 import com.moneymanager.presenter.spending.Assignment

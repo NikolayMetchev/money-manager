@@ -20,7 +20,7 @@ import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.domain.model.rules.Then
 import com.moneymanager.domain.model.rules.Value
 import com.moneymanager.domain.model.rules.Window
-import com.moneymanager.importer.ImportRequest
+import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.previewRequest
 import com.moneymanager.strategycatalog.StrategyFiles
 import com.moneymanager.test.database.onTestDevice

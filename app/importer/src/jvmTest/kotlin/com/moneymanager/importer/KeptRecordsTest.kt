@@ -9,6 +9,16 @@ import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.write
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.EventTime
+import com.moneymanager.importengineapi.AnswerAccount
+import com.moneymanager.importengineapi.Edit
+import com.moneymanager.importengineapi.EntityKind
+import com.moneymanager.importengineapi.ImportReport
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestDecision
+import com.moneymanager.importengineapi.RequestStatus
+import com.moneymanager.importengineapi.SourceChange
+import com.moneymanager.importengineapi.TypedLine
+import com.moneymanager.importengineapi.TypedRecord
 import com.moneymanager.sampledata.SAMPLE_DEVICE
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData

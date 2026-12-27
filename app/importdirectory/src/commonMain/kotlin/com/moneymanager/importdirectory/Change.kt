@@ -6,13 +6,13 @@ import com.moneymanager.database.LedgerLockedException
 import com.moneymanager.database.onCopy
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.write
+import com.moneymanager.importengineapi.ImportReport
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestStatus
+import com.moneymanager.importengineapi.staleReport
 import com.moneymanager.importer.ImportPreview
-import com.moneymanager.importer.ImportReport
-import com.moneymanager.importer.ImportRequest
-import com.moneymanager.importer.RequestStatus
 import com.moneymanager.importer.applyUnlessMore
 import com.moneymanager.importer.previewRequest
-import com.moneymanager.importer.staleReport
 
 /** What a request of a person's own would do, such as removing a source, and doing it. */
 class Change internal constructor(

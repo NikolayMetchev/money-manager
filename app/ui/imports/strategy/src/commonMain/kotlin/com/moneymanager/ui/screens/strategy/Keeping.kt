@@ -8,7 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.unit.dp
 import com.moneymanager.database.Ledger
-import com.moneymanager.importer.ImportReport
+import com.moneymanager.importengineapi.ImportReport
 import com.moneymanager.presenter.imports.ReportKind
 import com.moneymanager.presenter.imports.ReportView
 import com.moneymanager.presenter.imports.reportContext

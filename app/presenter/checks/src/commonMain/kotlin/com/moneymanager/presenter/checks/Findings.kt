@@ -1,8 +1,8 @@
 package com.moneymanager.presenter.checks
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.importer.BalanceBreak
-import com.moneymanager.importer.BalancePoint
+import com.moneymanager.importengineapi.BalanceBreak
+import com.moneymanager.importengineapi.BalancePoint
 import com.moneymanager.presenter.core.AccountQuestionsRef
 import com.moneymanager.presenter.core.ComparedEventRef
 import com.moneymanager.presenter.core.TransactionRef

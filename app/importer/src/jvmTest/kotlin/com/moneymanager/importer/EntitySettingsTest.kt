@@ -8,6 +8,15 @@ import com.moneymanager.database.saveHolidayCalendar
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.SourceKey
+import com.moneymanager.importengineapi.Edit
+import com.moneymanager.importengineapi.EntityKind
+import com.moneymanager.importengineapi.GoneAccount
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestDecision
+import com.moneymanager.importengineapi.RequestStatus
+import com.moneymanager.importengineapi.Setting
+import com.moneymanager.importengineapi.SourceChange
+import com.moneymanager.importengineapi.TypedFact
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals

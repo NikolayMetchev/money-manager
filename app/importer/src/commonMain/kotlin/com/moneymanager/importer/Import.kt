@@ -18,6 +18,9 @@ import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.Standing
 import com.moneymanager.domain.model.StatedFigure
+import com.moneymanager.importengineapi.DownloadBatch
+import com.moneymanager.importengineapi.FileBatch
+import com.moneymanager.importengineapi.PdfContent
 import com.moneymanager.observationmatcher.Matched
 import com.moneymanager.observationmatcher.Record
 import com.moneymanager.observationmatcher.displayName

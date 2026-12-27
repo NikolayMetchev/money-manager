@@ -23,7 +23,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.moneymanager.importer.CategoryChoice
+import com.moneymanager.importengineapi.CategoryChoice
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.core.TransactionRef
 import com.moneymanager.presenter.parts.PageAction

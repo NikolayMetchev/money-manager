@@ -5,7 +5,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.SourceKey
-import com.moneymanager.importer.TypedRecord
+import com.moneymanager.importengineapi.TypedRecord
 import com.moneymanager.observationmatcher.fromLedgerUnits
 import kotlinx.serialization.json.Json
 

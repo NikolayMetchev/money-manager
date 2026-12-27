@@ -14,11 +14,11 @@ import com.moneymanager.csvimporter.WiseFixtures.statement
 import com.moneymanager.csvimporter.WiseFixtures.statementRow
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.withInMemoryLedger
-import com.moneymanager.importer.EntityKind
-import com.moneymanager.importer.FileBatch
-import com.moneymanager.importer.ImportRequest
-import com.moneymanager.importer.RequestStatus
-import com.moneymanager.importer.SourceChange
+import com.moneymanager.importengineapi.EntityKind
+import com.moneymanager.importengineapi.FileBatch
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestStatus
+import com.moneymanager.importengineapi.SourceChange
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.createEntity
 import com.moneymanager.importer.mergeEntity

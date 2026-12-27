@@ -11,7 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.moneymanager.importer.TypedFact
+import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.core.TransactionRef
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.parts.Standing

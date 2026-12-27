@@ -49,7 +49,7 @@ kmp_library(
     ],
     deps = [
         "//app/db/core",
-        "//app/importer",
+        "//app/importengineapi",
         "//app/model/core",
         "//utils/bigdecimal",
         "@maven_kmp//:kotlinx_datetime",

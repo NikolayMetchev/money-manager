@@ -11,13 +11,13 @@ import com.moneymanager.importdirectory.LeftOutOf
 import com.moneymanager.importdirectory.applyUnlessMoreOnCopy
 import com.moneymanager.importdirectory.leftOutOf
 import com.moneymanager.importdirectory.previewOnCopy
+import com.moneymanager.importengineapi.ImportReport
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestDecision
+import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importer.Explanation
 import com.moneymanager.importer.FactReason
-import com.moneymanager.importer.ImportReport
-import com.moneymanager.importer.ImportRequest
 import com.moneymanager.importer.Join
-import com.moneymanager.importer.RequestDecision
-import com.moneymanager.importer.RequestStatus
 import com.moneymanager.importer.Rests
 import com.moneymanager.importer.explainTransaction
 import com.moneymanager.importer.undoRequest

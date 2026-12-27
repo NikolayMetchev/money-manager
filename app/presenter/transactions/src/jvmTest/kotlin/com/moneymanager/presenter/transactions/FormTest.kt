@@ -3,8 +3,8 @@ package com.moneymanager.presenter.transactions
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.database.Ledger
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.importer.EntityKind
-import com.moneymanager.importer.ImportRequest
+import com.moneymanager.importengineapi.EntityKind
+import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.createCategory
 import com.moneymanager.importer.createEntity

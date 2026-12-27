@@ -39,6 +39,7 @@ kmp_library(
     ],
     deps = [
         "//app/db/core",
+        "//app/importengineapi",
         "//app/importfilesource/core",
         "//app/importfilesource/localfolder",
         "//app/model/core",
@@ -84,6 +85,7 @@ kmp_test(
         "@maven_kmp//:kotlinx_coroutines_core",
         "//test/app/db",
         "//app/strategycatalog",
+        "//app/importer",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     keep_deps = ["@maven_kmp//:androidx_test_runner"],
@@ -102,7 +104,7 @@ kmp_test(
     ],
     deps = [
         "//app/apiimporter",
-        "//app/importer",
+        "//app/importengineapi",
         "//app/model/core",
         "//app/model/rules",
         "//app/strategies",

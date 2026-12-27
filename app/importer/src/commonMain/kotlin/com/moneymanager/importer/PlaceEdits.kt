@@ -6,6 +6,7 @@ import com.moneymanager.database.setLedgerDefaultCurrency
 import com.moneymanager.database.setLedgerDefaultLocation
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.ChangeStamp
+import com.moneymanager.importengineapi.Edit
 
 /**
  * Locations and defaults are settings without a history, yet they decide which payments are matched. So changing one is a

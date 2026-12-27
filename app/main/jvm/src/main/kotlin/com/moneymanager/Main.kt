@@ -25,7 +25,7 @@ import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.Fact
 import com.moneymanager.files.lastModifiedEpochMs
 import com.moneymanager.files.readBytes
-import com.moneymanager.importer.ImportRequest
+import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.requireSaved
 import com.moneymanager.presenter.imports.ReportRef

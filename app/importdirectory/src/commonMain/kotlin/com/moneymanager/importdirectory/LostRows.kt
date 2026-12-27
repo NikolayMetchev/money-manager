@@ -3,8 +3,8 @@ package com.moneymanager.importdirectory
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.csvimporter.Replacement
 import com.moneymanager.database.sql.MoneyManagerDatabase
-import com.moneymanager.importer.DownloadBatch
-import com.moneymanager.importer.FileBatch
+import com.moneymanager.importengineapi.DownloadBatch
+import com.moneymanager.importengineapi.FileBatch
 
 /** What a row holds, by column. Rows are compared by it, as a PDF's are numbered by the rules that read them. */
 private typealias Cells = Map<Int, String>

@@ -12,6 +12,7 @@ KDOC_MODULES = [
     "//app/session:session_dokka",
     "//app/csvimporter:csvimporter_dokka",
     "//app/apiimport:apiimport_dokka",
+    "//app/importengineapi:importengineapi_dokka",
     "//app/apiimporter:apiimporter_dokka",
     "//app/model/rules:rules_dokka",
     "//app/observationmatcher:observationmatcher_dokka",

@@ -2,8 +2,8 @@ package com.moneymanager.importdirectory
 
 import com.moneymanager.csvimporter.FolderScan
 import com.moneymanager.domain.model.SourceKey
-import com.moneymanager.importer.ImportReport
-import com.moneymanager.importer.RequestStatus
+import com.moneymanager.importengineapi.ImportReport
+import com.moneymanager.importengineapi.RequestStatus
 
 /**
  * Adds what [adding] has from folders and connections that are added without asking, and returns the rest, which is shown

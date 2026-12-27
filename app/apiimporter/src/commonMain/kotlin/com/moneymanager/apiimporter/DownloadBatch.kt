@@ -7,8 +7,8 @@ import com.moneymanager.domain.model.Place
 import com.moneymanager.domain.model.Reading
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.SourceRow
-import com.moneymanager.importer.DownloadBatch
-import com.moneymanager.importer.DownloadExchange
+import com.moneymanager.importengineapi.DownloadBatch
+import com.moneymanager.importengineapi.DownloadExchange
 import dev.whyoleg.cryptography.random.CryptographyRandom
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement

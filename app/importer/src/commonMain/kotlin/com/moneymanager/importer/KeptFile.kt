@@ -4,6 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.SourceKey
+import com.moneymanager.importengineapi.DownloadBatch
 import kotlin.time.Instant
 
 /** A file as it arrived, before anything is made of it. */

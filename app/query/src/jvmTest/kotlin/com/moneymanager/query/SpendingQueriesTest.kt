@@ -5,7 +5,7 @@ import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.ImportRecord
 import com.moneymanager.domain.model.LineAccount
 import com.moneymanager.domain.model.TransactionIdentifier
-import com.moneymanager.importer.EntityKind
+import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importer.MergeOutcome
 import com.moneymanager.importer.categorise
 import com.moneymanager.importer.createCategory

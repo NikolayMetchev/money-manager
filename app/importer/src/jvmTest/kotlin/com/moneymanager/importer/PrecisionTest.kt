@@ -20,6 +20,11 @@ import com.moneymanager.domain.model.OrderSide
 import com.moneymanager.domain.model.OrderState
 import com.moneymanager.domain.model.Standing
 import com.moneymanager.domain.model.StatedFigure
+import com.moneymanager.importengineapi.AnswerAccount
+import com.moneymanager.importengineapi.AnswerLine
+import com.moneymanager.importengineapi.FileBatch
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestDecision
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

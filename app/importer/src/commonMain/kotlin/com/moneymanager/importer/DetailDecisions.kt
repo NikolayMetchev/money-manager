@@ -5,6 +5,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.ChangeStamp
+import com.moneymanager.importengineapi.CategoryChoice
 
 // What a person says about records that only changes how they are shown. None of it changes a match, so nothing is matched.
 

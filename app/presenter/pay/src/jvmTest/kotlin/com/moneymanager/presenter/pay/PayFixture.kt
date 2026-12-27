@@ -23,8 +23,8 @@ import com.moneymanager.domain.model.rules.TypedPay
 import com.moneymanager.domain.model.rules.TypedPayKind
 import com.moneymanager.domain.model.rules.TypedPayLine
 import com.moneymanager.domain.model.rules.TypedPayTotal
-import com.moneymanager.importer.FileBatch
-import com.moneymanager.importer.ImportRequest
+import com.moneymanager.importengineapi.FileBatch
+import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.requireSaved
 import com.moneymanager.presenter.parts.Outcome

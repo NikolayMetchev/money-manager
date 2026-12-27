@@ -9,9 +9,9 @@ import com.moneymanager.domain.model.PersonRecord
 import com.moneymanager.domain.model.Place
 import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.Standing
-import com.moneymanager.importer.Edit
-import com.moneymanager.importer.EntityKind
-import com.moneymanager.importer.ImportRequest
+import com.moneymanager.importengineapi.Edit
+import com.moneymanager.importengineapi.EntityKind
+import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.createCategory
 import com.moneymanager.importer.createEntity

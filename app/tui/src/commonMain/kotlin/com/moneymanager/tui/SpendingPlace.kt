@@ -5,7 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.jakewharton.mosaic.layout.KeyEvent
-import com.moneymanager.importer.CategoryChoice
+import com.moneymanager.importengineapi.CategoryChoice
 import com.moneymanager.presenter.accounts.AccountRef
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.core.filteredPeople

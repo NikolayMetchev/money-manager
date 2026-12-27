@@ -2,7 +2,7 @@ package com.moneymanager.csvimporter
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.database.withInMemoryLedger
-import com.moneymanager.importer.ImportRequest
+import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.requireSaved
 import com.moneymanager.test.database.onTestDevice

@@ -1,9 +1,9 @@
 package com.moneymanager.presenter.checks
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.importer.BalanceBreak
-import com.moneymanager.importer.BalanceCheck
-import com.moneymanager.importer.BalancePoint
+import com.moneymanager.importengineapi.BalanceBreak
+import com.moneymanager.importengineapi.BalanceCheck
+import com.moneymanager.importengineapi.BalancePoint
 import com.moneymanager.presenter.core.BalanceCheckRef
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.Signs

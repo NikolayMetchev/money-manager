@@ -4,6 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.database.feeAccountsInForce
 import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.observationmatcher.Movement
 import com.moneymanager.observationmatcher.feeAccountName
 

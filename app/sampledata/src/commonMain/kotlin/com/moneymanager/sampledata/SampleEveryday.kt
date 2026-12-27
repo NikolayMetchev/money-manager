@@ -1,7 +1,7 @@
 package com.moneymanager.sampledata
 
-import com.moneymanager.importer.FileBatch
-import com.moneymanager.importer.ImportRequest
+import com.moneymanager.importengineapi.FileBatch
+import com.moneymanager.importengineapi.ImportRequest
 
 private val SHOPS =
     listOf(

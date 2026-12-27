@@ -9,6 +9,14 @@ import com.moneymanager.domain.model.EventTime
 import com.moneymanager.domain.model.Gap
 import com.moneymanager.domain.model.GapKind
 import com.moneymanager.domain.model.SourceKey
+import com.moneymanager.importengineapi.AnswerAccount
+import com.moneymanager.importengineapi.AnswerLine
+import com.moneymanager.importengineapi.Edit
+import com.moneymanager.importengineapi.EntityKind
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestDecision
+import com.moneymanager.importengineapi.SourceChange
+import com.moneymanager.importengineapi.TypedFact
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals

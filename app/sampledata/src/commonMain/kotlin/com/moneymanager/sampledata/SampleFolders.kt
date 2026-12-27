@@ -1,8 +1,8 @@
 package com.moneymanager.sampledata
 
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import com.moneymanager.importer.FolderLink
-import com.moneymanager.importer.ImportRequest
+import com.moneymanager.importengineapi.FolderLink
+import com.moneymanager.importengineapi.ImportRequest
 
 /** A folder on the made-up computer that the card and bank statements were found in. */
 internal suspend fun SampleContext.addFolder() {

@@ -1,7 +1,7 @@
 package com.moneymanager.csvimporter
 
 import com.moneymanager.domain.model.SourceRow
-import com.moneymanager.importer.DatabaseRow
+import com.moneymanager.importengineapi.DatabaseRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext

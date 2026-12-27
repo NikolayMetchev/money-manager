@@ -6,6 +6,9 @@ import com.moneymanager.database.ownFirst
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.Standing
+import com.moneymanager.importengineapi.AccountSuggestion
+import com.moneymanager.importengineapi.EntityKind
+import com.moneymanager.importengineapi.SameAccountReason
 import com.moneymanager.observationmatcher.Line
 import com.moneymanager.observationmatcher.Movement
 import com.moneymanager.observationmatcher.Record
@@ -56,23 +59,6 @@ suspend fun MoneyManagerDatabase.refuseSameEntity(
         entityDecision(change) { this.decisionsQueries.refuseSameEntity(it, minOf(first, second), maxOf(first, second)) }
     }
 }
-
-/** Why two accounts could be one. */
-enum class SameAccountReason {
-    /** The same two names keep matching: records would be one event if they were one account. */
-    KEEP_MATCHING,
-
-    /** A name of one is nearly the same as a name of the other. */
-    NEARLY_SAME_NAME,
-}
-
-data class AccountSuggestion(
-    val first: Long,
-    val second: Long,
-    val reason: SameAccountReason,
-    /** The records that were matched as one event and set aside, for [SameAccountReason.KEEP_MATCHING]. */
-    val records: List<Long> = emptyList(),
-)
 
 /**
  * Which accounts could be one. An answer is a decision, yes ([mergeEntity]) or no ([refuseSameEntity]), so the same question

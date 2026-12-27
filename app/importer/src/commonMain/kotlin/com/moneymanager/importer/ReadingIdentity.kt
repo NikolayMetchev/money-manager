@@ -2,6 +2,11 @@ package com.moneymanager.importer
 
 import com.moneymanager.domain.model.ImportBatch
 import com.moneymanager.domain.model.SourceRow
+import com.moneymanager.importengineapi.DatabaseRow
+import com.moneymanager.importengineapi.DownloadBatch
+import com.moneymanager.importengineapi.FileBatch
+import com.moneymanager.importengineapi.PdfContent
+import com.moneymanager.importengineapi.SheetContent
 import dev.whyoleg.cryptography.CryptographyProvider
 import dev.whyoleg.cryptography.algorithms.SHA256
 import kotlinx.serialization.Serializable

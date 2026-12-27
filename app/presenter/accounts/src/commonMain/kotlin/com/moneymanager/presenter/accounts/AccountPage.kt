@@ -2,10 +2,10 @@ package com.moneymanager.presenter.accounts
 
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.domain.model.SourceKey
-import com.moneymanager.importer.AccountSuggestion
+import com.moneymanager.importengineapi.AccountSuggestion
+import com.moneymanager.importengineapi.BalanceCheck
+import com.moneymanager.importengineapi.SameAccountReason
 import com.moneymanager.importer.AccountWorth
-import com.moneymanager.importer.BalanceCheck
-import com.moneymanager.importer.SameAccountReason
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.Standing

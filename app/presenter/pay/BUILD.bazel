@@ -28,6 +28,7 @@ kmp_library(
     deps = [
         "//app/csvimporter",
         "//app/importdirectory",
+        "//app/importengineapi",
         "//app/importer",
         "//app/model/core",
         "//app/model/rules",
@@ -60,6 +61,7 @@ kmp_test(
         "//test/utils/parsers/pdf",
         "@maven_kmp//:sqldelight_async_extensions",
         "//app/model/rules",
+        "//app/importengineapi",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     keep_deps = ["//app/presenter/core"],

@@ -6,9 +6,9 @@ import com.moneymanager.database.Ledger
 import com.moneymanager.importdirectory.Change
 import com.moneymanager.importdirectory.applyUnlessMoreOnCopy
 import com.moneymanager.importdirectory.previewOnCopy
-import com.moneymanager.importer.ImportReport
-import com.moneymanager.importer.ImportRequest
-import com.moneymanager.importer.RequestStatus
+import com.moneymanager.importengineapi.ImportReport
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.parts.Preview
 import com.moneymanager.presenter.parts.Signs

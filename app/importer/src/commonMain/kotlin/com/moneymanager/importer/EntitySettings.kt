@@ -8,33 +8,9 @@ import com.moneymanager.database.feeAccountsInForce
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.survivorOf
 import com.moneymanager.domain.model.ChangeStamp
-
-/**
- * What an entity has only one of, which no source says, so there is nothing to overrule: setting it to nothing clears what
- * the entity itself has.
- */
-sealed interface Setting {
-    /** Where the account is, which decides its business days. */
-    data class Location(
-        val calendar: Long?,
-    ) : Setting
-
-    /** Where the fees charged to the account go. Cleared, the next fee that counts opens one again. */
-    data class FeeAccount(
-        val account: Long?,
-    ) : Setting
-
-    /** A detail of an account, a person or an asset, such as the branch. */
-    data class Detail(
-        val name: String,
-        val value: String?,
-    ) : Setting
-
-    /** Whether a person's accounts matter most: the filter by person starts with them. */
-    data class Favourite(
-        val favourite: Boolean,
-    ) : Setting
-}
+import com.moneymanager.importengineapi.Edit
+import com.moneymanager.importengineapi.EntityKind
+import com.moneymanager.importengineapi.Setting
 
 /**
  * Sets or clears one thing of an entity, as it is after merges. Editing an entity confirms it, and choosing a fee account

@@ -29,6 +29,7 @@ kmp_library(
         "//app/query",
     ],
     deps = [
+        "//app/importengineapi",
         "//app/model/core",
         "//app/presenter/core",
         "//app/presenter/parts",
@@ -46,7 +47,6 @@ kmp_test(
     jvm_deps = [
         "//bazel/kmp/deps:kotlin_test",
         "//app/db/core",
-        "//app/importer",
         "//app/sampledata",
         "//test/app/db",
         "@maven_kmp//:kotlinx_coroutines_core",
@@ -54,6 +54,7 @@ kmp_test(
         "//app/presenter/parts",
         "//app/query",
         "//utils/bigdecimal",
+        "//app/importengineapi",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     keep_deps = ["//app/presenter/parts"],

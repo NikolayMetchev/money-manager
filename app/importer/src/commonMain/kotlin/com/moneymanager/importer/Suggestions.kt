@@ -4,6 +4,9 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.sql.MoneyManagerDatabase
+import com.moneymanager.importengineapi.AccountSuggestion
+import com.moneymanager.importengineapi.MatchSuggestion
+import com.moneymanager.importengineapi.SameAccountReason
 import com.moneymanager.observationmatcher.SuggestionKind
 
 /** "Are these one?", of records and of accounts, always in the same order. */

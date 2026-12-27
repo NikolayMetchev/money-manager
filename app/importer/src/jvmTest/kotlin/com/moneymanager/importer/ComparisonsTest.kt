@@ -21,6 +21,12 @@ import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.Standing
 import com.moneymanager.domain.model.TransactionIdentifier
+import com.moneymanager.importengineapi.AnswerAccount
+import com.moneymanager.importengineapi.EntityKind
+import com.moneymanager.importengineapi.FileBatch
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestDecision
+import com.moneymanager.importengineapi.SourceChange
 import com.moneymanager.observationmatcher.plain
 import com.moneymanager.reconciliation.ComparedLeg
 import com.moneymanager.reconciliation.PairedBy

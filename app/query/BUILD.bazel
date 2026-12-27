@@ -31,6 +31,7 @@ kmp_library(
         "//utils/bigdecimal",
     ],
     deps = [
+        "//app/importengineapi",
         "//app/model/core",
         "//app/observationmatcher",
         "//utils/regex",
@@ -57,6 +58,7 @@ kmp_test(
         "@maven_kmp//:sqldelight_runtime",
         "@maven_kmp//:sqldelight_sqlite_driver",
         "//test/app/db",
+        "//app/importengineapi",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],

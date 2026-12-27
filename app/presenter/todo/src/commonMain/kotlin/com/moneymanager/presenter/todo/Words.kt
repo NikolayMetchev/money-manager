@@ -1,6 +1,6 @@
 package com.moneymanager.presenter.todo
 
-import com.moneymanager.importer.SameAccountReason
+import com.moneymanager.importengineapi.SameAccountReason
 import com.moneymanager.observationmatcher.SuggestionKind
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.Signs

@@ -3,7 +3,7 @@ package com.moneymanager.presenter.pay
 import com.moneymanager.csvimporter.FileReading
 import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.csvimporter.readFile
-import com.moneymanager.importer.FileBatch
+import com.moneymanager.importengineapi.FileBatch
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals

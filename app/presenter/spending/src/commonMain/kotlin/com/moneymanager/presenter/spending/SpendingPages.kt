@@ -3,10 +3,10 @@ package com.moneymanager.presenter.spending
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.ChangeStamp
-import com.moneymanager.importer.CategoryChoice
-import com.moneymanager.importer.ImportRequest
-import com.moneymanager.importer.RequestDecision
-import com.moneymanager.importer.RequestStatus
+import com.moneymanager.importengineapi.CategoryChoice
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestDecision
+import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.undoRequest
 import com.moneymanager.presenter.parts.SaveOutcome

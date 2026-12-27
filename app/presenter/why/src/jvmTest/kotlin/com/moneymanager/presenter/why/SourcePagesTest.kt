@@ -13,7 +13,7 @@ import com.moneymanager.database.integrityProblems
 import com.moneymanager.database.registerConnection
 import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.database.sql.MoneyManagerDatabase
-import com.moneymanager.importer.ImportRequest
+import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.Join
 import com.moneymanager.importer.JoinedBy
 import com.moneymanager.importer.applyRequest

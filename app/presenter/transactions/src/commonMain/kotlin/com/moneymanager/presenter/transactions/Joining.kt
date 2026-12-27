@@ -5,12 +5,12 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.Ledger
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.importdirectory.previewOnCopy
-import com.moneymanager.importer.ImportRequest
-import com.moneymanager.importer.RequestDecision
-import com.moneymanager.importer.RequestStatus
-import com.moneymanager.importer.TypedRecord
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestDecision
+import com.moneymanager.importengineapi.RequestStatus
+import com.moneymanager.importengineapi.TypedRecord
+import com.moneymanager.importengineapi.typedRecordId
 import com.moneymanager.importer.feeRecord
-import com.moneymanager.importer.typedRecordId
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.parts.Preview

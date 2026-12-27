@@ -7,7 +7,7 @@ import com.moneymanager.database.completeSetup
 import com.moneymanager.database.saveHolidayCalendar
 import com.moneymanager.database.setLedgerDefaultCurrency
 import com.moneymanager.database.setLedgerDefaultLocation
-import com.moneymanager.importer.Setting
+import com.moneymanager.importengineapi.Setting
 import com.moneymanager.importer.changeSetting
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext

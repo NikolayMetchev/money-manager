@@ -13,6 +13,7 @@ import com.moneymanager.database.lostDecisionOf
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.database.unpairedDecision
 import com.moneymanager.domain.model.ChangeStamp
+import com.moneymanager.importengineapi.RequestDecision
 import com.moneymanager.observationmatcher.plain
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil

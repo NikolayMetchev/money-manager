@@ -6,7 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.jakewharton.mosaic.ui.Color
-import com.moneymanager.importer.AnswerAccount
+import com.moneymanager.importengineapi.AnswerAccount
 import com.moneymanager.presenter.accounts.AccountRef
 import com.moneymanager.presenter.checks.AGREEING_PART
 import com.moneymanager.presenter.checks.AccountPick

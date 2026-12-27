@@ -2,8 +2,8 @@ package com.moneymanager.presenter.accounts
 
 import com.moneymanager.database.Ledger
 import com.moneymanager.domain.model.AccountIdentifier
-import com.moneymanager.importer.Setting
-import com.moneymanager.importer.TypedFact
+import com.moneymanager.importengineapi.Setting
+import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.parts.SaveQueues
 import com.moneymanager.presenter.transactions.FormAccount

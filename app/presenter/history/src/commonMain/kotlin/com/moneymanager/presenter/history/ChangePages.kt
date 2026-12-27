@@ -8,9 +8,9 @@ import com.moneymanager.database.TransactionVersion
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.importdirectory.Change
 import com.moneymanager.importdirectory.previewOnCopy
-import com.moneymanager.importer.ImportReport
+import com.moneymanager.importengineapi.ImportReport
+import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importer.LeftAlone
-import com.moneymanager.importer.RequestStatus
 import com.moneymanager.importer.UndoPlan
 import com.moneymanager.importer.UndoRefusal
 import com.moneymanager.importer.planUndo

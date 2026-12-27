@@ -12,12 +12,12 @@ import com.moneymanager.importdirectory.Change
 import com.moneymanager.importdirectory.pdfText
 import com.moneymanager.importdirectory.previewOnCopy
 import com.moneymanager.importdirectory.typedPages
-import com.moneymanager.importer.ImportReport
-import com.moneymanager.importer.ImportRequest
+import com.moneymanager.importengineapi.ImportReport
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestDecision
+import com.moneymanager.importengineapi.RequestStatus
+import com.moneymanager.importengineapi.typedRecordId
 import com.moneymanager.importer.MissingPayslip
-import com.moneymanager.importer.RequestDecision
-import com.moneymanager.importer.RequestStatus
-import com.moneymanager.importer.typedRecordId
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.parts.Preview

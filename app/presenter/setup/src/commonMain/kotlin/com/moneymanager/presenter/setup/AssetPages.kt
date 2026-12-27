@@ -4,9 +4,9 @@ import com.moneymanager.database.Ledger
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.AssetKind
 import com.moneymanager.domain.model.ChangeStamp
-import com.moneymanager.importer.Edit
-import com.moneymanager.importer.EntityKind
-import com.moneymanager.importer.TypedFact
+import com.moneymanager.importengineapi.Edit
+import com.moneymanager.importengineapi.EntityKind
+import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.accounts.Saving
 import com.moneymanager.presenter.accounts.counted
 import com.moneymanager.presenter.parts.Outcome

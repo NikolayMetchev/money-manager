@@ -12,8 +12,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.importer.ImportRequest
-import com.moneymanager.importer.RequestDecision
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestDecision
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.parts.SaveQueues

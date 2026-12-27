@@ -22,6 +22,7 @@ kmp_library(
         "//app/apiimporter",
         "//app/csvimporter",
         "//app/db/core",
+        "//app/importengineapi",
         "//app/importer",
         "//app/model/core",
         "//app/model/rules",

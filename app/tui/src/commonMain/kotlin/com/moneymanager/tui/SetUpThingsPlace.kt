@@ -6,7 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.AssetKind
-import com.moneymanager.importer.TypedFact
+import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.core.TransactionRef
 import com.moneymanager.presenter.setup.AssetPageRef

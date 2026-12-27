@@ -1,5 +1,7 @@
 package com.moneymanager.importer
 
+import com.moneymanager.importengineapi.ImportRequest
+
 /** What undoing a change would do: the request, or why there is none. Either way, what it leaves as it is. */
 sealed interface UndoPlan {
     /** What a later change replaced, or what has come to be needed, so that undoing doesn't touch it. */

@@ -5,11 +5,11 @@ import com.moneymanager.domain.model.Place
 import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.rules.FileKind
 import com.moneymanager.domain.model.rules.Strategy
-import com.moneymanager.importer.PdfLineAddress
-import com.moneymanager.importer.PdfLineBox
-import com.moneymanager.importer.PdfMethod
-import com.moneymanager.importer.PdfPageContent
-import com.moneymanager.importer.PdfTextLine
+import com.moneymanager.importengineapi.PdfLineAddress
+import com.moneymanager.importengineapi.PdfLineBox
+import com.moneymanager.importengineapi.PdfMethod
+import com.moneymanager.importengineapi.PdfPageContent
+import com.moneymanager.importengineapi.PdfTextLine
 import com.moneymanager.pdf.PdfLineBuilder
 import com.moneymanager.pdf.PdfParseException
 import com.moneymanager.pdf.PdfRenderer

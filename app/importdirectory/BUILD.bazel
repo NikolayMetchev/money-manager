@@ -22,6 +22,7 @@ kmp_library(
         "//app/apiimporter",
         "//app/csvimporter",
         "//app/db/core",
+        "//app/importengineapi",
         "//app/importer",
         "//app/model/core",
         "//app/model/rules",
@@ -53,6 +54,7 @@ kmp_test(
         "//app/importfilesource/core",
         "//app/apiimporter",
         "//app/apiimport",
+        "//app/importengineapi",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
 )

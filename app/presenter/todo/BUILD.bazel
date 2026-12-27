@@ -30,6 +30,7 @@ kmp_library(
     ],
     deps = [
         "//app/importdirectory",
+        "//app/importengineapi",
         "//app/model/core",
         "//app/observationmatcher",
         "//app/presenter/core",
@@ -70,6 +71,7 @@ kmp_test(
         "//app/query",
         "//app/presenter/imports",
         "//app/apiimporter",
+        "//app/importengineapi",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
 )

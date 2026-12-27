@@ -6,8 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.moneymanager.domain.model.AccountIdentifier
-import com.moneymanager.importer.Setting
-import com.moneymanager.importer.TypedFact
+import com.moneymanager.importengineapi.Setting
+import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.accounts.AboutLine
 import com.moneymanager.presenter.accounts.AccountPage
 import com.moneymanager.presenter.accounts.AccountsPages

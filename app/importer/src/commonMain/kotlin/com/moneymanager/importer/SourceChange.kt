@@ -7,8 +7,7 @@ import com.moneymanager.database.eraseSourceWithHistory
 import com.moneymanager.database.sql.MoneyManagerDatabase
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.SourceKey
-
-enum class SourceChange { REMOVE, RESTORE, ERASE }
+import com.moneymanager.importengineapi.SourceChange
 
 /** What a person typed in one save is a source too. This is how a request asks for it, as it has no file to be known by. */
 fun typedSourceKey(source: Long): SourceKey = SourceKey("$TYPED$source")
