@@ -8,7 +8,6 @@ import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.TransactionVersion
 import com.moneymanager.database.VersionKept
 import com.moneymanager.database.transactionVersions
-import com.moneymanager.domain.model.accounts.survivor
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement

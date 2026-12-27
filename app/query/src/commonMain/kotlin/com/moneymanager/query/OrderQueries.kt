@@ -9,7 +9,6 @@ import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.domain.model.accounts.AccountName
 import com.moneymanager.domain.model.accounts.Amount
 import com.moneymanager.domain.model.accounts.Identifier
-import com.moneymanager.domain.model.accounts.survivor
 import com.moneymanager.observationmatcher.fromLedgerUnits
 
 /** What the newest source says of an order. */

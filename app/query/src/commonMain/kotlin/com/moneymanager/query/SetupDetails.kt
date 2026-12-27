@@ -12,7 +12,6 @@ import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.domain.model.accounts.AssetName
 import com.moneymanager.domain.model.accounts.Identifier
 import com.moneymanager.domain.model.accounts.assetKey
-import com.moneymanager.domain.model.accounts.survivor
 
 /** An entity as it is after merges, with those merged into it, and what is said of its names and codes. */
 private class Members(
