@@ -4,7 +4,7 @@ import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.moneymanager.core.db.sql.MoneyManagerDatabase
 import kotlinx.io.files.Path
-import java.net.URI
+import java.io.File
 import java.util.Properties
 
 /** Databases in files, on the desktop.  `onCreate` fills a new one. */
@@ -66,7 +66,9 @@ internal fun ledgerProperties(): Properties =
 
 private fun detectLedgerFormat(path: Path): LedgerFormat {
     if (!hasSqliteHeader(path)) return LedgerFormat.UNKNOWN
-    val encodedPath = URI(null, null, path.toString(), null).rawPath
+    // Through File, which writes a Windows path as "/C:/…": a URI made of "C:\…" takes the drive for a scheme and has no
+    // path at all.
+    val encodedPath = File(path.toString()).toURI().rawSchemeSpecificPart
     return JdbcSqliteDriver("jdbc:sqlite:file:$encodedPath?mode=ro&immutable=1").use { driver ->
         ledgerFormat(
             driver
