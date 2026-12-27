@@ -4,12 +4,20 @@ import com.moneymanager.credentialvault.CredentialVaultImpl
 import com.moneymanager.credentialvault.StoredApiCredential
 import com.moneymanager.credentialvault.VaultState
 import com.moneymanager.credentialvault.VaultStorage
+import com.moneymanager.remotestorage.RemoteFile
+import com.moneymanager.remotestorage.RemoteStorageProvider
+import com.moneymanager.remotestorage.RemoteStorageProviderFactory
 import com.moneymanager.test.core.cloud.InMemoryCloud
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 private const val FILE = "money-manager.credentials"
+private const val SETTLED = 10_000L
 
 private class MemoryStorage : VaultStorage {
     private val files = mutableMapOf<String, ByteArray>()
@@ -32,7 +40,7 @@ private class MemoryStorage : VaultStorage {
 
 /** A device with a credentials file of its own, and the cloud that all of them share. */
 private class Keys(
-    cloud: InMemoryCloud,
+    cloud: RemoteStorageProviderFactory,
 ) {
     private val settings = MapSettings()
     val vault = CredentialVaultImpl(MemoryStorage(), { "/home/$it/$FILE" }, settings).also { it.bindToDatabase("jo") }
@@ -51,6 +59,46 @@ private class Keys(
                 .sorted()
 }
 
+/** A cloud that names a revision of each file, as Google Drive does, so that what didn't change isn't looked into. */
+private class Revisioned(
+    private val cloud: InMemoryCloud,
+) : RemoteStorageProviderFactory by cloud {
+    private val revisions = mutableMapOf<String, Int>()
+    var downloads = 0
+        private set
+
+    override fun create(
+        providerId: String,
+        config: String?,
+        subfolder: String?,
+    ): RemoteStorageProvider {
+        val folder = cloud.create(providerId, config, subfolder)
+        return object : RemoteStorageProvider by folder {
+            override suspend fun list() = folder.list().map(::revised)
+
+            override suspend fun stat(fileId: String) = list().firstOrNull { it.id == fileId }
+
+            override suspend fun download(fileId: String): ByteArray {
+                downloads++
+                return folder.download(fileId)
+            }
+
+            override suspend fun upload(
+                fileId: String?,
+                name: String,
+                bytes: ByteArray,
+            ): RemoteFile {
+                val sent = folder.upload(fileId, name, bytes)
+                revisions[sent.id] = revisions.getOrElse(sent.id) { 0 } + 1
+                return revised(sent)
+            }
+        }
+    }
+
+    private fun revised(file: RemoteFile) = file.copy(revisionId = revisions[file.id]?.toString())
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
 class CredentialBackupTest {
     private val cloud = InMemoryCloud()
     private val account = CloudAccount(InMemoryCloud.ID)
@@ -141,5 +189,71 @@ class CredentialBackupTest {
             device.backup.sync()
 
             assertEquals(true, device.backup.state.value is BackupState.Failed)
+        }
+
+    @Test
+    fun only_what_changed_is_sent_or_fetched() =
+        runTest {
+            val named = Revisioned(cloud)
+            val first = Keys(named)
+            first.make()
+            first.backup.turnOn(account)
+            val second = Keys(named)
+            second.make()
+            second.backup.turnOn(account)
+            first.backup.sync()
+            val fetched = named.downloads
+
+            second.backup.sync()
+            assertEquals(fetched, named.downloads)
+            assertEquals(BackupState.UpToDate(joined = true), second.backup.state.value)
+            first.add("Monzo")
+            first.backup.sync()
+            assertEquals(fetched, named.downloads)
+            second.backup.sync()
+
+            assertEquals(listOf("Monzo"), second.connections)
+            assertEquals(BackupState.UpToDate(), second.backup.state.value)
+        }
+
+    @Test
+    fun a_sign_in_that_is_refused_is_asked_for_again() =
+        runTest {
+            val device = Keys(cloud)
+            device.make()
+            device.backup.signInAgain()
+            device.backup.turnOn(account)
+            cloud.signInRefused = true
+
+            device.backup.sync()
+            assertEquals(BackupState.NeedsSignIn("Sign in again"), device.backup.state.value)
+            device.backup.signInAgain()
+
+            assertEquals(BackupState.UpToDate(), device.backup.state.value)
+        }
+
+    @Test
+    fun keeping_up_sends_each_change_and_takes_nobody_to_sign_in() =
+        runTest {
+            val device = Keys(cloud)
+            device.make()
+            device.backup.turnOn(account)
+            backgroundScope.launch { device.backup.keepUp() }
+            device.add("Monzo")
+            advanceUntilIdle()
+            advanceTimeBy(SETTLED)
+
+            val other = Keys(cloud)
+            other.make()
+            other.backup.turnOn(account)
+            assertEquals(listOf("Monzo"), other.connections)
+
+            cloud.signedOut = true
+            val signIns = cloud.signIns
+            device.add("Wise")
+            advanceTimeBy(SETTLED)
+
+            assertEquals(BackupState.NeedsSignIn("Sign in to back the file up"), device.backup.state.value)
+            assertEquals(signIns, cloud.signIns)
         }
 }
