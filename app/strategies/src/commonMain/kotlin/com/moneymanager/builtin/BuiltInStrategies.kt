@@ -17,7 +17,7 @@ import com.moneymanager.domain.model.rules.described
 import com.moneymanager.domain.model.rules.named
 import com.moneymanager.domain.model.rules.text
 
-/** The strategies the app knows before a catalogue is installed: as data, which [StrategyJson] writes to a file. */
+/** The strategies the app knows before a catalogue is installed: as data, which `StrategyJson` writes to a file. */
 val builtInStrategies: List<Strategy> by lazy {
     listOf(
         MONZO_CSV,

@@ -16,7 +16,6 @@ import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.csvimporter.askingForAccount
 import com.moneymanager.csvimporter.compareReadings
-import com.moneymanager.csvimporter.read
 import com.moneymanager.csvimporter.readFile
 import com.moneymanager.database.registerConnection
 import com.moneymanager.domain.model.AccountRecord

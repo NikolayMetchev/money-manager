@@ -50,7 +50,7 @@ private fun typedLine(standing: LineIs) =
 private fun employment(): Value = text("{employer} #{employee}")
 
 /**
- * What [TypedPay.page] writes: pay that a person typed. It gives a payslip or a P60 the identifiers that the strategies for
+ * What `TypedPay.page` writes: pay that a person typed. It gives a payslip or a P60 the identifiers that the strategies for
  * printed ones give, so that a file which arrives later is one with it.
  */
 val TYPED_PAY: Strategy

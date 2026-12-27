@@ -88,7 +88,7 @@ data class StatedWorth(
     val time: Instant,
     val worth: BigDecimal,
     val paidIn: BigDecimal,
-    /** If a person typed it, what [SourceChange.REMOVE] removes it by. */
+    /** If a person typed it, what `SourceChange.REMOVE` removes it by. */
     val typed: SourceKey? = null,
 )
 

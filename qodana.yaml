@@ -78,7 +78,9 @@ exclude:
   # Compose awareness. ktlint (compose ruleset) polices naming in these modules instead.
   - name: FunctionName
     paths:
-      - screens
+      - app/main
+      - app/tui
+      - app/ui
       - app/terminal/src/commonMain/kotlin/com/moneymanager/terminal/TaskProgressView.kt
 
   # [3] — `?: error(...)` inside runMoneyManagerComposeUiTest/use{} lambdas.
@@ -163,6 +165,8 @@ exclude:
     paths:
       - app/main/.editorconfig
       - app/terminal/.editorconfig
+      - app/tui/.editorconfig
+      - app/ui/.editorconfig
 
   # `import kotlinx.serialization.modules.subclassesOfSealed` is used on the next screenful; the
   # linter fails to resolve this experimental serialization API and calls the import unused.
@@ -414,6 +418,13 @@ exclude:
 
   - name: UnusedSymbol
     paths:
+      # [5] - Mappie calls these converters from the code it generates, and FilesSaverLauncher's own launch calls its private
+      # functions, which the scan doesn't resolve. PortableRegex's actual is what every user of the regex module gets.
+      - app/query/src/commonMain/kotlin/com/moneymanager/query/AccountQueries.kt
+      - app/query/src/commonMain/kotlin/com/moneymanager/query/Mappers.kt
+      - app/query/src/commonMain/kotlin/com/moneymanager/query/ToDoQueries.kt
+      - utils/compose/filePicker/src/jvmMain/kotlin/com/moneymanager/compose/filepicker/FilesSaverLauncher.kt
+      - utils/regex/src/jvmAndroidMain/kotlin/com/moneymanager/regex/PortableRegex.kt
       # [5] - the build's own tools and the plugin fixture, whose users the scan doesn't resolve: each constant and
       # function of the two tools is used in its own file, which a java_binary or konanc runs, and the fixture's
       # declarations are used by its tests.

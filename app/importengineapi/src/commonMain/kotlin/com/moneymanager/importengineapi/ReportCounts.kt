@@ -41,7 +41,7 @@ data class AccountBalances(
     val name: String,
     /** What it holds of each asset, also those that don't change. */
     val balances: List<BalanceChange>,
-    /** [checkBalances] of it, before the request and after. */
+    /** `checkBalances` of it, before the request and after. */
     val checksBefore: List<BalanceCheck>,
     val checks: List<BalanceCheck>,
 )
