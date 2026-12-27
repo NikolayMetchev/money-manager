@@ -322,7 +322,7 @@ private fun run(
     val copy = data.resolve("training.db")
     Files.copy(database, copy)
     makeWritable(copy)
-    data.resolve("settings.json").writeText("{\"lastDatabase\":\"" + jsonEscape(copy.toString()) + "\"}\n")
+    data.resolve("settings.json").writeText("{\"v2.lastDatabase\":\"" + jsonEscape(copy.toString()) + "\"}\n")
     val command = listOf(launcher.toString()) + training.args
     val output = run.resolve("output.txt")
     val process =

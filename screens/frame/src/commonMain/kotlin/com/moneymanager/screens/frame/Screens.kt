@@ -1,6 +1,7 @@
 package com.moneymanager.screens.frame
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import com.moneymanager.pages.frame.PageRef
 import com.moneymanager.pages.frame.Place
@@ -68,5 +69,13 @@ class PaneScope internal constructor(
     fun <T> read(
         vararg keys: Any?,
         load: suspend () -> T,
-    ): State<PageRead<T>> = readPage(revision, *keys, read = load)
+    ): State<PageRead<T>> {
+        val tour = LocalStartupTour.current
+        val result = readPage(revision, *keys, read = load)
+        if (tour != null) {
+            val value = result.value
+            LaunchedEffect(value) { if (value is PageRead.Ready) tour.read() }
+        }
+        return result
+    }
 }

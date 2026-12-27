@@ -718,11 +718,11 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   them went with the old app: run it from commit `2b754c5ca`, with `bazel run //test/comparison:real_files`.
 - [ ] **X2. Every box is ticked** in [features](features.md) and [tests](tests.md).
 - [ ] **X3. The programs start the new app:** desktop, Android, browser, `mm` and its terminal. The desktop installer's
-  runtime includes `jdk.accessibility`, without which a screen reader on Windows hears nothing. With the installed app,
-  try Narrator on Windows, VoiceOver on a Mac, TalkBack on a phone and one in the browser.
+  runtime includes `jdk.accessibility`, without which a screen reader on Windows hears nothing. Left: with the installed
+  app, try Narrator on Windows, VoiceOver on a Mac, TalkBack on a phone and one in the browser.
 - [ ] **X4. Every platform:** all labels on one pull request, with installers, the smoke test, and a start no slower than on
-  `main`. The installer's AOT caches and the startup tracking on the Pages site went with the old app: give the new one
-  both (`jpackage_app_image`'s AOT training is still in `bazel/kmp/jpackage`).
+  `main`. The installer has its AOT caches again, trained by the startup probe on the sample database (`app_image_aot`). The
+  startup tracking on the Pages site went with the old app: give the new one that too.
 - [ ] **X5. Lived with.** The owner uses it for real, beside the old one, until nothing is missing. What comes up becomes an
   item here.
 - [x] **X6. The old app is deleted,** with its tests and the checks from G3 and G6. What the comparison expected is kept as
