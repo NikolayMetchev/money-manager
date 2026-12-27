@@ -60,6 +60,7 @@ private val logger = Logger.withTag("Main")
  * creates, that database rather than the one opened last.
  */
 fun main(args: Array<String>) {
+    installLogging()
     // On Linux, AWT's FileDialog uses an in-process GTK file chooser whose text rendering breaks when the JDK's bundled
     // libfreetype clashes with the system GTK's (blank labels, libfreetype errors). Fall back to AWT's own dialog. Must be
     // set before AWT initialises.
@@ -192,7 +193,7 @@ private fun couldNotStart(
     message: String,
     details: String? = null,
 ) {
-    System.err.println(details ?: message)
+    logger.e { "Could not start: ${details ?: message}" }
     if (GraphicsEnvironment.isHeadless()) return
     application(exitProcessOnExit = false) {
         Window(onCloseRequest = ::exitApplication, title = TITLE) { ErrorScreen(message, details) }

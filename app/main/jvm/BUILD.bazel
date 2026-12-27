@@ -41,9 +41,11 @@ kmp_library(
         "@maven_kmp//:kermit",
         "//app/presenter/core",
         "//app/importengineapi",
+        "@maven_kmp//:org_slf4j_slf4j_api",
     ],
     jvm_srcs = glob(["src/main/kotlin/**/*.kt"]),
     plugins = ["compose"],
+    resources = glob(["src/main/resources/**"]),
     visibility = ["//visibility:public"],
 )
 
