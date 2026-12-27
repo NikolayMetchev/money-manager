@@ -182,7 +182,8 @@ class Runs(
 
     /**
      * Downloads what is new, or everything again; with [strategies], of the connections of those strategies only, and with
-     * [connections], of those only.
+     * [connections], of those only. What is new and narrowed to neither is also looked for in the folders, so that one
+     * action brings everything, wherever it is kept.
      */
     fun download(
         full: Boolean = false,
@@ -190,7 +191,11 @@ class Runs(
         connections: Set<String> = emptySet(),
     ) {
         gather("Downloading") { run, scope ->
-            run.prepareDownloads(scope, outside.vault, outside.http(), strategies, full, only = connections)
+            val everywhere = !full && strategies.isEmpty() && connections.isEmpty()
+            val folders = if (everywhere) SetupQueries(ledger.database).folders() else emptyList()
+            val found = folders.takeIf { it.isNotEmpty() }?.let { run.prepareFolders(scope, outside.scanner(device()), it) }
+            val downloaded = run.prepareDownloads(scope, outside.vault, outside.http(), strategies, full, only = connections)
+            if (found == null) downloaded else found + downloaded
         }
     }
 

@@ -29,6 +29,7 @@ flowchart LR
 - **There is one way to add,** whatever it is. The app finds out what sort of file it is.
 - **Any number are added together,** as one change with one report.
 - **One that can't be read never stops the others.** It is left out, and the report says so.
+- **A folder's files are fetched and read many at once,** and each is counted as it is done.
 - **It goes on [in the background](README.md#long-work).** Reading, and then working out what it does, can take a while. Until
   "Add" is chosen nothing is changed, and stopping loses nothing.
 
@@ -355,7 +356,8 @@ Each is one [`ImportRequest`](../import-engine/README.md#ways-in), shown as a re
 | A person | It becomes | Undone by |
 |---|---|---|
 | Adds files, or looks for new ones | `files`, `folderLinks`. With "Keep both", `keepReplacedSources` | Undo: `SourceChange.REMOVE` for each, and `RESTORE` for what they replaced |
-| Downloads what is new, or everything again | `downloads`, from `Connections.prepareDownload(full)` | The same |
+| Downloads what is new | `downloads`, from `Connections.prepareDownload`, and what looking through every folder finds | The same |
+| Downloads everything again | `downloads`, from `Connections.prepareDownload(full)` | The same |
 | Says which account, or which strategy | `SourceFile.account`, or the one strategy given to `readFile` | Reading it again with another |
 | Says "It is one I have" | `Edit.AddFacts` with a `TypedFact.Name` or `AccountId`, or `Edit.InstitutionName` for a name like "Savings" | `RemoveFact`, or `Withdraw` |
 | Reads again | `files`, `downloads`, with the strategies as they are now | Changing the strategy back, and reading again |
@@ -370,6 +372,7 @@ Each is one [`ImportRequest`](../import-engine/README.md#ways-in), shown as a re
   card-2026-06.pdf has them".
 - **Erasing is only offered for a source that was removed.** It says what is lost, that it can't be undone, and that copies of
   the database in the cloud and elsewhere still have it. A file that is still in a folder isn't added from there again.
+- **"Download" brings everything that is new,** from the connections and the folders alike, so that one action is enough.
 - **"Everything again" is a choice under "Download",** with a sentence that it can take long, and that it finds what the
   provider changed long ago.
 - **The credentials file is unlocked where it is needed,** at the first download, and one connection that fails doesn't stop
