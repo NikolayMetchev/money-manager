@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
+import com.moneymanager.core.cloud.BackupState
 import com.moneymanager.pages.database.CredentialsPages
 import com.moneymanager.pages.parts.Outcome
 import com.moneymanager.pages.parts.PageAction
@@ -78,6 +79,7 @@ internal fun PaneScope.CredentialsPane(
             }
             TextAction(PageAction("Change the password…") { changing = true })
         }
+        if (card.exists) BackupSection(pages, ::work)
     }
     if (changing) {
         ChangePasswordDialog({ changing = false }) { password ->
@@ -96,6 +98,76 @@ internal fun PaneScope.CredentialsPane(
                 { another = null },
             ) {
                 Remark(path)
+                PasswordInput(password, { password = it }, "Its password")
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackupSection(
+    pages: CredentialsPages,
+    work: (suspend () -> Outcome) -> Unit,
+) {
+    val state = pages.backupState?.collectAsState()?.value ?: return
+    if (state == BackupState.Off && !pages.canTurnOnBackup) return
+    var asking by remember { mutableStateOf(false) }
+    Section("Backup in the cloud") {
+        Words(
+            when (state) {
+                BackupState.Off -> {
+                    "Off"
+                }
+
+                BackupState.Waiting -> {
+                    "On. It is compared when the file is unlocked"
+                }
+
+                BackupState.Working -> {
+                    "Backing up…"
+                }
+
+                is BackupState.UpToDate -> {
+                    if (state.joined) "Both had changed, so they were joined" else "Up to date"
+                }
+
+                is BackupState.NeedsPassword -> {
+                    if (state.wrong) "That isn't the backup's password" else "The backup has another password, which joins the two"
+                }
+
+                is BackupState.NeedsSignIn -> {
+                    state.why
+                }
+
+                is BackupState.Failed -> {
+                    "Not backed up: ${state.why}"
+                }
+            },
+        )
+        if (state == BackupState.Off) Remark("The file is sent as it is, encrypted, and opens with the same password.")
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (state == BackupState.Off) {
+            TextAction(PageAction("Turn on") { work { pages.turnOnBackup() } })
+        } else {
+            val ready = state != BackupState.Working
+            if (state is BackupState.NeedsPassword) TextAction(PageAction("Type its password…", ready) { asking = true })
+            if (state is BackupState.NeedsSignIn) TextAction(PageAction("Sign in", ready) { work { pages.signInToBackup() } })
+            TextAction(PageAction("Back up now", ready) { work { pages.backUpNow() } })
+            TextAction(PageAction("Stop backing up", ready) { work { pages.turnOffBackup() } })
+        }
+    }
+    if (asking) {
+        var password by remember { mutableStateOf("") }
+        AppDialog("The backup's password", onDismiss = { asking = false }) {
+            Form(
+                PageAction("Join them", password.isNotEmpty()) {
+                    asking = false
+                    work { pages.backUpNow(password) }
+                },
+                { asking = false },
+            ) {
+                Remark("The file on this device then has that password too.")
                 PasswordInput(password, { password = it }, "Its password")
             }
         }

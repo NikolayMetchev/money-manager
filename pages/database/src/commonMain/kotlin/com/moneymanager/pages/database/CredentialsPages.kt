@@ -1,12 +1,16 @@
 package com.moneymanager.pages.database
 
 import com.moneymanager.archive.ArchiveDecryptionException
+import com.moneymanager.core.cloud.BackupState
+import com.moneymanager.core.cloud.CloudAccount
+import com.moneymanager.core.cloud.CredentialBackup
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.credentialvault.CredentialVaultLockedException
 import com.moneymanager.credentialvault.VaultState
 import com.moneymanager.pages.accounts.counted
 import com.moneymanager.pages.parts.Outcome
+import com.moneymanager.remotestorage.RemoteStorageException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 
@@ -25,8 +29,25 @@ data class CredentialsCard(
 /** The page of the credentials file (docs/v2/design/ui/setup-database.md, "Credentials"). */
 class CredentialsPages(
     val vault: CredentialVault,
+    private val backup: CredentialBackup? = null,
+    /** Where a backup goes when it is turned on. Null where there is nothing to sign in with. */
+    private val account: CloudAccount? = null,
 ) {
     val state: StateFlow<VaultState> get() = vault.state
+
+    /** Null where this front end keeps no backup. */
+    val backupState: StateFlow<BackupState>? get() = backup?.state
+
+    val canTurnOnBackup: Boolean get() = account != null
+
+    suspend fun turnOnBackup(): Outcome = attempt { checkNotNull(backup).turnOn(requireNotNull(account)) }
+
+    suspend fun turnOffBackup(): Outcome = attempt { checkNotNull(backup).turnOff() }
+
+    /** [theirPassword] is the backup's, where it has another one. */
+    suspend fun backUpNow(theirPassword: String? = null): Outcome = attempt { checkNotNull(backup).sync(theirPassword) }
+
+    suspend fun signInToBackup(): Outcome = attempt { checkNotNull(backup).signInAgain() }
 
     fun card(state: VaultState): CredentialsCard =
         when (state) {
@@ -89,6 +110,8 @@ class CredentialsPages(
                 Outcome.Refused("The credentials file stays locked, so nothing was changed")
             } catch (_: ArchiveDecryptionException) {
                 Outcome.Refused("That password doesn't open it")
+            } catch (failed: RemoteStorageException) {
+                Outcome.Refused(failed.message.orEmpty())
             } catch (refused: IllegalArgumentException) {
                 Outcome.Refused(refused.message.orEmpty())
             }

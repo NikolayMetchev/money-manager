@@ -1,7 +1,9 @@
 package com.moneymanager.pages.database
 
+import com.moneymanager.core.cloud.BackupState
 import com.moneymanager.core.cloud.CloudAccount
 import com.moneymanager.core.cloud.CloudDatabases
+import com.moneymanager.core.cloud.CredentialBackup
 import com.moneymanager.core.db.FileLedgerStore
 import com.moneymanager.core.db.ownCheck
 import com.moneymanager.core.session.Databases
@@ -309,5 +311,25 @@ class DatabasePagesTest {
 
             assertIs<Outcome.Refused>(pages.useAnother("/test/moved.credentials", TEST_VAULT_PASSWORD))
             assertEquals(Outcome.Saved, pages.useAnother("/test/moved.credentials", "another one"))
+        }
+
+    @Test
+    fun `the credentials file is backed up and no longer`() =
+        runBlocking {
+            val vault = inMemoryCredentialVault()
+            vault.create(checkNotNull(vault.defaultPath()), TEST_VAULT_PASSWORD)
+            val backup = CredentialBackup(vault, InMemoryCloud(), InMemoryLocalSettings())
+            val pages = CredentialsPages(vault, backup, CloudAccount(InMemoryCloud.ID))
+            assertTrue(pages.canTurnOnBackup)
+            assertEquals(BackupState.Off, pages.backupState?.value)
+
+            assertEquals(Outcome.Saved, pages.turnOnBackup())
+            assertEquals(Outcome.Saved, pages.backUpNow())
+            assertEquals(Outcome.Saved, pages.signInToBackup())
+            assertEquals(BackupState.UpToDate(), pages.backupState?.value)
+            assertEquals(Outcome.Saved, pages.turnOffBackup())
+
+            assertEquals(BackupState.Off, pages.backupState?.value)
+            assertFalse(CredentialsPages(vault).canTurnOnBackup)
         }
 }
