@@ -424,6 +424,7 @@ exclude:
   - name: UnusedSymbol
     paths:
       # [1] — the DI modules.
+      - app/di/core/src
       - app/db/di/src
       - app/presenter/accounts/di/src
       - app/presenter/checks/di/src
