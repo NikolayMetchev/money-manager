@@ -17,8 +17,8 @@ private val logger = Logger.withTag("StartupProbe")
  * (`bazel/perf`) and the AOT caches' training run drive the app this way.
  */
 internal class StartupProbe(
-    private val output: Path,
-    private val onDone: () -> Unit,
+    output: Path,
+    onDone: () -> Unit,
 ) {
     private val start = processStart()
     private val reached = linkedMapOf<String, Long>()
