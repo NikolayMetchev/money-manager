@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import com.moneymanager.core.cloud.CloudAccount
 import com.moneymanager.core.cloud.CloudDatabases
 import com.moneymanager.core.cloud.CloudState
+import com.moneymanager.core.cloud.CredentialBackup
 import com.moneymanager.core.db.Ledger
 import com.moneymanager.core.db.LedgerStore
 import com.moneymanager.core.db.ownCheck
@@ -100,6 +101,8 @@ class App(
     internal val memory = DeviceMemory(settings)
     internal val cloud = CloudDatabases(store, settings, providers, { memory.deviceName(platform.deviceName) })
     val databases = Databases(store, settings, cloud)
+
+    internal val backup = CredentialBackup(vault, providers, settings).also { scope.launch(ioDispatcher) { it.keepUp() } }
 
     /** Waits for what is being saved, and asks what to do if that goes wrong. */
     val leaving = Leaving()
@@ -277,7 +280,7 @@ class Session internal constructor(
             DatabaseScreens(
                 databasePages,
                 databasesPages,
-                CredentialsPages(app.vault),
+                CredentialsPages(app.vault, app.backup, app.account ?: app.cloud.binding(ledger.location)?.account),
                 files,
             ),
         )
