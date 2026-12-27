@@ -1,8 +1,8 @@
 package com.moneymanager.presenter.why
 
+import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.observationmatcher.ChosenFact
 import com.moneymanager.presenter.parts.Figure
-import com.moneymanager.query.AccountKey
 
 /** What a person can ask for on the page. Each becomes one request of the engine. */
 sealed interface WhyAction {

@@ -2,9 +2,11 @@ package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.di.repositories
 import com.moneymanager.domain.model.ImportRecord
 import com.moneymanager.domain.model.LineAccount
 import com.moneymanager.domain.model.TransactionIdentifier
+import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importer.MergeOutcome
 import com.moneymanager.importer.categorise
@@ -201,13 +203,20 @@ class SpendingQueriesTest {
             val [current, savings] = listOf("Current", "Savings").map { (database.ownAccount(it).account.key as AccountKey.Linked).id }
             assertIs<MergeOutcome.Merged>(database.mergeEntity(savings, current, NOW.onTestDevice()))
             assertEquals("Current Fees", database.ownAccount("Current").feeAccount?.name)
-            val shown = AccountQueries(database).snapshot().accounts.map { it.account.name }
+            val shown =
+                database.repositories.accounts
+                    .snapshot()
+                    .accounts
+                    .map { it.account.name }
             assertEquals(listOf("Current", "Current Fees", "Current shop", "Savings shop"), shown)
         }
     }
 
     private suspend fun LedgerDatabase.ownAccount(name: String) =
-        AccountQueries(this).snapshot().accounts.single { it.account.name == name }
+        this.repositories.accounts
+            .snapshot()
+            .accounts
+            .single { it.account.name == name }
 }
 
 internal suspend fun LedgerDatabase.recordIn(transaction: Long): Long =

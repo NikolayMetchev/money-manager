@@ -3,13 +3,13 @@ package com.moneymanager.presenter.transactions
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.Ledger
+import com.moneymanager.database.di.repositories
 import com.moneymanager.database.integrityProblems
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.domain.model.accounts.AssetName
 import com.moneymanager.presenter.parts.SaveQueues
 import com.moneymanager.presenter.parts.Saves
-import com.moneymanager.query.AccountKey
-import com.moneymanager.query.AccountQueries
-import com.moneymanager.query.AssetKey
-import com.moneymanager.query.AssetName
 import com.moneymanager.query.DetailQueries
 import com.moneymanager.query.Total
 import com.moneymanager.query.TransactionDetail
@@ -215,7 +215,7 @@ class TransactionPagesTest {
         sample {
             // An account of our own, which money can come back to.
             val own =
-                AccountQueries(database)
+                database.repositories.accounts
                     .snapshot()
                     .accounts
                     .first { it.own }

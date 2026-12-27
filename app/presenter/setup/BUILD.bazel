@@ -30,9 +30,11 @@ kmp_library(
     deps = [
         "//app/apiimporter",
         "//app/csvimporter",
+        "//app/db/di",
         "//app/importdirectory",
         "//app/importengineapi",
         "//app/importer",
+        "//app/model/accounts",
         "//app/model/core",
         "//app/model/rules",
         "//app/presenter/accounts",

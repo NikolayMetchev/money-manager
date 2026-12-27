@@ -5,6 +5,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.presenter.core.Memory
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.core.Place
@@ -16,7 +17,6 @@ import com.moneymanager.presenter.spending.SpendingPages
 import com.moneymanager.presenter.spending.UncategorisedGroupRef
 import com.moneymanager.presenter.spending.UncategorisedRef
 import com.moneymanager.presenter.transactions.TransactionPages
-import com.moneymanager.query.AssetKey
 import com.moneymanager.ui.components.Notice
 import com.moneymanager.ui.components.Theme
 import com.moneymanager.ui.components.Words

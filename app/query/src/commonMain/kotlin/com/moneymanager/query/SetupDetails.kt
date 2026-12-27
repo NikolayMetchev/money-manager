@@ -4,6 +4,14 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.di.repositories
+import com.moneymanager.domain.model.accounts.AccountEntry
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AccountSnapshot
+import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.domain.model.accounts.AssetName
+import com.moneymanager.domain.model.accounts.Identifier
+import com.moneymanager.domain.model.accounts.assetKey
 
 /** An entity as it is after merges, with those merged into it, and what is said of its names and codes. */
 private class Members(
@@ -116,7 +124,7 @@ internal suspend fun personDetail(
             .everyPerson()
             .awaitAsList()
             .firstOrNull { it.id == members.target } ?: return null
-    val snapshot = AccountQueries(database).snapshot()
+    val snapshot = database.repositories.accounts.snapshot()
     val accounts =
         snapshot.accounts.filter { entry -> entry.account.key is AccountKey.Linked && entry.owners.any { it.id == members.target } }
     val [shownName, names] = names(database, members, person.name)
@@ -199,7 +207,7 @@ internal suspend fun assetDetail(
     val asset = SetupQueries(database).assets().firstOrNull { it.id == members.target } ?: return null
     val key = AssetKey.Linked(members.target)
     val holdings =
-        AccountQueries(database)
+        database.repositories.accounts
             .snapshot()
             .accounts
             .filter { it.own }

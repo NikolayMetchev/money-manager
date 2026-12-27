@@ -4,6 +4,9 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.di.repositories
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AccountName
 import com.moneymanager.importengineapi.BalanceCheck
 import com.moneymanager.importer.AccountWorth
 import com.moneymanager.importer.ComparisonReport
@@ -118,7 +121,7 @@ class CheckQueries(
                 .allAccountNames()
                 .awaitAsList()
                 .associate { it.id to it.name }
-        return (ownAccounts(database) - checked)
+        return (database.repositories.accounts.ownAccounts() - checked)
             .mapNotNull { id -> names[id]?.let { AccountName(AccountKey.Linked(id), it) } }
             .sortedBy { it.name.lowercase() }
     }

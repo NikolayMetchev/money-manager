@@ -1,13 +1,13 @@
 package com.moneymanager.presenter.accounts
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.presenter.parts.figure
 import com.moneymanager.presenter.parts.perOne
 import com.moneymanager.presenter.parts.timeText
-import com.moneymanager.query.AccountKey
 import com.moneymanager.query.Filled
 import com.moneymanager.query.OrderDetail
 import com.moneymanager.query.OrderEntry

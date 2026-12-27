@@ -8,6 +8,8 @@ import com.moneymanager.csvimporter.readFile
 import com.moneymanager.database.Ledger
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.SourceKey
+import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.domain.model.accounts.AssetName
 import com.moneymanager.importdirectory.Change
 import com.moneymanager.importdirectory.pdfText
 import com.moneymanager.importdirectory.previewOnCopy
@@ -24,8 +26,6 @@ import com.moneymanager.presenter.parts.Preview
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.presenter.parts.figure
-import com.moneymanager.query.AssetKey
-import com.moneymanager.query.AssetName
 import com.moneymanager.query.CheckQueries
 import com.moneymanager.query.DetailQueries
 import com.moneymanager.query.NetPay

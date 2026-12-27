@@ -2,6 +2,7 @@ package com.moneymanager.tui
 
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.di.repositories
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.AssetRecord
@@ -16,6 +17,9 @@ import com.moneymanager.domain.model.Reading
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.Standing
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AccountRef
+import com.moneymanager.domain.model.accounts.NameMatch
 import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importengineapi.FileBatch
 import com.moneymanager.importengineapi.ImportRequest
@@ -24,10 +28,6 @@ import com.moneymanager.importer.addEntityFacts
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.createEntity
 import com.moneymanager.importer.requireSaved
-import com.moneymanager.query.AccountKey
-import com.moneymanager.query.AccountQueries
-import com.moneymanager.query.AccountRef
-import com.moneymanager.query.NameMatch
 import com.moneymanager.test.database.TestLedgers
 import com.moneymanager.test.database.onTestDevice
 import com.moneymanager.test.database.testLedgers
@@ -52,7 +52,10 @@ internal suspend fun LedgerDatabase.addStatement(payments: List<Paid>) {
 }
 
 internal suspend fun LedgerDatabase.accountId(name: String): Long {
-    val entry = AccountQueries(this).snapshot().resolveAccount(AccountRef.Name(NameMatch.Substring(name)))
+    val entry =
+        this.repositories.accounts
+            .snapshot()
+            .resolveAccount(AccountRef.Name(NameMatch.Substring(name)))
     return (entry.account.key as AccountKey.Linked).id
 }
 

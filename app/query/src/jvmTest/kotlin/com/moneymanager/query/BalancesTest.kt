@@ -1,5 +1,6 @@
 package com.moneymanager.query
 
+import com.moneymanager.database.di.repositories
 import com.moneymanager.database.withInMemoryLedger
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -16,7 +17,7 @@ class BalancesTest {
         val shop: Account,
         val pound: Asset,
     ) {
-        private val accounts = AccountQueries(fixture.database)
+        private val accounts = fixture.database.repositories.accounts
         private val transactions = TransactionQueries(fixture.database)
 
         suspend fun pay(

@@ -21,12 +21,20 @@ private suspend fun Driver.openComparison() {
 
 /** Unfolds everything of the first bucket that holds events which can be counted or ignored. */
 private suspend fun Driver.unfold(view: BucketView) {
-    fun open(words: String) = "▸ $words" !in text()
+    // Each line is waited for, and then seen to be open: the screen draws after the key that opened its parent, and a
+    // line that isn't drawn yet must not be taken for an open one.
+    suspend fun open(words: String) {
+        until("'$words' to fold or unfold") { "▸ $words" in text() || "▾ $words" in text() }
+        if ("▸ $words" in text()) {
+            enter(words)
+            see("▾ $words")
+        }
+    }
     openComparison()
-    if (!open(view.key.bucket.title)) enter(view.key.bucket.title)
+    open(view.key.bucket.title)
     view.groups.forEach { group ->
-        if (!open(group.title)) enter(group.title)
-        group.months.forEach { month -> if (!open("${month.title} (")) enter("${month.title} (") }
+        open(group.title)
+        group.months.forEach { month -> open("${month.title} (") }
     }
 }
 

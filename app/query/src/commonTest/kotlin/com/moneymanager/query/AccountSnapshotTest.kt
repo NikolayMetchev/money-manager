@@ -1,6 +1,23 @@
 package com.moneymanager.query
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.domain.model.accounts.AccountCriteria
+import com.moneymanager.domain.model.accounts.AccountEntry
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AccountName
+import com.moneymanager.domain.model.accounts.AccountRef
+import com.moneymanager.domain.model.accounts.AccountSnapshot
+import com.moneymanager.domain.model.accounts.AmbiguousAccountException
+import com.moneymanager.domain.model.accounts.AmbiguousOwnerException
+import com.moneymanager.domain.model.accounts.Amount
+import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.domain.model.accounts.AssetName
+import com.moneymanager.domain.model.accounts.AssetRef
+import com.moneymanager.domain.model.accounts.NameMatch
+import com.moneymanager.domain.model.accounts.OwnerRef
+import com.moneymanager.domain.model.accounts.PersonName
+import com.moneymanager.domain.model.accounts.UnknownAccountException
+import com.moneymanager.domain.model.accounts.UnknownOwnerException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

@@ -1,10 +1,10 @@
 package com.moneymanager.presenter.transactions
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.presenter.parts.timeText
 import com.moneymanager.presenter.why.called
-import com.moneymanager.query.AccountKey
-import com.moneymanager.query.AssetKey
 import com.moneymanager.query.Corrections
 import com.moneymanager.query.LegDetail
 import com.moneymanager.query.RecordDetail

@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.domain.model.AssetIdentifier
+import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.parts.Standing
@@ -23,7 +24,6 @@ import com.moneymanager.presenter.setup.Holding
 import com.moneymanager.presenter.setup.Option
 import com.moneymanager.presenter.setup.SetupPages
 import com.moneymanager.presenter.transactions.TransactionListRef
-import com.moneymanager.query.AssetKey
 import com.moneymanager.query.TransactionFilter
 import com.moneymanager.ui.components.Answer
 import com.moneymanager.ui.components.AppDialog

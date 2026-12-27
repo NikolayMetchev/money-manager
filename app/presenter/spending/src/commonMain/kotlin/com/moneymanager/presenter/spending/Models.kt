@@ -1,8 +1,8 @@
 package com.moneymanager.presenter.spending
 
+import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.parts.Figure
-import com.moneymanager.query.AssetKey
 import com.moneymanager.query.TransactionFilter
 import kotlinx.datetime.LocalDate
 

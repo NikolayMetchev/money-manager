@@ -4,6 +4,7 @@ import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.database.Ledger
 import com.moneymanager.database.SpacePart
+import com.moneymanager.database.di.repositories
 import com.moneymanager.database.saveCopy
 import com.moneymanager.database.sizeBytes
 import com.moneymanager.database.spaceUsed
@@ -16,7 +17,6 @@ import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.presenter.parts.sizeText
 import com.moneymanager.presenter.status.CloudPages
-import com.moneymanager.query.AccountQueries
 import com.moneymanager.query.StatusQueries
 import com.moneymanager.remotestorage.sync.CloudAccount
 import kotlinx.coroutines.withContext
@@ -78,7 +78,7 @@ class DatabasePages(
         withContext(ioDispatcher) {
             val counts = StatusQueries(ledger.database).status().counts
             val ours =
-                AccountQueries(ledger.database)
+                ledger.database.repositories.accounts
                     .snapshot()
                     .accounts
                     .count { it.own && it.comparison == null }

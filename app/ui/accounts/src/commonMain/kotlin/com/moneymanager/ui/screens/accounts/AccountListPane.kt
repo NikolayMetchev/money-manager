@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.presenter.accounts.AccountItem
 import com.moneymanager.presenter.accounts.AccountList
 import com.moneymanager.presenter.accounts.AccountRef
@@ -22,7 +23,6 @@ import com.moneymanager.presenter.accounts.AddAccountRef
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.core.leftOutByPerson
 import com.moneymanager.presenter.parts.PageAction
-import com.moneymanager.query.AssetKey
 import com.moneymanager.ui.components.AmountText
 import com.moneymanager.ui.components.Empty
 import com.moneymanager.ui.components.FilterBar

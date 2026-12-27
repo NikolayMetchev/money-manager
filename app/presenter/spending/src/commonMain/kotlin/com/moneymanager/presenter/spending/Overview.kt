@@ -1,12 +1,12 @@
 package com.moneymanager.presenter.spending
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.domain.model.accounts.AssetName
 import com.moneymanager.presenter.core.leftOutByPerson
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.dateText
-import com.moneymanager.query.AccountKey
-import com.moneymanager.query.AssetKey
-import com.moneymanager.query.AssetName
 import com.moneymanager.query.CategoryNode
 import com.moneymanager.query.SpendingGaps
 import com.moneymanager.query.SpendingLine

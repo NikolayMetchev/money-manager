@@ -4,6 +4,7 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_export //app/db/core
 # gazelle:kmp_export //app/importer
+# gazelle:kmp_export //app/model/accounts
 # gazelle:kmp_export //utils/bigdecimal
 # gazelle:kmp_keep_dep @maven_kmp//:sqldelight_sqlite_driver jvmTest
 # The speed test makes a ledger of a hundred thousand transactions.
@@ -28,9 +29,11 @@ kmp_library(
     exports = [
         "//app/db/core",
         "//app/importer",
+        "//app/model/accounts",
         "//utils/bigdecimal",
     ],
     deps = [
+        "//app/db/di",
         "//app/db/read/entities",
         "//app/db/read/ledger",
         "//app/db/read/sources",
@@ -38,7 +41,6 @@ kmp_library(
         "//app/importengineapi",
         "//app/model/core",
         "//app/observationmatcher",
-        "//utils/regex",
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:kotlinx_serialization_json",
         "@maven_kmp//:mappie_api",
@@ -64,6 +66,7 @@ kmp_test(
         "//test/app/db",
         "//app/importengineapi",
         "//app/db/schema",
+        "//app/db/di",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],
@@ -79,6 +82,7 @@ kmp_test(
         "js",
     ],
     deps = [
+        "//app/model/accounts",
         "//bazel/kmp/deps:kotlin_test",
         "//utils/bigdecimal",
     ],

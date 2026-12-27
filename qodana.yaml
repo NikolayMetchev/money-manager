@@ -423,6 +423,10 @@ exclude:
       - app/query/src/commonMain/kotlin/com/moneymanager/query/AccountQueries.kt
       - app/query/src/commonMain/kotlin/com/moneymanager/query/Mappers.kt
       - app/query/src/commonMain/kotlin/com/moneymanager/query/ToDoQueries.kt
+      - app/db/repository/src/commonMain/kotlin/com/moneymanager/database/repository/AccountReadRepositoryImpl.kt
+      # [3] - the linter loses the test body (see KotlinUnreachableCode below), so what only that body uses reads as
+      # unused.
+      - app/ui/why/src/jvmTest/kotlin/com/moneymanager/ui/screens/why/WhyScreensTest.kt
       - utils/compose/filePicker/src/jvmMain/kotlin/com/moneymanager/compose/filepicker/FilesSaverLauncher.kt
       - utils/regex/src/jvmAndroidMain/kotlin/com/moneymanager/regex/PortableRegex.kt
       # [5] - the build's own tools and the plugin fixture, whose users the scan doesn't resolve: each constant and

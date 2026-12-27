@@ -7,7 +7,6 @@ import com.moneymanager.database.sql.read.ledger.ChangeEntities
 import com.moneymanager.database.sql.read.ledger.ComparisonAccountsOfAccount
 import com.moneymanager.database.sql.read.ledger.CoverageStatements
 import com.moneymanager.database.sql.read.ledger.EveryIdentifier
-import com.moneymanager.database.sql.read.ledger.EveryPerson
 import com.moneymanager.database.sql.read.ledger.FactSources
 import com.moneymanager.database.sql.read.ledger.InstitutionNamesOfAccount
 import com.moneymanager.database.sql.read.ledger.ItemEntities
@@ -25,6 +24,7 @@ import com.moneymanager.database.sql.read.sources.ConnectionProblems
 import com.moneymanager.database.sql.read.sources.OrderAttributes
 import com.moneymanager.database.sql.read.sources.WaitingAccountFiles
 import com.moneymanager.database.sql.schema.entities.Category
+import com.moneymanager.domain.model.accounts.Identifier
 import kotlinx.datetime.LocalDate
 import tech.mappie.api.ObjectMappie
 
@@ -41,15 +41,22 @@ internal object AboutComparisonMapper : ObjectMappie<ComparisonAccountsOfAccount
 
 internal object GiverMapper : ObjectMappie<FactSources, Giver>()
 
-internal object EntityAttributeMapper : ObjectMappie<EntityAttributes, Identifier>()
+// Written out: in Kotlin/Wasm, Mappie cannot map between two types of other modules.
+internal object EntityAttributeMapper {
+    fun map(from: EntityAttributes): Identifier = Identifier(from.type, from.value_)
+}
 
-internal object TransactionAttributeMapper : ObjectMappie<TransactionAttributes, Identifier>()
+internal object TransactionAttributeMapper {
+    fun map(from: TransactionAttributes): Identifier = Identifier(from.type, from.value_)
+}
 
-internal object OrderAttributeMapper : ObjectMappie<OrderAttributes, Identifier>()
+internal object OrderAttributeMapper {
+    fun map(from: OrderAttributes): Identifier = Identifier(from.type, from.value_)
+}
 
-internal object EveryIdentifierMapper : ObjectMappie<EveryIdentifier, Identifier>()
-
-internal object PersonNameMapper : ObjectMappie<EveryPerson, PersonName>()
+internal object EveryIdentifierMapper {
+    fun map(from: EveryIdentifier): Identifier = Identifier(from.type, from.value_)
+}
 
 internal object CategoryNameMapper : ObjectMappie<Category, CategoryName>()
 

@@ -1,10 +1,10 @@
 package com.moneymanager.presenter.spending
 
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AssetName
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.dateText
-import com.moneymanager.query.AccountKey
-import com.moneymanager.query.AssetName
 import com.moneymanager.query.CategoryName
 import com.moneymanager.query.UNIDENTIFIED_ACCOUNT
 import com.moneymanager.query.UnexplainedGroup

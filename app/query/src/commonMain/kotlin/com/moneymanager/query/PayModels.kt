@@ -1,6 +1,9 @@
 package com.moneymanager.query
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.domain.model.accounts.AccountName
+import com.moneymanager.domain.model.accounts.Amount
+import com.moneymanager.domain.model.accounts.AssetName
 import com.moneymanager.importer.MissingPayslip
 import kotlinx.datetime.LocalDate
 

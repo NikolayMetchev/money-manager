@@ -1,10 +1,10 @@
 package com.moneymanager.presenter.pay
 
+import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.core.leftOutByPerson
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.dateText
-import com.moneymanager.query.AccountKey
 import com.moneymanager.query.PayJob
 import com.moneymanager.query.PayOverview
 import com.moneymanager.query.PayRow

@@ -2,7 +2,10 @@ package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.di.repositories
 import com.moneymanager.database.feeAccountsInForce
+import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.domain.model.accounts.AssetName
 
 /** What came in and went out in one asset. */
 data class Total(
@@ -54,7 +57,13 @@ suspend fun TransactionQueries.totals(filter: TransactionFilter = TransactionFil
     database.transactionWithResult {
         if (filter.notCounted) return@transactionWithResult TransactionTotals(0, emptyList())
         val matching = TransactionMatching.of(database, filter)
-        val own = if (filter.people.isEmpty()) ownAccounts(database) else accountsOwnedBy(database, filter.people)
+        val own =
+            if (filter.people.isEmpty()) {
+                database.repositories.accounts.ownAccounts()
+            } else {
+                database.repositories.accounts
+                    .accountsOwnedBy(filter.people)
+            }
         val fees = database.feeAccountsInForce().values.toSet()
         val assets = mutableMapOf<AssetKey, AssetName>()
         val cameIn = mutableMapOf<AssetKey, BigDecimal>()

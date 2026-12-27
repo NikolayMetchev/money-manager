@@ -10,7 +10,10 @@ import app.cash.sqldelight.db.SqlPreparedStatement
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.di.repositories
 import com.moneymanager.database.sql.schema.MoneyManagerDatabase
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.PeriodLength
 import com.moneymanager.importer.explainTransaction
 import com.moneymanager.test.database.insertTestChange
 import kotlinx.coroutines.test.runTest
@@ -229,7 +232,7 @@ class QuerySpeedTest {
 
     private suspend fun everything(database: LedgerDatabase) {
         timed("what is covered", Limits.EVERYTHING) { SourceQueries(database).coverage() }
-        val accounts = timed("accounts", Limits.EVERYTHING) { AccountQueries(database).snapshot() }
+        val accounts = timed("accounts", Limits.EVERYTHING) { database.repositories.accounts.snapshot() }
         assertEquals(PAYEES + 1, accounts.accounts.count { it.comparison == null })
         val spending = SpendingQueries(database)
         timed("spending, one month", Limits.EVERYTHING) { spending.period(LocalDate(2025, 3, 1), LocalDate(2025, 3, 31)) }
@@ -286,7 +289,7 @@ class QuerySpeedTest {
                     .first { it.account.name == "Current" }
                     .account.key as AccountKey.Linked
             ).id
-        val own = AccountQueries(database)
+        val own = database.repositories.accounts
         timed("one account", Limits.ACCOUNT_PART) { own.account(account)!! }
         timed("periods of an account", Limits.ACCOUNT_PART) { own.periods(AccountKey.Linked(account), PeriodLength.MONTH) }
         timed("about an account", Limits.PART) { DetailQueries(database).entity(account)!! }

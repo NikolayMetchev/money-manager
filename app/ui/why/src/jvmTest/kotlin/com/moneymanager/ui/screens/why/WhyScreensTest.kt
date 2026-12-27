@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.presenter.accounts.AccountRef
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.core.Place
@@ -18,7 +19,6 @@ import com.moneymanager.presenter.core.TransactionRef
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.why.TransactionWhy
 import com.moneymanager.presenter.why.WhyPages
-import com.moneymanager.query.AccountKey
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
 import com.moneymanager.test.database.onTestDevice

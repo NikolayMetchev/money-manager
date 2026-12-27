@@ -3,6 +3,14 @@ package com.moneymanager.query
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.di.repositories
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AccountName
+import com.moneymanager.domain.model.accounts.Amount
+import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.domain.model.accounts.AssetName
+import com.moneymanager.domain.model.accounts.accountKey
+import com.moneymanager.domain.model.accounts.assetKey
 import com.moneymanager.observationmatcher.fromLedgerUnits
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -501,7 +509,7 @@ internal suspend fun legLines(
     database: LedgerDatabase,
     transactions: List<Long>,
 ): Map<Long, List<LegLine>> {
-    val told = toldApart(database)
+    val told = database.repositories.accounts.toldApart()
     val parts =
         transactions
             .chunked(IN_LIMIT)

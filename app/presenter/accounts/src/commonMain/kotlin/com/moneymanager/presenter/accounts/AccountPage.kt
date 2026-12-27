@@ -2,6 +2,11 @@ package com.moneymanager.presenter.accounts
 
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.domain.model.SourceKey
+import com.moneymanager.domain.model.accounts.AccountEntry
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AccountPeriod
+import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.domain.model.accounts.AssetName
 import com.moneymanager.importengineapi.AccountSuggestion
 import com.moneymanager.importengineapi.BalanceCheck
 import com.moneymanager.importengineapi.SameAccountReason
@@ -11,11 +16,6 @@ import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.Standing
 import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.presenter.transactions.PaymentForm
-import com.moneymanager.query.AccountEntry
-import com.moneymanager.query.AccountKey
-import com.moneymanager.query.AccountPeriod
-import com.moneymanager.query.AssetKey
-import com.moneymanager.query.AssetName
 import kotlin.time.Instant
 
 /** Something that can be done about a line of the verdict. The screen says how. */

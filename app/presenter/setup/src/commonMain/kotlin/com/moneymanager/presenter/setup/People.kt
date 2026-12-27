@@ -1,6 +1,9 @@
 package com.moneymanager.presenter.setup
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.domain.model.accounts.AccountEntry
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.Amount
 import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.accounts.AccountRef
 import com.moneymanager.presenter.accounts.assetOrder
@@ -14,9 +17,6 @@ import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.why.FactSource
 import com.moneymanager.presenter.why.according
 import com.moneymanager.presenter.why.sourcesOf
-import com.moneymanager.query.AccountEntry
-import com.moneymanager.query.AccountKey
-import com.moneymanager.query.Amount
 import com.moneymanager.query.PersonDetail
 import com.moneymanager.query.PersonEntry
 import com.moneymanager.query.PersonPayment

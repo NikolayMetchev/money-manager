@@ -5,6 +5,7 @@ import com.moneymanager.csvimporter.SHARED_WITH_ME
 import com.moneymanager.csvimporter.pathsInside
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.Device
+import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.importer.addDriveFolder
 import com.moneymanager.importer.addLocalFolder
 import com.moneymanager.importer.folderName
@@ -17,7 +18,6 @@ import com.moneymanager.importer.removeFolder
 import com.moneymanager.importer.setFolderAccount
 import com.moneymanager.importer.setFolderUnasked
 import com.moneymanager.importfilesource.ImportFileSource
-import com.moneymanager.query.AccountKey
 import com.moneymanager.query.FolderEntry
 import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.SourceItem

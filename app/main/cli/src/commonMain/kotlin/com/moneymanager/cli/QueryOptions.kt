@@ -6,13 +6,13 @@ import com.github.ajalt.clikt.parameters.options.convert
 import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.multiple
 import com.github.ajalt.clikt.parameters.options.option
-import com.moneymanager.query.AccountKey
-import com.moneymanager.query.AccountRef
-import com.moneymanager.query.AssetKey
-import com.moneymanager.query.AssetRef
-import com.moneymanager.query.NameMatch
-import com.moneymanager.query.OwnerRef
-import com.moneymanager.query.UnresolvedReferenceException
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AccountRef
+import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.domain.model.accounts.AssetRef
+import com.moneymanager.domain.model.accounts.NameMatch
+import com.moneymanager.domain.model.accounts.OwnerRef
+import com.moneymanager.domain.model.accounts.UnresolvedReferenceException
 
 // The options that commands share. Each only parses; what a value matches is app/query' call, so every front end agrees.
 

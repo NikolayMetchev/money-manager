@@ -1,11 +1,11 @@
 package com.moneymanager.presenter.accounts
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.domain.model.accounts.Amount
+import com.moneymanager.domain.model.accounts.AssetName
 import com.moneymanager.importengineapi.BalanceCheck
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.Standing
-import com.moneymanager.query.Amount
-import com.moneymanager.query.AssetName
 
 /** What an account holds, or held, of one asset. */
 data class Holding(

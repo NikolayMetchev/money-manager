@@ -1,6 +1,9 @@
 package com.moneymanager.query
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.domain.model.accounts.AccountEntry
+import com.moneymanager.domain.model.accounts.AssetName
+import com.moneymanager.domain.model.accounts.Identifier
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 

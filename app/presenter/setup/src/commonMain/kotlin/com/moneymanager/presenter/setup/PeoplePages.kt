@@ -2,7 +2,9 @@ package com.moneymanager.presenter.setup
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.database.Ledger
+import com.moneymanager.database.di.repositories
 import com.moneymanager.domain.model.ChangeStamp
+import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.importengineapi.Edit
 import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importengineapi.Setting
@@ -10,8 +12,6 @@ import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.accounts.Saving
 import com.moneymanager.presenter.accounts.counted
 import com.moneymanager.presenter.parts.Outcome
-import com.moneymanager.query.AccountKey
-import com.moneymanager.query.AccountQueries
 import com.moneymanager.query.SetupQueries
 
 /** The list of people and the page of each. */
@@ -55,7 +55,7 @@ class PeoplePages internal constructor(
                 ?.accounts
                 .orEmpty()
                 .mapTo(mutableSetOf()) { it.account.key }
-        return AccountQueries(database)
+        return database.repositories.accounts
             .snapshot()
             .accounts
             .mapNotNull { entry ->

@@ -3,7 +3,10 @@ package com.moneymanager.presenter.transactions
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.Ledger
+import com.moneymanager.database.di.repositories
 import com.moneymanager.domain.model.ChangeStamp
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.importdirectory.Change
 import com.moneymanager.importdirectory.applyUnlessMoreOnCopy
 import com.moneymanager.importdirectory.previewOnCopy
@@ -24,9 +27,6 @@ import com.moneymanager.presenter.parts.typedAmount
 import com.moneymanager.presenter.parts.typedDate
 import com.moneymanager.presenter.why.called
 import com.moneymanager.presenter.why.consequences
-import com.moneymanager.query.AccountKey
-import com.moneymanager.query.AccountQueries
-import com.moneymanager.query.AssetKey
 import com.moneymanager.query.CategoryName
 import com.moneymanager.query.CategoryNode
 import com.moneymanager.query.DetailQueries
@@ -145,7 +145,7 @@ class TransactionPages(
     suspend fun choices(): Choices =
         withContext(dispatcher) {
             val accounts =
-                AccountQueries(database)
+                database.repositories.accounts
                     .snapshot()
                     .accounts
                     .filter { it.comparison == null }
@@ -208,7 +208,7 @@ class TransactionPages(
             val shape = Shape(detail)
             val now = (form.gave + form.received).associateBy { it.leg }
             val own =
-                AccountQueries(database)
+                database.repositories.accounts
                     .snapshot()
                     .accounts
                     .filter { it.own }

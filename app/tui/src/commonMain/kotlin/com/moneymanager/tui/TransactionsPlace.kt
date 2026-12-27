@@ -5,12 +5,12 @@ import androidx.compose.runtime.LaunchedEffect
 import com.jakewharton.mosaic.layout.KeyEvent
 import com.jakewharton.mosaic.ui.Color
 import com.jakewharton.mosaic.ui.TextStyle
+import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.presenter.core.PersonChoice
 import com.moneymanager.presenter.core.filteredPeople
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.transactions.ListModel
 import com.moneymanager.presenter.transactions.RowModel
-import com.moneymanager.query.AssetKey
 import com.moneymanager.query.TransactionFilter
 
 private const val NEAR = 5

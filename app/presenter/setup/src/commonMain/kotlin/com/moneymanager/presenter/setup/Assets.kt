@@ -3,6 +3,10 @@ package com.moneymanager.presenter.setup
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.AssetKind
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.Amount
+import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.domain.model.accounts.AssetName
 import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.accounts.AccountRef
 import com.moneymanager.presenter.accounts.dayText
@@ -12,12 +16,8 @@ import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.matchesQuery
 import com.moneymanager.presenter.why.according
 import com.moneymanager.presenter.why.sourcesOf
-import com.moneymanager.query.AccountKey
-import com.moneymanager.query.Amount
 import com.moneymanager.query.AssetDetail
 import com.moneymanager.query.AssetHeld
-import com.moneymanager.query.AssetKey
-import com.moneymanager.query.AssetName
 
 data class AssetRow(
     val id: Long,

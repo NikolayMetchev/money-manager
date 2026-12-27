@@ -4,7 +4,11 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.Ledger
+import com.moneymanager.database.di.repositories
 import com.moneymanager.domain.model.ChangeStamp
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.domain.model.accounts.PeriodLength
 import com.moneymanager.importengineapi.Edit
 import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importengineapi.ImportRequest
@@ -16,14 +20,10 @@ import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.suggestions
 import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.todo.ToDoPages
-import com.moneymanager.query.AccountKey
-import com.moneymanager.query.AccountQueries
 import com.moneymanager.query.AssetEntry
-import com.moneymanager.query.AssetKey
 import com.moneymanager.query.CheckQueries
 import com.moneymanager.query.DetailQueries
 import com.moneymanager.query.OrderQueries
-import com.moneymanager.query.PeriodLength
 import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.TransactionQueries
 import kotlinx.coroutines.withContext
@@ -61,7 +61,7 @@ class AccountsPages(
     internal val stamp: () -> ChangeStamp,
 ) {
     val database = ledger.database
-    internal val accounts = AccountQueries(database)
+    internal val accounts = database.repositories.accounts
     private val checks = CheckQueries(database)
     internal val details = DetailQueries(database)
     internal val transactions = TransactionQueries(database)

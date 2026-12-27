@@ -4,7 +4,11 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.accountLocationsInForce
+import com.moneymanager.database.di.repositories
 import com.moneymanager.database.feeAccountsInForce
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AccountName
+import com.moneymanager.domain.model.accounts.Identifier
 
 /** Who says a fact: files and connections by name, and whether a person typed it too. */
 data class Said(
@@ -139,7 +143,7 @@ internal suspend fun accountAbout(
             .holidayCalendars()
             .awaitAsList()
             .associate { it.id to it.name }
-    val told = toldApart(database)
+    val told = database.repositories.accounts.toldApart()
     return AccountAbout(
         target,
         name,

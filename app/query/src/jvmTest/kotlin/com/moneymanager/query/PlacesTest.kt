@@ -3,7 +3,9 @@ package com.moneymanager.query
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.di.repositories
 import com.moneymanager.database.withInMemoryLedger
+import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.AssetRecord
@@ -18,6 +20,12 @@ import com.moneymanager.domain.model.Reading
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.domain.model.Standing
+import com.moneymanager.domain.model.accounts.AccountCriteria
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AccountRef
+import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.domain.model.accounts.NameMatch
+import com.moneymanager.domain.model.accounts.OwnerRef
 import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importengineapi.FileBatch
 import com.moneymanager.importengineapi.ImportRequest
@@ -91,13 +99,15 @@ class PlacesTest {
     }
 
     private suspend fun LedgerDatabase.account(name: String) =
-        AccountQueries(this).snapshot().resolveAccount(AccountRef.Name(NameMatch.Substring(name)))
+        this.repositories.accounts
+            .snapshot()
+            .resolveAccount(AccountRef.Name(NameMatch.Substring(name)))
 
     @Test
     fun `accounts named only by a removed file disappear and return with the same ids`(): Unit =
         imported { database ->
             val before =
-                AccountQueries(database)
+                database.repositories.accounts
                     .snapshot()
                     .accounts
                     .map { it.account.key }
@@ -109,7 +119,7 @@ class PlacesTest {
                 ).requireSaved()
             assertEquals(
                 setOf(AccountKey.Linked(typed)),
-                AccountQueries(database)
+                database.repositories.accounts
                     .snapshot()
                     .accounts
                     .map { it.account.key }
@@ -123,12 +133,47 @@ class PlacesTest {
                 ).requireSaved()
             assertEquals(
                 before + AccountKey.Linked(typed),
-                AccountQueries(database)
+                database.repositories.accounts
                     .snapshot()
                     .accounts
                     .map { it.account.key }
                     .toSet(),
             )
+        }
+
+    @Test
+    fun `asking for a person keeps what their accounts had`(): Unit =
+        imported { database ->
+            val current = (database.account("Current").account.key as AccountKey.Linked).id
+            val jo = database.createEntity(EntityKind.PERSON, "Jo Bloggs", AT.onTestDevice())
+            database.addEntityFacts(current, listOf(TypedFact.Owner(jo)), AT.onTestDevice())
+
+            assertEquals(
+                setOf(current),
+                database.repositories.accounts.accountsOwnedBy(setOf(jo)),
+            )
+            val queries = TransactionQueries(database)
+            val theirs = TransactionFilter(people = setOf(jo))
+            assertEquals(2, queries.page(theirs, limit = 10).rows.size)
+            assertEquals(queries.totals(), queries.totals(theirs))
+            val march = listOf(DateSpan(LocalDate(2026, 3, 1), LocalDate(2026, 3, 31)))
+            val spending = SpendingQueries(database)
+            assertEquals(spending.periods(march), spending.periods(march, setOf(jo)))
+            assertEquals(emptyList(), queries.page(TransactionFilter(asset = AssetKey.Named("XYZ")), limit = 10).rows)
+        }
+
+    @Test
+    fun `accounts of one name are told apart by their numbers`(): Unit =
+        imported { database ->
+            val shop = (database.account("Shop").account.key as AccountKey.Linked).id
+            val employer = (database.account("Employer").account.key as AccountKey.Linked).id
+
+            fun number(digits: String) = TypedFact.AccountId(AccountIdentifier.BankAccount("GB", "000000", digits))
+            database.addEntityFacts(shop, listOf(number("00001111")), AT.onTestDevice())
+            database.addEntityFacts(employer, listOf(number("00002222")), AT.onTestDevice())
+            database.renameEntity(employer, "Shop", AT.onTestDevice())
+
+            assertEquals(mapOf(shop to "··1111", employer to "··2222"), database.repositories.accounts.toldApart())
         }
 
     @Test
@@ -145,7 +190,7 @@ class PlacesTest {
             val renamed = database.account("Main")
             assertEquals(listOf("Jo Bloggs"), renamed.owners.map { it.name })
             assertEquals(listOf("Current"), renamed.otherNames)
-            val snapshot = AccountQueries(database).snapshot()
+            val snapshot = database.repositories.accounts.snapshot()
             assertEquals(listOf(renamed), snapshot.filter(AccountCriteria(owners = setOf(OwnerRef.Name("jo bloggs")))))
             assertEquals(
                 listOf("Main"),
@@ -167,7 +212,7 @@ class PlacesTest {
                     .awaitAsList()
                     .single()
             database.write.reconciliationQueries.addComparisonAccount(comparison.id, "Current")
-            val snapshot = AccountQueries(database).snapshot()
+            val snapshot = database.repositories.accounts.snapshot()
             val current = snapshot.filter(AccountCriteria()).single { it.account.name == "Current" }
             assertNull(current.comparison)
             val theirs = snapshot.filter(AccountCriteria(includeComparison = true)).single { it.comparison != null }

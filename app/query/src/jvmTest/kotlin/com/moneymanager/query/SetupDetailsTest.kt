@@ -1,6 +1,7 @@
 package com.moneymanager.query
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.database.di.repositories
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.Fact
 import com.moneymanager.domain.model.ImportLine
@@ -53,7 +54,7 @@ class SetupDetailsTest {
                     .single()
                     .id
             val theirs =
-                AccountQueries(database)
+                database.repositories.accounts
                     .snapshot()
                     .accounts
                     .first { it.account.name == "Sam Bloggs" }

@@ -2,8 +2,8 @@ package com.moneymanager.presenter.history
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.query.AccountKey
-import com.moneymanager.query.AccountQueries
+import com.moneymanager.database.di.repositories
+import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.query.ChangeFacts
 import com.moneymanager.query.ChangeFilter
 import com.moneymanager.query.ChangeQueries
@@ -50,7 +50,7 @@ class HistoryPages(
 
     /** What the filters can be set to. */
     suspend fun choices(): HistoryChoices {
-        val accounts = AccountQueries(database).snapshot()
+        val accounts = database.repositories.accounts.snapshot()
         val setup = SetupQueries(database)
         val gone = queries.goneEntities().map { Pick(it.first, it.second) }
         val goneIds = gone.mapTo(mutableSetOf()) { it.id }

@@ -2,6 +2,9 @@ package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.di.repositories
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AccountName
 
 /** What of a [TransactionFilter] the date index can't answer, asked of one batch of the list at a time. */
 internal class TransactionMatching private constructor(
@@ -82,7 +85,7 @@ internal class TransactionMatching private constructor(
             filter: TransactionFilter,
         ): TransactionMatching? {
             if (!filter.narrows) return null
-            val owned = if (filter.people.isEmpty()) emptySet() else accountsOwnedBy(database, filter.people)
+            val owned = if (filter.people.isEmpty()) emptySet() else database.repositories.accounts.accountsOwnedBy(filter.people)
             val wanted = (filter.category as? CategoryFilter.Of)?.category
             val categories = wanted?.let { SpendingQueries(database).categories().withAllIn(it) }
             return TransactionMatching(database, filter, owned, categories.orEmpty())

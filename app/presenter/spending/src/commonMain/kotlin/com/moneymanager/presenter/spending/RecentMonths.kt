@@ -2,8 +2,8 @@ package com.moneymanager.presenter.spending
 
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.presenter.parts.Figure
-import com.moneymanager.query.AssetKey
 import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.SpendingQueries
 import com.moneymanager.query.withAllIn

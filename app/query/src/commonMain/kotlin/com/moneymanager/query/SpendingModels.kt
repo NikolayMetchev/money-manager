@@ -1,6 +1,8 @@
 package com.moneymanager.query
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.domain.model.accounts.AccountName
+import com.moneymanager.domain.model.accounts.AssetName
 import kotlinx.datetime.LocalDate
 
 /** The days from [from] to [to], both included. */

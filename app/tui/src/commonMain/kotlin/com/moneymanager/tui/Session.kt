@@ -8,6 +8,7 @@ import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.Ledger
 import com.moneymanager.database.ownCheck
 import com.moneymanager.domain.model.ChangeStamp
+import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.presenter.accounts.AccountRef
 import com.moneymanager.presenter.accounts.AccountsPages
 import com.moneymanager.presenter.accounts.MergeRef
@@ -48,7 +49,6 @@ import com.moneymanager.presenter.transactions.TransactionPages
 import com.moneymanager.presenter.why.WhyPages
 import com.moneymanager.presenter.wizard.StartPages
 import com.moneymanager.presenter.wizard.WizardPages
-import com.moneymanager.query.AccountKey
 import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.TransactionFilter
 import com.moneymanager.query.TransactionQueries

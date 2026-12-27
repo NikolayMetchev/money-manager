@@ -1,10 +1,10 @@
 package com.moneymanager.presenter.spending
 
 import com.moneymanager.bigdecimal.BigDecimal
-import com.moneymanager.query.AccountKey
-import com.moneymanager.query.AccountName
-import com.moneymanager.query.AssetKey
-import com.moneymanager.query.AssetName
+import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.domain.model.accounts.AccountName
+import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.domain.model.accounts.AssetName
 import com.moneymanager.query.BankCategory
 import com.moneymanager.query.CategoryName
 import com.moneymanager.query.UnexplainedGroup
