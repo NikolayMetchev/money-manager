@@ -133,6 +133,26 @@ class CredentialsPromptTest {
         }
 
     @Test
+    fun without_a_chooser_the_path_of_a_file_that_is_there_is_typed() =
+        runComposeUiTest {
+            val vault = inMemoryCredentialVault()
+            val elsewhere = "elsewhere.credentials"
+            vault.create(elsewhere, TEST_VAULT_PASSWORD)
+            vault.bindToDatabase("another database")
+            var outcome: Result<Unit>? = null
+            showPromptFor(vault) { outcome = it }
+
+            onNodeWithText("Open an existing file…").performClick()
+            type("File", elsewhere)
+            type("Password", TEST_VAULT_PASSWORD)
+            onNodeWithText("Unlock").performClick()
+            waitUntil(timeoutMillis = SLOW) { outcome != null }
+            waitForIdle()
+
+            assertEquals(VaultState.Unlocked(elsewhere, checkNotNull(vault.bundleOrNull())), vault.state.value)
+        }
+
+    @Test
     fun cancelling_fails_the_request_and_leaves_no_file() =
         runComposeUiTest {
             val vault = inMemoryCredentialVault()
