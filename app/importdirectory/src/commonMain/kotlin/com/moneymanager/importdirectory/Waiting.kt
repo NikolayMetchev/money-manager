@@ -8,6 +8,7 @@ import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.Fact
 import com.moneymanager.importengineapi.EntityKind
+import com.moneymanager.importer.awaitAccount
 import com.moneymanager.importer.createEntity
 import com.moneymanager.importer.setFolderAccount
 import com.moneymanager.query.FolderEntry
@@ -18,10 +19,7 @@ import kotlin.time.Clock
 internal suspend fun LedgerDatabase.keepWaitingForAccount(question: Question) {
     if (question.folder != null || question.reason() != ACCOUNT_NOT_CHOSEN) return
     val source = read.filesQueries.fileByChecksum(question.sourceKey().value).awaitAsOneOrNull() ?: return
-    transaction {
-        write.filesQueries.awaitAccount(source)
-        write.ledgerQueries.renewMark()
-    }
+    awaitAccount(source)
 }
 
 /**

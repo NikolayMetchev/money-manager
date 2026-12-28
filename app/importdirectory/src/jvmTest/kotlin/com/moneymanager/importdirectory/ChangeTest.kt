@@ -1,5 +1,6 @@
 package com.moneymanager.importdirectory
 
+import com.moneymanager.database.writer.write
 import com.moneymanager.importengineapi.Edit
 import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importengineapi.ImportRequest

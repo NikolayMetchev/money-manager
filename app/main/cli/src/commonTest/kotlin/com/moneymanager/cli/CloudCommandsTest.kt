@@ -1,6 +1,6 @@
 package com.moneymanager.cli
 
-import com.moneymanager.database.saveImportStrategy
+import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.remotestorage.sync.CLOUD_FOLDER
 import kotlinx.serialization.json.Json
 import kotlin.test.Test

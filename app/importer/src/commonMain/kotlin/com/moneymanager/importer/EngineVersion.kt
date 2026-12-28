@@ -3,7 +3,7 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.dropUnalteredVersions
+import com.moneymanager.database.writer.write
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.importengineapi.ImportReport
 import com.moneymanager.importengineapi.ImportRequest

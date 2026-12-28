@@ -5,6 +5,7 @@ import com.moneymanager.csvimporter.StrategyException
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.csvimporter.fileChecksum
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.importer.setLibraryBaseline
 import com.moneymanager.remotestorage.RemoteFile
 import com.moneymanager.remotestorage.RemoteStorageProvider
 
@@ -93,24 +94,19 @@ class StrategyLibrary(
 
     private suspend fun remove(pair: Entry) {
         folder.delete(requireNotNull(pair.remote).id)
-        database.write.strategiesQueries.forgetLibraryBaseline(pair.name)
+        database.setLibraryBaseline(pair.name, null)
     }
 
     private suspend fun removeHere(name: String) {
         files.remove(name)
-        database.write.strategiesQueries.forgetLibraryBaseline(name)
+        database.setLibraryBaseline(name, null)
     }
 
     private suspend fun agree(
         name: String,
         copy: StoredStrategy.Readable?,
     ) {
-        val queries = database.write.strategiesQueries
-        if (copy == null) {
-            queries.forgetLibraryBaseline(name)
-        } else {
-            queries.saveLibraryBaseline(name, fileChecksum(copy.file.encodeToByteArray()))
-        }
+        database.setLibraryBaseline(name, copy?.let { fileChecksum(it.file.encodeToByteArray()) })
     }
 
     private class Entry(

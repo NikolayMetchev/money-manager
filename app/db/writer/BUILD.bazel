@@ -1,0 +1,39 @@
+load("//bazel/kmp:defs.bzl", "kmp_library")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_export //app/db/write/decisions
+# gazelle:kmp_export //app/db/write/entities
+# gazelle:kmp_export //app/db/write/ledger
+# gazelle:kmp_export //app/db/write/sources
+# gazelle:kmp_visibility //app/importer:__pkg__ //test/app/db:__pkg__
+
+kmp_library(
+    name = "writer",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    visibility = [
+        "//app/importer:__pkg__",
+        "//test/app/db:__pkg__",
+    ],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    exports = [
+        "//app/db/write/decisions",
+        "//app/db/write/entities",
+        "//app/db/write/ledger",
+        "//app/db/write/sources",
+    ],
+    deps = [
+        "//app/db/core",
+        "@maven_kmp//:sqldelight_runtime",
+    ],
+)

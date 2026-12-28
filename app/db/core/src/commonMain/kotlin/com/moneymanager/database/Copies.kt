@@ -2,6 +2,7 @@ package com.moneymanager.database
 
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.coroutines.runCatchingCancellable
+import com.moneymanager.database.sql.write.ledger.LedgerQueries
 import com.moneymanager.tasks.step
 import com.moneymanager.tasks.stepOf
 import kotlin.random.Random
@@ -78,7 +79,7 @@ suspend fun Ledger.write(recorded: RecordedWrites): Boolean =
             check(changed == write.changed) { "The database isn't the one that was previewed" }
         }
         // Tells whoever listens, which the statements above don't.
-        database.write.ledgerQueries.renewMark()
+        LedgerQueries(gate.driver).renewMark()
         true
     }
 

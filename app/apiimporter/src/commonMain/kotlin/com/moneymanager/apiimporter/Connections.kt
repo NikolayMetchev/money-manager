@@ -10,12 +10,13 @@ import com.moneymanager.csvimporter.ServerNotAllowedException
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.csvimporter.secretServers
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.registerConnection
-import com.moneymanager.database.removeConnection
-import com.moneymanager.database.renameConnection
 import com.moneymanager.domain.model.rules.Connect
 import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.importengineapi.DownloadBatch
+import com.moneymanager.importer.registerConnection
+import com.moneymanager.importer.removeConnection
+import com.moneymanager.importer.renameConnection
+import com.moneymanager.importer.setConnectionUnasked
 import com.moneymanager.rest.generateScaKeyPair
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -131,14 +132,7 @@ class Connections(
         connection: Connection,
         unasked: Boolean,
     ) {
-        database.transaction {
-            if (unasked) {
-                database.write.strategiesQueries.setConnectionUnasked(connection.id)
-            } else {
-                database.write.strategiesQueries.clearConnectionUnasked(connection.id)
-            }
-            database.write.ledgerQueries.renewMark()
-        }
+        database.setConnectionUnasked(connection.id, unasked)
     }
 
     /** Recreate the connections of installed strategies from an unlocked credentials file. */

@@ -6,14 +6,14 @@ import com.moneymanager.apiimporter.itemsByRequest
 import com.moneymanager.apiimporter.read
 import com.moneymanager.apiimporter.replay
 import com.moneymanager.builtin.builtInStrategies
-import com.moneymanager.database.registerConnection
-import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.Fact
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.applyRequest
+import com.moneymanager.importer.registerConnection
 import com.moneymanager.importer.requireSaved
+import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.test.database.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test

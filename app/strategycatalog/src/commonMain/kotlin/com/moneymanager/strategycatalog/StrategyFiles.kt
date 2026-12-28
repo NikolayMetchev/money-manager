@@ -8,10 +8,10 @@ import com.moneymanager.credentialvault.VaultState
 import com.moneymanager.csvimporter.StrategyException
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.removeImportStrategy
-import com.moneymanager.database.renameImportStrategy
-import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.domain.model.rules.Strategy
+import com.moneymanager.importer.removeImportStrategy
+import com.moneymanager.importer.renameImportStrategy
+import com.moneymanager.importer.saveImportStrategy
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive

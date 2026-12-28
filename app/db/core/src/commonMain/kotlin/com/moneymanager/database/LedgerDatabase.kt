@@ -4,10 +4,17 @@ import app.cash.sqldelight.SuspendingTransacter
 import app.cash.sqldelight.db.SqlDriver
 import com.moneymanager.database.sql.schema.MoneyManagerDatabase
 
-/** The queries of every area over one [driver]: those that [read] apart from those that [write]. */
+/** The driver of a ledger is for building its queries. Nothing else runs statements on it. */
+@RequiresOptIn
+annotation class LedgerDriverAccess
+
+/**
+ * The queries of every area over one [driver]. Those here [read]; those that write are in `app/db/writer`, which only the
+ * import engine can depend on.
+ */
 class LedgerDatabase(
-    driver: SqlDriver,
+    @property:LedgerDriverAccess val driver: SqlDriver,
 ) : SuspendingTransacter by MoneyManagerDatabase(driver) {
+    @OptIn(LedgerDriverAccess::class)
     val read = ReadQueries(driver)
-    val write = WriteQueries(driver)
 }

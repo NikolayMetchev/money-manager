@@ -17,7 +17,6 @@ import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.csvimporter.askingForAccount
 import com.moneymanager.csvimporter.compareReadings
 import com.moneymanager.csvimporter.readFile
-import com.moneymanager.database.registerConnection
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.importdirectory.changeOnCopy
@@ -26,6 +25,7 @@ import com.moneymanager.importengineapi.ImportReport
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.keep
 import com.moneymanager.importer.previewRequest
+import com.moneymanager.importer.registerConnection
 import com.moneymanager.strategycatalog.StrategyFiles
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope

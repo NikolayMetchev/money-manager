@@ -1,8 +1,21 @@
-package com.moneymanager.database
+package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.database.CellSnapshot
+import com.moneymanager.database.DecidedDetail
+import com.moneymanager.database.DecisionKind
+import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.LostDecision
+import com.moneymanager.database.LostLine
+import com.moneymanager.database.LostRecord
+import com.moneymanager.database.RecordContext
+import com.moneymanager.database.RowSnapshot
+import com.moneymanager.database.TransactionVersion
+import com.moneymanager.database.snapshotJson
+import com.moneymanager.database.transactionAsItIs
+import com.moneymanager.database.writer.write
 
 /** Preserves each affected decision before a new reading drops its line. */
 suspend fun LedgerDatabase.dropCorrectedLine(
@@ -108,31 +121,6 @@ private val LINE_KINDS = setOf(DecisionKind.AMOUNT, DecisionKind.ACCOUNT, Decisi
 /** The kinds that name a second record. */
 private val LINK_KINDS = setOf(DecisionKind.ANSWER, DecisionKind.SAME_EVENT, DecisionKind.REFUND)
 
-/** A decision that lost its target and waits for a person: the change that made it, and the one that lost its target. */
-data class UnpairedDecision(
-    val decision: Long,
-    val made: Long,
-    val lost: Long,
-    val content: LostDecision,
-)
-
-/** Every decision that lost its target and hasn't been withdrawn. */
-suspend fun LedgerDatabase.unpairedDecisions(): List<UnpairedDecision> =
-    read.decisionsQueries.openUnpairedDecisions().awaitAsList().map {
-        UnpairedDecision(it.decision_id, it.made, it.lost, snapshotJson.decodeFromString<LostDecision>(it.content))
-    }
-
-suspend fun LedgerDatabase.unpairedDecision(decision: Long): UnpairedDecision? =
-    read.decisionsQueries.unpairedDecision(decision).awaitAsOneOrNull()?.let {
-        UnpairedDecision(it.decision_id, it.made, it.lost, snapshotJson.decodeFromString<LostDecision>(it.content))
-    }
-
-/** What was kept of a lost decision, so that it can be kept again. */
-fun lostDecisionOf(content: String): LostDecision = snapshotJson.decodeFromString<LostDecision>(content)
-
-/** A kept version of a transaction, read back. */
-fun transactionVersionOf(content: String): TransactionVersion = snapshotJson.decodeFromString<TransactionVersion>(content)
-
 /** Erasure retains decision withdrawals and removes their source-specific details and snapshots. */
 suspend fun LedgerDatabase.eraseSourceWithHistory(
     source: Long,
@@ -188,85 +176,3 @@ suspend fun LedgerDatabase.dropUnalteredVersions(change: Long) {
     }
     write.historyQueries.saveAccountsAfter(change)
 }
-
-private suspend fun LedgerDatabase.transactionAsItIs(transaction: Long): TransactionVersion {
-    val ledger = read.ledgerQueries
-    val records = ledger.transactionRecords(transaction).awaitAsList()
-    val legs = ledger.transactionLegs(transaction).awaitAsList()
-    val lines = ledger.transactionRecordLines(transaction).awaitAsList()
-    val purchase = purchaseOf(transaction)
-    val category = categoryShown(transaction, purchase)
-    val categoryNames =
-        category?.let {
-            read.categoriesQueries
-                .categoryAncestors(it)
-                .awaitAsList()
-                .map { ancestor -> ancestor.name }
-                .asReversed()
-        }
-    val refunds = refundsOf(transaction)
-    val shownAttributes = read.attributesQueries.transactionAttributes(transaction).awaitAsList()
-    val attributes = records.associate { it.id to read.attributesQueries.attributesForRecord(it.id).awaitAsList() }
-    val evidence = lines.associate { it.id to ledger.lineMatchLeg(it.id).awaitAsOneOrNull() }
-    val stored = ledger.transaction(transaction).awaitAsOne()
-    val parts = ledger.subLegs(transaction).awaitAsList().groupBy({ it.leg_id }, { PartSnapshot(it.description, amountOf(it.amount)) })
-    val workedOut = ledger.workedOutLegs(transaction).awaitAsList().associate { it.leg_id to it.explanation }
-    return TransactionVersion(
-        date = stored.event_date,
-        time = stored.timestamp.takeIf { stored.date_only == 0L },
-        description = stored.description,
-        void = stored.void_reason,
-        category = categoryNames,
-        refundOf = purchase,
-        refunds = refunds,
-        // By hand until a Mappie release has Mr-Mappie/mappie#470: its mapper would not link on Wasm.
-        attributes = shownAttributes.map { AttributeSnapshot(it.type, it.value_) },
-        records =
-            records.map { record ->
-                RecordSnapshot(
-                    record.id,
-                    record.source_id,
-                    record.event_date,
-                    record.description,
-                    // By hand until a Mappie release has Mr-Mappie/mappie#470: its mapper would not link on Wasm.
-                    attributes.getValue(record.id).map { AttributeSnapshot(it.name, it.value_) },
-                )
-            },
-        legs =
-            legs.map {
-                val time = it.timestamp.takeIf { _ -> it.date_only == 0L }
-                LegSnapshot(
-                    it.id,
-                    it.account,
-                    it.asset,
-                    it.amount,
-                    it.event_date,
-                    time,
-                    parts[it.id].orEmpty(),
-                    workedOut[it.id],
-                    it.account_id,
-                )
-            },
-        lines = lines.map { LineSnapshot(it.id, it.record_id, it.standing, it.account, it.asset, it.amount, evidence[it.id]) },
-    )
-}
-
-/** Parts are stored in units of 10^-18. */
-private fun amountOf(units: String): String {
-    val digits = units.removePrefix("-").padStart(UNIT_DECIMALS + 1, '0')
-    val amount = digits.dropLast(UNIT_DECIMALS) + "." + digits.takeLast(UNIT_DECIMALS)
-    return (if (units.startsWith('-')) "-" else "") + withoutEndingZeros(amount)
-}
-
-private const val UNIT_DECIMALS = 18
-
-/** The states that are kept of a transaction, for its history. */
-suspend fun LedgerDatabase.transactionVersions(transaction: Long): TransactionVersions =
-    this.transactionWithResult {
-        TransactionVersions(
-            read.queriesQueries.transactionChanges(transaction).awaitAsList().map {
-                VersionKept(it.change, snapshotJson.decodeFromString<TransactionVersion>(it.before))
-            },
-            if (read.ledgerQueries.transaction(transaction).awaitAsOneOrNull() == null) null else transactionAsItIs(transaction),
-        )
-    }

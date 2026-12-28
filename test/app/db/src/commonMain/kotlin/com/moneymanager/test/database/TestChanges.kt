@@ -2,6 +2,7 @@ package com.moneymanager.test.database
 
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.writer.write
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.Device
 import kotlin.time.Instant

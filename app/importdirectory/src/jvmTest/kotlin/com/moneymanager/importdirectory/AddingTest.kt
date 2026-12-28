@@ -4,10 +4,10 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.csvimporter.FileReading
 import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.Device
 import com.moneymanager.importengineapi.RequestStatus
+import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.tasks.TaskManager
 import com.moneymanager.tasks.TaskScope
 import kotlinx.coroutines.CompletableDeferred

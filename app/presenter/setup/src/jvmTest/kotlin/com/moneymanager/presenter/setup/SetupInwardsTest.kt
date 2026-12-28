@@ -31,6 +31,7 @@ import kotlinx.coroutines.test.runTest
 import java.security.MessageDigest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -148,6 +149,9 @@ class SetupInwardsTest {
             assertIs<Outcome.Saved>(connections.rename(row.id, "Ours"))
             assertIs<Outcome.Saved>(connections.setUnasked(row.id, true))
             assertTrue(assertNotNull(connections.page(row.id)).unasked)
+            assertIs<Outcome.Saved>(connections.setUnasked(row.id, false))
+            assertFalse(assertNotNull(connections.page(row.id)).unasked)
+            assertIs<Outcome.Saved>(connections.setUnasked(row.id, true))
             // The strategy that came with the app is now this database's own, and is used.
             val used = pages(ledger, vault).strategies.list().single { it.name == provider.strategy }
             assertTrue(used.inUse)

@@ -6,12 +6,12 @@ import com.moneymanager.apiimporter.Connections
 import com.moneymanager.apiimporter.HttpReply
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.previewRequest
+import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.test.database.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test

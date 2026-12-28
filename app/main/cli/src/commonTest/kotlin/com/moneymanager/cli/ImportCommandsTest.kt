@@ -9,10 +9,11 @@ import com.moneymanager.credentialvault.testing.inMemoryCredentialVault
 import com.moneymanager.database.Ledger
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.LedgerStore
-import com.moneymanager.database.removeImportStrategy
-import com.moneymanager.database.saveImportStrategy
+import com.moneymanager.database.writer.write
 import com.moneymanager.files.readText
 import com.moneymanager.files.writeText
+import com.moneymanager.importer.removeImportStrategy
+import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.terminal.Interrupts
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.TestResult

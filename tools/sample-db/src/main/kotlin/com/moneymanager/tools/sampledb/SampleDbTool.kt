@@ -1,11 +1,11 @@
 package com.moneymanager.tools.sampledb
 
-import com.moneymanager.database.completeSetup
-import com.moneymanager.database.setLedgerDefaultCurrency
 import com.moneymanager.database.withFileLedger
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.importengineapi.EntityKind
+import com.moneymanager.importer.completeSetup
 import com.moneymanager.importer.createEntity
+import com.moneymanager.importer.setLedgerDefaultCurrency
 import com.moneymanager.sampledata.SAMPLE_DEVICE
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
