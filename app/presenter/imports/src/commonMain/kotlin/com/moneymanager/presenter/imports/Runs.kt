@@ -605,7 +605,8 @@ class Runs(
     ) {
         if (mutableState.value is RunState.Working) return
         // A task that has said what came of it may not quite be over, and keeps its key until it is.
-        val key = if (tasks.isRunning(KEY)) "$KEY, next" else KEY
+        // Several can be on their way out at once, when one is started as soon as the last has answered.
+        val key = generateSequence(KEY) { "$it, next" }.first { !tasks.isRunning(it) }
         val before = mutableState.value
         var id: Long? = null
         mutableState.value = RunState.Working(what, PageAction("Stop") { id?.let(tasks::cancel) })
