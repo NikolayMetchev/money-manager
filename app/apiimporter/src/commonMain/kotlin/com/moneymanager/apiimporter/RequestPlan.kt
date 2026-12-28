@@ -50,6 +50,7 @@ fun Strategy.plan(
                 PagingKind.OFFSET -> it.send to if (it.pages) "2" else (it.size?.toString() ?: "…")
                 PagingKind.TOKEN -> it.send to "{${it.read.orEmpty()}}"
                 PagingKind.LAST -> it.send to "{the last ${it.read.orEmpty()}}"
+                PagingKind.OLDEST -> it.send to "{the oldest ${it.read.orEmpty()}}"
             }
         }
     val addresses =

@@ -48,11 +48,11 @@ class DownloadTest {
         }
 
     @Test
-    fun `paging by the time of the last item stops at what was fetched before`() =
+    fun `paging by the oldest time stops at what was fetched before`() =
         runTest {
             val strategy =
                 request(
-                    """{ "kind": "last", "send": "before", "read": "created", "formats": ["iso"], "size": 2, "sizeParameter": "limit" }""",
+                    """{ "kind": "oldest", "send": "before", "read": "created", "formats": ["iso"], "size": 2, "sizeParameter": "limit" }""",
                 )
             val pages =
                 listOf(
@@ -69,6 +69,29 @@ class DownloadTest {
             assertNull(server.calls[0].parameter("before"))
             assertEquals(listOf("limit" to "2", "before" to "2026-05-25T00:00:00Z"), server.calls[1].query())
             assertEquals(mapOf(key to now), download.coverage)
+        }
+
+    @Test
+    fun `paging by the oldest time goes on past a short page until an empty one`() =
+        runTest {
+            val strategy =
+                request("""{ "kind": "oldest", "send": "before", "read": "created", "formats": ["iso"], "size": 100 }""")
+            // A server answering a month at a time, the oldest item of it first.
+            val pages =
+                listOf(
+                    items("""{ "created": "2026-05-25T00:00:00Z" }""", """{ "created": "2026-05-30T00:00:00Z" }"""),
+                    items("""{ "created": "2026-04-18T00:00:00Z" }""", """{ "created": "2026-04-19T00:00:00Z" }"""),
+                    items(),
+                )
+            val server = FakeServer { _, before -> ok(pages[before]) }
+
+            val download = downloader(strategy, server, now).download()
+
+            assertEquals(emptyList(), download.errors)
+            assertEquals(
+                listOf(null, "2026-05-25T00:00:00Z", "2026-04-18T00:00:00Z"),
+                server.calls.map { it.parameter("before") },
+            )
         }
 
     @Test

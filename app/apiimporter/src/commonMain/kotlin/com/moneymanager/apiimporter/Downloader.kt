@@ -161,6 +161,7 @@ class Downloader(
             val timeFloor: Instant?,
         ) {
             private var previous: String? = null
+            private var oldest: Instant? = null
             private var offset = if (request.paging?.pages == true) 1L else 0L
 
             suspend fun walk(window: Window?): WindowEnd {
@@ -243,6 +244,10 @@ class Downloader(
                     PagingKind.LAST -> {
                         afterLast(paging, found)
                     }
+
+                    PagingKind.OLDEST -> {
+                        beforeOldest(paging, found)
+                    }
                 }
 
             private fun nextOffset(
@@ -255,7 +260,7 @@ class Downloader(
                 return listOf(paging.send to offset.toString())
             }
 
-            /** The page after the last item's id or time; none after a short page, or once the times reach the last download. */
+            /** The page after the last item's id or time; none after a short page. */
             private fun afterLast(
                 paging: Paging,
                 found: List<Item>,
@@ -266,21 +271,36 @@ class Downloader(
                         paging.read?.let { read -> Evaluation(row(item, scopes), emptyMap(), compiled).text(Value.Text("{$read}"))?.value }
                     }
                 if (value.isNullOrBlank() || value == previous) return null
-                if (before(value, paging.formats)) return null
                 previous = value
                 val sent = value.toLongOrNull()?.takeIf { paging.add != 0L }?.let { number -> (number + paging.add).toString() } ?: value
                 return listOf(paging.send to sent)
             }
 
-            /** Whether [value], a time, is before where this walk starts, so the pages after it were fetched last time. */
-            private fun before(
-                value: String,
-                formats: List<String>,
-            ): Boolean {
-                val floor = timeFloor ?: return false
-                val time = formats.firstNotNullOfOrNull { compiled.format(it).parse(value, TimeZone.UTC, null) } ?: return false
-                val instant = (time as? EventTime.Exact)?.instant ?: return false
-                return instant < floor
+            /**
+             * The page before the oldest item's time; none after an empty page, one that reaches no further back, or once
+             * the times reach the last download.
+             */
+            private fun beforeOldest(
+                paging: Paging,
+                found: List<Item>,
+            ): List<Pair<String, String>>? {
+                val [time, value] = found.mapNotNull { timeOf(paging, it) }.minByOrNull { it.first } ?: return null
+                if (oldest?.let { time >= it } == true) return null
+                oldest = time
+                if (timeFloor?.let { time < it } == true) return null
+                return listOf(paging.send to value)
+            }
+
+            /** [item]'s time and how the server wrote it. */
+            private fun timeOf(
+                paging: Paging,
+                item: Item,
+            ): Pair<Instant, String>? {
+                val value =
+                    paging.read?.let { read -> Evaluation(row(item, scopes), emptyMap(), compiled).text(Value.Text("{$read}"))?.value }
+                        ?: return null
+                val time = paging.formats.firstNotNullOfOrNull { compiled.format(it).parse(value, TimeZone.UTC, null) }
+                return (time as? EventTime.Exact)?.let { it.instant to value }
             }
         }
 

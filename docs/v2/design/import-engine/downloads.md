@@ -142,22 +142,25 @@ when scheduling calls. [Binance Spot REST account trade list](https://developers
 | `offset` | How many items, or `"pages": true` for how many pages, came before |
 | `token` | Something the last response gave, or a link from which it is taken |
 | `last` | The id or the time of the last item |
+| `oldest` | The time of the oldest item so far, to ask for what is before it |
 
 Without `paging`, one response is everything.
 
 | Part of `paging` | Says |
 |---|---|
 | `send` | The query parameter that asks for a page |
-| `read` | Where the next token, or the last item's id or time, is: `next`, `result.nextPageCursor` |
+| `read` | Where the next token, the last item's id or time, or each item's time is: `next`, `result.nextPageCursor` |
 | `link` | The token is a link, and its query asks for the next page |
 | `linkQuery` | Which of the link's query parameters to send, when not all: Starling's link also carries a `limit`, which is left out so that every page is as long as the server makes it |
 | `decode` | The token arrives percent-encoded, and is decoded so that it goes back as the server wrote it |
 | `pages` | An offset counts pages, from one, rather than items |
-| `size`, `sizeParameter` | How many items a page holds, and the parameter that asks for that many. A shorter page is the last |
+| `size`, `sizeParameter` | How many items a page holds, and the parameter that asks for that many. A shorter page is the last, except with `oldest` |
 | `add` | What is added to the last item's id: 1 asks for the items after it |
-| `formats` | The last item's time is read in these, and the pages stop once they reach what the last download had |
+| `formats` | With `oldest`, the items' times are read in these, and the pages stop once they reach what the last download had |
 
 A page ends the walk when it is short, when its token is blank or the one just sent, or when its last item is the one before.
+With `oldest`, a server may answer only a stretch of time at once, so a short page says nothing: the walk ends at an empty
+page, or at one that reaches no further back.
 
 ## Only what is new
 

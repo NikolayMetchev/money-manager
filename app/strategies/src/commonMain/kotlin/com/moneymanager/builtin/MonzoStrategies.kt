@@ -188,7 +188,7 @@ internal val MONZO_API: Strategy
                         items = "transactions",
                         paging =
                             Paging(
-                                kind = PagingKind.LAST,
+                                kind = PagingKind.OLDEST,
                                 send = "before",
                                 read = "created",
                                 formats = listOf("iso"),

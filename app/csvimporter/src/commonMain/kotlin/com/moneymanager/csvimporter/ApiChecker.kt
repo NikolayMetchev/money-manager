@@ -128,9 +128,9 @@ internal class ApiChecker(
         if (paging.sizeParameter != null && paging.size == null) fail("$where.sizeParameter", "needs a size")
         if (paging.link && paging.kind != PagingKind.TOKEN) fail("$where.link", "only a token is a link")
         if (paging.pages && paging.kind != PagingKind.OFFSET) fail("$where.pages", "only an offset counts pages")
-        if (paging.kind != PagingKind.LAST && (paging.add != 0L || paging.formats.isNotEmpty())) {
-            fail(where, "add and formats are for the last item")
-        }
+        if (paging.kind != PagingKind.LAST && paging.add != 0L) fail("$where.add", "only the last item's id is added to")
+        if (paging.kind != PagingKind.OLDEST && paging.formats.isNotEmpty()) fail("$where.formats", "only the oldest item's time is read")
+        if (paging.kind == PagingKind.OLDEST && paging.formats.isEmpty()) fail("$where.formats", "how the time is written")
         paging.formats.forEach { format ->
             runCatching { TimeFormat.of(format) }.onFailure { fail("$where.formats", "${it.message}") }
         }
