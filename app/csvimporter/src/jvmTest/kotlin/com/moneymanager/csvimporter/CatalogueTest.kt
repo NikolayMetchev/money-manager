@@ -11,6 +11,7 @@ import com.moneymanager.domain.model.CatalogueKind
 import com.moneymanager.domain.model.CatalogueLocation
 import com.moneymanager.domain.model.EntityCatalogue
 import com.moneymanager.domain.model.Fact
+import com.moneymanager.domain.model.PersonRecord
 import com.moneymanager.domain.model.catalogueJson
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestStatus
@@ -86,6 +87,37 @@ class CatalogueTest {
                         .map { it.name },
                 )
                 assertTrue(!installer.previewEntities(catalogue).report.changed)
+            }
+        }
+
+    @Test
+    fun `a catalogue person is recorded once a file names them`() =
+        runTest {
+            withInMemoryLedger { database ->
+                val people = listOf("Jo Bloggs", "Unused person").map { PersonRecord(listOf(Fact(it))) }
+                val catalogue = catalogueJson.encodeToString(EntityCatalogue("People", people = people))
+                CatalogueInstaller(database, TEST_DEVICE) { at }.previewEntities(catalogue).confirm().requireSaved()
+                val strategy =
+                    csvStrategy(
+                        listOf("Date", "Amount"),
+                        """[{"then":{"time":{"read":"{Date}","formats":["yyyy-MM-dd"]},
+                    "lines":{"own":{"is":"own","account":{"name":"Bank","owner":{"name":"Jo Bloggs"}},"asset":{"currency":"GBP"},
+                    "amount":"{Amount}"},"other":{"is":"claimed","account":{"name":"Other"}}}}}]""",
+                    )
+                val reading = readFile(SourceFile("bank.csv", "Date,Amount\n2026-05-01,1\n".encodeToByteArray()), at, listOf(strategy))
+                val file = (reading as FileReading.Read).file
+                assertEquals(RequestStatus.SAVED, database.applyRequest(ImportRequest(listOf(file), at.onTestDevice())).status)
+                val source =
+                    database.read.cataloguesQueries
+                        .activeCatalogueDocuments()
+                        .awaitAsOne()
+                        .source_id
+                assertEquals(
+                    listOf(0L),
+                    database.read.cataloguesQueries
+                        .catalogueEntries(source)
+                        .awaitAsList(),
+                )
             }
         }
 

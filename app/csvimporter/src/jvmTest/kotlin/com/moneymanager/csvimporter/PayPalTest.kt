@@ -18,6 +18,7 @@ import com.moneymanager.importer.addEntityFacts
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.createEntity
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -285,7 +286,7 @@ class PayPalTest {
 
     /** Every counted balance that isn't zero, by account and asset: `"Card GBP"`. */
     private suspend fun LedgerDatabase.balances(): Map<String, String> =
-        read.ledgerQueries
+        testReads.ledgerReadsQueries
             .allCountedLegs()
             .awaitAsList()
             .groupBy { "${it.account} ${it.asset}" }
@@ -294,7 +295,7 @@ class PayPalTest {
 
     /** The transactions with legs in two assets on [account]. */
     private suspend fun LedgerDatabase.exchangesOn(account: String): Int =
-        read.ledgerQueries
+        testReads.ledgerReadsQueries
             .transactionsForAccount(account)
             .awaitAsList()
             .distinctBy { it.id }

@@ -34,6 +34,7 @@ import com.moneymanager.importengineapi.FileBatch
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestDecision
 import com.moneymanager.importengineapi.SourceChange
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -78,7 +79,7 @@ class OrdersAndRefundsTest {
                     .awaitAsOne()
             assertEquals(
                 7,
-                database.read.ordersQueries
+                database.testReads.sourceReadsQueries
                     .fillsForOrder(id)
                     .awaitAsList()
                     .size,
@@ -112,7 +113,7 @@ class OrdersAndRefundsTest {
                     .awaitAsOne()
             assertEquals(
                 "OPEN",
-                database.read.ordersQueries
+                database.testReads.sourceReadsQueries
                     .currentOrder(id)
                     .awaitAsOne()
                     .state,
@@ -121,7 +122,7 @@ class OrdersAndRefundsTest {
             val filled = trades("orders 5 May", orders = listOf(open.copy(state = OrderState.FILLED)), producedAt = LATER)
             database.applyRequest(ImportRequest(listOf(filled), TIME)).requireSaved()
             val current =
-                database.read.ordersQueries
+                database.testReads.sourceReadsQueries
                     .currentOrder(id)
                     .awaitAsOne()
             assertEquals("FILLED", current.state)
@@ -129,7 +130,7 @@ class OrdersAndRefundsTest {
             assertEquals("2000000000000000000000", current.price)
             assertEquals(
                 2,
-                database.read.ordersQueries
+                database.testReads.sourceReadsQueries
                     .recordsForOrder(id)
                     .awaitAsList()
                     .size,
@@ -166,7 +167,7 @@ class OrdersAndRefundsTest {
                         .orderByNumber("Binance order", "90$index")
                         .awaitAsOne()
                 val current =
-                    database.read.ordersQueries
+                    database.testReads.sourceReadsQueries
                         .currentOrder(id)
                         .awaitAsOne()
                 assertEquals(listOf(state.name, "SELL", "AGAINST"), listOf(current.state, current.side, current.measured_in))
@@ -377,7 +378,7 @@ class OrdersAndRefundsTest {
     }
 
     private suspend fun LedgerDatabase.balances(): Map<String, BigDecimal> =
-        read.ledgerQueries
+        testReads.ledgerReadsQueries
             .allLegs()
             .awaitAsList()
             .filter { it.account == "Binance" || it.account == "Current" }

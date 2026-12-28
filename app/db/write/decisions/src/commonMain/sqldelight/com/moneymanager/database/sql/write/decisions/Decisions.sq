@@ -93,9 +93,6 @@ DELETE FROM decision_exchanged WHERE decision_id = ?;
 clearUseLineTarget:
 DELETE FROM decision_use_line WHERE decision_id = ?;
 
-clearUnpairedDecision:
-DELETE FROM decision_unpaired WHERE decision_id = ?;
-
 clearSameEventTarget:
 DELETE FROM decision_same_event WHERE decision_id = ?;
 

@@ -7,6 +7,7 @@ import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -37,7 +38,7 @@ class PrecisionLedgerTest {
                 assertEquals(1, report.sources.single().unreadRows)
                 assertEquals(
                     listOf("-5", "-7"),
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allLegs()
                         .awaitAsList()
                         .filter { it.account == "Bank" }

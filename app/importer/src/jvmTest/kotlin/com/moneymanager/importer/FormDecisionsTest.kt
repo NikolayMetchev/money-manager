@@ -20,6 +20,7 @@ import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importengineapi.SourceChange
 import com.moneymanager.importengineapi.TypedLine
 import com.moneymanager.importengineapi.TypedRecord
+import com.moneymanager.test.database.read.testReads
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -113,7 +114,7 @@ class FormDecisionsTest {
             database.save(ImportRequest(time = TIME, decisions = both))
             assertEquals(
                 listOf("EUR", "EUR"),
-                database.read.ledgerQueries
+                database.testReads.ledgerReadsQueries
                     .allLegs()
                     .awaitAsList()
                     .map { it.asset },
@@ -384,7 +385,7 @@ class FormDecisionsTest {
     private suspend fun LedgerDatabase.withdrawLast() =
         decide(
             RequestDecision.Withdraw(
-                read.decisionsQueries
+                testReads.decisionReadsQueries
                     .activeDecisions()
                     .awaitAsList()
                     .last(),

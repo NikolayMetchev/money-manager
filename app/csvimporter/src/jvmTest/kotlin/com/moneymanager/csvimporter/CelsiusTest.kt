@@ -9,6 +9,7 @@ import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -79,7 +80,7 @@ class CelsiusTest {
 
     /** Every counted balance that isn't zero, by account and asset: `"Celsius Network ETH"`. */
     private suspend fun LedgerDatabase.balances(): Map<String, String> =
-        read.ledgerQueries
+        testReads.ledgerReadsQueries
             .allCountedLegs()
             .awaitAsList()
             .groupBy { "${it.account} ${it.asset}" }

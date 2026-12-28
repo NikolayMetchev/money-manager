@@ -28,6 +28,7 @@ import com.moneymanager.observationmatcher.SuggestionKind
 import com.moneymanager.observationmatcher.UNIDENTIFIED
 import com.moneymanager.observationmatcher.match
 import com.moneymanager.observationmatcher.matchAll
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -253,7 +254,7 @@ class LaterStepsTest {
                         .size,
                 )
                 val legs =
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allLegs()
                         .awaitAsList()
                 assertEquals(setOf("GBP" to "-10", "EUR" to "11.5"), legs.map { it.asset to it.amount }.toSet())

@@ -33,6 +33,7 @@ import com.moneymanager.query.ChangeQueries
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.database.read.testReads
 import com.moneymanager.test.database.withTestLedger
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
@@ -114,7 +115,7 @@ private class History(
             .sorted()
 
     suspend fun account(name: String): Long =
-        database.read.entitiesQueries
+        database.testReads.entityReadsQueries
             .findEntityNames("ACCOUNT", name.lowercase())
             .awaitAsOne()
 

@@ -28,6 +28,7 @@ import com.moneymanager.importengineapi.FileBatch
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.SourceChange
 import com.moneymanager.test.database.insertTestChange
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -294,7 +295,8 @@ class FeeAccountsTest {
     private suspend fun LedgerDatabase.import(file: FileBatch) =
         assertTrue(applyRequest(ImportRequest(listOf(file), TIME)).requireSaved().changed)
 
-    private suspend fun LedgerDatabase.accountNamed(key: String): Long = read.entitiesQueries.findEntityNames("ACCOUNT", key).awaitAsOne()
+    private suspend fun LedgerDatabase.accountNamed(key: String): Long =
+        testReads.entityReadsQueries.findEntityNames("ACCOUNT", key).awaitAsOne()
 
     private suspend fun LedgerDatabase.nameOf(account: Long): String = read.entitiesQueries.entityName(account).awaitAsOne()
 
@@ -306,14 +308,14 @@ class FeeAccountsTest {
             .sorted()
 
     private suspend fun LedgerDatabase.feeAccountHistory(account: Long): List<String> =
-        read.entitiesQueries
+        testReads.entityReadsQueries
             .historyForEntity(account)
             .awaitAsList()
             .filter { it.fact == "FEE_ACCOUNT" }
             .map { "${it.action} ${it.fact} ${it.value_}" }
 
     private suspend fun LedgerDatabase.shownNames(account: Long): List<String> =
-        read.entitiesQueries
+        testReads.entityReadsQueries
             .historyForEntity(account)
             .awaitAsList()
             .filter { it.fact == "SHOWN_NAME" }

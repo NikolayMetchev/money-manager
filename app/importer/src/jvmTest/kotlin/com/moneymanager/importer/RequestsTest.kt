@@ -17,6 +17,7 @@ import com.moneymanager.importengineapi.RequestDecision
 import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importengineapi.SourceChange
 import com.moneymanager.importengineapi.SourceReport
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -183,7 +184,7 @@ class RequestsTest {
         }
 
     private suspend fun LedgerDatabase.accountNamed(key: String): Long =
-        this.read.entitiesQueries
+        this.testReads.entityReadsQueries
             .findEntityNames("ACCOUNT", key)
             .awaitAsOne()
 
@@ -208,7 +209,7 @@ class RequestsTest {
             .sorted()
 
     private suspend fun LedgerDatabase.legs(): Set<Pair<String, String>> =
-        this.read.ledgerQueries
+        this.testReads.ledgerReadsQueries
             .allLegs()
             .awaitAsList()
             .map { it.account to BigDecimal(it.amount).toString() }

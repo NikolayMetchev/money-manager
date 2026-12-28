@@ -33,6 +33,7 @@ import com.moneymanager.importengineapi.SameAccountReason
 import com.moneymanager.importengineapi.Setting
 import com.moneymanager.importengineapi.SourceChange
 import com.moneymanager.observationmatcher.SuggestionKind
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -278,7 +279,7 @@ class SuggestionsTest {
 
             else -> {
                 listOfNotNull(
-                    read.decisionsQueries
+                    testReads.decisionReadsQueries
                         .activeDecisions()
                         .awaitAsList()
                         .randomOrNull(random),

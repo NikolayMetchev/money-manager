@@ -22,6 +22,7 @@ import com.moneymanager.importer.mergeEntity
 import com.moneymanager.importer.openGaps
 import com.moneymanager.importer.withdrawDecision
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -268,7 +269,7 @@ class RevolutTest {
             withInMemoryLedger { database ->
                 database.import(statement(COMPLETED_LATE))
                 val balances =
-                    database.read.reconciliationQueries
+                    database.testReads.decisionReadsQueries
                         .statedBalances("Revolut")
                         .awaitAsList()
                 assertEquals(
@@ -294,14 +295,14 @@ class RevolutTest {
                 database.import(statement(EUR_FILE))
                 database.import(statement(USD_FILE, USD_NAME))
                 val before =
-                    database.read.reconciliationQueries
+                    database.testReads.decisionReadsQueries
                         .statedBalances("Revolut")
                         .awaitAsList()
                 assertEquals(4, before.size)
                 database.import(statement(EUR_FILE))
                 assertEquals(
                     before,
-                    database.read.reconciliationQueries
+                    database.testReads.decisionReadsQueries
                         .statedBalances("Revolut")
                         .awaitAsList(),
                 )
@@ -313,7 +314,7 @@ class RevolutTest {
                     assertIs<FileReading.Read>(readFile(SourceFile(EUR_NAME, csv.encodeToByteArray()), AT, listOf(readsAmount))).file
                 database.import(reread)
                 val after =
-                    database.read.reconciliationQueries
+                    database.testReads.decisionReadsQueries
                         .statedBalances("Revolut")
                         .awaitAsList()
                 assertEquals(
@@ -415,7 +416,7 @@ class RevolutTest {
 
     /** Every counted balance that isn't zero, by account and asset: `"Revolut EUR"`. */
     private suspend fun LedgerDatabase.balances(): Map<String, String> =
-        read.ledgerQueries
+        testReads.ledgerReadsQueries
             .allCountedLegs()
             .awaitAsList()
             .groupBy { "${it.account} ${it.asset}" }
@@ -424,7 +425,7 @@ class RevolutTest {
 
     /** The transactions with legs in two assets on the Revolut account. */
     private suspend fun LedgerDatabase.exchanges(): Int =
-        read.ledgerQueries
+        testReads.ledgerReadsQueries
             .transactionsForAccount("Revolut")
             .awaitAsList()
             .count { transaction ->

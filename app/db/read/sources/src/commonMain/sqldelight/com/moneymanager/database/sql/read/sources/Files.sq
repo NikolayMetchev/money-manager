@@ -29,24 +29,12 @@ ORDER BY sheet_row.sheet, sheet_row.row_number;
 fileByChecksum:
 SELECT source_id FROM source_file WHERE checksum = ?;
 
-pdfOriginOfCell:
-SELECT pdf_cell.page, pdf_line.text, left_edge, top_edge, right_edge, bottom_edge
-FROM pdf_cell JOIN pdf_line ON pdf_line.reading_id = pdf_cell.reading_id
-    AND pdf_line.page = pdf_cell.page AND pdf_line.line = pdf_cell.line
-LEFT JOIN pdf_line_box ON pdf_line_box.reading_id = pdf_cell.reading_id
-    AND pdf_line_box.page = pdf_cell.page AND pdf_line_box.line = pdf_cell.line
-WHERE pdf_cell.source_id = ? AND pdf_cell.sheet = ? AND pdf_cell.row_number = ? AND pdf_cell.column_number = ?;
-
 columns:
 SELECT column_number, name FROM sheet_column WHERE source_id = ? AND sheet = ? ORDER BY column_number;
 
 pdfPages:
 SELECT pdf_page.page, method, tool FROM pdf_page LEFT JOIN pdf_page_tool USING (reading_id, page)
 WHERE pdf_page.reading_id = ? ORDER BY pdf_page.page;
-
-databaseRows:
-SELECT table_name, row_key FROM sheet_row_database_row
-WHERE source_id = ? AND sheet = ? AND row_number = ? ORDER BY table_name, row_key;
 
 readings:
 SELECT id FROM pdf_reading WHERE source_id = ? ORDER BY id;

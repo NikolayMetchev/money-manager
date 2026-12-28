@@ -15,6 +15,7 @@ import com.moneymanager.importer.registerConnection
 import com.moneymanager.importer.requireSaved
 import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,7 +33,7 @@ class MonzoLedgerTest {
                 database.applyRequest(request).requireSaved()
                 database.applyRequest(request).requireSaved()
                 val legs =
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allLegs()
                         .awaitAsList()
                 assertEquals(mapOf("Monzo" to "-12", "Monzo Joint" to "12"), legs.associate { it.account to it.amount })
@@ -71,7 +72,7 @@ class MonzoLedgerTest {
                 val batches = listOf(connection.read(download, NOW), connection.read(again, NOW, previous))
                 database.applyRequest(ImportRequest(time = NOW.onTestDevice(), downloads = batches)).requireSaved()
                 val legs =
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allLegs()
                         .awaitAsList()
                 val names = legs.map { it.account }.toSet()

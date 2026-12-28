@@ -63,6 +63,7 @@ kmp_test(
         "//app/importengineapi",
         "//app/model/accounts",
         "//app/db/repository",
+        "//test/app/db/read",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
 )

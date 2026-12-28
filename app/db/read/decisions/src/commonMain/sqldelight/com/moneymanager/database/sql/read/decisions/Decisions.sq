@@ -5,16 +5,6 @@ WHERE NOT EXISTS (
 )
 ORDER BY decision_id;
 
-amountCorrectionsForLine:
-SELECT decision_amount.* FROM decision_amount
-WHERE record_line_id = ? ORDER BY decision_id;
-
-activeDecisions:
-SELECT decision_id FROM decision_in_force ORDER BY decision_id;
-
-storedDecision:
-SELECT EXISTS (SELECT 1 FROM decision WHERE id = ?);
-
 recordSource:
 SELECT source_id FROM transaction_record WHERE id = ?;
 
@@ -26,9 +16,6 @@ SELECT rules FROM change_rules ORDER BY change_id DESC LIMIT 1;
 
 anyChange:
 SELECT EXISTS (SELECT 1 FROM change);
-
-transactionMade:
-SELECT change_id FROM transaction_made WHERE transaction_id = ?;
 
 -- Whether this change made the transaction, or how it was before the change is kept already.
 transactionBeforeKnown:
@@ -44,9 +31,6 @@ SELECT transaction_version.transaction_id, transaction_version.content FROM tran
 JOIN ledger_transaction ON ledger_transaction.id = transaction_version.transaction_id
 WHERE transaction_version.change_id = ? ORDER BY transaction_version.transaction_id;
 
-allTransactionVersions:
-SELECT * FROM transaction_version ORDER BY transaction_id, change_id;
-
 -- The records whose transactions a decision about them can alter, without the engine rebuilding them.
 decisionRecords:
 SELECT record_id FROM decision_transaction_record WHERE decision_id = :decision
@@ -56,14 +40,8 @@ UNION SELECT purchase_record_id FROM decision_refund WHERE decision_id = :decisi
 decisionsOfChangeInForce:
 SELECT decision_id FROM decision_in_force WHERE change_id = ? ORDER BY decision_id;
 
-changeWithdraws:
-SELECT EXISTS (SELECT 1 FROM decision_withdrawal WHERE change_id = ?);
-
 changeExists:
 SELECT EXISTS (SELECT 1 FROM change WHERE id = ?);
-
-withdrawalChange:
-SELECT change_id FROM decision_withdrawal WHERE decision_id = ?;
 
 lineDecisionDetails:
 SELECT decision_id, 'AMOUNT' AS kind, amount AS detail FROM decision_amount WHERE record_line_id = :line
@@ -126,12 +104,6 @@ SELECT decision_void.decision_id, decision_in_force.age, decision_transaction_re
 FROM decision_void JOIN decision_in_force ON decision_in_force.decision_id = decision_void.decision_id
 JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_void.decision_id
 ORDER BY decision_in_force.age, decision_void.decision_id;
-
-recordDecisionsInForce:
-SELECT decision_transaction_record.decision_id FROM decision_transaction_record
-JOIN decision_in_force ON decision_in_force.decision_id = decision_transaction_record.decision_id
-WHERE decision_transaction_record.record_id = ?
-ORDER BY decision_transaction_record.decision_id;
 
 notSameEntities:
 SELECT decision_entity_not_same.entity_id, decision_entity_not_same.other_entity_id FROM decision_entity_not_same
@@ -264,9 +236,6 @@ withdrawnByChange:
 SELECT decision_withdrawal.decision_id, decision_unpaired.content
 FROM decision_withdrawal LEFT JOIN decision_unpaired ON decision_unpaired.decision_id = decision_withdrawal.decision_id
 WHERE decision_withdrawal.change_id = ? ORDER BY decision_withdrawal.decision_id;
-
-decisionsMadeByChange:
-SELECT EXISTS (SELECT 1 FROM decision WHERE change_id = ?);
 
 decisionTarget:
 SELECT record_id FROM decision_transaction_record WHERE decision_id = ?;

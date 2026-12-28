@@ -1,19 +1,16 @@
-# Qodana (qodana.yaml), apart from build.yml because it also triggers on labels: adding or removing the `qodana-full`
-# label switches a PR between PR mode and a full scan (#1093). Every other label event (Renovate labels its PRs)
-# still starts a run, so it gets a concurrency group of its own, cancelling nothing, and its jobs skip.
-# It doesn't run on pushes to main: a PR's scan is the check, and a manual run scans any branch in full.
+# Qodana (qodana.yaml), apart from build.yml so each can be rerun on its own. Every scan is a full one: a PR-mode scan
+# reads the base commit before the head in one project model, which left the files a PR changes unresolved (#2124; the
+# CLI's --reverse, which would read the head first, never reaches the linter's container).
+# It doesn't run on pushes to main: a PR's scan is the check, and a manual run scans any branch.
 name: Qodana
 
 on:
   workflow_dispatch:
   pull_request:
-    types: [ opened, synchronize, reopened, labeled, unlabeled ]
+    types: [ opened, synchronize, reopened ]
 
 concurrency:
-  group: >-
-    ${{ github.workflow }}-${{ github.ref }}${{
-    contains(fromJSON('["labeled", "unlabeled"]'), github.event.action) && github.event.label.name != 'qodana-full'
-    && format('-{0}', github.run_id) || '' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -25,8 +22,6 @@ jobs:
   changes:
     name: Detect code changes
     runs-on: ubuntu-latest
-    if: >-
-      !contains(fromJSON('["labeled", "unlabeled"]'), github.event.action) || github.event.label.name == 'qodana-full'
     outputs:
       code: ${{ steps.filter.outputs.code || 'true' }}
     steps:
@@ -68,10 +63,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-            # On PRs check out the actual PR commit, not the merge commit; on
+          # On PRs check out the actual PR commit, not the merge commit; on
           # workflow_dispatch fall back to the triggered ref.
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0  # a full history is required for pull request analysis
           persist-credentials: false  # read-only job, no git push
       # Only for the Android SDK platform and user.bazelrc's BuildBuddy settings: Bazel itself runs in the
       # container. RBE, not just the cache, so the sync hits the actions Build and Test already ran remotely
@@ -114,18 +108,12 @@ jobs:
           QODANA_ENDPOINT: 'https://qodana.cloud'
         with:
           upload-result: true
-          # PRs report only problems in the files they change, so a misbuilt project model can't fail a PR over code
-          # it never touched (#1093). The cost: a change in one module can make another module's code flaggable and
-          # still pass. Label such a PR `qodana-full` (a shared API, the DI graph, qodana.yaml, the inspection
-          # profile) to scan it in full; manual runs always scan in full.
-          pr-mode: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'qodana-full') }}
+          pr-mode: false
           use-caches: false
           # Sync builds the generated sources (SQLDelight, kotlin_constants) the model needs, and the Bazel plugin opens
           # the checkout as a Bazel project only with auto-open on (the bootstrap moves .idea aside, see
           # .qodana/open-as-bazel.sh). The bootstrap installs packages, so the container runs as root.
-          # --reverse: a PR's scan reads its head first. The project model is synced once, from whichever commit comes
-          # first, so reading the base first leaves the files the PR changes unresolved (and their code "unused").
-          args: --reverse,--property=bsp.build.project.on.sync=true,--property=idea.is.internal=true,--property=bazel.project.auto.open.if.present=true,--user,root
+          args: --property=bsp.build.project.on.sync=true,--property=idea.is.internal=true,--property=bazel.project.auto.open.if.present=true,--user,root
       - name: Save Qodana cache
         if: always() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/releases/'))
         uses: actions/cache/save@v6

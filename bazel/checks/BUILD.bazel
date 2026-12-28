@@ -51,3 +51,19 @@ sh_test(
     ],
     target_compatible_with = HOST_CONSTRAINTS,
 )
+
+# No query in app/db is left without a caller in the app (#2118).
+sh_test(
+    name = "query_callers_test",
+    size = "small",
+    srcs = ["query_callers_test.sh"],
+    args = ["$(rootpath //:VERSION)"],
+    data = ["//:VERSION"],
+    # It reads the working tree (git grep), which a sandbox or a remote executor doesn't have.
+    tags = [
+        "external",
+        "local",
+        "no-sandbox",
+    ],
+    target_compatible_with = HOST_CONSTRAINTS,
+)

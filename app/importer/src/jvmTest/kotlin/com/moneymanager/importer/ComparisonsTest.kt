@@ -31,6 +31,7 @@ import com.moneymanager.observationmatcher.plain
 import com.moneymanager.reconciliation.ComparedLeg
 import com.moneymanager.reconciliation.PairedBy
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -702,7 +703,7 @@ class ComparisonsTest {
         account: String,
         asset: String,
     ): BigDecimal =
-        this.read.ledgerQueries
+        this.testReads.ledgerReadsQueries
             .allLegs()
             .awaitAsList()
             .groupBy { it.account to it.asset }[account to asset]

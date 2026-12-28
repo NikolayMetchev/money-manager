@@ -21,18 +21,6 @@ SELECT api_connection.id, api_connection.name, import_strategy.name AS strategy_
 FROM api_connection JOIN import_strategy ON import_strategy.id = api_connection.strategy_id
 ORDER BY api_connection.name;
 
-readingsForSource:
-SELECT source_reading.change_id, import_strategy.name, source_reading_account.account_id,
-    source_reading_institution.institution, source_reading_matching_window.business_days
-FROM source_reading JOIN import_strategy ON import_strategy.id = source_reading.strategy_id
-LEFT JOIN source_reading_account ON source_reading_account.source_id = source_reading.source_id
-    AND source_reading_account.change_id = source_reading.change_id
-LEFT JOIN source_reading_institution ON source_reading_institution.source_id = source_reading.source_id
-    AND source_reading_institution.change_id = source_reading.change_id
-LEFT JOIN source_reading_matching_window ON source_reading_matching_window.source_id = source_reading.source_id
-    AND source_reading_matching_window.change_id = source_reading.change_id
-WHERE source_reading.source_id = ? ORDER BY source_reading.change_id DESC;
-
 -- What was last read by the strategy of this name, whether it is stored or built in.
 sourcesReadWithStrategy:
 SELECT source_id FROM source_strategy WHERE strategy = ? ORDER BY source_id;

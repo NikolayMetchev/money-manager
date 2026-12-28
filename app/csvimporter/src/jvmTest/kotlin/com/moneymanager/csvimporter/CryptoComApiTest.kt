@@ -17,6 +17,7 @@ import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.registerConnection
 import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -92,11 +93,12 @@ class CryptoComApiTest {
             withInMemoryLedger { database ->
                 database.import(download).requireSaved()
                 val orders = database.read.ordersQueries
-                assertEquals("FILLED", orders.currentOrder(order(database, "o1")).awaitAsOne().state)
-                assertEquals("OPEN", orders.currentOrder(order(database, "o3")).awaitAsOne().state)
-                assertEquals(1, orders.fillsForOrder(order(database, "o1")).awaitAsList().size)
-                assertTrue(orders.fillsForOrder(order(database, "o3")).awaitAsList().isEmpty())
-                val record = orders.recordsForOrder(order(database, "o1")).awaitAsList().single()
+                val testOrders = database.testReads.sourceReadsQueries
+                assertEquals("FILLED", testOrders.currentOrder(order(database, "o1")).awaitAsOne().state)
+                assertEquals("OPEN", testOrders.currentOrder(order(database, "o3")).awaitAsOne().state)
+                assertEquals(1, testOrders.fillsForOrder(order(database, "o1")).awaitAsList().size)
+                assertTrue(testOrders.fillsForOrder(order(database, "o3")).awaitAsList().isEmpty())
+                val record = testOrders.recordsForOrder(order(database, "o1")).awaitAsList().single()
                 assertEquals(
                     mapOf(
                         "Average price" to "40000.54",
@@ -121,14 +123,14 @@ class CryptoComApiTest {
                 val o3 = order(database, "o3")
                 assertEquals(
                     "CANCELLED",
-                    database.read.ordersQueries
+                    database.testReads.sourceReadsQueries
                         .currentOrder(o3)
                         .awaitAsOne()
                         .state,
                 )
                 assertEquals(
                     2,
-                    database.read.ordersQueries
+                    database.testReads.sourceReadsQueries
                         .recordsForOrder(o3)
                         .awaitAsList()
                         .size,
@@ -271,7 +273,7 @@ class CryptoComApiTest {
             .awaitAsOne()
 
     private suspend fun LedgerDatabase.balances(): Map<String, String> =
-        read.ledgerQueries
+        testReads.ledgerReadsQueries
             .allCountedLegs()
             .awaitAsList()
             .groupBy { "${it.account} ${it.asset}" }
@@ -280,7 +282,7 @@ class CryptoComApiTest {
 
     /** The transactions on the exchange with legs in two assets or more. */
     private suspend fun LedgerDatabase.exchanges(): Int =
-        read.ledgerQueries
+        testReads.ledgerReadsQueries
             .transactionsForAccount(EXCHANGE)
             .awaitAsList()
             .distinctBy { it.id }

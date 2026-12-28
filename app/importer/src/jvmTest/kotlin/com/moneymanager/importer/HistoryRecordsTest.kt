@@ -13,6 +13,7 @@ import com.moneymanager.importengineapi.RequestDecision
 import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importengineapi.SourceChange
 import com.moneymanager.importengineapi.TypedFact
+import com.moneymanager.test.database.read.testReads
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -58,13 +59,13 @@ class HistoryRecordsTest {
             assertEquals(food, database.categoryOf(record))
             assertEquals(
                 removed,
-                database.read.historyQueries
+                database.testReads.decisionReadsQueries
                     .undoneByChange(database.changes().last())
                     .awaitAsOne(),
             )
             assertEquals(
                 listOf(database.changes().last()),
-                database.read.historyQueries
+                database.testReads.decisionReadsQueries
                     .undoesOfChange(removed)
                     .awaitAsList(),
             )
@@ -242,7 +243,7 @@ class HistoryRecordsTest {
             .map { it.action to it.sources }
 
     private suspend fun LedgerDatabase.accountsOf(change: Long): Set<Long> {
-        val accounts = read.historyQueries.accountsOfChange(change).awaitAsList()
+        val accounts = testReads.decisionReadsQueries.accountsOfChange(change).awaitAsList()
         assertTrue(accounts.isNotEmpty())
         return accounts.toSet()
     }

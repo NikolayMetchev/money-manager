@@ -35,6 +35,7 @@ import com.moneymanager.importengineapi.PdfTextLine
 import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importengineapi.SheetContent
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -123,6 +124,7 @@ class ImportTest {
                     )
                 assertTrue(database.previewRequest(ImportRequest(listOf(pdfFile, workbook), TIME)).confirm().changed)
                 val files = database.read.filesQueries
+                val testFiles = database.testReads.sourceReadsQueries
                 val pdfSource = files.fileByChecksum(pdf.batch.source.value).awaitAsOne()
                 assertContentEquals(pdfBytes, files.originalFile(pdfSource).awaitAsOne())
                 val reading = files.readings(pdfSource).awaitAsOne()
@@ -136,7 +138,7 @@ class ImportTest {
                         .first()
                         .tool,
                 )
-                val origin = files.pdfOriginOfCell(pdfSource, 0, 1, 0).awaitAsOne()
+                val origin = testFiles.pdfOriginOfCell(pdfSource, 0, 1, 0).awaitAsOne()
                 assertEquals("-25", origin.text)
                 assertEquals(10L, origin.left_edge)
                 val rows = files.rowResults(pdfSource).awaitAsList()
@@ -148,7 +150,7 @@ class ImportTest {
                 assertEquals("Amount", files.columns(sqliteSource, 0).awaitAsOne().name)
                 assertEquals(
                     originalRows,
-                    files
+                    testFiles
                         .databaseRows(sqliteSource, 0, 1)
                         .awaitAsList()
                         .map { DatabaseRow(it.table_name, it.row_key) }
@@ -169,7 +171,7 @@ class ImportTest {
                 assertEquals(RequestStatus.READY, preview.report.status)
                 assertEquals(1, preview.report.transactionsMade.size)
                 assertTrue(
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allLegs()
                         .awaitAsList()
                         .isEmpty(),
@@ -188,7 +190,7 @@ class ImportTest {
                 )
                 assertEquals(
                     listOf("Savings"),
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .knownFiles()
                         .awaitAsList(),
                 )
@@ -246,7 +248,7 @@ class ImportTest {
                 assertEquals("Invalid amount", rows.single { it.row_number == 2L }.reason)
                 assertEquals(
                     2,
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allLegs()
                         .awaitAsList()
                         .size,
@@ -263,6 +265,7 @@ class ImportTest {
                 MoneyManagerDatabase.Schema.create(driver).await()
                 val database = LedgerDatabase(driver)
                 val queries = database.read.ledgerQueries
+                val testQueries = database.testReads.ledgerReadsQueries
                 val initial = queries.mark().awaitAsOne()
                 val request =
                     ImportRequest(listOf(file("Account 40005678", "Marcus", "-25.00"), file("Marcus", "Account 40005678", "25.00")), TIME)
@@ -276,14 +279,14 @@ class ImportTest {
                 )
                 assertFails { database.applyRequest(request).changed }
                 assertEquals(initial, queries.mark().awaitAsOne())
-                assertTrue(queries.knownFiles().awaitAsList().isEmpty())
-                assertTrue(queries.allLegs().awaitAsList().isEmpty())
+                assertTrue(testQueries.knownFiles().awaitAsList().isEmpty())
+                assertTrue(testQueries.allLegs().awaitAsList().isEmpty())
                 assertTrue(queries.changes().awaitAsList().isEmpty())
 
                 driver.execute(null, "DROP TRIGGER fail_marcus", 0)
                 assertTrue(database.applyRequest(request).changed)
                 val mark = queries.mark().awaitAsOne()
-                val legs = queries.allLegs().awaitAsList()
+                val legs = testQueries.allLegs().awaitAsList()
                 val changes = queries.changes().awaitAsList()
                 assertNotEquals(initial, mark)
                 assertEquals(1, changes.size)
@@ -296,7 +299,7 @@ class ImportTest {
                 assertFalse(database.applyRequest(request).changed)
                 assertEquals(mark, queries.mark().awaitAsOne())
                 assertEquals(changes, queries.changes().awaitAsList())
-                assertEquals(legs, queries.allLegs().awaitAsList())
+                assertEquals(legs, testQueries.allLegs().awaitAsList())
                 assertTrue((database.integrityProblems() + foreignKeyProblems(driver)).isEmpty())
             }
         }

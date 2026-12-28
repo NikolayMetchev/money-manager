@@ -23,6 +23,7 @@ import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.createEntity
 import com.moneymanager.importer.mergeEntity
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -149,7 +150,7 @@ class WiseExportsTest {
                         ),
                     )
                 val transaction =
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .transactionsForAccount("Harbour Cafe")
                         .awaitAsList()
                         .single()

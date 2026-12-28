@@ -1,0 +1,43 @@
+-- Reads of decisions that only tests make.
+
+amountCorrectionsForLine:
+SELECT decision_amount.* FROM decision_amount
+WHERE record_line_id = ? ORDER BY decision_id;
+
+activeDecisions:
+SELECT decision_id FROM decision_in_force ORDER BY decision_id;
+
+storedDecision:
+SELECT EXISTS (SELECT 1 FROM decision WHERE id = ?);
+
+transactionMade:
+SELECT change_id FROM transaction_made WHERE transaction_id = ?;
+
+allTransactionVersions:
+SELECT * FROM transaction_version ORDER BY transaction_id, change_id;
+
+withdrawalChange:
+SELECT change_id FROM decision_withdrawal WHERE decision_id = ?;
+
+-- The change that this one undid.
+undoneByChange:
+SELECT undone_change_id FROM change_undo WHERE change_id = ?;
+
+-- The changes that undid this one, oldest first.
+undoesOfChange:
+SELECT change_id FROM change_undo WHERE undone_change_id = ? ORDER BY change_id;
+
+accountsOfChange:
+SELECT account_id FROM change_account WHERE change_id = ? ORDER BY account_id;
+
+linkedAccounts:
+SELECT account_id FROM comparison_account_link WHERE comparison_account_id = ? ORDER BY account_id;
+
+statedBalances:
+SELECT stated_line.id, stated_line.record_id, stated_line.account, stated_line.asset, stated_line.amount, stated_balance.timestamp
+FROM stated_balance JOIN stated_line ON stated_line.id = stated_balance.record_line_id
+WHERE stated_line.account = ? ORDER BY timestamp, stated_line.id;
+
+totalAmountsForFigure:
+SELECT stated_total.*, stated_line.amount, stated_line.asset FROM stated_total JOIN stated_line ON stated_line.id = stated_total.record_line_id
+WHERE subject = ? AND figure = ? ORDER BY to_timestamp, stated_line.id;

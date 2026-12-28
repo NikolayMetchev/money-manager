@@ -41,6 +41,7 @@ import com.moneymanager.importer.requireSaved
 import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.importer.setEntityPattern
 import com.moneymanager.strategycatalog.CatalogueInstaller
+import com.moneymanager.test.database.read.testReads
 import kotlinx.io.files.Path
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -149,7 +150,7 @@ private suspend fun replayFiles(
         progress("Saving ${files.size} readable files and ${downloads.size} downloads in one database")
         database.applyRequest(ImportRequest(files, CHANGED, downloads = downloads)).requireSaved()
         setAside +=
-            database.read.ledgerQueries
+            database.testReads.ledgerReadsQueries
                 .setAsideByStrategy()
                 .awaitAsList()
                 .map { "${it.records} of ${it.strategy}: ${it.reason}" }

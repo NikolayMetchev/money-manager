@@ -16,6 +16,7 @@ import com.moneymanager.pdf.PdfTextExtractor
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.time.Instant
@@ -189,6 +190,15 @@ class PdfTest {
                     .file.batch.reading.strategy,
             )
             assertEquals(FileReading.NotRecognised, readFile(SourceFile("s.pdf", BYTES), NOW, listOf(payslip), pdf))
+        }
+
+    @Test
+    fun `a PDF that cannot be read can still be typed whole`() =
+        runTest {
+            assertFailsWith<PdfParseException> { reader().read(BYTES) }
+            val page = reader().read(BYTES, mapOf(0 to listOf("Paid 5"))).single()
+            assertEquals(PdfMethod.TYPED, page.method)
+            assertEquals(listOf("Paid 5"), page.lines.map { it.text })
         }
 
     /** A page drawing [lines] one below the other, 12 points high; [visible] text, or a scan that OCR read. */

@@ -15,6 +15,7 @@ import com.moneymanager.domain.model.Gap
 import com.moneymanager.domain.model.GapKind
 import com.moneymanager.importer.renameEntity
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -233,7 +234,7 @@ class WiseHistoryTest {
                 assertTrue("Lunch" in database.descriptions())
                 assertEquals(
                     1,
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .transactionsForAccount("Wise")
                         .awaitAsList()
                         .map { it.id }

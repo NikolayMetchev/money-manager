@@ -145,11 +145,9 @@ Linux production JVM build runs that check on the optimized jars.
 
 **Dokka**: label a PR `dokka` to build `//webpage:site` (the KDoc, strategy catalog and web app) as the Pages deploy does, without deploying. No other PR job builds it, and `static.yml` runs only once merged.
 
-**Qodana** (`qodana.yml`, inspections in `qodana.yaml`) scans a PR in PR mode: it reports only problems in the files the
-PR changes. It doesn't run on main; a manual run (`workflow_dispatch`) scans a branch in full. A change whose
-effects reach other modules (a shared API, `qodana.yaml`, the inspection profile) should carry the
-`qodana-full` label, which reruns the PR's scan in full; removing the label goes back to PR mode. Qodana has its own
-workflow because label events start it: any other label's run skips, without cancelling the scan in progress.
+**Qodana** (`qodana.yml`, inspections in `qodana.yaml`) scans every PR in full, so it can fail on a finding in a file the PR
+doesn't change. It doesn't run on main; a manual run (`workflow_dispatch`) scans any branch. There is no PR mode: it reads
+the base before the head in one project model, which leaves the files a PR changes unresolved.
 
 **Pre-push**: Always run `bazel build //... && bazel test //...` locally before pushing.
 
@@ -224,6 +222,8 @@ The design is [`docs/v2/design/database`](docs/v2/design/database/README.md), an
   `executeAs*`, which compiles but throws on an async result. **Never `withContext` inside a `transaction {}`**: the JVM
   and native drivers keep the open transaction per thread.
 - **No raw SQL** unless SQLDelight can't express the statement. Every query is a `.sq` query.
+- **Every query has a caller in the app.** A read only tests make lives in `test/app/db/read` (`database.testReads`);
+  `bazel test //bazel/checks:query_callers_test` fails on a query no main source calls.
 - **No versioning or migrations yet** (BETA): don't write backward-compatible changes.
 - Store booleans as INTEGER (0/1). Don't use `AS Boolean` in `.sq` files.
 - **Nullable columns are a code smell**: put a value only some rows have in its own table keyed by the row.

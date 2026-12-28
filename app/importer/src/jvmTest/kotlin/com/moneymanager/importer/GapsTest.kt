@@ -30,6 +30,7 @@ import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestDecision
 import com.moneymanager.observationmatcher.UNIDENTIFIED
 import com.moneymanager.observationmatcher.plain
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -254,7 +255,7 @@ class GapsTest {
     private suspend fun LedgerDatabase.assetOf(record: Long): Long = checkNotNull(legOf(record).asset_id)
 
     private suspend fun LedgerDatabase.savingsBalance(): BigDecimal =
-        read.ledgerQueries
+        testReads.ledgerReadsQueries
             .allLegs()
             .awaitAsList()
             .filter { it.account == "Savings" }

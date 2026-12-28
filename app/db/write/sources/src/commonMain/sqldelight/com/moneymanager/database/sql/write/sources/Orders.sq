@@ -1,6 +1,3 @@
-insertOrder:
-INSERT OR IGNORE INTO exchange_order (type_id, number) VALUES (?, ?);
-
 insertOrderByNumber:
 INSERT OR IGNORE INTO exchange_order (type_id, number)
 SELECT id, :order_number FROM transaction_identifier_type WHERE name = :identifier_type;

@@ -15,6 +15,7 @@ import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.saveHolidayCalendar
 import com.moneymanager.importer.setLedgerDefaultLocation
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
@@ -72,7 +73,7 @@ class AmericanExpressSantanderTest {
                 database.import(qifFile("amex-october.qif", october))
                 database.import(qifFile("amex-november.qif", november))
                 val tesco =
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allLegs()
                         .awaitAsList()
                         .filter { it.account == "TESCO STORES" }
@@ -154,7 +155,7 @@ class AmericanExpressSantanderTest {
                 database.import(santander(weekApart))
                 database.import(amexQif(weekApart))
                 val intoCard =
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allLegs()
                         .awaitAsList()
                         .filter { it.account == database.card() && it.amount == "2087.67" }
@@ -207,7 +208,7 @@ class AmericanExpressSantanderTest {
 
     /** The card's account: Santander calls it "AMERICAN EXPRESS", and its own statements "American Express". */
     private suspend fun LedgerDatabase.card(): String =
-        read.ledgerQueries
+        testReads.ledgerReadsQueries
             .allLegs()
             .awaitAsList()
             .map { it.account }
@@ -215,7 +216,7 @@ class AmericanExpressSantanderTest {
             .single { it.equals("American Express", ignoreCase = true) }
 
     private suspend fun LedgerDatabase.recordsOf(source: SourceKey): List<Long> =
-        read.ledgerQueries
+        testReads.ledgerReadsQueries
             .transactionsForAccount(card())
             .awaitAsList()
             .flatMap { read.ledgerQueries.transactionRecords(it.id).awaitAsList() }
@@ -234,7 +235,7 @@ class AmericanExpressSantanderTest {
     ) {
         val card = card()
         val transactions =
-            read.ledgerQueries
+            testReads.ledgerReadsQueries
                 .transactionsForAccount(card)
                 .awaitAsList()
                 .map { it.id }

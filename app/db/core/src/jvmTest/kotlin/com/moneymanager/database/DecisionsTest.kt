@@ -6,6 +6,7 @@ import com.moneymanager.database.writer.write
 import com.moneymanager.importer.dropCorrectedLine
 import com.moneymanager.importer.eraseSourceWithHistory
 import com.moneymanager.test.database.insertTestChange
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -28,6 +29,7 @@ class DecisionsTest {
                                 val ledgerReads = database.read.ledgerQueries
                                 val ledgerWrites = database.write.ledgerQueries
                                 val decisionsReads = database.read.decisionsQueries
+                                val testDecisionsReads = database.testReads.decisionReadsQueries
                                 val decisionsWrites = database.write.decisionsQueries
                                 ledgerWrites.insertSource("2026-12-01T00:00:00Z")
                                 val source = ledgerReads.lastId().awaitAsOne()
@@ -40,7 +42,7 @@ class DecisionsTest {
                                 val decision = ledgerReads.lastId().awaitAsOne()
                                 decisionsWrites.correctAmount(decision, line, "-2400")
                                 assertEquals(listOf(source), decisionsReads.decisionSources(decision).awaitAsList())
-                                assertEquals(listOf(decision), decisionsReads.activeDecisions().awaitAsList())
+                                assertEquals(listOf(decision), testDecisionsReads.activeDecisions().awaitAsList())
                                 database.dropCorrectedLine(line, change, RecordContext(record, "2026-12-01", "Coffee", emptyList()))
                                 assertNoProblems(database.integrityProblems())
                                 Triple(source, change, decision)
@@ -48,12 +50,13 @@ class DecisionsTest {
                         }
                     withCheckedFileLedger(path) { database ->
                         val decisionsReads = database.read.decisionsQueries
+                        val testDecisionsReads = database.testReads.decisionReadsQueries
                         val decisionsWrites = database.write.decisionsQueries
                         val review = decisionsReads.decisionsForReview().awaitAsOne()
                         assertEquals(decision, review.decision_id)
                         assertTrue(review.content.contains("-2400"))
                         assertTrue(review.content.contains("-25"))
-                        assertTrue(decisionsReads.activeDecisions().awaitAsList().isEmpty())
+                        assertTrue(testDecisionsReads.activeDecisions().awaitAsList().isEmpty())
                         if (withdrawBeforeErasure) {
                             decisionsWrites.withdrawDecision(decision, change)
                             assertTrue(decisionsReads.decisionsForReview().awaitAsList().isEmpty())
@@ -64,9 +67,12 @@ class DecisionsTest {
                                 database.eraseSourceWithHistory(source, erasure)
                                 erasure
                             }
-                        assertTrue(decisionsReads.storedDecision(decision).awaitAsOne())
-                        assertEquals(if (withdrawBeforeErasure) change else erasure, decisionsReads.withdrawalChange(decision).awaitAsOne())
-                        assertTrue(decisionsReads.activeDecisions().awaitAsList().isEmpty())
+                        assertTrue(testDecisionsReads.storedDecision(decision).awaitAsOne())
+                        assertEquals(
+                            if (withdrawBeforeErasure) change else erasure,
+                            testDecisionsReads.withdrawalChange(decision).awaitAsOne(),
+                        )
+                        assertTrue(testDecisionsReads.activeDecisions().awaitAsList().isEmpty())
                         assertTrue(decisionsReads.decisionsForReview().awaitAsList().isEmpty())
                         assertNoProblems(database.integrityProblems())
                     }
@@ -83,6 +89,7 @@ class DecisionsTest {
                 val ledgerReads = database.read.ledgerQueries
                 val ledgerWrites = database.write.ledgerQueries
                 val decisionsReads = database.read.decisionsQueries
+                val testDecisionsReads = database.testReads.decisionReadsQueries
                 val decisionsWrites = database.write.decisionsQueries
                 ledgerWrites.insertSource("2026-12-01T00:00:00Z")
                 val source = ledgerReads.lastId().awaitAsOne()
@@ -94,12 +101,12 @@ class DecisionsTest {
                 decisionsWrites.insertDecision(change)
                 val decision = ledgerReads.lastId().awaitAsOne()
                 decisionsWrites.correctAmount(decision, line, "-24")
-                assertEquals(listOf(decision), decisionsReads.activeDecisions().awaitAsList())
+                assertEquals(listOf(decision), testDecisionsReads.activeDecisions().awaitAsList())
                 database.eraseSourceWithHistory(source, change)
-                assertEquals(change, decisionsReads.withdrawalChange(decision).awaitAsOne())
-                assertTrue(decisionsReads.activeDecisions().awaitAsList().isEmpty())
+                assertEquals(change, testDecisionsReads.withdrawalChange(decision).awaitAsOne())
+                assertTrue(testDecisionsReads.activeDecisions().awaitAsList().isEmpty())
                 assertTrue(decisionsReads.decisionsForReview().awaitAsList().isEmpty())
-                assertTrue(decisionsReads.amountCorrectionsForLine(line).awaitAsList().isEmpty())
+                assertTrue(testDecisionsReads.amountCorrectionsForLine(line).awaitAsList().isEmpty())
                 assertNoProblems(database.integrityProblems())
             }
         }

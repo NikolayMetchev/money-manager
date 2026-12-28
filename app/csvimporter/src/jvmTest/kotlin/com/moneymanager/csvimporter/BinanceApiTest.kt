@@ -18,6 +18,7 @@ import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.registerConnection
 import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -238,7 +239,7 @@ class BinanceApiTest {
             withInMemoryLedger { database ->
                 database.import(download).requireSaved()
                 assertTrue(
-                    database.read.reconciliationQueries
+                    database.testReads.decisionReadsQueries
                         .statedBalances(BINANCE)
                         .awaitAsList()
                         .isEmpty(),
@@ -385,7 +386,7 @@ class BinanceApiTest {
     private fun ImportReport.requireSaved() = assertEquals(RequestStatus.SAVED, status, "$this")
 
     private suspend fun LedgerDatabase.balances(): Map<String, String> =
-        read.ledgerQueries
+        testReads.ledgerReadsQueries
             .allCountedLegs()
             .awaitAsList()
             .groupBy { "${it.account} ${it.asset}" }
@@ -394,7 +395,7 @@ class BinanceApiTest {
 
     /** The transactions on Binance with legs in two assets or more. */
     private suspend fun LedgerDatabase.exchanges(): Int =
-        read.ledgerQueries
+        testReads.ledgerReadsQueries
             .transactionsForAccount(BINANCE)
             .awaitAsList()
             .distinctBy { it.id }

@@ -1,16 +1,6 @@
--- The change that this one undid.
-undoneByChange:
-SELECT undone_change_id FROM change_undo WHERE change_id = ?;
-
--- The changes that undid this one, oldest first.
-undoesOfChange:
-SELECT change_id FROM change_undo WHERE undone_change_id = ? ORDER BY change_id;
 
 erasedOfChange:
 SELECT action, sources FROM change_erased WHERE change_id = ? ORDER BY action;
-
-accountsOfChange:
-SELECT account_id FROM change_account WHERE change_id = ? ORDER BY account_id;
 
 -- The copies, not taken back, of what a change decided or took back.
 copiesOfChange:

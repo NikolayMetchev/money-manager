@@ -1,26 +1,9 @@
-assetsBySymbol:
-SELECT * FROM asset WHERE symbol = ? ORDER BY id;
 
 kindOf:
 SELECT asset_kind FROM asset_kind WHERE asset_id = ?;
 
-decimalsOf:
-SELECT decimals FROM asset_decimals WHERE asset_id = ?;
-
 chosenSymbol:
 SELECT symbol FROM asset_symbol_choice WHERE asset_id = ?;
-
-isCatalog:
-SELECT EXISTS (SELECT 1 FROM source_catalog WHERE source_id = ?);
-
-lineAssetRecord:
-SELECT asset_record_id FROM record_line_asset_record WHERE record_line_id = ?;
-
-lineAsset:
-SELECT asset_id FROM record_line_asset WHERE record_line_id = ?;
-
-legAsset:
-SELECT asset_id FROM leg_asset WHERE leg_id = ?;
 
 isProviderCodeType:
 SELECT EXISTS (SELECT 1 FROM asset_provider_code_type WHERE type_id = ?);
@@ -52,7 +35,6 @@ AND NOT EXISTS (SELECT 1 FROM decision_entity_not_same WHERE entity_id = asset.i
 AND NOT EXISTS (SELECT 1 FROM default_currency WHERE asset_id = asset.id)
 AND NOT EXISTS (SELECT 1 FROM entity_attribute WHERE entity_id = asset.id)
 ORDER BY asset.id;
-
 
 assetReportKinds:
 SELECT entity_record_fact.entity_record_id, asset_record_kind.asset_kind FROM asset_record_kind

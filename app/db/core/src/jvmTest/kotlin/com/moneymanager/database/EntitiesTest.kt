@@ -7,6 +7,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.moneymanager.database.sql.schema.MoneyManagerDatabase
 import com.moneymanager.database.writer.write
 import com.moneymanager.test.database.insertTestChange
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,6 +26,7 @@ class EntitiesTest {
                 val ledgerReads = database.read.ledgerQueries
                 val ledgerWrites = database.write.ledgerQueries
                 val entitiesReads = database.read.entitiesQueries
+                val testEntitiesReads = database.testReads.entityReadsQueries
                 val entitiesWrites = database.write.entitiesQueries
                 val decisions = database.write.decisionsQueries
                 ledgerWrites.insertSource("2026-12-01T00:00:00Z")
@@ -65,8 +67,8 @@ class EntitiesTest {
                 entitiesWrites.insertEntityFact(accountRecord)
                 val passThrough = ledgerReads.lastId().awaitAsOne()
                 entitiesWrites.insertThrough(passThrough, "BANK (.+)")
-                assertEquals(account, entitiesReads.findEntityNames("ACCOUNT", "bank").awaitAsOne())
-                assertEquals(account, entitiesReads.findEntityIdentifier(identifierType, "GB123").awaitAsOne())
+                assertEquals(account, testEntitiesReads.findEntityNames("ACCOUNT", "bank").awaitAsOne())
+                assertEquals(account, testEntitiesReads.findEntityIdentifier(identifierType, "GB123").awaitAsOne())
                 assertEquals(person, entitiesReads.ownersOf(account).awaitAsOne().person_id)
                 assertEquals("BANK (.+)", entitiesReads.throughPatterns().awaitAsOne().pattern)
 
@@ -78,15 +80,15 @@ class EntitiesTest {
                 entitiesWrites.saveLineAccountRecord(line, accountRecord)
                 entitiesWrites.saveLineAccount(line, account)
                 entitiesWrites.saveThrough(line, 0, duplicate)
-                assertEquals(accountRecord, entitiesReads.lineAccountRecord(line).awaitAsOne())
-                assertEquals(account, entitiesReads.lineAccount(line).awaitAsOne())
-                assertEquals(duplicate, entitiesReads.lineThrough(line).awaitAsOne())
+                assertEquals(accountRecord, testEntitiesReads.lineAccountRecord(line).awaitAsOne())
+                assertEquals(account, testEntitiesReads.lineAccount(line).awaitAsOne())
+                assertEquals(duplicate, testEntitiesReads.lineThrough(line).awaitAsOne())
 
                 entitiesWrites.addEntityHistory(change, account, "ADDED", "NAME", "Name", "Bank")
                 val history = ledgerReads.lastId().awaitAsOne()
                 entitiesWrites.linkEntityHistorySource(history, source)
-                assertEquals(source, entitiesReads.sourcesForHistory(history).awaitAsOne())
-                assertEquals("Bank", entitiesReads.historyForEntity(account).awaitAsOne().value_)
+                assertEquals(source, testEntitiesReads.sourcesForHistory(history).awaitAsOne())
+                assertEquals("Bank", testEntitiesReads.historyForEntity(account).awaitAsOne().value_)
 
                 // What a write of the engine would have kept: the other names, the identifier and the owner.
                 for ([entity, fact, label, value] in listOf(
@@ -121,13 +123,13 @@ class EntitiesTest {
                 val merge = ledgerReads.lastId().awaitAsOne()
                 assertFails { decisions.mergeEntity(merge, duplicate, person) }
                 decisions.mergeEntity(merge, duplicate, account)
-                assertEquals(account, entitiesReads.mergeTarget(duplicate).awaitAsOne())
+                assertEquals(account, testEntitiesReads.mergeTarget(duplicate).awaitAsOne())
                 decisions.insertDecision(change)
                 val cycle = ledgerReads.lastId().awaitAsOne()
                 assertFails { decisions.mergeEntity(cycle, account, duplicate) }
                 decisions.withdrawDecision(cycle, change)
                 decisions.withdrawDecision(merge, change)
-                assertNull(entitiesReads.mergeTarget(duplicate).awaitAsOneOrNull())
+                assertNull(testEntitiesReads.mergeTarget(duplicate).awaitAsOneOrNull())
                 assertEquals("Bank duplicate", entitiesReads.entityName(duplicate).awaitAsOne())
 
                 decisions.insertDecision(change)
@@ -135,7 +137,7 @@ class EntitiesTest {
                 decisions.insertDecision(change)
                 decisions.setInstitutionName(ledgerReads.lastId().awaitAsOne(), account, "Monzo", "bank")
                 assertEquals(account, entitiesReads.namePatterns("ACCOUNT").awaitAsOne().entity_id)
-                assertEquals(account, entitiesReads.institutionEntity("monzo", "bank", "ACCOUNT").awaitAsOne())
+                assertEquals(account, testEntitiesReads.institutionEntity("monzo", "bank", "ACCOUNT").awaitAsOne())
 
                 database.write.sourceLifecycleQueries.removeSource(source, change)
                 assertTrue(entitiesReads.namesOf(account).awaitAsList().isEmpty())

@@ -30,6 +30,7 @@ import com.moneymanager.observationmatcher.Record
 import com.moneymanager.observationmatcher.match
 import com.moneymanager.observationmatcher.matchAll
 import com.moneymanager.observationmatcher.toLedgerUnits
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -236,7 +237,7 @@ class PromisesTest {
         }
 
     private suspend fun LedgerDatabase.currentBalance(): BigDecimal =
-        read.ledgerQueries
+        testReads.ledgerReadsQueries
             .allLegs()
             .awaitAsList()
             .filter { it.account == CURRENT }

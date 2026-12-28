@@ -29,6 +29,7 @@ kmp_library(
         "//app/strategycatalog",
         "//app/importengineapi",
         "//app/db/repository",
+        "//test/app/db/read",
     ],
     jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
     keep_deps = ["@maven_kmp//:org_xerial_sqlite_jdbc"],

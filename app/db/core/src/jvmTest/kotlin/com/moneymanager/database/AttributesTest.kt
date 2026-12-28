@@ -4,6 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.database.writer.write
 import com.moneymanager.test.database.insertTestChange
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -77,7 +78,7 @@ class AttributesTest {
             withCheckedInMemoryLedger { database ->
                 val ledgerReads = database.read.ledgerQueries
                 val ledgerWrites = database.write.ledgerQueries
-                val attributesReads = database.read.attributesQueries
+                val testAttributesReads = database.testReads.entityReadsQueries
                 val attributesWrites = database.write.attributesQueries
                 ledgerWrites.insertSource("2026-12-01T00:00:00Z")
                 val source = ledgerReads.lastId().awaitAsOne()
@@ -98,8 +99,8 @@ class AttributesTest {
                 assertFails { attributesWrites.saveSubLineFigure(tax, "Acme #42", "Deductions") }
                 attributesWrites.saveSubLineFigure(tax, "Acme #42", "Income tax")
                 attributesWrites.saveSubLineFigure(insurance, "Acme #42", "National Insurance")
-                assertEquals(line, attributesReads.linesForFigure("Acme #42", "Deductions").awaitAsOne().id)
-                assertEquals(tax, attributesReads.subLinesForFigure("Acme #42", "Income tax").awaitAsOne().id)
+                assertEquals(line, testAttributesReads.linesForFigure("Acme #42", "Deductions").awaitAsOne().id)
+                assertEquals(tax, testAttributesReads.subLinesForFigure("Acme #42", "Income tax").awaitAsOne().id)
                 assertNoProblems(database.integrityProblems())
             }
         }

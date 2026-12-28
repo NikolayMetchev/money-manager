@@ -94,6 +94,7 @@ kmp_test(
         "@maven_kmp//:sqldelight_runtime",
         "@maven_kmp//:kotlinx_datetime",
         "//app/db/schema",
+        "//test/app/db/read",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     keep_deps = [

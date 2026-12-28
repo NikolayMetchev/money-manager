@@ -5,6 +5,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.database.integrityProblems
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,20 +31,20 @@ class VoidDecisionTest {
                 assertEquals("Declined", voided.void_reason)
                 assertEquals(
                     2,
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allLegs()
                         .awaitAsList()
                         .size,
                 )
                 assertTrue(
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allCountedLegs()
                         .awaitAsList()
                         .isEmpty(),
                 )
                 assertEquals(
                     listOf("Monzo"),
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .knownFiles()
                         .awaitAsList(),
                 )
@@ -57,7 +58,7 @@ class VoidDecisionTest {
                 )
                 assertEquals(
                     2,
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allCountedLegs()
                         .awaitAsList()
                         .size,

@@ -27,6 +27,7 @@ import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importengineapi.Setting
 import com.moneymanager.importengineapi.TypedFact
+import com.moneymanager.test.database.read.testReads
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -224,7 +225,7 @@ class SetupEditsTest {
     private suspend fun LedgerDatabase.favourite(person: Long): Boolean = read.entitiesQueries.isFavourite(listOf(person)).awaitAsOne()
 
     private suspend fun LedgerDatabase.kindAndDecimals(asset: Long): Pair<String, Long> =
-        read.assetsQueries.kindOf(asset).awaitAsOne() to read.assetsQueries.decimalsOf(asset).awaitAsOne()
+        read.assetsQueries.kindOf(asset).awaitAsOne() to testReads.entityReadsQueries.decimalsOf(asset).awaitAsOne()
 
     private suspend fun LedgerDatabase.symbol(asset: Long): String = read.assetsQueries.assetSymbol(asset).awaitAsOne()
 

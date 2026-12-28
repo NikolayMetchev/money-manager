@@ -26,6 +26,7 @@ import com.moneymanager.importengineapi.FileBatch
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.SourceChange
 import com.moneymanager.observationmatcher.ChosenFact
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -328,7 +329,7 @@ class DecisionsTest {
             .sorted()
 
     private suspend fun LedgerDatabase.legs(): Set<Pair<String, String>> =
-        this.read.ledgerQueries
+        this.testReads.ledgerReadsQueries
             .allLegs()
             .awaitAsList()
             .map { it.account to BigDecimal(it.amount).toString() }
