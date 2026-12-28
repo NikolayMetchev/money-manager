@@ -74,5 +74,27 @@ class ApiScreensTest {
     fun `a bank strategy shows the rules of its accounts and of its transactions`() = showsTheRulesOfEveryRequest("Monzo")
 
     @Test
+    fun `how a request is paged can be seen`() {
+        runBlocking {
+            withTestLedger { ledger ->
+                val editor = StrategyScreens(EditorPages(ledger, TEST_STAMP), CoroutineScope(Dispatchers.Unconfined))
+                val screens =
+                    object : Screens {
+                        override fun list(place: Place): PaneContent? = editor.page(StrategyRef("Monzo"))
+
+                        override fun page(ref: PageRef) = editor.page(ref)
+                    }
+                runComposeUiTest {
+                    setContent { AppFrame(listOf(screens), Place.SET_UP) }
+                    click("transactions")
+                    click("How it is asked")
+                    waitForText("before the oldest item")
+                    waitForText("Formats of its time")
+                }
+            }
+        }
+    }
+
+    @Test
     fun `an exchange shows the rules of each of its requests`() = showsTheRulesOfEveryRequest("Kraken")
 }

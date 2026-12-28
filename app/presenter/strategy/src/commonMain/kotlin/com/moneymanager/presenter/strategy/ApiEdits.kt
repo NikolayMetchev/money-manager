@@ -189,6 +189,7 @@ fun Paging.sentence(): String {
         PagingKind.OFFSET -> "Asks for the next page with $send, counted in ${if (pages) "pages" else "items"}$many."
         PagingKind.TOKEN -> "Asks for the next page with $send, taken from ${read ?: "the answer"}$many, while the answer gives one."
         PagingKind.LAST -> "Asks for the items after the last with $send, taken from its ${read ?: "id"}$many."
+        PagingKind.OLDEST -> "Asks for older items with $send, the oldest ${read ?: "time"} so far$many, until a page is empty."
     }
 }
 

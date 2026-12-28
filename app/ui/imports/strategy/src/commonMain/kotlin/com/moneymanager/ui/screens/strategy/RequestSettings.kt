@@ -150,10 +150,13 @@ private fun PagingForm(
 
             PagingKind.LAST -> {
                 NumberInput(paging.add.takeIf { it != 0L }, "Add to a numeric id", { onChange(paging.copy(add = it ?: 0)) })
+            }
+
+            PagingKind.OLDEST -> {
                 TextInput(
                     paging.formats.joinToString(", "),
                     { typed -> onChange(paging.copy(formats = typed.split(",").map { it.trim() }.filter { it.isNotEmpty() })) },
-                    "Formats of its time, to stop at the start",
+                    "Formats of its time",
                 )
             }
         }
@@ -166,6 +169,7 @@ private fun PagingKind?.title(): String =
         PagingKind.OFFSET -> "by offset"
         PagingKind.TOKEN -> "by token"
         PagingKind.LAST -> "after the last item"
+        PagingKind.OLDEST -> "before the oldest item"
     }
 
 /** Dates are asked for in windows, or not at all. */

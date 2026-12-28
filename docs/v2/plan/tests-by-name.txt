@@ -1843,7 +1843,7 @@ app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/PayPalImportE2ET
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/RevolutXExchangeApiE2ETest.kt
   everyMovementLandsOnTheRightAccountAndOnlyCompletedOnesCount
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/monzo/IncrementalCursorDownloadE2ETest.kt
-  a second cursor download stops paging once it reaches the watermark -> app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/DownloadTest.kt: paging by the time of the last item stops at what was fetched before
+  a second cursor download stops paging once it reaches the watermark -> app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/DownloadTest.kt: paging by the oldest time stops at what was fetched before
 app/db/core/src/commonTest/kotlin/com/moneymanager/database/api/monzo/MonzoAtmImportE2ETest.kt
   atm withdrawals with counterparty ids consolidate into one account and are excluded from discovery
   ordinary payments with a null atm_fees_detailed field are not routed to the ATM account -> app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/MonzoTest.kt: API replay keeps account scope and minor units and bank details and foreign fees and declines
@@ -2024,7 +2024,7 @@ app/apiimporter/src/commonTest/kotlin/com/moneymanager/apiimporter/NextPageToken
 app/apiimporter/src/commonTest/kotlin/com/moneymanager/apiimporter/PageWalkerTest.kt
   offset paging advances by the page size until a short page -> app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/DownloadTest.kt: offset paging moves on by the page until a short page
   page numbers start at one -> app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/DownloadTest.kt: page numbers start at one
-  a before-cursor walk sends the earliest position and stops at the watermark -> app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/DownloadTest.kt: paging by the time of the last item stops at what was fetched before
+  a before-cursor walk sends the earliest position and stops at the watermark -> app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/DownloadTest.kt: paging by the oldest time stops at what was fetched before
   a token walk stops on a blank token -> app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/DownloadTest.kt: token paging stops on a blank token
   a forward-id sweep pages from one past the largest id -> app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/DownloadTest.kt: paging by id starts one past the last
   an out-of-range window is skipped and a failed one stops the walk -> app/csvimporter/src/commonTest/kotlin/com/moneymanager/csvimporter/DownloadTest.kt: a window the server won't answer is passed over and a failed one stops the walk

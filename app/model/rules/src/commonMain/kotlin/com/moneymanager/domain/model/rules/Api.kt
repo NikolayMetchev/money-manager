@@ -279,7 +279,7 @@ data class Paging(
     val sizeParameter: String? = null,
     /** For the last item: what to add to a numeric id, so the page starts after it. */
     val add: Long = 0,
-    /** For the last item: [read] is a time in one of these formats, and the walk stops once it is before the start. */
+    /** For the oldest item: [read] is its time, in one of these formats. */
     val formats: List<String> = emptyList(),
 )
 
@@ -293,6 +293,13 @@ enum class PagingKind {
 
     @SerialName("last")
     LAST,
+
+    /**
+     * Before the oldest item's time, for a server that answers a stretch of time at once. A short page may still have
+     * older items behind it, so only an empty one ends the walk, or reaching what the last download had.
+     */
+    @SerialName("oldest")
+    OLDEST,
 }
 
 /**
