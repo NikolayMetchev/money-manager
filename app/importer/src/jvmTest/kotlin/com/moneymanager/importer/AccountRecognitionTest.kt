@@ -4,6 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.database.integrityProblems
 import com.moneymanager.database.withInMemoryLedger
+import com.moneymanager.database.writer.write
 import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.Fact

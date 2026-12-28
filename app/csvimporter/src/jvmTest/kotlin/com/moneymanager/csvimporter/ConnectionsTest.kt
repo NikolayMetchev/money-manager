@@ -5,8 +5,8 @@ import com.moneymanager.apiimporter.MissingSecretException
 import com.moneymanager.credentialvault.bundleOrNull
 import com.moneymanager.credentialvault.testing.TEST_VAULT_PASSWORD
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault
-import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.database.withInMemoryLedger
+import com.moneymanager.importer.saveImportStrategy
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

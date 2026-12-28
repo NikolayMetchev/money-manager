@@ -1,6 +1,5 @@
 package com.moneymanager.apiimport
 
-import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.apiimporter.Connection
 import com.moneymanager.apiimporter.Connections
 import com.moneymanager.apiimporter.HttpTransport
@@ -26,6 +25,7 @@ import com.moneymanager.importdirectory.RunStatus
 import com.moneymanager.importdirectory.ServerAgreement
 import com.moneymanager.importdirectory.nothing
 import com.moneymanager.importer.keep
+import com.moneymanager.importer.setConnectionProblem
 import com.moneymanager.strategycatalog.StoredStrategy
 import com.moneymanager.strategycatalog.StrategyFiles
 import com.moneymanager.tasks.TaskScope
@@ -114,21 +114,7 @@ internal suspend fun ImportRun.prepareOne(
     fun held(reason: String) = outcome(RunStatus.HELD, AttentionKind.CONNECTION, reason)
 
     // Kept, so that To do can ask about it when the report is gone.
-    suspend fun keepProblem(message: String?) {
-        val before =
-            database.read.strategiesQueries
-                .connectionProblem(connection.id)
-                .awaitAsOneOrNull()
-        if (message == before) return
-        database.transaction {
-            if (message == null) {
-                database.write.strategiesQueries.clearConnectionProblem(connection.id)
-            } else {
-                database.write.strategiesQueries.saveConnectionProblem(connection.id, clock().toString(), message)
-            }
-            database.write.ledgerQueries.renewMark()
-        }
-    }
+    suspend fun keepProblem(message: String?) = database.setConnectionProblem(connection.id, clock(), message)
     if (connection.requiredSecrets.isNotEmpty()) {
         if (vaultLocked) return held("The credentials file is locked")
         if (vault.state.value is VaultState.NoFile) {

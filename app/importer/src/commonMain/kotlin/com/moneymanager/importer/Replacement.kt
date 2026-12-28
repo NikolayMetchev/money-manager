@@ -5,9 +5,8 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.IdentifierSnapshot
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.RecordContext
-import com.moneymanager.database.dropCorrectedLine
-import com.moneymanager.database.saveUnpairedRecordDecision
 import com.moneymanager.database.sql.read.decisions.RecordStatedKinds
+import com.moneymanager.database.writer.write
 import com.moneymanager.domain.model.LineFigure
 import com.moneymanager.domain.model.Place
 import com.moneymanager.domain.model.SourceKey

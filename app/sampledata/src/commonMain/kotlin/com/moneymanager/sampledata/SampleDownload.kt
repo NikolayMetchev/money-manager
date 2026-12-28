@@ -6,10 +6,10 @@ import com.moneymanager.apiimporter.read
 import com.moneymanager.apiimporter.replay
 import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.csvimporter.StrategyJson
-import com.moneymanager.database.registerConnection
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importer.registerConnection
 import com.moneymanager.strategycatalog.StrategyFiles
 
 /** An answer of Monzo's API, kept as a download is: with its strategy, its connection and what was asked. */

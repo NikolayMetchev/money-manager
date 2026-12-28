@@ -49,6 +49,7 @@ kmp_library(
     ],
     deps = [
         "//app/db/core",
+        "//app/db/writer",
         "//app/importengineapi",
         "//app/model/core",
         "//utils/bigdecimal",

@@ -2,6 +2,7 @@ package com.moneymanager.database
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import com.moneymanager.database.writer.write
 import com.moneymanager.test.database.insertTestChange
 import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest

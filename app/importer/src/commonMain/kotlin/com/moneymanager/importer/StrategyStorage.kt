@@ -1,9 +1,13 @@
-package com.moneymanager.database
+package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.writer.write
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlin.time.Instant
 
 /** Save a complete strategy under its stable name, including bringing a hidden strategy back. */
 suspend fun LedgerDatabase.saveImportStrategy(
@@ -130,3 +134,56 @@ suspend fun LedgerDatabase.removeConnection(connection: Long): Unit =
         }
         write.ledgerQueries.renewMark()
     }
+
+/** Whether [connection]'s downloads are added without asking. */
+suspend fun LedgerDatabase.setConnectionUnasked(
+    connection: Long,
+    unasked: Boolean,
+): Unit =
+    this.transaction {
+        if (unasked) {
+            write.strategiesQueries.setConnectionUnasked(connection)
+        } else {
+            write.strategiesQueries
+                .clearConnectionUnasked(connection)
+        }
+        write.ledgerQueries.renewMark()
+    }
+
+/** Why [connection]'s last download failed, kept so that To do can ask about it. With no [message], it didn't. */
+suspend fun LedgerDatabase.setConnectionProblem(
+    connection: Long,
+    at: Instant,
+    message: String?,
+): Unit =
+    this.transaction {
+        val before = read.strategiesQueries.connectionProblem(connection).awaitAsOneOrNull()
+        if (message == before) return@transaction
+        if (message == null) {
+            write.strategiesQueries.clearConnectionProblem(connection)
+        } else {
+            write.strategiesQueries.saveConnectionProblem(connection, at.toString(), message)
+        }
+        write.ledgerQueries.renewMark()
+    }
+
+/** What the strategy [name] was when it last agreed with the library. With no [checksum], it isn't known there any more. */
+suspend fun LedgerDatabase.setLibraryBaseline(
+    name: String,
+    checksum: String?,
+) {
+    if (checksum == null) {
+        write.strategiesQueries.forgetLibraryBaseline(name)
+    } else {
+        write.strategiesQueries.saveLibraryBaseline(name, checksum)
+    }
+}
+
+/** Keeps what was added from the catalogue, by which it is told whether the catalogue has a newer one. */
+suspend fun LedgerDatabase.rememberAddedFromCatalogue(
+    kind: String,
+    name: String,
+    checksum: String,
+) {
+    write.cataloguesQueries.saveAddedFromCatalogue(kind, name, checksum)
+}

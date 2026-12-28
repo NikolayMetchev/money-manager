@@ -6,7 +6,6 @@ import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.database.repository.repositories
-import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.domain.model.EventTime
 import com.moneymanager.importengineapi.AnswerAccount
 import com.moneymanager.importengineapi.ImportRequest
@@ -14,6 +13,7 @@ import com.moneymanager.importengineapi.TypedLine
 import com.moneymanager.importengineapi.TypedRecord
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.requireSaved
+import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.query.CoveredAccount
 import com.moneymanager.query.CoveringSource
 import com.moneymanager.query.SourceCoverage

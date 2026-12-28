@@ -23,7 +23,9 @@ import com.moneymanager.importengineapi.FolderLink
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestDecision
 import com.moneymanager.importer.ImportPreview
+import com.moneymanager.importer.forgetNotAddedBut
 import com.moneymanager.importer.previewRequest
+import com.moneymanager.importer.rememberNotAdded
 import com.moneymanager.importfilesource.ImportFileEntry
 import com.moneymanager.importfilesource.ImportFileSource
 import com.moneymanager.importfilesource.localfolder.LocalFolderImportFileSource
@@ -573,30 +575,13 @@ class FolderScanner(
             checksum: String,
             readers: String,
             reason: String,
-        ) {
-            val foldersReads = database.read.importFoldersQueries
-            val foldersWrites = database.write.importFoldersQueries
-            database.transaction {
-                val old = foldersReads.notAddedFile(folder, key).awaitAsOneOrNull()
-                val now = listOf(path, version, checksum, readers, reason)
-                if (old?.let { listOf(it.path, it.version, it.checksum, it.readers, it.reason) } != now) {
-                    foldersWrites.rememberNotAdded(folder, key, path, version, checksum, readers, reason)
-                    database.write.ledgerQueries.renewMark()
-                }
-            }
-        }
+        ) = database.rememberNotAdded(folder, key, path, version, checksum, readers, reason)
 
         /** A file that was left out, or isn't there any more, is no longer one that waits. */
         suspend fun forgetWhatIsGone() {
             // Not after a failure: what couldn't be listed may well be there.
             if (failed) return
-            database.transaction {
-                val foldersReads = database.read.importFoldersQueries
-                val foldersWrites = database.write.importFoldersQueries
-                val gone = foldersReads.notAdded(folder).awaitAsList().filter { it.file_key !in seen }
-                gone.forEach { foldersWrites.forgetNotAdded(folder, it.file_key) }
-                if (gone.isNotEmpty()) database.write.ledgerQueries.renewMark()
-            }
+            database.forgetNotAddedBut(folder, seen)
         }
 
         private suspend fun hasReading(source: Long): Boolean =

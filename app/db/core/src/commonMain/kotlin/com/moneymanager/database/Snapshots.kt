@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** How snapshots are written: a value that is absent is left out rather than written as null. */
-internal val snapshotJson = Json { explicitNulls = false }
+val snapshotJson = Json { explicitNulls = false }
 
 /** The record a dropped line or decision belonged to, so a person can still tell what it was about. */
 @Serializable
@@ -144,7 +144,7 @@ data class TransactionVersion(
     }
 }
 
-internal fun withoutEndingZeros(amount: String): String = if ('.' in amount && 'E' !in amount) amount.trimEnd('0').trimEnd('.') else amount
+fun withoutEndingZeros(amount: String): String = if ('.' in amount && 'E' !in amount) amount.trimEnd('0').trimEnd('.') else amount
 
 @Serializable
 data class RecordSnapshot(

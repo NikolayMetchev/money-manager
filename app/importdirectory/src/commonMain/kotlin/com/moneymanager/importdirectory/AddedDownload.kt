@@ -9,9 +9,9 @@ import com.moneymanager.apiimporter.itemsByRequest
 import com.moneymanager.apiimporter.keptResponses
 import com.moneymanager.apiimporter.read
 import com.moneymanager.csvimporter.FolderScan
-import com.moneymanager.database.registerConnection
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.importer.keep
+import com.moneymanager.importer.registerConnection
 import kotlin.time.Instant
 
 /**

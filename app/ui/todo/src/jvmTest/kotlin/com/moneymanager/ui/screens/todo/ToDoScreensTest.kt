@@ -17,8 +17,9 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.folderAccountForPath
-import com.moneymanager.database.saveImportStrategy
+import com.moneymanager.database.writer.write
 import com.moneymanager.domain.model.ACCOUNT_NOT_CHOSEN
+import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.imports.RunState
 import com.moneymanager.sampledata.SampleSize

@@ -28,6 +28,5 @@ kmp_library(
         "//app/tasks",
         "//utils/coroutines",
         "//utils/credentialvault",
-        "@maven_kmp//:sqldelight_async_extensions",
     ],
 )

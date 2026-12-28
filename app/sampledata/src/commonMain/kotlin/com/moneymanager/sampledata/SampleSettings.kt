@@ -3,12 +3,12 @@
 package com.moneymanager.sampledata
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.database.completeSetup
-import com.moneymanager.database.saveHolidayCalendar
-import com.moneymanager.database.setLedgerDefaultCurrency
-import com.moneymanager.database.setLedgerDefaultLocation
 import com.moneymanager.importengineapi.Setting
 import com.moneymanager.importer.changeSetting
+import com.moneymanager.importer.completeSetup
+import com.moneymanager.importer.saveHolidayCalendar
+import com.moneymanager.importer.setLedgerDefaultCurrency
+import com.moneymanager.importer.setLedgerDefaultLocation
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
 

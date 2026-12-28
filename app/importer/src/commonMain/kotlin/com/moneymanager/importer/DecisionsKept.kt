@@ -7,6 +7,7 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.sql.schema.records.Record_line
 import com.moneymanager.database.sql.schema.records.Transaction_record
+import com.moneymanager.database.writer.write
 import com.moneymanager.observationmatcher.ChosenFact
 
 /**

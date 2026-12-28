@@ -161,6 +161,7 @@ kmp_test(
         "//app/csvimporter",
         "//app/db/core",
         "//app/db/repository",
+        "//app/db/writer:writer_for_tests",
         "//app/importengineapi",
         "//app/importer",
         "//app/model/accounts",

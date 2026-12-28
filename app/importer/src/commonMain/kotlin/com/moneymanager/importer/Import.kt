@@ -4,7 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.preserveTransactionVersion
+import com.moneymanager.database.writer.write
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetRecord
 import com.moneymanager.domain.model.ChangeStamp

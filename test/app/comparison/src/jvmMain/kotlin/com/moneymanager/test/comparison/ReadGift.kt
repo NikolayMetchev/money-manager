@@ -12,9 +12,7 @@ import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.csvimporter.readFile
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.registerConnection
 import com.moneymanager.database.repository.repositories
-import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.database.withFileLedger
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountIdentifier
@@ -38,7 +36,9 @@ import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.importer.addEntityFacts
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.createEntity
+import com.moneymanager.importer.registerConnection
 import com.moneymanager.importer.requireSaved
+import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.importer.setEntityPattern
 import com.moneymanager.strategycatalog.CatalogueInstaller
 import com.moneymanager.test.database.read.testReads

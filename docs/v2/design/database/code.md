@@ -40,7 +40,18 @@ A view, index or trigger is in the lowest module that sees everything it names.
 
 ## Using them
 
-`app/db/core` opens a database. Its `LedgerDatabase` gives the queries over it as `read` and `write`.
+`app/db/core` opens a database. Its `LedgerDatabase` gives the queries over it as `read`.
+
+## Who may write
+
+The [import engine](../import-engine/README.md) is the only code that writes, and the build holds it to that. `app/db/writer`
+adds `write` to a `LedgerDatabase`. Only `app/importer` and the test fixtures may depend on it, and on the write modules, so
+whatever changes the database is a function of the engine, also what keeps no history: strategies, connections and why a
+download failed, folders and the files that wait, what was added from the catalogue or agreed with the library, and
+settings. Tests of any module may write, to set up what they check.
+
+Two things in `app/db/core` change a database without a query of their own: confirming a preview runs the statements that
+the engine ran on a copy, and marks the database changed, and opening, copying and compacting work on the file.
 
 ## Repositories
 
@@ -53,5 +64,4 @@ A view, index or trigger is in the lowest module that sees everything it names.
 | `app/db/di` | `Repositories`: the repositories over one database, as `LedgerDatabase.repositories` |
 
 Accounts, people, assets and categories are read this way. The other areas are still read straight from `read`, by
-`app/query` and the engine, and writing has no interfaces yet, so whatever holds a `LedgerDatabase` can write
-([#2091](https://github.com/NikolayMetchev/money-manager/issues/2091)).
+`app/query` and the engine, and writing has no interfaces: what writes is the engine's own functions.

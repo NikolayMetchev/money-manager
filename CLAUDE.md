@@ -171,7 +171,8 @@ The layers depend downwards only: `app/main`, `app/ui` and `app/tui` → `app/pr
 |---|---|
 | `model/` | The types: `model/core`, `model/rules` (the vocabulary a strategy is written in), `model/accounts`, `model/setup`, and the repository interfaces in `model/repository` |
 | `db/schema`, `db/read`, `db/write` | The `.sq` files: tables, views and triggers; `SELECT`s; and modifications, each divided by area ([layout](docs/v2/design/database/code.md)) |
-| `db/core` | `LedgerStore`, and `LedgerDatabase`: the queries of an open database, as `read` and `write` |
+| `db/core` | `LedgerStore`, and `LedgerDatabase`: an open database and its queries that read, as `read` |
+| `db/writer` | `write`, the queries that write, for the engine alone (and test fixtures) |
 | `db/repository`, `db/di` | The repository implementations, and the repositories over an open database |
 | `observationmatcher`, `reconciliation` | Which records are one event, and pairing with a comparison source. Neither reads the database |
 | `importengineapi` | What is asked of the engine and what it reports: `ImportRequest`, `ImportReport` |
@@ -212,6 +213,9 @@ Tests take their graphs from `test/app/di`: `withTestGraph` for a new database w
 
 The design is [`docs/v2/design/database`](docs/v2/design/database/README.md), and the modules that hold the `.sq` files are in
 [`code.md`](docs/v2/design/database/code.md). No module holds both queries and modifications.
+
+- **Only the engine writes**: a new write is a function in `app/importer`. The build refuses `app/db/writer` to any other
+  module.
 
 - **Async queries**: the queries are generated with `generateAsync`, because the browser's worker driver can't block, so
   every query and transaction suspends on every platform. Read with `awaitAsList`/`awaitAsOne`/`awaitAsOneOrNull`, never

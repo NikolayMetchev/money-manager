@@ -11,12 +11,12 @@ import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.csvimporter.readFile
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.database.registerConnection
-import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.Join
 import com.moneymanager.importer.JoinedBy
 import com.moneymanager.importer.applyRequest
+import com.moneymanager.importer.registerConnection
+import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.query.RowPosition
 import com.moneymanager.strategycatalog.StoredStrategy
 import com.moneymanager.strategycatalog.StrategyFiles

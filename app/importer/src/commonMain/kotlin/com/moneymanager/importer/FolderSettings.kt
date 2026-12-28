@@ -2,7 +2,9 @@ package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.writer.write
 import com.moneymanager.domain.model.Device
 
 // Folders arrange where files are found, so what is done here has no history: changing it back is the undo.
@@ -20,24 +22,27 @@ fun readablePath(path: String): String? = path.takeUnless { it.startsWith("conte
 
 /**
  * Adds a folder on [device]'s own disk, to be looked through for new files. A folder that is there already is left as it
- * is.
+ * is. Returns its id.
  */
 suspend fun LedgerDatabase.addLocalFolder(
     name: String,
     path: String,
     device: Device,
-) {
+): Long {
     require(name.isNotBlank()) { "The folder needs a name" }
     require(path.isNotBlank()) { "The folder needs a place" }
-    transaction {
+    return transactionWithResult {
         val foldersReads = read.importFoldersQueries
         val foldersWrites = write.importFoldersQueries
         foldersWrites.registerDevice(device.installation, device.name)
-        if (foldersReads.localFoldersForDevice(device.installation).awaitAsList().any { it.path == path }) return@transaction
+        val there = foldersReads.localFoldersForDevice(device.installation).awaitAsList().firstOrNull { it.path == path }
+        if (there != null) return@transactionWithResult there.id
         val id = foldersReads.deviceByInstallation(device.installation).awaitAsOne().id
         foldersWrites.insertFolder(name.trim())
-        foldersWrites.saveLocalFolder(read.ledgerQueries.lastId().awaitAsOne(), id, path)
+        val folder = read.ledgerQueries.lastId().awaitAsOne()
+        foldersWrites.saveLocalFolder(folder, id, path)
         write.ledgerQueries.renewMark()
+        folder
     }
 }
 
@@ -146,3 +151,40 @@ private suspend fun LedgerDatabase.changingFolder(change: suspend () -> Unit) {
         write.ledgerQueries.renewMark()
     }
 }
+
+/** Keeps that the file at [path] in [folder] wasn't added, so that it is shown as waiting. */
+suspend fun LedgerDatabase.rememberNotAdded(
+    folder: Long,
+    key: String,
+    path: String,
+    version: String,
+    checksum: String,
+    readers: String,
+    reason: String,
+): Unit =
+    transaction {
+        val old = read.importFoldersQueries.notAddedFile(folder, key).awaitAsOneOrNull()
+        val now = listOf(path, version, checksum, readers, reason)
+        if (old?.let { listOf(it.path, it.version, it.checksum, it.readers, it.reason) } != now) {
+            write.importFoldersQueries.rememberNotAdded(folder, key, path, version, checksum, readers, reason)
+            write.ledgerQueries.renewMark()
+        }
+    }
+
+/** The files of [folder] that weren't added and aren't among [seen] any more no longer wait. */
+suspend fun LedgerDatabase.forgetNotAddedBut(
+    folder: Long,
+    seen: Set<String>,
+): Unit =
+    transaction {
+        val gone =
+            read.importFoldersQueries
+                .notAdded(folder)
+                .awaitAsList()
+                .filter { it.file_key !in seen }
+        gone.forEach { write.importFoldersQueries.forgetNotAdded(folder, it.file_key) }
+        if (gone.isNotEmpty()) write.ledgerQueries.renewMark()
+    }
+
+/** Keeps that the file that [source] is waits to be told its account. */
+suspend fun LedgerDatabase.awaitAccount(source: Long): Unit = changingFolder { write.filesQueries.awaitAccount(source) }

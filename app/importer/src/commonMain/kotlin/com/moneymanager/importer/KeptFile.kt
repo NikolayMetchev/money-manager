@@ -3,6 +3,7 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.writer.write
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.importengineapi.DownloadBatch
 import kotlin.time.Instant

@@ -11,8 +11,6 @@ import com.moneymanager.apiimporter.readDownload
 import com.moneymanager.apiimporter.replay
 import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.registerConnection
-import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.rules.Strategy
@@ -24,6 +22,8 @@ import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.importer.addEntityFacts
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.createEntity
+import com.moneymanager.importer.registerConnection
+import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.test.database.onTestDevice
 import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest

@@ -3,7 +3,7 @@ package com.moneymanager.presenter.imports
 import com.moneymanager.apiimporter.Connections
 import com.moneymanager.apiimporter.HttpReply
 import com.moneymanager.apiimporter.HttpTransport
-import com.moneymanager.database.saveImportStrategy
+import com.moneymanager.importer.saveImportStrategy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
