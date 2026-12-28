@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withContext
 import kotlin.time.ComparableTimeMark
 import kotlin.time.Duration
 import kotlin.time.TimeSource
@@ -162,8 +163,10 @@ class TaskManager(
         block: suspend TaskScope.() -> T,
         finalDetail: (T) -> String?,
     ): T {
+        logger.i { "Started: ${task.title}" }
         try {
-            val result = supervisorScope { block(TaskScopeImpl(this, task.id)) }
+            val steps = Steps { report(task.id, it) }
+            val result = withContext(steps) { supervisorScope { block(TaskScopeImpl(this, task.id)) } }
             finish(task, TaskStatus.SUCCEEDED, finalDetail(result))
             return result
         } catch (cancelled: CancellationException) {
@@ -225,6 +228,7 @@ class TaskManager(
         detail: String?,
     ) {
         val elapsed = task.startedAt.elapsedNow()
+        logger.i { "${status.name.lowercase().replaceFirstChar { it.uppercase() }} after $elapsed: ${task.title}" }
         mutableTasks.update { current ->
             val finished =
                 current.map {

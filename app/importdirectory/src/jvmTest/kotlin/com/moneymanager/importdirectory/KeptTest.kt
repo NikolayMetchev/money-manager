@@ -282,6 +282,29 @@ class KeptTest {
             assertEquals(emptyList(), database.integrityProblems())
         }
 
+    @Test
+    fun `a folder that is read again while its report is open lists each file once`() =
+        running { ledger, run ->
+            val database = ledger.database
+            database.saveImportStrategy("Bank file", csv().replace("""{"name":"Current"}""", """"chosen""""))
+            database.addLocalFolder("Statements", "/statements", DEVICE)
+            val opened: suspend (String) -> ImportFileSource = { Statements }
+            val scanner = FolderScanner(database, opened, opened, DEVICE)
+            val folder = SetupQueries(database).folders().single()
+
+            val waiting = inTask { run.prepareFolders(it, scanner, listOf(folder)) }
+            val account = database.createEntity(EntityKind.ACCOUNT, "Current", ChangeStamp(Clock.System.now(), DEVICE))
+            val read = inTask { run.prepareFilesFor(it, scanner, folder, setOf("may.csv"), account to "Current", directory = "") }
+            val again = inTask { run.prepareFolders(it, scanner, listOf(folder)) }
+            val all = waiting + read + again
+
+            assertEquals(emptyList(), all.questions)
+            val previewed = run.preview(all, Replaced.ASK)
+            assertEquals(1, previewed.report?.transactionsMade?.size)
+            assertEquals(RequestStatus.SAVED, run.confirm(previewed)?.status)
+            assertEquals(emptyList(), database.integrityProblems())
+        }
+
     private fun running(test: suspend (Ledger, ImportRun) -> Unit) =
         runTest {
             val ledgers = testLedgers()

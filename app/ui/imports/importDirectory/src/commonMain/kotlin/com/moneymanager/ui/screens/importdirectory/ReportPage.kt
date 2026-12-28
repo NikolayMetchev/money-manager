@@ -63,7 +63,8 @@ internal fun PaneScope.ReportPage(
 
             is RunState.Working -> {
                 PageHeading("What this will do", back = back)
-                WorkingOut(what = run.what, stop = run.stop)
+                val detail = run.detail.takeUnless { it.isEmpty() || it == run.what }
+                WorkingOut(what = listOfNotNull(run.what, detail).joinToString(": "), done = run.done, stop = run.stop)
             }
 
             is RunState.Message -> {
@@ -88,6 +89,19 @@ fun PaneScope.ReportContent(
 ) {
     PageHeading(view.title, facts = listOf(view.subtitle).filter { it.isNotEmpty() }, back = back.takeIf { backs })
     Verdict(if (view.needs) Standing.DIFFERS else Standing.AGREES, view.verdict)
+    // Above the report, which can be far longer than the screen: nothing is saved until it is confirmed.
+    view.confirm?.let { Words("Nothing is saved until you choose ${it.label}.", Modifier.padding(vertical = 4.dp)) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        view.confirm?.let { PrimaryButton(it) }
+        view.undo?.let { TextAction(it) }
+        val dismiss = view.dismiss
+        TextAction(
+            PageAction(dismiss.label) {
+                dismiss.run()
+                if (closes) close()
+            },
+        )
+    }
     for (question in view.questions) {
         Section(question.title) {
             Words(question.about, Modifier.padding(vertical = 4.dp))
@@ -116,17 +130,6 @@ fun PaneScope.ReportContent(
     view.sections.filterNot { it.standsOut }.forEach { part ->
         var open by rememberSaveable(part.key) { mutableStateOf(false) }
         Folded(part.title, open, { open = it }, named = true) { Column { Rows(part) } }
-    }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        view.confirm?.let { PrimaryButton(it) }
-        view.undo?.let { TextAction(it) }
-        val dismiss = view.dismiss
-        TextAction(
-            PageAction(dismiss.label) {
-                dismiss.run()
-                if (closes) close()
-            },
-        )
     }
 }
 

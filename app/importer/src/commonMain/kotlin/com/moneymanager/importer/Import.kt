@@ -26,6 +26,8 @@ import com.moneymanager.observationmatcher.Record
 import com.moneymanager.observationmatcher.displayName
 import com.moneymanager.observationmatcher.matchAll
 import com.moneymanager.observationmatcher.toLedgerUnits
+import com.moneymanager.tasks.step
+import com.moneymanager.tasks.stepOf
 import kotlin.time.Instant
 
 /** Reads the request's files, skipping any already read the same way. */
@@ -36,8 +38,10 @@ internal suspend fun LedgerDatabase.applyImport(
     downloads: List<DownloadBatch> = emptyList(),
     downloadIdentities: Map<SourceKey, String> = emptyMap(),
 ) {
+    var checked = 0
     val newFiles =
         files.filter { file ->
+            stepOf("Checking what is already there", checked++, files.size)
             val source = read.filesQueries.fileByChecksum(file.batch.source.value).awaitAsOneOrNull()
             if (source == null) {
                 true
@@ -73,14 +77,14 @@ internal suspend fun LedgerDatabase.concludeAll(
     narrow: Boolean = false,
 ): WorkedOut {
     write.ledgerQueries.clearWorkedOutSetAside(WORKED_OUT_SET_ASIDE)
-    val worked = workOut(baseline, narrow)
+    val worked = step("Working out transactions") { workOut(baseline, narrow) }
     for (conclusion in worked.conclusions) {
         conclusion.setAside?.let { reason ->
             val event = conclusion.records.minOf { it.id }
             conclusion.records.forEach { write.ledgerQueries.setAside(it.id, reason, event) }
         }
     }
-    checkTransactions(worked.counted)
+    step("Checking transactions") { checkTransactions(worked.counted) }
     return worked
 }
 
@@ -106,17 +110,19 @@ internal suspend fun LedgerDatabase.workOut(
     baseline: Baseline? = null,
     narrow: Boolean = false,
 ): WorkedOut {
-    val loaded = loadRecords(baseline?.loaded?.takeIf { narrow })
+    val loaded = step("Reading the records") { loadRecords(baseline?.loaded?.takeIf { narrow }) }
     val records = loaded.records
-    val matched = baseline?.let { matchReached(it, records) } ?: matchAll(records)
+    val matched = step("Matching ${records.size} records") { baseline?.let { matchReached(it, records) } ?: matchAll(records) }
     val feeAccounts = loaded.evidence.feeAccounts
     val untouched =
         if (narrow && baseline?.loaded?.evidence?.feeAccounts == feeAccounts) untouched(baseline, matched) else emptyMap()
     if (NarrowWork.comparedWithWhole) requireAsStored(matched, untouched, feeAccounts)
+    val changedGroups = matched.groups.filterNot { group -> group.mapTo(mutableSetOf()) { it.id } in untouched.keys }
     val conclusions =
-        matched.groups
-            .filterNot { group -> group.mapTo(mutableSetOf()) { it.id } in untouched.keys }
-            .map { conclude(it, feeAccounts) }
+        changedGroups.mapIndexed { index, group ->
+            stepOf("Working out transactions", index, changedGroups.size)
+            conclude(group, feeAccounts)
+        }
     return WorkedOut(records, matched, conclusions, untouched.values.toSet(), loaded)
 }
 
@@ -166,7 +172,8 @@ private suspend fun LedgerDatabase.write(
     val existing = this.matchedRecordSets()
     val changedTransactions = mutableSetOf<Long>()
     val oldEntities = mutableListOf<Long>()
-    for (file in files) {
+    for ([fileIndex, file] in files.withIndex()) {
+        stepOf("Storing files", fileIndex, files.size)
         val identity = identities.getValue(file)
         val previousSource = read.filesQueries.fileByChecksum(file.batch.source.value).awaitAsOneOrNull()
         val source: Long
@@ -268,15 +275,20 @@ private suspend fun LedgerDatabase.write(
         for (record in records) storeRecord(source, record, writer, file.batch.reading.holder, comparison)
     }
     val altered = Altered(existing, changedTransactions, oldEntities)
-    for (download in downloads) storeDownload(change, download, downloadIdentities.getValue(download.batch.source), altered)
+    for ([index, download] in downloads.withIndex()) {
+        stepOf("Storing downloads", index, downloads.size)
+        storeDownload(change, download, downloadIdentities.getValue(download.batch.source), altered)
+    }
     write.ordersQueries.removeEmptyOrders()
 
-    this.refreshAccountRecognition(change)
-    this.refreshAssetRecognition(change)
-    if (oldEntities.isNotEmpty()) {
-        for (entity in oldEntities) write.entitiesQueries.removeEntityRecord(entity)
+    step("Recognising accounts and assets") {
         this.refreshAccountRecognition(change)
         this.refreshAssetRecognition(change)
+        if (oldEntities.isNotEmpty()) {
+            for (entity in oldEntities) write.entitiesQueries.removeEntityRecord(entity)
+            this.refreshAccountRecognition(change)
+            this.refreshAssetRecognition(change)
+        }
     }
     for ([source, record] in readingAccounts) {
         read.entitiesQueries
@@ -285,11 +297,13 @@ private suspend fun LedgerDatabase.write(
             ?.let { write.strategiesQueries.recordReadingAccount(change, source, it) }
     }
     val worked = this.concludeAll()
-    replaceConclusions(worked.counted, change, existing, changedTransactions)
-    this.cleanupUnusedAccountPeople(change)
-    this.cleanupUnusedAssets()
-    this.keepFactHistory(change)
-    this.keepSuggestions(worked)
+    step("Saving transactions") { replaceConclusions(worked.counted, change, existing, changedTransactions) }
+    step("Tidying up") {
+        this.cleanupUnusedAccountPeople(change)
+        this.cleanupUnusedAssets()
+    }
+    step("Keeping history") { this.keepFactHistory(change) }
+    step("Finding suggestions") { this.keepSuggestions(worked) }
     writes.renewMark()
     requestChange()?.waiting = false
 }

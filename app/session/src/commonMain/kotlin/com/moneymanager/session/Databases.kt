@@ -6,6 +6,7 @@ import com.moneymanager.database.LedgerStore
 import com.moneymanager.importer.forgetKeptRecords
 import com.moneymanager.localsettings.LocalSettings
 import com.moneymanager.tasks.Progress
+import com.moneymanager.tasks.step
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -117,10 +118,10 @@ class Databases(
         }
 
     private suspend fun openHooked(location: String): Ledger {
-        val ledger = store.open(location)
+        val ledger = step("Opening the database") { store.open(location) }
         var hooked = false
         try {
-            hooks.afterOpening(ledger)
+            step("Looking over the opened database") { hooks.afterOpening(ledger) }
             hooked = true
         } finally {
             if (!hooked) ledger.close()

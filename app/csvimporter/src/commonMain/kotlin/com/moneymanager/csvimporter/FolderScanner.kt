@@ -3,6 +3,7 @@ package com.moneymanager.csvimporter
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import co.touchlab.kermit.Logger
 import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.database.LedgerDatabase
@@ -37,6 +38,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlin.time.TimeSource
 
 data class ScanProblem(
     val path: String,
@@ -154,17 +156,29 @@ class FolderScan internal constructor(
             unlinked().map { only(emptyList(), listOf(it), emptyList()) } +
             request.downloads.map { only(emptyList(), emptyList(), listOf(it)) }
 
-    /** This with more in it. Two of one content are one source. */
-    operator fun plus(other: FolderScan): FolderScan =
-        FolderScan(
+    /**
+     * This with more in it. Two of one content are one source. What [other] says of a file of a folder or of a source
+     * takes the place of what this said, as it was read later.
+     */
+    operator fun plus(other: FolderScan): FolderScan {
+        val seen =
+            other.request.folderLinks
+                .map { it.folder to it.fileKey }
+                .toSet()
+        val [replaced, kept] = request.folderLinks.partition { it.folder to it.fileKey in seen }
+        val links = kept + other.request.folderLinks
+        // What was read of a content that its file no longer has goes with it.
+        val gone = replaced.map { it.source }.toSet() - links.map { it.source }.toSet()
+        return FolderScan(
             database,
             request.copy(
-                files = (request.files + other.request.files).distinctBy { it.batch.source },
-                downloads = request.downloads + other.request.downloads,
-                folderLinks = request.folderLinks + other.request.folderLinks,
+                files = (other.request.files + request.files.filterNot { it.batch.source in gone }).distinctBy { it.batch.source },
+                downloads = (other.request.downloads + request.downloads).distinctBy { it.batch.source },
+                folderLinks = links,
             ),
-            problems + other.problems,
+            (problems + other.problems).distinct(),
         )
+    }
 
     /** With the file of [waiting] read as [read], so that it is added with the rest. */
     fun answered(
@@ -223,6 +237,8 @@ class FolderScan internal constructor(
         ): FolderScan = FolderScan(database, ImportRequest(files.distinctBy { it.batch.source }, time, downloads = downloads), emptyList())
     }
 }
+
+private val logger = Logger.withTag("FolderScanner")
 
 /** Looks in the folders that [device] can. Uses the same file-source backends for local folders, Android document trees and Google Drive. */
 class FolderScanner(
@@ -336,6 +352,7 @@ class FolderScanner(
         private val lock = Mutex()
         private var listed = 0
         private var fetched = 0
+        private val reading = mutableListOf<String>()
 
         /**
          * Lists every folder, then fetches and reads every file, many at once. What each file brings is applied in the order
@@ -364,11 +381,13 @@ class FolderScanner(
             val first = lock.withLock { visited.add(ref) }
             if (!first || database.isSkippedFolderPath(folder, parent)) return emptyList()
             val source = open(ref)
+            val started = TimeSource.Monotonic.markNow()
             val here =
                 source.list().filter { fileKindOf(it.name) != null }.mapNotNull { entry ->
                     val path = child(parent, entry.name)
                     Listed.File(source, entry, path).takeUnless { database.isSkippedFolderPath(folder, path) }
                 }
+            logger.i { "Listed '${parent.ifEmpty { "/" }}' in ${started.elapsedNow()}: ${here.size} file(s)" }
             lock.withLock {
                 listed += here.size
                 progress(Progress("Listing files: $listed found"))
@@ -393,6 +412,11 @@ class FolderScanner(
             total: Int,
         ): Apply {
             val key = if (localFolder) file.path else file.entry.ref
+            // Named while it is read, as one scan can take minutes and the count stands still meanwhile.
+            lock.withLock {
+                reading += file.entry.name
+                say(total)
+            }
             val apply =
                 runCatchingCancellable { read(file.source, file.entry, file.path, key) }.getOrElse { why ->
                     val failed = failure(file.path, why)
@@ -404,9 +428,18 @@ class FolderScanner(
                 }
             lock.withLock {
                 fetched++
-                progress(Progress.counted("$fetched of $total files: ${file.entry.name}", fetched, total))
+                reading -= file.entry.name
+                say(total)
             }
             return apply
+        }
+
+        private fun say(total: Int) {
+            val names =
+                reading.firstOrNull()?.let { first ->
+                    ": reading $first" + if (reading.size > 1) " and ${reading.size - 1} more" else ""
+                }
+            progress(Progress.counted("$fetched of $total files${names.orEmpty()}", fetched, total))
         }
 
         private fun failure(
@@ -482,7 +515,9 @@ class FolderScanner(
             // Its source was erased, so this version of it stays away without even being fetched.
             val erased = old != null && previous == null
             if (erased && remoteVersion == old.version) return { seen += key }
+            val downloadStarted = TimeSource.Monotonic.markNow()
             val bytes = source.download(entry.ref)
+            logger.i { "Fetched $path: ${bytes.size} bytes in ${downloadStarted.elapsedNow()}" }
             val checksum = fileChecksum(bytes)
             val version = remoteVersion ?: "sha256:$checksum"
             val identity = SourceKey(checksum)
@@ -497,7 +532,12 @@ class FolderScanner(
             if (unread && version == unreadable?.version) return stillUnreadable
             val chosen = account?.let { AccountRecord(listOf(Fact(it)), emptyList()) }
             val sourceFile = SourceFile(entry.name, bytes, chosen)
+            val readStarted = TimeSource.Monotonic.markNow()
             val reading = if (unread) readFile(sourceFile, time, strategies).askingForAccount(chosen) else null
+            if (reading != null) {
+                val outcome = if (reading is FileReading.Read) "read" else reading.whyNot()
+                logger.i { "Read $path in ${readStarted.elapsedNow()}: $outcome" }
+            }
             val changed = old?.version != version || previous != known || old.path != path
             return apply@{
                 seen += key

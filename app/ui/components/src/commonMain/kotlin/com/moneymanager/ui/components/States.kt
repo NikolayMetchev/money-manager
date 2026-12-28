@@ -8,6 +8,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -16,6 +21,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.parts.Standing
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 
 /** There is nothing here: why, and what to do about it. */
 @Composable
@@ -55,10 +62,22 @@ fun Loading(
 fun WorkingOut(
     modifier: Modifier = Modifier,
     what: String = "Working out what this changes",
+    done: Float? = null,
     stop: PageAction? = null,
 ) {
-    Loading(modifier, what, stop = stop)
+    var seconds by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1.seconds)
+            seconds++
+        }
+    }
+    // A wait that goes on says for how long, so that it can be told from one that has stuck.
+    val waited = if (seconds < SAY_ELAPSED_AFTER) "" else "  ·  ${seconds}s"
+    Loading(modifier, what + waited, done, stop)
 }
+
+private const val SAY_ELAPSED_AFTER = 3
 
 /** Something that couldn't be done, in the place where it would have been. */
 @Composable

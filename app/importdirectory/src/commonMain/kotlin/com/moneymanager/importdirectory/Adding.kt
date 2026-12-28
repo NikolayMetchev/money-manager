@@ -37,19 +37,22 @@ class Adding(
     /** Whether there is nothing to save. What needs a person is said by [ImportRun.confirm] all the same. */
     val isEmpty: Boolean get() = found.isEmpty
 
-    operator fun plus(other: Adding): Adding =
-        Adding(
+    /** This with more in it. What [other] says of a file, folder or connection takes the place of what this said. */
+    operator fun plus(other: Adding): Adding {
+        val seen = other.origins.values.map { it.folder to it.name } + other.questions.map { it.folder to it.path }
+        return Adding(
             found + other.found,
             origins + other.origins,
-            questions + other.questions,
-            folders + other.folders,
-            downloads + other.downloads,
-            files + other.files,
-            downloadOutcomes + other.downloadOutcomes,
-            attention + other.attention,
+            questions.filterNot { it.folder to it.path in seen } + other.questions,
+            (other.folders + folders).distinctBy { it.name },
+            (other.downloads + downloads).distinctBy { it.source },
+            (files + other.files).distinct(),
+            (downloadOutcomes + other.downloadOutcomes).distinct(),
+            (attention + other.attention).distinct(),
             unasked + other.unasked,
-            toAgree + other.toAgree,
+            (other.toAgree + toAgree).distinctBy { it.connection },
         )
+    }
 
     /** Without the file or download of [source], which stays where it is. */
     fun leavingOut(source: SourceKey): Adding = with(found = found.leaving(source))

@@ -45,11 +45,13 @@ import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.SourceQueries
 import com.moneymanager.tasks.TaskManager
 import com.moneymanager.tasks.TaskScope
+import com.moneymanager.tasks.step
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
 /** How far what is being added has got. */
@@ -60,6 +62,9 @@ sealed interface RunState {
     data class Working(
         val what: String,
         val stop: PageAction,
+        /** What it is doing right now, and how far that is from 0 to 1, where known. */
+        val detail: String = "",
+        val done: Float? = null,
     ) : RunState
 
     /** A report: of what will be done, or of what was. */
@@ -171,7 +176,7 @@ class Runs(
     fun readFolderFor(
         folder: Long,
         paths: Set<String>,
-        account: Pair<Long, String>,
+        account: Pair<Long?, String>,
         directory: String?,
     ) {
         gather("Reading ${count(paths.size, "file")}") { run, scope ->
@@ -394,7 +399,8 @@ class Runs(
             mutableState.value = done?.let(RunState::Shown) ?: RunState.Message("Nothing is new")
             return
         }
-        mutableState.value = RunState.Shown(view(replaced, saved = null))
+        val laidOut = step("Laying out the report") { view(replaced, saved = null) }
+        mutableState.value = RunState.Shown(laidOut)
     }
 
     private fun changeSources(
@@ -578,6 +584,17 @@ class Runs(
 
     private fun stamp() = ChangeStamp(Clock.System.now(), device())
 
+    /** Keeps what the pages show of the run at what task [id] says, or a task it started that is running. */
+    private suspend fun follow(id: Long) {
+        tasks.tasks.collect { all ->
+            val task = all.firstOrNull { it.id == id } ?: return@collect
+            val child = all.lastOrNull { it.parentId == id && it.isRunning }
+            val detail = child?.let { "${it.title}: ${it.progress.detail}" } ?: task.progress.detail
+            val done = child?.progress?.fraction ?: task.progress.fraction
+            mutableState.update { (it as? RunState.Working)?.copy(detail = detail, done = done) ?: it }
+        }
+    }
+
     /** Does [block] as a task, unless one is going on. Stopping it leaves what was there before. */
     private fun work(
         what: String,
@@ -591,6 +608,7 @@ class Runs(
         mutableState.value = RunState.Working(what, PageAction("Stop") { id?.let(tasks::cancel) })
         id =
             tasks.start(key, what, what) {
+                val watching = launch { follow(taskId) }
                 try {
                     val latest = latestChange()
                     block(this)
@@ -604,6 +622,8 @@ class Runs(
                             RunState.Message(expected.message ?: expected.toString(), failed = true)
                         }
                     throw expected
+                } finally {
+                    watching.cancel()
                 }
                 "Done"
             }

@@ -55,7 +55,7 @@ internal suspend fun fileImage(
 
 /**
  * Writes [image] beside the database and renames it over, so a failure at any point leaves the old one. [recover] opens
- * and reads the old one first: a journal that a crash left is SQLite's to finish, and would spoil the new file.
+ * and reads the old one first: a journal or log that a crash left is SQLite's to finish, and would spoil the new file.
  */
 internal suspend fun replaceLedgerFile(
     path: Path,
@@ -68,7 +68,7 @@ internal suspend fun replaceLedgerFile(
     try {
         SystemFileSystem.sink(incoming).buffered().use { it.write(image) }
         if (format(incoming) != LedgerFormat.V2) throw LedgerOpenException(NOT_AN_IMAGE)
-        if (ledgerFileExists(path) && SystemFileSystem.exists(Path("$path-journal"))) recover()
+        if (ledgerFileExists(path) && listOf("-journal", "-wal").any { SystemFileSystem.exists(Path("$path$it")) }) recover()
         listOf("-journal", "-wal", "-shm").forEach { SystemFileSystem.delete(Path("$path$it"), mustExist = false) }
         SystemFileSystem.atomicMove(incoming, path)
     } finally {

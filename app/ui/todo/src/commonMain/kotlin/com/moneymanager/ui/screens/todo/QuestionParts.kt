@@ -21,10 +21,10 @@ import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.presenter.todo.Answer
 import com.moneymanager.presenter.todo.FileChoice
 import com.moneymanager.presenter.todo.PairLine
-import com.moneymanager.presenter.todo.Pick
 import com.moneymanager.presenter.todo.PutOff
 import com.moneymanager.presenter.todo.QuestionPage
 import com.moneymanager.presenter.todo.ToDoPages
+import com.moneymanager.presenter.todo.scope
 import com.moneymanager.ui.components.DateInput
 import com.moneymanager.ui.components.Picker
 import com.moneymanager.ui.components.PickerRow
@@ -75,33 +75,45 @@ internal fun PaneScope.FilesChoice(
     runs: Runs,
     choice: FileChoice,
 ) {
-    var account by remember(choice) { mutableStateOf<Pick?>(null) }
+    // One with no id isn't in the app yet, and is made.
+    var account by remember(choice) { mutableStateOf<Pair<Long?, String>?>(null) }
+    var all by remember(choice) { mutableStateOf(false) }
     Column(Modifier.padding(top = 14.dp), Arrangement.spacedBy(8.dp)) {
-        Picker("It is for", account?.name.orEmpty(), { query ->
+        if (choice.folder != null) {
+            for (path in if (all) choice.files else choice.files.take(FILES_NAMED)) Words(path.substringAfterLast('/'))
+            if (!all && choice.files.size > FILES_NAMED) {
+                TextAction(PageAction("Show all ${choice.files.size} files") { all = true })
+            }
+        }
+        Picker("It is for", account?.second.orEmpty(), { query ->
+            val typed = query.trim()
+            val new = typed.isNotEmpty() && choice.accounts.none { it.name.equals(typed, ignoreCase = true) }
             PickerRows(
-                choice.accounts.filter { it.name.contains(query, ignoreCase = true) }.map { pick ->
-                    PickerRow(pick.name) { account = pick }
+                choice.accounts.filter { it.name.contains(typed, ignoreCase = true) }.map { pick ->
+                    PickerRow(pick.name) { account = pick.id to pick.name }
                 },
+                if (new) listOf(PickerRow("+ New account: $typed") { account = null to typed }) else emptyList(),
             )
-        })
+        }, placeholder = "Type to search, or the name of a new account")
         val folder = choice.folder
 
         fun read(directory: String?) {
             val chosen = account ?: return
             val source = choice.source
             if (source != null) {
-                runs.readFileFor(source, chosen.name)
+                runs.readFileFor(source, chosen.second)
             } else if (folder != null) {
-                runs.readFolderFor(folder, choice.files.toSet(), chosen.id to chosen.name, directory)
+                runs.readFolderFor(folder, choice.files.toSet(), chosen, directory)
             }
             open(ReportRef)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            val these = if (choice.files.size == 1) "Read this file" else "Read these ${choice.files.size} files"
+        if (folder != null) Remark(choice.scope())
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            val these = if (choice.files.size == 1) "Use it for this file only" else "Use it for these ${choice.files.size} files only"
             PrimaryButton(PageAction(these, account != null, writes = true) { read(null) })
             if (folder != null) {
-                val whole = if (choice.directory.isEmpty()) "the whole folder" else "all of ${choice.directory}"
-                TextAction(PageAction("It is for $whole", account != null, writes = true) { read(choice.directory) })
+                val whole = "Use it for everything in ${choice.where}, also later files"
+                TextAction(PageAction(whole, account != null, writes = true) { read(choice.directory) })
             }
         }
     }
@@ -156,3 +168,6 @@ internal fun PutOffPart(
         }
     }
 }
+
+/** How many of the files are named before a person asks for all of them. */
+private const val FILES_NAMED = 5
