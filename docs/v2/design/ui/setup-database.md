@@ -110,7 +110,7 @@ The keys and tokens are in one file of their own, encrypted with a password, so 
 ```
 ┌─ Credentials ─────────────────────────────────────────────────────────┐
 │ Locked                                                      Unlock    │
-│ /home/jo/money-manager.credentials          Move…    Use another…     │
+│ /home/jo/money-manager.credentials          Move…    Open another file…│
 │                                                                       │
 │ 3 connections, 1 Google account                                       │
 │ Change the password…                                   Lock now       │
