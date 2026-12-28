@@ -24,8 +24,8 @@ private const val SLOW = 20_000L
 
 /** What the app shows before there is a database. */
 class StartScreenContentTest {
-    private fun ComposeUiTest.see(text: String) =
-        waitUntil(timeoutMillis = SLOW) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    private fun ComposeUiTest.seeStartScreen() =
+        waitUntil(timeoutMillis = SLOW) { onAllNodesWithText("Start a new database").fetchSemanticsNodes().isNotEmpty() }
 
     @Test
     fun `without a database the start screen opens the dialogs of the front end`() {
@@ -63,7 +63,7 @@ class StartScreenContentTest {
             val start = runBlocking { app.open() }
             runComposeUiTest {
                 setContent { Plain(app) { AppContent(app, start) } }
-                see("Start a new database")
+                seeStartScreen()
                 onNodeWithText("Somewhere else…").performClick()
                 waitUntil(timeoutMillis = SLOW) { "new" in asked }
                 waitForIdle()
