@@ -34,17 +34,47 @@ import com.moneymanager.importer.requireSaved
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlin.time.Clock
 import kotlin.time.Instant
 
 private const val UNREADABLE = "unreadable"
+
+// A field added to the index by a later version is no reason to leave an entry out.
+private val indexJson = Json(catalogueJson) { ignoreUnknownKeys = true }
+
+/** The index with its entries not yet read, so that each is read on its own. */
+@Serializable
+private data class PublishedIndex(
+    val entries: List<JsonObject>,
+)
 
 /** Fetches the portable v2 library. Artifact checksums identify changes without installing them. */
 class Catalogue(
     private val http: HttpTransport = PlatformTransport(),
     private val url: String = "https://nikolaymetchev.github.io/money-manager/strategy-library",
 ) {
-    suspend fun index(): CatalogueIndex = catalogueJson.decodeFromString(fetch("index.json"))
+    /**
+     * What is published, leaving out each entry this version can't read, such as one of a kind added since, so that it
+     * doesn't stop the others from being listed.
+     */
+    suspend fun index(): CatalogueIndex {
+        val published = indexJson.decodeFromString<PublishedIndex>(fetch("index.json")).entries
+        val entries = published.mapNotNull(::entry)
+        require(entries.isNotEmpty() || published.isEmpty()) { "The published catalogue has nothing this version can read" }
+        return CatalogueIndex(entries)
+    }
+
+    private fun entry(published: JsonObject): CatalogueEntry? =
+        try {
+            indexJson.decodeFromJsonElement<CatalogueEntry>(published)
+        } catch (_: SerializationException) {
+            null
+        }
 
     suspend fun artifact(entry: CatalogueEntry): String {
         require(entry.file.isNotBlank() && '/' !in entry.file && '\\' !in entry.file && entry.file !in setOf(".", ".."))

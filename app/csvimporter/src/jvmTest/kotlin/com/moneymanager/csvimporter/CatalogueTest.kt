@@ -126,5 +126,19 @@ class CatalogueTest {
             }
         }
 
+    @Test
+    fun `an entry this version can't read doesn't stop the others from being listed`() =
+        runTest {
+            val known = """{"name":"Assets","kind":"ASSETS","file":"a.json","checksum":"sum","addedLater":true}"""
+            val newKind = """{"name":"Later","kind":"HOLIDAY_CALENDAR","file":"b.json","checksum":"sum"}"""
+            val versionOne = """{"name":"Older","kind":"ASSETS","fileName":"c.json","contentHash":"sum"}"""
+            var published = """{"entries":[$newKind,$known,$versionOne]}"""
+            val catalogue = Catalogue(FakeServer { _, _ -> ok(published) })
+            assertEquals(listOf(CatalogueEntry("Assets", CatalogueKind.ASSETS, "a.json", "sum")), catalogue.index().entries)
+
+            published = """{"entries":[$newKind,$versionOne]}"""
+            assertFailsWith<IllegalArgumentException> { catalogue.index() }
+        }
+
     private val at = Instant.parse("2026-06-01T00:00:00Z")
 }
