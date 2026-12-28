@@ -502,6 +502,15 @@ sourceComparisons:
 SELECT source_comparison.source_id, comparison.name FROM source_comparison
 JOIN comparison ON comparison.id = source_comparison.comparison_id;
 
+-- What each source says something of: accounts first, then people, then assets.
+sourceEntityNames:
+SELECT DISTINCT entity_record.source_id, entity.kind, entity.name
+FROM entity_record
+JOIN entity_record_entity ON entity_record_entity.entity_record_id = entity_record.id
+JOIN entity ON entity.id = entity_record_entity.entity_id
+WHERE :only = 0 OR entity_record.source_id = :only
+ORDER BY entity_record.source_id, CASE entity.kind WHEN 'ACCOUNT' THEN 0 WHEN 'PERSON' THEN 1 ELSE 2 END, entity.name;
+
 -- Everything the app has been told, for the list of sources. A source that no change added yet was only kept.
 sourceListing:
 SELECT source.id,
