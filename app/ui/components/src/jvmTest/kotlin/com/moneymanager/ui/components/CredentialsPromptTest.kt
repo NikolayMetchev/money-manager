@@ -2,6 +2,7 @@
 
 package com.moneymanager.ui.components
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.hasContentDescription
@@ -41,12 +42,13 @@ class CredentialsPromptTest {
     /** The prompt and a button that asks [vault] for secrets, recording how that ended. */
     private fun ComposeUiTest.showPromptFor(
         vault: CredentialVault,
+        choose: (suspend () -> String?)? = null,
         outcome: (Result<Unit>) -> Unit,
     ) {
         setContent {
             MoneyTheme {
                 val scope = rememberCoroutineScope()
-                CredentialsPrompt(vault)
+                CompositionLocalProvider(LocalVaultChooser provides choose) { CredentialsPrompt(vault) }
                 TextAction(
                     PageAction("Need secrets") {
                         scope.launch { outcome(runCatching { vault.requireUnlocked(REASON) }.map { }) }
@@ -105,6 +107,29 @@ class CredentialsPromptTest {
                 VaultState.Unlocked(checkNotNull(vault.defaultPath()), checkNotNull(vault.bundleOrNull())),
                 vault.state.value,
             )
+        }
+
+    @Test
+    fun a_file_that_is_there_is_chosen_and_opened_where_a_new_one_is_offered() =
+        runComposeUiTest {
+            val vault = inMemoryCredentialVault()
+            val elsewhere = "elsewhere.credentials"
+            vault.create(elsewhere, TEST_VAULT_PASSWORD)
+            vault.update("setup") { it.withApiCredential(monzo) }
+            vault.bindToDatabase("another database")
+            var outcome: Result<Unit>? = null
+            showPromptFor(vault, choose = { elsewhere }) { outcome = it }
+
+            onNodeWithText("Open an existing file…").performClick()
+            waitUntil(timeoutMillis = SLOW) { onAllNodesWithText("Unlock your credentials").fetchSemanticsNodes().isNotEmpty() }
+            type("Password", TEST_VAULT_PASSWORD)
+            onNodeWithText("Unlock").performClick()
+            waitUntil(timeoutMillis = SLOW) { outcome != null }
+            waitForIdle()
+
+            assertEquals(true, outcome?.isSuccess)
+            assertEquals(VaultState.Unlocked(elsewhere, checkNotNull(vault.bundleOrNull())), vault.state.value)
+            assertEquals(monzo, vault.bundleOrNull()?.apiCredential("Monzo"))
         }
 
     @Test
