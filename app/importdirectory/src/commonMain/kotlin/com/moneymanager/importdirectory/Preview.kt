@@ -65,12 +65,9 @@ suspend fun ImportRun.preview(
 ): Previewed {
     if (adding.isEmpty) return Previewed(null, adding, emptyList(), emptyList())
     return step("Working out the report: ${adding.found.files.size} file(s), ${adding.found.downloads.size} download(s)") {
-        val ledger = ledger
-        if (ledger == null) {
-            preview(adding, replaced) { scan, keep -> inPlace(scan, keep) }
-        } else {
-            ledger.onCopy { copy -> preview(adding, replaced) { scan, keep -> ledger.onCopied(copy, scan, keep) } }
-        }
+        ledger?.let { on ->
+            on.onCopy { copy -> preview(adding, replaced) { scan, keep -> on.onCopied(copy, scan, keep) } }
+        } ?: preview(adding, replaced) { scan, keep -> inPlace(scan, keep) }
     }
 }
 
