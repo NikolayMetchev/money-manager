@@ -95,6 +95,18 @@ class DownloadTest {
         }
 
     @Test
+    fun `paging by the oldest time ends at a page whose items say no time`() =
+        runTest {
+            val strategy = request("""{ "kind": "oldest", "send": "before", "read": "created", "formats": ["iso"] }""")
+            val server = FakeServer { _, _ -> ok(items("{}")) }
+
+            val download = downloader(strategy, server, now).download()
+
+            assertEquals(emptyList(), download.errors)
+            assertEquals(1, server.calls.size)
+        }
+
+    @Test
     fun `token paging stops on a blank token`() =
         runTest {
             val strategy = request("""{ "kind": "token", "send": "cursor", "read": "next" }""")

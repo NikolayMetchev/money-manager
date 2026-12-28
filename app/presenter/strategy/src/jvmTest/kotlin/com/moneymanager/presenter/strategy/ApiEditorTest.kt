@@ -330,6 +330,19 @@ class ApiEditorTest {
         assertTrue(plan.addresses.all { it.startsWith("https://bank.example/accounts/{@accounts.id}/payments?start=") })
     }
 
+    @Test
+    fun `paging by the oldest item is said with its first two addresses`() {
+        val monzo = builtInStrategies.single { it.name == "Monzo" }
+        val transactions = monzo.requests.single { it.name == "transactions" }
+        val addresses = monzo.plan(transactions, NOW).addresses
+        assertEquals(2, addresses.size)
+        assertTrue(addresses.last().endsWith("before={the oldest created}"), addresses.toString())
+        assertEquals(
+            "Asks for older items with before, the oldest created so far, 100 at a time, until a page is empty.",
+            assertNotNull(transactions.paging).sentence(),
+        )
+    }
+
     // What the old editors of APIs did.
 
     /** A rule whose condition says nothing to compare with yet. */
