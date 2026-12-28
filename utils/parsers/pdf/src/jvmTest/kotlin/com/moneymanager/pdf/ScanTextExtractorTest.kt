@@ -49,6 +49,21 @@ class ScanTextExtractorTest {
         }
 
     @Test
+    fun `a scan that could not plausibly match is read once for each page`() =
+        runTest {
+            val embedded = PdfiumSession { JvmPdfium(PdfiumLibrary.load()) }
+            var attempts = 0
+            val extractor =
+                ScanTextExtractor(embedded, embedded) {
+                    attempts++
+                    listOf(OcrWord("Unrelated", 10, 10, 110, 30))
+                }
+            val lines = extractor.extractLines(minimalPdf(), matches = { false }, plausible = { false })
+            assertEquals("Unrelated", lines.single().text)
+            assertEquals(1, attempts)
+        }
+
+    @Test
     fun `a scan can align slightly tilted columns without another OCR call`() =
         runTest {
             val embedded = PdfiumSession { JvmPdfium(PdfiumLibrary.load()) }

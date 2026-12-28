@@ -86,11 +86,26 @@ suspend fun OpenedFile.nearness(
 private suspend fun OpenedFile.pdfNearness(strategies: List<Strategy>): List<Nearness> {
     val pages = pages()
     return strategies.mapNotNull { strategy ->
-        val recognise = strategy.recognise?.takeIf { it.kind == FileKind.PDF } ?: return@mapNotNull null
-        val sheet = strategy.pdfSheet(pages, file.name)
-        val missing = recognise.columns.filter { it !in sheet.columns }
-        Nearness(strategy, missing, recognise.columns.size, emptyList(), strategy.failedConditions(sheet.rowsForRecognising()))
+        if (strategy.recognise?.kind != FileKind.PDF) return@mapNotNull null
+        strategy.nearness(strategy.pdfSheet(pages, file.name))
     }
+}
+
+private fun Strategy.nearness(sheet: PdfSheet): Nearness? {
+    val recognise = recognise ?: return null
+    val missing = recognise.columns.filter { it !in sheet.columns }
+    return Nearness(this, missing, recognise.columns.size, emptyList(), failedConditions(sheet.rowsForRecognising()))
+}
+
+/**
+ * Whether a scan's [sheet] has enough of what this strategy asks for that reading the scan again could make it one of its
+ * files: no more than a third of it is missing, or one thing where that is more, and something is there.
+ */
+internal fun Strategy.couldFit(sheet: PdfSheet): Boolean {
+    val near = nearness(sheet) ?: return false
+    val asked = near.needed + (recognise?.conditions?.size ?: 0)
+    val lacking = near.missing.size + near.failed.size
+    return lacking == 0 || (lacking < asked && lacking <= maxOf(1, asked / REQUIREMENTS_PER_MISS))
 }
 
 private suspend fun OpenedFile.sqliteNearness(strategies: List<Strategy>): List<Nearness> {
@@ -101,6 +116,9 @@ private suspend fun OpenedFile.sqliteNearness(strategies: List<Strategy>): List<
         Nearness(strategy, missing, recognise.tables.size, emptyList(), emptyList())
     }
 }
+
+/** A scan may still be a strategy's with one of each this many of its requirements unread. */
+private const val REQUIREMENTS_PER_MISS = 3
 
 /** From this score on, a new strategy starts from the nearest one rather than from a guess. */
 private const val NEAR = 0.7
