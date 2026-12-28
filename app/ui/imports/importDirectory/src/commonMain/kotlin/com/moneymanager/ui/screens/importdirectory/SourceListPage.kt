@@ -147,28 +147,30 @@ internal fun PaneScope.SourceListPage(
     }
 }
 
+/**
+ * The way to the report of the run, and how far it has got. The link keeps its place and stays one row as the run ends,
+ * so that a press which began while it went on still opens the report.
+ */
 @Composable
 internal fun RunLine(
     run: RunState,
     show: () -> Unit,
 ) {
-    when (run) {
-        RunState.Idle -> {}
-
-        is RunState.Working -> {
-            val detail = run.detail.takeUnless { it.isEmpty() || it == run.what }
-            WorkingOut(what = listOfNotNull(run.what, detail).joinToString(": "), done = run.done, stop = run.stop)
-            LinkRow(ReportKind.ADDING.before, show)
+    val link =
+        when (run) {
+            is RunState.Working -> ReportKind.ADDING.before to ""
+            is RunState.Shown -> run.view.title to run.view.verdict
+            RunState.Idle, is RunState.Message -> null
         }
-
-        is RunState.Shown -> {
-            LinkRow(run.view.title, show, says = run.view.verdict)
-        }
-
-        is RunState.Message -> {
-            Notice(run.says)
-        }
+    if (link != null) {
+        val [title, says] = link
+        LinkRow(title, show, says = says)
     }
+    if (run is RunState.Working) {
+        val detail = run.detail.takeUnless { it.isEmpty() || it == run.what }
+        WorkingOut(what = listOfNotNull(run.what, detail).joinToString(": "), done = run.done, stop = run.stop)
+    }
+    if (run is RunState.Message) Notice(run.says)
 }
 
 @Composable
