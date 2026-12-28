@@ -13,6 +13,7 @@ import com.moneymanager.query.TransactionQueries
 import com.moneymanager.test.database.PAID_TIME
 import com.moneymanager.test.database.PaidFile
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.database.read.testReads
 import com.moneymanager.test.database.withTestLedger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
@@ -50,7 +51,7 @@ class JoiningTest {
                 .id
 
         suspend fun legs(): Set<Pair<String, String>> =
-            database.read.ledgerQueries
+            database.testReads.ledgerReadsQueries
                 .allLegs()
                 .awaitAsList()
                 .map { it.account to BigDecimal(it.amount).toString() }

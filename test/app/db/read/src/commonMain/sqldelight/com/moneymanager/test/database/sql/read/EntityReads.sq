@@ -1,0 +1,47 @@
+-- Reads of entities that only tests make.
+
+decimalsOf:
+SELECT decimals FROM asset_decimals WHERE asset_id = ?;
+
+linesForFigure:
+SELECT record_line.* FROM record_line_figure
+JOIN record_line ON record_line.id = record_line_figure.record_line_id
+WHERE record_line_figure.subject = ? AND record_line_figure.figure = ?
+ORDER BY record_line.id;
+
+subLinesForFigure:
+SELECT record_sub_line.* FROM record_sub_line_figure
+JOIN record_sub_line ON record_sub_line.id = record_sub_line_figure.record_sub_line_id
+WHERE record_sub_line_figure.subject = ? AND record_sub_line_figure.figure = ?
+ORDER BY record_sub_line.record_line_id, record_sub_line.position;
+
+categoryVersions:
+SELECT * FROM category_version WHERE category_id = ? ORDER BY change_id;
+
+historyForEntity:
+SELECT * FROM entity_history WHERE entity_id = ? ORDER BY change_id, id;
+
+lineThrough:
+SELECT account_id FROM record_line_through WHERE record_line_id = ? ORDER BY position;
+
+findEntityNames:
+SELECT entity_name.entity_id FROM entity_name JOIN entity ON entity.id = entity_name.entity_id
+WHERE entity.kind = ? AND entity_name.name_key = ? GROUP BY entity_name.entity_id ORDER BY entity_name.entity_id;
+
+findEntityIdentifier:
+SELECT entity_id FROM entity_identifier WHERE type_id = ? AND value = ? GROUP BY entity_id ORDER BY entity_id;
+
+mergeTarget:
+SELECT into_entity_id FROM entity_merge WHERE entity_id = ?;
+
+sourcesForHistory:
+SELECT source_id FROM entity_history_source WHERE entity_history_id = ? ORDER BY source_id;
+
+institutionEntity:
+SELECT entity_id FROM institution_entity_name WHERE institution = ? AND name_key = ? AND kind = ?;
+
+lineAccountRecord:
+SELECT account_record_id FROM record_line_account_record WHERE record_line_id = ?;
+
+lineAccount:
+SELECT account_id FROM record_line_account WHERE record_line_id = ?;

@@ -17,6 +17,7 @@ import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importengineapi.Setting
 import com.moneymanager.importengineapi.SourceChange
 import com.moneymanager.importengineapi.TypedFact
+import com.moneymanager.test.database.read.testReads
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -205,7 +206,7 @@ class EntitySettingsTest {
         entity: Long,
         fact: String,
     ): List<String> =
-        read.entitiesQueries
+        testReads.entityReadsQueries
             .historyForEntity(entity)
             .awaitAsList()
             .filter { it.fact == fact }

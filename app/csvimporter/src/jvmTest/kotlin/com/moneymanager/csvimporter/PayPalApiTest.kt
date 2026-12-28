@@ -15,6 +15,7 @@ import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
@@ -163,7 +164,7 @@ class PayPalApiTest {
     }
 
     private suspend fun LedgerDatabase.balances(): Map<String, String> =
-        read.ledgerQueries
+        testReads.ledgerReadsQueries
             .allCountedLegs()
             .awaitAsList()
             .groupBy { "${it.account} ${it.asset}" }

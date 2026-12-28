@@ -6,6 +6,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.database.integrityProblems
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,7 +20,9 @@ class CategoryEditsTest {
         runTest {
             withInMemoryLedger { database ->
                 val ledger = database.read.ledgerQueries
+                val testLedger = database.testReads.ledgerReadsQueries
                 val categoriesReads = database.read.categoriesQueries
+                val testCategoriesReads = database.testReads.entityReadsQueries
                 val categoriesWrites = database.write.categoriesQueries
                 val groceriesRoot = database.createCategory("Food", null, TIME)
                 val groceries = database.createCategory("Groceries", groceriesRoot, TIME)
@@ -56,7 +59,7 @@ class CategoryEditsTest {
                 categoriesWrites.saveRefundIdentifierByName(refundRecord, "receipt-1", "Receipt")
                 assertEquals(purchase, categoriesReads.purchaseTransaction(refund).awaitAsOne().purchase_id)
                 assertEquals(groceries, categoriesReads.categoryOfTransaction(refund).awaitAsOne())
-                val amounts = ledger.allLegs().awaitAsList()
+                val amounts = testLedger.allLegs().awaitAsList()
 
                 // An explicit category or an explicit none overrides purchase inheritance.
                 database.categorise(listOf(database.recordIn(refund)), travel, TIME)
@@ -66,7 +69,7 @@ class CategoryEditsTest {
 
                 database.editCategory(groceriesRoot, "Food and drink", null, TIME)
                 assertTrue(
-                    categoriesReads
+                    testCategoriesReads
                         .categoryVersions(groceries)
                         .awaitAsList()
                         .last()
@@ -82,7 +85,7 @@ class CategoryEditsTest {
                 assertEquals(travel, categoriesReads.categoryOfTransaction(purchase).awaitAsOne())
                 database.save(database.undoRequest(removal, TIME))
                 assertEquals(groceries, categoriesReads.categoryOfTransaction(purchase).awaitAsOne())
-                assertEquals(amounts, ledger.allLegs().awaitAsList())
+                assertEquals(amounts, testLedger.allLegs().awaitAsList())
                 assertTrue(database.integrityProblems().isEmpty())
             }
         }

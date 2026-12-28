@@ -17,6 +17,7 @@ import com.moneymanager.observationmatcher.Record
 import com.moneymanager.observationmatcher.UNIDENTIFIED
 import com.moneymanager.observationmatcher.Via
 import com.moneymanager.observationmatcher.match
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -189,6 +190,7 @@ class LegsTest {
                 val second = download("Card B", "-47.30", TIME.time)
                 assertTrue(database.applyRequest(ImportRequest(listOf(first, second), TIME)).changed)
                 val ledger = database.read.ledgerQueries
+                val testLedger = database.testReads.ledgerReadsQueries
                 assertEquals(listOf(RECORDS_DISAGREE, RECORDS_DISAGREE), ledger.setAsideRecords().awaitAsList().map { it.reason })
                 assertTrue(ledger.matchedRecords().awaitAsList().isEmpty())
                 assertTrue(database.integrityProblems().isEmpty())
@@ -197,7 +199,7 @@ class LegsTest {
                 assertTrue(ledger.setAsideRecords().awaitAsList().isEmpty())
                 assertEquals(
                     setOf("Card" to "-47.3", "Hotel" to "47.3"),
-                    ledger
+                    testLedger
                         .allLegs()
                         .awaitAsList()
                         .map { it.account to it.amount }

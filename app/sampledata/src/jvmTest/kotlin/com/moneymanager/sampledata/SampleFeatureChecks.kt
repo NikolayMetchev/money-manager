@@ -12,6 +12,7 @@ import com.moneymanager.importer.compare
 import com.moneymanager.importer.missingPayslips
 import com.moneymanager.importer.openGaps
 import com.moneymanager.importer.suggestedAnswers
+import com.moneymanager.test.database.read.testReads
 
 /** One check for each feature the sample shows, so that dropping an example fails by its name. */
 internal val FEATURE_CHECKS: List<Pair<String, suspend LedgerDatabase.() -> Boolean>> =
@@ -73,7 +74,7 @@ internal val FEATURE_CHECKS: List<Pair<String, suspend LedgerDatabase.() -> Bool
         "a filled and an open exchange order" to {
             listOf("1001" to "FILLED", "1002" to "OPEN").all { [number, state] ->
                 val order = read.ordersQueries.orderByNumber("Coinvault order", number).awaitAsOneOrNull()
-                order != null && read.ordersQueries
+                order != null && testReads.sourceReadsQueries
                     .currentOrder(order)
                     .awaitAsOne()
                     .state == state
@@ -155,7 +156,7 @@ internal val FEATURE_CHECKS: List<Pair<String, suspend LedgerDatabase.() -> Bool
         "a card statement in OFX" to { sourceNames().any { it == CARD_FILE } },
         "a removed file" to {
             val removed =
-                read.ledgerQueries
+                testReads.ledgerReadsQueries
                     .knownFiles()
                     .awaitAsList()
                     .size
@@ -194,14 +195,14 @@ internal val FEATURE_CHECKS: List<Pair<String, suspend LedgerDatabase.() -> Bool
             },
         "every change says which device made it" to {
             changes().all {
-                read.importFoldersQueries
+                testReads.sourceReadsQueries
                     .deviceForChange(it)
                     .awaitAsOne()
                     .installation == SAMPLE_DEVICE.installation
             }
         },
         "every transaction says which change made it" to {
-            transactions().all { read.decisionsQueries.transactionMade(it.id).awaitAsOneOrNull() != null }
+            transactions().all { testReads.decisionReadsQueries.transactionMade(it.id).awaitAsOneOrNull() != null }
         },
         "a file that was added and one that was removed" to {
             val actions = changes().flatMap { read.queriesQueries.changeSources(it).awaitAsList() }.map { it.action }
@@ -216,7 +217,7 @@ internal val FEATURE_CHECKS: List<Pair<String, suspend LedgerDatabase.() -> Bool
             }
         },
         "history of accounts" to {
-            read.entitiesQueries
+            testReads.entityReadsQueries
                 .historyForEntity(accountId("Monzo"))
                 .awaitAsList()
                 .isNotEmpty()

@@ -13,6 +13,7 @@ import com.moneymanager.importer.addEntityFacts
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.createEntity
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -89,7 +90,7 @@ class SantanderImportTest {
             withInMemoryLedger { database ->
                 database.import()
                 val legs =
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allLegs()
                         .awaitAsList()
                 val accounts =
@@ -99,7 +100,7 @@ class SantanderImportTest {
                 assertEquals(RequestStatus.SAVED, database.import().status)
                 assertEquals(
                     legs,
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allLegs()
                         .awaitAsList(),
                 )
@@ -130,7 +131,7 @@ class SantanderImportTest {
                 assertEquals(setOf("Revolut", "Santander"), names.toSet())
                 assertEquals(
                     mapOf("Revolut" to "-250", "Santander" to "250"),
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allLegs()
                         .awaitAsList()
                         .associate { it.account to it.amount },
@@ -148,7 +149,7 @@ class SantanderImportTest {
                 assertEquals(RequestStatus.SAVED, database.applyRequest(ImportRequest(listOf(read.file), AT.onTestDevice())).status)
                 assertEquals(
                     mapOf("Santander" to "-5", "Santander Fees" to "5"),
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allLegs()
                         .awaitAsList()
                         .associate { it.account to it.amount },

@@ -16,6 +16,7 @@ import com.moneymanager.importengineapi.PdfMethod
 import com.moneymanager.importengineapi.PdfPageContent
 import com.moneymanager.importengineapi.PdfTextLine
 import com.moneymanager.importengineapi.SourceChange
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -46,7 +47,7 @@ class SourceLifecycleTest {
                 assertEquals("New description", ledger.transactionRecords(match.transaction_id).awaitAsOne().description)
                 assertEquals(
                     decision,
-                    database.read.decisionsQueries
+                    database.testReads.decisionReadsQueries
                         .amountCorrectionsForLine(line)
                         .awaitAsOne()
                         .decision_id,
@@ -144,7 +145,7 @@ class SourceLifecycleTest {
                         .isEmpty(),
                 )
                 assertTrue(
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allLegs()
                         .awaitAsList()
                         .isEmpty(),
@@ -162,7 +163,7 @@ class SourceLifecycleTest {
                 val key = file.batch.source
                 assertTrue(database.applyRequest(ImportRequest(listOf(file), TIME)).changed)
                 val original =
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allLegs()
                         .awaitAsList()
                 val id =
@@ -179,7 +180,7 @@ class SourceLifecycleTest {
                 assertTrue(version.content.contains("Monzo"))
                 assertTrue(version.content.contains("-25"))
                 assertTrue(
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allLegs()
                         .awaitAsList()
                         .isEmpty(),
@@ -187,26 +188,26 @@ class SourceLifecycleTest {
                 assertTrue(database.changeFileSource(key, SourceChange.RESTORE, TIME))
                 assertEquals(
                     original,
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allLegs()
                         .awaitAsList(),
                 )
                 assertTrue(database.changeFileSource(key, SourceChange.ERASE, TIME))
                 assertFalse(database.changeFileSource(key, SourceChange.RESTORE, TIME))
                 assertTrue(
-                    database.read.decisionsQueries
+                    database.testReads.decisionReadsQueries
                         .allTransactionVersions()
                         .awaitAsList()
                         .isEmpty(),
                 )
                 assertTrue(
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .knownFiles()
                         .awaitAsList()
                         .isEmpty(),
                 )
                 assertTrue(
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allLegs()
                         .awaitAsList()
                         .isEmpty(),

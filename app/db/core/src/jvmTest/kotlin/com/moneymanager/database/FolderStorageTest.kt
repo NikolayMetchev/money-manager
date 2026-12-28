@@ -3,6 +3,7 @@ package com.moneymanager.database
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,8 +20,10 @@ class FolderStorageTest {
                 val ledgerReads = database.read.ledgerQueries
                 val ledgerWrites = database.write.ledgerQueries
                 val foldersReads = database.read.importFoldersQueries
+                val testFoldersReads = database.testReads.sourceReadsQueries
                 val foldersWrites = database.write.importFoldersQueries
                 val strategiesReads = database.read.strategiesQueries
+                val testStrategiesReads = database.testReads.sourceReadsQueries
                 val strategiesWrites = database.write.strategiesQueries
                 val one = "1".repeat(32)
                 val two = "2".repeat(32)
@@ -43,7 +46,7 @@ class FolderStorageTest {
                 foldersWrites.skipFolderPath(local, "old")
                 foldersWrites.setFolderUnasked(local)
                 assertEquals("old", foldersReads.skippedFolderPaths(local).awaitAsOne())
-                assertTrue(foldersReads.folderUnasked(local).awaitAsOne())
+                assertTrue(testFoldersReads.folderUnasked(local).awaitAsOne())
                 assertTrue(database.isSkippedFolderPath(local, "old/2025/statement.csv"))
                 val entities = database.write.entitiesQueries
                 entities.insertEntity("ACCOUNT", "Savings")
@@ -86,8 +89,8 @@ class FolderStorageTest {
                 strategiesWrites.recordReading(change, source, strategy)
                 database.write.entitiesQueries.setSourceStrategy(source, "Bank CSV")
                 strategiesWrites.recordReadingWindow(change, source, 3)
-                assertEquals(first, foldersReads.deviceForChange(change).awaitAsOne().id)
-                assertEquals(3L, strategiesReads.readingsForSource(source).awaitAsOne().business_days)
+                assertEquals(first, testFoldersReads.deviceForChange(change).awaitAsOne().id)
+                assertEquals(3L, testStrategiesReads.readingsForSource(source).awaitAsOne().business_days)
                 assertTrue(database.removeImportStrategy("Bank CSV"))
                 assertTrue(strategiesReads.availableStrategies().awaitAsList().isEmpty())
                 assertEquals(source, strategiesReads.sourcesReadWithStrategy("bank csv").awaitAsOne())

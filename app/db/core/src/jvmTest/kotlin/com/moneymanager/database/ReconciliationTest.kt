@@ -3,6 +3,7 @@ package com.moneymanager.database
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.test.database.insertTestChange
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,6 +18,7 @@ class ReconciliationTest {
                 val ledgerReads = database.read.ledgerQueries
                 val ledgerWrites = database.write.ledgerQueries
                 val reconciliationReads = database.read.reconciliationQueries
+                val testReconciliationReads = database.testReads.decisionReadsQueries
                 val reconciliationWrites = database.write.reconciliationQueries
                 ledgerWrites.insertSource("2026-12-01T00:00:00Z")
                 val source = ledgerReads.lastId().awaitAsOne()
@@ -32,14 +34,14 @@ class ReconciliationTest {
                 reconciliationWrites.saveStatedBalance(balance, 1)
                 assertFails { reconciliationWrites.saveStatedWorth(balance, 1) }
                 reconciliationWrites.saveAllBalances(record)
-                assertEquals("640", reconciliationReads.statedBalances("Bank").awaitAsOne().amount)
+                assertEquals("640", testReconciliationReads.statedBalances("Bank").awaitAsOne().amount)
                 assertEquals(record, reconciliationReads.allBalancesRecords().awaitAsOne())
 
                 ledgerWrites.insertLine(record, source, 1, "STATED", "Bank", "GBP", "4120")
                 val total = ledgerReads.lastId().awaitAsOne()
                 ledgerWrites.linkRow(total, source, 0, 1)
                 reconciliationWrites.saveStatedTotal(total, "Acme #42", "Income tax", 1, 10)
-                assertEquals("4120", reconciliationReads.totalAmountsForFigure("Acme #42", "Income tax").awaitAsOne().amount)
+                assertEquals("4120", testReconciliationReads.totalAmountsForFigure("Acme #42", "Income tax").awaitAsOne().amount)
                 ledgerWrites.insertTransaction("2026-12-01", 0, 1, "")
                 val transaction = ledgerReads.lastId().awaitAsOne()
                 ledgerWrites.insertLeg(transaction, "Bank", "GBP", "640", "2026-12-01", 0, 1)
@@ -62,13 +64,13 @@ class ReconciliationTest {
                 val decisions = database.write.decisionsQueries
                 decisions.insertDecision(change)
                 reconciliationWrites.linkComparisonAccount(ledgerReads.lastId().awaitAsOne(), wallet, bank)
-                assertEquals(bank, reconciliationReads.linkedAccounts(wallet).awaitAsOne())
+                assertEquals(bank, testReconciliationReads.linkedAccounts(wallet).awaitAsOne())
                 decisions.insertDecision(change)
                 val rejection = ledgerReads.lastId().awaitAsOne()
                 reconciliationWrites.rejectComparisonAccount(rejection, wallet)
-                assertTrue(reconciliationReads.linkedAccounts(wallet).awaitAsList().isEmpty())
+                assertTrue(testReconciliationReads.linkedAccounts(wallet).awaitAsList().isEmpty())
                 decisions.withdrawDecision(rejection, change)
-                assertEquals(bank, reconciliationReads.linkedAccounts(wallet).awaitAsOne())
+                assertEquals(bank, testReconciliationReads.linkedAccounts(wallet).awaitAsOne())
                 assertNoProblems(database.integrityProblems())
             }
         }

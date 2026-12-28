@@ -4,6 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.moneymanager.database.sql.schema.MoneyManagerDatabase
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,6 +22,7 @@ class DownloadsTest {
                 val ledgerReads = database.read.ledgerQueries
                 val ledgerWrites = database.write.ledgerQueries
                 val downloadsReads = database.read.downloadsQueries
+                val testDownloadsReads = database.testReads.sourceReadsQueries
                 val downloadsWrites = database.write.downloadsQueries
                 ledgerWrites.insertSource("2026-12-01T00:00:00Z")
                 val source = ledgerReads.lastId().awaitAsOne()
@@ -43,7 +45,7 @@ class DownloadsTest {
                 ledgerWrites.insertLine(record, source, 0, "OWN", "Bank", "GBP", "25")
                 val line = ledgerReads.lastId().awaitAsOne()
                 downloadsWrites.linkJsonPath(line, source, request, "$.transactions[0].amount")
-                val evidence = downloadsReads.jsonEvidenceForLine(line).awaitAsOne()
+                val evidence = testDownloadsReads.jsonEvidenceForLine(line).awaitAsOne()
                 assertEquals("$.transactions[0].amount", evidence.path)
                 assertEquals(response, evidence.json)
 
@@ -66,6 +68,7 @@ class DownloadsTest {
                 MoneyManagerDatabase.Schema.create(driver).await()
                 val database = LedgerDatabase(driver)
                 val downloadsReads = database.read.downloadsQueries
+                val testDownloadsReads = database.testReads.sourceReadsQueries
                 val downloadsWrites = database.write.downloadsQueries
                 database.write.ledgerQueries.insertSource("2026-12-01T00:00:00Z")
                 val source =
@@ -83,7 +86,7 @@ class DownloadsTest {
                 downloadsWrites.saveCoverage(source, "transactions", 12)
                 downloadsWrites.saveCoverage(source, "transactions", 9)
 
-                val [failed, succeeded] = downloadsReads.requestsForDownload(source).awaitAsList()
+                val [failed, succeeded] = testDownloadsReads.requestsForDownload(source).awaitAsList()
                 assertNull(failed.response_json)
                 assertEquals(10L, failed.requested_at)
                 assertNull(failed.responded_at)

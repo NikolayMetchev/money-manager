@@ -10,4 +10,9 @@ class LedgerDatabase(
 ) : SuspendingTransacter by MoneyManagerDatabase(driver) {
     val read = ReadQueries(driver)
     val write = WriteQueries(driver)
+
+    private val connection = driver
+
+    /** Queries kept outside this module, such as those only tests make, over the same driver. */
+    fun <T> over(queries: (SqlDriver) -> T): T = queries(connection)
 }

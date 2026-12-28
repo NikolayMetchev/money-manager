@@ -21,6 +21,7 @@ import com.moneymanager.domain.model.Standing
 import com.moneymanager.importengineapi.FileBatch
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.database.read.testReads
 import com.moneymanager.test.database.testLedgers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -71,7 +72,7 @@ class ReopenedDatabaseTest {
                     val reads =
                         launch(Dispatchers.Default) {
                             while (imports.isActive) {
-                                database.read.ledgerQueries
+                                database.testReads.ledgerReadsQueries
                                     .allLegs()
                                     .awaitAsList()
                                 // In a test on web the database answers without a turn of the event loop, which the writer needs.
@@ -89,7 +90,7 @@ class ReopenedDatabaseTest {
         }
 
     private suspend fun LedgerDatabase.balances(): List<String> =
-        read.ledgerQueries
+        testReads.ledgerReadsQueries
             .allLegs()
             .awaitAsList()
             .groupBy { it.account }

@@ -13,6 +13,7 @@ import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.sampledata.SAMPLE_DEVICE
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.random.Random
 import kotlin.test.AfterTest
@@ -81,7 +82,7 @@ class NarrowWorkTest {
                 .matchingLineAccounts()
                 .awaitAsList()
                 .map { it.record_line_id }
-        val merges = read.decisionsQueries.activeDecisions().awaitAsList()
+        val merges = testReads.decisionReadsQueries.activeDecisions().awaitAsList()
 
         fun account() = accounts.random(random).first
         return when (step % KINDS) {

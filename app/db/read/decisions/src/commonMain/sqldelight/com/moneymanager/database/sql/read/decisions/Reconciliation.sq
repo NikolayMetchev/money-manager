@@ -1,13 +1,6 @@
 gapsForRecord:
 SELECT * FROM record_gap WHERE record_id = ? ORDER BY name;
 
-statedTotalsForFigure:
-SELECT stated_total.* FROM stated_total JOIN record_line ON record_line.id = stated_total.record_line_id
-JOIN transaction_record ON transaction_record.id = record_line.record_id
-WHERE subject = ? AND figure = ?
-AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
-ORDER BY to_timestamp, record_line_id;
-
 openGaps:
 SELECT record_gap.* FROM record_gap
 JOIN transaction_record ON transaction_record.id = record_gap.record_id
@@ -25,27 +18,6 @@ WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = 
     )
 ORDER BY record_gap.record_id, record_gap.name;
 
-activeComparisonSources:
-SELECT source_comparison.comparison_id, source_comparison.source_id, source.produced_at, source_file.checksum
-FROM source_comparison
-JOIN source ON source.id = source_comparison.source_id
-LEFT JOIN source_file ON source_file.source_id = source.id
-WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = source.id)
-ORDER BY source_comparison.comparison_id, source.produced_at DESC, source_file.checksum, source.id;
-
-movementsForFigure:
-SELECT leg.amount FROM leg
-JOIN ledger_transaction ON ledger_transaction.id = leg.transaction_id
-WHERE (ledger_transaction.event_date BETWEEN :from AND :through)
-  AND EXISTS (
-      SELECT 1 FROM record_line_match
-      JOIN record_line_figure ON record_line_figure.record_line_id = record_line_match.line_id
-      WHERE record_line_match.leg_id = leg.id
-        AND record_line_figure.subject = :subject AND record_line_figure.figure = :figure
-  )
-  AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
-ORDER BY leg.id;
-
 comparisonId:
 SELECT id FROM comparison WHERE name = ?;
 
@@ -55,33 +27,10 @@ SELECT id FROM comparison_account WHERE comparison_id = ? AND name = ?;
 comparisonAccounts:
 SELECT * FROM comparison_account WHERE comparison_id = ? ORDER BY name;
 
-linkedAccounts:
-SELECT account_id FROM comparison_account_link WHERE comparison_account_id = ? ORDER BY account_id;
-
-adoptedRecords:
-SELECT DISTINCT decision_transaction_record.record_id FROM decision_adopt
-JOIN decision_in_force ON decision_in_force.decision_id = decision_adopt.decision_id
-JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_adopt.decision_id
-ORDER BY decision_transaction_record.record_id;
-
-statedBalances:
-SELECT stated_line.id, stated_line.record_id, stated_line.account, stated_line.asset, stated_line.amount, stated_balance.timestamp
-FROM stated_balance JOIN stated_line ON stated_line.id = stated_balance.record_line_id
-WHERE stated_line.account = ? ORDER BY timestamp, stated_line.id;
-
-statedWorths:
-SELECT stated_line.id, stated_line.account, stated_line.asset, stated_line.amount, stated_worth.timestamp
-FROM stated_worth JOIN stated_line ON stated_line.id = stated_worth.record_line_id
-WHERE stated_line.account = ? ORDER BY timestamp DESC, stated_line.id DESC;
-
 allBalancesRecords:
 SELECT record_all_balances.record_id FROM record_all_balances JOIN transaction_record ON transaction_record.id = record_all_balances.record_id
 WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
 ORDER BY record_all_balances.record_id;
-
-totalAmountsForFigure:
-SELECT stated_total.*, stated_line.amount, stated_line.asset FROM stated_total JOIN stated_line ON stated_line.id = stated_total.record_line_id
-WHERE subject = ? AND figure = ? ORDER BY to_timestamp, stated_line.id;
 
 allGaps:
 SELECT * FROM record_gap ORDER BY record_id, name;
@@ -212,43 +161,6 @@ WHERE leg.id IN (
         AND NOT EXISTS (SELECT 1 FROM leg_account WHERE leg_account.leg_id = unknown.id)
 ) AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
 ORDER BY leg.id;
-
--- The legs whose lines count towards a figure, once each, with the sub-lines of each supporting line.
-figureLegs:
-SELECT leg.id, leg.amount, ledger_transaction.event_date,
-       (SELECT min(record_instant.instant) FROM transaction_record_match
-        JOIN record_instant ON record_instant.record_id = transaction_record_match.record_id
-        WHERE transaction_record_match.transaction_id = leg.transaction_id) AS instant
-FROM leg JOIN ledger_transaction ON ledger_transaction.id = leg.transaction_id
-WHERE EXISTS (
-    SELECT 1 FROM record_line_match JOIN record_line_figure ON record_line_figure.record_line_id = record_line_match.line_id
-    WHERE record_line_match.leg_id = leg.id AND record_line_figure.subject = :subject AND record_line_figure.figure = :figure
-) AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
-ORDER BY leg.id;
-
-figureSubLines:
-SELECT record_line_match.leg_id, record_sub_line.record_line_id, record_sub_line.amount, ledger_transaction.event_date,
-       (SELECT min(record_instant.instant) FROM transaction_record_match
-        JOIN record_instant ON record_instant.record_id = transaction_record_match.record_id
-        WHERE transaction_record_match.transaction_id = leg.transaction_id) AS instant
-FROM record_sub_line_figure
-JOIN record_sub_line ON record_sub_line.id = record_sub_line_figure.record_sub_line_id
-JOIN record_line_match ON record_line_match.line_id = record_sub_line.record_line_id
-JOIN leg ON leg.id = record_line_match.leg_id
-JOIN ledger_transaction ON ledger_transaction.id = leg.transaction_id
-WHERE record_sub_line_figure.subject = :subject AND record_sub_line_figure.figure = :figure
-AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
-ORDER BY record_line_match.leg_id, record_sub_line.record_line_id, record_sub_line.position;
-
--- Whether any line or part of a line counts towards a figure. Figures on none are added up from the totals stated for shorter periods.
-figureHasLines:
-SELECT EXISTS (SELECT 1 FROM record_line_figure WHERE subject = :subject AND figure = :figure)
-    OR EXISTS (SELECT 1 FROM record_sub_line_figure WHERE subject = :subject AND figure = :figure);
-
-statedTotals:
-SELECT stated_total.record_line_id, stated_line.record_id, stated_total.from_timestamp, stated_total.to_timestamp, stated_line.amount
-FROM stated_total JOIN stated_line ON stated_line.id = stated_total.record_line_id
-WHERE subject = ? AND figure = ? ORDER BY from_timestamp, to_timestamp, stated_line.id;
 
 closedQuestions:
 SELECT decision_question_closed.kind, decision_question_closed.subject FROM decision_question_closed

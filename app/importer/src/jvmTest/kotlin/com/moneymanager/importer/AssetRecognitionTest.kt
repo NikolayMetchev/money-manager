@@ -13,6 +13,7 @@ import com.moneymanager.domain.model.Reading
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.importengineapi.FileBatch
 import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -73,13 +74,13 @@ class AssetRecognitionTest {
                 )
                 assertEquals(
                     8L,
-                    database.read.assetsQueries
+                    database.testReads.entityReadsQueries
                         .decimalsOf(asset.id)
                         .awaitAsOne(),
                 )
                 assertEquals(
                     setOf("BTC"),
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allLegs()
                         .awaitAsList()
                         .map { it.asset }
@@ -113,7 +114,7 @@ class AssetRecognitionTest {
                     )
                 assertTrue(database.applyRequest(ImportRequest(listOf(input), TIME)).changed)
                 assertTrue(
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allLegs()
                         .awaitAsList()
                         .isEmpty(),
@@ -169,7 +170,7 @@ class AssetRecognitionTest {
                     )
                     assertEquals(
                         setOf("ABC"),
-                        database.read.ledgerQueries
+                        database.testReads.ledgerReadsQueries
                             .allLegs()
                             .awaitAsList()
                             .map { it.asset }
@@ -204,7 +205,7 @@ class AssetRecognitionTest {
                         .size,
                 )
                 assertTrue(
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allLegs()
                         .awaitAsList()
                         .isEmpty(),

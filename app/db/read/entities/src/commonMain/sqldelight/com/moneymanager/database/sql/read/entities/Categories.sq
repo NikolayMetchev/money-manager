@@ -14,9 +14,6 @@ SELECT parent_id FROM category_parent WHERE category_id = ?;
 activeCategories:
 SELECT * FROM active_category ORDER BY name, id;
 
-categoryVersions:
-SELECT * FROM category_version WHERE category_id = ? ORDER BY change_id;
-
 categoryAncestors:
 WITH RECURSIVE ancestors(id, depth) AS (
     SELECT category.id, 0 FROM category WHERE category.id = :category_id
@@ -29,18 +26,11 @@ SELECT category.id, category.name FROM ancestors JOIN category ON category.id = 
 categoryOfTransaction:
 SELECT category_id FROM transaction_category WHERE transaction_id = ?;
 
-explicitCategoryOfTransaction:
-SELECT category_id FROM transaction_category_choice WHERE transaction_id = ? AND has_category = 1;
-
 transactionsExplicitlyCategorised:
 SELECT transaction_id FROM transaction_category_choice WHERE category_id = ? AND has_category = 1 ORDER BY transaction_id;
 
 purchaseTransaction:
 SELECT purchase_id FROM resolved_refund WHERE refund_id = ?;
-
-refundTransactions:
-SELECT refund_id FROM resolved_refund WHERE purchase_id = ? ORDER BY refund_id;
-
 
 categoryDescendants:
 WITH RECURSIVE descendants(id) AS (

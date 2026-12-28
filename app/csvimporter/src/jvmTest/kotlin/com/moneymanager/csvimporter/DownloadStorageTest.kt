@@ -13,6 +13,7 @@ import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.previewRequest
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -57,7 +58,7 @@ class DownloadStorageTest {
                         .downloadsForConnection(connection.id)
                         .awaitAsOne()
                 val requests =
-                    database.read.downloadsQueries
+                    database.testReads.sourceReadsQueries
                         .requestsForDownload(source)
                         .awaitAsList()
                 assertEquals(2, requests.size)
@@ -82,7 +83,7 @@ class DownloadStorageTest {
                         .first()
                         .id
                 assertTrue(
-                    database.read.downloadsQueries
+                    database.testReads.sourceReadsQueries
                         .jsonEvidenceForLine(line)
                         .awaitAsList()
                         .any { it.path == "$.payments[0].amount" },

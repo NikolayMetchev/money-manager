@@ -25,6 +25,7 @@ import com.moneymanager.importengineapi.AnswerLine
 import com.moneymanager.importengineapi.FileBatch
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestDecision
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,7 +37,7 @@ class PrecisionTest {
         ledger { database ->
             assertEquals(TOO_PRECISE, database.applyRequest(ImportRequest(listOf(file("Current", "Shop", FINER)), TIME)).problems)
             assertTrue(
-                database.read.ledgerQueries
+                database.testReads.ledgerReadsQueries
                     .allLegs()
                     .awaitAsList()
                     .isEmpty(),
@@ -49,7 +50,7 @@ class PrecisionTest {
             database.applyRequest(ImportRequest(listOf(file("Current", "Shop", FINEST + "000")), TIME)).requireSaved()
             assertEquals(
                 setOf(FINEST, FINEST.removePrefix("-")),
-                database.read.ledgerQueries
+                database.testReads.ledgerReadsQueries
                     .allLegs()
                     .awaitAsList()
                     .map { it.amount }
@@ -115,7 +116,7 @@ class PrecisionTest {
                         .asset_id,
                 )
             val account =
-                database.read.entitiesQueries
+                database.testReads.entityReadsQueries
                     .findEntityNames("ACCOUNT", "current")
                     .awaitAsOne()
             val finer = BigDecimal(FINER)

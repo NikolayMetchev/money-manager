@@ -10,6 +10,7 @@ import com.moneymanager.importengineapi.RequestDecision
 import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -439,7 +440,7 @@ class CryptoComTest {
 
     /** Every counted balance that isn't zero, by account and asset: `"Crypto.com Cash GBP"`. */
     private suspend fun LedgerDatabase.balances(): Map<String, String> =
-        read.ledgerQueries
+        testReads.ledgerReadsQueries
             .allCountedLegs()
             .awaitAsList()
             .groupBy { "${it.account} ${it.asset}" }
@@ -448,7 +449,7 @@ class CryptoComTest {
 
     /** The transactions with legs in two assets or more on [account]. */
     private suspend fun LedgerDatabase.exchanges(account: String = WALLET): Int =
-        read.ledgerQueries
+        testReads.ledgerReadsQueries
             .transactionsForAccount(account)
             .awaitAsList()
             .distinctBy { it.id }
@@ -467,7 +468,7 @@ class CryptoComTest {
         amount: String,
     ): Int {
         val transaction =
-            read.ledgerQueries
+            testReads.ledgerReadsQueries
                 .transactionsForAccount(account)
                 .awaitAsList()
                 .distinctBy { it.id }

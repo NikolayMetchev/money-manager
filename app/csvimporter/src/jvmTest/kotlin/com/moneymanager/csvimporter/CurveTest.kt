@@ -14,6 +14,7 @@ import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.importer.addEntityFacts
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -146,7 +147,7 @@ class CurveTest {
                 )
                 assertEquals("-35.35", database.balances()["$UNIDENTIFIED GBP"])
                 val card =
-                    database.read.entitiesQueries
+                    database.testReads.entityReadsQueries
                         .findEntityNames("ACCOUNT", "card")
                         .awaitAsOne()
                 database.addEntityFacts(card, listOf(TypedFact.AccountId(AccountIdentifier.CardLastFour("1142"))), AT.onTestDevice())
@@ -167,7 +168,7 @@ class CurveTest {
                 val expected = mapOf("Card GBP" to "-22.93", "SAINSBURYS GBP" to "22.93")
                 assertEquals(expected, database.balances())
                 val card =
-                    database.read.entitiesQueries
+                    database.testReads.entityReadsQueries
                         .findEntityNames("ACCOUNT", "card")
                         .awaitAsOne()
                 database.addEntityFacts(card, listOf(TypedFact.AccountId(AccountIdentifier.CardLastFour("7721"))), AT.onTestDevice())
@@ -236,7 +237,7 @@ class CurveTest {
 
     /** Every counted balance that isn't zero, by account and asset: `"Card GBP"`. */
     private suspend fun LedgerDatabase.balances(): Map<String, String> =
-        read.ledgerQueries
+        testReads.ledgerReadsQueries
             .allCountedLegs()
             .awaitAsList()
             .groupBy { "${it.account} ${it.asset}" }

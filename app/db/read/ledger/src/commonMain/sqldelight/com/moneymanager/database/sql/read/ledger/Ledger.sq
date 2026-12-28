@@ -21,14 +21,8 @@ SELECT id FROM record_line WHERE NOT EXISTS (
     OR EXISTS (SELECT 1 FROM source_api_download WHERE source_api_download.source_id = record_line.source_id)
 );
 
-importedRows:
-SELECT DISTINCT sheet, row_number FROM record_line_row WHERE source_id = ? ORDER BY sheet, row_number;
-
 lastId:
 SELECT last_insert_rowid();
-
-knownFiles:
-SELECT checksum FROM source_file ORDER BY checksum;
 
 recordsForMatching:
 SELECT transaction_record.id, coalesce(source_file.checksum, api_download_identity.download_key, 'typed:' || source.id) AS checksum, event_date, transaction_record.description, record_line.id AS line_id, position,
@@ -62,27 +56,11 @@ ORDER BY checksum, transaction_record.id, position;
 matchedRecords:
 SELECT transaction_id, record_id FROM transaction_record_match ORDER BY transaction_id, record_id;
 
-allLegs:
-SELECT account, asset, amount FROM leg ORDER BY account, asset, id;
-
-allCountedLegs:
-SELECT account, asset, amount FROM leg
-WHERE NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
-ORDER BY account, asset, id;
-
 changes:
 SELECT id FROM change ORDER BY id;
 
 lastChange:
 SELECT coalesce(max(id), 0) FROM change;
-
-transactionsForAccount:
-SELECT DISTINCT ledger_transaction.id AS id, ledger_transaction.event_date AS event_date, transaction_record.description AS description
-FROM leg JOIN ledger_transaction ON leg.transaction_id = ledger_transaction.id
-JOIN transaction_record_match ON transaction_record_match.transaction_id = ledger_transaction.id
-JOIN transaction_record ON transaction_record_match.record_id = transaction_record.id
-WHERE leg.account = ?
-ORDER BY event_date DESC, id DESC, description;
 
 transactionLegs:
 SELECT leg.id, leg.account, leg.asset, leg.amount, leg.event_date, leg.timestamp, leg.date_only, leg_account.account_id
@@ -100,7 +78,6 @@ WHERE NOT EXISTS (
 )
 ORDER BY record_line_match.line_id;
 
-
 transactionRecords:
 SELECT transaction_record.* FROM transaction_record
 JOIN transaction_record_match ON transaction_record_match.record_id = transaction_record.id
@@ -117,7 +94,6 @@ WHERE transaction_record_match.transaction_id = ? ORDER BY record_line.record_id
 lineMatchLeg:
 SELECT leg_id FROM record_line_match WHERE line_id = ?;
 
-
 transactionLegsWithAccounts:
 SELECT leg.id, leg.account, leg.asset, leg.amount, leg.event_date, leg.timestamp, leg.date_only, leg_account.account_id, leg_asset.asset_id
 FROM leg LEFT JOIN leg_account ON leg_account.leg_id = leg.id
@@ -126,12 +102,6 @@ WHERE leg.transaction_id = ? ORDER BY leg.id;
 
 setAsideRecords:
 SELECT * FROM record_set_aside ORDER BY record_id;
-
-setAsideByStrategy:
-SELECT source_strategy.strategy, record_set_aside.reason, count(*) AS records FROM record_set_aside
-JOIN transaction_record ON transaction_record.id = record_set_aside.record_id
-JOIN source_strategy ON source_strategy.source_id = transaction_record.source_id
-GROUP BY source_strategy.strategy, record_set_aside.reason ORDER BY source_strategy.strategy, record_set_aside.reason;
 
 sourceRecords:
 SELECT * FROM transaction_record WHERE source_id = ? ORDER BY id;

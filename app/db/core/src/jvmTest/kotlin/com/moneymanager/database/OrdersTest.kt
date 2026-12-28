@@ -4,6 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.test.database.insertTestChange
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -17,8 +18,10 @@ class OrdersTest {
         runTest {
             withCheckedInMemoryLedger { database ->
                 val ledgerReads = database.read.ledgerQueries
+                val testLedgerReads = database.testReads.ledgerReadsQueries
                 val ledgerWrites = database.write.ledgerQueries
                 val ordersReads = database.read.ordersQueries
+                val testOrdersReads = database.testReads.sourceReadsQueries
                 val ordersWrites = database.write.ordersQueries
                 val entities = database.write.entitiesQueries
                 database.write.matchingEvidenceQueries.insertIdentifierType("Exchange order")
@@ -54,19 +57,19 @@ class OrdersTest {
                 }
                 val newest = report("2026-12-02T00:00:00Z", "FILLED")
                 val oldest = report("2026-12-01T00:00:00Z", "OPEN")
-                val current = ordersReads.currentOrder(order).awaitAsOne()
+                val current = testOrdersReads.currentOrder(order).awaitAsOne()
                 assertEquals("FILLED", current.state)
                 assertEquals("1000000000000000000", current.amount)
-                assertEquals("FILLED", ordersReads.orderCells(current.id).awaitAsOne().cell_value)
+                assertEquals("FILLED", testOrdersReads.orderCells(current.id).awaitAsOne().cell_value)
                 assertFails { ordersWrites.linkOrderCell(current.id, oldest, 0, 1, 0) }
-                assertEquals(2, ordersReads.recordsForOrder(order).awaitAsList().size)
-                assertTrue(ledgerReads.allLegs().awaitAsList().isEmpty())
+                assertEquals(2, testOrdersReads.recordsForOrder(order).awaitAsList().size)
+                assertTrue(testLedgerReads.allLegs().awaitAsList().isEmpty())
 
                 val change = database.insertTestChange("2026-12-03T00:00:00Z")
                 database.write.sourceLifecycleQueries.removeSource(newest, change)
-                assertEquals("OPEN", ordersReads.currentOrder(order).awaitAsOne().state)
+                assertEquals("OPEN", testOrdersReads.currentOrder(order).awaitAsOne().state)
                 database.write.sourceLifecycleQueries.restoreSource(newest)
-                assertEquals("FILLED", ordersReads.currentOrder(order).awaitAsOne().state)
+                assertEquals("FILLED", testOrdersReads.currentOrder(order).awaitAsOne().state)
                 database.eraseSourceWithHistory(newest, change)
                 database.eraseSourceWithHistory(oldest, change)
                 assertNull(ordersReads.orderByNumber("Exchange order", "8841").awaitAsOneOrNull())

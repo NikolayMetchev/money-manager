@@ -14,6 +14,7 @@ import com.moneymanager.domain.model.Reading
 import com.moneymanager.importengineapi.FileBatch
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.test.database.insertTestChange
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -40,18 +41,19 @@ class AccountRecognitionTest {
                     assertEquals(1, records.map { it.transaction_id }.distinct().size)
                     assertEquals(
                         setOf("Current", "Deposit"),
-                        database.read.ledgerQueries
+                        database.testReads.ledgerReadsQueries
                             .allLegs()
                             .awaitAsList()
                             .map { it.account }
                             .toSet(),
                     )
                     val entities = database.read.entitiesQueries
+                    val testEntities = database.testReads.entityReadsQueries
                     val accounts = entities.entitiesOfKind("ACCOUNT").awaitAsList()
                     assertEquals(2, accounts.size)
                     assertEquals(
-                        entities.findEntityNames("ACCOUNT", "current").awaitAsOne(),
-                        entities.findEntityNames("ACCOUNT", "current old").awaitAsOne(),
+                        testEntities.findEntityNames("ACCOUNT", "current").awaitAsOne(),
+                        testEntities.findEntityNames("ACCOUNT", "current old").awaitAsOne(),
                     )
                     assertTrue(database.integrityProblems().isEmpty())
                 }
@@ -70,13 +72,14 @@ class AccountRecognitionTest {
                 val files =
                     listOf(namedFile("Savings A", first, merchant, "-25"), namedFile("Savings B", second, merchant, "-30"), outgoing)
                 assertTrue(database.applyRequest(ImportRequest(files, TIME)).changed)
-                val entities = database.read.entitiesQueries
-                val savings = entities.findEntityNames("ACCOUNT", "savings").awaitAsList()
+                val testEntities = database.testReads.entityReadsQueries
+                val savings = testEntities.findEntityNames("ACCOUNT", "savings").awaitAsList()
                 assertEquals(2, savings.size)
                 assertNotEquals(savings[0], savings[1])
                 val ledgerReads = database.read.ledgerQueries
+                val testLedgerReads = database.testReads.ledgerReadsQueries
                 val ledgerWrites = database.write.ledgerQueries
-                assertTrue(ledgerReads.allLegs().awaitAsList().any { it.account == "Unidentified" })
+                assertTrue(testLedgerReads.allLegs().awaitAsList().any { it.account == "Unidentified" })
                 database.transaction {
                     val change = database.insertTestChange(TIME.time.toString())
                     database.write.decisionsQueries.insertDecision(change)
@@ -92,7 +95,7 @@ class AccountRecognitionTest {
                         .recordsForMatching(WORKED_OUT_SET_ASIDE, emptyList())
                         .awaitAsList()
                         .single { it.checksum == outgoing.batch.source.value && it.standing == "CLAIMED" }
-                assertEquals(savings[0], entities.lineAccount(claim.line_id).awaitAsOne())
+                assertEquals(savings[0], testEntities.lineAccount(claim.line_id).awaitAsOne())
                 assertTrue(database.integrityProblems().isEmpty())
             }
         }
@@ -116,7 +119,7 @@ class AccountRecognitionTest {
                     val claimed = lines.filter { it.checksum != card.batch.source.value && it.standing == "CLAIMED" }
                     val accounts =
                         (claimed + own).map {
-                            database.read.entitiesQueries
+                            database.testReads.entityReadsQueries
                                 .lineAccount(it.line_id)
                                 .awaitAsOne()
                         }
@@ -139,25 +142,27 @@ class AccountRecognitionTest {
                 val withPatterns = FileBatch(file.fileName, file.rows, file.batch.copy(entities = listOf(curve, paypal)), file.original)
                 assertTrue(database.applyRequest(ImportRequest(listOf(withPatterns), TIME)).changed)
                 val ledger = database.read.ledgerQueries
+                val testLedger = database.testReads.ledgerReadsQueries
                 assertEquals(
                     setOf("Bank", "Curve", "PayPal", "Uber"),
-                    ledger
+                    testLedger
                         .allLegs()
                         .awaitAsList()
                         .map { it.account }
                         .toSet(),
                 )
                 val entities = database.read.entitiesQueries
-                val bankId = entities.findEntityNames("ACCOUNT", "bank").awaitAsOne()
-                val personId = entities.findEntityNames("PERSON", "jo bloggs").awaitAsOne()
+                val testEntities = database.testReads.entityReadsQueries
+                val bankId = testEntities.findEntityNames("ACCOUNT", "bank").awaitAsOne()
+                val personId = testEntities.findEntityNames("PERSON", "jo bloggs").awaitAsOne()
                 assertEquals(personId, entities.ownersOf(bankId).awaitAsOne().person_id)
                 val record = ledger.recordsForMatching(WORKED_OUT_SET_ASIDE, emptyList()).awaitAsList().single { it.standing == "CLAIMED" }
                 assertEquals(
                     listOf(
-                        entities.findEntityNames("ACCOUNT", "curve").awaitAsOne(),
-                        entities.findEntityNames("ACCOUNT", "paypal").awaitAsOne(),
+                        testEntities.findEntityNames("ACCOUNT", "curve").awaitAsOne(),
+                        testEntities.findEntityNames("ACCOUNT", "paypal").awaitAsOne(),
                     ),
-                    entities.lineThrough(record.line_id).awaitAsList(),
+                    testEntities.lineThrough(record.line_id).awaitAsList(),
                 )
                 assertTrue(database.integrityProblems().isEmpty())
             }
@@ -170,8 +175,8 @@ class AccountRecognitionTest {
                 val bank = AccountRecord(listOf(Fact("Bank")), emptyList())
                 val taxi = AccountRecord(listOf(Fact("Taxi")), emptyList())
                 assertTrue(database.applyRequest(ImportRequest(listOf(namedFile("First", bank, taxi, "-10")), TIME)).changed)
-                val entities = database.read.entitiesQueries
-                val taxiId = entities.findEntityNames("ACCOUNT", "taxi").awaitAsOne()
+                val testEntities = database.testReads.entityReadsQueries
+                val taxiId = testEntities.findEntityNames("ACCOUNT", "taxi").awaitAsOne()
                 database.transaction {
                     val ledgerReads = database.read.ledgerQueries
                     val ledgerWrites = database.write.ledgerQueries
@@ -188,9 +193,9 @@ class AccountRecognitionTest {
                     database.read.ledgerQueries.recordsForMatching(WORKED_OUT_SET_ASIDE, emptyList()).awaitAsList().single {
                         it.checksum == second.batch.source.value && it.standing == "CLAIMED"
                     }
-                assertEquals(taxiId, entities.lineAccount(line.line_id).awaitAsOne())
-                assertTrue(entities.lineThrough(line.line_id).awaitAsList().isEmpty())
-                assertEquals(taxiId, entities.findEntityNames("ACCOUNT", "taxi").awaitAsOne())
+                assertEquals(taxiId, testEntities.lineAccount(line.line_id).awaitAsOne())
+                assertTrue(testEntities.lineThrough(line.line_id).awaitAsList().isEmpty())
+                assertEquals(taxiId, testEntities.findEntityNames("ACCOUNT", "taxi").awaitAsOne())
                 assertTrue(database.integrityProblems().isEmpty())
             }
         }
@@ -213,7 +218,7 @@ class AccountRecognitionTest {
                 assertTrue(database.applyRequest(ImportRequest(listOf(file), TIME)).changed)
                 assertEquals(
                     setOf("Bank", "Unidentified"),
-                    database.read.ledgerQueries
+                    database.testReads.ledgerReadsQueries
                         .allLegs()
                         .awaitAsList()
                         .map { it.account }

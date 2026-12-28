@@ -12,6 +12,7 @@ import com.moneymanager.importer.addEntityFacts
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.createEntity
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.database.read.testReads
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.time.Instant
@@ -159,7 +160,7 @@ internal object WiseFixtures {
 
     /** Every counted balance that isn't zero, by account and asset: `"Wise EUR"`. */
     suspend fun LedgerDatabase.balances(): Map<String, String> =
-        read.ledgerQueries
+        testReads.ledgerReadsQueries
             .allCountedLegs()
             .awaitAsList()
             .groupBy { "${it.account} ${it.asset}" }
@@ -181,7 +182,7 @@ internal object WiseFixtures {
 
     /** The descriptions of the Wise account's transactions, newest first. */
     suspend fun LedgerDatabase.descriptions(): List<String> =
-        read.ledgerQueries
+        testReads.ledgerReadsQueries
             .transactionsForAccount("Wise")
             .awaitAsList()
             .map { it.description }

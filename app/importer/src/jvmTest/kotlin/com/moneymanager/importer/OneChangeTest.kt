@@ -22,6 +22,7 @@ import com.moneymanager.importengineapi.RequestDecision
 import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importengineapi.SourceChange
 import com.moneymanager.observationmatcher.nameKey
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -135,7 +136,7 @@ class OneChangeTest {
             assertEquals(listOf(transaction), made.first())
             assertEquals(
                 changes.first(),
-                database.read.decisionsQueries
+                database.testReads.decisionReadsQueries
                     .transactionMade(transaction)
                     .awaitAsOne(),
             )
@@ -222,7 +223,7 @@ internal suspend fun LedgerDatabase.save(request: ImportRequest): ImportReport =
 internal suspend fun LedgerDatabase.changes(): List<Long> = read.ledgerQueries.changes().awaitAsList()
 
 internal suspend fun LedgerDatabase.deviceOf(change: Long): String =
-    read.importFoldersQueries
+    testReads.sourceReadsQueries
         .deviceForChange(change)
         .awaitAsOne()
         .name
@@ -256,10 +257,10 @@ internal suspend fun LedgerDatabase.lineIds(record: Long): List<Long> =
         .map { it.id }
 
 internal suspend fun LedgerDatabase.account(name: String): Long =
-    read.entitiesQueries.findEntityNames("ACCOUNT", nameKey(name)).awaitAsOne()
+    testReads.entityReadsQueries.findEntityNames("ACCOUNT", nameKey(name)).awaitAsOne()
 
 internal suspend fun LedgerDatabase.legs(): Set<Pair<String, String>> =
-    read.ledgerQueries
+    testReads.ledgerReadsQueries
         .allLegs()
         .awaitAsList()
         .map { it.account to BigDecimal(it.amount).toString() }

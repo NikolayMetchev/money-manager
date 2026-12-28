@@ -6,6 +6,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.moneymanager.database.sql.schema.MoneyManagerDatabase
 import com.moneymanager.test.database.insertTestChange
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,8 +24,10 @@ class AssetsTest {
                 val ledgerReads = database.read.ledgerQueries
                 val ledgerWrites = database.write.ledgerQueries
                 val entitiesReads = database.read.entitiesQueries
+                val testEntitiesReads = database.testReads.entityReadsQueries
                 val entitiesWrites = database.write.entitiesQueries
                 val assetsReads = database.read.assetsQueries
+                val testAssetsReads = database.testReads.entityReadsQueries
                 val assetsWrites = database.write.assetsQueries
 
                 entitiesWrites.insertEntity("ASSET", "Pound sterling")
@@ -65,11 +68,11 @@ class AssetsTest {
                 val oldest = report("2026-12-01T00:00:00Z", "SECURITY", 3, false)
                 val newer = report("2026-12-03T00:00:00Z", "CRYPTO", 8, false)
                 assertEquals("CRYPTO", assetsReads.kindOf(pound).awaitAsOne())
-                assertEquals(8L, assetsReads.decimalsOf(pound).awaitAsOne())
+                assertEquals(8L, testAssetsReads.decimalsOf(pound).awaitAsOne())
                 val typed = report("2026-12-02T00:00:00Z", "CURRENCY", 2, true)
                 assertEquals("CURRENCY", assetsReads.kindOf(pound).awaitAsOne())
-                assertEquals(2L, assetsReads.decimalsOf(pound).awaitAsOne())
-                assertEquals(pound, entitiesReads.findEntityIdentifier(currency, "GBP").awaitAsOne())
+                assertEquals(2L, testAssetsReads.decimalsOf(pound).awaitAsOne())
+                assertEquals(pound, testEntitiesReads.findEntityIdentifier(currency, "GBP").awaitAsOne())
                 assertEquals(
                     setOf("GBP", "POUND"),
                     entitiesReads
@@ -94,7 +97,7 @@ class AssetsTest {
                 assertEquals("SECURITY", assetsReads.kindOf(pound).awaitAsOne())
                 database.write.sourceLifecycleQueries.removeSource(oldest, change)
                 assertNull(assetsReads.kindOf(pound).awaitAsOneOrNull())
-                assertNull(assetsReads.decimalsOf(pound).awaitAsOneOrNull())
+                assertNull(testAssetsReads.decimalsOf(pound).awaitAsOneOrNull())
                 assertNoProblems(database.integrityProblems() + foreignKeyProblems(driver))
             }
         }

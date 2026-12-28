@@ -10,6 +10,7 @@ import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.requireSaved
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -63,7 +64,7 @@ class ComparisonAssetTest {
         }
 
     private suspend fun legs(database: LedgerDatabase): List<String> =
-        database.read.ledgerQueries
+        database.testReads.ledgerReadsQueries
             .allCountedLegs()
             .awaitAsList()
             .map { "${it.account} ${it.asset} ${it.amount}" }

@@ -27,12 +27,8 @@ INSERT INTO decision_category (decision_id, category_id) VALUES (?, ?);
 categoryNoneDecision:
 INSERT INTO decision_category_none (decision_id) VALUES (?);
 
-saveRefundIdentifier:
-INSERT INTO record_refund (record_id, type_id, value) VALUES (?, ?, ?);
-
 saveRefundDecision:
 INSERT INTO decision_refund (decision_id, purchase_record_id, refund) VALUES (?, ?, ?);
-
 
 saveRefundIdentifierByName:
 INSERT INTO record_refund (record_id, type_id, value)

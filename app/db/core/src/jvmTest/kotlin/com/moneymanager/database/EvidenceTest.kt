@@ -4,6 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.moneymanager.database.sql.schema.MoneyManagerDatabase
+import com.moneymanager.test.database.read.testReads
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,6 +20,7 @@ class EvidenceTest {
                 MoneyManagerDatabase.Schema.create(driver).await()
                 val database = LedgerDatabase(driver)
                 val reads = database.read.ledgerQueries
+                val testReads = database.testReads.ledgerReadsQueries
                 val writes = database.write.ledgerQueries
                 val mark = reads.mark().awaitAsOne()
                 writes.insertSource("2026-12-01T00:00:00Z")
@@ -52,7 +54,7 @@ class EvidenceTest {
                 assertEquals(3L, reads.lineCells(credit).awaitAsOne().column_number)
                 assertTrue(reads.lineCells(literal).awaitAsList().isEmpty())
                 assertEquals(2L, reads.lineRows(literal).awaitAsOne().row_number)
-                assertEquals(listOf(1L, 2L), reads.importedRows(source).awaitAsList().map { it.row_number })
+                assertEquals(listOf(1L, 2L), testReads.importedRows(source).awaitAsList().map { it.row_number })
                 assertNoProblems(database.integrityProblems() + foreignKeyProblems(driver))
                 writes.renewMark()
                 assertNotEquals(mark, reads.mark().awaitAsOne())
