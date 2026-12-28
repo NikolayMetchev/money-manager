@@ -3,7 +3,7 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.calendarForAccount
+import com.moneymanager.database.accountLocationsInForce
 import com.moneymanager.database.feeAccountsInForce
 import com.moneymanager.database.saveHolidayCalendar
 import com.moneymanager.domain.model.AccountIdentifier
@@ -61,7 +61,7 @@ class EntitySettingsTest {
             val account = database.createEntity(EntityKind.ACCOUNT, "Cash", TIME)
             database.set(account, Setting.Location(london), Setting.Detail("Branch", "Leeds"))
             database.set(account, Setting.Location(paris), Setting.Detail("branch", "York"))
-            assertEquals(paris, database.calendarForAccount(account))
+            assertEquals(paris, database.accountLocationsInForce()[account])
 
             database.undoLast()
             assertEquals(london, database.entityDetails(account).location)
@@ -90,12 +90,12 @@ class EntitySettingsTest {
             database.set(current, Setting.Detail("Kind", "Current"))
             database.save(ImportRequest(time = TIME, edits = listOf(Edit.Merge(old, current))))
 
-            assertEquals(paris, database.calendarForAccount(current))
+            assertEquals(paris, database.accountLocationsInForce()[current])
             assertEquals(mapOf("Branch" to "York", "Kind" to "Current"), database.entityDetails(current).details)
             database.set(current, Setting.Location(london))
-            assertEquals(london, database.calendarForAccount(old))
+            assertEquals(london, database.accountLocationsInForce()[current])
             database.undoLast()
-            assertEquals(paris, database.calendarForAccount(current))
+            assertEquals(paris, database.accountLocationsInForce()[current])
         }
 
     @Test

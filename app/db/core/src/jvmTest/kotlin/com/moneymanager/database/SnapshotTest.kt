@@ -11,7 +11,6 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import kotlin.test.assertFails
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -57,8 +56,7 @@ class SnapshotTest {
                                 .mark()
                                 .awaitAsOne(),
                         )
-                        snapshotLedger(live, backup)
-                        assertFails { snapshotLedger(live, backup) }
+                        JdbcSqliteDriver("jdbc:sqlite:$live").use { compactLedger(it, backup.toString()) }
                         assertEquals(
                             after,
                             database.read.ledgerQueries

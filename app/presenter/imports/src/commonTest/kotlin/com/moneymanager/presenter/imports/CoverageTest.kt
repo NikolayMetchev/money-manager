@@ -258,9 +258,6 @@ class CoverageTest {
 
         assertEquals(listOf(CoverageGap(date("2026-01-11"), date("2026-02-28"))), row.gaps)
         assertEquals(listOf("Nothing for 11 January to 28 February 2026"), row.holes.map { it.says })
-        assertNotNull(row.holeAt(date("2026-02-01")))
-        assertNull(row.holeAt(date("2026-01-05")))
-        assertNull(row.holeAt(date("2026-04-01")))
     }
 
     @Test

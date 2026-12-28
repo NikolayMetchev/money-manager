@@ -69,8 +69,7 @@ class AccountSnapshotTest {
     }
 
     @Test
-    fun `comparison count and available assets cover every account`() {
-        assertEquals(1, snapshot.comparisonAccountCount)
+    fun `available assets cover every account`() {
         assertEquals(listOf("BTC", "GBP", "USD"), snapshot.availableAssets.map { it.symbol })
     }
 

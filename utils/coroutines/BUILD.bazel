@@ -39,9 +39,5 @@ kmp_test(
         "wasmJs",
         "js",
     ],
-    deps = [
-        "//bazel/kmp/deps:kotlin_test",
-        "@maven_kmp//:kotlinx_coroutines_core",
-        "@maven_kmp//:kotlinx_coroutines_test",
-    ],
+    deps = ["//bazel/kmp/deps:kotlin_test"],
 )

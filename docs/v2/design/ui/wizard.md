@@ -316,7 +316,7 @@ waited for before that is looked at.
 | Starts, opens or switches a database | `Databases.create`, `open` | Opening another |
 | Opens one from the cloud | `CloudDatabases.browse`, `openFromCloud`, then `Databases.open` | Deleting it from this device |
 | Brings shared strategies | `StrategyLibrary.sync`, with `keep` for each conflict | Removing a strategy |
-| Adds a published strategy, location or list of assets | `CatalogueInstaller.installStrategy`, `installLocation`, `previewEntities` | Removing it on Set-up |
+| Adds a published strategy, location or list of assets | `CatalogueInstaller.installStrategy`, `previewLocation`, `previewEntities` | Removing it on Set-up |
 | Chooses the defaults | `setLedgerDefaultCurrency`, `setLedgerDefaultLocation` | Choosing others |
 | Sets up folders and connections | What Set-up's pages do | The same pages |
 | Keeps a copy in the cloud | `CloudDatabases.connect`, which refuses a taken name with `CloudNameTaken` | `disconnect` |

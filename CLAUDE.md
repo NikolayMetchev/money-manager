@@ -162,7 +162,7 @@ The layers depend downwards only: `app/main`, `app/ui` and `app/tui` → `app/pr
 |---|---|
 | `bazel/` | The build: the Kotlin Multiplatform rules (`bazel/kmp`), the Gazelle extension that writes every `BUILD.bazel` (`bazel/gazelle/kmp`), the Maven resolver and its lockfiles, the module checks — see [`bazel/README.md`](bazel/README.md) |
 | `app/` | The application, listed below |
-| `utils/` | Platform helpers that know nothing of transactions: `bigdecimal`, `currency`, `regex` (`compileRegex`, the one way to compile a person's pattern), `files`, `coroutines` (`ioDispatcher`), `archive` (compress and encrypt), `credentialvault`, `localsettings`, `rest` (request signing), `httpclient` (the one place the Ktor engine is chosen), `browser`, `computername`, `sqlite3`, `humanreadable`, `compose/*`, `parsers/{csv,qif,ofx,xlsx,pdf,ocr}` |
+| `utils/` | Platform helpers that know nothing of transactions: `bigdecimal`, `regex` (`compileRegex`, the one way to compile a person's pattern), `files`, `coroutines` (`ioDispatcher`), `archive` (compress and encrypt), `credentialvault`, `localsettings`, `rest` (SCA key pairs), `httpclient` (the one place the Ktor engine is chosen), `browser`, `computername`, `sqlite3`, `compose/*`, `parsers/{csv,qif,ofx,xlsx,pdf,ocr}` |
 | `test/` | Test support only: `app` (ledgers, cloud storage and UI checks for tests), `utils`, and `app/comparison`, which gives made-up files to the app and checks the balances against those the old app gave (`main`'s, kept in `MainBalances.kt`) |
 | `tools/` | `crypto-dataset` (the coin list), `strategy-catalog` (the published `strategy-library/`), `sample-db` (a database for speed tests), `repo-scripts`, `android-device-test`, `android-studio` |
 | `webpage/` | The Pages site |

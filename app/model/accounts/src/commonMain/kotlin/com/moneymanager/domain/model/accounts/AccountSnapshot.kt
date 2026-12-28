@@ -49,8 +49,6 @@ data class AccountSnapshot(
             .sortedBy { it.symbol }
     }
 
-    val comparisonAccountCount: Int by lazy { accounts.count { it.comparison != null } }
-
     /**
      * The accounts [criteria] keeps, in their order, each listing only the balances it keeps.
      *

@@ -57,7 +57,6 @@ kmp_test(
         "//test/utils/credentialvault",
         "//app/query",
         "//app/presenter/core",
-        "//utils/localsettings",
         "//utils/credentialvault",
         "//test/utils/parsers/pdf",
         "//app/apiimporter",

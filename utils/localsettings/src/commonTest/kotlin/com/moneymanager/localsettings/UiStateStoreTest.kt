@@ -1,5 +1,6 @@
 package com.moneymanager.localsettings
 
+import com.moneymanager.credentialvault.testing.InMemoryLocalSettings
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
 import kotlin.test.Test
@@ -15,7 +16,7 @@ class UiStateStoreTest {
 
     @Test
     fun `a stored value reads back`() {
-        val store = UiStateStore(MemoryLocalSettings())
+        val store = UiStateStore(InMemoryLocalSettings())
         val filter = Filter("abc", setOf(1, 2))
         store.put("f", Filter.serializer(), filter)
         assertEquals(filter, store.get("f", Filter.serializer()))
@@ -23,19 +24,19 @@ class UiStateStoreTest {
 
     @Test
     fun `a missing value is null`() {
-        assertNull(UiStateStore(MemoryLocalSettings()).get("x", String.serializer()))
+        assertNull(UiStateStore(InMemoryLocalSettings()).get("x", String.serializer()))
     }
 
     @Test
     fun `a value that does not decode is null`() {
-        val settings = MemoryLocalSettings()
+        val settings = InMemoryLocalSettings()
         settings.putString("ui.f", "not json")
         assertNull(UiStateStore(settings).get("f", Filter.serializer()))
     }
 
     @Test
     fun `stores with different prefixes do not read each others values`() {
-        val settings = MemoryLocalSettings()
+        val settings = InMemoryLocalSettings()
         UiStateStore(settings).put("f", String.serializer(), "old")
         assertNull(UiStateStore(settings, "other.").get("f", String.serializer()))
     }

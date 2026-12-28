@@ -140,9 +140,7 @@ internal suspend fun LedgerDatabase.listedEntities(kind: EntityKind): List<Pair<
         .map { it.id to it.name }
 }
 
-suspend fun LedgerDatabase.entityDetails(entity: Long): EntityDetails = detailsOf(entity, activeMerges(), settingsInForce())
-
-private suspend fun LedgerDatabase.detailsOf(
+internal suspend fun LedgerDatabase.detailsOf(
     entity: Long,
     merges: Map<Long, Long>,
     settings: SettingsInForce,

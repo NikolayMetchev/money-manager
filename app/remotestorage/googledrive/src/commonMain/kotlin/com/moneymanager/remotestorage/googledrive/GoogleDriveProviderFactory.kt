@@ -35,12 +35,6 @@ fun buildBearerDriveClient(
         }
     }
 
-/** Builds a [DriveImportFileSource] over a [tokenSource] for the folder identified by [folderId]. */
-fun driveImportFileSource(
-    tokenSource: GoogleAccessTokenSource,
-    folderId: String,
-): DriveImportFileSource = DriveImportFileSource(tokenSource, folderId)
-
 /** Epoch-millis expiry from an OAuth `expires_in` (seconds); shared with sign-in so both agree. */
 fun accessTokenExpiry(expiresInSeconds: Long): Long = nowEpochMillis() + expiresInSeconds * MILLIS_PER_SECOND
 

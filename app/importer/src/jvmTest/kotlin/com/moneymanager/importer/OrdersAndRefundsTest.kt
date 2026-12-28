@@ -227,7 +227,6 @@ class OrdersAndRefundsTest {
                     .purchaseTransaction(refundTransaction)
                     .awaitAsList(),
             )
-            assertNull(database.purchaseForRefund(refundRecord))
             assertEquals(emptyList(), database.refundsOf(purchaseTransaction))
 
             database.applyRequest(ImportRequest(time = TIME, decisions = listOf(notRefund.copy(refunds = true)))).requireSaved()
@@ -239,7 +238,6 @@ class OrdersAndRefundsTest {
                     .single()
                     .purchase_id,
             )
-            assertEquals(purchaseRecord, database.purchaseForRefund(refundRecord))
             assertEquals(listOf(refundTransaction), database.refundsOf(purchaseTransaction))
         }
 

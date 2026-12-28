@@ -320,9 +320,6 @@ fun CoverageRow.covering(day: LocalDate?): List<CoveredSpan> =
         .filter { day == null || day in it.from..it.to }
         .sortedWith(compareByDescending<CoveredSpan> { it.to }.thenByDescending { it.source })
 
-/** The hole that [day] is in, if it is one that is said. */
-fun CoverageRow.holeAt(day: LocalDate): CoverageHole? = holes.firstOrNull { day in it.gap.from..it.gap.to }
-
 /**
  * The stretches from [from] to [to] that no source covers for the account [account]. Nothing for one that no source is a
  * statement of, as there is nothing to say of it.

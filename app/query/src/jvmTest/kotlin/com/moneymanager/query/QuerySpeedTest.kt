@@ -15,6 +15,7 @@ import com.moneymanager.database.sql.schema.MoneyManagerDatabase
 import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.domain.model.accounts.PeriodLength
 import com.moneymanager.importer.explainTransaction
+import com.moneymanager.importer.suggestions
 import com.moneymanager.test.database.insertTestChange
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DatePeriod
@@ -271,7 +272,7 @@ class QuerySpeedTest {
         assertEquals(emptyList(), report.unlinked)
         timed("accounts with nothing to check", Limits.PART) { checks.withoutStatements(emptySet()) }
         timed("to do", Limits.EVERYTHING) { ToDoQueries(database).questions(LocalDate(2030, 1, 1)) }
-        val questions = timed("are these one", Limits.PART) { ToDoQueries(database).areTheseOne() }
+        val questions = timed("are these one", Limits.PART) { database.suggestions() }
         assertEquals(TRANSACTIONS / PER_SUGGESTION, questions.matches.size)
         val setup = SetupQueries(database)
         timed("people", Limits.EVERYTHING) { database.repositories.people.people() }
