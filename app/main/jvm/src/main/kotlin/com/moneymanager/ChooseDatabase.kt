@@ -1,10 +1,10 @@
 package com.moneymanager
 
+import com.moneymanager.compose.filepicker.withFileDialog
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.io.files.Path
 import java.awt.EventQueue
 import java.awt.FileDialog
-import java.awt.Frame
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -28,10 +28,10 @@ private fun showDialog(
     save: Boolean,
     suggested: String,
     title: String,
-): String? {
-    val dialog = FileDialog(null as Frame?, title, if (save) FileDialog.SAVE else FileDialog.LOAD)
-    if (save) dialog.file = suggested
-    dialog.isVisible = true
-    val file = dialog.file ?: return null
-    return Path(dialog.directory, file).toString()
-}
+): String? =
+    // It has to be disposed of: one that is only hidden keeps AWT, and so the process, running after the window closed.
+    withFileDialog(title, if (save) FileDialog.SAVE else FileDialog.LOAD) { dialog ->
+        if (save) dialog.file = suggested
+        dialog.isVisible = true
+        dialog.file?.let { Path(dialog.directory, it).toString() }
+    }

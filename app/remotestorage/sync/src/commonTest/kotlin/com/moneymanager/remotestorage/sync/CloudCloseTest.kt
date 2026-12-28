@@ -1,5 +1,6 @@
 package com.moneymanager.remotestorage.sync
 
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,6 +21,22 @@ class CloudCloseTest {
                 assertNull(first.clouds.closeQuestion(first.databases))
                 assertEquals(CloseResult(uploaded = false, keptLocal = true), first.clouds.close(first.databases, DROP))
                 assertTrue(first.store.exists(first.location))
+            }
+        }
+
+    @Test
+    fun a_cloud_that_never_answers_does_not_keep_the_database_from_closing() =
+        runTest {
+            withDevices { cloud, first, _ ->
+                first.create()
+                first.connect()
+                first.add("Food")
+                cloud.folder(CLOUD_FOLDER).beforeList = { awaitCancellation() }
+
+                val question = checkNotNull(first.clouds.closeQuestion(first.databases))
+
+                assertNull(question.comparison)
+                assertTrue(question.changed)
             }
         }
 

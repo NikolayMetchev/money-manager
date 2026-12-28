@@ -79,6 +79,7 @@ fun main(args: Array<String>) {
     } catch (expected: Exception) {
         couldNotStart(expected.message ?: "Something went wrong.", expected.stackTraceToString())
     }
+    endProcess()
 }
 
 private suspend fun run(
@@ -111,6 +112,8 @@ private suspend fun run(
         // The installer's smoke test waits for this line.
         logger.i { "Money Manager started" }
         application(exitProcessOnExit = false) { MainWindow(app, start) }
+        // Every save was waited for before the window closed, and what is left is atomic.
+        endProcessIfStuck()
     } finally {
         // The save queues wait for more for as long as they are let, which would keep the app running without a window.
         scope.coroutineContext.job.children

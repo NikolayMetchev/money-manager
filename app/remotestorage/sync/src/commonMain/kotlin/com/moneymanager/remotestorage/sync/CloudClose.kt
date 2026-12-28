@@ -4,6 +4,11 @@ import com.moneymanager.archive.ArchiveDecryptionException
 import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.session.Databases
 import com.moneymanager.tasks.Progress
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
+
+/** How long closing waits to hear from the cloud before it goes on as when the cloud can't be reached. */
+private val PATIENCE = 5.seconds
 
 /** What there is to ask before a database with a copy in the cloud is closed. */
 data class CloseQuestion(
@@ -52,7 +57,9 @@ suspend fun CloudDatabases.closeQuestion(databases: Databases): CloseQuestion? {
     val ledger = databases.current.value ?: return null
     val binding = binding(ledger.location) ?: return null
     // Closing asks nothing but what the person is shown, so it opens no browser.
-    val comparison = look(ledger).let { state -> state.comparison.takeIf { state.trouble == null } }
+    // The window is waiting to close, so a cloud that is slow to answer isn't waited for.
+    val state = withTimeoutOrNull(PATIENCE) { look(ledger) }
+    val comparison = state?.takeIf { it.trouble == null }?.comparison
     return CloseQuestion(
         name = binding.name,
         comparison = comparison,
