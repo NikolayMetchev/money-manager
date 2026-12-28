@@ -14,6 +14,7 @@ import com.moneymanager.domain.model.CatalogueIndex
 import com.moneymanager.domain.model.CatalogueKind
 import com.moneymanager.domain.model.CatalogueLocation
 import com.moneymanager.domain.model.catalogueJson
+import com.moneymanager.importer.requireSaved
 import com.moneymanager.strategycatalog.CatalogueInstaller
 import com.moneymanager.strategycatalog.CatalogueState
 import com.moneymanager.strategycatalog.StrategyFiles
@@ -109,7 +110,7 @@ class ArrangingTest {
             withInMemoryLedger { database ->
                 val installer = CatalogueInstaller(database, TEST_DEVICE) { Instant.parse("2026-06-01T00:00:00Z") }
                 assertEquals(CatalogueState.NOT_ADDED, installer.state(london))
-                installer.installLocation(catalogueJson.encodeToString(london))
+                installer.previewLocation(catalogueJson.encodeToString(london)).confirm().requireSaved()
                 assertEquals(CatalogueState.HAVE, installer.state(london))
                 assertEquals(CatalogueState.NEWER, installer.state(newer))
 

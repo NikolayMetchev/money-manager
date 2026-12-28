@@ -364,9 +364,7 @@ exclude:
       - bazel/kmp/plugins/tests/src/commonMain/kotlin/com/moneymanager/bazel/plugins/Plugins.kt
       # [5] — Android signs in through Google Identity Services, so its openInSystemBrowser actual is always false.
       - utils/browser/src/androidMain/kotlin/com/moneymanager/browser/OpenInSystemBrowser.android.kt
-      # [5] — actuals whose answer is fixed on their platform: Linux terminals always take VT sequences, and native
-      # and the browser have no locale to give a default currency.
-      - utils/currency/src/nonJvmMain/kotlin/com/moneymanager/currency/Currency.kt
+      # [5] — actuals whose answer is fixed on their platform: Linux terminals always take VT sequences.
       # The browser rules' fixture: each platform's actual names its platform.
       - bazel/kmp/web/tests/greeting/jvm/greeting/Platform.kt
       - app/terminal/src/linuxMain/kotlin/com/moneymanager/terminal/VirtualTerminal.linux.kt
@@ -391,7 +389,6 @@ exclude:
   - name: ReplaceGetOrSet
     paths:
       - utils/archive/src/commonMain/kotlin/com/moneymanager/archive/ArchiveCodec.kt
-      - utils/rest/src/commonMain/kotlin/com/moneymanager/rest/ApiRequestSigner.kt
 
   # [2]+[4] — the unused-symbol family. Every entry verified: expect/actual factories, platform impls and test
   # fixtures consumed from other modules ([2]); interface-mandated override parameters of fakes and no-op actuals ([4]).
@@ -537,16 +534,12 @@ exclude:
       - utils/bigdecimal/src/nonJvmMain/kotlin/com/moneymanager/bigdecimal/BigDecimal.kt
       - utils/bigdecimal/src/nonJvmMain/kotlin/com/moneymanager/bigdecimal/BigInteger.kt
       - utils/coroutines/src/nativeMain/kotlin/com/moneymanager/coroutines/IoDispatcher.native.kt
-      - utils/currency/src/nonJvmMain/kotlin/com/moneymanager/currency/Currency.kt
       - utils/files/src/linuxMain/kotlin/com/moneymanager/files/LastModified.linux.kt
       - utils/regex/src/commonMain/kotlin/com/moneymanager/regex/CompileRegex.kt
       - utils/regex/src/commonMain/kotlin/com/moneymanager/regex/PortableRegex.kt
       - utils/regex/src/nativeMain/kotlin/com/moneymanager/regex/PortableRegex.kt
       # [5] — the browser rules' fixture: greeting() is called by the web-only hello program, in no module.
       - bazel/kmp/web/tests/greeting/common/greeting/Greeting.kt
-      # [5] — throttleLatest's callers chain it on SQLDelight queries' asFlow(), whose generated types the linter
-      # reads as compiled classes, so the calls don't resolve.
-      - utils/coroutines/src/commonMain/kotlin/com/moneymanager/coroutines/ThrottleLatest.kt
       # [5] — native-only sources belong to no module, so the native actual of createPdfTextExtractor looks unused.
       - utils/parsers/pdf/src/nativeMain
       # [5] — FileSettingsText is used by jvmMain's DesktopLocalSettings and the CLI's CreateLocalSettings.native.
@@ -554,12 +547,11 @@ exclude:
       # ReconcileRule table, the helpers) reads as unused, although each is referenced in the file and detekt's
       # unused-private checks pass. PR-mode scans of the file (#1245) report nothing; no sanity error explains it.
       - utils/localsettings/src/commonMain/kotlin/com/moneymanager/localsettings/JsonLocalSettings.kt
-      # [5] — actuals of common expects (BigDecimal/BigInteger, Currency, the file pickers, the vault path
+      # [5] — actuals of common expects (BigDecimal/BigInteger, the file pickers, the vault path
       # resolver, the crypto catalog file, the remote cache location, the test database loader) and
       # MainActivity, which the Android manifest names.
       - utils/bigdecimal/src/jvmAndroidMain/kotlin/com/moneymanager/bigdecimal/BigDecimal.kt
       - utils/bigdecimal/src/jvmAndroidMain/kotlin/com/moneymanager/bigdecimal/BigInteger.kt
-      - utils/currency/src/jvmAndroidMain/kotlin/com/moneymanager/currency/Currency.kt
       # [5] — every other file declaring an expect or an actual (and the expects of the actuals above). With
       # expect and actual in one module, a usage binds to either, and which one varies from run to run, so the
       # other looks unused, and so does whatever only it calls (a private helper of an actual fun). Listed
@@ -586,7 +578,6 @@ exclude:
       - utils/compose/filePicker/src/jvmMain/kotlin/com/moneymanager/compose/filepicker/FileSaverLauncher.kt
       - utils/compose/filePicker/src/jvmMain/kotlin/com/moneymanager/compose/filepicker/FolderPickerLauncher.kt
       - utils/compose/scrollbar/src/commonMain/kotlin/com/moneymanager/compose/scrollbar/PlatformScrollbar.kt
-      - utils/currency/src/commonMain/kotlin/com/moneymanager/currency/Currency.kt
       - utils/files/src/commonMain/kotlin/com/moneymanager/files/Files.kt
       - utils/files/src/jvmAndroidMain/kotlin/com/moneymanager/files/Files.jvmAndroid.kt
       - utils/parsers/pdf/src/commonMain/kotlin/com/moneymanager/pdf/PdfTextExtractor.kt

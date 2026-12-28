@@ -17,7 +17,6 @@ import com.moneymanager.importengineapi.QuestionRef
 import com.moneymanager.importer.MissingPayslip
 import com.moneymanager.importer.NotListed
 import com.moneymanager.importer.OpenGap
-import com.moneymanager.importer.Suggestions
 import com.moneymanager.importer.UnexplainedPay
 import com.moneymanager.importer.closedQuestions
 import com.moneymanager.importer.missingPayslips
@@ -354,9 +353,6 @@ class ToDoQueries(
             .awaitAsList()
             .groupBy({ it.account_id }, { it.person_id })
             .mapValues { it.value.toSet() }
-
-    /** "Are these one?", of records and of accounts. */
-    suspend fun areTheseOne(): Suggestions = database.suggestions()
 
     private class Draft(
         val subject: QuestionSubject,

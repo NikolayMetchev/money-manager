@@ -2,6 +2,7 @@ package com.moneymanager.presenter.strategy
 
 import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.credentialvault.CredentialVault
+import com.moneymanager.credentialvault.testing.InMemoryLocalSettings
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault
 import com.moneymanager.csvimporter.FileReading
 import com.moneymanager.csvimporter.Marked
@@ -15,7 +16,6 @@ import com.moneymanager.domain.model.rules.TextRow
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.requireSaved
-import com.moneymanager.localsettings.MemoryLocalSettings
 import com.moneymanager.presenter.core.DeviceMemory
 import com.moneymanager.query.SourceQueries
 import com.moneymanager.strategycatalog.StoredStrategy
@@ -67,7 +67,7 @@ private class Editing(
     val ledger: Ledger,
     vault: CredentialVault,
 ) {
-    val memory = DeviceMemory(MemoryLocalSettings()).database("example")
+    val memory = DeviceMemory(InMemoryLocalSettings()).database("example")
     val pages = EditorPages(ledger, TEST_STAMP, vault, memory)
 
     fun session(name: String = NAME) = EditorSession(pages, name, null, CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined)

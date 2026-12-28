@@ -28,9 +28,7 @@ import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importengineapi.SheetContent
 import com.moneymanager.importengineapi.SourceChange
 import com.moneymanager.importer.ImportPreview
-import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.previewRequest
-import com.moneymanager.importer.requireSaved
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
@@ -130,16 +128,6 @@ class CatalogueInstaller(
             remember(CatalogueKind.STRATEGY, strategy.name, StrategyJson.write(strategy))
             id
         }
-
-    suspend fun installLocation(json: String): Long {
-        val location = catalogueJson.decodeFromString<CatalogueLocation>(json)
-        database.applyRequest(locationRequest(location)).requireSaved()
-        rememberLocation(location)
-        return database.read.settingsQueries
-            .calendarByName(location.name)
-            .awaitAsOne()
-            .id
-    }
 
     /**
      * Works out what adding or replacing a location does, as everything is matched again with it. What is remembered of

@@ -1,11 +1,11 @@
 package com.moneymanager.presenter.core
 
-import com.moneymanager.localsettings.MemoryLocalSettings
+import com.moneymanager.credentialvault.testing.InMemoryLocalSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class OpeningTest {
-    private val settings = MemoryLocalSettings()
+    private val settings = InMemoryLocalSettings()
     private val memory = DeviceMemory(settings)
 
     @Test

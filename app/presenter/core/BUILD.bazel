@@ -43,7 +43,7 @@ kmp_test(
     ],
     deps = [
         "//bazel/kmp/deps:kotlin_test",
-        "//utils/localsettings",
+        "//test/utils/credentialvault",
         "@maven_kmp//:kotlinx_serialization_core",
     ],
 )

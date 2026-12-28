@@ -13,6 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LocationSettingsTest {
@@ -43,12 +44,12 @@ class LocationSettingsTest {
                 entities.insertEntity("ACCOUNT", "Bank")
                 val bank = ledger.lastId().awaitAsOne()
                 entities.insertAccount(bank)
-                assertEquals(uk, database.calendarForAccount(bank))
+                assertNull(database.accountLocationsInForce()[bank])
                 database.write.settingsQueries.setAccountLocation(bank, us)
-                assertEquals(us, database.calendarForAccount(bank))
+                assertEquals(us, database.accountLocationsInForce()[bank])
                 assertFails { database.write.settingsQueries.deleteCalendar(us) }
                 database.write.settingsQueries.clearAccountLocation(bank)
-                assertEquals(uk, database.calendarForAccount(bank))
+                assertNull(database.accountLocationsInForce()[bank])
                 assertFails { database.setLedgerDefaultLocation(999L) }
 
                 entities.insertEntity("ASSET", "Pound")

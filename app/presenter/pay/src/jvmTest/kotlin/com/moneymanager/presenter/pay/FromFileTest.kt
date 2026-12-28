@@ -160,7 +160,7 @@ class FromFileTest {
                 form.copy(totals = form.totals.map { if (it.figure == "Income tax") it.copy(amount = "200.00") else it })
             save(pages.save(filled))
             assertEquals(SourceState.IN_USE, state(source))
-            assertNotNull(pages.year(SUBJECT, LocalDate(2025, 4, 6))?.documentRecord)
+            assertNull(assertNotNull(pages.year(SUBJECT, LocalDate(2025, 4, 6))).fill)
         }
 
     @Test

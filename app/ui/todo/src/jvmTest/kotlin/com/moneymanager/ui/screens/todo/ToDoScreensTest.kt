@@ -39,7 +39,7 @@ private val NOW = Instant.parse("2026-12-20T00:00:00Z")
 private fun ComposeUiTest.waitForText(text: String) =
     waitUntil(timeoutMillis = 30_000) { onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
 
-private val BANK_FILE =
+private const val BANK_FILE =
     """
     {"name":"Bank file","recognise":{"kind":"csv","columns":["Date","Amount"]},"rules":[{"then":{
       "time":{"read":"{Date}","formats":["yyyy-MM-dd"]},

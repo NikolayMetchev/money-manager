@@ -70,13 +70,3 @@ suspend fun LedgerDatabase.setLedgerDefaultLocation(calendar: Long): Unit =
             write.ledgerQueries.renewMark()
         }
     }
-
-/** The location that counts for an account: the one of [accountLocationsInForce], else the database's. */
-suspend fun LedgerDatabase.calendarForAccount(account: Long): Long? {
-    val merges =
-        read.entitiesQueries
-            .activeMerges()
-            .awaitAsList()
-            .associate { it.entity_id to it.into_entity_id }
-    return accountLocationsInForce()[survivorOf(account, merges)] ?: read.settingsQueries.defaultLocation().awaitAsOneOrNull()
-}

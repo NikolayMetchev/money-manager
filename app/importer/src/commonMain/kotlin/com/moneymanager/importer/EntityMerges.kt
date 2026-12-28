@@ -117,7 +117,7 @@ data class EntityDetails(
 suspend fun LedgerDatabase.entities(kind: EntityKind): List<EntityDetails> {
     val merges = activeMerges()
     val settings = settingsInForce()
-    return listedEntities(kind).map { detailsOf(it.first, merges, settings) }
+    return listedEntities(kind).map { entityDetails(it.first, merges, settings) }
 }
 
 /** The id and name of each entity of a kind that lists show. */
@@ -140,13 +140,13 @@ internal suspend fun LedgerDatabase.listedEntities(kind: EntityKind): List<Pair<
         .map { it.id to it.name }
 }
 
-suspend fun LedgerDatabase.entityDetails(entity: Long): EntityDetails = detailsOf(entity, activeMerges(), settingsInForce())
-
-private suspend fun LedgerDatabase.detailsOf(
+internal suspend fun LedgerDatabase.entityDetails(
     entity: Long,
-    merges: Map<Long, Long>,
-    settings: SettingsInForce,
+    knownMerges: Map<Long, Long>? = null,
+    knownSettings: SettingsInForce? = null,
 ): EntityDetails {
+    val merges = knownMerges ?: activeMerges()
+    val settings = knownSettings ?: settingsInForce()
     val target = followEntityMerge(entity, merges)
     val members = membersOf(target, merges)
     val queries = read.entitiesQueries

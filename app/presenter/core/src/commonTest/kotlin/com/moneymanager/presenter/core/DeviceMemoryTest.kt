@@ -1,6 +1,6 @@
 package com.moneymanager.presenter.core
 
-import com.moneymanager.localsettings.MemoryLocalSettings
+import com.moneymanager.credentialvault.testing.InMemoryLocalSettings
 import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlin.test.Test
@@ -9,7 +9,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class DeviceMemoryTest {
-    private val settings = MemoryLocalSettings()
+    private val settings = InMemoryLocalSettings()
     private val memory = DeviceMemory(settings)
     private val owners = Remembered("accounts.owners", SetSerializer(Long.serializer()), emptySet())
 
@@ -73,6 +73,6 @@ class DeviceMemoryTest {
 
         assertTrue(first.length >= 32)
         assertEquals(first, DeviceMemory(settings).installation())
-        assertNotEquals(first, DeviceMemory(MemoryLocalSettings()).installation())
+        assertNotEquals(first, DeviceMemory(InMemoryLocalSettings()).installation())
     }
 }

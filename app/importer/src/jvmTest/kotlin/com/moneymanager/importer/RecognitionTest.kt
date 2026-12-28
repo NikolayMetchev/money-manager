@@ -3,9 +3,7 @@ package com.moneymanager.importer
 import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.Fact
-import com.moneymanager.domain.model.PersonRecord
 import com.moneymanager.observationmatcher.recogniseAccount
-import com.moneymanager.observationmatcher.recognisePerson
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -18,11 +16,5 @@ class RecognitionTest {
         val report = AccountRecord(listOf(Fact(" savings ")), listOf(Fact(AccountIdentifier.Iban("GB00 TEST 2000 0012 3456 78"))))
         assertEquals(first, recogniseAccount(report, listOf(second, first)))
         assertNull(recogniseAccount(report.copy(identifiers = emptyList()), listOf(first, second)))
-    }
-
-    @Test
-    fun `names compare without case and repeated whitespace`() {
-        val stored = PersonRecord(listOf(Fact("Jo Bloggs")))
-        assertEquals(stored, recognisePerson(PersonRecord(listOf(Fact(" jo   BLOGGS "))), listOf(stored)))
     }
 }

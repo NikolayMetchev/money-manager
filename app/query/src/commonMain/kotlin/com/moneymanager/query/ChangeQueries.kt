@@ -101,7 +101,6 @@ data class AlteredPayment(
     val transaction: Long,
     val before: TransactionVersion,
     val after: TransactionVersion?,
-    val existsNow: Boolean,
 )
 
 data class MadeLeg(
@@ -247,7 +246,7 @@ class ChangeQueries(
                 val after =
                     row.after.takeIf { it.isNotEmpty() }?.let(::transactionVersionOf)
                         ?: if (row.exists_now) database.transactionVersions(row.transaction_id).now else null
-                AlteredPayment(row.transaction_id, transactionVersionOf(row.before), after, row.exists_now)
+                AlteredPayment(row.transaction_id, transactionVersionOf(row.before), after)
             }
         }
 

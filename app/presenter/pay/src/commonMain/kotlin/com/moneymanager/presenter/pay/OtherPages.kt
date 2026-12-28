@@ -109,7 +109,6 @@ data class YearPage(
     /** A month differs, so the table is open. */
     val monthsOpen: Boolean,
     val fill: FillYearRef?,
-    val documentRecord: Long?,
     /** The document can be corrected: beside its PDF, or what was typed of it. */
     val correctable: Boolean,
     /** It was typed on a page of its PDF. */
@@ -233,7 +232,6 @@ internal fun yearPage(
         lines.takeIf { monthFigures.isNotEmpty() }.orEmpty(),
         lines.any { line -> line.fill != null || line.cells.any { it.marked } },
         if (detail.document == null) FillYearRef(detail.subject, detail.start) else null,
-        detail.document,
         correctable,
         typedOnPage,
     )

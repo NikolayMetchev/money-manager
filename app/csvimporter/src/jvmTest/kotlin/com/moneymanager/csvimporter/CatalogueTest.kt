@@ -15,6 +15,7 @@ import com.moneymanager.domain.model.catalogueJson
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importer.applyRequest
+import com.moneymanager.importer.requireSaved
 import com.moneymanager.strategycatalog.Catalogue
 import com.moneymanager.strategycatalog.CatalogueInstaller
 import com.moneymanager.test.database.TEST_DEVICE
@@ -116,7 +117,12 @@ class CatalogueTest {
                         .name,
                 )
                 val location = CatalogueLocation("London", "Europe/London", listOf("2026-12-25"), listOf("SATURDAY", "SUNDAY"))
-                val id = installer.installLocation(Json.encodeToString(location))
+                installer.previewLocation(Json.encodeToString(location)).confirm().requireSaved()
+                val id =
+                    database.read.settingsQueries
+                        .calendarByName("London")
+                        .awaitAsOne()
+                        .id
                 assertEquals(
                     listOf("2026-12-25"),
                     database.read.settingsQueries

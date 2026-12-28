@@ -4,7 +4,6 @@ import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.AssetRecord
-import com.moneymanager.domain.model.PersonRecord
 
 private const val GB_IBAN_LENGTH = 22
 private const val GB_SORT_CODE_START = 8
@@ -76,17 +75,6 @@ fun recogniseAccount(
         account.names.any { nameKey(it.value) in names } &&
             (ids.isEmpty() || account.identifiers.isEmpty())
     }
-}
-
-fun recognisePerson(
-    reported: PersonRecord,
-    known: List<PersonRecord>,
-): PersonRecord? {
-    val identifiers = reported.identifiers.map { it.value }.toSet()
-    val candidates = known.filter { person -> person.identifiers.any { it.value in identifiers } }
-    if (candidates.isNotEmpty()) return candidates.singleOrNull()
-    val names = reported.names.map { nameKey(it.value) }.toSet()
-    return known.singleOrNull { person -> person.names.any { nameKey(it.value) in names } }
 }
 
 /** A provider code can be resolved by an unambiguous public code but keeps its own namespace first. */
