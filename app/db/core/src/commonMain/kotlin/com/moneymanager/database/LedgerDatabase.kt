@@ -13,10 +13,8 @@ annotation class LedgerDriverAccess
  * import engine can depend on.
  */
 class LedgerDatabase(
-    driver: SqlDriver,
+    @property:LedgerDriverAccess val driver: SqlDriver,
 ) : SuspendingTransacter by MoneyManagerDatabase(driver) {
-    @LedgerDriverAccess
-    val driver: SqlDriver = driver
-
+    @OptIn(LedgerDriverAccess::class)
     val read = ReadQueries(driver)
 }
