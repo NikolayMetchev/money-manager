@@ -12,12 +12,19 @@ import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.types.int
 import com.github.ajalt.clikt.parameters.types.restrictTo
 import com.github.ajalt.mordant.table.table
-import com.moneymanager.query.InvalidSqlException
-import com.moneymanager.query.SqlResultJson
-import com.moneymanager.query.runReadOnlySql
+import com.moneymanager.database.InvalidSqlException
+import com.moneymanager.database.runReadOnlySql
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
+
+@Serializable
+internal data class SqlResultJson(
+    val columns: List<String>,
+    val rows: List<List<JsonElement>>,
+    val truncated: Boolean,
+)
 
 /** `mm sql`: one read-only SQL statement straight against the database, for debugging. */
 internal class SqlCommand : SuspendingCliktCommand(name = "sql") {
@@ -32,21 +39,21 @@ internal class SqlCommand : SuspendingCliktCommand(name = "sql") {
         """
         Run one read-only SQL statement (SELECT, WITH … SELECT or VALUES) against the database.
 
-        Anything that would change the database is refused. A cloud database with no copy on this device is
-        restored for the query and its copy deleted again afterwards (unless --keep-local).
+        Anything that would change the database is refused.
         """.trimIndent()
 
     override suspend fun run() {
+        // With --vault-password-stdin the first line is the password, not SQL.
+        runtime.console.suppliedVaultPassword()
         val statement = sql?.takeUnless { it == "-" } ?: readStdin()
         val result =
             try {
-                runtime.withSession(dropRestoredCopy = true) { session ->
-                    session.database.runReadOnlySql(statement, limit.takeIf { it > 0 })
-                }
+                runtime.database.use(dropRestoredCopy = true) { graph -> graph.ledger.runReadOnlySql(statement, limit.takeIf { it > 0 }) }
             } catch (expectedInvalid: InvalidSqlException) {
                 throw UsageError(expectedInvalid.message)
             }
-        runtime.output.emit(result, SqlResultJson.serializer()) { value ->
+        val json = SqlResultJson(result.columns, result.rows, result.truncated)
+        runtime.output.emit(json, SqlResultJson.serializer()) { value ->
             table {
                 header { row(*value.columns.toTypedArray()) }
                 body { value.rows.forEach { cells -> row(*cells.map { it.display() }.toTypedArray()) } }
@@ -55,12 +62,7 @@ internal class SqlCommand : SuspendingCliktCommand(name = "sql") {
         if (result.truncated) runtime.console.warn("Stopped at $limit rows; rerun with --limit 0 for all of them")
     }
 
-    private fun readStdin(): String {
-        if (runtime.console.vaultPasswordFromStdin) {
-            throw UsageError("With --vault-password-stdin, pass the SQL as an argument")
-        }
-        return generateSequence { terminal.readLineOrNull(hideInput = false) }.joinToString("\n")
-    }
+    private fun readStdin(): String = generateSequence { terminal.readLineOrNull(hideInput = false) }.joinToString("\n")
 
     private fun JsonElement.display(): String =
         when (this) {

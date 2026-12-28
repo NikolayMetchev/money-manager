@@ -1,192 +1,153 @@
 package com.moneymanager.cli
 
-import com.moneymanager.domain.model.DbLocation
-import com.moneymanager.query.AccountBalanceJson
-import com.moneymanager.query.AccountJson
-import com.moneymanager.query.AssetKind
-import com.moneymanager.query.Envelope
-import com.moneymanager.query.ImportDirectoryJson
-import com.moneymanager.query.StrategyJson
-import com.moneymanager.query.StrategyKindJson
-import com.moneymanager.query.TransactionJson
-import com.moneymanager.test.database.deleteTestDatabase
-import kotlinx.coroutines.test.TestResult
-import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.minutes
 
 class QueryCommandsTest {
-    private val cli = TestCli()
-
-    private fun withFixture(
-        installStrategies: Boolean = false,
-        block: suspend (DbLocation) -> Unit,
-    ): TestResult =
-        runTest(timeout = 2.minutes) {
-            val db = cli.seedQueryFixture(installStrategies)
-            try {
-                block(db)
-            } finally {
-                deleteTestDatabase(db)
-            }
-        }
-
-    private suspend fun DbLocation.mm(
-        vararg argv: String,
-        interactive: Boolean = false,
-    ): MmRun = cli.run("--db", path, *argv, interactive = interactive)
-
-    private inline fun <reified T> MmRun.data(): T {
-        assertEquals(ExitCodes.OK, exitCode, stderr)
-        return Json.decodeFromString<Envelope<T>>(stdout).data
-    }
+    @Test
+    fun accountsGolden() = withFixture { assertEquals(ACCOUNTS_GOLDEN, json("accounts")) }
 
     @Test
-    fun accountsGolden() =
-        withFixture { db ->
-            val run = db.mm("accounts")
+    fun amountsAreExactDecimalStringsWithoutTrailingZeros() =
+        withFixture(seed = ::seedExtremeAmounts) {
+            val amounts = mm("balances", "--account", "Wallet").data<List<AccountBalanceJson>>().map { it.asset to it.amount }
 
-            assertEquals(ExitCodes.OK, run.exitCode, run.stderr)
-            assertEquals(ACCOUNTS_GOLDEN, run.stdout.trim())
+            assertEquals(listOf("BTC" to "123456789012.123456789", "ETH" to "0.000000000000000001", "GBP" to "12.5"), amounts)
         }
 
     @Test
-    fun peopleGolden() =
-        withFixture { db ->
-            assertEquals(PEOPLE_GOLDEN, db.mm("people").stdout.trim())
-        }
+    fun balancesGolden() = withFixture { assertEquals(BALANCES_GOLDEN, json("balances", "--account", "Wallet")) }
+
+    @Test
+    fun peopleGolden() = withFixture { assertEquals(PEOPLE_GOLDEN, json("people")) }
 
     @Test
     fun transactionsGolden() =
-        withFixture { db ->
+        withFixture {
             // "Current" is an exact name, so it wins over "Current Saver", which it is also part of.
-            assertEquals(TRANSACTIONS_GOLDEN, db.mm("transactions", "--account", "Current").stdout.trim())
+            assertEquals(TRANSACTIONS_GOLDEN, json("transactions", "--account", "Current", "--limit", "2"))
         }
 
     @Test
-    fun accountsFilterByOwnerAndShowShadowOnRequest() =
-        withFixture { db ->
-            assertEquals(listOf("Wallet"), db.mm("accounts", "--owner", "bob").data<List<AccountJson>>().map { it.name })
-            val current = db.mm("accounts", "--account", "^cur").data<List<AccountJson>>()
+    fun importDirsGolden() = withFixture { assertEquals(IMPORT_DIRS_GOLDEN, json("import-dirs")) }
+
+    @Test
+    fun accountsFilterByOwnerAndShowComparisonAccountsOnRequest() =
+        withFixture {
+            assertEquals(listOf("Wallet"), mm("accounts", "--owner", "bob").data<List<AccountJson>>().map { it.name })
+            val current = mm("accounts", "--account", "^cur").data<List<AccountJson>>()
             assertEquals(listOf("Current", "Current Saver"), current.map { it.name })
 
-            val withShadow = db.mm("accounts", "--include-shadow").data<List<AccountJson>>()
-            assertEquals(listOf("Koinly Wallet"), withShadow.filter { it.shadow }.map { it.name })
+            val all = mm("accounts", "--include-comparison").data<List<AccountJson>>()
+            assertEquals(listOf("Koinly Wallet" to "Koinly"), all.filter { it.comparison != null }.map { it.name to it.comparison })
         }
 
     @Test
     fun balancesFlattenPerAssetAndFilter() =
-        withFixture { db ->
-            val nonZeroGbp = db.mm("balances", "--asset", "gbp", "--non-zero", "--owner", "1").data<List<AccountBalanceJson>>()
+        withFixture {
+            val alice =
+                mm("people")
+                    .data<List<PersonJson>>()
+                    .single { it.name == "Alice Smith" }
+                    .id
+                    .toString()
+            val pounds = mm("balances", "--asset", "gbp", "--non-zero", "--owner", alice).data<List<AccountBalanceJson>>()
+            assertEquals(listOf("Current" to "874.5", "Wallet" to "100"), pounds.map { it.account to it.amount })
 
-            assertEquals(
-                listOf(
-                    AccountBalanceJson(1, "Current", "GBP", AssetKind.CURRENCY, "874.5"),
-                    AccountBalanceJson(3, "Wallet", "GBP", AssetKind.CURRENCY, "100"),
-                ),
-                nonZeroGbp,
-            )
-            val btc = db.mm("balances", "--asset", "BTC").data<List<AccountBalanceJson>>()
-            assertEquals(listOf("Employer" to "-0.0002469", "Wallet" to "0.00012345"), btc.map { it.account to it.amount })
+            val btc = mm("balances", "--asset", "BTC").data<List<AccountBalanceJson>>()
+            assertEquals(listOf("Employer" to "-0.00012345", "Wallet" to "0.00012345"), btc.map { it.account to it.amount })
         }
 
     @Test
     fun ambiguousOrUnknownNamesAreUsageErrorsListingTheCandidates() =
-        withFixture { db ->
-            val owner = db.mm("accounts", "--owner", "Sam Lee")
+        withFixture {
+            val owner = mm("accounts", "--owner", "Sam Lee")
             assertEquals(ExitCodes.USAGE, owner.exitCode)
-            assertContains(owner.stderr, "Several people are named 'Sam Lee': Sam Lee (id 3), Sam Lee (id 4)")
+            assertContains(owner.stderr, Regex("""Several people are named 'Sam Lee': Sam Lee \(id \d+\), Sam Lee \(id \d+\)"""))
 
-            val account = db.mm("transactions", "--account", "Cur")
+            val account = mm("transactions", "--account", "Cur")
             assertEquals(ExitCodes.USAGE, account.exitCode)
-            assertContains(account.stderr, "Several accounts match 'Cur': Current (id 1), Current Saver (id 2)")
+            assertContains(account.stderr, Regex("""Several accounts match 'Cur': Current \(id \d+\), Current Saver"""))
 
-            assertEquals(ExitCodes.USAGE, db.mm("transactions", "--account", "Koinly").exitCode)
-            assertEquals(ExitCodes.USAGE, db.mm("transactions", "--account", "[").exitCode)
-            assertEquals(ExitCodes.USAGE, db.mm("transactions").exitCode)
-            assertEquals(ExitCodes.USAGE, db.mm("transactions", "--account", "1", "--cursor", "bogus").exitCode)
-        }
-
-    @Test
-    fun shadowAccountsAreReachableByIdOrWithIncludeShadow() =
-        withFixture { db ->
-            val byName = db.mm("transactions", "--account", "Koinly", "--include-shadow").data<List<TransactionJson>>()
-            val byId = db.mm("transactions", "--account", "4").data<List<TransactionJson>>()
-
-            assertEquals(listOf("Koinly copy"), byName.map { it.description })
-            assertEquals(byName, byId)
+            listOf(
+                listOf("transactions", "--account", "Koinly"),
+                listOf("transactions", "--account", "["),
+                listOf("transactions", "--cursor", "bogus"),
+                listOf("transactions", "--from", "March"),
+                listOf("transactions", "--to", "2024-03-01T10:00:00Z"),
+                listOf("transactions", "--asset", "XYZ"),
+                listOf("transaction", "999"),
+            ).forEach { assertEquals(ExitCodes.USAGE, mm(*it.toTypedArray()).exitCode, it.toString()) }
         }
 
     @Test
     fun transactionsPageThroughTheCursorAndHonourTheDateRange() =
-        withFixture { db ->
-            val seen = mutableListOf<Long>()
+        withFixture {
+            val seen = mutableListOf<String>()
             var cursor: String? = null
             do {
-                val argv = listOf("transactions", "--account", "1", "--limit", "2") + cursor?.let { listOf("--cursor", it) }.orEmpty()
-                val run = db.mm(*argv.toTypedArray())
-                assertEquals(ExitCodes.OK, run.exitCode, run.stderr)
-                val page = Json.decodeFromString<Envelope<List<TransactionJson>>>(run.stdout)
-                seen += page.data.map { it.id }
+                val argv = listOf("transactions", "--account", "Current", "--limit", "2") + cursor?.let { listOf("--cursor", it) }.orEmpty()
+                val page = Json.decodeFromString<Envelope<List<TransactionJson>>>(json(*argv.toTypedArray()))
+                seen += page.data.map { it.description }
                 cursor = page.nextCursor
             } while (cursor != null)
-            assertEquals(listOf(5L, 4, 3, 2, 1), seen)
+            assertEquals(listOf("Unsave", "Save", "Milk", "To wallet", "Salary"), seen)
 
-            // --to is exclusive for an instant; --from cuts the page, and nothing older is offered next.
-            val ranged = db.mm("transactions", "--account", "1", "--from", "2024-03-01T10:00:00Z", "--to", "2024-03-03T08:00:00Z")
-            val page = Json.decodeFromString<Envelope<List<TransactionJson>>>(ranged.stdout)
+            // Both dates are included, and nothing older than --from is offered next.
+            val ranged = json("transactions", "--account", "Current", "--from", "2024-03-01", "--to", "2024-03-02")
+            val page = Json.decodeFromString<Envelope<List<TransactionJson>>>(ranged)
             assertEquals(listOf("Milk", "To wallet"), page.data.map { it.description })
             assertNull(page.nextCursor)
 
-            val cutRun = db.mm("transactions", "--account", "1", "--from", "2024-03-02T00:00:00Z", "--limit", "3")
-            val cut = Json.decodeFromString<Envelope<List<TransactionJson>>>(cutRun.stdout)
+            val cut =
+                Json.decodeFromString<Envelope<List<TransactionJson>>>(
+                    json("transactions", "--account", "Current", "--from", "2024-03-02", "--limit", "3"),
+                )
             assertEquals(listOf("Unsave", "Save", "Milk"), cut.data.map { it.description })
             assertNull(cut.nextCursor)
         }
 
     @Test
-    fun strategiesListCsvThenApiByName() =
-        withFixture(installStrategies = true) { db ->
-            val all = db.mm("strategies").data<List<StrategyJson>>()
-            val csv = all.takeWhile { it.kind == StrategyKindJson.CSV }
-            val api = all.drop(csv.size)
+    fun transactionsOfAllAccountsCanBeFilteredByAsset() =
+        withFixture {
+            val bought = mm("transactions", "--asset", "btc").data<List<TransactionJson>>()
 
-            assertTrue(csv.isNotEmpty() && api.isNotEmpty())
-            assertTrue(api.all { it.kind == StrategyKindJson.API })
-            assertEquals(csv.sortedBy { it.name.lowercase() }, csv)
-            assertEquals(api.sortedBy { it.name.lowercase() }, api)
-            assertEquals(api, db.mm("strategies", "--kind", "api").data<List<StrategyJson>>())
+            assertEquals(listOf("Buy BTC"), bought.map { it.description })
+            assertEquals(6, mm("transactions").data<List<TransactionJson>>().size)
+            assertTrue(bought.single().legs.all { it.balanceAfter == null })
         }
 
     @Test
-    fun importDirsListTopLevelFoldersWithTheirSubfolders() =
-        withFixture { db ->
-            val dirs = db.mm("import-dirs").data<List<ImportDirectoryJson>>()
+    fun strategiesListFileThenApiByName() =
+        withFixture(installStrategies = true) {
+            val all = mm("strategies").data<List<StrategyJson>>()
+            val files = all.takeWhile { it.kind == "file" }
+            val apis = all.drop(files.size)
 
-            assertEquals(listOf("Drive", "2024", "Statements"), dirs.map { it.name })
-            val [drive, sub, local] = dirs
-            assertEquals(drive.id, sub.parentId)
-            assertEquals(listOf("gdrive", "gdrive", "local"), dirs.map { it.provider })
-            assertEquals(listOf(true, true, false), dirs.map { it.onThisDevice })
-            assertEquals("/home/alice/statements", local.path)
-            assertEquals(0, local.trackedFiles)
-            assertNull(local.lastImportedAt)
+            assertTrue(files.isNotEmpty() && apis.isNotEmpty())
+            assertTrue(apis.all { it.kind == "api" })
+            assertEquals(files.sortedBy { it.name.lowercase() }, files)
+            assertEquals(apis.sortedBy { it.name.lowercase() }, apis)
+            assertEquals(apis, mm("strategies", "--kind", "api").data<List<StrategyJson>>())
         }
 
     @Test
     fun tablesForPeople() =
-        withFixture { db ->
-            val balances = db.mm("balances", "--non-zero", interactive = true)
+        withFixture {
+            val balances = mm("balances", "--non-zero", interactive = true)
             assertEquals(ExitCodes.OK, balances.exitCode, balances.stderr)
-            assertContains(balances.stdout, "│ Current     │ GBP   │      874.5 │")
+            assertContains(balances.stdout, Regex("│ Current +│ GBP +│ +874.5 │"))
 
-            val page = db.mm("transactions", "--account", "1", "--limit", "1", interactive = true)
+            val page = mm("transactions", "--account", "Current", "--limit", "1", interactive = true)
             assertContains(page.stdout, "Unsave")
             assertContains(page.stderr, "More: rerun with --cursor ")
+
+            listOf("accounts", "people", "import-dirs", "strategies").forEach {
+                assertEquals(ExitCodes.OK, mm(it, interactive = true).exitCode, it)
+            }
         }
 }

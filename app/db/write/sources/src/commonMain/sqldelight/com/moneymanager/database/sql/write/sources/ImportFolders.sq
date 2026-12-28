@@ -1,0 +1,53 @@
+registerDevice:
+INSERT INTO device (installation, name) VALUES (?, ?)
+ON CONFLICT (installation) DO UPDATE SET name = excluded.name;
+
+insertFolder:
+INSERT INTO import_folder (name) VALUES (?);
+
+saveLocalFolder:
+INSERT INTO import_folder_local (folder_id, device_id, path) VALUES (?, ?, ?)
+ON CONFLICT (folder_id) DO UPDATE SET device_id = excluded.device_id, path = excluded.path;
+
+saveDriveFolder:
+INSERT INTO import_folder_drive (folder_id, drive_id) VALUES (?, ?)
+ON CONFLICT (folder_id) DO UPDATE SET drive_id = excluded.drive_id;
+
+setFolderUnasked:
+INSERT OR IGNORE INTO import_folder_unasked (folder_id) VALUES (?);
+
+clearFolderUnasked:
+DELETE FROM import_folder_unasked WHERE folder_id = ?;
+
+skipFolderPath:
+INSERT OR IGNORE INTO import_folder_skipped (folder_id, path) VALUES (?, ?);
+
+unskipFolderPath:
+DELETE FROM import_folder_skipped WHERE folder_id = ? AND path = ?;
+
+setFolderAccount:
+INSERT INTO import_folder_account (folder_id, path, account_id) VALUES (?, ?, ?)
+ON CONFLICT (folder_id, path) DO UPDATE SET account_id = excluded.account_id;
+
+clearFolderAccount:
+DELETE FROM import_folder_account WHERE folder_id = ? AND path = ?;
+
+rememberFolderFile:
+INSERT INTO import_folder_file (folder_id, file_key, path, version) VALUES (?, ?, ?, ?)
+ON CONFLICT (folder_id, file_key) DO UPDATE SET path = excluded.path, version = excluded.version;
+
+linkFolderFile:
+INSERT INTO import_folder_file_source (file_id, source_id) VALUES (?, ?)
+ON CONFLICT (file_id) DO UPDATE SET source_id = excluded.source_id;
+
+rememberNotAdded:
+INSERT INTO import_folder_not_added (folder_id, file_key, path, version, checksum, readers, reason) VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (folder_id, file_key) DO UPDATE SET
+    path = excluded.path, version = excluded.version, checksum = excluded.checksum,
+    readers = excluded.readers, reason = excluded.reason;
+
+forgetNotAdded:
+DELETE FROM import_folder_not_added WHERE folder_id = ? AND file_key = ?;
+
+removeFolder:
+DELETE FROM import_folder WHERE id = ?;

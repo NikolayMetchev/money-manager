@@ -1,117 +1,161 @@
 package com.moneymanager.cli
 
-// Golden stdout of the query commands over [seedQueryFixture]. Native has no classpath resources, so they live here.
-// A change to one is a change to the documented JSON contract (docs/cli-json.md): bump the schema version if it
-// renames or removes a field.
+// Golden stdout of the commands over [seedQueryFixture]. A change to one is a change to the documented JSON
+// (docs/cli-json.md): bump the schema version if it renames or removes a field.
 
 internal const val ACCOUNTS_GOLDEN =
     """
     {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "data": [
             {
-                "id": 6,
+                "id": 1,
                 "name": "Corner Shop",
-                "openingDate": "2024-01-01T00:00:00Z",
-                "categoryId": -1,
-                "shadow": false,
+                "comparison": null,
+                "own": false,
                 "owners": [],
+                "otherNames": [],
+                "identifiers": [],
                 "balances": [
                     {
+                        "assetId": 6,
                         "asset": "GBP",
-                        "kind": "currency",
                         "amount": "25.5"
                     }
-                ]
-            },
-            {
-                "id": 1,
-                "name": "Current",
-                "openingDate": "2024-01-01T00:00:00Z",
-                "categoryId": -1,
-                "shadow": false,
-                "owners": [
-                    {
-                        "id": 1,
-                        "name": "Alice Smith"
-                    }
                 ],
-                "balances": [
-                    {
-                        "asset": "GBP",
-                        "kind": "currency",
-                        "amount": "874.5"
-                    }
-                ]
+                "onlyUncounted": false,
+                "feeAccount": null,
+                "location": null
             },
             {
                 "id": 2,
-                "name": "Current Saver",
-                "openingDate": "2024-01-01T00:00:00Z",
-                "categoryId": -1,
-                "shadow": false,
+                "name": "Current",
+                "comparison": null,
+                "own": true,
                 "owners": [
                     {
-                        "id": 1,
+                        "id": 8,
                         "name": "Alice Smith"
                     }
                 ],
+                "otherNames": [],
+                "identifiers": [],
                 "balances": [
                     {
+                        "assetId": 6,
                         "asset": "GBP",
-                        "kind": "currency",
-                        "amount": "0"
+                        "amount": "874.5"
                     }
-                ]
-            },
-            {
-                "id": 5,
-                "name": "Employer",
-                "openingDate": "2024-01-01T00:00:00Z",
-                "categoryId": -1,
-                "shadow": false,
-                "owners": [],
-                "balances": [
-                    {
-                        "asset": "BTC",
-                        "kind": "crypto",
-                        "amount": "-0.0002469"
-                    },
-                    {
-                        "asset": "GBP",
-                        "kind": "currency",
-                        "amount": "-1000"
-                    }
-                ]
+                ],
+                "onlyUncounted": false,
+                "feeAccount": null,
+                "location": null
             },
             {
                 "id": 3,
-                "name": "Wallet",
-                "openingDate": "2024-01-01T00:00:00Z",
-                "categoryId": -1,
-                "shadow": false,
+                "name": "Current Saver",
+                "comparison": null,
+                "own": true,
                 "owners": [
                     {
-                        "id": 1,
+                        "id": 8,
+                        "name": "Alice Smith"
+                    }
+                ],
+                "otherNames": [],
+                "identifiers": [],
+                "balances": [
+                    {
+                        "assetId": 6,
+                        "asset": "GBP",
+                        "amount": "0"
+                    }
+                ],
+                "onlyUncounted": false,
+                "feeAccount": null,
+                "location": null
+            },
+            {
+                "id": 4,
+                "name": "Employer",
+                "comparison": null,
+                "own": false,
+                "owners": [],
+                "otherNames": [],
+                "identifiers": [],
+                "balances": [
+                    {
+                        "assetId": 7,
+                        "asset": "BTC",
+                        "amount": "-0.00012345"
+                    },
+                    {
+                        "assetId": 6,
+                        "asset": "GBP",
+                        "amount": "-1000"
+                    }
+                ],
+                "onlyUncounted": false,
+                "feeAccount": null,
+                "location": null
+            },
+            {
+                "id": 5,
+                "name": "Wallet",
+                "comparison": null,
+                "own": true,
+                "owners": [
+                    {
+                        "id": 8,
                         "name": "Alice Smith"
                     },
                     {
-                        "id": 2,
+                        "id": 9,
                         "name": "Bob"
                     }
                 ],
+                "otherNames": [],
+                "identifiers": [],
                 "balances": [
                     {
+                        "assetId": 7,
                         "asset": "BTC",
-                        "kind": "crypto",
                         "amount": "0.00012345"
                     },
                     {
+                        "assetId": 6,
                         "asset": "GBP",
-                        "kind": "currency",
                         "amount": "100"
                     }
-                ]
+                ],
+                "onlyUncounted": false,
+                "feeAccount": null,
+                "location": null
+            }
+        ]
+    }
+    """.trimIndent()
+
+internal const val BALANCES_GOLDEN =
+    """
+    {
+        "schemaVersion": 2,
+        "data": [
+            {
+                "accountId": 5,
+                "account": "Wallet",
+                "comparison": null,
+                "assetId": 7,
+                "asset": "BTC",
+                "amount": "0.00012345"
+            },
+            {
+                "accountId": 5,
+                "account": "Wallet",
+                "comparison": null,
+                "assetId": 6,
+                "asset": "GBP",
+                "amount": "100"
             }
         ]
     }
@@ -120,35 +164,49 @@ internal const val ACCOUNTS_GOLDEN =
 internal const val PEOPLE_GOLDEN =
     """
     {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "data": [
             {
-                "id": 1,
-                "firstName": "Alice",
-                "middleName": null,
-                "lastName": "Smith",
-                "fullName": "Alice Smith"
+                "id": 8,
+                "name": "Alice Smith",
+                "favourite": false,
+                "accounts": [
+                    {
+                        "id": 2,
+                        "name": "Current"
+                    },
+                    {
+                        "id": 3,
+                        "name": "Current Saver"
+                    },
+                    {
+                        "id": 5,
+                        "name": "Wallet"
+                    }
+                ]
             },
             {
-                "id": 2,
-                "firstName": "Bob",
-                "middleName": null,
-                "lastName": null,
-                "fullName": "Bob"
+                "id": 9,
+                "name": "Bob",
+                "favourite": false,
+                "accounts": [
+                    {
+                        "id": 5,
+                        "name": "Wallet"
+                    }
+                ]
             },
             {
-                "id": 3,
-                "firstName": "Sam",
-                "middleName": null,
-                "lastName": "Lee",
-                "fullName": "Sam Lee"
+                "id": 10,
+                "name": "Sam Lee",
+                "favourite": false,
+                "accounts": []
             },
             {
-                "id": 4,
-                "firstName": "Sam",
-                "middleName": null,
-                "lastName": "Lee",
-                "fullName": "Sam Lee"
+                "id": 11,
+                "name": "Sam Lee",
+                "favourite": false,
+                "accounts": []
             }
         ]
     }
@@ -157,128 +215,239 @@ internal const val PEOPLE_GOLDEN =
 internal const val TRANSACTIONS_GOLDEN =
     """
     {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "data": [
             {
                 "id": 5,
-                "kind": "transfer",
-                "timestamp": "2024-03-04T08:00:00Z",
+                "date": "2024-03-04",
                 "description": "Unsave",
-                "asset": "GBP",
-                "assetKind": "currency",
-                "amount": "10",
-                "runningBalance": "874.5",
-                "counterpartyAccountId": 2,
-                "counterpartyAccount": "Current Saver",
-                "excluded": false,
-                "reconciled": false
+                "voidReason": null,
+                "legs": [
+                    {
+                        "id": 10,
+                        "accountId": 2,
+                        "account": "Current",
+                        "assetId": 6,
+                        "asset": "GBP",
+                        "amount": "10",
+                        "balanceAfter": "874.5"
+                    },
+                    {
+                        "id": 9,
+                        "accountId": 3,
+                        "account": "Current Saver",
+                        "assetId": 6,
+                        "asset": "GBP",
+                        "amount": "-10",
+                        "balanceAfter": null
+                    }
+                ]
             },
             {
                 "id": 4,
-                "kind": "transfer",
-                "timestamp": "2024-03-03T08:00:00Z",
+                "date": "2024-03-03",
                 "description": "Save",
-                "asset": "GBP",
-                "assetKind": "currency",
-                "amount": "-10",
-                "runningBalance": "864.5",
-                "counterpartyAccountId": 2,
-                "counterpartyAccount": "Current Saver",
-                "excluded": false,
-                "reconciled": false
-            },
-            {
-                "id": 3,
-                "kind": "transfer",
-                "timestamp": "2024-03-02T12:30:00Z",
-                "description": "Milk",
-                "asset": "GBP",
-                "assetKind": "currency",
-                "amount": "-25.5",
-                "runningBalance": "874.5",
-                "counterpartyAccountId": 6,
-                "counterpartyAccount": "Corner Shop",
-                "excluded": false,
-                "reconciled": false
-            },
-            {
-                "id": 2,
-                "kind": "transfer",
-                "timestamp": "2024-03-01T10:00:00Z",
-                "description": "To wallet",
-                "asset": "GBP",
-                "assetKind": "currency",
-                "amount": "-100",
-                "runningBalance": "900",
-                "counterpartyAccountId": 3,
-                "counterpartyAccount": "Wallet",
-                "excluded": false,
-                "reconciled": false
-            },
+                "voidReason": null,
+                "legs": [
+                    {
+                        "id": 7,
+                        "accountId": 2,
+                        "account": "Current",
+                        "assetId": 6,
+                        "asset": "GBP",
+                        "amount": "-10",
+                        "balanceAfter": "864.5"
+                    },
+                    {
+                        "id": 8,
+                        "accountId": 3,
+                        "account": "Current Saver",
+                        "assetId": 6,
+                        "asset": "GBP",
+                        "amount": "10",
+                        "balanceAfter": null
+                    }
+                ]
+            }
+        ],
+        "nextCursor": "2024-03-03.1709424000000.4"
+    }
+    """.trimIndent()
+
+internal const val IMPORT_DIRS_GOLDEN =
+    """
+    {
+        "schemaVersion": 2,
+        "data": [
             {
                 "id": 1,
-                "kind": "transfer",
-                "timestamp": "2024-02-28T09:00:00Z",
-                "description": "Salary",
-                "asset": "GBP",
-                "assetKind": "currency",
-                "amount": "1000",
-                "runningBalance": "1000",
-                "counterpartyAccountId": 5,
-                "counterpartyAccount": "Employer",
-                "excluded": false,
-                "reconciled": false
+                "name": "Statements",
+                "localPath": null,
+                "device": null,
+                "driveId": "drive-folder-id",
+                "addsWithoutAsking": false,
+                "files": 0,
+                "added": 0,
+                "accounts": []
             }
         ]
     }
     """.trimIndent()
 
-// `mm import dirs` over ImportCommandsTest's fixture, ids masked as <uuid>.
-internal const val IMPORT_DIRS_GOLDEN =
+internal const val TRANSACTION_GOLDEN =
     """
     {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "data": {
-            "directories": {
-                "folders": [
-                    {
-                        "id": "<uuid>",
-                        "name": "Monzo",
-                        "downloaded": 2,
-                        "unchanged": 0,
-                        "skipped": 0,
-                        "failed": 0,
-                        "failures": []
-                    }
-                ],
-                "foldersCreated": 0,
-                "files": [
-                    {
-                        "id": "<uuid>",
-                        "file": "monzo.csv",
-                        "format": "csv",
-                        "status": "imported",
-                        "strategy": "Monzo CSV",
-                        "transfers": 1,
-                        "duplicates": 0
-                    }
-                ],
-                "failures": []
-            },
-            "plan": {
-                "created": 1,
-                "updated": 0,
-                "removed": 0,
-                "conflicts": []
-            },
-            "needsAttention": [
+            "id": 3,
+            "date": "2024-03-02",
+            "description": "Milk",
+            "voidReason": null,
+            "category": null,
+            "attributes": [],
+            "legs": [
                 {
-                    "kind": "noStrategy",
-                    "subject": "unknown.csv",
-                    "reason": "no strategy matches it"
+                    "id": 5,
+                    "accountId": 2,
+                    "account": "Current",
+                    "assetId": 6,
+                    "asset": "GBP",
+                    "amount": "-25.5",
+                    "workedOut": null,
+                    "parts": [],
+                    "why": [
+                        {
+                            "lineId": 5,
+                            "standing": "claimed",
+                            "description": "Milk",
+                            "source": {
+                                "id": 1,
+                                "kind": "file",
+                                "name": "statement.csv",
+                                "producedAt": "2026-12-01T00:00:00Z",
+                                "strategy": "Bank",
+                                "institution": null,
+                                "comparison": null,
+                                "removed": false
+                            },
+                            "rows": [
+                                {
+                                    "sheet": 0,
+                                    "row": 3,
+                                    "cells": [
+                                        {
+                                            "column": 0,
+                                            "value": "Milk",
+                                            "used": true
+                                        }
+                                    ]
+                                }
+                            ],
+                            "items": []
+                        }
+                    ]
+                },
+                {
+                    "id": 6,
+                    "accountId": 1,
+                    "account": "Corner Shop",
+                    "assetId": 6,
+                    "asset": "GBP",
+                    "amount": "25.5",
+                    "workedOut": null,
+                    "parts": [],
+                    "why": [
+                        {
+                            "lineId": 6,
+                            "standing": "claimed",
+                            "description": "Milk",
+                            "source": {
+                                "id": 1,
+                                "kind": "file",
+                                "name": "statement.csv",
+                                "producedAt": "2026-12-01T00:00:00Z",
+                                "strategy": "Bank",
+                                "institution": null,
+                                "comparison": null,
+                                "removed": false
+                            },
+                            "rows": [
+                                {
+                                    "sheet": 0,
+                                    "row": 3,
+                                    "cells": [
+                                        {
+                                            "column": 0,
+                                            "value": "Milk",
+                                            "used": true
+                                        }
+                                    ]
+                                }
+                            ],
+                            "items": []
+                        }
+                    ]
                 }
             ],
-            "errors": []
+            "records": [
+                {
+                    "id": 3,
+                    "date": "2024-03-02",
+                    "description": "Milk",
+                    "source": {
+                        "id": 1,
+                        "kind": "file",
+                        "name": "statement.csv",
+                        "producedAt": "2026-12-01T00:00:00Z",
+                        "strategy": "Bank",
+                        "institution": null,
+                        "comparison": null,
+                        "removed": false
+                    },
+                    "lines": [
+                        {
+                            "id": 5,
+                            "standing": "claimed",
+                            "account": "Current",
+                            "asset": "GBP",
+                            "amount": "-25.5",
+                            "legId": 5
+                        },
+                        {
+                            "id": 6,
+                            "standing": "claimed",
+                            "account": "Corner Shop",
+                            "asset": "GBP",
+                            "amount": "25.5",
+                            "legId": 6
+                        }
+                    ]
+                }
+            ]
+        }
+    }
+    """.trimIndent()
+
+internal const val SQL_GOLDEN =
+    """
+    {
+        "schemaVersion": 2,
+        "data": {
+            "columns": [
+                "name",
+                "missing"
+            ],
+            "rows": [
+                [
+                    "Alice Smith",
+                    null
+                ],
+                [
+                    "Bob",
+                    null
+                ]
+            ],
+            "truncated": false
         }
     }
     """.trimIndent()

@@ -1,0 +1,20 @@
+insertSuggestion:
+INSERT INTO suggestion (kind) VALUES (?);
+
+insertSuggestionRecord:
+INSERT INTO suggestion_record (suggestion_id, position, record_id) VALUES (?, ?, ?);
+
+insertSuggestionDifference:
+INSERT INTO suggestion_difference (suggestion_id, amount) VALUES (?, ?);
+
+insertSuggestionAccounts:
+INSERT INTO suggestion_accounts (suggestion_id, account_id, other_account_id) VALUES (?, ?, ?);
+
+deleteSuggestion:
+DELETE FROM suggestion WHERE id = ?;
+
+outdateSuggestions:
+INSERT OR IGNORE INTO suggestions_outdated (id) VALUES (1);
+
+suggestionsAreUpToDate:
+DELETE FROM suggestions_outdated;

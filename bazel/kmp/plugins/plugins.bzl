@@ -1,20 +1,13 @@
 """Compiler plugins by name, as `kmp_library(plugins = […])` and `kmp_test(plugins = […])` take them (#1001).
 
 A name stands for the plugin on every platform (`//bazel/kmp/plugins:<name>_jvm` for rules_kotlin,
-`…:<name>_native` for konanc) and for the runtime it needs: Metro's runtime as an
-`api` dependency, mappie-api, and Mokkery's runtime for tests. Compose and serialization add none: modules
-declare their runtimes themselves.
+`…:<name>_native` for konanc) and for the runtime it needs: Metro's runtime as an `api` dependency. The other
+plugins' runtimes modules declare themselves.
 """
 
 load("@rules_java//java/common:java_info.bzl", "JavaInfo")
 
-PLUGINS = {
-    "compose": struct(deps = [], exports = []),
-    "mappie": struct(deps = ["@maven_kmp//:mappie_api"], exports = []),
-    "metro": struct(deps = [], exports = ["@maven_kmp//:metro_runtime"]),
-    "mokkery": struct(deps = ["@maven_kmp//:mokkery_runtime"], exports = []),
-    "serialization": struct(deps = [], exports = []),
-}
+PLUGIN_EXPORTS = {"metro": ["@maven_kmp//:metro_runtime"]}
 
 # Metro's Gradle plugin runs it before Compose and serialization. The JVM toolchain always passes these
 # (//bazel/kmp:kotlinc_options); native compiles pass them when Metro is applied, as KGP does.
@@ -24,19 +17,18 @@ PLUGIN_ORDER = [
     METRO_ID + ">org.jetbrains.kotlinx.serialization",
 ]
 
-ORDER = ["metro", "compose", "serialization", "mappie", "mokkery"]
+ORDER = ["metro", "compose", "serialization", "mappie"]
 
 def plugin_labels(names, platform):
     """The plugin targets for `names`, in ORDER. `platform` is `jvm` or `native`."""
     for name in names:
-        if name not in PLUGINS:
+        if name not in ORDER:
             fail("unknown compiler plugin %r; known: %s" % (name, ", ".join(ORDER)))
     return [Label("//bazel/kmp/plugins:%s_%s" % (name, platform)) for name in ORDER if name in names]
 
-def plugin_deps(names):
-    deps = [d for name in names for d in PLUGINS[name].deps]
-    exports = [d for name in names for d in PLUGINS[name].exports]
-    return struct(deps = deps, exports = exports)
+def plugin_exports(names):
+    """The runtimes that the plugins `names` bring as `api` dependencies."""
+    return [d for name in names for d in PLUGIN_EXPORTS.get(name, [])]
 
 NativePluginInfo = provider(
     doc = "A compiler plugin as konanc loads it: `-Xplugin=<jar>` per classpath jar, `-P plugin:<id>:<k>=<v>`.",

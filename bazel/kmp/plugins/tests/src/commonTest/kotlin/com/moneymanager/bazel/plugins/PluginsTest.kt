@@ -3,9 +3,6 @@ package com.moneymanager.bazel.plugins
 import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.runtime.Composition
 import androidx.compose.runtime.Recomposer
-import dev.mokkery.answering.returns
-import dev.mokkery.every
-import dev.mokkery.mock
 import dev.zacsweers.metro.createGraph
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -38,10 +35,4 @@ class PluginsTest {
 
     @Test
     fun metroBuildsTheGraph() = assertEquals("Hello from Metro", createGraph<GreetingGraph>().greeting)
-
-    @Test
-    fun mokkeryMocksAnInterface() {
-        val ledger = mock<Ledger> { every { balance("Cash") } returns 42L }
-        assertEquals(42L, ledger.balance("Cash"))
-    }
 }

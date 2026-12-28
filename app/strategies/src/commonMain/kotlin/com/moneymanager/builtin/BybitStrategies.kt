@@ -1,279 +1,695 @@
+@file:Suppress("MagicNumber") // The provider's window lengths and page limits are part of its API.
+
 package com.moneymanager.builtin
 
-import com.moneymanager.domain.model.CsvImportStrategyId
-import com.moneymanager.domain.model.csvstrategy.AmountMode
-import com.moneymanager.domain.model.csvstrategy.AmountParsingMapping
-import com.moneymanager.domain.model.csvstrategy.CsvImportStrategy
-import com.moneymanager.domain.model.csvstrategy.CsvStrategyConfig
-import com.moneymanager.domain.model.csvstrategy.CurrencyLookupMapping
-import com.moneymanager.domain.model.csvstrategy.DateTimeParsingMapping
-import com.moneymanager.domain.model.csvstrategy.DirectColumnMapping
-import com.moneymanager.domain.model.csvstrategy.HardCodedTimezoneMapping
-import com.moneymanager.domain.model.csvstrategy.LegAssembly
-import com.moneymanager.domain.model.csvstrategy.LegGroupRule
-import com.moneymanager.domain.model.csvstrategy.TransferField
-import com.moneymanager.domain.model.rules.AccountNaming
-import com.moneymanager.domain.model.rules.AccountSide
+import com.moneymanager.domain.model.rules.AccountPart
+import com.moneymanager.domain.model.rules.Api
+import com.moneymanager.domain.model.rules.AssetPart
+import com.moneymanager.domain.model.rules.Auth
+import com.moneymanager.domain.model.rules.Case
 import com.moneymanager.domain.model.rules.Condition
-import com.moneymanager.domain.model.rules.ConditionOp
-import com.moneymanager.domain.model.rules.LegRole
-import com.moneymanager.domain.model.rules.RuleAction
-import com.moneymanager.domain.model.rules.SettlementWindow
-import com.moneymanager.domain.model.rules.StrategyRule
-import com.moneymanager.domain.model.rules.ValueExpr
-import kotlin.time.Instant
-import kotlin.uuid.Uuid
+import com.moneymanager.domain.model.rules.Connect
+import com.moneymanager.domain.model.rules.FileKind
+import com.moneymanager.domain.model.rules.GapKindPart
+import com.moneymanager.domain.model.rules.GapPart
+import com.moneymanager.domain.model.rules.LineIs
+import com.moneymanager.domain.model.rules.LinePart
+import com.moneymanager.domain.model.rules.Pace
+import com.moneymanager.domain.model.rules.Paging
+import com.moneymanager.domain.model.rules.PagingKind
+import com.moneymanager.domain.model.rules.Placed
+import com.moneymanager.domain.model.rules.Placement
+import com.moneymanager.domain.model.rules.Recognise
+import com.moneymanager.domain.model.rules.RecordKey
+import com.moneymanager.domain.model.rules.Request
+import com.moneymanager.domain.model.rules.Rule
+import com.moneymanager.domain.model.rules.ServerTime
+import com.moneymanager.domain.model.rules.Sign
+import com.moneymanager.domain.model.rules.SignAlgorithm
+import com.moneymanager.domain.model.rules.SignAuth
+import com.moneymanager.domain.model.rules.SignPart
+import com.moneymanager.domain.model.rules.Strategy
+import com.moneymanager.domain.model.rules.Then
+import com.moneymanager.domain.model.rules.Value
+import com.moneymanager.domain.model.rules.Window
+import com.moneymanager.domain.model.rules.described
+import com.moneymanager.domain.model.rules.firstOf
+import com.moneymanager.domain.model.rules.named
+import com.moneymanager.domain.model.rules.sum
+import com.moneymanager.domain.model.rules.text
 
-/** Built-in Bybit spot, funding and unified CSV strategies. */
-object BybitStrategies {
-    private val bybitUnifiedCsvStrategyId: Uuid = Uuid.parse("00000000-0000-0000-0000-000000000010")
+private fun bybitAsset(field: String): AssetPart = AssetPart(ids = mapOf("Bybit asset code" to text("{$field}")))
 
-    private val bybitFundingCsvStrategyId: Uuid = Uuid.parse("00000000-0000-0000-0000-00000000000f")
-
-    private val bybitSpotCsvStrategyId: Uuid = Uuid.parse("00000000-0000-0000-0000-00000000000e")
-
-    /**
-     * The one Bybit account, named as the Bybit API strategy's synthetic account. Bybit splits a user's
-     * holdings across Spot, Funding, Unified Trading and Earn wallets and exports one ledger per wallet,
-     * but the API treats them as a single balance, so every ledger books against this account too —
-     * that is what lets either source reconcile against the other.
-     */
-    private const val BYBIT_ACCOUNT = "Bybit"
-
-    /** Placeholder counterparty for a deposit or withdrawal, as `BINANCE_FUNDING_ACCOUNT`. */
-    private const val BYBIT_FUNDING_ACCOUNT = "Bybit Funding"
-    private const val BYBIT_DERIVATIVES_ACCOUNT = "Bybit Derivatives"
-
-    /**
-     * Counterparty for a move between two of the user's own Bybit wallets. Both ends are [BYBIT_ACCOUNT],
-     * so such a move changes nothing; each ledger still records its half, which is booked here and
-     * excluded (see [BYBIT_INTERNAL_TRANSFER_EXCLUSION]) — kept visible, counted nowhere.
-     */
-    private const val BYBIT_INTERNAL_TRANSFERS_ACCOUNT = "Bybit Internal Transfers"
-
-    /** Suspense for a row the strategies do not model; the role of `BINANCE_TRADING_ACCOUNT`. */
-    private const val BYBIT_TRADING_ACCOUNT = "Bybit Trading"
-
-    /** The `excluded` value a wallet-to-wallet move carries; a re-import only lifts this value. */
-    private const val BYBIT_INTERNAL_TRANSFER_EXCLUSION = "Bybit internal wallet transfer"
-
-    /**
-     * Transfer reconciliation window against the Bybit API. The two sources stamp a withdrawal a couple
-     * of seconds apart (`createTime` vs the ledger's booking); an hour leaves room for settlement lag the
-     * way `BINANCE_RECONCILE_WINDOW_SECONDS` does, without reaching a different day's movement.
-     */
-    private const val BYBIT_RECONCILE_WINDOW_SECONDS = 3600L
-
-    /** Trade reconciliation window; see `BINANCE_TRADE_RECONCILE_WINDOW_SECONDS` for why it is tight. */
-    private const val BYBIT_TRADE_RECONCILE_WINDOW_SECONDS = 5L
-
-    /** Every Bybit ledger names a row's kind in this column. */
-    private const val BYBIT_TYPE_COLUMN = "Type"
-
-    /** The Spot ledger's leg group folding a fill's rows into one trade. */
-    private const val BYBIT_TRADE_GROUP = "trade"
-
-    /** Every Bybit ledger stamps rows `yyyy-MM-dd HH:mm:ss` in UTC. */
-    private fun bybitTimestamp(columnName: String) =
-        DateTimeParsingMapping(
-            fieldType = TransferField.TIMESTAMP,
-            dateColumnName = columnName,
-            dateFormat = "yyyy-MM-dd",
-            dateTimeFormat = "yyyy-MM-dd HH:mm:ss",
-        )
-
-    /** The field mappings every Bybit ledger shares, with a signed [amountColumn]. */
-    private fun bybitFieldMappings(
-        timeColumn: String,
-        amountColumn: String,
-        coinColumn: String,
-    ) = mapOf(
-        accountFromRules(TransferField.SOURCE_ACCOUNT),
-        accountFromRules(TransferField.TARGET_ACCOUNT),
-        TransferField.TIMESTAMP to bybitTimestamp(timeColumn),
-        TransferField.DESCRIPTION to
-            DirectColumnMapping(fieldType = TransferField.DESCRIPTION, value = ValueExpr(listOf(BYBIT_TYPE_COLUMN, coinColumn))),
-        TransferField.AMOUNT to
-            AmountParsingMapping(
-                fieldType = TransferField.AMOUNT,
-                mode = AmountMode.SINGLE_COLUMN,
-                amountColumnName = amountColumn,
+private fun bybitCsv(
+    name: String,
+    columns: List<String>,
+    time: String,
+    amount: String,
+    coin: String,
+    internal: String,
+    rules: List<Rule>,
+    target: String,
+): Strategy =
+    Strategy(
+        name = "Bybit $name CSV",
+        institution = "Bybit",
+        recognise =
+            Recognise(
+                kind = FileKind.CSV,
+                columns = columns,
+                conditions = listOf(Condition(value = text("{Uid}"), matches = """^\s*\d+\s*$""")),
             ),
-        TransferField.CURRENCY to CurrencyLookupMapping(fieldType = TransferField.CURRENCY, value = ValueExpr(listOf(coinColumn))),
-        TransferField.TIMEZONE to HardCodedTimezoneMapping(fieldType = TransferField.TIMEZONE, timezoneId = "UTC"),
+        rules =
+            listOf(
+                Rule(
+                    conditions = listOf(Condition(value = text("{Type}"), matches = internal)),
+                    then = Then(skip = text("Movement between Bybit wallets")),
+                ),
+                Rule(
+                    conditions = listOf(Condition(value = text("{$amount}"), matches = """^[+-]?0+(?:\.0+)?$""")),
+                    then = Then(skip = text("Moves nothing")),
+                ),
+                Rule(
+                    then =
+                        Then(
+                            time =
+                                Value.Time(
+                                    read = text("{$time}"),
+                                    formats = listOf("yyyy-MM-dd HH:mm:ss"),
+                                    zone = text("UTC"),
+                                ),
+                            description = firstOf(text("{Type}"), text("Convert")),
+                            attributes = mapOf("Bybit UID" to text("{Uid}"), "Bybit type" to text("{Type}")),
+                            lines =
+                                mapOf(
+                                    "own" to
+                                        LinePart(
+                                            standing = LineIs.OWN,
+                                            account = named("Bybit"),
+                                            asset = bybitAsset(coin),
+                                            amount = text("{$amount}"),
+                                        ),
+                                ),
+                        ),
+                ),
+            ) +
+                rules +
+                listOf(
+                    Rule(
+                        conditions = listOf(Condition(value = text("{Type}"), matches = target)),
+                        then = Then(lines = mapOf("other" to LinePart(standing = LineIs.CLAIMED))),
+                    ),
+                ),
     )
 
-    /** A deposit/withdrawal: the export never says where the money came from or went. */
-    private fun bybitFunding(pattern: String) =
-        naming(BYBIT_TYPE_COLUMN, pattern = pattern, name = BYBIT_FUNDING_ACCOUNT, unidentified = true)
-
-    /**
-     * The rules every Bybit ledger shares: its attributes (plus [extraAttributes]) and the exclusion of
-     * wallet-to-wallet moves, positive [amountColumn] rows arriving into Bybit, the Bybit account on one side
-     * and [targets] over the `Type` column on the other.
-     */
-    private fun bybitRules(
-        amountColumn: String,
-        internalTransferPattern: String,
-        targets: Array<AccountNaming>,
-        extraAttributes: List<StrategyRule> = emptyList(),
-    ) = listOf(
-        attribute("Uid", "bybit-uid"),
-        attribute(BYBIT_TYPE_COLUMN, "bybit-type"),
-        excludeWhen(BYBIT_TYPE_COLUMN, internalTransferPattern, BYBIT_INTERNAL_TRANSFER_EXCLUSION),
-    ) + extraAttributes +
+internal val BYBIT_SPOT_CSV =
+    bybitCsv(
+        "Spot",
+        listOf("Uid", "Type", "Coin", "Amount", "Wallet Balance", "Time(UTC)"),
+        "Time(UTC)",
+        "Amount",
+        "Coin",
+        "^internalAccountTransfer",
         listOf(
-            incomingWhenPositive(amountColumn),
-            accounts(AccountSide.SOURCE, fixedNaming("Uid", BYBIT_ACCOUNT), naming("Uid")),
-            // A pattern resolves nothing for a blank cell (a Spot Convert leg's Type), so a blank Type is routed
-            // to the trade suspense explicitly; its group normally assembles into a trade anyway.
-            accounts(
-                AccountSide.TARGET,
-                fixedNaming("Uid", BYBIT_TRADING_ACCOUNT),
-                naming("Uid"),
-                conditions = listOf(Condition(BYBIT_TYPE_COLUMN, ConditionOp.BLANK)),
+            Rule(
+                conditions = listOf(Condition(value = text("{Type}"), isAny = listOf(text("tradingFee")))),
+                then =
+                    Then(
+                        lines = mapOf("fee" to LinePart(standing = LineIs.FEE, feeOf = "own", amount = text("-{Amount}"))),
+                    ),
             ),
-            accounts(AccountSide.TARGET, *targets, naming(BYBIT_TYPE_COLUMN)),
-        )
+            Rule(
+                conditions = listOf(Condition(value = text("{Type}"), blank = true)),
+                then =
+                    Then(
+                        record = RecordKey(key = text("trade"), within = 1),
+                        lines = mapOf("own" to LinePart(exchanged = true)),
+                    ),
+            ),
+            Rule(
+                conditions = listOf(Condition(value = text("{Type}"), matches = "^(?:trade|tradingFee)$")),
+                then =
+                    Then(
+                        record = RecordKey(key = text("trade"), within = 1),
+                        lines = mapOf("own" to LinePart(exchanged = true)),
+                    ),
+            ),
+        ),
+        "^user(?:Deposit|Withdraw).*",
+    )
 
-    /**
-     * Bybit's newer exports carry a `Uid` column (and open with a `UID: …` preamble line the CSV parser
-     * skips). The 2023-era exports of the same ledgers (`spot_part-*.csv`, `Bybit-UM-TransactionLog-*`)
-     * hold the very same rows without it; requiring a numeric Uid keeps them from resolving to these
-     * strategies and booking every movement twice, exactly as the Binance strategy does with `User_ID`.
-     */
-    private val bybitUidRule = Condition("Uid", ConditionOp.MATCHES, """^\s*\d+\s*$""")
+internal val BYBIT_FUNDING_CSV =
+    bybitCsv(
+        "Funding",
+        listOf("Uid", "Date & Time(UTC)", "Coin", "QTY", "Type", "Account Balance", "Description"),
+        "Date & Time(UTC)",
+        "QTY",
+        "Coin",
+        "^Transfer (?:in|out)$",
+        listOf(
+            Rule(then = Then(attributes = mapOf("Bybit description" to text("{Description}")))),
+            Rule(
+                conditions = listOf(Condition(value = text("{Type}"), isAny = listOf(text("Withdraw")))),
+                then = Then(gaps = listOf(GapPart(name = "Withdrawal fee", kind = GapKindPart.PART))),
+            ),
+        ),
+        "^(?:Deposit|Withdraw)$",
+    )
 
-    /**
-     * Bybit's Spot-wallet ledger (`AssetChangeDetails_spot_*`). One row per balance change, typed by
-     * `Type`: `trade` fills and their `tradingFee` rows, `userDeposit`, and `internalAccountTransfer*`
-     * moves to and from the other wallets. A Convert leaves `Type` blank on both of its legs.
-     *
-     * A trade is split into one row per fill per leg, every row of an order stamped with the same second
-     * (a convert's two legs may straddle a second boundary). A trade [LegGroupRule] folds
-     * each group into one `trade`, classifying legs by the sign of `Amount`; fees stay their own
-     * transfers to the Bybit account's fee account, which is also where the API books them.
-     *
-     * Deposits book against the [BYBIT_FUNDING_ACCOUNT] placeholder so they reconcile against the API's
-     * record of the same deposit, which names the on-chain address when it has one.
-     */
-    fun buildBybitSpotCsvStrategy(now: Instant): CsvImportStrategy {
-        val internalTransfer = "^internalAccountTransfer"
-        val targets =
-            arrayOf(
-                bybitFunding("^user(Deposit|Withdraw)"),
-                naming(BYBIT_TYPE_COLUMN, pattern = internalTransfer, name = BYBIT_INTERNAL_TRANSFERS_ACCOUNT),
-                // Trade legs only reach here when their group did not resolve.
-                fixedNaming(BYBIT_TYPE_COLUMN, BYBIT_TRADING_ACCOUNT),
-            )
-        val rules =
-            bybitRules("Amount", internalTransfer, targets) +
-                wholeFeeWhen("Amount", BYBIT_TYPE_COLUMN, "^tradingFee$") +
-                // An empty Type is a Convert leg; the pattern has to admit it explicitly.
-                rule(
-                    RuleAction.Leg(BYBIT_TRADE_GROUP, LegRole.BySign("Amount")),
-                    conditions = listOf(Condition("Type", ConditionOp.MATCHES, "^(trade)?$")),
-                )
-        return CsvImportStrategy(
-            id = CsvImportStrategyId(bybitSpotCsvStrategyId),
-            name = "Bybit Spot CSV",
-            config =
-                CsvStrategyConfig(
-                    identificationColumns = setOf("Uid", "Type", "Coin", "Amount", "Wallet Balance", "Time(UTC)"),
-                    fieldMappings = bybitFieldMappings("Time(UTC)", "Amount", "Coin"),
-                    rules = rules,
-                    contentMatchRules = listOf(bybitUidRule),
-                    crossSourceReconcileWindow = SettlementWindow.Elapsed(BYBIT_RECONCILE_WINDOW_SECONDS),
-                    legGroups =
+internal val BYBIT_UNIFIED_CSV =
+    bybitCsv(
+        "Unified",
+        listOf(
+            "Uid",
+            "Currency",
+            "Contract",
+            "Type",
+            "Direction",
+            "Quantity",
+            "Position",
+            "Filled Price",
+            "Funding",
+            "Fee Paid",
+            "Cash Flow",
+            "Change",
+            "Wallet Balance",
+            "Action",
+            "Time(UTC)",
+        ),
+        "Time(UTC)",
+        "Change",
+        "Currency",
+        "^TRANSFER_(?:IN|OUT)$",
+        listOf(
+            Rule(
+                then =
+                    Then(
+                        attributes = mapOf("Bybit contract" to text("{Contract}")),
+                        lines = mapOf("other" to LinePart(standing = LineIs.CLAIMED, account = named("Bybit Derivatives"))),
+                    ),
+            ),
+        ),
+        "a^",
+    )
+
+private fun bybitWindow(
+    days: Int,
+    goBack: Int,
+) = Window(
+    from = "startTime",
+    to = "endTime",
+    days = days,
+    goBack = goBack,
+    format = "milliseconds",
+    skip =
+        listOf(
+            Condition(
+                value = text("{retMsg}"),
+                matches = "(?i)cannot exceed|out of range|range is too large|time range too large",
+            ),
+        ),
+)
+
+private fun bybitPaging(size: Int) =
+    Paging(
+        kind = PagingKind.TOKEN,
+        send = "cursor",
+        read = "{result.nextPageCursor}",
+        decode = true,
+        size = size,
+        sizeParameter = "limit",
+    )
+
+private fun bybitTime(
+    field: String,
+    format: String = "milliseconds",
+): Value = Value.Time(read = text("{$field}"), formats = listOf(format))
+
+private fun bybitTransfer(
+    name: String,
+    path: String,
+    status: String,
+    field: String,
+    time: String,
+    format: String,
+    withdrawal: Boolean,
+): Request =
+    Request(
+        name = name,
+        path = path,
+        items = "result.rows",
+        window = bybitWindow(30, 2190),
+        paging = bybitPaging(50),
+        ok = listOf(Condition(value = text("{retCode}"), isAny = listOf(text("0")))),
+        rules =
+            listOf(
+                Rule(
+                    conditions = listOf(Condition(value = text("{status}"), isAny = listOf(text(status)), not = true)),
+                    then = Then(skip = text("Not completed")),
+                ),
+                Rule(
+                    then =
+                        Then(
+                            time = bybitTime(time, format),
+                            description = text("$name {coin}"),
+                            identifiers =
+                                mapOf(
+                                    "Bybit withdrawal" to text("{withdrawId}"),
+                                    "Blockchain transaction" to text("{txID}"),
+                                ),
+                            lines =
+                                mapOf(
+                                    "own" to
+                                        LinePart(
+                                            standing = LineIs.OWN,
+                                            account = named("Bybit"),
+                                            asset = bybitAsset("coin"),
+                                            amount = if (withdrawal) sum(text("-{amount}"), text("-{withdrawFee}")) else text("{amount}"),
+                                        ),
+                                    "other" to
+                                        LinePart(
+                                            standing = LineIs.CLAIMED,
+                                            account = described(AccountPart(name = firstOf(text("{chain}:{$field}"), text("{$field}")))),
+                                            amount = text("${if (withdrawal) "" else "-"}{amount}"),
+                                        ),
+                                ),
+                        ),
+                ),
+                if (withdrawal) {
+                    Rule(
+                        then = Then(lines = mapOf("fee" to LinePart(standing = LineIs.FEE, feeOf = "own", amount = text("{withdrawFee}")))),
+                    )
+                } else {
+                    Rule(
+                        conditions = listOf(Condition(value = text("{successAt}"), isAny = listOf(text("0")))),
+                        then =
+                            Then(
+                                time = Value.Time(read = text("{@windowFrom}"), formats = listOf("milliseconds")),
+                                attributes =
+                                    mapOf(
+                                        "Event time range start" to text("{@windowFrom}"),
+                                        "Event time range end" to text("{@windowTo}"),
+                                    ),
+                            ),
+                    )
+                },
+            ),
+    )
+
+private fun bybitDerivatives(category: String): Request =
+    Request(
+        name = "derivatives $category",
+        path = "/v5/account/transaction-log",
+        query = mapOf("accountType" to text("UNIFIED"), "category" to text(category)),
+        items = "result.list",
+        window = bybitWindow(7, 720),
+        paging = bybitPaging(50),
+        ok = listOf(Condition(value = text("{retCode}"), isAny = listOf(text("0")))),
+        rules =
+            listOf(
+                Rule(
+                    conditions =
                         listOf(
-                            LegGroupRule(
-                                name = BYBIT_TRADE_GROUP,
-                                windowSeconds = 1,
-                                assembly = LegAssembly.Trade(),
-                                reconcileWindowSeconds = BYBIT_TRADE_RECONCILE_WINDOW_SECONDS,
+                            Condition(
+                                value = text("{type}"),
+                                isAny =
+                                    listOf(
+                                        text("TRADE"),
+                                        text("SETTLEMENT"),
+                                        text("DELIVERY"),
+                                        text("LIQUIDATION"),
+                                        text("ADL"),
+                                    ),
+                                not = true,
                             ),
                         ),
+                    then = Then(skip = text("Not a derivatives movement")),
                 ),
-            createdAt = now,
-            updatedAt = now,
-        )
-    }
-
-    /**
-     * Bybit's Funding-wallet ledger (`AssetChangeDetails_fund_*`): deposits, withdrawals and transfers to
-     * and from the other wallets, whose `Description` names the far wallet ("Transfer to Spot Account").
-     *
-     * A `Withdraw` row is **gross** — the coins that left plus the network fee — while the API books the
-     * net amount and the fee as two transfers. The engine reconciles the one gross row against that pair.
-     */
-    fun buildBybitFundingCsvStrategy(now: Instant): CsvImportStrategy {
-        val internalTransfer = "^Transfer (in|out)$"
-        val targets =
-            arrayOf(
-                bybitFunding("^(Deposit|Withdraw)$"),
-                naming(BYBIT_TYPE_COLUMN, pattern = internalTransfer, name = BYBIT_INTERNAL_TRANSFERS_ACCOUNT),
-                fixedNaming(BYBIT_TYPE_COLUMN, BYBIT_TRADING_ACCOUNT),
-            )
-        return CsvImportStrategy(
-            id = CsvImportStrategyId(bybitFundingCsvStrategyId),
-            name = "Bybit Funding CSV",
-            config =
-                CsvStrategyConfig(
-                    identificationColumns =
-                        setOf("Uid", "Date & Time(UTC)", "Coin", "QTY", "Type", "Account Balance", "Description"),
-                    fieldMappings = bybitFieldMappings("Date & Time(UTC)", "QTY", "Coin"),
-                    rules = bybitRules("QTY", internalTransfer, targets, listOf(attribute("Description", "bybit-description"))),
-                    contentMatchRules = listOf(bybitUidRule),
-                    crossSourceReconcileWindow = SettlementWindow.Elapsed(BYBIT_RECONCILE_WINDOW_SECONDS),
+                Rule(
+                    conditions = listOf(Condition(value = text("{change}"), matches = """^[+-]?0+(?:\.0+)?$""")),
+                    then = Then(skip = text("Moves nothing")),
                 ),
-            createdAt = now,
-            updatedAt = now,
-        )
-    }
-
-    /**
-     * Bybit's Unified Trading Account ledger (`AssetChangeDetails_uta_*`). `Change` is what the wallet
-     * actually moved (cash flow + funding − fee). Transfers to and from the other wallets are excluded
-     * like the other ledgers'; everything else is derivatives profit and loss, booked against
-     * [BYBIT_DERIVATIVES_ACCOUNT] as the API's transaction-log endpoints do.
-     */
-    fun buildBybitUnifiedCsvStrategy(now: Instant): CsvImportStrategy {
-        val internalTransfer = "^TRANSFER_(IN|OUT)$"
-        val targets =
-            arrayOf(
-                naming(BYBIT_TYPE_COLUMN, pattern = internalTransfer, name = BYBIT_INTERNAL_TRANSFERS_ACCOUNT),
-                fixedNaming(BYBIT_TYPE_COLUMN, BYBIT_DERIVATIVES_ACCOUNT),
-            )
-        return CsvImportStrategy(
-            id = CsvImportStrategyId(bybitUnifiedCsvStrategyId),
-            name = "Bybit Unified CSV",
-            config =
-                CsvStrategyConfig(
-                    identificationColumns =
-                        setOf(
-                            "Uid",
-                            "Currency",
-                            "Contract",
-                            "Type",
-                            "Direction",
-                            "Quantity",
-                            "Position",
-                            "Filled Price",
-                            "Funding",
-                            "Fee Paid",
-                            "Cash Flow",
-                            "Change",
-                            "Wallet Balance",
-                            "Action",
-                            "Time(UTC)",
+                Rule(
+                    then =
+                        Then(
+                            time = bybitTime("transactionTime"),
+                            description = text("{type}"),
+                            identifiers = mapOf("Bybit transaction" to text("{id}")),
+                            lines =
+                                mapOf(
+                                    "own" to
+                                        LinePart(
+                                            standing = LineIs.OWN,
+                                            account = named("Bybit"),
+                                            asset = bybitAsset("currency"),
+                                            amount = text("{change}"),
+                                        ),
+                                    "other" to LinePart(standing = LineIs.CLAIMED, account = named("Bybit Derivatives")),
+                                ),
                         ),
-                    fieldMappings = bybitFieldMappings("Time(UTC)", "Change", "Currency"),
-                    rules = bybitRules("Change", internalTransfer, targets, listOf(attribute("Contract", "bybit-contract"))),
-                    contentMatchRules = listOf(bybitUidRule),
-                    crossSourceReconcileWindow = SettlementWindow.Elapsed(BYBIT_RECONCILE_WINDOW_SECONDS),
                 ),
-            createdAt = now,
-            updatedAt = now,
+            ),
+    )
+
+internal val BYBIT_API: Strategy
+    get() =
+        Strategy(
+            name = "Bybit",
+            institution = "Bybit",
+            api =
+                Api(
+                    url = "https://api.bybit.com",
+                    connect =
+                        Connect(
+                            page = "https://www.bybit.com/app/user/api-management",
+                            steps = listOf("Create a system-generated read-only API key.", "Paste the key and secret below."),
+                        ),
+                    headers = mapOf("X-BAPI-RECV-WINDOW" to "20000"),
+                    pace = Pace(every = 250L),
+                    auth =
+                        Auth(
+                            sign =
+                                SignAuth(
+                                    algorithm = SignAlgorithm.HMAC_SHA256,
+                                    serverTime =
+                                        ServerTime(
+                                            path = "/v5/market/time",
+                                            read = Value.Time(read = text("{time}"), formats = listOf("milliseconds")),
+                                        ),
+                                    message =
+                                        listOf(
+                                            SignPart.Text("{@millis}"),
+                                            SignPart.Text("{@key}"),
+                                            SignPart.Text("20000"),
+                                            SignPart.Text("{@query}"),
+                                        ),
+                                    put =
+                                        listOf(
+                                            Placed(header = "X-BAPI-API-KEY", value = "{@key}"),
+                                            Placed(header = "X-BAPI-TIMESTAMP", value = "{@millis}"),
+                                        ),
+                                    signature = Placement(header = "X-BAPI-SIGN"),
+                                ),
+                        ),
+                ),
+            requests =
+                listOf(
+                    bybitTransfer("deposits", "/v5/asset/deposit/query-record", "3", "fromAddress", "successAt", "milliseconds", false),
+                    bybitTransfer(
+                        "withdrawals",
+                        "/v5/asset/withdraw/query-record",
+                        "success",
+                        "toAddress",
+                        "createTime",
+                        "milliseconds",
+                        true,
+                    ),
+                    bybitTransfer(
+                        "internal deposits",
+                        "/v5/asset/deposit/query-internal-record",
+                        "2",
+                        "address",
+                        "createdTime",
+                        "seconds",
+                        false,
+                    ),
+                    Request(
+                        name = "spot",
+                        path = "/v5/execution/list",
+                        query = mapOf("category" to text("spot")),
+                        items = "result.list",
+                        window = bybitWindow(7, 720),
+                        paging = bybitPaging(100),
+                        ok = listOf(Condition(value = text("{retCode}"), isAny = listOf(text("0")))),
+                        rules =
+                            listOf(
+                                Rule(
+                                    conditions = listOf(Condition(value = text("{execType}"), isAny = listOf(text("Trade")), not = true)),
+                                    then = Then(skip = text("Not a trade")),
+                                ),
+                                Rule(
+                                    then =
+                                        Then(
+                                            set =
+                                                mapOf(
+                                                    "base" to
+                                                        Value.Cases(
+                                                            read = text("{symbol}"),
+                                                            cases =
+                                                                listOf(
+                                                                    Case(
+                                                                        matches =
+                                                                            "^(.+?)(USDT|USDC|USDE|BRL|BRZ|" +
+                                                                                "BTC|DAI|ETH|EUR|GBP|MNT|PLN|TRY)$",
+                                                                        gives = text("$1"),
+                                                                    ),
+                                                                ),
+                                                        ),
+                                                    "quote" to
+                                                        Value.Cases(
+                                                            read = text("{symbol}"),
+                                                            cases =
+                                                                listOf(
+                                                                    Case(
+                                                                        matches =
+                                                                            "^(.+?)(USDT|USDC|USDE|BRL|BRZ|" +
+                                                                                "BTC|DAI|ETH|EUR|GBP|MNT|PLN|TRY)$",
+                                                                        gives = text("$2"),
+                                                                    ),
+                                                                ),
+                                                        ),
+                                                ),
+                                        ),
+                                ),
+                                Rule(
+                                    conditions = listOf(Condition(value = text("{side}"), isAny = listOf(text("Buy")))),
+                                    then =
+                                        Then(
+                                            set = mapOf("baseAmount" to text("{execQty}"), "quoteAmount" to text("-{execValue}")),
+                                        ),
+                                ),
+                                Rule(
+                                    conditions = listOf(Condition(value = text("{side}"), isAny = listOf(text("Sell")))),
+                                    then =
+                                        Then(
+                                            set = mapOf("baseAmount" to text("-{execQty}"), "quoteAmount" to text("{execValue}")),
+                                        ),
+                                ),
+                                Rule(
+                                    conditions = listOf(Condition(value = text("{feeCurrency}"), isAny = listOf(text("{base}")))),
+                                    then =
+                                        Then(
+                                            lines =
+                                                mapOf(
+                                                    "base" to LinePart(amount = sum(text("{baseAmount}"), text("-{execFee}"))),
+                                                    "fee" to
+                                                        LinePart(
+                                                            standing = LineIs.FEE,
+                                                            feeOf = "base",
+                                                            asset = bybitAsset("base"),
+                                                            amount = text("{execFee}"),
+                                                        ),
+                                                ),
+                                        ),
+                                ),
+                                Rule(
+                                    conditions = listOf(Condition(value = text("{feeCurrency}"), isAny = listOf(text("{quote}")))),
+                                    then =
+                                        Then(
+                                            lines =
+                                                mapOf(
+                                                    "quote" to LinePart(amount = sum(text("{quoteAmount}"), text("-{execFee}"))),
+                                                    "fee" to
+                                                        LinePart(
+                                                            standing = LineIs.FEE,
+                                                            feeOf = "quote",
+                                                            asset = bybitAsset("quote"),
+                                                            amount = text("{execFee}"),
+                                                        ),
+                                                ),
+                                        ),
+                                ),
+                                Rule(
+                                    conditions =
+                                        listOf(
+                                            Condition(value = text("{feeCurrency}"), blank = false),
+                                            Condition(
+                                                value = text("{feeCurrency}"),
+                                                isAny = listOf(text("{base}"), text("{quote}")),
+                                                not = true,
+                                            ),
+                                            Condition(value = text("{execFee}"), sign = Sign.POSITIVE),
+                                        ),
+                                    then =
+                                        Then(
+                                            lines =
+                                                mapOf(
+                                                    "feeDebit" to
+                                                        LinePart(
+                                                            standing = LineIs.OWN,
+                                                            account = named("Bybit"),
+                                                            asset = bybitAsset("feeCurrency"),
+                                                            amount = text("-{execFee}"),
+                                                            exchanged = true,
+                                                        ),
+                                                    "fee" to
+                                                        LinePart(
+                                                            standing = LineIs.FEE,
+                                                            feeOf = "feeDebit",
+                                                            asset = bybitAsset("feeCurrency"),
+                                                            amount = text("{execFee}"),
+                                                        ),
+                                                ),
+                                        ),
+                                ),
+                                Rule(
+                                    then =
+                                        Then(
+                                            time = bybitTime("execTime"),
+                                            description = text("{symbol}"),
+                                            identifiers = mapOf("Bybit execution" to text("{execId}")),
+                                            fillOf = mapOf("Bybit order" to text("{orderId}")),
+                                            lines =
+                                                mapOf(
+                                                    "base" to
+                                                        LinePart(
+                                                            standing = LineIs.OWN,
+                                                            account = named("Bybit"),
+                                                            asset = bybitAsset("base"),
+                                                            amount = text("{baseAmount}"),
+                                                            exchanged = true,
+                                                        ),
+                                                    "quote" to
+                                                        LinePart(
+                                                            standing = LineIs.OWN,
+                                                            account = named("Bybit"),
+                                                            asset = bybitAsset("quote"),
+                                                            amount = text("{quoteAmount}"),
+                                                            exchanged = true,
+                                                        ),
+                                                ),
+                                        ),
+                                ),
+                            ),
+                    ),
+                    Request(
+                        name = "conversions",
+                        path = "/v5/asset/exchange/query-convert-history",
+                        items = "result.list",
+                        paging = Paging(kind = PagingKind.OFFSET, send = "index", pages = true, size = 100, sizeParameter = "limit"),
+                        ok = listOf(Condition(value = text("{retCode}"), isAny = listOf(text("0")))),
+                        rules =
+                            listOf(
+                                Rule(
+                                    conditions =
+                                        listOf(
+                                            Condition(value = text("{exchangeStatus}"), isAny = listOf(text("success")), not = true),
+                                        ),
+                                    then = Then(skip = text("Not completed")),
+                                ),
+                                Rule(
+                                    then =
+                                        Then(
+                                            time = bybitTime("createdAt"),
+                                            description = text("Convert {fromCoin}/{toCoin}"),
+                                            identifiers = mapOf("Bybit conversion" to text("{exchangeTxId}")),
+                                            lines =
+                                                mapOf(
+                                                    "from" to
+                                                        LinePart(
+                                                            standing = LineIs.OWN,
+                                                            account = named("Bybit"),
+                                                            asset = bybitAsset("fromCoin"),
+                                                            amount = text("-{fromAmount}"),
+                                                            exchanged = true,
+                                                        ),
+                                                    "to" to
+                                                        LinePart(
+                                                            standing = LineIs.OWN,
+                                                            account = named("Bybit"),
+                                                            asset = bybitAsset("toCoin"),
+                                                            amount = text("{toAmount}"),
+                                                            exchanged = true,
+                                                        ),
+                                                ),
+                                        ),
+                                ),
+                            ),
+                    ),
+                    Request(
+                        name = "earn orders",
+                        path = "/v5/earn/order",
+                        query = mapOf("category" to text("FlexibleSaving")),
+                        items = "result.list",
+                        window = bybitWindow(7, 720),
+                        paging = bybitPaging(100),
+                        ok = listOf(Condition(value = text("{retCode}"), isAny = listOf(text("0")))),
+                        rules =
+                            listOf(
+                                Rule(
+                                    conditions = listOf(Condition(value = text("{status}"), isAny = listOf(text("Success")), not = true)),
+                                    then = Then(skip = text("Not completed")),
+                                ),
+                                Rule(
+                                    conditions = listOf(Condition(value = text("{orderType}"), isAny = listOf(text("Redeem")))),
+                                    then = Then(lines = mapOf("own" to LinePart(amount = text("{orderValue}")))),
+                                ),
+                                Rule(
+                                    then =
+                                        Then(
+                                            time = bybitTime("createdAt"),
+                                            description = text("{orderType}"),
+                                            identifiers = mapOf("Bybit earn order" to text("{orderId}")),
+                                            lines =
+                                                mapOf(
+                                                    "own" to
+                                                        LinePart(
+                                                            standing = LineIs.OWN,
+                                                            account = named("Bybit"),
+                                                            asset = bybitAsset("coin"),
+                                                            amount = text("-{orderValue}"),
+                                                        ),
+                                                    "other" to LinePart(standing = LineIs.CLAIMED, account = named("Bybit Earn")),
+                                                ),
+                                        ),
+                                ),
+                            ),
+                    ),
+                    Request(
+                        name = "earn rewards",
+                        path = "/v5/earn/yield",
+                        query = mapOf("category" to text("FlexibleSaving")),
+                        items = "result.list",
+                        window = bybitWindow(7, 720),
+                        paging = bybitPaging(100),
+                        ok = listOf(Condition(value = text("{retCode}"), isAny = listOf(text("0")))),
+                        rules =
+                            listOf(
+                                Rule(
+                                    conditions = listOf(Condition(value = text("{status}"), isAny = listOf(text("Success")), not = true)),
+                                    then = Then(skip = text("Not completed")),
+                                ),
+                                Rule(
+                                    then =
+                                        Then(
+                                            time = bybitTime("createdAt"),
+                                            description = text("Earn reward"),
+                                            lines =
+                                                mapOf(
+                                                    "own" to
+                                                        LinePart(
+                                                            standing = LineIs.OWN,
+                                                            account = named("Bybit"),
+                                                            asset = bybitAsset("coin"),
+                                                            amount = text("{amount}"),
+                                                        ),
+                                                    "other" to LinePart(standing = LineIs.CLAIMED, account = named("Bybit Earn Rewards")),
+                                                ),
+                                        ),
+                                ),
+                            ),
+                    ),
+                    bybitDerivatives("linear"),
+                    bybitDerivatives("inverse"),
+                ),
         )
-    }
-}

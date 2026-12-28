@@ -1,0 +1,8 @@
+-- What was added from the published catalogue, with the checksum of its file then, so that what changed since can be told
+-- apart. An asset list is a source, whose own checksum says the same.
+CREATE TABLE catalogue_added (
+    kind TEXT NOT NULL CHECK (kind IN ('STRATEGY', 'LOCATION')),
+    name TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(name)) > 0),
+    checksum TEXT NOT NULL CHECK (length(checksum) > 0),
+    PRIMARY KEY (kind, name)
+) WITHOUT ROWID;

@@ -1,299 +1,327 @@
 package com.moneymanager.ui.screens.transactions
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.moneymanager.compose.scrollbar.VerticalScrollbarForLazyList
-import com.moneymanager.domain.model.Account
-import com.moneymanager.domain.model.AccountId
-import com.moneymanager.domain.model.AssetId
-import com.moneymanager.domain.model.TransactionId
-import com.moneymanager.domain.model.TransferId
-import com.moneymanager.domain.repository.ExchangeOrderReadRepository
-import com.moneymanager.presenter.error.rememberFlowAsStateWithSchemaErrorHandling
-import com.moneymanager.presenter.error.rememberSchemaAwareCoroutineScope
-import com.moneymanager.presenter.transactions.TransactionsEvent
-import com.moneymanager.presenter.transactions.TransactionsModel
-import com.moneymanager.ui.util.ScreenSizeClass
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
+import com.moneymanager.presenter.core.NotCountedRef
+import com.moneymanager.presenter.core.TransactionRef
+import com.moneymanager.presenter.parts.PageAction
+import com.moneymanager.presenter.parts.Standing
+import com.moneymanager.presenter.parts.TypedAmount
+import com.moneymanager.presenter.parts.dateText
+import com.moneymanager.presenter.parts.typedAmount
+import com.moneymanager.presenter.parts.typedDate
+import com.moneymanager.presenter.transactions.ADDING
+import com.moneymanager.presenter.transactions.Choices
+import com.moneymanager.presenter.transactions.ListModel
+import com.moneymanager.presenter.transactions.ListWindow
+import com.moneymanager.presenter.transactions.MANY
+import com.moneymanager.presenter.transactions.RowModel
+import com.moneymanager.presenter.transactions.TransactionPages
+import com.moneymanager.presenter.transactions.filterChips
+import com.moneymanager.query.AttributeFilter
+import com.moneymanager.query.CategoryFilter
+import com.moneymanager.query.TransactionFilter
+import com.moneymanager.ui.components.AboveList
+import com.moneymanager.ui.components.AppliedFilter
+import com.moneymanager.ui.components.Empty
+import com.moneymanager.ui.components.FilterBar
+import com.moneymanager.ui.components.ListRow
+import com.moneymanager.ui.components.Notice
+import com.moneymanager.ui.components.PageHeading
+import com.moneymanager.ui.components.PickerButton
+import com.moneymanager.ui.components.PickerRow
+import com.moneymanager.ui.components.PickerRows
+import com.moneymanager.ui.components.RowList
+import com.moneymanager.ui.components.Theme
+import com.moneymanager.ui.components.Words
+import com.moneymanager.ui.foundation.PageRead
+import com.moneymanager.ui.foundation.PaneScope
+import com.moneymanager.ui.foundation.ReadContent
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
-/** The loaded rows: centres on the transfer jumped to, then pages both ways as they are scrolled. */
 @Composable
-internal fun TransactionsList(
-    model: TransactionsModel,
-    displayedLines: List<TransactionLine>,
-    scrollToTransferId: TransferId?,
-    selectedAssetState: MutableState<AssetId?>,
-    highlightedTransactionState: MutableState<TransactionId?>,
-    accounts: List<Account>,
-    screenSizeClass: ScreenSizeClass,
-    actions: TransactionRowActions,
+internal fun PaneScope.TransactionsList(
+    pages: TransactionPages,
+    chosenFilter: TransactionFilter,
+    onFilter: (TransactionFilter) -> Unit,
+    choosing: Choosing? = null,
+    at: Long? = null,
 ) {
-    var selectedAssetId by selectedAssetState
-    var highlightedTransactionId by highlightedTransactionState
-    val runningBalances = model.rows
-    val isLoadingPage = model.extending
-    val eventSink = model.eventSink
-    // The collectors below outlive a recomposition, so they read the model through this, never the one they started with.
-    val latestModel by rememberUpdatedState(model)
-    // Coroutine scope for scroll animations
-    val scrollScope = rememberSchemaAwareCoroutineScope()
-    val listState = rememberLazyListState()
+    val filter = chosenFilter.copy(people = people)
+    var window by rememberSaveable(stateSaver = WindowSaver) { mutableStateOf(ListWindow(at = at)) }
+    // The payments that are chosen to be changed together, or null while none is being chosen.
+    var picked by remember { mutableStateOf<Set<Long>?>(null) }
+    val open = (chosen as? TransactionRef)?.transaction
 
-    // Scroll to specific transaction if requested. The scroll must run exactly once per
-    // target: keying on the load generation re-fires the effect after each first-page
-    // (re)load — including the currency-filtered reload the first pass triggers — while
-    // pagination prepends/appends don't re-fire it, so they can't yank the viewport back
-    // to the anchor. The latch stops later reloads (e.g. after edits) from re-centering.
-    var hasScrolledToTarget by remember(scrollToTransferId) { mutableStateOf(false) }
-    LaunchedEffect(scrollToTransferId, model.generation) {
-        if (hasScrolledToTarget) return@LaunchedEffect
-        scrollToTransferId?.let { targetTransferId ->
-            // Set highlighted transaction (TransferId implements TransactionId)
-            highlightedTransactionId = targetTransferId
-
-            // First find the transaction in unfiltered list to get its currency
-            val transaction = runningBalances.find { it.transactionId.id == targetTransferId.id }
-            if (transaction == null) {
-                // Absent from a fully loaded page means it doesn't exist in this account;
-                // latch anyway so pagination (gated on the latch) isn't blocked forever.
-                if (!isLoadingPage && runningBalances.isNotEmpty()) {
-                    hasScrolledToTarget = true
-                }
-                return@let
-            }
-
-            // Set currency filter to match the transaction; that reloads the page, so the
-            // centering scroll happens on the next pass over the filtered list
-            val targetAssetId = transaction.transactionAmount.asset.id
-            if (selectedAssetId != targetAssetId) {
-                selectedAssetId = targetAssetId
-                return@let
-            }
-
-            // Find the index in the list the LazyColumn actually renders (currency-filtered
-            // pages minus hidden excluded rows) so the centering lands on the right row
-            val index =
-                displayedLines
-                    .map { it.row }
-                    .filter {
-                        it.transactionAmount.asset.id == transaction.transactionAmount.asset.id
-                    }.indexOfFirst { it.transactionId.id == targetTransferId.id }
-
-            if (index < 0) {
-                // The target is loaded but not rendered (e.g. in another currency's page)
-                // — give up so pagination (gated on the latch) isn't blocked.
-                hasScrolledToTarget = true
-                return@let
-            }
-            // Centre the target in the viewport instead of pinning it to the very top.
-            // animateScrollToItem places the item's top at viewport top + scrollOffset, so a
-            // negative offset of (half viewport - half row) drops it to the middle. Wait for
-            // the list to be measured first, otherwise viewportSize is still 0.
-            val viewportHeight =
-                snapshotFlow { listState.layoutInfo.viewportSize.height }.first { it > 0 }
-            val rowHeight =
-                listState.layoutInfo.visibleItemsInfo
-                    .firstOrNull()
-                    ?.size ?: 0
-            val centeringOffset = -(viewportHeight / 2 - rowHeight / 2)
-            try {
-                listState.animateScrollToItem(index, centeringOffset)
-            } finally {
-                // Latch even when the animation is cancelled (e.g. the user grabs the
-                // list), otherwise auto-pagination would stay gated forever.
-                hasScrolledToTarget = true
-            }
-        }
+    fun narrow(next: TransactionFilter) {
+        // A list that is widened opens at the payment that is in sight, to show what is around it.
+        window = ListWindow(at = open.takeIf { chosenFilter.widenedBy(next) })
+        picked = picked?.let { emptySet() }
+        onFilter(next)
     }
-
-    // While a target scroll is pending, the list sits at position 0 (near the trigger
-    // thresholds) and a prepend would shift item indices under the in-flight centering
-    // animation, so hold off auto-pagination until the anchor scroll has run.
-    val anchorScrollPending = scrollToTransferId != null && !hasScrolledToTarget
-
-    // Trigger pagination when user scrolls near the end.
-    // The loading/hasMore flags must NOT be keys of these effects: a page load flips them, and a key
-    // change restarts the effect, which a slow query could then cancel on every retry. The model is
-    // snapshot state, so the collect body reads its current values without them being keys.
-    LaunchedEffect(listState, anchorScrollPending) {
-        if (anchorScrollPending) return@LaunchedEffect
-        snapshotFlow {
-            val layoutInfo = listState.layoutInfo
-            val lastVisibleIndex = layoutInfo.visibleItemsInfo.lastOrNull()?.index
-            lastVisibleIndex?.let { it to layoutInfo.totalItemsCount }
-        }.collect { indexAndCount ->
-            val [lastVisibleIndex, totalItemsCount] = indexAndCount ?: return@collect
-            // Load more when within 10 items of the end
-            if (lastVisibleIndex >= totalItemsCount - 10 &&
-                !latestModel.extending &&
-                latestModel.hasOlder
-            ) {
-                eventSink(TransactionsEvent.LoadOlder)
-            }
-        }
-    }
-
-    // Trigger backward pagination when user scrolls near the beginning
-    LaunchedEffect(listState, anchorScrollPending) {
-        if (anchorScrollPending) return@LaunchedEffect
-        snapshotFlow {
-            val firstVisibleItem = listState.layoutInfo.visibleItemsInfo.firstOrNull()
-            firstVisibleItem?.index
-        }.collect { firstVisibleIndex ->
-            // Load previous when within 5 items of the start
-            val nearStart = firstVisibleIndex != null && firstVisibleIndex <= 5
-            if (nearStart && !latestModel.extending && latestModel.hasNewer) {
-                eventSink(TransactionsEvent.LoadNewer)
-            }
-        }
-    }
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.testTag("accountTransactionsList"),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(
-                items = displayedLines,
-                // A same-account trade whose legs aren't both loaded yet still has a line per asset, so the asset
-                // code keeps their keys unique.
-                key = { "${it.row.transactionId}-${it.row.accountId}-${it.row.transactionAmount.asset.code}" },
-            ) { line ->
-                val runningBalance = line.row
-                AccountTransactionCard(
-                    runningBalance = runningBalance,
-                    counterBalance = line.counterBalance,
-                    accounts = accounts,
-                    screenSizeClass = screenSizeClass,
-                    isHighlighted = highlightedTransactionId == runningBalance.transactionId,
-                    onEditClick = actions.onEditClick,
-                    onEditTradeClick = actions.onEditTradeClick,
-                    onAuditClick = actions.onAuditClick,
-                    onDeleteClick = actions.onDeleteClick,
-                    onOrderLinkClick = actions.onOrderLinkClick,
-                    loadBreakdown = actions.loadBreakdown,
-                    onBreakDownClick = actions.onBreakDownClick,
-                    onFeeLinkClick = { linkedTransferId ->
-                        val targetIndex =
-                            displayedLines.indexOfFirst { it.row.transactionId.id == linkedTransferId.id }
-                        if (targetIndex < 0) {
-                            // The linked transfer isn't in the current list (different account/currency,
-                            // or not yet loaded): navigate, which loads its page and scrolls to it.
-                            actions.onFeeLinkClick(linkedTransferId)
-                        } else {
-                            // It's in this list: just move the highlight. Only scroll when it's
-                            // off-screen — if it's already visible, leave the scroll position alone.
-                            highlightedTransactionId = linkedTransferId
-                            val alreadyVisible =
-                                listState.layoutInfo.visibleItemsInfo.any { it.index == targetIndex }
-                            if (!alreadyVisible) {
-                                scrollScope.launch {
-                                    val viewportHeight = listState.layoutInfo.viewportSize.height
-                                    val rowHeight =
-                                        listState.layoutInfo.visibleItemsInfo
-                                            .firstOrNull()
-                                            ?.size ?: 0
-                                    listState.animateScrollToItem(targetIndex, -(viewportHeight / 2 - rowHeight / 2))
-                                }
-                            }
-                        }
-                    },
-                    onAccountClick = { clickedAccountId ->
-                        highlightedTransactionId = runningBalance.transactionId
-                        selectedAssetId = runningBalance.transactionAmount.asset.id
-
-                        // Notify parent to switch to the clicked account
-                        actions.onAccountIdChange(clickedAccountId)
-
-                        // Navigate to the clicked account (adds to navigation history),
-                        // scrolling to this same transfer as seen from the other account's side.
-                        val clickedAccount = accounts.find { it.id == clickedAccountId }
-                        if (clickedAccount != null) {
-                            actions.onAccountClick(
-                                clickedAccountId,
-                                clickedAccount.name,
-                                runningBalance.transactionAmount.asset.id,
-                                TransferId(runningBalance.transactionId.id),
-                            )
-                        }
-                    },
-                )
-            }
-
-            // Loading indicator at bottom
-            if (isLoadingPage && model.hasOlder) {
-                item {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            strokeWidth = 2.dp,
+    val listed by read(pages, filter, window) { filter to pages.list.read(filter, window) }
+    val totals by read(pages, filter) { pages.list.totals(filter) }
+    val choices by read(pages) { pages.choices() }
+    val known = (choices as? PageRead.Ready)?.value ?: Choices()
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp)) {
+        AboveList {
+            val selected = picked
+            if (selected != null) {
+                SelectionBar(pages, filter, known, selected, onPick = { picked = it })
+            } else {
+                val actions =
+                    if (choosing != null) {
+                        listOf(choosing.cancel)
+                    } else {
+                        listOf(
+                            PageAction("Add", writes = true) { open(PaymentFormRef(null)) },
+                            PageAction("Select") { picked = emptySet() },
                         )
                     }
-                }
+                PageHeading(choosing?.title ?: "Transactions", actions = actions, back = back)
+            }
+            FilterBar(
+                chosenFilter.text,
+                onSearch = { narrow(chosenFilter.copy(text = it)) },
+                hint = "Search or filter…",
+                applied = filterChips(chosenFilter, known).map { chip -> AppliedFilter(chip.label) { narrow(chip.without) } },
+            ) {
+                FilterChoices(chosenFilter, known, ::narrow)
+            }
+            ReadContent(totals) { Words(it, style = Theme.type.small, color = Theme.colours.quiet) }
+            if (choosing == null) SaveNotices(pages)
+        }
+        ReadContent(listed) { [readFor, model] ->
+            // A list read for another filter starts afresh: at its top, or at the payment that it was opened at.
+            key(readFor) {
+                Rows(
+                    pages,
+                    choosing?.let { picking -> model.without(picking.besides) } ?: model,
+                    choosing,
+                    narrowed = chosenFilter != TransactionFilter() || people.isNotEmpty(),
+                    at = window.at,
+                    picked = picked,
+                    onPick = { id -> picked = picked?.let { if (id in it) it - id else it + id } },
+                    onWindow = { window = it },
+                    onClear = { narrow(TransactionFilter()) },
+                )
             }
         }
-        VerticalScrollbarForLazyList(
-            lazyListState = listState,
-            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+    }
+}
+
+/** The payments that another can be chosen from: not itself, and only those that are counted. */
+private fun ListModel.without(besides: Long): ListModel = copy(rows = rows.filterNot { it.waiting || it.id == besides })
+
+/** Whether something that narrowed this list doesn't narrow [next]. */
+private fun TransactionFilter.widenedBy(next: TransactionFilter): Boolean =
+    filterChips(next, Choices()).size < filterChips(this, Choices()).size
+
+private val WindowSaver =
+    listSaver<ListWindow, Any?>(
+        save = { listOf(it.top, it.size, it.further, it.at) },
+        restore = { ListWindow(it[0] as String?, it[1] as Int, it[2] as Int, it[3] as Long?) },
+    )
+
+@Composable
+private fun PaneScope.Rows(
+    pages: TransactionPages,
+    model: ListModel,
+    choosing: Choosing?,
+    narrowed: Boolean,
+    at: Long?,
+    picked: Set<Long>?,
+    onPick: (Long) -> Unit,
+    onWindow: (ListWindow) -> Unit,
+    onClear: () -> Unit,
+) {
+    val saves by pages.saves.state.collectAsState()
+    model.lookedTo?.let { looked ->
+        Notice("Looked back to $looked", action = model.further?.let { PageAction("Look further") { onWindow(it) } })
+    }
+    val marked =
+        when {
+            choosing != null || picked != null -> null
+            chosen is NotCountedRef -> -(chosen as NotCountedRef).record
+            else -> (chosen as? TransactionRef)?.transaction ?: at
+        }
+
+    fun choose(row: RowModel) {
+        when {
+            row.waiting -> if (picked == null) open(NotCountedRef(row.id))
+            picked != null -> onPick(row.id)
+            choosing != null -> choosing.onChoose(row.id)
+            else -> open(TransactionRef(row.id))
+        }
+    }
+    if (model.rows.isEmpty() && model.older == null && model.lookedTo == null) {
+        if (narrowed) {
+            val without by read(pages, people) { pages.list.unfiltered(people) }
+            val count = (without as? PageRead.Ready)?.value
+            Empty(
+                listOfNotNull("Nothing fits", count).joinToString(". "),
+                actions = listOf(PageAction("Show everything", run = onClear)),
+            )
+        } else {
+            Empty("Nothing has been added", actions = listOf(PageAction("Add a payment", writes = true) { open(PaymentFormRef(null)) }))
+        }
+        return
+    }
+    RowList(
+        model.rows,
+        key = { it.key },
+        heading = { it.date },
+        chosen = marked,
+        // The arrow keys move the chosen row, of which there is none while many are chosen.
+        onChoose = if (picked == null) ::choose else null,
+        onNearStart = { model.newer?.let(onWindow) },
+        onNearEnd = { model.older?.let(onWindow) },
+    ) { row ->
+        ListRow(
+            row.name,
+            about = row.note,
+            standing = Standing.DIFFERS.takeIf { row.waiting },
+            amounts = row.amounts,
+            note =
+                when {
+                    row.waiting -> "Not counted yet"
+                    row.id in saves.saving -> "Saving"
+                    else -> ""
+                },
+            struck = row.struck,
+            chosen = marked == row.key,
+            ticked = picked?.takeUnless { row.waiting }?.contains(row.id),
+            onClick = { choose(row) },
         )
     }
 }
 
-/** Exchange accounts with imported orders get a shortcut to the per-account Orders list. */
+/** What has come of the saves: one that couldn't be done, and the undo of the last. */
 @Composable
-internal fun OrdersShortcut(
-    exchangeOrderRepository: ExchangeOrderReadRepository,
-    selectedAccountId: AccountId,
-    allAccounts: List<Account>,
-    onOrdersClick: (AccountId, String) -> Unit,
-) {
-    val orderCount by rememberFlowAsStateWithSchemaErrorHandling(selectedAccountId, initial = 0L) {
-        exchangeOrderRepository.countOrdersByAccount(selectedAccountId)
-    }
-    if (orderCount > 0) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            TextButton(
-                onClick = {
-                    val name = allAccounts.firstOrNull { it.id == selectedAccountId }?.name.orEmpty()
-                    onOrdersClick(selectedAccountId, name)
+private fun PaneScope.SaveNotices(pages: TransactionPages) {
+    val saves by pages.saves.state.collectAsState()
+    if (ADDING in saves.saving || MANY in saves.saving) Words("Saving", style = Theme.type.small, color = Theme.colours.quiet)
+    for ([key, reason] in saves.refused) {
+        // A change of many has no form to open again.
+        Notice(
+            "Couldn't save: $reason",
+            action =
+                PageAction(if (key == MANY) "Dismiss" else "Open again") {
+                    pages.saves.reopened(key)
+                    if (key != MANY) open(PaymentFormRef(key.takeIf { it != ADDING }))
                 },
-                modifier = Modifier.testTag("ordersButton"),
-            ) {
-                Text("Orders ($orderCount)")
-            }
-        }
+        )
+    }
+    if (saves.saved?.undo != null) Notice("Saved", action = PageAction("Undo", writes = true) { pages.saves.undo() })
+}
+
+@Composable
+private fun FilterChoices(
+    filter: TransactionFilter,
+    choices: Choices,
+    onFilter: (TransactionFilter) -> Unit,
+) {
+    val today =
+        Clock.System
+            .now()
+            .toLocalDateTime(TimeZoneContext.System.currentTimeZone())
+            .date
+    PickerButton("Account", { query ->
+        PickerRows(
+            choices.accounts.matching(query) { it.name }.map { account ->
+                PickerRow(account.name) { onFilter(filter.copy(account = account.key)) }
+            },
+        )
+    })
+    PickerButton("Asset", { query ->
+        PickerRows(
+            choices.assets.matching(query) { it.symbol }.map { asset ->
+                PickerRow(asset.symbol) { onFilter(filter.copy(asset = asset.key)) }
+            },
+        )
+    })
+    PickerButton("Category", { query ->
+        PickerRows(
+            choices.categories.matching(query) { it.name }.map { category ->
+                PickerRow(category.name) { onFilter(filter.copy(category = CategoryFilter.Of(category.id))) }
+            },
+            listOf(PickerRow("No category") { onFilter(filter.copy(category = CategoryFilter.None)) }),
+        )
+    })
+    PickerButton("Source", { query ->
+        PickerRows(
+            choices.sources.matching(query) { it.name }.map { source ->
+                PickerRow(source.name) { onFilter(filter.copy(source = source.id)) }
+            },
+        )
+    })
+    PickerButton("Date", { query -> dateRows(query, today, filter, onFilter) })
+    PickerButton("Amount", { query -> amountRows(query, filter, onFilter) })
+    PickerButton("Counted", {
+        PickerRows(listOf(PickerRow("Isn't counted") { onFilter(filter.copy(notCounted = true)) }))
+    })
+    if (choices.details.isNotEmpty()) {
+        PickerButton("Detail", { query ->
+            PickerRows(
+                choices.details.matching(query) { it }.map { name ->
+                    PickerRow(name) { onFilter(filter.copy(attribute = AttributeFilter(name))) }
+                },
+            )
+        })
     }
 }
+
+/** A date is typed into the menu, and then says whether it is where the list starts or ends. */
+private fun dateRows(
+    query: String,
+    today: LocalDate,
+    filter: TransactionFilter,
+    onFilter: (TransactionFilter) -> Unit,
+): PickerRows {
+    val date = typedDate(query, today) ?: return PickerRows(emptyList(), listOf(PickerRow("Type a date", closesMenu = false) {}))
+    return PickerRows(
+        listOf(
+            PickerRow("From ${dateText(date)}") { onFilter(filter.copy(from = date)) },
+            PickerRow("To ${dateText(date)}") { onFilter(filter.copy(to = date)) },
+            PickerRow("On ${dateText(date)}") { onFilter(filter.copy(from = date, to = date)) },
+        ),
+    )
+}
+
+private fun amountRows(
+    query: String,
+    filter: TransactionFilter,
+    onFilter: (TransactionFilter) -> Unit,
+): PickerRows {
+    val amount =
+        (typedAmount(query) as? TypedAmount.Amount)?.value
+            ?: return PickerRows(emptyList(), listOf(PickerRow("Type an amount", closesMenu = false) {}))
+    return PickerRows(
+        listOf(
+            PickerRow("Exactly $amount") { onFilter(filter.copy(atLeast = amount, atMost = amount)) },
+            PickerRow("At least $amount") { onFilter(filter.copy(atLeast = amount)) },
+            PickerRow("At most $amount") { onFilter(filter.copy(atMost = amount)) },
+        ),
+    )
+}
+
+internal fun <T> List<T>.matching(
+    query: String,
+    name: (T) -> String,
+): List<T> = filter { name(it).contains(query.trim(), ignoreCase = true) }

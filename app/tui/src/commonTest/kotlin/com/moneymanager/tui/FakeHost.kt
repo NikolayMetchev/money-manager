@@ -5,79 +5,129 @@ import com.jakewharton.mosaic.terminal.KeyboardEvent
 import com.jakewharton.mosaic.terminal.Terminal
 import com.jakewharton.mosaic.testing.TestMosaic
 import com.jakewharton.mosaic.testing.runMosaicTest
+import com.moneymanager.apiimporter.HttpTransport
+import com.moneymanager.credentialvault.UnlockRequest
+import com.moneymanager.credentialvault.VaultState
 import com.moneymanager.credentialvault.testing.InMemoryLocalSettings
-import com.moneymanager.credentialvault.testing.inMemoryCredentialVault
-import com.moneymanager.domain.model.AppVersion
-import com.moneymanager.domain.model.DbLocation
-import com.moneymanager.domain.model.importdirectory.ImportDirectory
-import com.moneymanager.importfilesource.ImportFileSource
-import com.moneymanager.importfilesource.ImportFileSourceFactory
-import com.moneymanager.importfilesource.localfolder.LocalFolderImportFileSource
-import com.moneymanager.remotestorage.sync.RemoteDatabaseController
-import com.moneymanager.session.DatabaseSession
-import com.moneymanager.session.DatabaseSessions
-import com.moneymanager.session.SessionImports
-import com.moneymanager.test.database.createTestDatabaseManager
+import com.moneymanager.di.createAppGraph
+import com.moneymanager.importer.finishSetup
+import com.moneymanager.presenter.core.DeviceMemory
+import com.moneymanager.presenter.core.LAST_PLACE
+import com.moneymanager.presenter.core.Place
+import com.moneymanager.remotestorage.sync.CloudAccount
+import com.moneymanager.remotestorage.testing.InMemoryCloud
+import com.moneymanager.test.database.TestLedgers
+import com.moneymanager.test.database.testLedgers
+import com.moneymanager.test.di.TemporaryPlaces
+import com.moneymanager.test.di.testAppParams
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 // Real time, not runTest's virtual clock: databases open on real dispatchers while the test waits for frames.
 
+/** Opens databases of the platform's own store, with everything beside them in memory. */
 internal class FakeHost(
-    private val startup: DbLocation?,
-    /** Closing this database fails, like a refused cloud upload. */
-    private val refuseClosing: DbLocation? = null,
-) : TuiSessionHost {
-    val vault = inMemoryCredentialVault()
-    private val sessions = DatabaseSessions(createTestDatabaseManager(), InMemoryLocalSettings(), vault)
-    val closed = mutableListOf<DbLocation>()
+    private val startup: TestLedgers?,
+    /** Closing this database reports a problem, as a refused cloud upload does. */
+    private val refuseClosing: String? = null,
+    /** Whether the databases have been through the wizard, which otherwise comes first. */
+    private val setUp: Boolean = true,
+    /** Where the person was last. */
+    startsAt: Place = Place.ACCOUNTS,
+    /** The cloud that databases and strategies can be kept in. */
+    private val account: CloudAccount? = null,
+    /** What the catalogue is read from. */
+    private val published: HttpTransport = HttpTransport { error("No server in this test") },
+) : TerminalHost {
+    val store = (startup ?: testLedgers()).store
+    private val settings = InMemoryLocalSettings().also { DeviceMemory(it).device[LAST_PLACE] = startsAt }
+    val inCloud = InMemoryCloud()
 
-    override suspend fun openStartup(): DatabaseSession? = startup?.let { sessions.open(it) }
+    /** Where databases that the app makes go, so that none is made in the app's own folder. */
+    val places = TemporaryPlaces()
 
-    override suspend fun open(location: DbLocation): DatabaseSession = sessions.open(location)
+    private val app =
+        createAppGraph(
+            testAppParams(
+                CoroutineScope(SupervisorJob()),
+                store,
+                settings = settings,
+                cloud = inCloud,
+                account = account,
+                places = places,
+                published = published,
+                deviceName = "This computer",
+                clock = Clock.System,
+            ),
+        )
+    val vault = app.vault
+    val closed = mutableListOf<String>()
 
-    override suspend fun close(session: DatabaseSession) {
-        session.database.close()
-        closed += session.location
-        check(session.location != refuseClosing) { "Didn't upload" }
-    }
+    override suspend fun withDatabase(
+        location: String?,
+        prompter: DialogPrompter,
+        use: suspend (OpenDatabase) -> Unit,
+    ): String? =
+        coroutineScope {
+            val wanted = location ?: checkNotNull(startup) { "No database to open" }.location
+            val opened = if (store.exists(wanted)) app.databases.open(wanted) else app.databases.create(wanted)
+            vault.bindToDatabase(opened.location)
+            if (setUp) opened.database.finishSetup()
+            val unlocking =
+                launch {
+                    vault.unlockRequest.filterNotNull().collect { request: UnlockRequest ->
+                        val password = prompter.secret(request.reason)
+                        val state = vault.state.value
+                        when {
+                            password == null -> vault.cancelUnlockRequest()
+                            state is VaultState.NoFile -> vault.create(state.path, password)
+                            else -> vault.unlock(password)
+                        }
+                    }
+                }
+            try {
+                use(OpenDatabase(app) { })
+            } finally {
+                unlocking.cancel()
+                closed += opened.location
+                app.databases.close()
+            }
+            "Didn't upload".takeIf { opened.location == refuseClosing }
+        }
 
-    override suspend fun reload(session: DatabaseSession): DatabaseSession = error("No cloud copy in these tests")
-
-    override val remote: RemoteDatabaseController? = null
-
-    override val appVersion = AppVersion("9.9.9-test")
-
-    override fun imports(session: DatabaseSession): SessionImports = SessionImports(session.services, vault, LocalFolders)
-
-    override suspend fun answerVaultRequests() = awaitCancellation()
-
-    override fun suggestedDatabase(): String? = null
+    override fun suggested(): String? = null
 }
 
-/** Opens local import folders, the only kind a test adds. */
-internal object LocalFolders : ImportFileSourceFactory {
-    override suspend fun create(directory: ImportDirectory): ImportFileSource = LocalFolderImportFileSource(directory.folderRef)
-}
-
-internal fun tui(
-    startup: DbLocation?,
-    screens: List<TuiScreen>,
-    test: suspend TestMosaic<String>.(FakeHost, TuiController) -> Unit,
+/** Runs the terminal on [startup] in a screen wide enough for a whole test database path. */
+internal fun terminal(
+    startup: TestLedgers?,
+    setUp: Boolean = true,
+    startsAt: Place = Place.ACCOUNTS,
+    account: CloudAccount? = null,
+    published: HttpTransport? = null,
+    test: suspend TestMosaic<String>.(FakeHost, TerminalController) -> Unit,
 ) = runBlocking {
     val scope = this
-    val host = FakeHost(startup)
-    val controller = TuiController(host)
+    val host =
+        if (published == null) {
+            FakeHost(startup, setUp = setUp, startsAt = startsAt, account = account)
+        } else {
+            FakeHost(startup, setUp = setUp, startsAt = startsAt, account = account, published = published)
+        }
+    val controller = TerminalController(host)
     runMosaicTest {
-        // Wide enough for a whole test database path (native ones are long).
         state.size.value = Terminal.Size(columns = 240, rows = 24)
         val running = scope.launch { controller.run() }
-        setContentAndSnapshot { TuiApp(controller, screens, host.vault) }
+        setContentAndSnapshot { TerminalApp(controller) }
         try {
             test(host, controller)
         } finally {
@@ -123,6 +173,12 @@ internal suspend fun TestMosaic<String>.pressCtrl(key: Char) {
 internal suspend fun TestMosaic<String>.type(text: String) = text.forEach { press(it.toString()) }
 
 /**
+ * How long to wait for a redraw. A key that changes nothing on screen waits all of it, and most of the time the tests
+ * take is spent there. Too short and the screen is read before the key has taken hold, so it differs by platform.
+ */
+internal expect val redrawWait: Duration
+
+/**
  * The screen once it matches [until]; fails with the last screen after a while. Generous, since creating a test
  * database on a loaded CI runner (Windows native especially) can take over ten seconds, and a pass returns at once.
  */
@@ -130,7 +186,7 @@ internal suspend fun TestMosaic<String>.screen(until: (String) -> Boolean = { tr
     val deadline = TimeSource.Monotonic.markNow() + 30.seconds
     var last =
         try {
-            awaitSnapshot(200.milliseconds)
+            awaitSnapshot(redrawWait)
         } catch (_: TimeoutCancellationException) {
             draw().render(AnsiLevel.NONE, false)
         }
@@ -138,7 +194,7 @@ internal suspend fun TestMosaic<String>.screen(until: (String) -> Boolean = { tr
         check(deadline.hasNotPassedNow()) { "Timed out waiting for the screen. It shows:\n$last" }
         last =
             try {
-                awaitSnapshot(200.milliseconds)
+                awaitSnapshot(redrawWait)
             } catch (_: TimeoutCancellationException) {
                 last
             }

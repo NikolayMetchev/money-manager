@@ -1,45 +1,52 @@
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
-# gazelle:kmp_targets android web
-# The Settings screen's "Generate sample data" is the only user, so nothing else builds on it.
-# gazelle:kmp_visibility //app/ui/settings:__pkg__
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 
 kmp_library(
     name = "sampledata",
     android = True,
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
-    visibility = ["//app/ui/settings:__pkg__"],
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    visibility = ["//visibility:public"],
     web_targets = [
         "wasmJs",
         "js",
     ],
     deps = [
+        "//app/apiimporter",
+        "//app/csvimporter",
+        "//app/db/core",
         "//app/importengineapi",
+        "//app/importer",
         "//app/model/core",
-        "//app/model/repository/read",
+        "//app/model/rules",
+        "//app/strategies",
+        "//app/strategycatalog",
+        "//app/tasks",
         "//utils/bigdecimal",
-        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:sqldelight_async_extensions",
     ],
 )
 
 kmp_test(
     name = "test",
-    android = True,
     associate = ":sampledata",
-    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
-    web_targets = [
-        "wasmJs",
-        "js",
-    ],
-    deps = [
-        "//app/importengineapi",
-        "//app/model/core",
-        "//app/model/repository/read",
-        "//app/tasks",
+    jvm_deps = [
         "//bazel/kmp/deps:kotlin_test",
-        "//utils/bigdecimal",
-        "@maven_kmp//:kotlinx_coroutines_core",
+        "//app/db/core",
         "@maven_kmp//:kotlinx_coroutines_test",
+        "//app/importer",
+        "@maven_kmp//:sqldelight_async_extensions",
+        "//app/tasks",
+        "//utils/bigdecimal",
+        "//test/app/db/read",
     ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
 )

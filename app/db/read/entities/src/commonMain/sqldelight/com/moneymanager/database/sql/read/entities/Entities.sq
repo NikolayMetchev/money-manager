@@ -1,0 +1,388 @@
+
+entityName:
+SELECT name FROM entity WHERE id = ?;
+
+ownersOf:
+SELECT person_id, fact_id FROM account_owner WHERE account_id = ? ORDER BY person_id, fact_id;
+
+throughPatterns:
+SELECT account_id, pattern, fact_id FROM account_through ORDER BY account_id, fact_id;
+
+namesOf:
+SELECT name_key, name, fact_id FROM entity_name WHERE entity_id = ? ORDER BY fact_id;
+
+identifiersOf:
+SELECT entity_identifier.type_id, entity_identifier.value AS identifier_value, fact_id, entity_identifier_type.shareable
+FROM entity_identifier JOIN entity_identifier_type ON entity_identifier_type.id = entity_identifier.type_id
+WHERE entity_id = ? ORDER BY fact_id;
+
+activeMerges:
+SELECT entity_id, into_entity_id FROM entity_merge ORDER BY entity_id;
+
+namePatterns:
+SELECT entity_id, pattern FROM entity_name_pattern WHERE kind = ? ORDER BY pattern;
+
+entityKind:
+SELECT kind FROM entity WHERE id = ?;
+
+identifierType:
+SELECT * FROM entity_identifier_type WHERE kind = ? AND name = ?;
+
+recordEntity:
+SELECT entity_id FROM entity_record_entity WHERE entity_record_id = ?;
+
+factSources:
+SELECT entity_record.source_id FROM entity_record_fact
+JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
+WHERE entity_record_fact.id = ?;
+
+identityReports:
+SELECT active_entity_record.id, active_entity_record.source_id, active_entity_record.kind, source.produced_at,
+    entity_record_entity.entity_id AS previous_entity_id, typed_entity_record.entity_id AS typed_entity_id,
+    source_institution.institution,
+    EXISTS (SELECT 1 FROM source_catalog WHERE source_catalog.source_id = active_entity_record.source_id) AS catalog,
+    (EXISTS (SELECT 1 FROM record_line_account_record JOIN record_line ON record_line.id = record_line_account_record.record_line_id
+        WHERE record_line_account_record.account_record_id = active_entity_record.id AND record_line.standing = 'OWN')
+    OR EXISTS (SELECT 1 FROM record_line_asset_record JOIN record_line ON record_line.id = record_line_asset_record.record_line_id
+        WHERE record_line_asset_record.asset_record_id = active_entity_record.id AND record_line.standing = 'OWN')) AS from_own_line
+FROM active_entity_record JOIN source ON source.id = active_entity_record.source_id
+LEFT JOIN entity_record_entity ON entity_record_entity.entity_record_id = active_entity_record.id
+LEFT JOIN typed_entity_record ON typed_entity_record.entity_record_id = active_entity_record.id
+LEFT JOIN source_institution ON source_institution.source_id = active_entity_record.source_id
+WHERE active_entity_record.kind = :kind
+-- A comparison names its own accounts and people, but the assets it names are the ones we know, so it is compared by them.
+AND (:kind = 'ASSET' OR NOT EXISTS (SELECT 1 FROM source_comparison WHERE source_comparison.source_id = active_entity_record.source_id))
+ORDER BY active_entity_record.id;
+
+identityReportNames:
+SELECT entity_record_fact.entity_record_id, entity_record_name.name, entity_record_name.name_key
+FROM entity_record_fact JOIN entity_record_name ON entity_record_name.fact_id = entity_record_fact.id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+WHERE active_entity_record.kind = ? ORDER BY entity_record_fact.id;
+
+identityReportIdentifiers:
+SELECT entity_record_fact.entity_record_id, entity_identifier_type.id AS type_id,
+    entity_identifier_type.name AS identifier_type, entity_identifier_type.shareable, entity_record_identifier.value AS identifier_value,
+    EXISTS (SELECT 1 FROM asset_provider_code_type WHERE asset_provider_code_type.type_id = entity_identifier_type.id) AS provider_code
+FROM entity_record_fact JOIN entity_record_identifier ON entity_record_identifier.fact_id = entity_record_fact.id
+JOIN entity_identifier_type ON entity_identifier_type.id = entity_record_identifier.type_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+WHERE active_entity_record.kind = ? ORDER BY entity_record_fact.id;
+
+identityReportOwners:
+SELECT entity_record_fact.entity_record_id, account_record_owner.person_record_id FROM account_record_owner
+JOIN entity_record_fact ON entity_record_fact.id = account_record_owner.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+ORDER BY entity_record_fact.id;
+
+-- Without the ways that a person refused. A record is about the account refused them if it was taken to be it, or shares a
+-- name or an identifier with it.
+identityReportThrough:
+SELECT entity_record_fact.entity_record_id, account_record_through.pattern FROM account_record_through
+JOIN entity_record_fact ON entity_record_fact.id = account_record_through.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+WHERE NOT EXISTS (
+    SELECT 1 FROM decision_account_not_through AS refused
+    JOIN decision_in_force ON decision_in_force.decision_id = refused.decision_id
+    WHERE refused.pattern = account_record_through.pattern AND (
+        EXISTS (
+            SELECT 1 FROM entity_record_entity
+            WHERE entity_record_entity.entity_record_id = active_entity_record.id AND entity_record_entity.entity_id = refused.account_id
+        )
+        OR EXISTS (
+            SELECT 1 FROM entity_record_fact AS said
+            JOIN entity_record_name ON entity_record_name.fact_id = said.id
+            JOIN entity_name ON entity_name.name_key = entity_record_name.name_key
+            WHERE said.entity_record_id = active_entity_record.id AND entity_name.entity_id = refused.account_id
+        )
+        OR EXISTS (
+            SELECT 1 FROM entity_record_fact AS said
+            JOIN entity_record_identifier ON entity_record_identifier.fact_id = said.id
+            JOIN entity_identifier ON entity_identifier.type_id = entity_record_identifier.type_id
+                AND entity_identifier.value = entity_record_identifier.value
+            WHERE said.entity_record_id = active_entity_record.id AND entity_identifier.entity_id = refused.account_id
+        )
+    )
+)
+ORDER BY entity_record_fact.id;
+
+typedThroughFacts:
+SELECT account_record_through.fact_id FROM typed_entity_record
+JOIN active_entity_record ON active_entity_record.id = typed_entity_record.entity_record_id
+JOIN entity_record_fact ON entity_record_fact.entity_record_id = active_entity_record.id
+JOIN account_record_through ON account_record_through.fact_id = entity_record_fact.id
+WHERE typed_entity_record.entity_id = ? AND account_record_through.pattern = ?;
+
+throughSaidBySources:
+SELECT COUNT(*) FROM account_record_through
+JOIN entity_record_fact ON entity_record_fact.id = account_record_through.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+JOIN entity_record_entity ON entity_record_entity.entity_record_id = active_entity_record.id
+WHERE entity_record_entity.entity_id = ? AND account_record_through.pattern = ?
+AND NOT EXISTS (SELECT 1 FROM typed_entity_record WHERE typed_entity_record.entity_record_id = active_entity_record.id);
+
+institutionNames:
+SELECT institution, name_key, entity_id FROM institution_entity_name WHERE kind = ? ORDER BY institution, name_key;
+
+chosenEntityNames:
+SELECT decision_entity_name.entity_id, decision_entity_name.name_key FROM decision_entity_name
+JOIN decision_in_force ON decision_in_force.decision_id = decision_entity_name.decision_id
+JOIN entity ON entity.id = decision_entity_name.entity_id WHERE entity.kind = ?
+AND NOT EXISTS (
+    SELECT 1 FROM decision_entity_name AS newer JOIN decision_in_force AS newer_active ON newer_active.decision_id = newer.decision_id
+    WHERE newer.entity_id = decision_entity_name.entity_id AND newer.decision_id > decision_entity_name.decision_id
+)
+ORDER BY decision_entity_name.entity_id;
+
+-- An entity gone in this change: its last shown name was taken away, and not replaced.
+entitiesGoneInChange:
+SELECT DISTINCT entity_id FROM entity_history
+WHERE change_id = :change_id AND fact = 'SHOWN_NAME' AND action = 'REMOVED'
+AND NOT EXISTS (SELECT 1 FROM entity WHERE entity.id = entity_history.entity_id)
+-- A fee account that went because another was chosen in its place: undoing opens one again if a fee needs it.
+AND NOT EXISTS (
+    SELECT 1 FROM entity_history AS replaced
+    JOIN entity_history AS chosen ON chosen.entity_id = replaced.entity_id AND chosen.change_id = replaced.change_id
+    WHERE replaced.change_id = :change_id AND replaced.fact = 'FEE_ACCOUNT' AND replaced.action = 'REMOVED'
+        AND chosen.fact = 'FEE_ACCOUNT' AND chosen.action = 'ADDED' AND replaced.value = CAST(entity_history.entity_id AS TEXT)
+);
+
+-- What was set about an entity in this change: what it has only one of. In the order it was written.
+settingsOfChange:
+SELECT entity_id, fact, label, action, value FROM entity_history
+WHERE change_id = ? AND fact IN ('LOCATION', 'FEE_ACCOUNT', 'ATTRIBUTE', 'FAVOURITE')
+AND NOT EXISTS (SELECT 1 FROM entity_history_source WHERE entity_history_source.entity_history_id = entity_history.id)
+AND EXISTS (SELECT 1 FROM entity WHERE entity.id = entity_history.entity_id)
+ORDER BY entity_history.id;
+
+-- The accounts that the person owns only by what was typed in this change.
+ownershipsTypedInChange:
+SELECT COUNT(*) FROM account_owner
+JOIN entity_record_fact ON entity_record_fact.id = account_owner.fact_id
+JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
+JOIN change_source ON change_source.source_id = entity_record.source_id
+WHERE account_owner.person_id = ? AND change_source.change_id = ?;
+
+-- When an entity was first shown, which is the change that made it.
+entityMadeBy:
+SELECT MIN(change_id) FROM entity_history WHERE entity_id = ? AND fact = 'SHOWN_NAME';
+
+-- What a person took away from an entity in this change. What a source said, or stopped saying, names the source.
+factsTakenAwayInChange:
+SELECT entity_id, fact, label, value FROM entity_history
+WHERE change_id = ? AND action = 'REMOVED' AND fact IN ('NAME', 'IDENTIFIER', 'OWNER', 'THROUGH')
+AND NOT EXISTS (SELECT 1 FROM entity_history_source WHERE entity_history_source.entity_history_id = entity_history.id)
+AND EXISTS (SELECT 1 FROM entity WHERE entity.id = entity_history.entity_id)
+ORDER BY entity_history.id;
+
+-- The entities that a person created in this change and that nobody has said anything about since.
+entitiesOnlyTypedInChange:
+SELECT entity.id FROM entity
+WHERE :change_id = (SELECT MIN(entity_history.change_id) FROM entity_history
+    WHERE entity_history.entity_id = entity.id AND entity_history.fact = 'SHOWN_NAME')
+AND EXISTS (SELECT 1 FROM typed_entity_record WHERE typed_entity_record.entity_id = entity.id)
+AND NOT EXISTS (
+    SELECT 1 FROM entity_record_entity
+    JOIN entity_record ON entity_record.id = entity_record_entity.entity_record_id
+    WHERE entity_record_entity.entity_id = entity.id AND NOT EXISTS (
+        SELECT 1 FROM change_source
+        WHERE change_source.source_id = entity_record.source_id AND change_source.change_id = :change_id
+            AND EXISTS (SELECT 1 FROM typed_entity_record WHERE typed_entity_record.entity_record_id = entity_record.id)
+    )
+)
+ORDER BY entity.id;
+
+entitiesOfKind:
+SELECT entity.id, entity.name FROM entity WHERE kind = ? ORDER BY id;
+
+lineAccountReports:
+SELECT record_line_account_record.record_line_id, record_line_account_record.account_record_id
+FROM record_line_account_record JOIN record_line ON record_line.id = record_line_account_record.record_line_id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = record_line.source_id)
+ORDER BY record_line_account_record.record_line_id;
+
+unusedAccountPeople:
+SELECT entity.id FROM entity WHERE kind IN ('ACCOUNT', 'PERSON')
+AND NOT EXISTS (SELECT 1 FROM entity_record_entity WHERE entity_id = entity.id)
+AND NOT EXISTS (SELECT 1 FROM typed_entity_record WHERE entity_id = entity.id)
+AND NOT EXISTS (SELECT 1 FROM record_line_account WHERE account_id = entity.id)
+AND NOT EXISTS (SELECT 1 FROM leg_account WHERE account_id = entity.id)
+AND NOT EXISTS (SELECT 1 FROM record_line_through WHERE account_id = entity.id)
+AND NOT EXISTS (SELECT 1 FROM decision_account WHERE account_id = entity.id)
+AND NOT EXISTS (SELECT 1 FROM decision_account_not_owner WHERE account_id = entity.id OR person_id = entity.id)
+AND NOT EXISTS (SELECT 1 FROM decision_account_not_through WHERE account_id = entity.id)
+AND NOT EXISTS (SELECT 1 FROM decision_entity_name WHERE entity_id = entity.id)
+AND NOT EXISTS (SELECT 1 FROM decision_entity_not_name WHERE entity_id = entity.id)
+AND NOT EXISTS (SELECT 1 FROM decision_entity_not_identifier WHERE entity_id = entity.id)
+AND NOT EXISTS (SELECT 1 FROM decision_entity_pattern WHERE entity_id = entity.id)
+AND NOT EXISTS (SELECT 1 FROM decision_entity_institution_name WHERE entity_id = entity.id)
+AND NOT EXISTS (SELECT 1 FROM decision_entity_merge WHERE entity_id = entity.id OR into_entity_id = entity.id)
+AND NOT EXISTS (SELECT 1 FROM decision_entity_not_same WHERE entity_id = entity.id OR other_entity_id = entity.id)
+-- A fee account goes once no fee needs it. Those on both sides of a merge wait, so that undoing the merge finds them.
+AND NOT EXISTS (
+    SELECT 1 FROM account_fee_account JOIN entity_merge
+    ON account_fee_account.account_id IN (entity_merge.entity_id, entity_merge.into_entity_id)
+    WHERE account_fee_account.fee_account_id = entity.id
+)
+AND NOT EXISTS (SELECT 1 FROM account_location WHERE account_id = entity.id)
+AND NOT EXISTS (SELECT 1 FROM person_favourite WHERE person_id = entity.id)
+AND NOT EXISTS (SELECT 1 FROM entity_attribute WHERE entity_id = entity.id)
+AND NOT EXISTS (SELECT 1 FROM import_folder_account WHERE account_id = entity.id)
+AND NOT EXISTS (SELECT 1 FROM source_reading_account WHERE account_id = entity.id)
+AND NOT EXISTS (SELECT 1 FROM decision_comparison_account WHERE account_id = entity.id)
+ORDER BY entity.id;
+
+sourceEntityRecords:
+SELECT id FROM entity_record WHERE source_id = ? ORDER BY id;
+
+allLineThrough:
+SELECT record_line_through.record_line_id, record_line_through.account_id, entity.name FROM record_line_through
+JOIN entity ON entity.id = record_line_through.account_id
+ORDER BY record_line_through.record_line_id, record_line_through.position;
+
+-- As they were set, whatever was merged since. feeAccountsInForce() follows merges.
+feeAccountLinks:
+SELECT account_id, fee_account_id FROM account_fee_account ORDER BY account_id;
+
+-- Those the account is on either side of.
+feeAccountLinksOf:
+SELECT account_id, fee_account_id FROM account_fee_account
+WHERE account_id = :account OR fee_account_id = :account ORDER BY account_id;
+
+-- Fee accounts that no source describes and no person has touched, so the app names them.
+unnamedFeeAccounts:
+SELECT account_id, fee_account_id FROM account_fee_account
+WHERE NOT EXISTS (SELECT 1 FROM entity_record_entity WHERE entity_record_entity.entity_id = account_fee_account.fee_account_id)
+ORDER BY account_id;
+
+givenFeeAccountName:
+SELECT entity.name FROM entity
+WHERE entity.id = ? AND EXISTS (SELECT 1 FROM account_fee_account WHERE account_fee_account.fee_account_id = entity.id)
+AND NOT EXISTS (SELECT 1 FROM entity_record_entity WHERE entity_record_entity.entity_id = entity.id);
+
+-- Fee accounts the app opened that hold nothing now, as the account they are for was merged into one with its own.
+idleFeeAccounts:
+SELECT DISTINCT fee_account_id FROM account_fee_account
+WHERE NOT EXISTS (SELECT 1 FROM entity_record_entity WHERE entity_record_entity.entity_id = account_fee_account.fee_account_id)
+AND NOT EXISTS (SELECT 1 FROM leg_account WHERE leg_account.account_id = account_fee_account.fee_account_id)
+AND NOT EXISTS (SELECT 1 FROM entity_merge WHERE entity_merge.into_entity_id = account_fee_account.fee_account_id);
+
+-- Retain these identities so restoring the source can recognise the same accounts.
+removedOnlyAccounts:
+SELECT account.id FROM account
+WHERE EXISTS (SELECT 1 FROM entity_record_entity WHERE entity_id = account.id)
+AND NOT EXISTS (
+    SELECT 1 FROM entity_record_entity
+    JOIN active_entity_record ON active_entity_record.id = entity_record_entity.entity_record_id
+    WHERE entity_record_entity.entity_id = account.id
+)
+AND NOT EXISTS (SELECT 1 FROM leg_account WHERE account_id = account.id)
+AND NOT EXISTS (SELECT 1 FROM account_fee_account WHERE fee_account_id = account.id)
+AND NOT EXISTS (SELECT 1 FROM entity_merge WHERE entity_id = account.id OR into_entity_id = account.id);
+
+accountTransactions:
+SELECT DISTINCT leg.transaction_id FROM leg_account JOIN leg ON leg.id = leg_account.leg_id
+WHERE leg_account.account_id IN ? ORDER BY leg.transaction_id;
+
+assetTransactions:
+SELECT DISTINCT leg.transaction_id FROM leg_asset JOIN leg ON leg.id = leg_asset.leg_id
+WHERE leg_asset.asset_id IN ? ORDER BY leg.transaction_id;
+
+-- How many records from sources other than a person's typing are about the entity.
+sourceRecordsAbout:
+SELECT COUNT(*) FROM entity_record_entity
+JOIN active_entity_record ON active_entity_record.id = entity_record_entity.entity_record_id
+WHERE entity_record_entity.entity_id = ?
+AND NOT EXISTS (SELECT 1 FROM typed_entity_record WHERE typed_entity_record.entity_record_id = entity_record_entity.entity_record_id);
+
+typedRecordsOf:
+SELECT entity_record_id FROM typed_entity_record WHERE entity_id = ? ORDER BY entity_record_id;
+
+-- Whatever else still needs the entity, so that deleting it is refused.
+entityUses:
+SELECT
+    (SELECT COUNT(*) FROM record_line_account WHERE account_id = :entity) +
+    (SELECT COUNT(*) FROM leg_account WHERE account_id = :entity) +
+    (SELECT COUNT(*) FROM record_line_through WHERE account_id = :entity) +
+    (SELECT COUNT(*) FROM record_line_asset WHERE asset_id = :entity) +
+    (SELECT COUNT(*) FROM leg_asset WHERE asset_id = :entity) +
+    (SELECT COUNT(*) FROM decision_account WHERE account_id = :entity) +
+    (SELECT COUNT(*) FROM decision_asset WHERE asset_id = :entity) +
+    (SELECT COUNT(*) FROM decision_comparison_account WHERE account_id = :entity) +
+    (SELECT COUNT(*) FROM import_folder_account WHERE account_id = :entity) +
+    (SELECT COUNT(*) FROM source_reading_account WHERE account_id = :entity) +
+    (SELECT COUNT(*) FROM default_currency WHERE asset_id = :entity) +
+    (SELECT COUNT(*) FROM account_owner WHERE person_id = :entity) +
+    (SELECT COUNT(*) FROM entity_merge WHERE entity_id = :entity OR into_entity_id = :entity);
+
+typedNameFacts:
+SELECT entity_record_name.fact_id FROM typed_entity_record
+JOIN active_entity_record ON active_entity_record.id = typed_entity_record.entity_record_id
+JOIN entity_record_fact ON entity_record_fact.entity_record_id = active_entity_record.id
+JOIN entity_record_name ON entity_record_name.fact_id = entity_record_fact.id
+WHERE typed_entity_record.entity_id = ? AND entity_record_name.name_key = ?;
+
+typedIdentifierFacts:
+SELECT entity_record_identifier.fact_id FROM typed_entity_record
+JOIN active_entity_record ON active_entity_record.id = typed_entity_record.entity_record_id
+JOIN entity_record_fact ON entity_record_fact.entity_record_id = active_entity_record.id
+JOIN entity_record_identifier ON entity_record_identifier.fact_id = entity_record_fact.id
+WHERE typed_entity_record.entity_id = ? AND entity_record_identifier.type_id = ? AND entity_record_identifier.value = ?;
+
+typedOwnerFacts:
+SELECT account_record_owner.fact_id FROM typed_entity_record
+JOIN active_entity_record ON active_entity_record.id = typed_entity_record.entity_record_id
+JOIN entity_record_fact ON entity_record_fact.entity_record_id = active_entity_record.id
+JOIN account_record_owner ON account_record_owner.fact_id = entity_record_fact.id
+JOIN entity_record_entity AS owner ON owner.entity_record_id = account_record_owner.person_record_id
+WHERE typed_entity_record.entity_id = ? AND owner.entity_id = ?;
+
+-- Whether a source other than a person's typing says the name, identifier or owner.
+nameSaidBySources:
+SELECT COUNT(*) FROM entity_record_name
+JOIN entity_record_fact ON entity_record_fact.id = entity_record_name.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+JOIN entity_record_entity ON entity_record_entity.entity_record_id = active_entity_record.id
+WHERE entity_record_entity.entity_id = ? AND entity_record_name.name_key = ?
+AND NOT EXISTS (SELECT 1 FROM typed_entity_record WHERE typed_entity_record.entity_record_id = active_entity_record.id);
+
+identifierSaidBySources:
+SELECT COUNT(*) FROM entity_record_identifier
+JOIN entity_record_fact ON entity_record_fact.id = entity_record_identifier.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+JOIN entity_record_entity ON entity_record_entity.entity_record_id = active_entity_record.id
+WHERE entity_record_entity.entity_id = ? AND entity_record_identifier.type_id = ? AND entity_record_identifier.value = ?
+AND NOT EXISTS (SELECT 1 FROM typed_entity_record WHERE typed_entity_record.entity_record_id = active_entity_record.id);
+
+ownerSaidBySources:
+SELECT COUNT(*) FROM account_record_owner
+JOIN entity_record_fact ON entity_record_fact.id = account_record_owner.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+JOIN entity_record_entity AS owned ON owned.entity_record_id = active_entity_record.id
+JOIN entity_record_entity AS owner ON owner.entity_record_id = account_record_owner.person_record_id
+WHERE owned.entity_id = ? AND owner.entity_id = ?
+AND NOT EXISTS (SELECT 1 FROM typed_entity_record WHERE typed_entity_record.entity_record_id = active_entity_record.id);
+
+entityNameKeys:
+SELECT entity_name.entity_id, entity_name.name_key FROM entity_name JOIN entity ON entity.id = entity_name.entity_id
+WHERE entity.kind = ? GROUP BY entity_name.entity_id, entity_name.name_key ORDER BY entity_name.entity_id, entity_name.name_key;
+
+entityIdentifierTypes:
+SELECT id, name FROM entity_identifier_type WHERE kind = ? ORDER BY id;
+
+catalogueOwnersInUse:
+SELECT DISTINCT account_record_owner.person_record_id
+FROM account_record_owner
+JOIN entity_record_fact ON entity_record_fact.id = account_record_owner.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+JOIN source_catalog ON source_catalog.source_id = active_entity_record.source_id
+JOIN entity_record_entity ON entity_record_entity.entity_record_id = active_entity_record.id
+WHERE EXISTS (
+    SELECT 1 FROM active_entity_record AS used
+    JOIN entity_record_entity AS used_entity ON used_entity.entity_record_id = used.id
+    WHERE used_entity.entity_id = entity_record_entity.entity_id
+    AND NOT EXISTS (SELECT 1 FROM source_catalog WHERE source_catalog.source_id = used.source_id)
+);
+
+isFavourite:
+SELECT EXISTS (SELECT 1 FROM person_favourite WHERE person_id IN ?);

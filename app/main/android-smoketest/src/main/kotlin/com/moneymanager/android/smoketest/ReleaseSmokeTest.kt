@@ -17,9 +17,8 @@ private const val TIMEOUT_MILLIS = 60_000L
 private const val POLL_MILLIS = 2_000L
 
 /**
- * Walks first run on the minified release app: creating a local database and picking its default
- * currency exercises SQLite, SQLDelight, Metro DI, seeding and the import engine, then each main
- * screen gets opened once.
+ * Walks first run on the minified release app: making a database exercises SQLite, SQLDelight and the engine, then each
+ * place on the bar at the foot of a phone gets opened once.
  */
 class ReleaseSmokeTest {
     private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
@@ -39,19 +38,17 @@ class ReleaseSmokeTest {
 
     @Test
     fun firstRunReachesAndNavigatesTheMainScreens() {
-        waitFor("Welcome to Money Manager")
-        tap("Local database")
+        waitFor("Start a new database")
+        tap("Start")
         tap("Skip setup")
-        // A skipped wizard installs no currencies, so there is no default currency to ask for.
-        waitFor("Accounts")
-        for (screen in listOf("Categories", "People", "Imports", "Settings", "Accounts")) {
-            tap(screen)
-            // Every label stays in the navigation bar, so only its selected state shows the tap landed.
-            if (!device.wait(Until.hasObject(By.selected(true).hasDescendant(By.text(screen))), TIMEOUT_MILLIS)) {
-                assertAppAlive("after opening $screen")
-                failShowingScreen("Tapping \"$screen\" never selected it")
+        for (place in listOf("Transactions", "Pay", "To do", "Accounts")) {
+            tap(place)
+            // Every name stays on the bar, so only its selected state shows the tap landed.
+            if (!device.wait(Until.hasObject(By.selected(true).hasDescendant(By.text(place))), TIMEOUT_MILLIS)) {
+                assertAppAlive("after opening $place")
+                failShowingScreen("Tapping \"$place\" never selected it")
             }
-            assertAppAlive("after opening $screen")
+            assertAppAlive("after opening $place")
         }
     }
 

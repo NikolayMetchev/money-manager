@@ -1,0 +1,154 @@
+CREATE TABLE entity_record (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_id INTEGER NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('ACCOUNT', 'PERSON', 'ASSET')),
+    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_entity_record_source ON entity_record(source_id);
+
+CREATE TABLE entity_record_fact (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    entity_record_id INTEGER NOT NULL,
+    FOREIGN KEY (entity_record_id) REFERENCES entity_record(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_entity_record_fact_record ON entity_record_fact(entity_record_id);
+
+CREATE TABLE entity_record_name (
+    fact_id INTEGER PRIMARY KEY NOT NULL,
+    name_key TEXT NOT NULL CHECK (length(trim(name_key)) > 0),
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_entity_record_name_key ON entity_record_name(name_key);
+
+CREATE TABLE entity_record_identifier (
+    fact_id INTEGER PRIMARY KEY NOT NULL,
+    type_id INTEGER NOT NULL,
+    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE,
+    FOREIGN KEY (type_id) REFERENCES entity_identifier_type(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_entity_record_identifier_value ON entity_record_identifier(type_id, value);
+
+CREATE TABLE entity_record_entity (
+    entity_record_id INTEGER PRIMARY KEY NOT NULL,
+    entity_id INTEGER NOT NULL,
+    FOREIGN KEY (entity_record_id) REFERENCES entity_record(id) ON DELETE CASCADE,
+    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_entity_record_entity ON entity_record_entity(entity_id);
+
+CREATE TABLE typed_entity_record (
+    entity_record_id INTEGER PRIMARY KEY NOT NULL,
+    entity_id INTEGER NOT NULL,
+    FOREIGN KEY (entity_record_id) REFERENCES entity_record(id) ON DELETE CASCADE,
+    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_typed_entity_record ON typed_entity_record(entity_id);
+
+CREATE TABLE account_record_owner (
+    fact_id INTEGER PRIMARY KEY NOT NULL,
+    person_record_id INTEGER NOT NULL,
+    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE,
+    FOREIGN KEY (person_record_id) REFERENCES entity_record(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_account_record_owner_person ON account_record_owner(person_record_id);
+
+CREATE TABLE account_record_through (
+    fact_id INTEGER PRIMARY KEY NOT NULL,
+    pattern TEXT NOT NULL CHECK (length(trim(pattern)) > 0),
+    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE
+);
+
+CREATE TABLE entity_record_fact_cell (
+    fact_id INTEGER NOT NULL REFERENCES entity_record_fact(id) ON DELETE CASCADE,
+    source_id INTEGER NOT NULL,
+    sheet INTEGER NOT NULL,
+    row_number INTEGER NOT NULL,
+    column_number INTEGER NOT NULL,
+    PRIMARY KEY (fact_id, source_id, sheet, row_number, column_number),
+    FOREIGN KEY (source_id, sheet, row_number, column_number)
+        REFERENCES sheet_cell(source_id, sheet, row_number, column_number) ON DELETE CASCADE
+);
+CREATE INDEX idx_entity_record_fact_cell_source ON entity_record_fact_cell(source_id, sheet, row_number, column_number);
+
+CREATE TABLE entity_record_fact_json_path (
+    fact_id INTEGER NOT NULL REFERENCES entity_record_fact(id) ON DELETE CASCADE,
+    request_id INTEGER NOT NULL REFERENCES api_response(request_id) ON DELETE CASCADE,
+    path TEXT NOT NULL CHECK (length(trim(path)) > 0),
+    PRIMARY KEY (fact_id, request_id, path)
+);
+CREATE INDEX idx_entity_record_fact_json_response ON entity_record_fact_json_path(request_id);
+
+
+CREATE VIEW active_entity_record AS
+SELECT entity_record.* FROM entity_record
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = entity_record.source_id);
+
+CREATE TRIGGER record_entity_kind_insert BEFORE INSERT ON entity_record_entity
+WHEN (SELECT kind FROM entity_record WHERE id = new.entity_record_id) <> (SELECT kind FROM entity WHERE id = new.entity_id)
+BEGIN
+    SELECT RAISE(ABORT, 'Entity record kind must match the entity');
+END;
+
+CREATE TRIGGER record_entity_kind_update BEFORE UPDATE ON entity_record_entity
+WHEN (SELECT kind FROM entity_record WHERE id = new.entity_record_id) <> (SELECT kind FROM entity WHERE id = new.entity_id)
+BEGIN
+    SELECT RAISE(ABORT, 'Entity record kind must match the entity');
+END;
+
+CREATE TRIGGER typed_record_entity_kind_insert BEFORE INSERT ON typed_entity_record
+WHEN (SELECT kind FROM entity_record WHERE id = new.entity_record_id) <> (SELECT kind FROM entity WHERE id = new.entity_id)
+BEGIN
+    SELECT RAISE(ABORT, 'Typed entity record kind must match the entity');
+END;
+
+CREATE TRIGGER reported_identifier_kind_insert BEFORE INSERT ON entity_record_identifier
+WHEN (SELECT entity_record.kind FROM entity_record_fact JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
+    WHERE entity_record_fact.id = new.fact_id) <> (SELECT kind FROM entity_identifier_type WHERE id = new.type_id)
+BEGIN
+    SELECT RAISE(ABORT, 'Identifier kind must match the entity record');
+END;
+
+CREATE TRIGGER account_owner_kind_insert BEFORE INSERT ON account_record_owner
+WHEN (SELECT entity_record.kind FROM entity_record_fact JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
+    WHERE entity_record_fact.id = new.fact_id) <> 'ACCOUNT'
+    OR (SELECT kind FROM entity_record WHERE id = new.person_record_id) <> 'PERSON'
+BEGIN
+    SELECT RAISE(ABORT, 'Owner must be a person record and owned entity must be an account record');
+END;
+
+CREATE TRIGGER account_through_kind_insert BEFORE INSERT ON account_record_through
+WHEN (SELECT entity_record.kind FROM entity_record_fact JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
+    WHERE entity_record_fact.id = new.fact_id) <> 'ACCOUNT'
+BEGIN
+    SELECT RAISE(ABORT, 'Pass-through pattern must belong to an account');
+END;
+
+CREATE TABLE record_line_account_record (
+    record_line_id INTEGER PRIMARY KEY NOT NULL REFERENCES record_line(id) ON DELETE CASCADE,
+    account_record_id INTEGER NOT NULL REFERENCES entity_record(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_record_line_account_record ON record_line_account_record(account_record_id);
+
+CREATE TRIGGER line_account_record_insert BEFORE INSERT ON record_line_account_record
+WHEN (SELECT kind FROM entity_record WHERE id = new.account_record_id) <> 'ACCOUNT'
+    OR (SELECT source_id FROM entity_record WHERE id = new.account_record_id)
+        <> (SELECT source_id FROM record_line WHERE id = new.record_line_id)
+BEGIN
+    SELECT RAISE(ABORT, 'Line account record must be an account from the same source');
+END;
+
+-- The name of the strategy that last read a source, kept even when no import_strategy row has it (a built-in): matching relies
+-- on a strategy reading an event the same way in every file.
+CREATE TABLE source_strategy (
+    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+    strategy TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(strategy)) > 0)
+);

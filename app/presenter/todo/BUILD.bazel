@@ -1,0 +1,80 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_export //app/db/core
+# gazelle:kmp_export //app/importer
+# gazelle:kmp_export //app/query
+# gazelle:kmp_export //app/presenter/transactions
+
+kmp_library(
+    name = "todo",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    visibility = ["//visibility:public"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    exports = [
+        "//app/db/core",
+        "//app/importer",
+        "//app/presenter/transactions",
+        "//app/query",
+    ],
+    deps = [
+        "//app/db/read/ledger",
+        "//app/db/repository",
+        "//app/importdirectory",
+        "//app/importengineapi",
+        "//app/model/core",
+        "//app/observationmatcher",
+        "//app/presenter/core",
+        "//app/presenter/imports",
+        "//app/presenter/parts",
+        "//app/presenter/pay",
+        "//app/presenter/why",
+        "//utils/bigdecimal",
+        "//utils/coroutines",
+        "//utils/regex",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:sqldelight_async_extensions",
+        "@maven_kmp//:sqldelight_runtime",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    associate = ":todo",
+    jvm_deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "//app/db/core",
+        "//app/importer",
+        "//app/model/core",
+        "//app/sampledata",
+        "//app/presenter/parts",
+        "//test/app/db",
+        "//utils/bigdecimal",
+        "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:sqldelight_async_extensions",
+        "//app/presenter/core",
+        "//app/presenter/pay",
+        "//app/presenter/transactions",
+        "//test/utils/credentialvault",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "//app/query",
+        "//app/presenter/imports",
+        "//app/apiimporter",
+        "//app/importengineapi",
+        "//app/db/writer:writer_for_tests",
+    ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+)

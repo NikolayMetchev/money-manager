@@ -1,0 +1,23 @@
+package com.moneymanager.importer
+
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.domain.model.AccountIdentifier
+
+/**
+ * The account, other than [besides], that already has [identifier], however it is written. Null if there is none, or if
+ * several accounts can have it, as they can the last digits of a card.
+ */
+suspend fun LedgerDatabase.accountWithIdentifier(
+    identifier: AccountIdentifier,
+    besides: Long,
+): Long? {
+    val reported = identifier.reportedIdentifier()
+    if (reported.shareable) return null
+    val merges = activeMerges()
+    return read.accountPagesQueries
+        .accountsWithIdentifier(reported.type, reported.value)
+        .awaitAsList()
+        .map { followEntityMerge(it, merges) }
+        .firstOrNull { it != besides }
+}

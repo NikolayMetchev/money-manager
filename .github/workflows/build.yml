@@ -20,7 +20,6 @@ on:
   push:
     branches: [ main ]
   pull_request:
-    branches: [ main ]
     # `labeled`/`unlabeled` are for the `native`, `mac`, `windows`, `installer`, `android`, `web` and `dokka` labels; any other label's run skips every job.
     types: [ opened, synchronize, reopened, labeled, unlabeled ]
 
@@ -649,9 +648,10 @@ jobs:
       - name: Build the shared benchmark databases and driver
         run: |
           bazel build --stamp --remote_download_outputs=toplevel \
-            //tools/bench-db:bench_db //tools/bench-db:empty_db //tools/repo-scripts:repo-scripts-tool_deploy.jar
+            //tools/sample-db:sample_db //tools/sample-db:empty_db //tools/repo-scripts:repo-scripts-tool_deploy.jar
           mkdir bench
-          cp bazel-bin/tools/bench-db/{bench,empty}.db bazel-bin/tools/repo-scripts/repo-scripts-tool_deploy.jar bench/
+          cp bazel-bin/tools/sample-db/sample.db bench/bench.db
+          cp bazel-bin/tools/sample-db/empty.db bazel-bin/tools/repo-scripts/repo-scripts-tool_deploy.jar bench/
 
       - uses: actions/upload-artifact@v7
         with:

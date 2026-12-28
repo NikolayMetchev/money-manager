@@ -1,41 +1,55 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
-# Local import folders need file times, which the browser has none of (utils/files): no browser tests.
-# gazelle:kmp_web_tests false
 # gazelle:kmp_android_host_tests false
-# gazelle:kmp_plugins compose
-# gazelle:kmp_export //app/session
-# gazelle:kmp_export //app/tasks
-# gazelle:kmp_export @maven_kmp//:androidx_compose_runtime
-# gazelle:kmp_export @maven_kmp//:kotlinx_coroutines_core
-# gazelle:kmp_keep_dep @maven_kmp//:kotlinx_coroutines_test commonTest
-# gazelle:kmp_keep_dep @maven_kmp//:ktor_client_core commonTest
-# gazelle:kmp_export @maven_kmp//:androidx_compose_runtime_desktop jvmMain
-
-load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+# gazelle:kmp_device_test_srcs src/commonTest/kotlin
+# gazelle:kmp_keep_dep @maven_kmp//:androidx_test_runner androidDeviceTest
 
 kmp_library(
     name = "imports",
     android = True,
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
-    jvm_exports = ["@maven_kmp//:androidx_compose_runtime_desktop"],
     native_targets = [
         "linuxArm64",
         "linuxX64",
         "macosArm64",
         "mingwX64",
     ],
-    plugins = ["compose"],
+    plugins = ["serialization"],
     visibility = ["//visibility:public"],
     web_targets = [
         "wasmJs",
         "js",
     ],
-    exports = [
-        "//app/session",
+    deps = [
+        "//app/apiimport",
+        "//app/apiimporter",
+        "//app/csvimporter",
+        "//app/db/core",
+        "//app/db/repository",
+        "//app/importdirectory",
+        "//app/importengineapi",
+        "//app/importer",
+        "//app/importfilesource/core",
+        "//app/model/accounts",
+        "//app/model/core",
+        "//app/model/rules",
+        "//app/presenter/core",
+        "//app/presenter/parts",
+        "//app/presenter/strategy",
+        "//app/query",
+        "//app/strategies",
+        "//app/strategycatalog",
         "//app/tasks",
-        "@maven_kmp//:androidx_compose_runtime",
+        "//utils/bigdecimal",
+        "//utils/coroutines",
+        "//utils/credentialvault",
         "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:kotlinx_serialization_core",
+        "@maven_kmp//:kotlinx_serialization_json",
+        "@maven_kmp//:sqldelight_async_extensions",
     ],
 )
 
@@ -43,34 +57,74 @@ kmp_test(
     name = "test",
     associate = ":imports",
     common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
-    keep_deps = [
+    device_deps = [
+        "//app/tasks",
+        "//bazel/kmp/deps:kotlin_test",
+        "//app/db/core",
+        "//app/importer",
+        "//app/model/core",
+        "//app/query",
+        "//app/sampledata",
+        "//app/csvimporter",
+        "//app/presenter/parts",
+        "//app/presenter/strategy",
+        "//test/app/db",
+        "//test/utils/credentialvault",
+        "//utils/bigdecimal",
+        "//utils/credentialvault",
+        "//app/importfilesource/core",
+        "@maven_kmp//:androidx_test_runner",
         "@maven_kmp//:kotlinx_coroutines_test",
-        "@maven_kmp//:ktor_client_core",
+        "@maven_kmp//:kotlinx_datetime",
+        "//app/apiimporter",
+        "//app/strategies",
+        "//app/strategycatalog",
+        "//app/importengineapi",
+        "//app/db/repository",
+        "//app/importdirectory",
     ],
+    device_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    jvm_deps = [
+        "@maven_kmp//:poi_ooxml",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    keep_deps = ["@maven_kmp//:androidx_test_runner"],
     native_targets = [
         "linuxArm64",
         "linuxX64",
         "macosArm64",
         "mingwX64",
     ],
-    plugins = ["compose"],
+    plugins = ["serialization"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
     deps = [
+        "//app/apiimporter",
+        "//app/csvimporter",
+        "//app/db/core",
+        "//app/db/repository",
+        "//app/importdirectory",
         "//app/importengineapi",
+        "//app/importer",
         "//app/importfilesource/core",
-        "//app/importfilesource/localfolder",
         "//app/model/core",
-        "//app/model/importdirectory",
-        "//app/session",
+        "//app/presenter/parts",
+        "//app/presenter/strategy",
+        "//app/query",
+        "//app/sampledata",
+        "//app/strategies",
+        "//app/strategycatalog",
         "//app/tasks",
         "//bazel/kmp/deps:kotlin_test",
         "//test/app/db",
         "//test/utils/credentialvault",
-        "//utils/files",
+        "//utils/bigdecimal",
+        "//utils/credentialvault",
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_coroutines_test",
-        "@maven_kmp//:kotlinx_io_core",
-        "@maven_kmp//:ktor_client_core",
-        "@maven_kmp//:molecule_runtime",
-        "@maven_kmp//:turbine",
+        "@maven_kmp//:kotlinx_datetime",
     ],
 )

@@ -59,7 +59,3 @@ interface GreetingGraph {
     @Provides
     fun provideGreeting(): String = "Hello from Metro"
 }
-
-interface Ledger {
-    fun balance(account: String): Long
-}

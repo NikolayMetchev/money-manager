@@ -2,114 +2,66 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android web
+# gazelle:kmp_keep_dep //app/presenter/checks jvmTest
 # gazelle:kmp_web_tests false
 # gazelle:kmp_android_host_tests false
 # gazelle:kmp_keep_dep //bazel/kmp/deps:compose_desktop_current_os jvmTest
 # gazelle:kmp_test_jvm_flags -Djava.awt.headless=true -Dskiko.test.harness=true
-# gazelle:kmp_test_flaky true
-# gazelle:kmp_device_test_srcs src/commonTest/kotlin
-# gazelle:kmp_device_test_resources src/commonTest/resources
 
 kmp_library(
     name = "reconciliation",
     android = True,
-    android_deps = ["@maven_kmp//:androidx_compose_material3"],
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
-    js_deps = ["@maven_kmp//:compose_material3"],
-    jvm_deps = ["@maven_kmp//:compose_material3_desktop"],
-    metadata_deps = ["@maven_kmp//:compose_material3"],
-    plugins = [
-        "compose",
-        "serialization",
-    ],
+    plugins = ["compose"],
     visibility = ["//visibility:public"],
-    wasm_js_deps = ["@maven_kmp//:compose_material3"],
     web_targets = [
         "wasmJs",
         "js",
     ],
     deps = [
-        "//app/csvimporter",
         "//app/importengineapi",
-        "//app/model/core",
-        "//app/model/reconciliation",
-        "//app/model/repository/read",
+        "//app/presenter/accounts",
+        "//app/presenter/checks",
         "//app/presenter/core",
-        "//app/reconciliation",
-        "//app/tasks",
+        "//app/presenter/imports",
+        "//app/presenter/parts",
+        "//app/presenter/transactions",
+        "//app/presenter/why",
         "//app/ui/components",
-        "//app/ui/components/imports",
         "//app/ui/foundation",
+        "//utils/bigdecimal",
+        "//utils/compose/filePicker",
         "@maven_kmp//:androidx_compose_runtime",
         "@maven_kmp//:androidx_compose_runtime_runtime_saveable",
         "@maven_kmp//:compose_foundation",
         "@maven_kmp//:compose_ui",
-        "@maven_kmp//:kotlinx_coroutines_core",
-        "@maven_kmp//:kotlinx_serialization_core",
+        "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:org_jetbrains_compose_foundation_foundation_layout",
-        "@maven_kmp//:org_jetbrains_compose_ui_ui_text",
     ],
 )
 
 kmp_test(
     name = "test",
     associate = ":reconciliation",
-    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
-    device_deps = [
-        "//app/importengineapi",
-        "//app/model/core",
-        "//app/model/csv",
-        "//app/model/csvstrategy",
-        "//app/model/reconciliation",
-        "//app/model/repository/read",
+    jvm_deps = [
+        "//bazel/kmp/deps:compose_desktop_current_os",
+        "//bazel/kmp/deps:kotlin_test",
+        "//app/sampledata",
         "//app/presenter/core",
         "//app/ui/foundation",
-        "//bazel/kmp/deps:kotlin_test",
-        "//test/app/ui",
-        "@maven_kmp//:androidx_compose_runtime",
-        "@maven_kmp//:androidx_compose_ui_test",
+        "@maven_kmp//:compose_ui_test_desktop",
         "@maven_kmp//:kotlinx_coroutines_core",
-        "@maven_kmp//:mokkery_runtime",
-        "//app/csvimporter",
-        "//app/reconciliation",
-        "//utils/bigdecimal",
-        "//app/tasks",
-        "@maven_kmp//:compose_ui",
+        "//test/app/di",
+        "//app/presenter/checks",
     ],
-    device_manifest = "src/androidDeviceTest/AndroidManifest.xml",
-    device_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
-    flaky = True,
-    jvm_deps = ["//bazel/kmp/deps:compose_desktop_current_os"],
     jvm_flags = [
         "-Djava.awt.headless=true",
         "-Dskiko.test.harness=true",
     ],
-    keep_deps = ["//bazel/kmp/deps:compose_desktop_current_os"],
-    plugins = [
-        "compose",
-        "mokkery",
-        "serialization",
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    keep_deps = [
+        "//bazel/kmp/deps:compose_desktop_current_os",
+        "//app/presenter/checks",
     ],
-    deps = [
-        "//app/csvimporter",
-        "//app/importengineapi",
-        "//app/model/core",
-        "//app/model/csv",
-        "//app/model/csvstrategy",
-        "//app/model/reconciliation",
-        "//app/model/repository/read",
-        "//app/presenter/core",
-        "//app/reconciliation",
-        "//app/tasks",
-        "//app/ui/foundation",
-        "//bazel/kmp/deps:kotlin_test",
-        "//test/app/ui",
-        "//utils/bigdecimal",
-        "@maven_kmp//:androidx_compose_runtime",
-        "@maven_kmp//:compose_ui_desktop",
-        "@maven_kmp//:compose_ui_test_desktop",
-        "@maven_kmp//:kotlinx_coroutines_core",
-        "@maven_kmp//:mokkery_core",
-        "@maven_kmp//:mokkery_runtime",
-    ],
+    plugins = ["compose"],
 )

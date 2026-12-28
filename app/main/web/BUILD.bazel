@@ -3,40 +3,14 @@ load("//bazel/kmp:defs.bzl", "kmp_library")
 load("//bazel/kmp:optional.bzl", "WEB_ONLY")
 load("//bazel/kmp:web.bzl", "WEB_TARGETS", "kt_web_dist", "kt_web_executable")
 
-# The browser app (#84): src/main compiles for wasmJs and js, and :dist is the site that loads one of them.
+# The app in a browser:
+# bazel run --config=web //app/main/web:serve -- 8080
 # gazelle:kmp_generate true
 # gazelle:kmp_targets web
 # gazelle:kmp_main_platform web
 # gazelle:kmp_plugins compose
-# The database worker Main.kt starts by URL, which no import names.
-# gazelle:kmp_keep_dep //app/db/worker webMain
-
-kmp_library(
-    name = "web",
-    jvm = False,
-    keep_deps = ["//app/db/worker"],
-    plugins = ["compose"],
-    visibility = ["//visibility:public"],
-    web_deps = [
-        "//app/cryptodata",
-        "//app/db/core",
-        "//app/di/core",
-        "//app/di/params",
-        "//app/session",
-        "//app/ui/core",
-        "@maven_kmp//:compose_ui",
-        "@maven_kmp//:kermit",
-        "@maven_kmp//:kotlinx_browser",
-        "//app/db/worker",
-        "//app/ui/imports/api",
-        "@maven_kmp//:androidx_compose_runtime",
-    ],
-    web_srcs = glob(["src/main/kotlin/**/*.kt"]),
-    web_targets = [
-        "wasmJs",
-        "js",
-    ],
-)
+# The database worker that Main.kt starts by URL, which no import names.
+# gazelle:kmp_keep_dep //utils/sqlite3/worker webMain
 
 [
     kt_web_executable(
@@ -60,7 +34,7 @@ kt_web_dist(
     visibility = ["//webpage:__pkg__"],
 )
 
-# `bazel run //app/main/web:serve [-- <port>]` serves the site at http://127.0.0.1:8080/ (the address a Google sign-in origin names).
+# `bazel run --config=web //app/main/web:serve [-- <port>]` serves the site at http://127.0.0.1:8080/.
 sh_binary(
     name = "serve",
     srcs = ["//bazel/kmp/web:serve.sh"],
@@ -75,4 +49,37 @@ sh_binary(
         "//bazel/kmp/web:serve.mjs",
     ],
     target_compatible_with = WEB_ONLY,
+)
+
+kmp_library(
+    name = "web",
+    jvm = False,
+    keep_deps = ["//utils/sqlite3/worker"],
+    plugins = ["compose"],
+    visibility = ["//visibility:public"],
+    web_deps = [
+        "//app/remotestorage/sync",
+        "//app/db/core",
+        "//app/csvimporter",
+        "//app/presenter/imports",
+        "//app/presenter/wizard",
+        "//app/ui/database",
+        "//app/ui/components",
+        "//app/ui/core",
+        "//utils/credentialvault",
+        "//app/remotestorage/googledrive",
+        "//utils/localsettings",
+        "//utils/sqlite3/driver",
+        "//utils/sqlite3/worker",
+        "@maven_kmp//:androidx_compose_runtime",
+        "@maven_kmp//:compose_ui",
+        "@maven_kmp//:kotlinx_browser",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "//app/di/params",
+    ],
+    web_srcs = glob(["src/main/kotlin/**/*.kt"]),
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
 )

@@ -24,6 +24,7 @@ private const val NANOS_PER_MILLI = 1_000_000
  * `-Dkmp.test.jar` and found on the classpath. `kotlin.test.Test` is a typealias for [Test] under kotlin-test-junit,
  * so a class is a test class when it is concrete and has a method annotated with it. Results go to
  * `$XML_OUTPUT_FILE` as JUnit XML, and `--test_filter` (`TESTBRIDGE_TEST_ONLY`) is a substring of `Class#method`.
+ * Under `shard_count`, each shard runs its own share of those cases (see [shard]).
  */
 fun main() {
     val jar = findTestJar(System.getProperty("kmp.test.jar"))
@@ -37,6 +38,20 @@ fun main() {
     val only = System.getenv("TESTBRIDGE_TEST_ONLY")
     if (!only.isNullOrEmpty()) {
         request = request.filterWith(SubstringFilter(only))
+    }
+
+    val sharded = System.getenv("TEST_TOTAL_SHARDS")?.toInt() ?: 1
+    if (sharded > 1) {
+        // Bazel fails a sharded test whose runner doesn't touch this file, as one that ran everything in every shard.
+        System.getenv("TEST_SHARD_STATUS_FILE")?.let { File(it).createNewFile() }
+        val share = shard(request.runner.description, sharded, System.getenv("TEST_SHARD_INDEX").toInt())
+        // A shard with nothing to run passes; JUnit would report the empty request as a failure.
+        if (share.isEmpty()) {
+            System.getenv("XML_OUTPUT_FILE")?.let { Files.writeString(Path.of(it), JUnitXml().render()) }
+            System.err.println("0 tests in this shard")
+            exitProcess(0)
+        }
+        request = request.filterWith(ShardFilter(share))
     }
 
     val core = JUnitCore()
@@ -98,6 +113,32 @@ private class SubstringFilter(
         }
 
     override fun describe(): String = "contains $text"
+}
+
+/**
+ * The cases shard [index] of [total] runs: every [total]th one by name, so each case runs in exactly one shard and a
+ * class's slow cases are spread over several.
+ */
+private fun shard(
+    suite: Description,
+    total: Int,
+    index: Int,
+): Set<Description> =
+    cases(suite)
+        .sortedBy { it.displayName }
+        .filterIndexed { position, _ -> position % total == index }
+        .toSet()
+
+private fun cases(description: Description): List<Description> =
+    if (description.children.isEmpty()) listOf(description) else description.children.flatMap(::cases)
+
+private class ShardFilter(
+    private val share: Set<Description>,
+) : Filter() {
+    override fun shouldRun(description: Description): Boolean =
+        if (description.children.isEmpty()) description in share else description.children.any(::shouldRun)
+
+    override fun describe(): String = "one shard"
 }
 
 private class ConsoleListener : RunListener() {

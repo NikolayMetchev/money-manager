@@ -1,135 +1,99 @@
 package com.moneymanager.cli
 
-import com.github.ajalt.mordant.terminal.TerminalRecorder
-import com.jakewharton.mosaic.layout.KeyEvent
-import com.moneymanager.credentialvault.CredentialVault
-import com.moneymanager.credentialvault.CredentialVaultLockedException
-import com.moneymanager.credentialvault.VaultState
 import com.moneymanager.credentialvault.testing.TEST_VAULT_PASSWORD
-import com.moneymanager.credentialvault.testing.inMemoryCredentialVault
-import com.moneymanager.tui.DialogPrompter
-import kotlinx.coroutines.async
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.yield
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertIs
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+private suspend fun Fixture.createVault(): String {
+    val vault = fileVault(location)
+    val path = checkNotNull(vault.defaultPath())
+    vault.create(path, TEST_VAULT_PASSWORD)
+    return path
+}
 
 class VaultUnlockerTest {
-    private suspend fun lockedVault(): CredentialVault =
-        inMemoryCredentialVault().apply {
-            create(requireNotNull(defaultPath()), TEST_VAULT_PASSWORD)
-            lock()
-        }
-
-    private fun TestScope.answering(
-        vault: CredentialVault,
-        console: Console,
-    ) {
-        backgroundScope.launch { VaultUnlocker(vault, console).answerRequests() }
-    }
-
     @Test
     fun unlocksWithThePasswordFromTheEnvironment() =
-        runTest {
-            val vault = lockedVault()
-            answering(vault, console(recorder(), env = mapOf(Console.VAULT_PASSWORD_ENV to TEST_VAULT_PASSWORD)))
+        withFixture {
+            createVault()
 
-            vault.requireUnlocked("test")
+            val run = mm("unlock", env = mapOf(Console.VAULT_PASSWORD_ENV to TEST_VAULT_PASSWORD))
 
-            assertIs<VaultState.Unlocked>(vault.state.value)
+            assertEquals(ExitCodes.OK, run.exitCode, run.stderr)
+            assertContains(run.stdout, "unlocked")
+            assertFalse(TEST_VAULT_PASSWORD in run.stdout + run.stderr)
         }
 
     @Test
     fun unlocksWithThePasswordFromStdin() =
-        runTest {
-            val vault = lockedVault()
-            answering(vault, console(recorder(input = listOf(TEST_VAULT_PASSWORD)), passwordFromStdin = true))
+        withFixture {
+            createVault()
 
-            vault.requireUnlocked("test")
+            val run = mm("--vault-password-stdin", "unlock", input = listOf(TEST_VAULT_PASSWORD))
 
-            assertIs<VaultState.Unlocked>(vault.state.value)
+            assertEquals(ExitCodes.OK, run.exitCode, run.stderr)
+            assertContains(run.stdout, "unlocked")
         }
 
     @Test
     fun aWrongSuppliedPasswordFailsInsteadOfHanging() =
-        runTest {
-            val vault = lockedVault()
-            val recorder = recorder()
-            answering(vault, console(recorder, env = mapOf(Console.VAULT_PASSWORD_ENV to "wrong")))
+        withFixture {
+            createVault()
 
-            assertFailsWith<CredentialVaultLockedException> { vault.requireUnlocked("test") }
-            assertContains(recorder.stderr(), "password supplied is wrong")
+            val run = mm("unlock", env = mapOf(Console.VAULT_PASSWORD_ENV to "wrong one"))
+
+            assertEquals(ExitCodes.NEEDS_ATTENTION, run.exitCode, run.stderr)
+            assertContains(run.stderr, "wrong")
+            assertFalse("wrong one" in run.stdout + run.stderr)
         }
 
     @Test
     fun withoutAPasswordOrATerminalTheRequestIsCancelledWithAHint() =
-        runTest {
-            val vault = lockedVault()
-            val recorder = recorder()
-            answering(vault, console(recorder))
+        withFixture {
+            createVault()
 
-            assertFailsWith<CredentialVaultLockedException> { vault.requireUnlocked("Downloading Monzo") }
-            assertContains(recorder.stderr(), "Downloading Monzo: the credential vault is locked")
-            assertContains(recorder.stderr(), Console.VAULT_PASSWORD_ENV)
+            val run = mm("unlock")
+
+            assertEquals(ExitCodes.NEEDS_ATTENTION, run.exitCode, run.stderr)
+            assertContains(run.stderr, Console.VAULT_PASSWORD_ENV)
         }
 
     @Test
     fun promptsAgainAfterAWrongPassword() =
-        runTest {
-            val vault = lockedVault()
-            val recorder = recorder(interactive = true, input = listOf("wrong", TEST_VAULT_PASSWORD))
-            answering(vault, console(recorder))
+        withFixture {
+            createVault()
 
-            vault.requireUnlocked("test")
+            val run = mm("unlock", interactive = true, input = listOf("wrong one", TEST_VAULT_PASSWORD))
 
-            assertIs<VaultState.Unlocked>(vault.state.value)
-            assertContains(recorder.stderr(), "Wrong password.")
+            assertEquals(ExitCodes.OK, run.exitCode, run.stderr)
+            assertContains(run.stderr, "Wrong password.")
         }
 
     @Test
     fun offersToCreateAVaultAtTheDefaultPath() =
-        runTest {
-            val vault = inMemoryCredentialVault()
-            val defaultPath = requireNotNull(vault.defaultPath())
-            answering(vault, console(recorder(interactive = true, input = listOf("y", "", "new-password", "new-password"))))
+        withFixture {
+            val path = checkNotNull(fileVault(location).defaultPath())
 
-            vault.requireUnlocked("test")
+            val run = mm("unlock", interactive = true, input = listOf("y", "", TEST_VAULT_PASSWORD, TEST_VAULT_PASSWORD))
 
-            assertEquals(defaultPath, (vault.state.value as VaultState.Unlocked).path)
+            assertEquals(ExitCodes.OK, run.exitCode, run.stderr)
+            assertTrue(SystemFileSystem.exists(Path(path)))
         }
 
     @Test
     fun createsNothingWithoutATerminal() =
-        runTest {
-            val vault = inMemoryCredentialVault()
-            val recorder: TerminalRecorder = recorder()
-            answering(vault, console(recorder, env = mapOf(Console.VAULT_PASSWORD_ENV to TEST_VAULT_PASSWORD)))
+        withFixture {
+            val path = checkNotNull(fileVault(location).defaultPath())
 
-            assertFailsWith<CredentialVaultLockedException> { vault.requireUnlocked("test") }
-            assertIs<VaultState.NoFile>(vault.state.value)
-            assertContains(recorder.stderr(), "no credential vault yet")
-        }
+            val run = mm("unlock")
 
-    @Test
-    fun inTheTuiTheSameUnlockAsksThroughADialog() =
-        runTest {
-            val vault = lockedVault()
-            val dialogs = DialogPrompter()
-            backgroundScope.launch { VaultUnlocker(vault, console(recorder()), dialogs).answerRequests() }
-            val unlocked = async { vault.requireUnlocked("Downloading Monzo") }
-            while (dialogs.request == null) yield()
-
-            assertEquals("Vault password", dialogs.request?.label)
-            assertContains(dialogs.notice?.message.orEmpty(), "Downloading Monzo: unlock the credential vault")
-            TEST_VAULT_PASSWORD.forEach { dialogs.handleKey(KeyEvent(it.toString())) }
-            dialogs.handleKey(KeyEvent("Enter"))
-
-            unlocked.await()
-            assertIs<VaultState.Unlocked>(vault.state.value)
+            assertEquals(ExitCodes.OK, run.exitCode, run.stderr)
+            assertContains(run.stdout, "none")
+            assertFalse(SystemFileSystem.exists(Path(path)))
         }
 }

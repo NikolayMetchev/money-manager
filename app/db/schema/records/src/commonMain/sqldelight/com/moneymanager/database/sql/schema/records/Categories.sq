@@ -1,0 +1,21 @@
+CREATE TABLE transaction_record_identifier (
+    record_id INTEGER NOT NULL,
+    type_id INTEGER NOT NULL,
+    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    PRIMARY KEY (record_id, type_id, value),
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE,
+    FOREIGN KEY (type_id) REFERENCES transaction_identifier_type(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+CREATE INDEX idx_transaction_record_identifier_value ON transaction_record_identifier(type_id, value);
+
+CREATE TABLE record_refund (
+    record_id INTEGER NOT NULL,
+    type_id INTEGER NOT NULL,
+    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+    PRIMARY KEY (record_id, type_id, value),
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE,
+    FOREIGN KEY (type_id) REFERENCES transaction_identifier_type(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+CREATE INDEX idx_record_refund_value ON record_refund(type_id, value);

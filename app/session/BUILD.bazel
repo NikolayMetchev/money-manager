@@ -1,23 +1,8 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
-# gazelle:kmp_android_host_tests false
-# gazelle:kmp_export //app/apiimport
-# gazelle:kmp_export //app/db/core
-# gazelle:kmp_export //app/db/di
-# gazelle:kmp_export //app/db/write
-# gazelle:kmp_export //app/importdirectory
-# gazelle:kmp_export //app/importengineapi
-# gazelle:kmp_export //app/importfilesource/core
-# gazelle:kmp_export //app/model/core
-# gazelle:kmp_export //app/remotestorage/sync
-# gazelle:kmp_export //app/tasks
-# gazelle:kmp_export //utils/credentialvault
-# gazelle:kmp_export //utils/localsettings
-# gazelle:kmp_export @maven_kmp//:kotlinx_coroutines_core
-# gazelle:kmp_export @maven_kmp//:ktor_client_core
-# gazelle:kmp_export //app/model/importdirectory jvmMain
-
-load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+# gazelle:kmp_export @maven_kmp//:kotlinx_io_core
 
 kmp_library(
     name = "session",
@@ -34,38 +19,22 @@ kmp_library(
         "wasmJs",
         "js",
     ],
-    exports = [
-        "//app/apiimport",
+    exports = ["@maven_kmp//:kotlinx_io_core"],
+    deps = [
         "//app/db/core",
-        "//app/db/di",
-        "//app/db/write",
-        "//app/importdirectory",
-        "//app/importengineapi",
-        "//app/importfilesource/core",
-        "//app/model/core",
-        "//app/model/importdirectory",
-        "//app/remotestorage/sync",
+        "//app/importer",
         "//app/tasks",
-        "//utils/credentialvault",
+        "//utils/files",
         "//utils/localsettings",
         "@maven_kmp//:kotlinx_coroutines_core",
-        "@maven_kmp//:ktor_client_core",
-    ],
-    deps = [
-        "//app/apiimporter",
-        "//app/csvimporter",
-        "//app/model/accountmapping",
-        "//app/model/csv",
-        "//app/model/csvstrategy",
-        "//app/query",
-        "//utils/coroutines",
-        "//utils/regex",
-        "@maven_kmp//:kermit",
+        "@maven_kmp//:kotlinx_serialization_core",
+        "@maven_kmp//:kotlinx_serialization_json",
     ],
 )
 
 kmp_test(
     name = "test",
+    android = True,
     associate = ":session",
     common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
     native_targets = [
@@ -79,29 +48,12 @@ kmp_test(
         "js",
     ],
     deps = [
-        "//app/apiimporter",
-        "//app/csvimporter",
         "//app/db/core",
-        "//app/db/di",
-        "//app/importengineapi",
-        "//app/model/core",
-        "//app/model/csv",
-        "//app/model/csvstrategy",
-        "//app/model/rules",
-        "//app/remotestorage/core",
-        "//app/remotestorage/sync",
         "//app/tasks",
         "//bazel/kmp/deps:kotlin_test",
-        "//test/app/db",
-        "//test/app/db/read:read_for_tests",
-        "//test/app/remotestorage",
-        "//test/utils/credentialvault",
-        "//utils/bigdecimal",
-        "//utils/credentialvault",
         "//utils/localsettings",
-        "//utils/regex",
-        "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_coroutines_test",
-        "@maven_kmp//:sqldelight_async_extensions",
+        "@maven_kmp//:kotlinx_io_core",
+        "@maven_kmp//:sqldelight_runtime",
     ],
 )

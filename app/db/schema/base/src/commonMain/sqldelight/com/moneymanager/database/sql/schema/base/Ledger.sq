@@ -1,0 +1,33 @@
+CREATE TABLE database_mark (
+    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+    mark TEXT NOT NULL CHECK (length(mark) >= 32)
+);
+
+INSERT INTO database_mark (id, mark) VALUES (1, lower(hex(randomblob(16))));
+
+CREATE TABLE change (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    happened_at TEXT NOT NULL,
+    device_id INTEGER NOT NULL REFERENCES device(id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_change_device ON change(device_id);
+
+CREATE TABLE source (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    produced_at TEXT NOT NULL
+);
+
+CREATE TABLE source_file (
+    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    checksum TEXT NOT NULL UNIQUE
+);
+
+-- What a change did to a source: a file, a download, or what a person typed.
+CREATE TABLE change_source (
+    change_id INTEGER NOT NULL REFERENCES change(id),
+    source_id INTEGER NOT NULL REFERENCES source(id),
+    action TEXT NOT NULL CHECK (action IN ('ADDED', 'READ_AGAIN', 'REMOVED', 'RESTORED')),
+    PRIMARY KEY (change_id, source_id)
+);
+CREATE INDEX idx_change_source_source ON change_source(source_id, change_id);

@@ -17,13 +17,13 @@ runs:
         cache-name: pages
 
     - name: Install Graphviz
-      # SchemaSpy needs the `dot` binary to render schema relationship diagrams (its action runs here).
+      # SchemaSpy needs the `dot` binary to render the schema relationship diagrams (its action runs here).
       shell: bash
       run: sudo apt-get update && sudo apt-get install -y graphviz
 
-    # //webpage:site is webpage/'s pages with the schema docs (database/), the strategy catalog
-    # (strategy-library/, which the app fetches from <pages-url>/strategy-library/index.json), the
-    # KDoc (kdoc/), the browser app (app/, #84) and the module graph (modules-graph.json) at their paths (#1027).
+    # //webpage:site is webpage/'s pages with the schema docs (database/), the strategy catalog (strategy-library/, which
+    # the app fetches from <pages-url>/strategy-library/index.json), the KDoc (kdoc/), the browser app (app/, #84) and
+    # the module graph (modules-graph.json) at their paths (#1027).
     - name: Build the site
       shell: bash
       run: bazel build --config=all-platforms --remote_download_outputs=toplevel //webpage:site

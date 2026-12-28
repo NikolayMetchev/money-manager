@@ -1,20 +1,12 @@
+load("//bazel/kmp:defs.bzl", "kmp_library")
+
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
-# gazelle:kmp_export //utils/browser jvmMain
-# gazelle:kmp_export //utils/browser nativeMain
-
-load("//bazel/kmp:defs.bzl", "kmp_library")
 
 kmp_library(
     name = "params",
     android = True,
-    android_deps = ["//app/remotestorage/googledrive"],
-    android_srcs = glob(["src/androidMain/kotlin/**/*.kt"]),
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
-    jvm_exports = ["//utils/browser"],
-    jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
-    native_deps = ["//utils/browser"],
-    native_srcs = glob(["src/nativeMain/kotlin/**/*.kt"]),
     native_targets = [
         "linuxArm64",
         "linuxX64",
@@ -22,10 +14,25 @@ kmp_library(
         "mingwX64",
     ],
     visibility = ["//visibility:public"],
-    web_deps = ["//app/db/core"],
-    web_srcs = glob(["src/webMain/kotlin/**/*.kt"]),
     web_targets = [
         "wasmJs",
         "js",
+    ],
+    deps = [
+        "//app/apiimporter",
+        "//app/db/core",
+        "//app/presenter/core",
+        "//app/presenter/imports",
+        "//app/presenter/parts",
+        "//app/presenter/wizard",
+        "//app/remotestorage/core",
+        "//app/remotestorage/sync",
+        "//app/strategycatalog",
+        "//app/tasks",
+        "//utils/coroutines",
+        "//utils/credentialvault",
+        "//utils/localsettings",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_datetime",
     ],
 )

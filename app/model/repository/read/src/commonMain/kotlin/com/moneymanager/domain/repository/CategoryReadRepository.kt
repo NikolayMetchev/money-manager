@@ -1,17 +1,13 @@
 package com.moneymanager.domain.repository
 
-import com.moneymanager.domain.model.Category
-import com.moneymanager.domain.model.CategoryBalance
-import kotlinx.coroutines.flow.Flow
+import com.moneymanager.domain.model.setup.CategoryEntry
+import com.moneymanager.domain.model.setup.CategoryNode
 
+/** What payments are sorted into. */
 interface CategoryReadRepository {
-    fun getAllCategories(): Flow<List<Category>>
+    /** The tree of categories, in the order of their names. */
+    suspend fun nodes(): List<CategoryNode>
 
-    fun getCategoryBalances(): Flow<List<CategoryBalance>>
-
-    fun getCategoryById(id: Long): Flow<Category?>
-
-    fun getTopLevelCategories(): Flow<List<Category>>
-
-    fun getCategoriesByParent(parentId: Long): Flow<List<Category>>
+    /** [nodes], each with how many payments it and those inside it were given to. */
+    suspend fun categories(): List<CategoryEntry>
 }

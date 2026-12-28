@@ -36,7 +36,7 @@ private val COMPILERS =
  * shell to make it absolute, so this does.
  *
  * It also replaces `{temp}` in any argument with a directory of its own, deleted afterwards, the way rules_kotlin does
- * for JVM plugin options: a plugin that keeps state between compiles (Mappie) then never reads an earlier build's.
+ * for JVM plugin options: a plugin that keeps state between compiles then never reads an earlier build's.
  *
  * cinterop copies each `-staticLibrary` into a temporary klib directory and deletes it afterwards. On Windows the copy
  * keeps the read-only attribute Bazel gives its outputs, so the delete fails; cinterop gets a writable copy of each

@@ -1,28 +1,31 @@
+load("//bazel/kmp:defs.bzl", "kmp_library")
+
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
-# The database worker and sqlite-wasm, which MemorySqliteChannel imports by npm name (@JsModule).
-# gazelle:kmp_keep_dep //app/db/worker webMain
-# gazelle:kmp_export //app/db/core
-# gazelle:kmp_export //app/db/di
-# gazelle:kmp_export //app/model/core
-# gazelle:kmp_export //app/model/repository/write
-# gazelle:kmp_export //app/strategies
-# gazelle:kmp_export //bazel/kmp/deps:kotlin_test
-# gazelle:kmp_export //app/db/write jvmMain
-
-load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+# gazelle:kmp_keep_dep //utils/sqlite3/worker webMain
 
 kmp_library(
     name = "db",
     android = True,
-    android_deps = ["@maven_kmp//:androidx_test_monitor"],
+    android_deps = [
+        "//utils/files",
+        "@maven_kmp//:androidx_test_monitor",
+        "@maven_kmp//:kotlinx_io_core",
+    ],
     android_srcs = glob(["src/androidMain/kotlin/**/*.kt"]),
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
-    jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
-    keep_deps = ["//app/db/worker"],
-    native_deps = [
+    jvm_deps = [
         "//utils/files",
         "@maven_kmp//:kotlinx_io_core",
+        "@maven_kmp//:sqldelight_sqlite_driver",
+    ],
+    jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
+    keep_deps = ["//utils/sqlite3/worker"],
+    native_deps = [
+        "//utils/files",
+        "//utils/sqlite3/driver",
+        "@maven_kmp//:kotlinx_io_core",
+        "@maven_kmp//:sqldelight_runtime",
     ],
     native_srcs = glob(["src/nativeMain/kotlin/**/*.kt"]),
     native_targets = [
@@ -32,53 +35,25 @@ kmp_library(
         "mingwX64",
     ],
     visibility = ["//visibility:public"],
-    web_deps = ["//app/db/worker"],
+    web_deps = [
+        "//test/utils/sqlite3",
+        "//utils/sqlite3/driver",
+        "//utils/sqlite3/worker",
+        "@maven_kmp//:kotlinx_browser",
+        "@maven_kmp//:sqldelight_runtime",
+    ],
     web_srcs = glob(["src/webMain/kotlin/**/*.kt"]),
     web_targets = [
         "wasmJs",
         "js",
     ],
-    exports = [
-        "//app/db/core",
-        "//app/db/di",
-        "//app/db/write",
-        "//app/model/core",
-        "//app/model/repository/write",
-        "//app/strategies",
-        "//bazel/kmp/deps:kotlin_test",
-    ],
     deps = [
-        "//app/cryptodata",
-        "//app/csvimporter",
-        "//app/db/schema",
-        "//app/importengineapi",
-        "//app/importer",
-        "//app/model/csv",
-        "//app/model/csvstrategy",
-        "//app/model/rules",
-        "//utils/bigdecimal",
-        "@maven_kmp//:kotlinx_coroutines_core",
-        "@maven_kmp//:kotlinx_coroutines_test",
-    ],
-)
-
-kmp_test(
-    name = "test",
-    associate = ":db",
-    web_deps = [
         "//app/db/core",
-        "//app/db/write",
-        "//bazel/kmp/deps:kotlin_test",
-        "@maven_kmp//:kotlinx_coroutines_core",
-        "@maven_kmp//:kotlinx_coroutines_test",
+        "//app/db/writer",
+        "//app/importengineapi",
+        "//app/model/core",
+        "//utils/bigdecimal",
+        "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:sqldelight_async_extensions",
-        "//app/db/rawsql:rawsql_for_tests",
-        "//test/app/db/write:write_for_tests",
-        "//test/app/db/read:read_for_tests",
-    ],
-    web_srcs = glob(["src/webTest/kotlin/**/*.kt"]),
-    web_targets = [
-        "wasmJs",
-        "js",
     ],
 )

@@ -3,18 +3,17 @@ load("//bazel/kmp/sqldelight:sqldelight.bzl", "sqldelight_library")
 
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
-# gazelle:kmp_sqldelight_package com.moneymanager.database.sql.testread
+# gazelle:kmp_sqldelight_package com.moneymanager.test.database.sql.read
 # gazelle:kmp_sqldelight_dep //app/db/schema:sqldelight
 # gazelle:kmp_export //app/db/schema
-# The queries tests need that no production code does (CLAUDE.md, "Database"): only tests may use them.
-# gazelle:kmp_visibility //test/app/db:__pkg__
+# Queries no production code makes: only tests use them (CLAUDE.md, "Testing": test/ is for test support only).
 
 sqldelight_library(
     name = "sqldelight",
     srcs = glob(["src/commonMain/sqldelight/**/*.sq"]),
     module_name = "read",
-    package = "com.moneymanager.database.sql.testread",
-    visibility = ["//test/app/db:__pkg__"],
+    package = "com.moneymanager.test.database.sql.read",
+    visibility = ["//visibility:public"],
     deps = ["//app/db/schema:sqldelight"],
 )
 
@@ -29,15 +28,11 @@ kmp_library(
         "mingwX64",
     ],
     sqldelight = ":sqldelight",
-    visibility = ["//test/app/db:__pkg__"],
+    visibility = ["//visibility:public"],
     web_targets = [
         "wasmJs",
         "js",
     ],
     exports = ["//app/db/schema"],
-    deps = [
-        "//app/db/rawsql",
-        "//app/db/write",
-        "@maven_kmp//:sqldelight_async_extensions",
-    ],
+    deps = ["//app/db/core"],
 )

@@ -24,6 +24,13 @@ class FilesTest {
     }
 
     @Test
+    fun aTakenNameGetsTheFirstFreeNumberBeforeItsEnding() {
+        assertEquals("a.csv", freeName("a.csv") { false })
+        assertEquals("a (3).csv", freeName("a.csv") { it == "a.csv" || it == "a (2).csv" })
+        assertEquals(".hidden (2)", freeName(".hidden") { it == ".hidden" })
+    }
+
+    @Test
     fun expandsOnlyALeadingTilde() {
         val home = checkNotNull(userHomeDirectory())
         assertEquals(home, expandTilde("~"))

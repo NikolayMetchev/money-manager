@@ -1,0 +1,194 @@
+mark:
+SELECT mark FROM database_mark WHERE id = 1;
+
+lineRows:
+SELECT sheet, row_number FROM record_line_row WHERE line_id = ? ORDER BY sheet, row_number;
+
+lineCells:
+SELECT sheet_cell.sheet, sheet_cell.row_number, sheet_cell.column_number, sheet_cell.value
+FROM record_line_cell JOIN sheet_cell USING (source_id, sheet, row_number, column_number)
+WHERE line_id = ?
+ORDER BY sheet, row_number, column_number;
+
+-- A line a person typed is its own evidence: its source is neither a file nor a download.
+linesWithoutEvidence:
+SELECT id FROM record_line WHERE NOT EXISTS (
+    SELECT 1 FROM record_line_row WHERE line_id = record_line.id
+) AND NOT EXISTS (
+    SELECT 1 FROM record_line_json_path WHERE line_id = record_line.id
+) AND (
+    EXISTS (SELECT 1 FROM source_file WHERE source_file.source_id = record_line.source_id)
+    OR EXISTS (SELECT 1 FROM source_api_download WHERE source_api_download.source_id = record_line.source_id)
+);
+
+lastId:
+SELECT last_insert_rowid();
+
+recordsForMatching:
+SELECT transaction_record.id, coalesce(source_file.checksum, api_download_identity.download_key, 'typed:' || source.id) AS checksum, event_date, transaction_record.description, record_line.id AS line_id, position,
+       record_line.standing, CASE WHEN record_line_account_record.record_line_id IS NOT NULL THEN coalesce(entity.name, 'Unidentified')
+          ELSE record_line.account END AS account, record_line_account.account_id, coalesce(asset.symbol, record_line.asset) AS asset,
+       record_line_asset.asset_id, record_line.amount,
+       business_days, instant, source.produced_at,
+       -- What tells what the account and the asset would be after they are recognised again.
+       record_line.account AS written_account, record_line.asset AS written_asset,
+       record_line_account_record.record_line_id IS NOT NULL AS reported
+FROM transaction_record LEFT JOIN source_file ON transaction_record.source_id = source_file.source_id
+LEFT JOIN api_download_identity ON transaction_record.source_id = api_download_identity.source_id
+JOIN source ON source.id = transaction_record.source_id
+JOIN record_line ON transaction_record.id = record_line.record_id
+LEFT JOIN record_line_account_record ON record_line_account_record.record_line_id = record_line.id
+LEFT JOIN record_line_account ON record_line_account.record_line_id = record_line.id
+LEFT JOIN entity ON entity.id = record_line_account.account_id
+LEFT JOIN record_line_asset ON record_line_asset.record_line_id = record_line.id
+LEFT JOIN asset ON asset.id = record_line_asset.asset_id
+LEFT JOIN record_matching_window ON record_matching_window.record_id = transaction_record.id
+LEFT JOIN record_instant ON record_instant.record_id = transaction_record.id
+WHERE record_line.standing <> 'STATED'
+AND NOT EXISTS (
+    SELECT 1 FROM record_set_aside WHERE record_set_aside.record_id = transaction_record.id AND record_set_aside.reason NOT IN :workedOut
+)
+AND (NOT EXISTS (SELECT 1 FROM source_comparison WHERE source_comparison.source_id = transaction_record.source_id)
+    OR transaction_record.id IN :adopted)
+AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
+ORDER BY checksum, transaction_record.id, position;
+
+matchedRecords:
+SELECT transaction_id, record_id FROM transaction_record_match ORDER BY transaction_id, record_id;
+
+changes:
+SELECT id FROM change ORDER BY id;
+
+lastChange:
+SELECT coalesce(max(id), 0) FROM change;
+
+transactionLegs:
+SELECT leg.id, leg.account, leg.asset, leg.amount, leg.event_date, leg.timestamp, leg.date_only, leg_account.account_id
+FROM leg LEFT JOIN leg_account ON leg_account.leg_id = leg.id
+WHERE leg.transaction_id = ? ORDER BY leg.account, leg.asset, leg.id;
+
+mismatchedEvidenceLines:
+SELECT record_line_match.line_id FROM record_line_match
+JOIN record_line ON record_line.id = record_line_match.line_id
+JOIN leg ON leg.id = record_line_match.leg_id
+WHERE NOT EXISTS (
+    SELECT 1 FROM transaction_record_match
+    WHERE transaction_record_match.record_id = record_line.record_id
+    AND transaction_record_match.transaction_id = leg.transaction_id
+)
+ORDER BY record_line_match.line_id;
+
+transactionRecords:
+SELECT transaction_record.* FROM transaction_record
+JOIN transaction_record_match ON transaction_record_match.record_id = transaction_record.id
+WHERE transaction_record_match.transaction_id = ? ORDER BY transaction_record.id;
+
+lineById:
+SELECT * FROM record_line WHERE id = ?;
+
+transactionRecordLines:
+SELECT record_line.* FROM record_line
+JOIN transaction_record_match ON transaction_record_match.record_id = record_line.record_id
+WHERE transaction_record_match.transaction_id = ? ORDER BY record_line.record_id, record_line.position;
+
+lineMatchLeg:
+SELECT leg_id FROM record_line_match WHERE line_id = ?;
+
+transactionLegsWithAccounts:
+SELECT leg.id, leg.account, leg.asset, leg.amount, leg.event_date, leg.timestamp, leg.date_only, leg_account.account_id, leg_asset.asset_id
+FROM leg LEFT JOIN leg_account ON leg_account.leg_id = leg.id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
+WHERE leg.transaction_id = ? ORDER BY leg.id;
+
+setAsideRecords:
+SELECT * FROM record_set_aside ORDER BY record_id;
+
+sourceRecords:
+SELECT * FROM transaction_record WHERE source_id = ? ORDER BY id;
+
+recordLines:
+SELECT * FROM record_line WHERE record_id = ? ORDER BY position;
+
+transaction:
+SELECT ledger_transaction.id, event_date, timestamp, date_only, ledger_transaction.description, void_transaction.reason AS void_reason
+FROM ledger_transaction LEFT JOIN void_transaction ON void_transaction.transaction_id = ledger_transaction.id
+WHERE ledger_transaction.id = ?;
+
+sourceLastChange:
+SELECT max(change_id) AS change_id FROM change_source WHERE source_id = ?;
+
+matchingLineRows:
+SELECT record_line_row.line_id, sheet, row_number FROM record_line_row
+JOIN record_line ON record_line.id = record_line_row.line_id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = record_line.source_id)
+ORDER BY record_line_row.line_id, sheet, row_number;
+
+feeLines:
+SELECT record_line_fee.record_line_id, record_line_fee.charged_line_id FROM record_line_fee
+JOIN record_line ON record_line.id = record_line_fee.record_line_id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = record_line.source_id);
+
+exchangedLines:
+SELECT exchanged_line.record_line_id FROM exchanged_line
+JOIN record_line ON record_line.id = exchanged_line.record_line_id
+WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = record_line.source_id);
+
+-- The lines whose account the source said is a person's.
+linesNamingOwner:
+SELECT DISTINCT record_line_account_record.record_line_id FROM record_line_account_record
+JOIN entity_record_fact ON entity_record_fact.entity_record_id = record_line_account_record.account_record_id
+JOIN account_record_owner ON account_record_owner.fact_id = entity_record_fact.id;
+
+sourceInstitutions:
+SELECT source_file.checksum, source_institution.institution FROM source_institution
+JOIN source_file ON source_file.source_id = source_institution.source_id
+UNION ALL
+SELECT api_download_identity.download_key, source_institution.institution FROM source_institution
+JOIN api_download_identity ON api_download_identity.source_id = source_institution.source_id;
+
+sourceStrategies:
+SELECT source_file.checksum, source_strategy.strategy FROM source_strategy
+JOIN source_file ON source_file.source_id = source_strategy.source_id
+UNION ALL
+SELECT api_download_identity.download_key, source_strategy.strategy FROM source_strategy
+JOIN api_download_identity ON api_download_identity.source_id = source_strategy.source_id;
+
+subLegs:
+SELECT sub_leg.* FROM sub_leg JOIN leg ON leg.id = sub_leg.leg_id WHERE leg.transaction_id = ? ORDER BY leg.id, sub_leg.position;
+
+workedOutLegs:
+SELECT leg_worked_out.leg_id, leg_worked_out.explanation FROM leg_worked_out JOIN leg ON leg.id = leg_worked_out.leg_id
+WHERE leg.transaction_id = ? ORDER BY leg.id;
+
+legLines:
+SELECT record_line.id, record_line.record_id, record_line.source_id, record_line.amount, record_line.standing
+FROM record_line_match JOIN record_line ON record_line.id = record_line_match.line_id
+WHERE record_line_match.leg_id = ? ORDER BY record_line.id;
+
+recordTransaction:
+SELECT transaction_id FROM transaction_record_match WHERE record_id = ?;
+
+sourceProducedAt:
+SELECT produced_at FROM source WHERE id = ?;
+
+recordById:
+SELECT * FROM transaction_record WHERE id = ?;
+
+voidRecords:
+SELECT record_id, reason FROM void_record ORDER BY record_id;
+
+recordVoidReason:
+SELECT reason FROM void_record WHERE record_id = ?;
+
+onlyItemisingRecords:
+SELECT record_id FROM record_only_itemises;
+
+-- Which account and asset each line is read as, which is all of recordsForMatching that recognising changes.
+matchingLineAccounts:
+SELECT record_line_id, account_id FROM record_line_account;
+
+matchingLineAssets:
+SELECT record_line_id, asset_id FROM record_line_asset;
+
+matchingAssetSymbols:
+SELECT id, symbol FROM asset;

@@ -1,699 +1,929 @@
 package com.moneymanager.builtin
 
-import com.moneymanager.domain.model.ApiImportStrategyId
-import com.moneymanager.domain.model.apistrategy.ApiAccountsSource
-import com.moneymanager.domain.model.apistrategy.ApiAmountFormat
-import com.moneymanager.domain.model.apistrategy.ApiBalanceSnapshot
-import com.moneymanager.domain.model.apistrategy.ApiDataEndpoint
-import com.moneymanager.domain.model.apistrategy.ApiDateWindowing
-import com.moneymanager.domain.model.apistrategy.ApiEndpointConfig
-import com.moneymanager.domain.model.apistrategy.ApiEndpointKind
-import com.moneymanager.domain.model.apistrategy.ApiFanOut
-import com.moneymanager.domain.model.apistrategy.ApiImportStrategy
-import com.moneymanager.domain.model.apistrategy.ApiPaginationConfig
-import com.moneymanager.domain.model.apistrategy.ApiPaging
-import com.moneymanager.domain.model.apistrategy.ApiQueryParam
-import com.moneymanager.domain.model.apistrategy.ApiRequestSigningConfig
-import com.moneymanager.domain.model.apistrategy.ApiServerTimeSync
-import com.moneymanager.domain.model.apistrategy.ApiStrategyConfig
-import com.moneymanager.domain.model.apistrategy.ApiTradeMappings
-import com.moneymanager.domain.model.apistrategy.ApiTransactionMappings
-import com.moneymanager.domain.model.apistrategy.ApiValueSet
-import com.moneymanager.domain.model.apistrategy.BodyFormat
-import com.moneymanager.domain.model.apistrategy.FieldPlacement
-import com.moneymanager.domain.model.apistrategy.HttpMethodType
-import com.moneymanager.domain.model.apistrategy.InstrumentSplitMode
-import com.moneymanager.domain.model.apistrategy.NonceFormat
-import com.moneymanager.domain.model.apistrategy.NonceSpec
-import com.moneymanager.domain.model.apistrategy.SecretEncoding
-import com.moneymanager.domain.model.apistrategy.SigFieldLocation
-import com.moneymanager.domain.model.apistrategy.SigPart
-import com.moneymanager.domain.model.apistrategy.SignatureEncoding
-import com.moneymanager.domain.model.apistrategy.SigningAlgorithm
-import com.moneymanager.domain.model.apistrategy.TimestampFormat
+import com.moneymanager.domain.model.rules.AccountPart
+import com.moneymanager.domain.model.rules.Api
+import com.moneymanager.domain.model.rules.AssetPart
+import com.moneymanager.domain.model.rules.Auth
 import com.moneymanager.domain.model.rules.Condition
-import com.moneymanager.domain.model.rules.ConditionOp
-import com.moneymanager.domain.model.rules.FeeRule
-import com.moneymanager.domain.model.rules.RuleAction
-import com.moneymanager.domain.model.rules.RuleValue
-import com.moneymanager.domain.model.rules.ValueExpr
-import kotlin.time.Instant
-import kotlin.uuid.Uuid
+import com.moneymanager.domain.model.rules.Connect
+import com.moneymanager.domain.model.rules.LineIs
+import com.moneymanager.domain.model.rules.LinePart
+import com.moneymanager.domain.model.rules.Paging
+import com.moneymanager.domain.model.rules.PagingKind
+import com.moneymanager.domain.model.rules.Placed
+import com.moneymanager.domain.model.rules.Placement
+import com.moneymanager.domain.model.rules.RecordKey
+import com.moneymanager.domain.model.rules.Request
+import com.moneymanager.domain.model.rules.Rule
+import com.moneymanager.domain.model.rules.SignAlgorithm
+import com.moneymanager.domain.model.rules.SignAuth
+import com.moneymanager.domain.model.rules.SignPart
+import com.moneymanager.domain.model.rules.Strategy
+import com.moneymanager.domain.model.rules.Then
+import com.moneymanager.domain.model.rules.Value
+import com.moneymanager.domain.model.rules.Window
+import com.moneymanager.domain.model.rules.described
+import com.moneymanager.domain.model.rules.firstOf
+import com.moneymanager.domain.model.rules.named
+import com.moneymanager.domain.model.rules.sum
+import com.moneymanager.domain.model.rules.text
 
-internal object BinanceApiStrategy {
-    private val STRATEGY_ID: Uuid = Uuid.parse("00000000-0000-0000-0000-00000000000b")
+/** An asset an item names in [field]. */
+private fun binanceAsset(field: String): AssetPart = AssetPart(ids = mapOf("Binance asset code" to text("{$field}")))
 
-    /**
-     * Built-in Binance API strategy — pure config over the generic signed-exchange engine (no provider
-     * code). Binance's REST auth is HMAC-SHA256 over the query string + body, api key in the
-     * `X-MBX-APIKEY` header, `timestamp` and `signature` appended to the query — the
-     * [ApiRequestSigningConfig] KDoc names this shape explicitly, and `ApiRequestSignerTest` (`utils:rest`)
-     * carries Binance's own published signature vector.
-     *
-     * Binance has no account-wide trade feed (`myTrades` requires a `symbol`), so spot trades are
-     * fetched via [ApiEndpointConfig.fanOut]: candidate symbols are the cross product of every asset
-     * seen this session (current balances, plus assets seen in deposits/withdrawals/convert/fiat
-     * payments, so a fully-disposed-of asset is still swept) with a static list of quote assets,
-     * intersected against `exchangeInfo`'s real symbol universe so a nonexistent pair is never
-     * requested. `myTrades` also caps `startTime`/`endTime` to 24h apart, so it pages by ascending trade
-     * id instead ([ApiPaging.ForwardId]) rather than by date window.
-     *
-     * Field paths follow the Binance REST docs; verify against a live response when connecting real
-     * keys (same caveat as the Kraken/Crypto.com built-ins).
-     */
-    fun strategy(now: Instant): ApiImportStrategy {
-        // Deposit/withdrawal history: a date window further paged by "offset"/"limit" (max 1000/page).
-        val cryptoHistoryWindow =
-            ApiPaginationConfig(
-                window = ApiDateWindowing(startParam = "startTime", endParam = "endTime", windowDays = 90),
-                paging = ApiPaging.Offset(param = "offset"),
-                limitValue = 1_000,
-                sendLimitParam = true,
-            )
+/** A time Binance gives in milliseconds. */
+private fun binanceTime(field: String): Value = Value.Time(read = text("{$field}"), formats = listOf("milliseconds"))
 
-        // Fiat orders/payments: a date window further paged by 1-based "page"/"rows" (max 500/page),
-        // bounded by the envelope's top-level "total".
-        val fiatHistoryWindow =
-            ApiPaginationConfig(
-                window = ApiDateWindowing(startParam = "beginTime", endParam = "endTime", windowDays = 90),
-                paging = ApiPaging.Offset(param = "page", pageNumbers = true, totalCountField = "total"),
-                limitParam = "rows",
-                limitValue = 500,
-                sendLimitParam = true,
-            )
+/** What every Binance request whose items are history asks for: the window, page size and offset. */
+private const val BINANCE_CRYPTO_ITEMS = "[*]"
+private val BINANCE_CRYPTO_WINDOW =
+    Window(from = "startTime", to = "endTime", days = 90, goBack = 2190, format = "milliseconds")
+private val BINANCE_CRYPTO_PAGING = Paging(kind = PagingKind.OFFSET, send = "offset", size = 1000, sizeParameter = "limit")
 
-        // Convert's tradeFlow enforces a hard 30-day max between startTime/endTime.
-        val convertWindow =
-            ApiPaginationConfig(window = ApiDateWindowing(startParam = "startTime", endParam = "endTime", windowDays = 30))
+private val BINANCE_FIAT_OK = listOf(Condition(value = text("{code}"), isAny = listOf(text("000000"))))
+private val BINANCE_FIAT_WINDOW =
+    Window(from = "beginTime", to = "endTime", days = 90, goBack = 2190, format = "milliseconds")
+private val BINANCE_FIAT_PAGING =
+    Paging(kind = PagingKind.OFFSET, send = "page", pages = true, size = 500, sizeParameter = "rows")
 
-        // Simple Earn history: a date window (Binance's subscription/redemption/rewards history endpoints
-        // reject a startTime/endTime span longer than 30 days with "-6021 Query time range too large")
-        // further paged by 1-based "current"/"size" (max 100/page), bounded by the envelope's top-level "total".
-        val earnHistoryWindow =
-            ApiPaginationConfig(
-                window = ApiDateWindowing(startParam = "startTime", endParam = "endTime", windowDays = 30),
-                paging = ApiPaging.Offset(param = "current", pageNumbers = true, totalCountField = "total"),
-                // "size" caps at 100 a page, which is already ApiPaginationConfig's default limitValue.
-                limitParam = "size",
-                sendLimitParam = true,
-            )
+private val BINANCE_EARN_WINDOW =
+    Window(from = "startTime", to = "endTime", days = 30, goBack = 2190, format = "milliseconds")
+private val BINANCE_EARN_PAGING =
+    Paging(kind = PagingKind.OFFSET, send = "current", pages = true, size = 100, sizeParameter = "size")
 
-        // asset/transfer "Support query within the last 6 months only" - a startTime older than that is
-        // rejected with "-5026 Start time query records range is too large" (the message is about how far
-        // back startTime reaches, not the startTime/endTime span), so its sweep is capped at 6 months
-        // rather than the default multi-year lookback. dateWindows anchors the first window's start down
-        // to a windowDays-grid boundary, so it can reach ~windowDays before lookbackDays - 135 + 30 keeps
-        // the earliest startTime the engine ever sends comfortably inside 6 months.
-        val universalTransferWindow = earnHistoryWindow.copy(window = earnHistoryWindow.window?.copy(lookbackDays = 135))
+/** The quote coins whose pairs are asked about, for the coins the person has had: Binance lists thousands of pairs. */
+private val BINANCE_QUOTES =
+    listOf(
+        text("USDT"),
+        text("FDUSD"),
+        text("USDC"),
+        text("BUSD"),
+        text("TUSD"),
+        text("DAI"),
+        text("BTC"),
+        text("ETH"),
+        text("BNB"),
+        text("EUR"),
+        text("GBP"),
+        text("TRY"),
+        text("BRL"),
+        text("AUD"),
+        text("RUB"),
+        text("UAH"),
+        text("ZAR"),
+        text("PLN"),
+        text("RON"),
+        text("ARS"),
+        text("NGN"),
+    )
 
-        // dribblet has no page/offset scheme at all, which is exactly what [nestedItemsKey] requires (a
-        // flattened page's item count no longer matches the page size an offset loop compares against).
-        val dustWindow =
-            ApiPaginationConfig(window = ApiDateWindowing(startParam = "startTime", endParam = "endTime", windowDays = 30))
-
-        // myTrades needs a symbol (see fan-out below) and caps startTime/endTime to 24h, so it walks
-        // forward by trade id instead of by date window.
-        val spotTradeCursor =
-            ApiPaginationConfig(
-                paging = ApiPaging.ForwardId(param = "fromId", idField = "id"),
-                limitValue = 1_000,
-                sendLimitParam = true,
-            )
-
-        fun signed(
-            path: String,
-            key: String,
-            pagination: ApiPaginationConfig?,
-            method: HttpMethodType = HttpMethodType.GET,
-            queryParams: List<ApiQueryParam> = emptyList(),
-            requestCostWeight: Int = 1,
-        ) = exchangeEndpoint(
-            path,
-            key,
-            pagination,
-            method = method,
-            queryParams = queryParams,
-            requestCostWeight = requestCostWeight,
-        )
-
-        // Fiat-envelope endpoints (fiat/orders, fiat/payments) report success via "code" == "000000",
-        // never an HTTP-status-only or error-array shape.
-        fun signedFiat(
-            path: String,
-            transactionType: String,
-            requestCostWeight: Int = 1,
-        ) = exchangeEndpoint(
-            path,
-            "data",
-            fiatHistoryWindow,
-            success = ResponseSuccess.CodeField("code", "000000"),
-            queryParams = listOf(ApiQueryParam(name = "transactionType", value = transactionType)),
-            requestCostWeight = requestCostWeight,
-        )
-
-        // Longest-match-wins quote-asset suffixes for QUOTE_SUFFIX symbol splitting (spot trades) and,
-        // doubled as the fan-out cross product's other side, for candidate symbol generation.
-        val quoteAssets =
+/** A fiat order, in or out, from or to a bank Binance never names. */
+private fun binanceFiatOrder(
+    type: Int,
+    sign: String,
+): Request =
+    Request(
+        name = if (type == 0) "fiatDeposits" else "fiatWithdrawals",
+        path = "/sapi/v1/fiat/orders",
+        query = mapOf("transactionType" to text("$type")),
+        items = "data",
+        ok = BINANCE_FIAT_OK,
+        window = BINANCE_FIAT_WINDOW,
+        paging = BINANCE_FIAT_PAGING,
+        rules =
             listOf(
-                "USDT",
-                "FDUSD",
-                "USDC",
-                "BUSD",
-                "TUSD",
-                "DAI",
-                "BTC",
-                "ETH",
-                "BNB",
-                "EUR",
-                "GBP",
-                "TRY",
-                "BRL",
-                "AUD",
-                "RUB",
-                "UAH",
-                "ZAR",
-                "PLN",
-                "RON",
-                "ARS",
-                "NGN",
-            )
-
-        val depositsEndpoint =
-            signed(
-                "sapi/v1/capital/deposit/hisrec",
-                "",
-                cryptoHistoryWindow,
-            )
-        val withdrawalsEndpoint =
-            signed(
-                "sapi/v1/capital/withdraw/history",
-                "",
-                cryptoHistoryWindow,
-            )
-        // tradeFlow returns "moreData": true when a single 30-day window holds more than [limitValue]
-        // conversions - the engine has no continuation scheme for that flag (unlike offset/cursor
-        // paging), so a window with more than 1000 conversions silently truncates. Requesting the
-        // maximum page size makes that essentially never happen for a personal account.
-        val convertEndpoint =
-            signed(
-                "sapi/v1/convert/tradeFlow",
-                "list",
-                convertWindow,
-                queryParams = listOf(ApiQueryParam(name = "limit", value = "1000")),
-                requestCostWeight = 20,
-            )
-        val fiatBuyEndpoint = signedFiat("sapi/v1/fiat/payments", transactionType = "0")
-        val fiatSellEndpoint = signedFiat("sapi/v1/fiat/payments", transactionType = "1")
-
-        // Mirrors ExchangeApiImportService.endpointDedupeKey (path + sorted static query params) so
-        // ApiValueSet.From*Endpoint references below match how the engine keys its per-session item
-        // maps - this module can't depend on app:apiimporter (config-only, no engine coupling), so the
-        // tiny computation is duplicated here rather than shared.
-        fun dedupeKey(endpoint: ApiEndpointConfig): String {
-            val staticParams =
-                endpoint.queryParams
-                    .filter { it.value != null }
-                    .sortedBy { it.name }
-                    .joinToString("&") { "${it.name}=${it.value}" }
-            return if (staticParams.isEmpty()) endpoint.path else "${endpoint.path}?$staticParams"
-        }
-
-        // Binance's Earn and Funding wallets are separate balances the spot-only getUserAsset never
-        // reports; each gets its own counterparty account so the "Binance" account stays spot-shaped.
-        val binanceEarnAccount = "Binance Earn"
-        val binanceFundingWalletAccount = "Binance Funding Wallet"
-
-        val universalTransferMappings =
-            ApiTransactionMappings(
-                currencyField = "asset",
-                timestampField = "timestamp",
-                timestampFormat = TimestampFormat.EPOCH_MS,
-                amountFormat = ApiAmountFormat.DECIMAL_MAJOR_UNITS,
-                idField = "tranId",
-                rules =
-                    onlyWhen(Condition("status", ConditionOp.EQUALS, value = "CONFIRMED")) +
-                        counterparty("asset", binanceFundingWalletAccount),
-            )
-
-        // Simple Earn history costs 150 request-weight a call against Binance's ~6000/min budget, so it is
-        // paced several times slower than the weight-1 endpoints (see requestCostWeight).
-        val earnRequestCostWeight = 5
-        val earnSubscriptionsEndpoint =
-            signed(
-                "sapi/v1/simple-earn/flexible/history/subscriptionRecord",
-                "rows",
-                earnHistoryWindow,
-                requestCostWeight = earnRequestCostWeight,
-            )
-        val earnRedemptionsEndpoint =
-            signed(
-                "sapi/v1/simple-earn/flexible/history/redemptionRecord",
-                "rows",
-                earnHistoryWindow,
-                requestCostWeight = earnRequestCostWeight,
-            )
-
-        // rewardsRecord requires a "type", so each kind of interest is its own endpoint sharing one path -
-        // told apart by the static query param, exactly like the two fiat/orders endpoints.
-        fun earnRewardsEndpoint(type: String) =
-            signed(
-                "sapi/v1/simple-earn/flexible/history/rewardsRecord",
-                "rows",
-                earnHistoryWindow,
-                queryParams = listOf(ApiQueryParam(name = "type", value = type)),
-                requestCostWeight = earnRequestCostWeight,
-            )
-        val earnRewardTypes = listOf("BONUS", "REALTIME", "REWARDS")
-
-        // One conversion sweeps several small balances into BNB at once, so the rows that carry the money
-        // are the nested per-asset details, not the conversions themselves.
-        val dustEndpoint =
-            signed("sapi/v1/asset/dribblet", "userAssetDribblets", dustWindow)
-                .copy(nestedItemsKey = "userAssetDribbletDetails")
-
-        // assetDividend pages only by "limit" (max 500) within a window - like convert/tradeFlow it has no
-        // continuation scheme the engine can drive, so ask for the maximum page and accept that a single
-        // window holding more than 500 distributions would truncate (never true for a personal account).
-        // assetDividend itself allows a 180-day span; it just inherits the stricter Simple Earn window.
-        val dividendEndpoint =
-            signed(
-                "sapi/v1/asset/assetDividend",
-                "rows",
-                ApiPaginationConfig(window = earnHistoryWindow.window, limitValue = 500),
-                queryParams = listOf(ApiQueryParam(name = "limit", value = "500")),
-            )
-
-        // Universal transfers between the Spot and Funding wallets; "type" is required, so the two
-        // directions are two endpoints sharing a path.
-        fun universalTransferEndpoint(type: String) =
-            signed(
-                "sapi/v1/asset/transfer",
-                "rows",
-                universalTransferWindow,
-                queryParams = listOf(ApiQueryParam(name = "type", value = type)),
-            )
-        val spotToFundingEndpoint = universalTransferEndpoint("MAIN_FUNDING")
-        val fundingToSpotEndpoint = universalTransferEndpoint("FUNDING_MAIN")
-
-        // Every asset the account is known to have touched - the left side of the spot-symbol cross
-        // product. An asset only ever held inside Earn, swept as dust or received as a distribution has no
-        // balance and no deposit, so those endpoints are the only places its symbol ever appears.
-        val myTradesAssetSources =
-            listOf(
-                ApiValueSet.FromValueEndpoint("sapi/v3/asset/getUserAsset", listOf("asset")),
-                ApiValueSet.FromDataEndpoint(depositsEndpoint.path, listOf("coin")),
-                ApiValueSet.FromDataEndpoint(withdrawalsEndpoint.path, listOf("coin")),
-                ApiValueSet.FromDataEndpoint(convertEndpoint.path, listOf("fromAsset", "toAsset")),
-                ApiValueSet.FromDataEndpoint(dedupeKey(fiatBuyEndpoint), listOf("cryptoCurrency")),
-                ApiValueSet.FromDataEndpoint(dedupeKey(fiatSellEndpoint), listOf("cryptoCurrency")),
-                ApiValueSet.FromDataEndpoint(earnSubscriptionsEndpoint.path, listOf("asset")),
-                ApiValueSet.FromDataEndpoint(earnRedemptionsEndpoint.path, listOf("asset")),
-                ApiValueSet.FromDataEndpoint(dividendEndpoint.path, listOf("asset")),
-                ApiValueSet.FromDataEndpoint(dustEndpoint.path, listOf("fromAsset")),
-                ApiValueSet.FromDataEndpoint(dedupeKey(spotToFundingEndpoint), listOf("asset")),
-                ApiValueSet.FromDataEndpoint(dedupeKey(fundingToSpotEndpoint), listOf("asset")),
-            ) +
-                earnRewardTypes.map { type ->
-                    ApiValueSet.FromDataEndpoint(dedupeKey(earnRewardsEndpoint(type)), listOf("asset"))
-                }
-
-        val myTradesEndpoint =
-            signed(
-                "api/v3/myTrades",
-                "",
-                spotTradeCursor,
-                requestCostWeight = 2,
-            ).copy(
-                fanOut =
-                    ApiFanOut(
-                        param = "symbol",
-                        values =
-                            ApiValueSet.CrossProduct(
-                                left = ApiValueSet.Union(myTradesAssetSources),
-                                right = ApiValueSet.Static(quoteAssets),
-                            ),
-                        // exchangeInfo's responseArrayKey ("symbols") already unwraps the response to individual
-                        // symbol objects before they're stored, so each item's own "symbol" field is read
-                        // directly here - not "symbols.symbol".
-                        validAgainst = ApiValueSet.FromValueEndpoint("api/v3/exchangeInfo", listOf("symbol")),
-                    ),
-            )
-
-        return ApiImportStrategy(
-            id = ApiImportStrategyId(STRATEGY_ID),
-            name = "Binance",
-            config =
-                ApiStrategyConfig(
-                    baseUrl = "https://api.binance.com",
-                    requestSigning =
-                        ApiRequestSigningConfig(
-                            algorithm = SigningAlgorithm.HMAC_SHA256,
-                            secretEncoding = SecretEncoding.UTF8,
-                            signatureEncoding = SignatureEncoding.HEX,
-                            message = listOf(SigPart.QueryString, SigPart.Body),
-                            apiKey = FieldPlacement(SigFieldLocation.HEADER, "X-MBX-APIKEY"),
-                            nonce = NonceSpec(NonceFormat.EPOCH_MS, FieldPlacement(SigFieldLocation.QUERY, "timestamp")),
-                            signature = FieldPlacement(SigFieldLocation.QUERY, "signature"),
-                            bodyFormat = BodyFormat.QUERY_ONLY,
-                            // Binance rejects a request whose timestamp is older than recvWindow with
-                            // "-1021 Timestamp for this request is outside of the recvWindow". The default
-                            // is only 5s, which a full first download can exceed on a slow sapi/* call.
-                            // 60s is Binance's documented maximum.
-                            signedParams = listOf(ApiQueryParam("recvWindow", "60000")),
-                            // recvWindow only forgives a timestamp that is too OLD - Binance still rejects
-                            // one more than 1s in its future - so a locally-fast clock needs the offset,
-                            // not a wider window. Measured once per download against Binance's own clock.
-                            serverTimeSync = ApiServerTimeSync(path = "api/v3/time", field = "serverTime"),
-                        ),
-                    accounts = ApiAccountsSource.Single(name = "Binance", externalId = "binance"),
-                    valueEndpoints =
+                Rule(
+                    conditions =
                         listOf(
-                            signed("sapi/v3/asset/getUserAsset", "", pagination = null, method = HttpMethodType.POST)
-                                .copy(
-                                    balanceSnapshot =
-                                        ApiBalanceSnapshot(
-                                            assetField = "asset",
-                                            amountFields = listOf("free", "freeze", "ipoable", "locked", "withdrawing"),
-                                            omittedAssetsAreZero = true,
-                                        ),
+                            Condition(value = text("{status}"), isAny = listOf(text("Successful")), not = true),
+                        ),
+                    then = Then(skip = text("Not paid")),
+                ),
+                Rule(
+                    then =
+                        Then(
+                            time = binanceTime("createTime"),
+                            description = text("Fiat ${if (type == 0) "deposit" else "withdrawal"}"),
+                            identifiers = mapOf("Binance fiat order" to text("{orderNo}")),
+                            lines =
+                                mapOf(
+                                    "own" to
+                                        LinePart(standing = LineIs.OWN, account = named("Binance"), asset = binanceAsset("fiatCurrency")),
+                                    "other" to LinePart(standing = LineIs.CLAIMED),
                                 ),
-                            // Public, unsigned and never persisted (~2MB of symbol metadata unrelated to
-                            // anything importable) — used only to validate fan-out candidate symbols.
-                            ApiEndpointConfig(
-                                path = "api/v3/exchangeInfo",
-                                responseArrayKey = "symbols",
-                                unsigned = true,
-                                storeResponse = false,
-                            ),
-                        ),
-                    dataEndpoints =
-                        listOf(
-                            ApiDataEndpoint(
-                                depositsEndpoint,
-                                ApiEndpointKind.DEPOSITS,
-                                transactionMappings =
-                                    ApiTransactionMappings(
-                                        currencyField = "coin",
-                                        timestampField = "insertTime",
-                                        timestampFormat = TimestampFormat.EPOCH_MS,
-                                        amountFormat = ApiAmountFormat.DECIMAL_MAJOR_UNITS,
-                                        counterpartyAddressField = "address",
-                                        counterpartyNetworkField = "network",
-                                        txidField = "txId",
-                                        // status: 0=pending, 1=success, 2=rejected, 6=credited but cannot
-                                        // withdraw, 7=wrong deposit, 8=waiting user confirm.
-                                        rules =
-                                            onlyWhen(Condition("status", ConditionOp.EQUALS, value = "1")) +
-                                                counterparty("coin", "Binance Funding"),
-                                    ),
-                            ),
-                            ApiDataEndpoint(
-                                withdrawalsEndpoint,
-                                ApiEndpointKind.WITHDRAWALS,
-                                transactionMappings =
-                                    ApiTransactionMappings(
-                                        currencyField = "coin",
-                                        timestampField = "applyTime",
-                                        timestampFormat = TimestampFormat.PATTERN,
-                                        timestampPattern = "yyyy-MM-dd HH:mm:ss",
-                                        amountFormat = ApiAmountFormat.DECIMAL_MAJOR_UNITS,
-                                        counterpartyAddressField = "address",
-                                        counterpartyNetworkField = "network",
-                                        txidField = "txId",
-                                        // status 6 = completed (see the capital/withdraw/history docs).
-                                        rules =
-                                            onlyWhen(Condition("status", ConditionOp.EQUALS, value = "6")) +
-                                                counterparty("coin", "Binance Funding") +
-                                                // "amount" is net of the fee - transactionFee is booked separately.
-                                                fee(FeeRule(amount = ValueExpr(listOf("transactionFee")))),
-                                    ),
-                            ),
-                            ApiDataEndpoint(
-                                signedFiat("sapi/v1/fiat/orders", transactionType = "0"),
-                                ApiEndpointKind.DEPOSITS,
-                                transactionMappings =
-                                    ApiTransactionMappings(
-                                        currencyField = "fiatCurrency",
-                                        timestampField = "createTime",
-                                        timestampFormat = TimestampFormat.EPOCH_MS,
-                                        amountFormat = ApiAmountFormat.DECIMAL_MAJOR_UNITS,
-                                        idField = "orderNo",
-                                        rules =
-                                            onlyWhen(Condition("status", ConditionOp.EQUALS, value = "Successful")) +
-                                                counterparty("fiatCurrency", "Binance Bank"),
-                                    ),
-                            ),
-                            ApiDataEndpoint(
-                                signedFiat("sapi/v1/fiat/orders", transactionType = "1"),
-                                ApiEndpointKind.WITHDRAWALS,
-                                transactionMappings =
-                                    ApiTransactionMappings(
-                                        currencyField = "fiatCurrency",
-                                        timestampField = "createTime",
-                                        timestampFormat = TimestampFormat.EPOCH_MS,
-                                        amountFormat = ApiAmountFormat.DECIMAL_MAJOR_UNITS,
-                                        idField = "orderNo",
-                                        // `amount` is what left the account, NET of the charge: without this
-                                        // the withdrawal is under-reported by the fee, and the statement
-                                        // export - which records the gross - can never be reconciled against
-                                        // it. The deposit endpoint above needs no equivalent: Binance
-                                        // returns totalFee "0" on every fiat deposit.
-                                        rules =
-                                            onlyWhen(Condition("status", ConditionOp.EQUALS, value = "Successful")) +
-                                                counterparty("fiatCurrency", "Binance Bank") +
-                                                fee(FeeRule(amount = ValueExpr(listOf("totalFee")))),
-                                    ),
-                            ),
-                            ApiDataEndpoint(
-                                fiatBuyEndpoint,
-                                ApiEndpointKind.TRADES,
-                                tradeMappings =
-                                    ApiTradeMappings(
-                                        splitMode = InstrumentSplitMode.EXPLICIT_FIELDS,
-                                        baseAssetField = "cryptoCurrency",
-                                        quoteAssetField = "fiatCurrency",
-                                        // Buying crypto with fiat: obtainAmount = crypto received (base),
-                                        // sourceAmount = fiat spent (quote).
-                                        baseQuantityField = "obtainAmount",
-                                        quoteQuantityField = "sourceAmount",
-                                        timestampField = "createTime",
-                                        timestampFormat = TimestampFormat.EPOCH_MS,
-                                        idField = "orderNo",
-                                        rules =
-                                            onlyWhen(Condition("status", ConditionOp.EQUALS, value = "Completed")) +
-                                                tradeSide(buy = true) +
-                                                fee(
-                                                    FeeRule(
-                                                        amount = ValueExpr(listOf("totalFee")),
-                                                        currency = ValueExpr(listOf("fiatCurrency")),
-                                                    ),
-                                                ),
-                                    ),
-                            ),
-                            ApiDataEndpoint(
-                                fiatSellEndpoint,
-                                ApiEndpointKind.TRADES,
-                                tradeMappings =
-                                    ApiTradeMappings(
-                                        splitMode = InstrumentSplitMode.EXPLICIT_FIELDS,
-                                        baseAssetField = "cryptoCurrency",
-                                        quoteAssetField = "fiatCurrency",
-                                        // Selling crypto for fiat: sourceAmount = crypto given (base),
-                                        // obtainAmount = fiat received (quote).
-                                        baseQuantityField = "sourceAmount",
-                                        quoteQuantityField = "obtainAmount",
-                                        timestampField = "createTime",
-                                        timestampFormat = TimestampFormat.EPOCH_MS,
-                                        idField = "orderNo",
-                                        rules =
-                                            onlyWhen(Condition("status", ConditionOp.EQUALS, value = "Completed")) +
-                                                tradeSide(buy = false) +
-                                                fee(
-                                                    FeeRule(
-                                                        amount = ValueExpr(listOf("totalFee")),
-                                                        currency = ValueExpr(listOf("fiatCurrency")),
-                                                    ),
-                                                ),
-                                    ),
-                            ),
-                            ApiDataEndpoint(
-                                convertEndpoint,
-                                ApiEndpointKind.TRADES,
-                                tradeMappings =
-                                    ApiTradeMappings(
-                                        splitMode = InstrumentSplitMode.EXPLICIT_FIELDS,
-                                        baseAssetField = "toAsset",
-                                        quoteAssetField = "fromAsset",
-                                        baseQuantityField = "toAmount",
-                                        quoteQuantityField = "fromAmount",
-                                        timestampField = "createTime",
-                                        timestampFormat = TimestampFormat.EPOCH_MS,
-                                        idField = "orderId",
-                                        rules =
-                                            onlyWhen(Condition("orderStatus", ConditionOp.EQUALS, value = "SUCCESS")) +
-                                                tradeSide(buy = true),
-                                    ),
-                            ),
-                            // Simple Earn moves principal between the Spot wallet and the Earn wallet.
-                            // Booking it against a named "Binance Earn" account (rather than netting it
-                            // away) keeps the Binance account comparable with the spot-only balances
-                            // getUserAsset reports, and leaves the staked principal visible.
-                            ApiDataEndpoint(
-                                earnSubscriptionsEndpoint,
-                                ApiEndpointKind.WITHDRAWALS,
-                                transactionMappings =
-                                    ApiTransactionMappings(
-                                        currencyField = "asset",
-                                        timestampField = "time",
-                                        timestampFormat = TimestampFormat.EPOCH_MS,
-                                        amountFormat = ApiAmountFormat.DECIMAL_MAJOR_UNITS,
-                                        idField = "purchaseId",
-                                        // A subscription can be funded partly from the Funding wallet
-                                        // (amtFromSpot/amtFromFunding), but both wallets are the one
-                                        // Binance account here, so the whole amount moves as one leg.
-                                        rules =
-                                            onlyWhen(Condition("status", ConditionOp.EQUALS, value = "SUCCESS")) +
-                                                counterparty("asset", binanceEarnAccount),
-                                    ),
-                            ),
-                            ApiDataEndpoint(
-                                earnRedemptionsEndpoint,
-                                ApiEndpointKind.DEPOSITS,
-                                transactionMappings =
-                                    ApiTransactionMappings(
-                                        currencyField = "asset",
-                                        timestampField = "time",
-                                        timestampFormat = TimestampFormat.EPOCH_MS,
-                                        amountFormat = ApiAmountFormat.DECIMAL_MAJOR_UNITS,
-                                        idField = "redeemId",
-                                        rules =
-                                            onlyWhen(Condition("status", ConditionOp.EQUALS, value = "PAID")) +
-                                                counterparty("asset", binanceEarnAccount),
-                                    ),
-                            ),
-                            ApiDataEndpoint(
-                                spotToFundingEndpoint,
-                                ApiEndpointKind.WITHDRAWALS,
-                                transactionMappings = universalTransferMappings,
-                            ),
-                            ApiDataEndpoint(
-                                fundingToSpotEndpoint,
-                                ApiEndpointKind.DEPOSITS,
-                                transactionMappings = universalTransferMappings,
-                            ),
-                            ApiDataEndpoint(
-                                dividendEndpoint,
-                                ApiEndpointKind.DEPOSITS,
-                                transactionMappings =
-                                    ApiTransactionMappings(
-                                        currencyField = "asset",
-                                        timestampField = "divTime",
-                                        timestampFormat = TimestampFormat.EPOCH_MS,
-                                        amountFormat = ApiAmountFormat.DECIMAL_MAJOR_UNITS,
-                                        descriptionField = "enInfo",
-                                        idField = "tranId",
-                                        rules = listOf(counterparty("asset", "Binance Distribution")),
-                                    ),
-                            ),
-                            // A dust conversion's detail rows are what actually moved: each swaps one small
-                            // balance for BNB. "transferedAmount" is already net of "serviceChargeAmount", so
-                            // the charge is deliberately not mapped as a fee - booking it as its own movement
-                            // would take the same BNB out twice.
-                            ApiDataEndpoint(
-                                dustEndpoint,
-                                ApiEndpointKind.TRADES,
-                                tradeMappings =
-                                    ApiTradeMappings(
-                                        splitMode = InstrumentSplitMode.EXPLICIT_FIELDS,
-                                        baseAssetField = "toAsset",
-                                        quoteAssetField = "fromAsset",
-                                        baseQuantityField = "transferedAmount",
-                                        quoteQuantityField = "amount",
-                                        timestampField = "operateTime",
-                                        timestampFormat = TimestampFormat.EPOCH_MS,
-                                        idField = "transId",
-                                        rules =
-                                            listOf(
-                                                // The rows never name the asset they acquired: dust always converts to BNB.
-                                                rule(RuleAction.SetValue("toAsset", RuleValue.constant("BNB"))),
-                                                tradeSide(buy = true),
-                                            ),
-                                    ),
-                            ),
-                            ApiDataEndpoint(
-                                myTradesEndpoint,
-                                ApiEndpointKind.TRADES,
-                                tradeMappings =
-                                    ApiTradeMappings(
-                                        instrumentField = "symbol",
-                                        splitMode = InstrumentSplitMode.QUOTE_SUFFIX,
-                                        quoteAssets = quoteAssets,
-                                        baseQuantityField = "qty",
-                                        quoteQuantityField = "quoteQty",
-                                        timestampField = "time",
-                                        timestampFormat = TimestampFormat.EPOCH_MS,
-                                        idField = "id",
-                                        orderIdField = "orderId",
-                                        rules =
-                                            tradeSideFrom("isBuyer", "true") +
-                                                fee(
-                                                    FeeRule(
-                                                        amount = ValueExpr(listOf("commission")),
-                                                        currency = ValueExpr(listOf("commissionAsset")),
-                                                    ),
-                                                ) +
-                                                // Binance's numeric trade "id" is scoped per symbol, not global —
-                                                // two different pairs can report the same id, so the composite key
-                                                // (symbol + id) is what's actually unique.
-                                                compositeId("symbol", "id"),
-                                    ),
-                            ),
-                        ) +
-                            // Interest is real income the ledger never sees otherwise; its own counterparty
-                            // account makes lifetime interest readable on its own. Reward rows carry no id
-                            // of any kind, so the dedupe key has to be composed from the row's own fields.
-                            earnRewardTypes.map { type ->
-                                ApiDataEndpoint(
-                                    earnRewardsEndpoint(type),
-                                    ApiEndpointKind.DEPOSITS,
-                                    transactionMappings =
-                                        ApiTransactionMappings(
-                                            amountField = "rewards",
-                                            currencyField = "asset",
-                                            timestampField = "time",
-                                            timestampFormat = TimestampFormat.EPOCH_MS,
-                                            amountFormat = ApiAmountFormat.DECIMAL_MAJOR_UNITS,
-                                            // "type" is part of the key because the three reward endpoints
-                                            // are otherwise indistinguishable: a BONUS and a REALTIME row
-                                            // for the same project, second and amount would collide and
-                                            // one of the two would be dropped as a duplicate.
-                                            rules =
-                                                compositeId("asset", "projectId", "type", "time", "rewards") +
-                                                    counterparty("asset", "Binance Earn Rewards"),
-                                        ),
-                                )
-                            },
-                    // Binance's overall REST budget is ~6000 request-weight/min; 350ms between requests
-                    // (scaled per endpoint by requestCostWeight) stays comfortably inside that for a
-                    // personal read-only key.
-                    rateLimitMillis = 350L,
-                    rateLimitErrorSubstrings = listOf("Too many requests", "Way too many requests", "-1003", "IP banned"),
-                    maxRateLimitRetries = 6,
-                    tokenPageUrl = "https://www.binance.com/en/my/settings/api-management",
-                    connectInstructions =
-                        listOf(
-                            "Open the Binance API Management page in your browser and sign in.",
-                            "Create a new API key (System generated) and complete the security verification.",
-                            "Enable only \"Enable Reading\" for the key's permissions — leave Spot & Margin " +
-                                "Trading and Withdrawals off. Binance only allows an unrestricted-IP key to be " +
-                                "read-only, so this is the only option offered unless you also add an IP " +
-                                "access restriction.",
-                            "Copy the API key and paste it below as the API key.",
-                            "Copy the Secret Key — shown only once — and paste it below as the API secret.",
                         ),
                 ),
-            createdAt = now,
-            updatedAt = now,
+                Rule(
+                    name = "Binance's fee",
+                    conditions = listOf(Condition(value = text("{totalFee}"), matches = "^[0.]*$", not = true)),
+                    then =
+                        Then(
+                            lines =
+                                mapOf(
+                                    "own" to
+                                        LinePart(
+                                            amount = if (type == 0) text("{amount}") else sum(text("-{amount}"), text("-{totalFee}")),
+                                        ),
+                                    "fee" to LinePart(standing = LineIs.FEE, feeOf = "own", amount = text("{totalFee}")),
+                                ),
+                        ),
+                ),
+                Rule(then = Then(lines = mapOf("own" to LinePart(amount = text("$sign{amount}"))))),
+            ),
+    )
+
+/** A purchase of a coin with a card or a bank (0), or its sale (1): a trade, whose fee is in the currency. */
+private fun binanceFiatPayment(type: Int): Request =
+    Request(
+        name = if (type == 0) "fiatPurchases" else "fiatSales",
+        path = "/sapi/v1/fiat/payments",
+        query = mapOf("transactionType" to text("$type")),
+        items = "data",
+        ok = BINANCE_FIAT_OK,
+        window = BINANCE_FIAT_WINDOW,
+        paging = BINANCE_FIAT_PAGING,
+        rules =
+            listOf(
+                Rule(
+                    conditions =
+                        listOf(
+                            Condition(value = text("{status}"), isAny = listOf(text("Completed")), not = true),
+                        ),
+                    then = Then(skip = text("Not paid")),
+                ),
+                Rule(
+                    then =
+                        Then(
+                            time = binanceTime("createTime"),
+                            description = text("${if (type == 0) "Buy" else "Sell"} {cryptoCurrency} with {fiatCurrency}"),
+                            identifiers = mapOf("Binance fiat payment" to text("{orderNo}")),
+                            lines =
+                                mapOf(
+                                    "coin" to
+                                        LinePart(
+                                            standing = LineIs.OWN,
+                                            account = named("Binance"),
+                                            asset = binanceAsset("cryptoCurrency"),
+                                            amount = text("${if (type == 0) "" else "-"}{obtainAmount}"),
+                                            exchanged = true,
+                                        ),
+                                    "fiat" to
+                                        LinePart(
+                                            standing = LineIs.OWN,
+                                            account = named("Binance"),
+                                            asset = binanceAsset("fiatCurrency"),
+                                            amount = text("${if (type == 0) "-" else ""}{sourceAmount}"),
+                                            exchanged = true,
+                                        ),
+                                ),
+                        ),
+                ),
+                Rule(
+                    name = "Binance's fee",
+                    conditions = listOf(Condition(value = text("{totalFee}"), matches = "^[0.]*$", not = true)),
+                    then =
+                        Then(
+                            lines =
+                                mapOf(
+                                    "fee" to
+                                        LinePart(
+                                            standing = LineIs.FEE,
+                                            feeOf = "fiat",
+                                            asset = binanceAsset("fiatCurrency"),
+                                            amount = text("{totalFee}"),
+                                        ),
+                                ),
+                        ),
+                ),
+            ),
+    )
+
+/**
+ * A Simple Earn reward of one kind. Binance accumulates real-time APR in the Earn wallet; bonus and historical
+ * distributed rewards go to Spot. Rewards have no transaction id, so their product, type, time and amount identify them.
+ * See Binance's Simple Earn Flexible Products FAQ, "How is APR calculated and distributed for Flexible Products?".
+ */
+private fun binanceEarnReward(type: String): Request =
+    Request(
+        name = "earnRewards$type",
+        path = "/sapi/v1/simple-earn/flexible/history/rewardsRecord",
+        query = mapOf("type" to text(type)),
+        items = "rows",
+        window = BINANCE_EARN_WINDOW,
+        paging = BINANCE_EARN_PAGING,
+        rules =
+            listOf(
+                Rule(
+                    conditions =
+                        listOf(
+                            Condition(value = text("{rewards}"), matches = """^[+-]?0+(?:\.0+)?(?:[eE][+-]?\d+)?$"""),
+                        ),
+                    then = Then(skip = text("No reward paid")),
+                ),
+                Rule(
+                    then =
+                        Then(
+                            time = binanceTime("time"),
+                            description = text("Simple Earn reward"),
+                            set = mapOf("earn product" to firstOf(text("{productId}"), text("{projectId}"))),
+                            identifiers = mapOf("Binance earn reward" to text("{asset} {earn product} {type} {time} {rewards}")),
+                            lines =
+                                mapOf(
+                                    "own" to
+                                        LinePart(
+                                            standing = LineIs.OWN,
+                                            account = named(if (type == "REALTIME") "Binance Earn" else "Binance"),
+                                            asset = binanceAsset("asset"),
+                                            amount = text("{rewards}"),
+                                        ),
+                                    "other" to LinePart(standing = LineIs.CLAIMED, account = named("Binance Earn Rewards")),
+                                ),
+                        ),
+                ),
+            ),
+    )
+
+/** Money between the spot wallet and the funding wallet: [type] says which way. */
+private fun binanceWalletTransfer(
+    type: String,
+    sign: String,
+): Request =
+    Request(
+        name = if (type == "MAIN_FUNDING") "toFunding" else "fromFunding",
+        path = "/sapi/v1/asset/transfer",
+        query = mapOf("type" to text(type)),
+        items = "rows",
+        window =
+            Window(
+                from = "startTime",
+                to = "endTime",
+                days = 30,
+                goBack = 135,
+                format = "milliseconds",
+                skip = listOf(Condition(value = text("{code}"), isAny = listOf(text("-5026")))),
+            ),
+        paging = Paging(kind = PagingKind.OFFSET, send = "current", pages = true, size = 100, sizeParameter = "size"),
+        rules =
+            listOf(
+                Rule(
+                    conditions =
+                        listOf(
+                            Condition(value = text("{status}"), isAny = listOf(text("CONFIRMED")), not = true),
+                        ),
+                    then = Then(skip = text("Not done")),
+                ),
+                Rule(
+                    then =
+                        Then(
+                            time = binanceTime("timestamp"),
+                            description = text("${if (type == "MAIN_FUNDING") "To" else "From"} the funding wallet"),
+                            identifiers = mapOf("Binance transfer" to text("{tranId}")),
+                            lines =
+                                mapOf(
+                                    "own" to
+                                        LinePart(
+                                            standing = LineIs.OWN,
+                                            account = named("Binance"),
+                                            asset = binanceAsset("asset"),
+                                            amount = text("$sign{amount}"),
+                                        ),
+                                    "other" to LinePart(standing = LineIs.CLAIMED, account = named("Binance Funding Wallet")),
+                                ),
+                        ),
+                ),
+            ),
+    )
+
+/**
+ * Binance's REST API, with a key that can only read, each request signed with its secret: the query, with the time it was
+ * sent and how late it may arrive, signed with HMAC-SHA256 and sent as `signature`. Everything is in the one account
+ * "Binance", as the export's. Deposits and withdrawals go to or come from a blockchain address, named by its network; fiat
+ * orders from or to a bank Binance never names. Buying a coin with a card, converting one coin to another and sweeping
+ * small balances into BNB are trades. Binance has no list of every trade: `myTrades` asks about one pair at a time, so the
+ * pairs asked about are those of `exchangeInfo` whose base the person has had (in any other list) and whose quote is one of
+ * the quotes people trade against, walked by trade id. `getUserAsset` is what the spot wallet holds, all of it, when it
+ * answered.
+ */
+internal val BINANCE_API: Strategy
+    get() =
+        Strategy(
+            name = "Binance",
+            institution = "Binance",
+            api =
+                Api(
+                    url = "https://api.binance.com",
+                    connect =
+                        Connect(
+                            page = "https://www.binance.com/en/my/settings/api-management",
+                            steps =
+                                listOf(
+                                    "Open Binance's API Management page and sign in.",
+                                    "Create an API key (system generated) and leave only Enable " +
+                                        "Reading ticked.",
+                                    "Paste its API key and its secret key below.",
+                                ),
+                        ),
+                    auth =
+                        Auth(
+                            sign =
+                                SignAuth(
+                                    algorithm = SignAlgorithm.HMAC_SHA256,
+                                    message = listOf(SignPart.Text("{@query}")),
+                                    put =
+                                        listOf(
+                                            Placed(header = "X-MBX-APIKEY", value = "{@key}"),
+                                            Placed(query = "timestamp", value = "{@millis}"),
+                                            Placed(query = "recvWindow", value = "60000"),
+                                        ),
+                                    signature = Placement(query = "signature"),
+                                ),
+                        ),
+                ),
+            requests =
+                listOf(
+                    Request(
+                        name = "deposits",
+                        path = "/sapi/v1/capital/deposit/hisrec",
+                        items = BINANCE_CRYPTO_ITEMS,
+                        window = BINANCE_CRYPTO_WINDOW,
+                        paging = BINANCE_CRYPTO_PAGING,
+                        rules =
+                            listOf(
+                                Rule(
+                                    conditions = listOf(Condition(value = text("{status}"), isAny = listOf(text("1")), not = true)),
+                                    then = Then(skip = text("Not credited")),
+                                ),
+                                Rule(
+                                    then =
+                                        Then(
+                                            time = binanceTime("insertTime"),
+                                            description = text("Deposit of {coin}"),
+                                            identifiers =
+                                                mapOf(
+                                                    "Binance deposit" to text("{id}"),
+                                                    "Blockchain transaction" to text("{txId}"),
+                                                ),
+                                            lines =
+                                                mapOf(
+                                                    "own" to
+                                                        LinePart(
+                                                            standing = LineIs.OWN,
+                                                            account = named("Binance"),
+                                                            asset = binanceAsset("coin"),
+                                                            amount = text("{amount}"),
+                                                        ),
+                                                    "other" to
+                                                        LinePart(
+                                                            standing = LineIs.CLAIMED,
+                                                            account =
+                                                                described(
+                                                                    AccountPart(
+                                                                        name = firstOf(text("{network}:{address}"), text("{address}")),
+                                                                    ),
+                                                                ),
+                                                        ),
+                                                ),
+                                        ),
+                                ),
+                            ),
+                    ),
+                    Request(
+                        name = "withdrawals",
+                        path = "/sapi/v1/capital/withdraw/history",
+                        items = BINANCE_CRYPTO_ITEMS,
+                        window = BINANCE_CRYPTO_WINDOW,
+                        paging = BINANCE_CRYPTO_PAGING,
+                        rules =
+                            listOf(
+                                Rule(
+                                    conditions = listOf(Condition(value = text("{status}"), isAny = listOf(text("6")), not = true)),
+                                    then = Then(skip = text("Not completed")),
+                                ),
+                                Rule(
+                                    then =
+                                        Then(
+                                            time =
+                                                Value.Time(
+                                                    read = text("{applyTime}"),
+                                                    formats = listOf("yyyy-MM-dd HH:mm:ss"),
+                                                    zone = text("UTC"),
+                                                ),
+                                            description = text("Withdrawal of {coin}"),
+                                            identifiers =
+                                                mapOf(
+                                                    "Binance withdrawal" to text("{id}"),
+                                                    "Blockchain transaction" to text("{txId}"),
+                                                ),
+                                            lines =
+                                                mapOf(
+                                                    "own" to
+                                                        LinePart(
+                                                            standing = LineIs.OWN,
+                                                            account = named("Binance"),
+                                                            asset = binanceAsset("coin"),
+                                                            amount = sum(text("-{amount}"), text("-{transactionFee}")),
+                                                        ),
+                                                    "other" to
+                                                        LinePart(
+                                                            standing = LineIs.CLAIMED,
+                                                            account =
+                                                                described(
+                                                                    AccountPart(
+                                                                        name = firstOf(text("{network}:{address}"), text("{address}")),
+                                                                    ),
+                                                                ),
+                                                            amount = text("{amount}"),
+                                                        ),
+                                                ),
+                                        ),
+                                ),
+                                Rule(
+                                    name = "Binance's fee",
+                                    conditions = listOf(Condition(value = text("{transactionFee}"), matches = "^[0.]*$", not = true)),
+                                    then =
+                                        Then(
+                                            lines =
+                                                mapOf(
+                                                    "fee" to
+                                                        LinePart(standing = LineIs.FEE, feeOf = "own", amount = text("{transactionFee}")),
+                                                ),
+                                        ),
+                                ),
+                            ),
+                    ),
+                    binanceFiatOrder(0, ""),
+                    binanceFiatOrder(1, "-"),
+                    binanceFiatPayment(0),
+                    binanceFiatPayment(1),
+                    Request(
+                        name = "conversions",
+                        path = "/sapi/v1/convert/tradeFlow",
+                        items = "list",
+                        window = Window(from = "startTime", to = "endTime", days = 30, goBack = 2190, format = "milliseconds"),
+                        rules =
+                            listOf(
+                                Rule(
+                                    conditions =
+                                        listOf(
+                                            Condition(value = text("{orderStatus}"), isAny = listOf(text("SUCCESS")), not = true),
+                                        ),
+                                    then = Then(skip = text("Not converted")),
+                                ),
+                                Rule(
+                                    then =
+                                        Then(
+                                            time = binanceTime("createTime"),
+                                            description = text("Convert {fromAsset} to {toAsset}"),
+                                            identifiers = mapOf("Binance convert order" to text("{orderId}")),
+                                            lines =
+                                                mapOf(
+                                                    "from" to
+                                                        LinePart(
+                                                            standing = LineIs.OWN,
+                                                            account = named("Binance"),
+                                                            asset = binanceAsset("fromAsset"),
+                                                            amount = text("-{fromAmount}"),
+                                                            exchanged = true,
+                                                        ),
+                                                    "to" to
+                                                        LinePart(
+                                                            standing = LineIs.OWN,
+                                                            account = named("Binance"),
+                                                            asset = binanceAsset("toAsset"),
+                                                            amount = text("{toAmount}"),
+                                                            exchanged = true,
+                                                        ),
+                                                ),
+                                        ),
+                                ),
+                            ),
+                    ),
+                    Request(
+                        name = "earnSubscriptions",
+                        path = "/sapi/v1/simple-earn/flexible/history/subscriptionRecord",
+                        items = "rows",
+                        window = BINANCE_EARN_WINDOW,
+                        paging = BINANCE_EARN_PAGING,
+                        rules =
+                            listOf(
+                                Rule(
+                                    conditions = listOf(Condition(value = text("{status}"), isAny = listOf(text("SUCCESS")), not = true)),
+                                    then = Then(skip = text("Not subscribed")),
+                                ),
+                                Rule(
+                                    then =
+                                        Then(
+                                            time = binanceTime("time"),
+                                            description = text("Simple Earn subscription"),
+                                            identifiers = mapOf("Binance earn subscription" to text("{purchaseId}")),
+                                            lines =
+                                                mapOf(
+                                                    "own" to
+                                                        LinePart(
+                                                            standing = LineIs.OWN,
+                                                            account = named("Binance"),
+                                                            asset = binanceAsset("asset"),
+                                                            amount = text("-{amount}"),
+                                                        ),
+                                                    "other" to LinePart(standing = LineIs.CLAIMED, account = named("Binance Earn")),
+                                                ),
+                                        ),
+                                ),
+                            ),
+                    ),
+                    Request(
+                        name = "earnRedemptions",
+                        path = "/sapi/v1/simple-earn/flexible/history/redemptionRecord",
+                        items = "rows",
+                        window = BINANCE_EARN_WINDOW,
+                        paging = BINANCE_EARN_PAGING,
+                        rules =
+                            listOf(
+                                Rule(
+                                    conditions = listOf(Condition(value = text("{status}"), isAny = listOf(text("PAID")), not = true)),
+                                    then = Then(skip = text("Not paid")),
+                                ),
+                                Rule(
+                                    then =
+                                        Then(
+                                            time = binanceTime("time"),
+                                            description = text("Simple Earn redemption"),
+                                            identifiers = mapOf("Binance earn redemption" to text("{redeemId}")),
+                                            lines =
+                                                mapOf(
+                                                    "own" to
+                                                        LinePart(
+                                                            standing = LineIs.OWN,
+                                                            account = named("Binance"),
+                                                            asset = binanceAsset("asset"),
+                                                            amount = text("{amount}"),
+                                                        ),
+                                                    "other" to LinePart(standing = LineIs.CLAIMED, account = named("Binance Earn")),
+                                                ),
+                                        ),
+                                ),
+                            ),
+                    ),
+                    binanceEarnReward("BONUS"),
+                    binanceEarnReward("REALTIME"),
+                    binanceEarnReward("REWARDS"),
+                    Request(
+                        name = "smallBalances",
+                        path = "/sapi/v1/asset/dribblet",
+                        items = "userAssetDribblets[*].userAssetDribbletDetails",
+                        window = Window(from = "startTime", to = "endTime", days = 30, goBack = 2190, format = "milliseconds"),
+                        rules =
+                            listOf(
+                                Rule(
+                                    then =
+                                        Then(
+                                            time = binanceTime("operateTime"),
+                                            description = text("Small balances to BNB"),
+                                            identifiers = mapOf("Binance small balances" to text("{transId}")),
+                                            record = RecordKey(key = text("small balances"), within = 2),
+                                            lines =
+                                                mapOf(
+                                                    "from" to
+                                                        LinePart(
+                                                            standing = LineIs.OWN,
+                                                            account = named("Binance"),
+                                                            asset = binanceAsset("fromAsset"),
+                                                            amount = text("-{amount}"),
+                                                            exchanged = true,
+                                                        ),
+                                                    "bnb" to
+                                                        LinePart(
+                                                            standing = LineIs.OWN,
+                                                            account = named("Binance"),
+                                                            asset = AssetPart(ids = mapOf("Binance asset code" to text("BNB"))),
+                                                            amount = sum(text("{transferedAmount}"), text("-{serviceChargeAmount}")),
+                                                            exchanged = true,
+                                                        ),
+                                                    "fee" to
+                                                        LinePart(
+                                                            standing = LineIs.FEE,
+                                                            feeOf = "bnb",
+                                                            asset = AssetPart(ids = mapOf("Binance asset code" to text("BNB"))),
+                                                            amount = text("{serviceChargeAmount}"),
+                                                        ),
+                                                ),
+                                        ),
+                                ),
+                            ),
+                    ),
+                    Request(
+                        name = "distributions",
+                        path = "/sapi/v1/asset/assetDividend",
+                        query = mapOf("limit" to text("500")),
+                        items = "rows",
+                        window = Window(from = "startTime", to = "endTime", days = 180, goBack = 2190, format = "milliseconds"),
+                        rules =
+                            listOf(
+                                Rule(
+                                    conditions =
+                                        listOf(
+                                            Condition(value = text("{enInfo}"), isAny = listOf(text("Flexible"))),
+                                            Condition(
+                                                value =
+                                                    text(
+                                                        "{@earnRewardsBONUS[asset=asset,rewards~0=amount,time~7200000=div" +
+                                                            "Time].asset}",
+                                                    ),
+                                                blank = false,
+                                            ),
+                                        ),
+                                    then = Then(skip = text("The same flexible reward is in the Earn history")),
+                                ),
+                                Rule(
+                                    then =
+                                        Then(
+                                            time = binanceTime("divTime"),
+                                            description = firstOf(text("{enInfo}"), text("Distribution")),
+                                            identifiers = mapOf("Binance distribution" to text("{tranId}")),
+                                            lines =
+                                                mapOf(
+                                                    "own" to
+                                                        LinePart(
+                                                            standing = LineIs.OWN,
+                                                            account = named("Binance"),
+                                                            asset = binanceAsset("asset"),
+                                                            amount = text("{amount}"),
+                                                        ),
+                                                    "other" to LinePart(standing = LineIs.CLAIMED, account = named("Binance Distribution")),
+                                                ),
+                                        ),
+                                ),
+                            ),
+                    ),
+                    binanceWalletTransfer("MAIN_FUNDING", "-"),
+                    binanceWalletTransfer("FUNDING_MAIN", ""),
+                    Request(
+                        name = "holdings",
+                        path = "/sapi/v3/asset/getUserAsset",
+                        method = "POST",
+                        items = "[*]",
+                        rules =
+                            listOf(
+                                Rule(
+                                    then =
+                                        Then(
+                                            time = Value.Time(read = text("{@responded}"), formats = listOf("iso")),
+                                            description = text("What the spot wallet holds"),
+                                            record = RecordKey(text("balances")),
+                                            allBalances = true,
+                                            lines =
+                                                mapOf(
+                                                    "balance" to
+                                                        LinePart(
+                                                            standing = LineIs.BALANCE,
+                                                            account = named("Binance"),
+                                                            asset = binanceAsset("asset"),
+                                                            amount =
+                                                                sum(
+                                                                    text("{free}"),
+                                                                    text("{locked}"),
+                                                                    text("{freeze}"),
+                                                                    text("{withdrawing}"),
+                                                                    text("{ipoable}"),
+                                                                ),
+                                                        ),
+                                                ),
+                                        ),
+                                ),
+                            ),
+                    ),
+                    Request(
+                        name = "pairs",
+                        path = "/api/v3/exchangeInfo",
+                        items = "symbols",
+                        keep = false,
+                        signed = false,
+                    ),
+                    Request(
+                        name = "trades",
+                        forEach = "pairs",
+                        conditions =
+                            listOf(
+                                Condition(
+                                    value = text("{@pairs.baseAsset}"),
+                                    isAny =
+                                        listOf(
+                                            text("{@holdings[*].asset}"),
+                                            text("{@deposits[*].coin}"),
+                                            text("{@withdrawals[*].coin}"),
+                                            text("{@conversions[*].fromAsset}"),
+                                            text("{@conversions[*].toAsset}"),
+                                            text("{@fiatPurchases[*].cryptoCurrency}"),
+                                            text("{@fiatSales[*].cryptoCurrency}"),
+                                            text("{@earnSubscriptions[*].asset}"),
+                                            text("{@earnRedemptions[*].asset}"),
+                                            text("{@earnRewardsBONUS[*].asset}"),
+                                            text("{@earnRewardsREALTIME[*].asset}"),
+                                            text("{@earnRewardsREWARDS[*].asset}"),
+                                            text("{@distributions[*].asset}"),
+                                            text("{@smallBalances[*].fromAsset}"),
+                                            text("{@toFunding[*].asset}"),
+                                            text("{@fromFunding[*].asset}"),
+                                        ),
+                                ),
+                                Condition(value = text("{@pairs.quoteAsset}"), isAny = BINANCE_QUOTES),
+                            ),
+                        path = "/api/v3/myTrades",
+                        items = "[*]",
+                        query = mapOf("symbol" to text("{@pairs.symbol}"), "fromId" to text("0")),
+                        paging =
+                            Paging(
+                                kind = PagingKind.LAST,
+                                send = "fromId",
+                                read = "id",
+                                add = 1L,
+                                size = 1000,
+                                sizeParameter = "limit",
+                            ),
+                        rules =
+                            listOf(
+                                Rule(
+                                    then =
+                                        Then(
+                                            time = binanceTime("time"),
+                                            description = text("{@pairs.baseAsset}/{@pairs.quoteAsset}"),
+                                            identifiers = mapOf("Binance trade" to text("{symbol} {id}")),
+                                            fillOf = mapOf("Binance order number" to text("{symbol} {orderId}")),
+                                            lines =
+                                                mapOf(
+                                                    "base" to
+                                                        LinePart(
+                                                            standing = LineIs.OWN,
+                                                            account = named("Binance"),
+                                                            asset = binanceAsset("@pairs.baseAsset"),
+                                                            exchanged = true,
+                                                        ),
+                                                    "quote" to
+                                                        LinePart(
+                                                            standing = LineIs.OWN,
+                                                            account = named("Binance"),
+                                                            asset = binanceAsset("@pairs.quoteAsset"),
+                                                            exchanged = true,
+                                                        ),
+                                                ),
+                                        ),
+                                ),
+                                Rule(
+                                    name = "A purchase paying its commission in what it buys",
+                                    conditions =
+                                        listOf(
+                                            Condition(value = text("{isBuyer}"), isAny = listOf(text("true"))),
+                                            Condition(value = text("{commissionAsset}"), isAny = listOf(text("{@pairs.baseAsset}"))),
+                                        ),
+                                    then =
+                                        Then(
+                                            lines = mapOf("base" to LinePart(amount = sum(text("{qty}"), text("-{commission}")))),
+                                        ),
+                                ),
+                                Rule(
+                                    name = "A sale paying its commission in what it sells",
+                                    conditions =
+                                        listOf(
+                                            Condition(value = text("{isBuyer}"), isAny = listOf(text("false"))),
+                                            Condition(value = text("{commissionAsset}"), isAny = listOf(text("{@pairs.baseAsset}"))),
+                                        ),
+                                    then =
+                                        Then(
+                                            lines = mapOf("base" to LinePart(amount = sum(text("-{qty}"), text("-{commission}")))),
+                                        ),
+                                ),
+                                Rule(
+                                    name = "A purchase paying its commission in what it pays with",
+                                    conditions =
+                                        listOf(
+                                            Condition(value = text("{isBuyer}"), isAny = listOf(text("true"))),
+                                            Condition(
+                                                value = text("{commissionAsset}"),
+                                                isAny = listOf(text("{@pairs.quoteAsset}")),
+                                            ),
+                                        ),
+                                    then =
+                                        Then(
+                                            lines = mapOf("quote" to LinePart(amount = sum(text("-{quoteQty}"), text("-{commission}")))),
+                                        ),
+                                ),
+                                Rule(
+                                    name = "A sale paying its commission in what it receives",
+                                    conditions =
+                                        listOf(
+                                            Condition(value = text("{isBuyer}"), isAny = listOf(text("false"))),
+                                            Condition(
+                                                value = text("{commissionAsset}"),
+                                                isAny = listOf(text("{@pairs.quoteAsset}")),
+                                            ),
+                                        ),
+                                    then =
+                                        Then(
+                                            lines = mapOf("quote" to LinePart(amount = sum(text("{quoteQty}"), text("-{commission}")))),
+                                        ),
+                                ),
+                                Rule(
+                                    name = "A purchase",
+                                    conditions = listOf(Condition(value = text("{isBuyer}"), isAny = listOf(text("true")))),
+                                    then =
+                                        Then(
+                                            lines =
+                                                mapOf(
+                                                    "base" to LinePart(amount = text("{qty}")),
+                                                    "quote" to LinePart(amount = text("-{quoteQty}")),
+                                                ),
+                                        ),
+                                ),
+                                Rule(
+                                    name = "A sale",
+                                    then =
+                                        Then(
+                                            lines =
+                                                mapOf(
+                                                    "base" to LinePart(amount = text("-{qty}")),
+                                                    "quote" to LinePart(amount = text("{quoteQty}")),
+                                                ),
+                                        ),
+                                ),
+                                Rule(
+                                    name = "Commission paid in what it buys or sells",
+                                    conditions =
+                                        listOf(
+                                            Condition(value = text("{commissionAsset}"), isAny = listOf(text("{@pairs.baseAsset}"))),
+                                            Condition(value = text("{commission}"), matches = "^[0.]*$", not = true),
+                                        ),
+                                    then =
+                                        Then(
+                                            lines =
+                                                mapOf(
+                                                    "fee" to
+                                                        LinePart(
+                                                            standing = LineIs.FEE,
+                                                            feeOf = "base",
+                                                            asset = binanceAsset("commissionAsset"),
+                                                            amount = text("{commission}"),
+                                                        ),
+                                                ),
+                                        ),
+                                ),
+                                Rule(
+                                    name = "Commission paid in the quote",
+                                    conditions =
+                                        listOf(
+                                            Condition(
+                                                value = text("{commissionAsset}"),
+                                                isAny = listOf(text("{@pairs.quoteAsset}")),
+                                            ),
+                                            Condition(value = text("{commission}"), matches = "^[0.]*$", not = true),
+                                        ),
+                                    then =
+                                        Then(
+                                            lines =
+                                                mapOf(
+                                                    "fee" to
+                                                        LinePart(
+                                                            standing = LineIs.FEE,
+                                                            feeOf = "quote",
+                                                            asset = binanceAsset("commissionAsset"),
+                                                            amount = text("{commission}"),
+                                                        ),
+                                                ),
+                                        ),
+                                ),
+                                Rule(
+                                    name = "Commission paid in a third coin, such as BNB",
+                                    conditions =
+                                        listOf(
+                                            Condition(
+                                                value = text("{commissionAsset}"),
+                                                isAny = listOf(text("{@pairs.baseAsset}"), text("{@pairs.quoteAsset}")),
+                                                not = true,
+                                            ),
+                                            Condition(value = text("{commission}"), matches = "^[0.]*$", not = true),
+                                        ),
+                                    then =
+                                        Then(
+                                            lines =
+                                                mapOf(
+                                                    "paid" to
+                                                        LinePart(
+                                                            standing = LineIs.OWN,
+                                                            account = named("Binance"),
+                                                            asset = binanceAsset("commissionAsset"),
+                                                            amount = text("-{commission}"),
+                                                            exchanged = true,
+                                                        ),
+                                                    "fee" to
+                                                        LinePart(
+                                                            standing = LineIs.FEE,
+                                                            feeOf = "paid",
+                                                            asset = binanceAsset("commissionAsset"),
+                                                            amount = text("{commission}"),
+                                                        ),
+                                                ),
+                                        ),
+                                ),
+                            ),
+                    ),
+                ),
         )
-    }
-}

@@ -1,0 +1,8 @@
+CREATE VIEW asset_symbol_choice AS
+SELECT decision_asset_symbol.asset_id, decision_asset_symbol.type_id, decision_asset_symbol.value AS symbol,
+    MAX(decision_asset_symbol.decision_id) AS decision_id
+FROM decision_asset_symbol
+JOIN decision_in_force ON decision_in_force.decision_id = decision_asset_symbol.decision_id
+JOIN entity_identifier ON entity_identifier.entity_id = decision_asset_symbol.asset_id
+    AND entity_identifier.type_id = decision_asset_symbol.type_id AND entity_identifier.value = decision_asset_symbol.value
+GROUP BY decision_asset_symbol.asset_id;

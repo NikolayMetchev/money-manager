@@ -1,12 +1,8 @@
+load("//bazel/kmp:defs.bzl", "kmp_library")
+
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
-# gazelle:kmp_export //app/model/apistrategy
-# gazelle:kmp_export //app/model/core
-# gazelle:kmp_export //app/model/csvstrategy
-# gazelle:kmp_export //app/model/passthrough
-# gazelle:kmp_export //app/model/qif
-
-load("//bazel/kmp:defs.bzl", "kmp_library")
+# gazelle:kmp_export //app/model/rules
 
 kmp_library(
     name = "strategies",
@@ -23,17 +19,5 @@ kmp_library(
         "wasmJs",
         "js",
     ],
-    exports = [
-        "//app/model/apistrategy",
-        "//app/model/core",
-        "//app/model/csvstrategy",
-        "//app/model/passthrough",
-        "//app/model/qif",
-    ],
-    deps = [
-        "//app/model/ofx",
-        "//app/model/rules",
-        "//utils/bigdecimal",
-        "@maven_kmp//:kotlinx_datetime",
-    ],
+    exports = ["//app/model/rules"],
 )

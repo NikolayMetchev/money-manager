@@ -1,39 +1,61 @@
+load("//bazel/kmp:defs.bzl", "kmp_library")
+
+# A di module is merged into the graphs from this module's classpath, though nothing here names it.
+# gazelle:kmp_keep_dep //app/db/di
+# gazelle:kmp_keep_dep //app/query/di
+# gazelle:kmp_keep_dep //app/session/di
+# gazelle:kmp_keep_dep //app/remotestorage/sync/di
+# gazelle:kmp_keep_dep //utils/credentialvault/di
+# gazelle:kmp_keep_dep //app/presenter/accounts/di
+# gazelle:kmp_keep_dep //app/presenter/checks/di
+# gazelle:kmp_keep_dep //app/presenter/core/di
+# gazelle:kmp_keep_dep //app/presenter/database/di
+# gazelle:kmp_keep_dep //app/presenter/history/di
+# gazelle:kmp_keep_dep //app/presenter/imports/di
+# gazelle:kmp_keep_dep //app/presenter/ledger/di
+# gazelle:kmp_keep_dep //app/presenter/overview/di
+# gazelle:kmp_keep_dep //app/presenter/pay/di
+# gazelle:kmp_keep_dep //app/presenter/search/di
+# gazelle:kmp_keep_dep //app/presenter/setup/di
+# gazelle:kmp_keep_dep //app/presenter/spending/di
+# gazelle:kmp_keep_dep //app/presenter/status/di
+# gazelle:kmp_keep_dep //app/presenter/strategy/di
+# gazelle:kmp_keep_dep //app/presenter/todo/di
+# gazelle:kmp_keep_dep //app/presenter/transactions/di
+# gazelle:kmp_keep_dep //app/presenter/why/di
+# gazelle:kmp_keep_dep //app/presenter/wizard/di
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
-# gazelle:kmp_plugins metro
-# gazelle:kmp_export //app/db/core
-# gazelle:kmp_export //app/db/di
-# gazelle:kmp_export //app/di/params
-# gazelle:kmp_export //app/di/scope
-# gazelle:kmp_export //app/model/core
-# gazelle:kmp_export //app/remotestorage/di
-# gazelle:kmp_export //app/remotestorage/sync
-# gazelle:kmp_export //app/strategycatalog
-# gazelle:kmp_export //app/strategycatalog/di
-# gazelle:kmp_export //utils/credentialvault
-# gazelle:kmp_export //utils/credentialvault/di
-# gazelle:kmp_export //utils/localsettings
-# gazelle:kmp_export //utils/localsettings/di
-
-# gazelle:kmp_generated_srcs :generated_app_version
-load("//bazel/kmp:defs.bzl", "kmp_library")
-load("//bazel/kmp/constants:constants.bzl", "kotlin_constants")
-
-# GenerateKotlinConstantsTask in the Gradle build, which generated_by names until the cutover (#1031).
-kotlin_constants(
-    name = "generated_app_version",
-    constants = {"//:VERSION": "VERSION"},
-    generated_by = ":app:di:core:generateAppVersion",
-    object = "GeneratedAppVersion",
-    package = "com.moneymanager.di",
-    trim = ["VERSION"],
-)
 
 kmp_library(
     name = "core",
     android = True,
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
-    generated_srcs = [":generated_app_version"],
+    keep_deps = [
+        "//app/db/di",
+        "//app/presenter/accounts/di",
+        "//app/presenter/checks/di",
+        "//app/presenter/core/di",
+        "//app/presenter/database/di",
+        "//app/presenter/history/di",
+        "//app/presenter/imports/di",
+        "//app/presenter/ledger/di",
+        "//app/presenter/overview/di",
+        "//app/presenter/pay/di",
+        "//app/presenter/search/di",
+        "//app/presenter/setup/di",
+        "//app/presenter/spending/di",
+        "//app/presenter/status/di",
+        "//app/presenter/strategy/di",
+        "//app/presenter/todo/di",
+        "//app/presenter/transactions/di",
+        "//app/presenter/why/di",
+        "//app/presenter/wizard/di",
+        "//app/query/di",
+        "//app/remotestorage/sync/di",
+        "//app/session/di",
+        "//utils/credentialvault/di",
+    ],
     native_targets = [
         "linuxArm64",
         "linuxX64",
@@ -46,20 +68,59 @@ kmp_library(
         "wasmJs",
         "js",
     ],
-    exports = [
+    deps = [
         "//app/db/core",
         "//app/db/di",
         "//app/di/params",
         "//app/di/scope",
         "//app/model/core",
-        "//app/remotestorage/di",
+        "//app/model/repository/read",
+        "//app/presenter/accounts",
+        "//app/presenter/accounts/di",
+        "//app/presenter/checks",
+        "//app/presenter/checks/di",
+        "//app/presenter/core",
+        "//app/presenter/core/di",
+        "//app/presenter/database",
+        "//app/presenter/database/di",
+        "//app/presenter/history",
+        "//app/presenter/history/di",
+        "//app/presenter/imports",
+        "//app/presenter/imports/di",
+        "//app/presenter/ledger",
+        "//app/presenter/ledger/di",
+        "//app/presenter/overview",
+        "//app/presenter/overview/di",
+        "//app/presenter/pay",
+        "//app/presenter/pay/di",
+        "//app/presenter/search",
+        "//app/presenter/search/di",
+        "//app/presenter/setup",
+        "//app/presenter/setup/di",
+        "//app/presenter/spending",
+        "//app/presenter/spending/di",
+        "//app/presenter/status",
+        "//app/presenter/status/di",
+        "//app/presenter/strategy",
+        "//app/presenter/strategy/di",
+        "//app/presenter/todo",
+        "//app/presenter/todo/di",
+        "//app/presenter/transactions",
+        "//app/presenter/transactions/di",
+        "//app/presenter/why",
+        "//app/presenter/why/di",
+        "//app/presenter/wizard",
+        "//app/presenter/wizard/di",
+        "//app/query",
+        "//app/query/di",
+        "//app/remotestorage/core",
         "//app/remotestorage/sync",
-        "//app/strategycatalog",
-        "//app/strategycatalog/di",
+        "//app/remotestorage/sync/di",
+        "//app/session",
+        "//app/session/di",
         "//utils/credentialvault",
         "//utils/credentialvault/di",
         "//utils/localsettings",
-        "//utils/localsettings/di",
+        "@maven_kmp//:metro_runtime",
     ],
-    deps = ["@maven_kmp//:metro_runtime"],
 )

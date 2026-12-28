@@ -1,137 +1,144 @@
 package com.moneymanager.android
 
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import co.touchlab.kermit.Logger
-import com.moneymanager.android.auth.AndroidGoogleAccessTokenSource
-import com.moneymanager.android.auth.GoogleAuthConsentLauncher
-import com.moneymanager.cryptodata.HttpCryptoCatalogRefresher
-import com.moneymanager.cryptodata.initializeCryptoCatalogStore
-import com.moneymanager.cryptodata.installCryptoCatalog
-import com.moneymanager.database.write.MoneyManagerDatabaseWrapper
-import com.moneymanager.di.AppComponent
-import com.moneymanager.di.params.AppComponentParams
-import com.moneymanager.importfilesource.di.createDriveFolderBrowser
-import com.moneymanager.importfilesource.di.createImportFileSourceFactory
-import com.moneymanager.presenter.error.GlobalSchemaErrorState
-import com.moneymanager.presenter.error.SchemaErrorDetector
-import com.moneymanager.remotestorage.googledrive.DRIVE_FILE_SCOPE
-import com.moneymanager.remotestorage.googledrive.DRIVE_READONLY_SCOPE
-import com.moneymanager.remotestorage.sync.RemoteDatabaseController
-import com.moneymanager.remotestorage.sync.SyncResult
-import com.moneymanager.session.DatabaseSessions
-import com.moneymanager.ui.AppStartupHost
-import kotlinx.coroutines.runBlocking
-
-private val logger = Logger.withTag("MainActivity")
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Modifier
+import androidx.core.content.IntentCompat
+import com.moneymanager.coroutines.ioDispatcher
+import com.moneymanager.coroutines.runCatchingCancellable
+import com.moneymanager.csvimporter.SourceFile
+import com.moneymanager.presenter.core.Appearance
+import com.moneymanager.presenter.imports.ReportRef
+import com.moneymanager.presenter.wizard.StartPages
+import com.moneymanager.ui.AppContent
+import com.moneymanager.ui.Plain
+import com.moneymanager.ui.components.Loading
+import com.moneymanager.ui.components.LocalFingers
+import com.moneymanager.ui.components.LocalSystemBack
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
-    private var remoteController: RemoteDatabaseController? = null
-    private var openDatabase: MoneyManagerDatabaseWrapper? = null
-
-    // Bridges the Google Drive (AuthorizationClient) consent sheet to a suspend call; must be registered
-    // before the Activity is STARTED, so it's attached in onCreate and detached in onDestroy.
-    private val googleAuthConsentLauncher = GoogleAuthConsentLauncher()
-
-    /**
-     * Ensures the remote copy is current, uploading only if the database changed since the last sync.
-     * Returns true if the remote is up to date afterwards (nothing to push, or the push succeeded).
-     */
-    private fun ensureRemoteUpToDate(): Boolean {
-        val controller = remoteController ?: return false
-        val database = openDatabase ?: return false
-        return controller.hasActiveSession() &&
-            runCatching {
-                runBlocking {
-                    // Guarded push: a BLOCKED result (another device pushed) means the remote is NOT up to
-                    // date from our side, so the local copy must be kept rather than deleted.
-                    !controller.hasUnsyncedChanges(database) || controller.syncNow(database) == SyncResult.UPLOADED
-                }
-            }.onFailure { logger.e(it) { "Failed to sync database" } }.getOrDefault(false)
-    }
-
-    override fun onStop() {
-        // Keep the remote copy current when backgrounded. The local copy is NOT removed here: onStop
-        // also fires on a simple app switch, and the open database must survive a return to foreground.
-        ensureRemoteUpToDate()
-        super.onStop()
-    }
-
-    override fun onDestroy() {
-        googleAuthConsentLauncher.detach()
-        // A true "close": when finishing, push any changes. The local working copy is kept by default so
-        // the next launch opens instantly and offline (it's re-downloaded only if the user later deletes
-        // it). onDestroy is non-interactive, so the desktop close dialog's tickboxes don't apply here.
-        if (isFinishing) {
-            if (remoteController?.hasActiveSession() == true) {
-                ensureRemoteUpToDate()
-            }
-            openDatabase?.close()
-        }
-        super.onDestroy()
-    }
+    private val scope: CoroutineScope = MainScope()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-
-        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            if (SchemaErrorDetector.isSchemaError(throwable)) {
-                logger.e(throwable) { "Schema error detected: ${throwable.message}" }
-                GlobalSchemaErrorState.reportError(throwable)
-            } else {
-                logger.e(throwable) { "Uncaught exception on thread ${thread.name}: ${throwable.message}" }
-                defaultHandler?.uncaughtException(thread, throwable)
+        val phone = running ?: Phone(applicationContext).also { running = it }
+        phone.consent.attach(this)
+        // One that is made again is given the same intent, whose files were taken the first time.
+        if (savedInstanceState == null) take(phone, intent)
+        setContent {
+            val app = phone.app
+            SystemBars(app.appearance)
+            CompositionLocalProvider(
+                LocalSystemBack provides { enabled, back -> BackHandler(enabled, back) },
+                LocalFingers provides true,
+            ) {
+                Plain(app) {
+                    // Behind the bars of the system is the page's own ground, and nothing of the page.
+                    Box(Modifier.safeDrawingPadding()) {
+                        val start by produceState<StartPages?>(null) { value = phone.start.await() }
+                        val started = start
+                        if (started == null) {
+                            Loading(what = "Opening")
+                        } else {
+                            AppContent(app, started) { session, show ->
+                                LaunchedEffect(session) {
+                                    for (files in phone.shared) {
+                                        session.add(files)
+                                        show(ReportRef)
+                                    }
+                                }
+                                Modifier
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
 
-        // Install the bundled crypto-asset name catalog (+ any refreshed layer) before imports run.
-        // This auxiliary feature must not take down the app, so a failure is logged rather than propagated.
-        runCatching {
-            initializeCryptoCatalogStore(applicationContext.filesDir)
-            installCryptoCatalog()
-        }.onFailure { logger.e(it) { "Failed to install crypto catalog" } }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        running?.let { take(it, intent) }
+    }
 
-        googleAuthConsentLauncher.attach(this)
-        val params =
-            AppComponentParams(
-                context = applicationContext,
-                googleTokenSource = AndroidGoogleAccessTokenSource(applicationContext, googleAuthConsentLauncher),
-                googleDriveImportTokenSource =
-                    AndroidGoogleAccessTokenSource(
-                        applicationContext,
-                        googleAuthConsentLauncher,
-                        scopes = listOf(DRIVE_FILE_SCOPE, DRIVE_READONLY_SCOPE),
-                    ),
-            )
-        val component: AppComponent = AppComponent.create(params)
-        val controller = component.remoteDatabaseController
-        remoteController = controller
-        val importFileSourceFactory = createImportFileSourceFactory(params, component.credentialVault)
-        val driveFolderBrowser = createDriveFolderBrowser(params, component.credentialVault)
-        val sessions =
-            DatabaseSessions(component.databaseManager, component.localSettings, component.credentialVault, controller)
+    override fun onDestroy() {
+        running?.consent?.detach()
+        scope.cancel()
+        super.onDestroy()
+    }
 
-        setContent {
-            AppStartupHost(
-                databaseManager = component.databaseManager,
-                appVersion = component.appVersion,
-                sessions = sessions,
-                onInfoLog = { message -> logger.i { message } },
-                onErrorLog = { message, error -> logger.e(error) { message } },
-                remoteController = controller,
-                strategySyncController = component.strategySyncController,
-                strategyCatalogController = component.strategyCatalogController,
-                importFileSourceFactory = importFileSourceFactory,
-                driveFolderBrowser = driveFolderBrowser,
-                cryptoCatalogRefresher = HttpCryptoCatalogRefresher(),
-                credentialVault = component.credentialVault,
-                credentialSyncController = component.credentialSyncController,
-                onDatabaseReady = { database, _ -> openDatabase = database },
-            )
+    /** The clock and battery are drawn dark or light to go with the app's own look, which need not be the system's. */
+    @Composable
+    private fun SystemBars(appearance: Appearance) {
+        val dark =
+            when (appearance) {
+                Appearance.SYSTEM -> isSystemInDarkTheme()
+                Appearance.LIGHT -> false
+                Appearance.DARK -> true
+            }
+        LaunchedEffect(dark) {
+            val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+            enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
         }
+    }
+
+    private fun take(
+        phone: Phone,
+        intent: Intent,
+    ) {
+        val uris = sharedBy(intent)
+        if (uris.isEmpty()) return
+        scope.launch {
+            val files = withContext(ioDispatcher) { uris.mapNotNull(::read) }
+            // Nothing would otherwise happen, and a person would think that it had been added.
+            if (files.size < uris.size) Toast.makeText(this@MainActivity, "A shared file couldn't be read", Toast.LENGTH_LONG).show()
+            if (files.isNotEmpty()) phone.shared.send(files)
+        }
+    }
+
+    private fun sharedBy(intent: Intent): List<Uri> =
+        when (intent.action) {
+            Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+            Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+            else -> emptyList()
+        }
+
+    // One that can't be read never stops the others. Only what another app hands over is read, never a file of ours.
+    private fun read(uri: Uri): SourceFile? =
+        runCatchingCancellable {
+            if (uri.scheme != "content") return@runCatchingCancellable null
+            val name =
+                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+            contentResolver.openInputStream(uri)?.use { SourceFile(name ?: "shared file", it.readBytes()) }
+        }.getOrNull()
+
+    private companion object {
+        var running: Phone? = null
     }
 }

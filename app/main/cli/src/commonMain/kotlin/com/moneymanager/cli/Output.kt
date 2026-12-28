@@ -6,19 +6,32 @@ import com.github.ajalt.mordant.rendering.Widget
 import com.github.ajalt.mordant.table.ColumnWidth
 import com.github.ajalt.mordant.table.table
 import com.github.ajalt.mordant.terminal.Terminal
-import com.moneymanager.query.Envelope
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 internal enum class OutputFormat { JSON, TABLE }
 
 /**
- * Prints a command's result to stdout, as JSON in an [Envelope] (the documented contract, see
- * `docs/cli-json.md`) or as a table for a person.
+ * Every JSON result is wrapped in this. [schemaVersion] only moves when a field is renamed, removed or changes
+ * meaning; new fields can appear at any version. Version 1 is the old app's.
  */
+@Serializable
+internal data class Envelope<T>(
+    val schemaVersion: Int,
+    val data: T,
+    /** Present only when there is another page: pass it back as the cursor to fetch it. */
+    val nextCursor: String? = null,
+) {
+    companion object {
+        const val SCHEMA_VERSION = 2
+    }
+}
+
+/** Prints a command's result to stdout, as JSON (the documented contract, see `docs/cli-json.md`) or for a person. */
 internal class Output(
     private val terminal: Terminal,
-    val format: OutputFormat,
+    private val format: OutputFormat,
     /** Where a table's notes go (stderr), so stdout stays just the table. */
     private val note: (String) -> Unit,
 ) {
@@ -31,7 +44,7 @@ internal class Output(
     ) {
         when (format) {
             OutputFormat.JSON -> {
-                val envelope = Envelope.of(value, nextCursor)
+                val envelope = Envelope(Envelope.SCHEMA_VERSION, value, nextCursor)
                 terminal.rawPrint(json.encodeToString(Envelope.serializer(serializer), envelope) + "\n")
             }
 

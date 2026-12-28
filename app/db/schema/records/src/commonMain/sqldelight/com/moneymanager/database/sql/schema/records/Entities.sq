@@ -1,0 +1,23 @@
+CREATE TABLE record_line_through (
+    record_line_id INTEGER NOT NULL,
+    position INTEGER NOT NULL,
+    account_id INTEGER NOT NULL,
+    PRIMARY KEY (record_line_id, position),
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+CREATE INDEX idx_record_line_through_account ON record_line_through(account_id);
+
+
+CREATE TABLE record_line_account (
+    record_line_id INTEGER PRIMARY KEY NOT NULL REFERENCES record_line(id) ON DELETE CASCADE,
+    account_id INTEGER NOT NULL REFERENCES account(id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_record_line_account ON record_line_account(account_id);
+
+CREATE TABLE leg_account (
+    leg_id INTEGER PRIMARY KEY NOT NULL REFERENCES leg(id) ON DELETE CASCADE,
+    account_id INTEGER NOT NULL REFERENCES account(id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_leg_account_entity ON leg_account(account_id);

@@ -1,0 +1,35 @@
+insertOrderByNumber:
+INSERT OR IGNORE INTO exchange_order (type_id, number)
+SELECT id, :order_number FROM transaction_identifier_type WHERE name = :identifier_type;
+
+insertOrderRecord:
+INSERT INTO order_record (source_id, order_id, account_record_id, placed_at, side, asset_record_id, against_asset_record_id, state)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+insertQuantity:
+INSERT INTO order_record_quantity (order_record_id, measured_in, amount) VALUES (?, ?, ?);
+
+insertLimit:
+INSERT INTO order_record_limit (order_record_id, price) VALUES (?, ?);
+
+insertOrderAttribute:
+INSERT INTO order_record_attribute (order_record_id, attribute_name_id, value) VALUES (?, ?, ?);
+
+linkOrderCell:
+INSERT INTO order_record_cell (order_record_id, source_id, sheet, row_number, column_number) VALUES (?, ?, ?, ?, ?);
+
+linkOrderJson:
+INSERT INTO order_record_json_path (order_record_id, request_id, json_path) VALUES (?, ?, ?);
+
+saveOrderFill:
+INSERT INTO record_order (record_id, order_id) VALUES (?, ?);
+
+removeEmptyOrders:
+DELETE FROM exchange_order WHERE NOT EXISTS (SELECT 1 FROM order_record WHERE order_record.order_id = exchange_order.id)
+AND NOT EXISTS (SELECT 1 FROM record_order WHERE record_order.order_id = exchange_order.id);
+
+clearRecordOrder:
+DELETE FROM record_order WHERE record_id = ?;
+
+clearSourceOrders:
+DELETE FROM order_record WHERE source_id = ?;

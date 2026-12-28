@@ -1,28 +1,15 @@
 package com.moneymanager.domain.repository
 
-import com.moneymanager.domain.model.MergeId
-import com.moneymanager.domain.model.Person
-import com.moneymanager.domain.model.PersonAlias
-import com.moneymanager.domain.model.PersonId
-import com.moneymanager.domain.model.PersonMerge
-import kotlinx.coroutines.flow.Flow
+import com.moneymanager.domain.model.setup.PersonDetail
+import com.moneymanager.domain.model.setup.PersonEntry
 
+/** Whose accounts are they, and who do we pay? */
 interface PersonReadRepository {
-    fun getAllPeople(): Flow<List<Person>>
+    suspend fun people(): List<PersonEntry>
 
-    fun getPersonById(id: PersonId): Flow<Person?>
+    /** Those not merged into another, favourites first, then by name, with the accounts that each owns. */
+    suspend fun peopleToArrange(): List<PersonEntry>
 
-    /** Every alias of every person. */
-    fun getAllAliases(): Flow<List<PersonAlias>>
-
-    fun getAliasesByPerson(id: PersonId): Flow<List<PersonAlias>>
-
-    /** Merges that have not been undone, newest first. */
-    fun getReversibleMerges(): Flow<List<PersonMerge>>
-
-    fun getMergesForSurvivingPerson(id: PersonId): Flow<List<PersonMerge>>
-
-    fun getMergesForDeletedPerson(id: PersonId): Flow<List<PersonMerge>>
-
-    fun getMerge(id: MergeId): Flow<PersonMerge?>
+    /** Null if there is no such person. One merged into another is that one. */
+    suspend fun person(id: Long): PersonDetail?
 }

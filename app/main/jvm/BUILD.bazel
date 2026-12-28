@@ -5,34 +5,45 @@ load("//bazel/kmp/jpackage:jpackage.bzl", "aot_app_image", "jlink_runtime", "jpa
 load("//bazel/kmp/r8:r8.bzl", "r8_jars")
 
 # gazelle:kmp_generate true
+# gazelle:kmp_plugins compose
 
 kmp_library(
     name = "jvm",
     jvm_deps = [
-        "//app/cryptodata",
-        "//app/db/write",
-        "//app/di/core",
-        "//app/di/params",
-        "//app/importfilesource/di",
-        "//app/presenter/core",
         "//app/session",
-        "//app/tasks",
-        "//app/ui/components",
-        "//app/ui/core",
         "//app/ui/foundation",
-        "@maven_kmp//:androidx_compose_runtime",
         "@maven_kmp//:compose_ui_desktop",
-        "@maven_kmp//:kermit",
-        "@maven_kmp//:kotlinx_coroutines_core",
-        "@maven_kmp//:kotlinx_coroutines_swing",
-        "@maven_kmp//:org_slf4j_slf4j_api",
-        "//app/model/core",
+        "//app/db/core",
+        "//app/importer",
+        "//app/csvimporter",
         "//utils/files",
+        "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_io_core",
+        "//app/model/core",
+        "//utils/localsettings",
+        "//utils/computername",
+        "//app/presenter/imports",
         "//utils/browser",
+        "//utils/credentialvault",
+        "//app/remotestorage/googledrive",
+        "//app/remotestorage/googledrive/loopback",
+        "//app/importfilesource/localfolder",
+        "@maven_kmp//:androidx_compose_runtime",
+        "//app/remotestorage/sync",
+        "//app/presenter/parts",
+        "//app/presenter/wizard",
+        "//app/ui/cloud",
+        "//app/ui/components",
+        "//utils/coroutines",
         "@maven_kmp//:compose_foundation",
-        "@maven_kmp//:compose_foundation_layout_desktop",
-        "@maven_kmp//:compose_material3_desktop",
+        "//app/ui/database",
+        "//app/ui/core",
+        "@maven_kmp//:kermit",
+        "//app/presenter/core",
+        "//app/importengineapi",
+        "@maven_kmp//:org_slf4j_slf4j_api",
+        "//app/di/params",
+        "//utils/compose/filePicker",
     ],
     jvm_srcs = glob(["src/main/kotlin/**/*.kt"]),
     plugins = ["compose"],
@@ -64,9 +75,7 @@ _JVM_FLAGS = [
     "--enable-native-access=ALL-UNNAMED",
 ]
 
-# `bazel run //app/main/jvm:app` is Gradle's `:app:main:jvm:run`; `:app_deploy.jar` is the app in one jar. It has no
-# AOT cache (#1254): a cache holds its jars' modification times, which change with every rebuild, and a dynamic AppCDS
-# archive measured no faster here.
+# `bazel run //app/main/jvm:app` runs it; `:app_deploy.jar` is the app in one jar.
 java_binary(
     name = "app",
     jvm_flags = _JVM_FLAGS,
@@ -74,9 +83,9 @@ java_binary(
     runtime_deps = _RUNTIME,
 )
 
-# `bazel run //app/main/jvm:app_jfr` is Gradle's `run -Pjfr`: the app recorded by Java Flight Recorder with method
-# sampling on, dumped to profile.jfr in the workspace root on exit (open it in JDK Mission Control or IntelliJ). The
-# launcher expands BUILD_WORKSPACE_DIRECTORY, which `bazel run` sets.
+# `bazel run //app/main/jvm:app_jfr` is the app recorded by Java Flight Recorder with method sampling on, dumped to
+# profile.jfr in the workspace root on exit (open it in JDK Mission Control or IntelliJ). The launcher expands
+# BUILD_WORKSPACE_DIRECTORY, which `bazel run` sets.
 java_binary(
     name = "app_jfr",
     jvm_flags = _JVM_FLAGS + [
@@ -91,7 +100,7 @@ java_binary(
 # `--define=r8_optimize=false` skips the optimizer, as CI's Build and Test does.
 r8_jars(
     name = "release_jars",
-    out = "app-main-jvm.jar",
+    out = "desktop.jar",
     # sqlite-jdbc carries its JNI library for ~24 OS/CPU pairs; the app only ever runs on its own.
     jar_filters = select({
         "//bazel/kmp/deps:desktop_linux_arm64": {"sqlite-jdbc-": "org/sqlite/native/Linux/aarch64/**,!org/sqlite/native/**"},
@@ -142,6 +151,8 @@ jlink_runtime(
         "java.desktop",
         "java.logging",
         "jdk.crypto.ec",
+        # What a screen reader on Windows speaks through (Java Access Bridge).
+        "jdk.accessibility",
         "java.sql",
         "jdk.unsupported",
     ],
@@ -165,35 +176,32 @@ jpackage_app_image(
     java_options = _JVM_FLAGS,
     launchers = {"mm-jvm.properties": "mm-jvm"},
     main_class = _MAIN_CLASS,
-    main_jar = "app-main-jvm.jar",
+    main_jar = "desktop.jar",
     runtime = ":runtime",
     tags = ["manual"],
     vendor = "MoneyManager",
     version_file = "//:VERSION",
 )
 
-# The startup's classes, loaded and linked ahead of time (#1254): each launcher runs once on the benchmark database,
-# the desktop app through its startup probe as far as an account's transactions, mm-jvm as far as them too.
+# The startup's classes, loaded and linked ahead of time: each launcher runs once on the sample database, the desktop app
+# through its startup probe as far as Transactions, mm-jvm as far as an account's transactions.
 aot_app_image(
     name = "app_image_aot",
     app_image = ":app_image",
-    database = "//tools/bench-db:bench_db",
+    database = "//tools/sample-db:sample_db",
     host = select({
         "@platforms//os:linux": False,
         "//conditions:default": True,
     }),
     tags = ["manual"],
     trainings = {
-        "MoneyManager": "\n".join([
-            "@env MM_STARTUP_PROBE={probe}",
-            "@env MM_STARTUP_PROBE_ACCOUNT=Alex Current Account",
-        ]),
+        "MoneyManager": "@env MM_STARTUP_PROBE={probe}",
         "mm-jvm": "\n".join([
             "--format",
             "json",
             "transactions",
             "--account",
-            "^Alex Current Account$",
+            "^Monzo$",
         ]),
     },
 )

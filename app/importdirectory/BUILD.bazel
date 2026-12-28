@@ -1,30 +1,12 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
-# gazelle:kmp_forbid_deps //app/db/core //app/di/core //app/ui/core
-# gazelle:kmp_export //app/csvimporter
-# gazelle:kmp_export //app/importengineapi
-# gazelle:kmp_export //app/importfilesource/core
-# gazelle:kmp_export //app/model/core
-# gazelle:kmp_export //app/model/csv
-# gazelle:kmp_export //app/model/csvstrategy
-# gazelle:kmp_export //app/model/importdirectory
-# gazelle:kmp_export //app/model/passthrough
-# gazelle:kmp_export //app/model/qif
-# gazelle:kmp_export //app/model/repository/read
-# gazelle:kmp_export //app/tasks
-# gazelle:kmp_export @maven_kmp//:kotlinx_coroutines_core
-
-load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 kmp_library(
     name = "importdirectory",
     android = True,
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
-    forbidden_deps = [
-        "//app/db/core",
-        "//app/di/core",
-        "//app/ui/core",
-    ],
     native_targets = [
         "linuxArm64",
         "linuxX64",
@@ -36,47 +18,45 @@ kmp_library(
         "wasmJs",
         "js",
     ],
-    exports = [
+    deps = [
+        "//app/apiimporter",
         "//app/csvimporter",
+        "//app/db/core",
         "//app/importengineapi",
-        "//app/importfilesource/core",
+        "//app/importer",
         "//app/model/core",
-        "//app/model/csv",
-        "//app/model/csvstrategy",
-        "//app/model/importdirectory",
-        "//app/model/passthrough",
-        "//app/model/qif",
-        "//app/model/repository/read",
+        "//app/model/rules",
+        "//app/query",
+        "//app/strategies",
+        "//app/strategycatalog",
         "//app/tasks",
-        "@maven_kmp//:kotlinx_coroutines_core",
+        "//utils/coroutines",
+        "@maven_kmp//:kermit",
+        "@maven_kmp//:sqldelight_async_extensions",
     ],
-    deps = ["//utils/coroutines"],
 )
 
 kmp_test(
     name = "test",
-    android = True,
     associate = ":importdirectory",
-    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
-    forbidden_deps = [
-        "//app/db/core",
-        "//app/di/core",
-        "//app/ui/core",
-    ],
-    native_targets = [
-        "linuxArm64",
-        "linuxX64",
-        "macosArm64",
-        "mingwX64",
-    ],
-    web_targets = [
-        "wasmJs",
-        "js",
-    ],
-    deps = [
-        "//app/csvimporter",
-        "//app/model/core",
-        "//app/model/importdirectory",
+    jvm_deps = [
+        "//app/tasks",
         "//bazel/kmp/deps:kotlin_test",
+        "//app/db/core",
+        "//app/importer",
+        "//app/model/core",
+        "//app/csvimporter",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:sqldelight_async_extensions",
+        "//test/app/db",
+        "//test/utils/credentialvault",
+        "//app/query",
+        "//app/importfilesource/core",
+        "//app/apiimporter",
+        "//app/apiimport",
+        "//app/importengineapi",
+        "//app/db/writer:writer_for_tests",
     ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
 )

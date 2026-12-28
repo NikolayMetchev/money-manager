@@ -1,10 +1,7 @@
+load("//bazel/kmp:defs.bzl", "kmp_library")
+
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
-# gazelle:kmp_plugins serialization
-# gazelle:kmp_export //app/model/core
-# gazelle:kmp_export @maven_kmp//:kotlinx_serialization_core jvmMain
-
-load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 kmp_library(
     name = "rules",
@@ -22,39 +19,10 @@ kmp_library(
         "wasmJs",
         "js",
     ],
-    exports = [
-        "//app/model/core",
-        "@maven_kmp//:kotlinx_serialization_core",
-    ],
     deps = [
-        "//app/model/calendar",
         "//utils/bigdecimal",
-        "//utils/regex",
         "@maven_kmp//:kotlinx_datetime",
-    ],
-)
-
-kmp_test(
-    name = "test",
-    android = True,
-    associate = ":rules",
-    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
-    native_targets = [
-        "linuxArm64",
-        "linuxX64",
-        "macosArm64",
-        "mingwX64",
-    ],
-    plugins = ["serialization"],
-    web_targets = [
-        "wasmJs",
-        "js",
-    ],
-    deps = [
-        "//app/model/calendar",
-        "//bazel/kmp/deps:kotlin_test",
-        "//test/app/model/calendar",
-        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:kotlinx_serialization_core",
         "@maven_kmp//:kotlinx_serialization_json",
     ],
 )

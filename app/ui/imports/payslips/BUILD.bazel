@@ -2,113 +2,77 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android web
-# gazelle:kmp_export //app/strategies
-# gazelle:kmp_export //app/reconciliation
+# gazelle:kmp_keep_dep //app/presenter/imports jvmTest
+# gazelle:kmp_keep_dep //utils/credentialvault jvmTest
+# gazelle:kmp_keep_dep //app/presenter/why jvmTest
+# gazelle:kmp_keep_dep //app/presenter/pay jvmTest
 # gazelle:kmp_web_tests false
 # gazelle:kmp_android_host_tests false
 # gazelle:kmp_keep_dep //bazel/kmp/deps:compose_desktop_current_os jvmTest
 # gazelle:kmp_test_jvm_flags -Djava.awt.headless=true -Dskiko.test.harness=true
-# gazelle:kmp_test_flaky true
 
 kmp_library(
     name = "payslips",
     android = True,
-    android_deps = [
-        "@maven_kmp//:androidx_compose_material3",
-        "@maven_kmp//:androidx_compose_material_icons_core",
-    ],
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
-    js_deps = [
-        "@maven_kmp//:compose_material3",
-        "@maven_kmp//:compose_material_icons_core",
-    ],
-    jvm_deps = [
-        "@maven_kmp//:compose_material3_desktop",
-        "@maven_kmp//:compose_material_icons_core_desktop",
-    ],
-    metadata_deps = [
-        "@maven_kmp//:compose_material3",
-        "@maven_kmp//:compose_material_icons_core",
-    ],
     plugins = ["compose"],
     visibility = ["//visibility:public"],
-    wasm_js_deps = [
-        "@maven_kmp//:compose_material3",
-        "@maven_kmp//:compose_material_icons_core",
-    ],
     web_targets = [
         "wasmJs",
         "js",
     ],
-    exports = [
-        "//app/reconciliation",
-        "//app/strategies",
-    ],
     deps = [
-        "//app/csvimporter",
-        "//app/importengineapi",
-        "//app/model/core",
-        "//app/model/csv",
-        "//app/model/repository/read",
+        "//app/presenter/accounts",
         "//app/presenter/core",
+        "//app/presenter/parts",
+        "//app/presenter/pay",
+        "//app/presenter/why",
+        "//app/query",
+        "//app/ui/accounts",
         "//app/ui/components",
-        "//app/ui/components/pdf",
         "//app/ui/foundation",
-        "//utils/bigdecimal",
-        "//utils/compose/scrollbar",
-        "//utils/localsettings",
+        "//app/ui/why",
         "@maven_kmp//:androidx_compose_runtime",
+        "@maven_kmp//:androidx_compose_runtime_runtime_saveable",
         "@maven_kmp//:compose_foundation",
         "@maven_kmp//:compose_ui",
-        "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_datetime",
-        "@maven_kmp//:kotlinx_serialization_core",
-        "@maven_kmp//:org_jetbrains_compose_animation_animation_core",
         "@maven_kmp//:org_jetbrains_compose_foundation_foundation_layout",
-        "@maven_kmp//:org_jetbrains_compose_ui_ui_text",
     ],
 )
 
 kmp_test(
     name = "test",
     associate = ":payslips",
-    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
-    flaky = True,
-    jvm_deps = ["//bazel/kmp/deps:compose_desktop_current_os"],
+    jvm_deps = [
+        "//bazel/kmp/deps:compose_desktop_current_os",
+        "//bazel/kmp/deps:kotlin_test",
+        "//app/sampledata",
+        "//app/ui/foundation",
+        "@maven_kmp//:compose_ui_test_desktop",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "//app/presenter/core",
+        "//app/importer",
+        "//app/csvimporter",
+        "//app/ui/imports/importDirectory",
+        "//test/utils/parsers/pdf",
+        "//test/app/di",
+        "//app/presenter/imports",
+        "//app/presenter/pay",
+        "//app/presenter/why",
+        "//utils/credentialvault",
+    ],
     jvm_flags = [
         "-Djava.awt.headless=true",
         "-Dskiko.test.harness=true",
     ],
-    keep_deps = ["//bazel/kmp/deps:compose_desktop_current_os"],
-    plugins = [
-        "compose",
-        "mokkery",
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    keep_deps = [
+        "//bazel/kmp/deps:compose_desktop_current_os",
+        "//app/presenter/imports",
+        "//app/presenter/pay",
+        "//app/presenter/why",
+        "//utils/credentialvault",
     ],
-    deps = [
-        "//app/csvimporter",
-        "//app/db/di",
-        "//app/importengineapi",
-        "//app/model/core",
-        "//app/model/csv",
-        "//app/model/repository/read",
-        "//app/presenter/core",
-        "//app/reconciliation",
-        "//app/strategies",
-        "//app/tasks",
-        "//app/ui/foundation",
-        "//bazel/kmp/deps:kotlin_test",
-        "//test/app/db",
-        "//test/app/ui",
-        "//utils/bigdecimal",
-        "//utils/localsettings",
-        "@maven_kmp//:androidx_compose_runtime",
-        "@maven_kmp//:compose_ui_desktop",
-        "@maven_kmp//:compose_ui_geometry_desktop",
-        "@maven_kmp//:compose_ui_test_desktop",
-        "@maven_kmp//:kotlinx_coroutines_core",
-        "@maven_kmp//:kotlinx_datetime",
-        "@maven_kmp//:kotlinx_serialization_core",
-        "@maven_kmp//:mokkery_core",
-        "@maven_kmp//:mokkery_runtime",
-    ],
+    plugins = ["compose"],
 )

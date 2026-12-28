@@ -1,0 +1,94 @@
+CREATE TABLE decision_category (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    category_id INTEGER NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (category_id) REFERENCES category(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_category_category ON decision_category(category_id);
+
+CREATE TABLE decision_category_none (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
+);
+
+CREATE TABLE decision_refund (
+    decision_id INTEGER PRIMARY KEY NOT NULL,
+    purchase_record_id INTEGER NOT NULL,
+    refund INTEGER NOT NULL CHECK (refund IN (0, 1)),
+    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
+    FOREIGN KEY (purchase_record_id) REFERENCES transaction_record(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_decision_refund_purchase ON decision_refund(purchase_record_id);
+
+CREATE VIEW transaction_category_choice AS
+SELECT transaction_id, category_id, has_category FROM (
+    SELECT transaction_id, category_id, has_category,
+        ROW_NUMBER() OVER (PARTITION BY transaction_id ORDER BY age DESC, decision_id DESC) AS position
+    FROM (
+        SELECT transaction_record_match.transaction_id, decision_category.category_id, 1 AS has_category, decision_category.decision_id,
+            decision_in_force.age
+        FROM decision_category JOIN decision_in_force ON decision_in_force.decision_id = decision_category.decision_id
+        JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_category.decision_id
+        JOIN transaction_record_match ON transaction_record_match.record_id = decision_transaction_record.record_id
+        UNION ALL
+        SELECT transaction_record_match.transaction_id, 0, 0, decision_category_none.decision_id, decision_in_force.age
+        FROM decision_category_none JOIN decision_in_force ON decision_in_force.decision_id = decision_category_none.decision_id
+        JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_category_none.decision_id
+        JOIN transaction_record_match ON transaction_record_match.record_id = decision_transaction_record.record_id
+    )
+) WHERE position = 1;
+
+CREATE VIEW refund_decision AS
+SELECT refund_id, purchase_id, refund, decision_id FROM (
+    SELECT refund_match.transaction_id AS refund_id, purchase_match.transaction_id AS purchase_id,
+        decision_refund.refund, decision_refund.decision_id,
+        ROW_NUMBER() OVER (
+            PARTITION BY refund_match.transaction_id, purchase_match.transaction_id ORDER BY decision_refund.decision_id DESC
+        ) AS position
+    FROM decision_refund
+    JOIN decision_in_force ON decision_in_force.decision_id = decision_refund.decision_id
+    JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_refund.decision_id
+    JOIN transaction_record_match AS refund_match ON refund_match.record_id = decision_transaction_record.record_id
+    JOIN transaction_record_match AS purchase_match ON purchase_match.record_id = decision_refund.purchase_record_id
+    WHERE refund_match.transaction_id <> purchase_match.transaction_id
+) WHERE position = 1;
+
+CREATE VIEW identified_refund AS
+SELECT DISTINCT refund_match.transaction_id AS refund_id, purchase_match.transaction_id AS purchase_id
+FROM record_refund
+JOIN transaction_record_identifier ON transaction_record_identifier.type_id = record_refund.type_id
+    AND transaction_record_identifier.value = record_refund.value
+JOIN transaction_record_match AS refund_match ON refund_match.record_id = record_refund.record_id
+JOIN transaction_record_match AS purchase_match ON purchase_match.record_id = transaction_record_identifier.record_id
+WHERE refund_match.transaction_id <> purchase_match.transaction_id
+AND NOT EXISTS (
+    SELECT 1 FROM refund_decision WHERE refund_decision.refund_id = refund_match.transaction_id
+        AND refund_decision.purchase_id = purchase_match.transaction_id AND refund_decision.refund = 0
+);
+
+CREATE VIEW resolved_refund AS
+SELECT refund_id, purchase_id FROM (
+    SELECT refund_id, purchase_id,
+        ROW_NUMBER() OVER (PARTITION BY refund_id ORDER BY decision_id DESC) AS position
+    FROM refund_decision WHERE refund = 1
+) WHERE position = 1
+UNION ALL
+SELECT identified_refund.refund_id, MIN(identified_refund.purchase_id) AS purchase_id
+FROM identified_refund
+WHERE NOT EXISTS (
+    SELECT 1 FROM refund_decision WHERE refund_decision.refund_id = identified_refund.refund_id AND refund_decision.refund = 1
+)
+GROUP BY identified_refund.refund_id HAVING COUNT(*) = 1;
+
+CREATE VIEW transaction_category AS
+SELECT transaction_category_choice.transaction_id, transaction_category_choice.category_id
+FROM transaction_category_choice JOIN active_category ON active_category.id = transaction_category_choice.category_id
+WHERE transaction_category_choice.has_category = 1
+UNION ALL
+SELECT resolved_refund.refund_id, transaction_category_choice.category_id
+FROM resolved_refund JOIN transaction_category_choice ON transaction_category_choice.transaction_id = resolved_refund.purchase_id
+JOIN active_category ON active_category.id = transaction_category_choice.category_id
+WHERE transaction_category_choice.has_category = 1
+AND NOT EXISTS (SELECT 1 FROM transaction_category_choice AS chosen WHERE chosen.transaction_id = resolved_refund.refund_id);

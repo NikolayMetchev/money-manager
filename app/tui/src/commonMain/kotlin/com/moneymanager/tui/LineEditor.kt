@@ -10,7 +10,7 @@ import com.jakewharton.mosaic.ui.Row
 import com.jakewharton.mosaic.ui.Text
 import com.jakewharton.mosaic.ui.TextStyle
 
-/** One line of editable text with a cursor: what every text prompt in the TUI types into. */
+/** One line of editable text with a cursor: what every text prompt in the terminal types into. */
 class LineEditor(
     initial: String = "",
 ) {

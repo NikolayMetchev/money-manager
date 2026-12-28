@@ -1,19 +1,37 @@
-# gazelle:kmp_generate true
-# gazelle:kmp_targets linuxArm64 linuxX64 macosArm64 mingwX64
-# gazelle:kmp_plugins serialization
-# gazelle:kmp_keep_dep @maven_kmp//:mosaic_terminal jvmMain
-
 load("@rules_java//java:java_library.bzl", "java_library")
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_native_executable", "kmp_test")
 load("//bazel/kmp:distribution.bzl", "jvm_distribution")
 load("//bazel/kmp:tar.bzl", "kmp_tar")
+load("//bazel/kmp/constants:constants.bzl", "kotlin_constants")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets linuxArm64 linuxX64 macosArm64 mingwX64
+# gazelle:kmp_keep_dep //app/model/repository/read
+# gazelle:kmp_plugins serialization
+# gazelle:kmp_generated_srcs :generated_version
+# gazelle:kmp_keep_dep @maven_kmp//:mosaic_terminal jvmMain
+
+# `mm` has no browser or Android build: a command line needs a process, arguments and a terminal.
+
+kotlin_constants(
+    name = "generated_version",
+    constants = {"//:VERSION": "VERSION"},
+    generated_by = ":screens:cli:generated_version",
+    object = "GeneratedVersion",
+    package = "com.moneymanager.cli",
+    trim = ["VERSION"],
+)
 
 kmp_library(
     name = "cli",
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    generated_srcs = [":generated_version"],
     jvm_deps = ["@maven_kmp//:mosaic_terminal"],
     jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
-    keep_deps = ["@maven_kmp//:mosaic_terminal"],
+    keep_deps = [
+        "@maven_kmp//:mosaic_terminal",
+        "//app/model/repository/read",
+    ],
     native_srcs = glob(["src/nativeMain/kotlin/**/*.kt"]),
     native_targets = [
         "linuxArm64",
@@ -25,26 +43,37 @@ kmp_library(
     visibility = ["//visibility:public"],
     deps = [
         "//app/apiimport",
-        "//app/cryptodata",
+        "//app/apiimporter",
         "//app/csvimporter",
         "//app/db/core",
-        "//app/db/di",
         "//app/di/core",
         "//app/di/params",
         "//app/importdirectory",
-        "//app/importengineapi",
         "//app/importfilesource/core",
-        "//app/importfilesource/di",
+        "//app/importfilesource/localfolder",
+        "//app/model/accounts",
         "//app/model/core",
-        "//app/model/importdirectory",
+        "//app/model/repository/read",
+        "//app/model/rules",
+        "//app/presenter/checks",
+        "//app/presenter/core",
+        "//app/presenter/history",
+        "//app/presenter/imports",
+        "//app/presenter/wizard",
         "//app/query",
+        "//app/reconciliation",
+        "//app/remotestorage/core",
+        "//app/remotestorage/googledrive",
+        "//app/remotestorage/googledrive/loopback",
         "//app/remotestorage/sync",
         "//app/session",
+        "//app/strategycatalog",
         "//app/tasks",
         "//app/terminal",
         "//app/tui",
         "//utils/archive",
         "//utils/browser",
+        "//utils/computername",
         "//utils/coroutines",
         "//utils/credentialvault",
         "//utils/files",
@@ -57,59 +86,12 @@ kmp_library(
         "@maven_kmp//:kotlinx_io_core",
         "@maven_kmp//:kotlinx_serialization_core",
         "@maven_kmp//:kotlinx_serialization_json",
-        "@maven_kmp//:ktor_client_core",
         "@maven_kmp//:mordant_core",
+        "@maven_kmp//:sqldelight_async_extensions",
     ],
 )
 
-kmp_test(
-    name = "test",
-    associate = ":cli",
-    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
-    native_targets = [
-        "linuxArm64",
-        "linuxX64",
-        "macosArm64",
-        "mingwX64",
-    ],
-    plugins = ["serialization"],
-    deps = [
-        "//app/db/core",
-        "//app/db/di",
-        "//app/importengineapi",
-        "//app/importfilesource/core",
-        "//app/importfilesource/di",
-        "//app/model/core",
-        "//app/model/importdirectory",
-        "//app/query",
-        "//app/remotestorage/sync",
-        "//app/session",
-        "//app/tasks",
-        "//app/terminal",
-        "//app/tui",
-        "//bazel/kmp/deps:kotlin_test",
-        "//test/app/db",
-        "//test/app/remotestorage",
-        "//test/utils/credentialvault",
-        "//test/utils/parsers/pdf",
-        "//utils/browser",
-        "//utils/credentialvault",
-        "//utils/files",
-        "//utils/localsettings",
-        "@maven_kmp//:clikt",
-        "@maven_kmp//:kotlinx_coroutines_core",
-        "@maven_kmp//:kotlinx_coroutines_test",
-        "@maven_kmp//:kotlinx_io_core",
-        "@maven_kmp//:kotlinx_serialization_json",
-        "@maven_kmp//:ktor_client_core",
-        "@maven_kmp//:ktor_client_mock",
-        "@maven_kmp//:ktor_http",
-        "@maven_kmp//:mordant_core",
-        "@maven_kmp//:mosaic_runtime",
-    ],
-)
-
-# `mm`, release-linked for every native target (Gradle's `binaries.executable(RELEASE)`).
+# `mm`, release-linked for every native target.
 kmp_native_executable(
     name = "mm",
     base_name = "mm",
@@ -132,9 +114,7 @@ kmp_native_executable(
     visibility = ["//app/main/jvm:__pkg__"],
 )
 
-# SLF4J's provider for mm on the JVM: libraries that log through SLF4J reach log4j, which
-# keeps them to errors on stderr (log4j2-mm.xml); without a provider SLF4J warns on every start. mm's own logs
-# go through Kermit. The desktop installer's mm-jvm launcher carries it too.
+# SLF4J's provider for mm on the JVM, so libraries that log through SLF4J reach only errors on stderr.
 java_library(
     name = "mm_jvm_logging",
     resource_strip_prefix = "app/main/cli",
@@ -146,8 +126,6 @@ java_library(
     ],
 )
 
-# `mm-jvm`: the CLI on the JVM, laid out as Gradle's `installDist` (bin/ scripts, lib/ jars); the desktop
-# installer bundles it, with the same options (app/main/jvm/mm-jvm.properties).
 jvm_distribution(
     name = "mm-jvm",
     jvm_flags = [
@@ -165,4 +143,49 @@ jvm_distribution(
 kmp_tar(
     name = "mm-jvm_tar",
     srcs = [":mm-jvm"],
+)
+
+kmp_test(
+    name = "test",
+    associate = ":cli",
+    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    plugins = ["serialization"],
+    deps = [
+        "//app/apiimporter",
+        "//app/csvimporter",
+        "//app/db/core",
+        "//app/db/repository",
+        "//app/db/writer:writer_for_tests",
+        "//app/importengineapi",
+        "//app/importer",
+        "//app/model/accounts",
+        "//app/model/core",
+        "//app/remotestorage/sync",
+        "//app/strategies",
+        "//app/strategycatalog",
+        "//app/terminal",
+        "//bazel/kmp/deps:kotlin_test",
+        "//test/app/db",
+        "//test/app/remotestorage",
+        "//test/utils/credentialvault",
+        "//test/utils/parsers/pdf",
+        "//utils/bigdecimal",
+        "//utils/browser",
+        "//utils/credentialvault",
+        "//utils/files",
+        "@maven_kmp//:clikt",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:kotlinx_io_core",
+        "@maven_kmp//:kotlinx_serialization_json",
+        "@maven_kmp//:mordant_core",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
 )

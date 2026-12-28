@@ -16,7 +16,6 @@ internal class VersionCommand : SuspendingCliktCommand(name = "version") {
     override fun help(context: Context): String = "Print the Money Manager version"
 
     override suspend fun run() {
-        val version = VersionJson(runtime.services.appVersion.value)
-        runtime.output.emit(version, VersionJson.serializer()) { keyValueTable(listOf("Version" to it.version)) }
+        runtime.output.emit(VersionJson(runtime.version), VersionJson.serializer()) { keyValueTable(listOf("Version" to it.version)) }
     }
 }

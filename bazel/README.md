@@ -12,7 +12,7 @@ read what the upstream plugin passes, then pass the same.
 | Directory | What it is |
 |---|---|
 | `kmp/` | `kmp_library`, `kmp_test` and the rules around them (`defs.bzl`), the Kotlin toolchain |
-| `kmp/plugins/` | Compiler plugins: serialization, Compose, Metro, Mappie, Mokkery |
+| `kmp/plugins/` | Compiler plugins: serialization, Compose, Metro, Mappie |
 | `kmp/native/` | The Kotlin/Native toolchain (konan), its pins and the repin tool |
 | `kmp/resolver/`, `kmp/deps/` | `maven_kmp`, the Maven resolver (Kotlin, built against the committed lockfile), its lockfiles and the dependency snapshot |
 | `kmp/sqldelight/`, `kmp/constants/`, `kmp/sqlite/` | SQLDelight, generated Kotlin constants, the bundled SQLite |
@@ -53,16 +53,17 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
   with no JDK), which turns its TeamCity output into `test.xml`, as `:test_<target>`, only where the binary runs (on
   Linux x64, `_linuxX64`). `_linuxArm64` is a manual test built for `linux_arm64` by `kmp_launcher_test`'s `platform` transition and run on `//bazel/platforms:rbe_linux_arm64` (BuildBuddy's arm64 executors, in `--config=rbe`'s execution platforms), so its result is cached like any test's. The
   launcher builds whenever the native or the web flag is on, as the browser tests run through it too.
-  Tests default to `medium`; a slower suite sets `# gazelle:kmp_test_size`, and one that reads files from the tree
+  Tests default to `medium`; a slower suite sets `# gazelle:kmp_test_size`, one worth splitting
+  `# gazelle:kmp_test_shard_count <n>` (its JVM, Android host and native cases are dealt over `n` actions that run at once), and one that reads files from the tree
   at run time `# gazelle:kmp_test_data` (paths relative to the workspace root, the runfiles' working directory).
   Test JVMs use `/tmp`. Every module's JVM runtime carries `kotlinx-coroutines-swing`.
 - **The compile is rules_kotlin's `kt_jvm_library`, patched**: rules_kotlin has no fragment flags, so
   `third_party/rules_kotlin/fragments.patch` (via `archive_override`) adds `fragment_srcs` / `fragment_refines`
   and an `x_expect_actual_classes` option. It is Starlark only. The toolchain is `//bazel/kmp:kotlin_toolchain`
-  (`-Werror`, JVM 25, indy lambdas). ABI jars stay off: Metro and Compose metadata must reach downstream compiles.
+  (`-Werror`, JVM 27, indy lambdas). Downstream compiles see ABI jars, which keep what Compose needs.
   `.bazelrc` sets rules_kotlin's strict associates: a test's friend is only its module's jar (otherwise K2
   smart-casts the exports').
-- **Module names**: every JVM and Android compile is named as KGP names it (`app.ui.core_core`), because Compose's
+- **Module names**: every JVM and Android compile is named as KGP names it (`app.main.jvm_jvm`), because Compose's
   lambda class names and `internal` members carry it. `app/main/android` is `kmp_main_platform android` (only
   `:android_android`, Kotlin module `android`); `app/main/jvm` is a JVM-only module whose leaf is `src/main` and
   `src/test`.
@@ -75,16 +76,14 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
 
 ## Compiler plugins and generated code
 
-- **Plugins** (`kmp/plugins`): `kmp_library(plugins = ["serialization", "compose", "metro", "mappie"])` and
-  `kmp_test(plugins = [… "mokkery"])` name plugins. Each name applies the embeddable jar KGP uses on every platform
-  (`kt_compiler_plugin` with `target_embedded_compiler` on the JVM, `-Xplugin`/`-P` on konanc), with the options its
-  Gradle plugin passes and the runtime it adds (Metro's as an export, mappie-api, mokkery-runtime for tests). Metro
-  runs before Compose and serialization (`-Xcompiler-plugin-order`). Plugin options may use `{temp}`, a directory of
-  the compile's own (Mappie keeps state there).
+- **Plugins** (`kmp/plugins`): `kmp_library(plugins = ["serialization", "compose", "metro", "mappie"])` names plugins. Each name applies
+  the embeddable jar KGP uses on every platform (`kt_compiler_plugin` with `target_embedded_compiler` on the JVM,
+  `-Xplugin`/`-P` on konanc), with the options its Gradle plugin passes. Metro brings its runtime as an export (mappie-api and the others' runtimes
+  modules declare themselves). Metro runs before Compose and serialization (`-Xcompiler-plugin-order`). Plugin options
+  may use `{temp}`, a directory of the compile's own (Mappie keeps state there).
 - **Metro across modules**: contribution hints (`metro/hints`) reach the graph's compile through ordinary `deps`, in
-  jars and klibs alike, because ABI jars stay off. A dep that exists only so Metro sees it (app/di/core's feature DI
-  modules) is a plain dep marked `# keep`, or named with `# gazelle:kmp_keep_dep`, which also exempts it from the
-  unused-deps check.
+  jars and klibs alike. A dep that exists only so Metro sees it (app/di/core's feature DI modules) is a plain dep
+  marked `# keep`, or named with `# gazelle:kmp_keep_dep`, which also exempts it from the unused-deps check.
 - **SQLDelight** (`kmp/sqldelight`): `sqldelight_library` runs the SQLDelight compiler (`SqlDelightEnvironment`, with
   its defaults, but `generateAsync`, since the browser's worker driver can't block) over a module's `.sq` files, upstream databases' folders as dependencies, and
   `kmp_library(sqldelight = …)` compiles the result as `commonMain` (plus the runtime as an export). konanc gets the
@@ -110,8 +109,8 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
 
 - A module is its directory's `src/<sourceSet>/kotlin` dirs (plus `src/commonMain/sqldelight`). Imports become
   `deps` per platform, resolved by package to a module or to the `@maven_kmp` library whose files declare it (the
-  lockfile lists each library's packages). Plugins are inferred (`@Serializable`, `@Composable`, Metro, Mappie and
-  Mokkery imports).
+  lockfile lists each library's packages). Plugins are inferred (`@Serializable`, `@Composable`, Metro and Mappie
+  imports).
 - A package several libraries declare (`androidx.compose.runtime`) resolves to one a directive names, to nothing when
   those already bring every candidate, then to the one whose API brings the rest, and only then to the most specific.
   An import resolves to a library every compilation of its source set has, else per compilation (commonMain's
@@ -120,9 +119,9 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
   `metadata_deps` gives `:<name>_metadata` the one the common metadata resolves (`compose_material3`). `android.*` is the SDK.
 - Directives, for what sources can't say, are per module and not inherited: `kmp_generate true`, `kmp_targets`,
   `kmp_export <label> [sourceSet]` (an API dep: always a dep, and exported), `kmp_keep_dep <label> [sourceSet]` (a dep
-  no import explains: Metro contributors, runtime-only libraries), `kmp_plugins`, `kmp_sqldelight_package`,
+  no import explains: runtime-only libraries), `kmp_plugins`, `kmp_sqldelight_package`,
   `kmp_sqldelight_dep`, `kmp_cinterops`, `kmp_generated_srcs`, `kmp_test_size`, `kmp_test_data`,
-  `kmp_test_jvm_flags`, `kmp_test_flaky`, `kmp_android_host_tests`, `kmp_web_tests`, `kmp_device_test_srcs`,
+  `kmp_test_jvm_flags`, `kmp_test_flaky`, `kmp_test_shard_count`, `kmp_android_host_tests`, `kmp_web_tests`, `kmp_device_test_srcs`,
   `kmp_device_test_resources`, `kmp_main_platform`, and the checks below. `# keep` on a dep keeps it too.
 - A run fails when two modules' main sources declare one package (one package, one module).
 - `//bazel/gazelle/kmp:generation_test` holds golden workspaces (`testdata/<case>`, `BUILD.in` → `BUILD.out`; refresh
@@ -179,7 +178,7 @@ Gradle Module Metadata (the `.module` files Maven Central carries) to its per-pl
   package whoever asks for it, as Yarn's `resolutions` does. Only exact versions resolve: a range needs a force.
   Each package is an `http_archive` with an `npm_package` target, carried along `WebKlibInfo.npm` to the programs.
   Our own JavaScript is an `npm_package` too, wrapped per browser platform in a `kt_web_group` with the packages it
-  imports (`//app/db/worker`), so a module depends on it like a library (`# gazelle:kmp_keep_dep … webMain`).
+  imports (`//utils/sqlite3/worker`), so a module depends on it like a library (`# gazelle:kmp_keep_dep … webMain`).
 - `js` klibs compile with `-target es2020`, as the program links: the frontend then checks `@JsModule` declarations
   as ES imports (a UMD module would also need `@JsNonModule`).
 - Common metadata comes in two views. `metadata` holds the source sets that JVM, Android and native share;
@@ -300,7 +299,7 @@ it is relative, so it runs under any prefix.
 
 ## Desktop
 
-- **Compose UI**: `app/ui/*`, `utils/compose/*` and `test/app/ui` are JVM-only (no native `kmp_targets`). JVM
+- **Compose UI**: Compose modules (`app/ui/*`, `utils/compose/*`) have no native `kmp_targets`. JVM
   classpath resources are one jar per compilation (`kmp_resource_jar`, `kmp/resources.bzl`),
   `src/{common,jvmAndroid,jvm}{Main,Test}/resources` merged with the later source set winning a clash.
   `kmp_test_jvm_flags` are the headless system properties, `kmp_test_flaky true` retries (`flaky`, up to 3 runs). They run on BuildBuddy
@@ -309,7 +308,7 @@ it is relative, so it runs under any prefix.
   target OS and CPU, kept on jvmTest with `kmp_keep_dep`. Test JVMs set `skiko.data.path` under `TEST_TMPDIR`, since
   the sandbox keeps `~/.skiko` read-only.
 - **The app and R8** (`kmp/r8`): `//app/main/jvm:app` is a hand-written `java_binary` adding the runtime-only deps
-  (the CLI, `currentOs`, log4j). `r8_jars` shrinks the whole runtime classpath into one jar (`app-main-jvm.jar`) with
+  (the CLI, `currentOs`, log4j). `r8_jars` shrinks the whole runtime classpath into one jar (`desktop.jar`) with
   R8 in class-file mode and compatibility mode (`R8Runner`, the `@r8` install), with the JDK the build runs
   on as the library (R8 reads a JDK home, not jmods), Compose's `default-compose-desktop-rules.pro` (read from the
   Compose Gradle plugin jar, also in `@r8`), then `r8-rules.pro`. R8's class-file output has two bugs the keep rules
@@ -323,22 +322,8 @@ it is relative, so it runs under any prefix.
   msi by OS (WiX 3.11 is `@wix`), and its action runs locally (dpkg-deb/fakeroot, hdiutil, WiX).
   `--define=bundle_native_cli=true` adds the host's native `mm` under `lib/cli`. `install_smoke_test.sh` installs it
   and starts the app, `mm-jvm` and `mm`.
-- **AOT caches** (#1254): `aot_app_image` trains a JDK AOT cache (JEP 483/514/515) for each launcher of an image, and
-  the installer packages `:app_image_aot`. Each launcher runs once on `//tools/bench-db:bench_db` in a home of its own
-  (the desktop app through its startup probe, as far as an account's transactions), in two steps through the launcher
-  itself (record, then create: the jlinked runtime has no `bin/java`). Create leaves out the adapter and stub code
-  (`-XX:-AOTAdapterCaching -XX:-AOTStubCaching`), which records the training CPU's features and would make the whole
-  cache unusable on a CPU without them; it measured no faster. The `.cfg` then names `$APPDIR/<launcher>.aot`
-  and sends the JVM's warnings to stderr, and a run with `-XX:AOTMode=on` fails the action unless the cache loads. On
-  Linux it trains on the executors under its own Xvfb (`--action_env=DISPLAY=…` uses that display instead), on macOS
-  and Windows on the host. A cache only loads when the jars keep the modification times it was trained against, so
-  every file is pinned to `PINNED_MTIME` in `JPackageRunner.kt`: the deb keeps it through `SOURCE_DATE_EPOCH`, the dmg is
-  rewritten with it, and the msi resets the jars to it after `InstallFiles` (a custom action injected into jpackage's
-  own `main.wxs`), since Windows Installer shifts a cabinet's file times by the machine's time zone. Only the classpath
-  jars' times are checked. The smoke test runs with `-XX:AOTMode=on`. Its inputs are the image, so a JDK or classpath change
-  retrains it. `bazel run //app/main/jvm:app` has none: its jars change with every rebuild. `--define=aot=false`
-  packages `:app_image` instead (pull requests' macOS and Windows installers, #1273; the smoke test then runs with
-  `INSTALLER_AOT=false`, and `INSTALLER_NATIVE_CLI=false` when the native `mm` isn't bundled either).
+- **AOT caches** (#1254): `aot_app_image` trains a JDK AOT cache for each launcher of an image. No target uses it at
+  present: the app needs a training run of its own first (`docs/v2/plan`, X4).
 
 ## Android (`kmp/android`)
 
@@ -408,16 +393,15 @@ it is relative, so it runs under any prefix.
   the repository's paths. A module's code is credited to every test
   that runs it. Native and device tests aren't covered: nothing instruments them. Don't use `bazel coverage`, which
   is JaCoCo.
-- **Tools**: `tools/*` and `app/db/schemaspy` are ordinary modules plus `java_binary`s.
+- **Tools**: `tools/*` are ordinary modules plus `java_binary`s.
   `bazel run //tools/crypto-dataset:generate` writes into the workspace (`BUILD_WORKSPACE_DIRECTORY`).
-- **Pages** (`pages/`): `//webpage:site` is the artifact `static.yml` uploads: `webpage/*.html` with SchemaSpy's
-  schema docs (`database/`; its action runs locally, since it needs the host's Graphviz), the strategy catalog,
+- **Pages** (`pages/`): `//webpage:site` is the artifact `static.yml` uploads: `webpage/*.html`, the strategy catalog,
   `kdoc/` and the browser app (`app/`, `//app/main/web:dist`). `modules-graph.json` (`//webpage:modules-graph`, `module_graph`) is every module's
   and every `kmp_test`'s dependencies on other modules, by the attribute declaring them (`deps`, `exports`,
   `jvm_deps`, `device_deps`, …): each `kmp_library` and `kmp_test` emits `:<name>_module` (`kmp/module_info.bzl`)
   with its deps as written, and Gazelle lists them all in `//:modules`.
 - **KDoc** (`kmp/dokka`): every `kmp_library` has a manual `:<name>_dokka`, and `//webpage:kdoc` aggregates the
-  modules `webpage/kdoc_modules.bzl` lists (no schemaspy, `app/main/*`, `test/*` or `tools/*`), so a new module joins
+  modules `webpage/kdoc_modules.bzl` lists (no desktop, Android or browser program, `test/*` or `tools/*`), so a new module joins
   there. The Kotlin analysis goes on Dokka's plugins classpath beside dokka-base (it reads enum members' docs from
   there), and Dokka loads every plugin its own classpath has, so the runner carries only the CLI. JVM+Android-only
   common code and `jvmAndroidMain` are analysed against the JVM classpath; Apple source sets are analysed against
@@ -432,7 +416,8 @@ SDK platform, and `user.bazelrc`). CI uses BuildBuddy: the Linux jobs run every 
 `compiles_klibs` exec constraint, which the bare host `rbe-mac` lists first lacks, so klibs resolve the Linux toolchain
 on `rbe_linux_x64` and `--strategy=KotlinNativeCompile=remote` runs them there, sharing the Linux job's cache. To use it
 locally, copy `user.bazelrc.example` to `user.bazelrc` and put your API key in `~/.bazelrc`
-(`common --remote_header=x-buildbuddy-api-key=…`). Without a key, pass neither config: invocations would still stream
+(`common --remote_header=x-buildbuddy-api-key=…`, and `common --bes_header=…` with the same value, or BuildBuddy records
+no invocation). Without a key, pass neither config: invocations would still stream
 to BuildBuddy, anonymously. The executors run our image, `bazel/platforms/rbe/Dockerfile`: BuildBuddy's Ubuntu 24.04
 one plus Skiko's libraries (so the Compose UI tests run remotely) and lld (a C toolchain configured on a machine with
 lld links with it). `.github/workflows/rbe-image.yml` publishes it to ghcr.io from any branch that changes it and

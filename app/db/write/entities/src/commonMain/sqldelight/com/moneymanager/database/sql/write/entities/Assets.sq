@@ -1,0 +1,37 @@
+insertAsset:
+INSERT INTO asset (id, symbol) VALUES (?, ?);
+
+insertAssetKind:
+INSERT INTO asset_record_kind (fact_id, asset_kind) VALUES (?, ?);
+
+insertAssetDecimals:
+INSERT INTO asset_record_decimals (fact_id, decimals) VALUES (?, ?);
+
+setSymbol:
+UPDATE asset SET symbol = ? WHERE id = ?;
+
+insertCatalog:
+INSERT INTO source_catalog (source_id) VALUES (?);
+
+saveLineAssetRecord:
+INSERT INTO record_line_asset_record (record_line_id, asset_record_id) VALUES (?, ?);
+
+saveLineAsset:
+INSERT INTO record_line_asset (record_line_id, asset_id) VALUES (?, ?)
+ON CONFLICT (record_line_id) DO UPDATE SET asset_id = excluded.asset_id;
+
+saveLegAsset:
+INSERT INTO leg_asset (leg_id, asset_id) VALUES (?, ?)
+ON CONFLICT (leg_id) DO UPDATE SET asset_id = excluded.asset_id;
+
+markProviderCodeType:
+INSERT OR IGNORE INTO asset_provider_code_type (type_id) VALUES (?);
+
+clearLineAsset:
+DELETE FROM record_line_asset WHERE record_line_id = ?;
+
+clearCatalog:
+DELETE FROM source_catalog WHERE source_id = ?;
+
+clearLineAssetReport:
+DELETE FROM record_line_asset_record WHERE record_line_id = ?;

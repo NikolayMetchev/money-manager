@@ -1,0 +1,9 @@
+CREATE TABLE record_matching_window (
+    record_id INTEGER PRIMARY KEY NOT NULL REFERENCES transaction_record(id) ON DELETE CASCADE,
+    business_days INTEGER NOT NULL CHECK (business_days >= 0)
+);
+
+CREATE TABLE record_instant (
+    record_id INTEGER PRIMARY KEY NOT NULL REFERENCES transaction_record(id) ON DELETE CASCADE,
+    instant TEXT NOT NULL
+);

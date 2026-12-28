@@ -20,11 +20,7 @@
       "androidx-compose-ui-text": "androidx.compose.ui:ui-text:1.13.1",
       "androidx-compose-ui-tooling": "androidx.compose.ui:ui-tooling:1.13.1",
       "androidx-compose-ui-unit": "androidx.compose.ui:ui-unit:1.13.1",
-      "androidx-navigation3-runtime": "androidx.navigation3:navigation3-runtime:1.2.2",
-      "androidx-navigation3-runtime-desktop": "androidx.navigation3:navigation3-runtime-desktop:1.2.2",
-      "androidx-navigation3-ui": "androidx.navigation3:navigation3-ui:1.2.2",
-      "androidx-savedstate": "androidx.savedstate:savedstate:1.5.0",
-      "androidx-savedstate-desktop": "androidx.savedstate:savedstate-desktop:1.5.0",
+      "androidx-core": "androidx.core:core:1.19.0",
       "androidx-sqlite": "androidx.sqlite:sqlite:2.7.1",
       "androidx-test-monitor": "androidx.test:monitor:1.8.0",
       "androidx-test-runner": "androidx.test:runner:1.7.0",
@@ -35,8 +31,6 @@
       "clikt-core": "com.github.ajalt.clikt:clikt-core:5.2.1",
       "compose-animation-core-desktop": "org.jetbrains.compose.animation:animation-core-desktop:1.13.0",
       "compose-animation-desktop": "org.jetbrains.compose.animation:animation-desktop:1.13.0",
-      "compose-charts": "io.github.ehsannarmani:compose-charts:1.0.0",
-      "compose-charts-desktop": "io.github.ehsannarmani:compose-charts-desktop:1.0.0",
       "compose-desktop-linux-arm64": "org.jetbrains.compose.desktop:desktop-jvm-linux-arm64:1.13.0",
       "compose-desktop-linux-x64": "org.jetbrains.compose.desktop:desktop-jvm-linux-x64:1.13.0",
       "compose-desktop-macos-arm64": "org.jetbrains.compose.desktop:desktop-jvm-macos-arm64:1.13.0",
@@ -45,8 +39,6 @@
       "compose-foundation": "org.jetbrains.compose.foundation:foundation:1.13.0",
       "compose-foundation-desktop": "org.jetbrains.compose.foundation:foundation-desktop:1.13.0",
       "compose-foundation-layout-desktop": "org.jetbrains.compose.foundation:foundation-layout-desktop:1.13.0",
-      "compose-material-icons-core": "org.jetbrains.compose.material:material-icons-core:1.7.3",
-      "compose-material-icons-core-desktop": "org.jetbrains.compose.material:material-icons-core-desktop:1.7.3",
       "compose-material3": "org.jetbrains.compose.material3:material3:1.13.0",
       "compose-material3-desktop": "org.jetbrains.compose.material3:material3-desktop:1.13.0",
       "compose-runtime": "org.jetbrains.compose.runtime:runtime:1.13.0",
@@ -64,12 +56,9 @@
       "cryptography-provider-openssl3-prebuilt": "dev.whyoleg.cryptography:cryptography-provider-openssl3-prebuilt:0.6.0",
       "cryptography-provider-webcrypto": "dev.whyoleg.cryptography:cryptography-provider-webcrypto:0.6.0",
       "cryptography-random": "dev.whyoleg.cryptography:cryptography-random:0.6.0",
-      "jetbrains-navigation3-ui": "org.jetbrains.androidx.navigation3:navigation3-ui:1.2.0",
-      "jetbrains-navigation3-ui-desktop": "org.jetbrains.androidx.navigation3:navigation3-ui-desktop:1.2.0",
       "jna": "net.java.dev.jna:jna:5.19.1",
       "junit": "junit:junit:4.13.2",
       "kermit": "co.touchlab:kermit:2.2.1",
-      "kermit-core": "co.touchlab:kermit-core:2.2.1",
       "kotlin-compose-compiler-plugin-embeddable": "org.jetbrains.kotlin:kotlin-compose-compiler-plugin-embeddable:2.5.0",
       "kotlin-serialization-compiler-plugin-embeddable": "org.jetbrains.kotlin:kotlin-serialization-compiler-plugin-embeddable:2.5.0",
       "kotlinx-browser": "org.jetbrains.kotlinx:kotlinx-browser:0.6.1",
@@ -96,10 +85,6 @@
       "mappie-compiler-plugin": "tech.mappie:mappie-compiler-plugin:2.5.0-2.5.0",
       "metro-compiler": "dev.zacsweers.metro:compiler:1.6.1",
       "metro-runtime": "dev.zacsweers.metro:runtime:1.6.1",
-      "mokkery-core": "dev.mokkery:mokkery-core:3.7.0",
-      "mokkery-plugin": "dev.mokkery:mokkery-plugin:3.7.0",
-      "mokkery-runtime": "dev.mokkery:mokkery-runtime:3.7.0",
-      "molecule-runtime": "app.cash.molecule:molecule-runtime:2.3.0",
       "mordant-core": "com.github.ajalt.mordant:mordant-core:3.1.1",
       "mosaic-runtime": "com.jakewharton.mosaic:mosaic-runtime:0.18.0",
       "mosaic-terminal": "com.jakewharton.mosaic:mosaic-terminal:0.18.0",
@@ -112,15 +97,13 @@
       "sqldelight-android-driver": "app.cash.sqldelight:android-driver:2.4.1",
       "sqldelight-async-extensions": "app.cash.sqldelight:async-extensions:2.4.1",
       "sqldelight-compiler-env": "app.cash.sqldelight:compiler-env:2.4.1",
-      "sqldelight-coroutines-extensions": "app.cash.sqldelight:coroutines-extensions:2.4.1",
       "sqldelight-dialect-sqlite": "app.cash.sqldelight:sqlite-3-25-dialect:2.4.1",
       "sqldelight-gradle-plugin": "app.cash.sqldelight:gradle-plugin:2.4.1",
       "sqldelight-jdbc-driver": "app.cash.sqldelight:jdbc-driver:2.4.1",
       "sqldelight-native-driver": "app.cash.sqldelight:native-driver:2.4.1",
       "sqldelight-runtime": "app.cash.sqldelight:runtime:2.4.1",
       "sqldelight-sqlite-driver": "app.cash.sqldelight:sqlite-driver:2.4.1",
-      "strata-basics": "com.opengamma.strata:strata-basics:2.12.78",
-      "turbine": "app.cash.turbine:turbine:1.2.1"
+      "strata-basics": "com.opengamma.strata:strata-basics:2.12.78"
     },
     "forces": {
       "com.google.code.findbugs:jsr305": "3.0.2",
@@ -235,14 +218,8 @@
       "androidx-compose-ui-unit": [
         "android"
       ],
-      "androidx-navigation3-runtime-desktop": [
-        "jvm"
-      ],
-      "androidx-navigation3-ui": [
+      "androidx-core": [
         "android"
-      ],
-      "androidx-savedstate-desktop": [
-        "jvm"
       ],
       "androidx-sqlite": [
         "android"
@@ -262,9 +239,6 @@
       "compose-animation-desktop": [
         "jvm"
       ],
-      "compose-charts-desktop": [
-        "jvm"
-      ],
       "compose-desktop-linux-arm64": [
         "jvm"
       ],
@@ -281,7 +255,10 @@
         "jvm"
       ],
       "compose-foundation": [
+        "android",
         "js",
+        "jvm",
+        "metadata",
         "metadataWeb",
         "wasmJs"
       ],
@@ -289,14 +266,6 @@
         "jvm"
       ],
       "compose-foundation-layout-desktop": [
-        "jvm"
-      ],
-      "compose-material-icons-core": [
-        "js",
-        "metadataWeb",
-        "wasmJs"
-      ],
-      "compose-material-icons-core-desktop": [
         "jvm"
       ],
       "compose-material3": [
@@ -308,7 +277,10 @@
         "jvm"
       ],
       "compose-ui": [
+        "android",
         "js",
+        "jvm",
+        "metadata",
         "metadataWeb",
         "wasmJs"
       ],
@@ -331,14 +303,6 @@
         "jvm"
       ],
       "compose-ui-util-desktop": [
-        "jvm"
-      ],
-      "jetbrains-navigation3-ui": [
-        "js",
-        "metadataWeb",
-        "wasmJs"
-      ],
-      "jetbrains-navigation3-ui-desktop": [
         "jvm"
       ],
       "jna": [
@@ -369,9 +333,6 @@
         "jvm"
       ],
       "metro-compiler": [
-        "jvm"
-      ],
-      "mokkery-plugin": [
         "jvm"
       ],
       "play-services-auth": [
@@ -451,7 +412,7 @@
     "androidx.compose.ui:ui-util": "androidx_compose_ui_ui_util",
     "androidx.concurrent:concurrent-futures": "androidx_concurrent_concurrent_futures",
     "androidx.concurrent:concurrent-futures-ktx": "androidx_concurrent_concurrent_futures_ktx",
-    "androidx.core:core": "androidx_core_core",
+    "androidx.core:core": "androidx_core",
     "androidx.core:core-ktx": "androidx_core_core_ktx",
     "androidx.core:core-viewtree": "androidx_core_core_viewtree",
     "androidx.customview:customview": "androidx_customview_customview",
@@ -473,15 +434,11 @@
     "androidx.lifecycle:lifecycle-viewmodel-ktx": "androidx_lifecycle_lifecycle_viewmodel_ktx",
     "androidx.lifecycle:lifecycle-viewmodel-savedstate": "androidx_lifecycle_lifecycle_viewmodel_savedstate",
     "androidx.loader:loader": "androidx_loader_loader",
-    "androidx.navigation3:navigation3-runtime": "androidx_navigation3_runtime",
-    "androidx.navigation3:navigation3-runtime-desktop": "androidx_navigation3_runtime_desktop",
-    "androidx.navigation3:navigation3-ui": "androidx_navigation3_ui",
     "androidx.navigationevent:navigationevent": "androidx_navigationevent_navigationevent",
     "androidx.navigationevent:navigationevent-compose": "androidx_navigationevent_navigationevent_compose",
     "androidx.profileinstaller:profileinstaller": "androidx_profileinstaller_profileinstaller",
-    "androidx.savedstate:savedstate": "androidx_savedstate",
+    "androidx.savedstate:savedstate": "androidx_savedstate_savedstate",
     "androidx.savedstate:savedstate-compose": "androidx_savedstate_savedstate_compose",
-    "androidx.savedstate:savedstate-desktop": "androidx_savedstate_desktop",
     "androidx.savedstate:savedstate-ktx": "androidx_savedstate_savedstate_ktx",
     "androidx.sqlite:sqlite": "androidx_sqlite",
     "androidx.sqlite:sqlite-framework": "androidx_sqlite_sqlite_framework",
@@ -499,12 +456,10 @@
     "androidx.viewpager:viewpager": "androidx_viewpager_viewpager",
     "androidx.window:window": "androidx_window_window",
     "androidx.window:window-core": "androidx_window_window_core",
-    "app.cash.molecule:molecule-runtime": "molecule_runtime",
     "app.cash.sqldelight:android-driver": "sqldelight_android_driver",
     "app.cash.sqldelight:async-extensions": "sqldelight_async_extensions",
     "app.cash.sqldelight:compiler-env": "sqldelight_compiler_env",
     "app.cash.sqldelight:core": "app_cash_sqldelight_core",
-    "app.cash.sqldelight:coroutines-extensions": "sqldelight_coroutines_extensions",
     "app.cash.sqldelight:dialect-api": "app_cash_sqldelight_dialect_api",
     "app.cash.sqldelight:gradle-plugin": "sqldelight_gradle_plugin",
     "app.cash.sqldelight:jdbc-driver": "sqldelight_jdbc_driver",
@@ -515,10 +470,9 @@
     "app.cash.sqldelight:sqlite-3-24-dialect": "app_cash_sqldelight_sqlite_3_24_dialect",
     "app.cash.sqldelight:sqlite-3-25-dialect": "sqldelight_dialect_sqlite",
     "app.cash.sqldelight:sqlite-driver": "sqldelight_sqlite_driver",
-    "app.cash.turbine:turbine": "turbine",
     "biz.aQute.bnd:biz.aQute.bnd.annotation": "biz_aQute_bnd_biz_aQute_bnd_annotation",
     "co.touchlab:kermit": "kermit",
-    "co.touchlab:kermit-core": "kermit_core",
+    "co.touchlab:kermit-core": "co_touchlab_kermit_core",
     "co.touchlab:sqliter-driver": "co_touchlab_sqliter_driver",
     "co.touchlab:stately-concurrency": "co_touchlab_stately_concurrency",
     "co.touchlab:stately-strict": "co_touchlab_stately_strict",
@@ -564,9 +518,6 @@
     "dev.drewhamilton.poko:poko-annotations": "dev_drewhamilton_poko_poko_annotations",
     "dev.lysine.sql-psi:core": "dev_lysine_sql_psi_core",
     "dev.lysine.sql-psi:environment": "dev_lysine_sql_psi_environment",
-    "dev.mokkery:mokkery-core": "mokkery_core",
-    "dev.mokkery:mokkery-plugin": "mokkery_plugin",
-    "dev.mokkery:mokkery-runtime": "mokkery_runtime",
     "dev.whyoleg.cryptography:cryptography-bigint": "cryptography_bigint",
     "dev.whyoleg.cryptography:cryptography-core": "cryptography_core",
     "dev.whyoleg.cryptography:cryptography-provider-base": "dev_whyoleg_cryptography_cryptography_provider_base",
@@ -580,8 +531,6 @@
     "dev.whyoleg.cryptography:cryptography-serialization-pem": "dev_whyoleg_cryptography_cryptography_serialization_pem",
     "dev.zacsweers.metro:compiler": "metro_compiler",
     "dev.zacsweers.metro:runtime": "metro_runtime",
-    "io.github.ehsannarmani:compose-charts": "compose_charts",
-    "io.github.ehsannarmani:compose-charts-desktop": "compose_charts_desktop",
     "io.ktor:ktor-client-auth": "ktor_client_auth",
     "io.ktor:ktor-client-cio": "ktor_client_cio",
     "io.ktor:ktor-client-core": "ktor_client_core",
@@ -624,8 +573,6 @@
     "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose": "org_jetbrains_androidx_lifecycle_lifecycle_runtime_compose",
     "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel": "org_jetbrains_androidx_lifecycle_lifecycle_viewmodel",
     "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-savedstate": "org_jetbrains_androidx_lifecycle_lifecycle_viewmodel_savedstate",
-    "org.jetbrains.androidx.navigation3:navigation3-ui": "jetbrains_navigation3_ui",
-    "org.jetbrains.androidx.navigation3:navigation3-ui-desktop": "jetbrains_navigation3_ui_desktop",
     "org.jetbrains.androidx.navigationevent:navigationevent-compose": "org_jetbrains_androidx_navigationevent_navigationevent_compose",
     "org.jetbrains.androidx.savedstate:savedstate": "org_jetbrains_androidx_savedstate_savedstate",
     "org.jetbrains.androidx.savedstate:savedstate-compose": "org_jetbrains_androidx_savedstate_savedstate_compose",
@@ -649,8 +596,6 @@
     "org.jetbrains.compose.material3:material3-desktop": "compose_material3_desktop",
     "org.jetbrains.compose.material3:material3-ripple": "org_jetbrains_compose_material3_material3_ripple",
     "org.jetbrains.compose.material:material": "org_jetbrains_compose_material_material",
-    "org.jetbrains.compose.material:material-icons-core": "compose_material_icons_core",
-    "org.jetbrains.compose.material:material-icons-core-desktop": "compose_material_icons_core_desktop",
     "org.jetbrains.compose.material:material-ripple": "org_jetbrains_compose_material_material_ripple",
     "org.jetbrains.compose.runtime:runtime": "compose_runtime",
     "org.jetbrains.compose.runtime:runtime-saveable": "org_jetbrains_compose_runtime_runtime_saveable",
@@ -1091,23 +1036,6 @@
       "androidx.loader.app",
       "androidx.loader.content"
     ],
-    "androidx.navigation3:navigation3-runtime": [
-      "androidx.navigation3.runtime",
-      "androidx.navigation3.runtime.deeplink",
-      "androidx.navigation3.runtime.result",
-      "androidx.navigation3.runtime.serialization"
-    ],
-    "androidx.navigation3:navigation3-runtime-desktop": [
-      "androidx.navigation3.runtime",
-      "androidx.navigation3.runtime.deeplink",
-      "androidx.navigation3.runtime.result",
-      "androidx.navigation3.runtime.serialization"
-    ],
-    "androidx.navigation3:navigation3-ui": [
-      "androidx.navigation3",
-      "androidx.navigation3.scene",
-      "androidx.navigation3.ui"
-    ],
     "androidx.navigationevent:navigationevent": [
       "androidx.navigationevent",
       "androidx.navigationevent.internal"
@@ -1127,12 +1055,6 @@
     "androidx.savedstate:savedstate-compose": [
       "androidx.savedstate.compose",
       "androidx.savedstate.compose.serialization.serializers"
-    ],
-    "androidx.savedstate:savedstate-desktop": [
-      "androidx.savedstate",
-      "androidx.savedstate.internal",
-      "androidx.savedstate.serialization",
-      "androidx.savedstate.serialization.serializers"
     ],
     "androidx.savedstate:savedstate-ktx": null,
     "androidx.sqlite:sqlite": [
@@ -1279,9 +1201,6 @@
     "androidx.window:window-core": [
       "androidx.window.core",
       "androidx.window.core.layout"
-    ],
-    "app.cash.molecule:molecule-runtime": [
-      "app.cash.molecule"
     ],
     "app.cash.sqldelight:android-driver": [
       "app.cash.sqldelight.driver.android"
@@ -2279,9 +2198,6 @@
       "app.cash.sqldelight.core.psi",
       "app.cash.sqldelight.core.psi.impl"
     ],
-    "app.cash.sqldelight:coroutines-extensions": [
-      "app.cash.sqldelight.coroutines"
-    ],
     "app.cash.sqldelight:dialect-api": [
       "app.cash.sqldelight.dialect.api",
       "app.cash.sqldelight.dialect.grammar.mixins",
@@ -2334,9 +2250,6 @@
     ],
     "app.cash.sqldelight:sqlite-driver": [
       "app.cash.sqldelight.driver.jdbc.sqlite"
-    ],
-    "app.cash.turbine:turbine": [
-      "app.cash.turbine"
     ],
     "biz.aQute.bnd:biz.aQute.bnd.annotation": [
       "aQute.bnd.annotation",
@@ -2686,90 +2599,6 @@
     "dev.lysine.sql-psi:environment": [
       "com.alecstrong.sql.psi.core"
     ],
-    "dev.mokkery:mokkery-core": [
-      "dev.mokkery",
-      "dev.mokkery.annotations",
-      "dev.mokkery.context",
-      "dev.mokkery.internal.context",
-      "dev.mokkery.verify"
-    ],
-    "dev.mokkery:mokkery-plugin": [
-      "dev.mokkery",
-      "dev.mokkery.annotations",
-      "dev.mokkery.context",
-      "dev.mokkery.internal",
-      "dev.mokkery.internal.context",
-      "dev.mokkery.internal.options",
-      "dev.mokkery.internal.serialization",
-      "dev.mokkery.internal.serialization.compiler.ast",
-      "dev.mokkery.internal.serialization.compiler.core",
-      "dev.mokkery.internal.serialization.compiler.lex",
-      "dev.mokkery.options",
-      "dev.mokkery.plugin",
-      "dev.mokkery.plugin.core",
-      "dev.mokkery.plugin.core.context",
-      "dev.mokkery.plugin.core.ir",
-      "dev.mokkery.plugin.core.ir.transformer",
-      "dev.mokkery.plugin.fir",
-      "dev.mokkery.plugin.fir.diagnostics",
-      "dev.mokkery.plugin.fir.gen",
-      "dev.mokkery.plugin.ir",
-      "dev.mokkery.plugin.ir.annotations",
-      "dev.mokkery.plugin.ir.transformer",
-      "dev.mokkery.plugin.ir.transformer.core",
-      "dev.mokkery.plugin.ir.transformer.factory",
-      "dev.mokkery.plugin.ir.transformer.mock",
-      "dev.mokkery.plugin.ir.transformer.mock.stubs",
-      "dev.mokkery.plugin.ir.transformer.module",
-      "dev.mokkery.plugin.ir.transformer.scope",
-      "dev.mokkery.plugin.ir.transformer.templating",
-      "dev.mokkery.plugin.ir.transformer.templating.matcher",
-      "dev.mokkery.plugin.ir.transformer.templating.phases",
-      "dev.mokkery.plugin.ir.transformer.templating.signature",
-      "dev.mokkery.verify"
-    ],
-    "dev.mokkery:mokkery-runtime": [
-      "dev.mokkery",
-      "dev.mokkery.annotations",
-      "dev.mokkery.answering",
-      "dev.mokkery.answering.autofill",
-      "dev.mokkery.configurer",
-      "dev.mokkery.context",
-      "dev.mokkery.debug",
-      "dev.mokkery.factory",
-      "dev.mokkery.factory.configurer",
-      "dev.mokkery.interceptor",
-      "dev.mokkery.internal",
-      "dev.mokkery.internal.annotations",
-      "dev.mokkery.internal.answering",
-      "dev.mokkery.internal.answering.autofill",
-      "dev.mokkery.internal.configurer",
-      "dev.mokkery.internal.context",
-      "dev.mokkery.internal.contracts",
-      "dev.mokkery.internal.defaults",
-      "dev.mokkery.internal.factory",
-      "dev.mokkery.internal.interceptor",
-      "dev.mokkery.internal.matcher",
-      "dev.mokkery.internal.matcher.capture",
-      "dev.mokkery.internal.names",
-      "dev.mokkery.internal.presets",
-      "dev.mokkery.internal.rendering",
-      "dev.mokkery.internal.rendering.descriptor",
-      "dev.mokkery.internal.templating",
-      "dev.mokkery.internal.tracing",
-      "dev.mokkery.internal.utils",
-      "dev.mokkery.internal.verify",
-      "dev.mokkery.internal.verify.render",
-      "dev.mokkery.internal.verify.results",
-      "dev.mokkery.matcher",
-      "dev.mokkery.matcher.capture",
-      "dev.mokkery.matcher.collections",
-      "dev.mokkery.matcher.logical",
-      "dev.mokkery.matcher.nullable",
-      "dev.mokkery.presets",
-      "dev.mokkery.rendering",
-      "dev.mokkery.templating"
-    ],
     "dev.whyoleg.cryptography:cryptography-bigint": [
       "dev.whyoleg.cryptography.bigint"
     ],
@@ -2905,22 +2734,6 @@
     "dev.zacsweers.metro:runtime": [
       "dev.zacsweers.metro",
       "dev.zacsweers.metro.internal"
-    ],
-    "io.github.ehsannarmani:compose-charts": [
-      "ir.ehsannarmani.compose_charts",
-      "ir.ehsannarmani.compose_charts.components",
-      "ir.ehsannarmani.compose_charts.extensions",
-      "ir.ehsannarmani.compose_charts.extensions.line_chart",
-      "ir.ehsannarmani.compose_charts.models",
-      "ir.ehsannarmani.compose_charts.utils"
-    ],
-    "io.github.ehsannarmani:compose-charts-desktop": [
-      "ir.ehsannarmani.compose_charts",
-      "ir.ehsannarmani.compose_charts.components",
-      "ir.ehsannarmani.compose_charts.extensions",
-      "ir.ehsannarmani.compose_charts.extensions.line_chart",
-      "ir.ehsannarmani.compose_charts.models",
-      "ir.ehsannarmani.compose_charts.utils"
     ],
     "io.ktor:ktor-client-auth": [
       "io.ktor.client.plugins.auth",
@@ -3569,19 +3382,11 @@
     ],
     "org.jetbrains.androidx.lifecycle:lifecycle-common": null,
     "org.jetbrains.androidx.lifecycle:lifecycle-runtime": null,
-    "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose": null,
+    "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose": [
+      "androidx.lifecycle.compose"
+    ],
     "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel": null,
     "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-savedstate": null,
-    "org.jetbrains.androidx.navigation3:navigation3-ui": [
-      "androidx.navigation3",
-      "androidx.navigation3.scene",
-      "androidx.navigation3.ui"
-    ],
-    "org.jetbrains.androidx.navigation3:navigation3-ui-desktop": [
-      "androidx.navigation3",
-      "androidx.navigation3.scene",
-      "androidx.navigation3.ui"
-    ],
     "org.jetbrains.androidx.navigationevent:navigationevent-compose": null,
     "org.jetbrains.androidx.savedstate:savedstate": null,
     "org.jetbrains.androidx.savedstate:savedstate-compose": null,
@@ -3725,32 +3530,6 @@
       "androidx.compose.material.internal",
       "androidx.compose.material.l10n",
       "androidx.compose.material.pullrefresh"
-    ],
-    "org.jetbrains.compose.material:material-icons-core": [
-      "androidx.compose.material.icons",
-      "androidx.compose.material.icons.automirrored.filled",
-      "androidx.compose.material.icons.automirrored.outlined",
-      "androidx.compose.material.icons.automirrored.rounded",
-      "androidx.compose.material.icons.automirrored.sharp",
-      "androidx.compose.material.icons.automirrored.twotone",
-      "androidx.compose.material.icons.filled",
-      "androidx.compose.material.icons.outlined",
-      "androidx.compose.material.icons.rounded",
-      "androidx.compose.material.icons.sharp",
-      "androidx.compose.material.icons.twotone"
-    ],
-    "org.jetbrains.compose.material:material-icons-core-desktop": [
-      "androidx.compose.material.icons",
-      "androidx.compose.material.icons.automirrored.filled",
-      "androidx.compose.material.icons.automirrored.outlined",
-      "androidx.compose.material.icons.automirrored.rounded",
-      "androidx.compose.material.icons.automirrored.sharp",
-      "androidx.compose.material.icons.automirrored.twotone",
-      "androidx.compose.material.icons.filled",
-      "androidx.compose.material.icons.outlined",
-      "androidx.compose.material.icons.rounded",
-      "androidx.compose.material.icons.sharp",
-      "androidx.compose.material.icons.twotone"
     ],
     "org.jetbrains.compose.material:material-ripple": [
       "androidx.compose.material.ripple"
@@ -4379,7 +4158,6 @@
     "linuxArm64": [
       "dev.whyoleg.cryptography:cryptography-provider-jdk",
       "dev.whyoleg.cryptography:cryptography-provider-webcrypto",
-      "io.github.ehsannarmani:compose-charts",
       "junit:junit",
       "org.apache.poi:poi",
       "org.apache.poi:poi-ooxml",
@@ -4388,7 +4166,6 @@
     "linuxX64": [
       "dev.whyoleg.cryptography:cryptography-provider-jdk",
       "dev.whyoleg.cryptography:cryptography-provider-webcrypto",
-      "io.github.ehsannarmani:compose-charts",
       "junit:junit",
       "org.apache.poi:poi",
       "org.apache.poi:poi-ooxml",
@@ -4397,7 +4174,6 @@
     "macosArm64": [
       "dev.whyoleg.cryptography:cryptography-provider-jdk",
       "dev.whyoleg.cryptography:cryptography-provider-webcrypto",
-      "io.github.ehsannarmani:compose-charts",
       "junit:junit",
       "org.apache.poi:poi",
       "org.apache.poi:poi-ooxml",
@@ -4418,7 +4194,6 @@
     "mingwX64": [
       "dev.whyoleg.cryptography:cryptography-provider-jdk",
       "dev.whyoleg.cryptography:cryptography-provider-webcrypto",
-      "io.github.ehsannarmani:compose-charts",
       "junit:junit",
       "org.apache.poi:poi",
       "org.apache.poi:poi-ooxml",
@@ -5517,54 +5292,6 @@
           "androidx.lifecycle:lifecycle-runtime-compose"
         ]
       },
-      "linuxArm64": {
-        "version": "1.13.1",
-        "files": [
-          {
-            "name": "runtime-saveable-linuxArm64Main-1.13.1.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-linuxarm64/1.13.1/runtime-saveable-linuxarm64-1.13.1.klib",
-            "sha256": "7e55658fc97bf3cb3a98ea8efe8da9a8e9e8e1957d038c79c7fb25f05088cb8d"
-          }
-        ],
-        "deps": [
-          "androidx.collection:collection",
-          "androidx.compose.runtime:runtime",
-          "androidx.lifecycle:lifecycle-runtime-compose",
-          "androidx.savedstate:savedstate-compose"
-        ]
-      },
-      "linuxX64": {
-        "version": "1.13.1",
-        "files": [
-          {
-            "name": "runtime-saveable-linuxX64Main-1.13.1.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-linuxx64/1.13.1/runtime-saveable-linuxx64-1.13.1.klib",
-            "sha256": "480d138ab0af9a82ad0604a6f450383006c0b69ef9adb2742a98e93eb80ead80"
-          }
-        ],
-        "deps": [
-          "androidx.collection:collection",
-          "androidx.compose.runtime:runtime",
-          "androidx.lifecycle:lifecycle-runtime-compose",
-          "androidx.savedstate:savedstate-compose"
-        ]
-      },
-      "macosArm64": {
-        "version": "1.13.1",
-        "files": [
-          {
-            "name": "runtime-saveable-macosArm64Main-1.13.1.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-macosarm64/1.13.1/runtime-saveable-macosarm64-1.13.1.klib",
-            "sha256": "91d0728546e2ac3b9be4dea134b94c477a2479570eb368b2519229ab8e8708cf"
-          }
-        ],
-        "deps": [
-          "androidx.collection:collection",
-          "androidx.compose.runtime:runtime",
-          "androidx.lifecycle:lifecycle-runtime-compose",
-          "androidx.savedstate:savedstate-compose"
-        ]
-      },
       "metadata": {
         "version": "1.13.1",
         "files": [
@@ -5601,22 +5328,6 @@
         ],
         "source_sets": [
           "commonMain"
-        ]
-      },
-      "mingwX64": {
-        "version": "1.13.1",
-        "files": [
-          {
-            "name": "runtime-saveable-mingwX64Main-1.13.1.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-saveable-mingwx64/1.13.1/runtime-saveable-mingwx64-1.13.1.klib",
-            "sha256": "cc9a188831bffbe81818b1a3ebd5c6150f1c4f2ea099b00506c70bc7a0ad490c"
-          }
-        ],
-        "deps": [
-          "androidx.collection:collection",
-          "androidx.compose.runtime:runtime",
-          "androidx.lifecycle:lifecycle-runtime-compose",
-          "androidx.savedstate:savedstate-compose"
         ]
       },
       "wasmJs": {
@@ -6072,12 +5783,12 @@
     },
     "androidx.graphics:graphics-shapes": {
       "android": {
-        "version": "1.0.1",
+        "version": "1.1.0",
         "files": [
           {
-            "name": "graphics-shapes-release.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/graphics/graphics-shapes-android/1.0.1/graphics-shapes-android-1.0.1.aar",
-            "sha256": "7171269a4122feabb071768df46d10b362e47ac75fd0aa8dbcafa1f44f61b40c"
+            "name": "graphics-shapes.aar",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/graphics/graphics-shapes-android/1.1.0/graphics-shapes-android-1.1.0.aar",
+            "sha256": "1c959206c3c917f261897b33c2fe9d8263686475091a497ce08f0210a0ff0eec"
           }
         ],
         "runtime_deps": [
@@ -6116,6 +5827,23 @@
         "runtime_deps": [
           "androidx.annotation:annotation",
           "androidx.collection:collection"
+        ]
+      },
+      "metadata": {
+        "version": "1.1.0",
+        "files": [
+          {
+            "name": "graphics-shapes-metadata-1.1.0.jar",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/graphics/graphics-shapes/1.1.0/graphics-shapes-1.1.0.jar",
+            "sha256": "6ab1db5651fa94483007fc5ff411698ec449c21ae4a8948c0a6e45f64de70dc3"
+          }
+        ],
+        "deps": [
+          "androidx.annotation:annotation",
+          "androidx.collection:collection"
+        ],
+        "source_sets": [
+          "commonMain"
         ]
       },
       "metadataWeb": {
@@ -6215,12 +5943,12 @@
         ]
       },
       "linuxArm64": {
-        "version": "2.10.0",
+        "version": "2.9.2",
         "files": [
           {
-            "name": "lifecycle-common-linuxArm64Main-2.10.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-common-linuxarm64/2.10.0/lifecycle-common-linuxarm64-2.10.0.klib",
-            "sha256": "04bc36b2d8bbedf8339ba49ac14c2784e5b793c7dd88e805eb465d88d2198315"
+            "name": "lifecycle-common-linuxArm64Main-2.9.2.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-common-linuxarm64/2.9.2/lifecycle-common-linuxarm64-2.9.2.klib",
+            "sha256": "b08fcc948d7384237e57cf17086035e63837b99da79d10f6b87b9ccfbc291f02"
           }
         ],
         "deps": [
@@ -6230,12 +5958,12 @@
         ]
       },
       "linuxX64": {
-        "version": "2.10.0",
+        "version": "2.9.2",
         "files": [
           {
-            "name": "lifecycle-common-linuxX64Main-2.10.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-common-linuxx64/2.10.0/lifecycle-common-linuxx64-2.10.0.klib",
-            "sha256": "e21fdb3bbbef10f9624e65827ef9e5708d8237363fc030a522dd72f639815aed"
+            "name": "lifecycle-common-linuxX64Main-2.9.2.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-common-linuxx64/2.9.2/lifecycle-common-linuxx64-2.9.2.klib",
+            "sha256": "f4e5a68c33d97c112e4bafef656cb7ac651e493c4dc15de0443391b863da232c"
           }
         ],
         "deps": [
@@ -6245,12 +5973,12 @@
         ]
       },
       "macosArm64": {
-        "version": "2.10.0",
+        "version": "2.9.2",
         "files": [
           {
-            "name": "lifecycle-common-macosArm64Main-2.10.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-common-macosarm64/2.10.0/lifecycle-common-macosarm64-2.10.0.klib",
-            "sha256": "cbd0b6682c8e033cb10eeb4a30138c3892438756e814496941aedaf0ad3cb09c"
+            "name": "lifecycle-common-macosArm64Main-2.9.2.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-common-macosarm64/2.9.2/lifecycle-common-macosarm64-2.9.2.klib",
+            "sha256": "4deff4974e41c3754b63b7215bd5a62819c85d0ef874566dd4bda645459ca205"
           }
         ],
         "deps": [
@@ -6294,12 +6022,12 @@
         ]
       },
       "mingwX64": {
-        "version": "2.10.0",
+        "version": "2.9.2",
         "files": [
           {
-            "name": "lifecycle-common-mingwX64Main-2.10.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-common-mingwx64/2.10.0/lifecycle-common-mingwx64-2.10.0.klib",
-            "sha256": "a14643cc5203b98bde28da27fe0fb6c4e3ceea71ff1c71ca2bf407f203ae3429"
+            "name": "lifecycle-common-mingwX64Main-2.9.2.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-common-mingwx64/2.9.2/lifecycle-common-mingwx64-2.9.2.klib",
+            "sha256": "972be726d272cb37451c4ea6529e733d57ff7f5c4bbbf61003da13296fb0d73e"
           }
         ],
         "deps": [
@@ -6440,12 +6168,12 @@
         ]
       },
       "linuxArm64": {
-        "version": "2.10.0",
+        "version": "2.9.2",
         "files": [
           {
-            "name": "lifecycle-runtime-linuxArm64Main-2.10.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-runtime-linuxarm64/2.10.0/lifecycle-runtime-linuxarm64-2.10.0.klib",
-            "sha256": "a40519a821de1aa0cb42edf513c028319b3bcb164cdffd2ee3ab52e8efa7d04b"
+            "name": "lifecycle-runtime-linuxArm64Main-2.9.2.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-runtime-linuxarm64/2.9.2/lifecycle-runtime-linuxarm64-2.9.2.klib",
+            "sha256": "933592b9bc42f6ffc33b2c42a4b9a1aea223bc3360f8b4dde5a22c31d6e29f2c"
           }
         ],
         "deps": [
@@ -6454,12 +6182,12 @@
         ]
       },
       "linuxX64": {
-        "version": "2.10.0",
+        "version": "2.9.2",
         "files": [
           {
-            "name": "lifecycle-runtime-linuxX64Main-2.10.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-runtime-linuxx64/2.10.0/lifecycle-runtime-linuxx64-2.10.0.klib",
-            "sha256": "206df3d8aaca102f16391f30dc4989ee5352188382131d2efec02ada1272ea92"
+            "name": "lifecycle-runtime-linuxX64Main-2.9.2.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-runtime-linuxx64/2.9.2/lifecycle-runtime-linuxx64-2.9.2.klib",
+            "sha256": "fdddafb1d8794ce4abde8eb4d033eaa854bf3b9370f225ab1cbf61a4adaf6157"
           }
         ],
         "deps": [
@@ -6468,12 +6196,12 @@
         ]
       },
       "macosArm64": {
-        "version": "2.10.0",
+        "version": "2.9.2",
         "files": [
           {
-            "name": "lifecycle-runtime-macosArm64Main-2.10.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-runtime-macosarm64/2.10.0/lifecycle-runtime-macosarm64-2.10.0.klib",
-            "sha256": "549eb6d6b29fefa5a7b6c8cad547902b4ef824b20a09ff12a126d0a2b8784139"
+            "name": "lifecycle-runtime-macosArm64Main-2.9.2.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-runtime-macosarm64/2.9.2/lifecycle-runtime-macosarm64-2.9.2.klib",
+            "sha256": "4eb9ae6a14da5627fb7b7b4a8e0588e190601024a24879e655c33481aacc676c"
           }
         ],
         "deps": [
@@ -6518,12 +6246,12 @@
         ]
       },
       "mingwX64": {
-        "version": "2.10.0",
+        "version": "2.9.2",
         "files": [
           {
-            "name": "lifecycle-runtime-mingwX64Main-2.10.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-runtime-mingwx64/2.10.0/lifecycle-runtime-mingwx64-2.10.0.klib",
-            "sha256": "2e219d245386b1ace43ac1e3ca9b2e47de8b90864b31710624b64a3b8fea86d1"
+            "name": "lifecycle-runtime-mingwX64Main-2.9.2.klib",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-runtime-mingwx64/2.9.2/lifecycle-runtime-mingwx64-2.9.2.klib",
+            "sha256": "c6bbbf2941cd6ca3f91d267085f6d96a7b9e545f32ef94a6801aa2d519153ec1"
           }
         ],
         "deps": [
@@ -6597,51 +6325,6 @@
           "androidx.lifecycle:lifecycle-runtime"
         ]
       },
-      "linuxArm64": {
-        "version": "2.10.0",
-        "files": [
-          {
-            "name": "lifecycle-runtime-compose-linuxArm64Main-2.10.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-runtime-compose-linuxarm64/2.10.0/lifecycle-runtime-compose-linuxarm64-2.10.0.klib",
-            "sha256": "9433cff6c16a10b3fdcd23a3282dc249f1d1d655b4d257993a7f1440f4d0bc3f"
-          }
-        ],
-        "deps": [
-          "androidx.annotation:annotation",
-          "androidx.compose.runtime:runtime",
-          "androidx.lifecycle:lifecycle-runtime"
-        ]
-      },
-      "linuxX64": {
-        "version": "2.10.0",
-        "files": [
-          {
-            "name": "lifecycle-runtime-compose-linuxX64Main-2.10.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-runtime-compose-linuxx64/2.10.0/lifecycle-runtime-compose-linuxx64-2.10.0.klib",
-            "sha256": "ea5e792f946843743a8db30be6d4cffdd84b85e41190d8fb110a52f994dc1f2f"
-          }
-        ],
-        "deps": [
-          "androidx.annotation:annotation",
-          "androidx.compose.runtime:runtime",
-          "androidx.lifecycle:lifecycle-runtime"
-        ]
-      },
-      "macosArm64": {
-        "version": "2.10.0",
-        "files": [
-          {
-            "name": "lifecycle-runtime-compose-macosArm64Main-2.10.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-runtime-compose-macosarm64/2.10.0/lifecycle-runtime-compose-macosarm64-2.10.0.klib",
-            "sha256": "6a7c18e01f3f90e5c3174ce450d1660ac7c89273e2963f28eca1b31cf49d9bae"
-          }
-        ],
-        "deps": [
-          "androidx.annotation:annotation",
-          "androidx.compose.runtime:runtime",
-          "androidx.lifecycle:lifecycle-runtime"
-        ]
-      },
       "metadata": {
         "version": "2.11.1",
         "files": [
@@ -6676,21 +6359,6 @@
         ],
         "source_sets": [
           "commonMain"
-        ]
-      },
-      "mingwX64": {
-        "version": "2.10.0",
-        "files": [
-          {
-            "name": "lifecycle-runtime-compose-mingwX64Main-2.10.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-runtime-compose-mingwx64/2.10.0/lifecycle-runtime-compose-mingwx64-2.10.0.klib",
-            "sha256": "97d230110f4e83e23f627f8f5a8a86871ca9267351e39518e59b3dc32658ff66"
-          }
-        ],
-        "deps": [
-          "androidx.annotation:annotation",
-          "androidx.compose.runtime:runtime",
-          "androidx.lifecycle:lifecycle-runtime"
         ]
       },
       "wasmJs": {
@@ -6879,6 +6547,29 @@
         ],
         "runtime_deps": [
           "androidx.lifecycle:lifecycle-runtime-compose"
+        ]
+      },
+      "metadata": {
+        "version": "2.11.1",
+        "files": [
+          {
+            "name": "lifecycle-viewmodel-compose-metadata-2.11.1.jar",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/lifecycle/lifecycle-viewmodel-compose/2.11.1/lifecycle-viewmodel-compose-2.11.1.jar",
+            "sha256": "b2b0e8629a53bcd9308b649c34fe113b9002f1ae852e9f7b9987314da39be924"
+          }
+        ],
+        "deps": [
+          "androidx.annotation:annotation",
+          "androidx.compose.runtime:runtime",
+          "androidx.compose.runtime:runtime-saveable",
+          "androidx.lifecycle:lifecycle-common",
+          "androidx.lifecycle:lifecycle-runtime-compose",
+          "androidx.lifecycle:lifecycle-viewmodel",
+          "androidx.lifecycle:lifecycle-viewmodel-savedstate",
+          "org.jetbrains.kotlinx:kotlinx-serialization-core"
+        ],
+        "source_sets": [
+          "commonMain"
         ]
       },
       "metadataWeb": {
@@ -7096,277 +6787,6 @@
         ]
       }
     },
-    "androidx.navigation3:navigation3-runtime": {
-      "android": {
-        "version": "1.2.2",
-        "files": [
-          {
-            "name": "navigation3-runtime.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/navigation3/navigation3-runtime-android/1.2.2/navigation3-runtime-android-1.2.2.aar",
-            "sha256": "4efd6b6f1d8a924f6276607b25b0d3291988c2c7347aa6a2335c2bc2c28a0443"
-          }
-        ],
-        "deps": [
-          "androidx.compose.runtime:runtime",
-          "androidx.compose.runtime:runtime-saveable",
-          "androidx.navigationevent:navigationevent",
-          "androidx.savedstate:savedstate",
-          "androidx.savedstate:savedstate-compose",
-          "org.jetbrains.kotlinx:kotlinx-serialization-core"
-        ],
-        "runtime_deps": [
-          "androidx.collection:collection",
-          "androidx.core:core-ktx",
-          "androidx.lifecycle:lifecycle-runtime"
-        ]
-      },
-      "js": {
-        "version": "1.2.2",
-        "files": [
-          {
-            "name": "navigation3-runtime-js-1.2.2.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/navigation3/navigation3-runtime-js/1.2.2/navigation3-runtime-js-1.2.2.klib",
-            "sha256": "f726e946262c499915a1cceed6f42b670f841669dcc3995be1368d686be104f6"
-          }
-        ],
-        "deps": [
-          "androidx.compose.runtime:runtime",
-          "androidx.compose.runtime:runtime-saveable",
-          "androidx.navigationevent:navigationevent",
-          "androidx.savedstate:savedstate",
-          "androidx.savedstate:savedstate-compose",
-          "org.jetbrains.kotlin:kotlin-dom-api-compat",
-          "org.jetbrains.kotlinx:kotlinx-serialization-core"
-        ],
-        "runtime_deps": [
-          "androidx.collection:collection",
-          "androidx.lifecycle:lifecycle-runtime"
-        ]
-      },
-      "jvm": {
-        "version": "1.2.2",
-        "files": [
-          {
-            "name": "navigation3-runtime-desktop-1.2.2.jar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/navigation3/navigation3-runtime-desktop/1.2.2/navigation3-runtime-desktop-1.2.2.jar",
-            "sha256": "430fc8ccfd959f5079009921ad5052320fac9d93e7eb52af9cdc21562a6fc442"
-          }
-        ],
-        "deps": [
-          "androidx.compose.runtime:runtime",
-          "androidx.compose.runtime:runtime-saveable",
-          "androidx.navigationevent:navigationevent",
-          "androidx.savedstate:savedstate",
-          "androidx.savedstate:savedstate-compose",
-          "org.jetbrains.kotlinx:kotlinx-serialization-core"
-        ],
-        "runtime_deps": [
-          "androidx.collection:collection",
-          "androidx.lifecycle:lifecycle-runtime"
-        ]
-      },
-      "linuxArm64": {
-        "version": "1.2.2",
-        "files": [
-          {
-            "name": "navigation3-runtime-linuxArm64Main-1.2.2.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/navigation3/navigation3-runtime-linuxarm64/1.2.2/navigation3-runtime-linuxarm64-1.2.2.klib",
-            "sha256": "107e636a5f352b0493952a1afb0bd30c4cb087f398574a2e17717db1bf11703e"
-          }
-        ],
-        "deps": [
-          "androidx.collection:collection",
-          "androidx.compose.runtime:runtime",
-          "androidx.compose.runtime:runtime-saveable",
-          "androidx.lifecycle:lifecycle-runtime",
-          "androidx.navigationevent:navigationevent",
-          "androidx.savedstate:savedstate",
-          "androidx.savedstate:savedstate-compose",
-          "org.jetbrains.kotlinx:kotlinx-serialization-core"
-        ]
-      },
-      "linuxX64": {
-        "version": "1.2.2",
-        "files": [
-          {
-            "name": "navigation3-runtime-linuxX64Main-1.2.2.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/navigation3/navigation3-runtime-linuxx64/1.2.2/navigation3-runtime-linuxx64-1.2.2.klib",
-            "sha256": "960099b1bb276e83b68a4610cc006be2802c8c458fdd55333ad3547231896acb"
-          }
-        ],
-        "deps": [
-          "androidx.collection:collection",
-          "androidx.compose.runtime:runtime",
-          "androidx.compose.runtime:runtime-saveable",
-          "androidx.lifecycle:lifecycle-runtime",
-          "androidx.navigationevent:navigationevent",
-          "androidx.savedstate:savedstate",
-          "androidx.savedstate:savedstate-compose",
-          "org.jetbrains.kotlinx:kotlinx-serialization-core"
-        ]
-      },
-      "macosArm64": {
-        "version": "1.2.2",
-        "files": [
-          {
-            "name": "navigation3-runtime-macosArm64Main-1.2.2.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/navigation3/navigation3-runtime-macosarm64/1.2.2/navigation3-runtime-macosarm64-1.2.2.klib",
-            "sha256": "1e911edd0d0a6cc2c94e70d1f92f3296d8fbdcc006c062ee539d5e26fc7ea1aa"
-          }
-        ],
-        "deps": [
-          "androidx.collection:collection",
-          "androidx.compose.runtime:runtime",
-          "androidx.compose.runtime:runtime-saveable",
-          "androidx.lifecycle:lifecycle-runtime",
-          "androidx.navigationevent:navigationevent",
-          "androidx.savedstate:savedstate",
-          "androidx.savedstate:savedstate-compose",
-          "org.jetbrains.kotlinx:kotlinx-serialization-core"
-        ]
-      },
-      "metadata": {
-        "version": "1.2.2",
-        "files": [
-          {
-            "name": "navigation3-runtime-metadata-1.2.2.jar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/navigation3/navigation3-runtime/1.2.2/navigation3-runtime-1.2.2.jar",
-            "sha256": "7083749cf5bfb33ede0f9da4102c9b4a0e820752656bda680434fcda166532a8"
-          }
-        ],
-        "deps": [
-          "androidx.collection:collection",
-          "androidx.compose.runtime:runtime",
-          "androidx.compose.runtime:runtime-saveable",
-          "androidx.lifecycle:lifecycle-runtime",
-          "androidx.navigationevent:navigationevent",
-          "androidx.savedstate:savedstate",
-          "androidx.savedstate:savedstate-compose",
-          "org.jetbrains.kotlinx:kotlinx-serialization-core"
-        ],
-        "source_sets": [
-          "commonMain"
-        ]
-      },
-      "metadataWeb": {
-        "version": "1.2.2",
-        "files": [
-          {
-            "name": "navigation3-runtime-metadata-1.2.2.jar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/navigation3/navigation3-runtime/1.2.2/navigation3-runtime-1.2.2.jar",
-            "sha256": "7083749cf5bfb33ede0f9da4102c9b4a0e820752656bda680434fcda166532a8"
-          }
-        ],
-        "deps": [
-          "androidx.collection:collection",
-          "androidx.compose.runtime:runtime",
-          "androidx.compose.runtime:runtime-saveable",
-          "androidx.lifecycle:lifecycle-runtime",
-          "androidx.navigationevent:navigationevent",
-          "androidx.savedstate:savedstate",
-          "androidx.savedstate:savedstate-compose",
-          "org.jetbrains.kotlinx:kotlinx-serialization-core"
-        ],
-        "source_sets": [
-          "commonMain"
-        ]
-      },
-      "mingwX64": {
-        "version": "1.2.2",
-        "files": [
-          {
-            "name": "navigation3-runtime-mingwX64Main-1.2.2.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/navigation3/navigation3-runtime-mingwx64/1.2.2/navigation3-runtime-mingwx64-1.2.2.klib",
-            "sha256": "299407d69639fdd08fb45214d2a962cd0c595e14d5acccbda9f2ee9d7a3250c0"
-          }
-        ],
-        "deps": [
-          "androidx.collection:collection",
-          "androidx.compose.runtime:runtime",
-          "androidx.compose.runtime:runtime-saveable",
-          "androidx.lifecycle:lifecycle-runtime",
-          "androidx.navigationevent:navigationevent",
-          "androidx.savedstate:savedstate",
-          "androidx.savedstate:savedstate-compose",
-          "org.jetbrains.kotlinx:kotlinx-serialization-core"
-        ]
-      },
-      "wasmJs": {
-        "version": "1.2.2",
-        "files": [
-          {
-            "name": "navigation3-runtime-wasm-js-1.2.2.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/navigation3/navigation3-runtime-wasm-js/1.2.2/navigation3-runtime-wasm-js-1.2.2.klib",
-            "sha256": "21fb2e36a63d3e0b69ed8ed220bca51d35cf16f0f45de611fe8f0456bd6a9202"
-          }
-        ],
-        "deps": [
-          "androidx.compose.runtime:runtime",
-          "androidx.compose.runtime:runtime-saveable",
-          "androidx.navigationevent:navigationevent",
-          "androidx.savedstate:savedstate",
-          "androidx.savedstate:savedstate-compose",
-          "org.jetbrains.kotlinx:kotlinx-serialization-core"
-        ],
-        "runtime_deps": [
-          "androidx.collection:collection",
-          "androidx.lifecycle:lifecycle-runtime"
-        ]
-      }
-    },
-    "androidx.navigation3:navigation3-runtime-desktop": {
-      "jvm": {
-        "version": "1.2.2",
-        "files": [
-          {
-            "name": "navigation3-runtime-desktop-1.2.2.jar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/navigation3/navigation3-runtime-desktop/1.2.2/navigation3-runtime-desktop-1.2.2.jar",
-            "sha256": "430fc8ccfd959f5079009921ad5052320fac9d93e7eb52af9cdc21562a6fc442"
-          }
-        ],
-        "deps": [
-          "androidx.compose.runtime:runtime",
-          "androidx.compose.runtime:runtime-saveable",
-          "androidx.navigationevent:navigationevent",
-          "androidx.savedstate:savedstate",
-          "androidx.savedstate:savedstate-compose",
-          "org.jetbrains.kotlinx:kotlinx-serialization-core"
-        ],
-        "runtime_deps": [
-          "androidx.collection:collection",
-          "androidx.lifecycle:lifecycle-runtime"
-        ]
-      }
-    },
-    "androidx.navigation3:navigation3-ui": {
-      "android": {
-        "version": "1.2.2",
-        "files": [
-          {
-            "name": "navigation3-ui.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/navigation3/navigation3-ui-android/1.2.2/navigation3-ui-android-1.2.2.aar",
-            "sha256": "2da1cfacc2370c400cf969bc61986fe72ca9ac1185bb5b1f6fd2c127c2685991"
-          }
-        ],
-        "deps": [
-          "androidx.activity:activity-compose",
-          "androidx.compose.animation:animation",
-          "androidx.compose.runtime:runtime",
-          "androidx.compose.runtime:runtime-saveable",
-          "androidx.compose.ui:ui",
-          "androidx.navigation3:navigation3-runtime",
-          "androidx.navigationevent:navigationevent-compose",
-          "androidx.savedstate:savedstate",
-          "androidx.savedstate:savedstate-compose"
-        ],
-        "runtime_deps": [
-          "androidx.annotation:annotation",
-          "androidx.collection:collection",
-          "androidx.lifecycle:lifecycle-runtime",
-          "androidx.lifecycle:lifecycle-runtime-compose"
-        ]
-      }
-    },
     "androidx.navigationevent:navigationevent": {
       "android": {
         "version": "1.2.0",
@@ -7425,57 +6845,6 @@
           "org.jetbrains.kotlinx:kotlinx-coroutines-core"
         ]
       },
-      "linuxArm64": {
-        "version": "1.1.1",
-        "files": [
-          {
-            "name": "navigationevent-linuxArm64Main-1.1.1.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/navigationevent/navigationevent-linuxarm64/1.1.1/navigationevent-linuxarm64-1.1.1.klib",
-            "sha256": "853fba92d88726da1ff9a444fc0fdb05b9bbd24828118a70930d5998c6661325"
-          }
-        ],
-        "deps": [
-          "androidx.annotation:annotation",
-          "androidx.collection:collection",
-          "androidx.compose.runtime:runtime-annotation",
-          "org.jetbrains.kotlinx:atomicfu",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ]
-      },
-      "linuxX64": {
-        "version": "1.1.1",
-        "files": [
-          {
-            "name": "navigationevent-linuxX64Main-1.1.1.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/navigationevent/navigationevent-linuxx64/1.1.1/navigationevent-linuxx64-1.1.1.klib",
-            "sha256": "67e2c3e669f001f0786886a807ac95fcd9b4e7a2ab6de3edbb54cbc64c3e5918"
-          }
-        ],
-        "deps": [
-          "androidx.annotation:annotation",
-          "androidx.collection:collection",
-          "androidx.compose.runtime:runtime-annotation",
-          "org.jetbrains.kotlinx:atomicfu",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ]
-      },
-      "macosArm64": {
-        "version": "1.1.1",
-        "files": [
-          {
-            "name": "navigationevent-macosArm64Main-1.1.1.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/navigationevent/navigationevent-macosarm64/1.1.1/navigationevent-macosarm64-1.1.1.klib",
-            "sha256": "7f7b3c5487d74d89beb2d2078b691a6a8ac8b032af178d9c27a78969db62162b"
-          }
-        ],
-        "deps": [
-          "androidx.annotation:annotation",
-          "androidx.collection:collection",
-          "androidx.compose.runtime:runtime-annotation",
-          "org.jetbrains.kotlinx:atomicfu",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ]
-      },
       "metadata": {
         "version": "1.2.0",
         "files": [
@@ -7512,23 +6881,6 @@
         ],
         "source_sets": [
           "commonMain"
-        ]
-      },
-      "mingwX64": {
-        "version": "1.1.1",
-        "files": [
-          {
-            "name": "navigationevent-mingwX64Main-1.1.1.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/navigationevent/navigationevent-mingwx64/1.1.1/navigationevent-mingwx64-1.1.1.klib",
-            "sha256": "76c310e2ed6976e7ac12790502ebc753cf0aa09fd7923930b67d06a095ee61d7"
-          }
-        ],
-        "deps": [
-          "androidx.annotation:annotation",
-          "androidx.collection:collection",
-          "androidx.compose.runtime:runtime-annotation",
-          "org.jetbrains.kotlinx:atomicfu",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
         ]
       },
       "wasmJs": {
@@ -7604,6 +6956,24 @@
         ],
         "runtime_deps": [
           "org.jetbrains.kotlinx:kotlinx-coroutines-core"
+        ]
+      },
+      "metadata": {
+        "version": "1.2.0",
+        "files": [
+          {
+            "name": "navigationevent-compose-metadata-1.2.0.jar",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/navigationevent/navigationevent-compose/1.2.0/navigationevent-compose-1.2.0.jar",
+            "sha256": "ae3ccb12c181b20c601cc7710be112448128addbabcbf704ff51768b18a4d58b"
+          }
+        ],
+        "deps": [
+          "androidx.compose.runtime:runtime",
+          "androidx.navigationevent:navigationevent",
+          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
+        ],
+        "source_sets": [
+          "commonMain"
         ]
       },
       "metadataWeb": {
@@ -7724,60 +7094,6 @@
           "androidx.lifecycle:lifecycle-common"
         ]
       },
-      "linuxArm64": {
-        "version": "1.5.0",
-        "files": [
-          {
-            "name": "savedstate-linuxArm64Main-1.5.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/savedstate/savedstate-linuxarm64/1.5.0/savedstate-linuxarm64-1.5.0.klib",
-            "sha256": "330bd68650258cfb862522a7667d2d0bbb742e84d0ed23d05b64e3135bb90bd3"
-          }
-        ],
-        "deps": [
-          "androidx.annotation:annotation",
-          "androidx.collection:collection",
-          "androidx.lifecycle:lifecycle-common",
-          "org.jetbrains.kotlinx:atomicfu",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core",
-          "org.jetbrains.kotlinx:kotlinx-serialization-core"
-        ]
-      },
-      "linuxX64": {
-        "version": "1.5.0",
-        "files": [
-          {
-            "name": "savedstate-linuxX64Main-1.5.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/savedstate/savedstate-linuxx64/1.5.0/savedstate-linuxx64-1.5.0.klib",
-            "sha256": "a9bc44af11eeed3a761779e47cfc8a3fc6fdf12ba650065f467f811905765706"
-          }
-        ],
-        "deps": [
-          "androidx.annotation:annotation",
-          "androidx.collection:collection",
-          "androidx.lifecycle:lifecycle-common",
-          "org.jetbrains.kotlinx:atomicfu",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core",
-          "org.jetbrains.kotlinx:kotlinx-serialization-core"
-        ]
-      },
-      "macosArm64": {
-        "version": "1.5.0",
-        "files": [
-          {
-            "name": "savedstate-macosArm64Main-1.5.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/savedstate/savedstate-macosarm64/1.5.0/savedstate-macosarm64-1.5.0.klib",
-            "sha256": "6d44ab031a4b5a7ab9e34ab19e6bae12d2b2d8f740c901a80967b0718eb75e84"
-          }
-        ],
-        "deps": [
-          "androidx.annotation:annotation",
-          "androidx.collection:collection",
-          "androidx.lifecycle:lifecycle-common",
-          "org.jetbrains.kotlinx:atomicfu",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core",
-          "org.jetbrains.kotlinx:kotlinx-serialization-core"
-        ]
-      },
       "metadata": {
         "version": "1.5.0",
         "files": [
@@ -7816,24 +7132,6 @@
         ],
         "source_sets": [
           "commonMain"
-        ]
-      },
-      "mingwX64": {
-        "version": "1.5.0",
-        "files": [
-          {
-            "name": "savedstate-mingwX64Main-1.5.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/savedstate/savedstate-mingwx64/1.5.0/savedstate-mingwx64-1.5.0.klib",
-            "sha256": "2b366584ccbb05263f2631734970298a8b9de6fbbacdad1615226406dffc73c5"
-          }
-        ],
-        "deps": [
-          "androidx.annotation:annotation",
-          "androidx.collection:collection",
-          "androidx.lifecycle:lifecycle-common",
-          "org.jetbrains.kotlinx:atomicfu",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core",
-          "org.jetbrains.kotlinx:kotlinx-serialization-core"
         ]
       },
       "wasmJs": {
@@ -7904,48 +7202,6 @@
           "androidx.savedstate:savedstate"
         ]
       },
-      "linuxArm64": {
-        "version": "1.5.0",
-        "files": [
-          {
-            "name": "savedstate-compose-linuxArm64Main-1.5.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/savedstate/savedstate-compose-linuxarm64/1.5.0/savedstate-compose-linuxarm64-1.5.0.klib",
-            "sha256": "f6bc4804b50fde256f735e2c5150a01e75f87cf52527110803ea5b87054bff37"
-          }
-        ],
-        "deps": [
-          "androidx.compose.runtime:runtime",
-          "androidx.savedstate:savedstate"
-        ]
-      },
-      "linuxX64": {
-        "version": "1.5.0",
-        "files": [
-          {
-            "name": "savedstate-compose-linuxX64Main-1.5.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/savedstate/savedstate-compose-linuxx64/1.5.0/savedstate-compose-linuxx64-1.5.0.klib",
-            "sha256": "94ccd2391b7cb8706e7bb0cb0234d21d4f256e59dc234b581360cea2925d898f"
-          }
-        ],
-        "deps": [
-          "androidx.compose.runtime:runtime",
-          "androidx.savedstate:savedstate"
-        ]
-      },
-      "macosArm64": {
-        "version": "1.5.0",
-        "files": [
-          {
-            "name": "savedstate-compose-macosArm64Main-1.5.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/savedstate/savedstate-compose-macosarm64/1.5.0/savedstate-compose-macosarm64-1.5.0.klib",
-            "sha256": "7f63bb8563cb9d60a4f973853f3834b4488d881ccd4003501335f48e269a7353"
-          }
-        ],
-        "deps": [
-          "androidx.compose.runtime:runtime",
-          "androidx.savedstate:savedstate"
-        ]
-      },
       "metadata": {
         "version": "1.5.0",
         "files": [
@@ -7980,20 +7236,6 @@
           "commonMain"
         ]
       },
-      "mingwX64": {
-        "version": "1.5.0",
-        "files": [
-          {
-            "name": "savedstate-compose-mingwX64Main-1.5.0.klib",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/savedstate/savedstate-compose-mingwx64/1.5.0/savedstate-compose-mingwx64-1.5.0.klib",
-            "sha256": "9d6e464e52d17a03a0f22780d621fe98875ebc15ff0661916192be39d1b343d3"
-          }
-        ],
-        "deps": [
-          "androidx.compose.runtime:runtime",
-          "androidx.savedstate:savedstate"
-        ]
-      },
       "wasmJs": {
         "version": "1.5.0",
         "files": [
@@ -8006,27 +7248,6 @@
         "deps": [
           "androidx.compose.runtime:runtime",
           "androidx.savedstate:savedstate"
-        ]
-      }
-    },
-    "androidx.savedstate:savedstate-desktop": {
-      "jvm": {
-        "version": "1.5.0",
-        "files": [
-          {
-            "name": "savedstate-desktop-1.5.0.jar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/savedstate/savedstate-desktop/1.5.0/savedstate-desktop-1.5.0.jar",
-            "sha256": "58198c6c979a400fc7831f1ca51d8caa972ca0b1fbe3df5e469b53cf552332b5"
-          }
-        ],
-        "deps": [
-          "androidx.annotation:annotation",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core",
-          "org.jetbrains.kotlinx:kotlinx-serialization-core"
-        ],
-        "runtime_deps": [
-          "androidx.collection:collection",
-          "androidx.lifecycle:lifecycle-common"
         ]
       }
     },
@@ -8330,158 +7551,6 @@
         ]
       }
     },
-    "app.cash.molecule:molecule-runtime": {
-      "android": {
-        "version": "2.3.0",
-        "files": [
-          {
-            "name": "molecule-runtime-release.aar",
-            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-android/2.3.0/molecule-runtime-android-2.3.0.aar",
-            "sha256": "c088ec2a7466507a4c75633363c722fe553ec60ee41fa6e063ac7580a591ce17"
-          }
-        ],
-        "deps": [
-          "androidx.compose.runtime:runtime",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ],
-        "runtime_deps": [
-          "androidx.core:core-ktx"
-        ]
-      },
-      "js": {
-        "version": "2.3.0",
-        "files": [
-          {
-            "name": "molecule-runtime-js-2.3.0.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-js/2.3.0/molecule-runtime-js-2.3.0.klib",
-            "sha256": "a43f1a837da937731f72c91ae12c5b10ed39a17de4b36c9fb940faf93195f920"
-          }
-        ],
-        "deps": [
-          "androidx.compose.runtime:runtime",
-          "org.jetbrains.kotlin:kotlin-dom-api-compat",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ]
-      },
-      "jvm": {
-        "version": "2.3.0",
-        "files": [
-          {
-            "name": "molecule-runtime-jvm-2.3.0.jar",
-            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-jvm/2.3.0/molecule-runtime-jvm-2.3.0.jar",
-            "sha256": "1b0c0bb17b4ffe5b6a09d20ec8311372568087b2755d3bfe5cb84c3a8953d9d1"
-          }
-        ],
-        "deps": [
-          "androidx.compose.runtime:runtime",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ]
-      },
-      "linuxArm64": {
-        "version": "2.3.0",
-        "files": [
-          {
-            "name": "molecule-runtime-linuxArm64Main-2.3.0.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-linuxarm64/2.3.0/molecule-runtime-linuxarm64-2.3.0.klib",
-            "sha256": "d8d660dbfcfc3ba21dbb25fea7a264d72c4a4969a16499cbfe924a364ee786f2"
-          }
-        ],
-        "deps": [
-          "androidx.compose.runtime:runtime",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ]
-      },
-      "linuxX64": {
-        "version": "2.3.0",
-        "files": [
-          {
-            "name": "molecule-runtime-linuxX64Main-2.3.0.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-linuxx64/2.3.0/molecule-runtime-linuxx64-2.3.0.klib",
-            "sha256": "d294d39ee2805cc56fe7d5d05296923692257e16635e1695463a393417ccda51"
-          }
-        ],
-        "deps": [
-          "androidx.compose.runtime:runtime",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ]
-      },
-      "macosArm64": {
-        "version": "2.3.0",
-        "files": [
-          {
-            "name": "molecule-runtime-macosArm64Main-2.3.0.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-macosarm64/2.3.0/molecule-runtime-macosarm64-2.3.0.klib",
-            "sha256": "a8ba72c1106d984a0709bd8e2e1c9e16c91547b029b2aac50f85f09a081c0ba7"
-          }
-        ],
-        "deps": [
-          "androidx.compose.runtime:runtime",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ]
-      },
-      "metadata": {
-        "version": "2.3.0",
-        "files": [
-          {
-            "name": "molecule-runtime-metadata-2.3.0.jar",
-            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime/2.3.0/molecule-runtime-2.3.0.jar",
-            "sha256": "8e319598efdb5b33f9204d7c392269aad993db018f73b65ee13b9d134c316f28"
-          }
-        ],
-        "deps": [
-          "androidx.compose.runtime:runtime",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ],
-        "source_sets": [
-          "commonMain"
-        ]
-      },
-      "metadataWeb": {
-        "version": "2.3.0",
-        "files": [
-          {
-            "name": "molecule-runtime-metadata-2.3.0.jar",
-            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime/2.3.0/molecule-runtime-2.3.0.jar",
-            "sha256": "8e319598efdb5b33f9204d7c392269aad993db018f73b65ee13b9d134c316f28"
-          }
-        ],
-        "deps": [
-          "androidx.compose.runtime:runtime",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ],
-        "source_sets": [
-          "commonMain"
-        ]
-      },
-      "mingwX64": {
-        "version": "2.3.0",
-        "files": [
-          {
-            "name": "molecule-runtime-mingwX64Main-2.3.0.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-mingwx64/2.3.0/molecule-runtime-mingwx64-2.3.0.klib",
-            "sha256": "3badfa963cbc0e1eb178aa232236be20670993ecae4f411545184ec8c79c4f64"
-          }
-        ],
-        "deps": [
-          "androidx.compose.runtime:runtime",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ]
-      },
-      "wasmJs": {
-        "version": "2.3.0",
-        "files": [
-          {
-            "name": "molecule-runtime-wasm-js-2.3.0.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/molecule/molecule-runtime-wasm-js/2.3.0/molecule-runtime-wasm-js-2.3.0.klib",
-            "sha256": "28f5a9692125ad93937a00817efb09ac873306b3fbee7feb83042844f8d7f7f9"
-          }
-        ],
-        "deps": [
-          "androidx.compose.runtime:runtime",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ]
-      }
-    },
     "app.cash.sqldelight:android-driver": {
       "android": {
         "version": "2.4.1",
@@ -8686,173 +7755,6 @@
         ],
         "runtime_deps": [
           "org.jgrapht:jgrapht-core"
-        ]
-      }
-    },
-    "app.cash.sqldelight:coroutines-extensions": {
-      "android": {
-        "version": "2.4.1",
-        "files": [
-          {
-            "name": "sqldelight-coroutines-extensions-jvm-2.4.1.jar",
-            "url": "https://repo1.maven.org/maven2/app/cash/sqldelight/coroutines-extensions-jvm/2.4.1/coroutines-extensions-jvm-2.4.1.jar",
-            "sha256": "d3fe1181a7689f124d1cac9e4dca315369e606d915a61754f95a5b2d84f8a7fd"
-          }
-        ],
-        "deps": [
-          "app.cash.sqldelight:runtime",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ],
-        "runtime_deps": [
-          "app.cash.sqldelight:async-extensions"
-        ]
-      },
-      "js": {
-        "version": "2.4.1",
-        "files": [
-          {
-            "name": "sqldelight-coroutines-extensions-js-2.4.1.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/sqldelight/coroutines-extensions-js/2.4.1/coroutines-extensions-js-2.4.1.klib",
-            "sha256": "f38fa1f2c61790931f57fe9fa1cbb6525cb83e8cc0a38ad8d8155cb0f2c08f59"
-          }
-        ],
-        "deps": [
-          "app.cash.sqldelight:runtime",
-          "org.jetbrains.kotlin:kotlin-dom-api-compat",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ],
-        "runtime_deps": [
-          "app.cash.sqldelight:async-extensions"
-        ]
-      },
-      "jvm": {
-        "version": "2.4.1",
-        "files": [
-          {
-            "name": "sqldelight-coroutines-extensions-jvm-2.4.1.jar",
-            "url": "https://repo1.maven.org/maven2/app/cash/sqldelight/coroutines-extensions-jvm/2.4.1/coroutines-extensions-jvm-2.4.1.jar",
-            "sha256": "d3fe1181a7689f124d1cac9e4dca315369e606d915a61754f95a5b2d84f8a7fd"
-          }
-        ],
-        "deps": [
-          "app.cash.sqldelight:runtime",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ],
-        "runtime_deps": [
-          "app.cash.sqldelight:async-extensions"
-        ]
-      },
-      "linuxArm64": {
-        "version": "2.4.1",
-        "files": [
-          {
-            "name": "coroutines-extensions-linuxArm64Main-2.4.1.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/sqldelight/coroutines-extensions-linuxarm64/2.4.1/coroutines-extensions-linuxarm64-2.4.1.klib",
-            "sha256": "474d09114dea2c63cd420b35b4e7ccf2299a959a9b19ba0de9e2a6d95a796247"
-          }
-        ],
-        "deps": [
-          "app.cash.sqldelight:async-extensions",
-          "app.cash.sqldelight:runtime",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ]
-      },
-      "linuxX64": {
-        "version": "2.4.1",
-        "files": [
-          {
-            "name": "coroutines-extensions-linuxX64Main-2.4.1.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/sqldelight/coroutines-extensions-linuxx64/2.4.1/coroutines-extensions-linuxx64-2.4.1.klib",
-            "sha256": "0231de08a98e6efcb71a967227926c81c05822b1ea787dedcfc2fbd6b3a47e05"
-          }
-        ],
-        "deps": [
-          "app.cash.sqldelight:async-extensions",
-          "app.cash.sqldelight:runtime",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ]
-      },
-      "macosArm64": {
-        "version": "2.4.1",
-        "files": [
-          {
-            "name": "coroutines-extensions-macosArm64Main-2.4.1.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/sqldelight/coroutines-extensions-macosarm64/2.4.1/coroutines-extensions-macosarm64-2.4.1.klib",
-            "sha256": "5fa7a248c89009b71e804ff035e3ecf47e3ea309fbae6d4d087962df1bd6f6db"
-          }
-        ],
-        "deps": [
-          "app.cash.sqldelight:async-extensions",
-          "app.cash.sqldelight:runtime",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ]
-      },
-      "metadata": {
-        "version": "2.4.1",
-        "files": [
-          {
-            "name": "sqldelight-coroutines-extensions-metadata-2.4.1.jar",
-            "url": "https://repo1.maven.org/maven2/app/cash/sqldelight/coroutines-extensions/2.4.1/coroutines-extensions-2.4.1.jar",
-            "sha256": "96f39d97bae454082a580a3b421fec5ff1faf89507cd5de1b12f164dd3b2ca45"
-          }
-        ],
-        "deps": [
-          "app.cash.sqldelight:async-extensions",
-          "app.cash.sqldelight:runtime",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ],
-        "source_sets": [
-          "commonMain"
-        ]
-      },
-      "metadataWeb": {
-        "version": "2.4.1",
-        "files": [
-          {
-            "name": "sqldelight-coroutines-extensions-metadata-2.4.1.jar",
-            "url": "https://repo1.maven.org/maven2/app/cash/sqldelight/coroutines-extensions/2.4.1/coroutines-extensions-2.4.1.jar",
-            "sha256": "96f39d97bae454082a580a3b421fec5ff1faf89507cd5de1b12f164dd3b2ca45"
-          }
-        ],
-        "deps": [
-          "app.cash.sqldelight:async-extensions",
-          "app.cash.sqldelight:runtime",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ],
-        "source_sets": [
-          "commonMain"
-        ]
-      },
-      "mingwX64": {
-        "version": "2.4.1",
-        "files": [
-          {
-            "name": "coroutines-extensions-mingwX64Main-2.4.1.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/sqldelight/coroutines-extensions-mingwx64/2.4.1/coroutines-extensions-mingwx64-2.4.1.klib",
-            "sha256": "38291072fcf031dfea70c0c1a9d06c9f394538da3e03ab2b791fe7e99afb5d28"
-          }
-        ],
-        "deps": [
-          "app.cash.sqldelight:async-extensions",
-          "app.cash.sqldelight:runtime",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ]
-      },
-      "wasmJs": {
-        "version": "2.4.1",
-        "files": [
-          {
-            "name": "sqldelight-coroutines-extensions-wasm-js-2.4.1.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/sqldelight/coroutines-extensions-wasm-js/2.4.1/coroutines-extensions-wasm-js-2.4.1.klib",
-            "sha256": "9d19a4013d1ccf7e76fe796f75d25c413358f5cd8f7c643d1347d4eaf7e9ff9f"
-          }
-        ],
-        "deps": [
-          "app.cash.sqldelight:runtime",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ],
-        "runtime_deps": [
-          "app.cash.sqldelight:async-extensions"
         ]
       }
     },
@@ -9187,163 +8089,6 @@
         ],
         "runtime_deps": [
           "org.xerial:sqlite-jdbc"
-        ]
-      }
-    },
-    "app.cash.turbine:turbine": {
-      "android": {
-        "version": "1.2.1",
-        "files": [
-          {
-            "name": "Turbine-jvm.jar",
-            "url": "https://repo1.maven.org/maven2/app/cash/turbine/turbine-jvm/1.2.1/turbine-jvm-1.2.1.jar",
-            "sha256": "d1a853be08d6c3562fdfef98ac25b7048e669d9cb1203a42fc36c56d17c037d5"
-          }
-        ],
-        "deps": [
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ],
-        "runtime_deps": [
-          "org.jetbrains.kotlinx:kotlinx-coroutines-test"
-        ]
-      },
-      "js": {
-        "version": "1.2.1",
-        "files": [
-          {
-            "name": "Turbine-js.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/turbine/turbine-js/1.2.1/turbine-js-1.2.1.klib",
-            "sha256": "a76f2a4f3d429a88311129bc59bcd8814f7ada409735f0fd67eb1959cf4570a6"
-          }
-        ],
-        "deps": [
-          "org.jetbrains.kotlin:kotlin-dom-api-compat",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ],
-        "runtime_deps": [
-          "org.jetbrains.kotlinx:kotlinx-coroutines-test"
-        ]
-      },
-      "jvm": {
-        "version": "1.2.1",
-        "files": [
-          {
-            "name": "Turbine-jvm.jar",
-            "url": "https://repo1.maven.org/maven2/app/cash/turbine/turbine-jvm/1.2.1/turbine-jvm-1.2.1.jar",
-            "sha256": "d1a853be08d6c3562fdfef98ac25b7048e669d9cb1203a42fc36c56d17c037d5"
-          }
-        ],
-        "deps": [
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ],
-        "runtime_deps": [
-          "org.jetbrains.kotlinx:kotlinx-coroutines-test"
-        ]
-      },
-      "linuxArm64": {
-        "version": "1.2.1",
-        "files": [
-          {
-            "name": "Turbine-linuxArm64Main.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/turbine/turbine-linuxarm64/1.2.1/turbine-linuxarm64-1.2.1.klib",
-            "sha256": "795b85c476a0f586dfd6a36837f24c74f77f549b985e6b5dc24a3f44943c4cfb"
-          }
-        ],
-        "deps": [
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-test"
-        ]
-      },
-      "linuxX64": {
-        "version": "1.2.1",
-        "files": [
-          {
-            "name": "Turbine-linuxX64Main.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/turbine/turbine-linuxx64/1.2.1/turbine-linuxx64-1.2.1.klib",
-            "sha256": "8bd8611b69d3a23c656ddee03dc16d0e1f7f2fce4e46791bd205f1f0ae6ed6e0"
-          }
-        ],
-        "deps": [
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-test"
-        ]
-      },
-      "macosArm64": {
-        "version": "1.2.1",
-        "files": [
-          {
-            "name": "Turbine-macosArm64Main.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/turbine/turbine-macosarm64/1.2.1/turbine-macosarm64-1.2.1.klib",
-            "sha256": "f4876148922af4285233eac5d722c4220c06a7cc235c4f6f63148058f5b7e4c2"
-          }
-        ],
-        "deps": [
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-test"
-        ]
-      },
-      "metadata": {
-        "version": "1.2.1",
-        "files": [
-          {
-            "name": "Turbine-metadata.jar",
-            "url": "https://repo1.maven.org/maven2/app/cash/turbine/turbine/1.2.1/turbine-1.2.1.jar",
-            "sha256": "3a5b990fade2c74a5c04bb992213c5efedce31bfa93f412cfadc379d5390979d"
-          }
-        ],
-        "deps": [
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-test"
-        ],
-        "source_sets": [
-          "commonMain"
-        ]
-      },
-      "metadataWeb": {
-        "version": "1.2.1",
-        "files": [
-          {
-            "name": "Turbine-metadata.jar",
-            "url": "https://repo1.maven.org/maven2/app/cash/turbine/turbine/1.2.1/turbine-1.2.1.jar",
-            "sha256": "3a5b990fade2c74a5c04bb992213c5efedce31bfa93f412cfadc379d5390979d"
-          }
-        ],
-        "deps": [
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-test"
-        ],
-        "source_sets": [
-          "commonMain"
-        ]
-      },
-      "mingwX64": {
-        "version": "1.2.1",
-        "files": [
-          {
-            "name": "Turbine-mingwX64Main.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/turbine/turbine-mingwx64/1.2.1/turbine-mingwx64-1.2.1.klib",
-            "sha256": "ce6cdc002a364d30e12363947eda1fe9d821a38446d2445108759b6045cc8e54"
-          }
-        ],
-        "deps": [
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core",
-          "org.jetbrains.kotlinx:kotlinx-coroutines-test"
-        ]
-      },
-      "wasmJs": {
-        "version": "1.2.1",
-        "files": [
-          {
-            "name": "Turbine-wasm-js.klib",
-            "url": "https://repo1.maven.org/maven2/app/cash/turbine/turbine-wasm-js/1.2.1/turbine-wasm-js-1.2.1.klib",
-            "sha256": "739eec211ccac977148979acf3dd323353654beb3e524f99dcd677bb50b61999"
-          }
-        ],
-        "deps": [
-          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
-        ],
-        "runtime_deps": [
-          "org.jetbrains.kotlinx:kotlinx-coroutines-test"
         ]
       }
     },
@@ -12105,16 +10850,6 @@
           }
         ]
       },
-      "js": {
-        "version": "0.23.2",
-        "files": [
-          {
-            "name": "poko-annotations-js-0.23.2.klib",
-            "url": "https://repo1.maven.org/maven2/dev/drewhamilton/poko/poko-annotations-js/0.23.2/poko-annotations-js-0.23.2.klib",
-            "sha256": "609014a60c5cb1bbb311c045af17796524a4c3c47156b6fe58a94d0a696f9419"
-          }
-        ]
-      },
       "jvm": {
         "version": "0.23.2",
         "files": [
@@ -12190,16 +10925,6 @@
             "sha256": "6b1d2c4346e3191c0b0defce2dcb66f545da083f5e527258e04e452e1108c3ff"
           }
         ]
-      },
-      "wasmJs": {
-        "version": "0.23.2",
-        "files": [
-          {
-            "name": "poko-annotations-wasm-js-0.23.2.klib",
-            "url": "https://repo1.maven.org/maven2/dev/drewhamilton/poko/poko-annotations-wasm-js/0.23.2/poko-annotations-wasm-js-0.23.2.klib",
-            "sha256": "a22da549d2bc40d6f0b3928227b6b184670841be3bf87f1872610a4b008e4e2b"
-          }
-        ]
       }
     },
     "dev.lysine.sql-psi:core": {
@@ -12226,289 +10951,6 @@
         ],
         "runtime_deps": [
           "dev.lysine.sql-psi:core"
-        ]
-      }
-    },
-    "dev.mokkery:mokkery-core": {
-      "android": {
-        "version": "3.7.0",
-        "files": [
-          {
-            "name": "mokkery-core-jvm-3.7.0.jar",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-jvm/3.7.0/mokkery-core-jvm-3.7.0.jar",
-            "sha256": "10c9a9ceb0946f3b546828f59f9ede23144842f84abbe5fa4267e97e98f3cf9c"
-          }
-        ]
-      },
-      "js": {
-        "version": "3.7.0",
-        "files": [
-          {
-            "name": "mokkery-core-js-3.7.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-js/3.7.0/mokkery-core-js-3.7.0.klib",
-            "sha256": "befcd02558f0c687afaac63347eca2b10ce3bc4c1934a4e908fc74c5846faa4e"
-          }
-        ]
-      },
-      "jvm": {
-        "version": "3.7.0",
-        "files": [
-          {
-            "name": "mokkery-core-jvm-3.7.0.jar",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-jvm/3.7.0/mokkery-core-jvm-3.7.0.jar",
-            "sha256": "10c9a9ceb0946f3b546828f59f9ede23144842f84abbe5fa4267e97e98f3cf9c"
-          }
-        ]
-      },
-      "linuxArm64": {
-        "version": "3.7.0",
-        "files": [
-          {
-            "name": "mokkery-core-linuxArm64Main-3.7.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-linuxarm64/3.7.0/mokkery-core-linuxarm64-3.7.0.klib",
-            "sha256": "9184029783a8662d7bee5d0eb0e920152cd8eee800b6a691e5f28ca65684a815"
-          }
-        ]
-      },
-      "linuxX64": {
-        "version": "3.7.0",
-        "files": [
-          {
-            "name": "mokkery-core-linuxX64Main-3.7.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-linuxx64/3.7.0/mokkery-core-linuxx64-3.7.0.klib",
-            "sha256": "358ed2fe83d8901ab694b35f4dd029047ef8d941a645fde967d18745797dbcbb"
-          }
-        ]
-      },
-      "macosArm64": {
-        "version": "3.7.0",
-        "files": [
-          {
-            "name": "mokkery-core-macosArm64Main-3.7.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-macosarm64/3.7.0/mokkery-core-macosarm64-3.7.0.klib",
-            "sha256": "3e8b295ef26131a3e26d51a43e0ef7febc4b72c43569bf198d45c4fe9d67557e"
-          }
-        ]
-      },
-      "metadata": {
-        "version": "3.7.0",
-        "files": [
-          {
-            "name": "mokkery-core-metadata-3.7.0.jar",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core/3.7.0/mokkery-core-3.7.0.jar",
-            "sha256": "28fe98d400229134e1fbd76e61f59e8c86703fcf2d66f4a99d990214a6d8fdcd"
-          }
-        ],
-        "source_sets": [
-          "commonMain"
-        ]
-      },
-      "metadataWeb": {
-        "version": "3.7.0",
-        "files": [
-          {
-            "name": "mokkery-core-metadata-3.7.0.jar",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core/3.7.0/mokkery-core-3.7.0.jar",
-            "sha256": "28fe98d400229134e1fbd76e61f59e8c86703fcf2d66f4a99d990214a6d8fdcd"
-          }
-        ],
-        "source_sets": [
-          "commonMain"
-        ]
-      },
-      "mingwX64": {
-        "version": "3.7.0",
-        "files": [
-          {
-            "name": "mokkery-core-mingwX64Main-3.7.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-mingwx64/3.7.0/mokkery-core-mingwx64-3.7.0.klib",
-            "sha256": "9b9dfd5a5bccb818fa8189b9dac429824845d1a9e967e743d659cd0465e03af2"
-          }
-        ]
-      },
-      "wasmJs": {
-        "version": "3.7.0",
-        "files": [
-          {
-            "name": "mokkery-core-wasm-js-3.7.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-core-wasm-js/3.7.0/mokkery-core-wasm-js-3.7.0.klib",
-            "sha256": "0c8adedd709f5fe07d1b031490a225def4e85371274a7a1f6ca0a3363ddc2cc1"
-          }
-        ]
-      }
-    },
-    "dev.mokkery:mokkery-plugin": {
-      "jvm": {
-        "version": "3.7.0",
-        "files": [
-          {
-            "name": "mokkery-plugin-3.7.0.jar",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-plugin/3.7.0/mokkery-plugin-3.7.0.jar",
-            "sha256": "914bd337eac589f338f09584b1912d2fb9d6dd0c075f4d8e2f06951a1bcc0c3a"
-          }
-        ]
-      }
-    },
-    "dev.mokkery:mokkery-runtime": {
-      "android": {
-        "version": "3.7.0",
-        "files": [
-          {
-            "name": "mokkery-runtime-jvm-3.7.0.jar",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-jvm/3.7.0/mokkery-runtime-jvm-3.7.0.jar",
-            "sha256": "14c5121062d9317a565a363d63ac90de37b19df5cfc0f082e27c84dc56d06beb"
-          }
-        ],
-        "deps": [
-          "dev.mokkery:mokkery-core"
-        ],
-        "runtime_deps": [
-          "dev.drewhamilton.poko:poko-annotations"
-        ]
-      },
-      "js": {
-        "version": "3.7.0",
-        "files": [
-          {
-            "name": "mokkery-runtime-js-3.7.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-js/3.7.0/mokkery-runtime-js-3.7.0.klib",
-            "sha256": "1703562251efd3defd1229320ad0fbb1c7c0974ea1001e7b7e3d6654f36eb8b3"
-          }
-        ],
-        "deps": [
-          "dev.mokkery:mokkery-core",
-          "org.jetbrains.kotlinx:atomicfu"
-        ],
-        "runtime_deps": [
-          "dev.drewhamilton.poko:poko-annotations",
-          "org.jetbrains.kotlin:kotlinx-atomicfu-runtime"
-        ]
-      },
-      "jvm": {
-        "version": "3.7.0",
-        "files": [
-          {
-            "name": "mokkery-runtime-jvm-3.7.0.jar",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-jvm/3.7.0/mokkery-runtime-jvm-3.7.0.jar",
-            "sha256": "14c5121062d9317a565a363d63ac90de37b19df5cfc0f082e27c84dc56d06beb"
-          }
-        ],
-        "deps": [
-          "dev.mokkery:mokkery-core"
-        ],
-        "runtime_deps": [
-          "dev.drewhamilton.poko:poko-annotations"
-        ]
-      },
-      "linuxArm64": {
-        "version": "3.7.0",
-        "files": [
-          {
-            "name": "mokkery-runtime-linuxArm64Main-3.7.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-linuxarm64/3.7.0/mokkery-runtime-linuxarm64-3.7.0.klib",
-            "sha256": "2c5780eb3a9d643e389443a14f7a08e90fe0fc225f7872a70c3b07e21822c4fa"
-          }
-        ],
-        "deps": [
-          "dev.drewhamilton.poko:poko-annotations",
-          "dev.mokkery:mokkery-core",
-          "org.jetbrains.kotlinx:atomicfu"
-        ]
-      },
-      "linuxX64": {
-        "version": "3.7.0",
-        "files": [
-          {
-            "name": "mokkery-runtime-linuxX64Main-3.7.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-linuxx64/3.7.0/mokkery-runtime-linuxx64-3.7.0.klib",
-            "sha256": "86b892f090eb26f94ac269ea918ff50b7335f880db331dcd35afc93594ac4e98"
-          }
-        ],
-        "deps": [
-          "dev.drewhamilton.poko:poko-annotations",
-          "dev.mokkery:mokkery-core",
-          "org.jetbrains.kotlinx:atomicfu"
-        ]
-      },
-      "macosArm64": {
-        "version": "3.7.0",
-        "files": [
-          {
-            "name": "mokkery-runtime-macosArm64Main-3.7.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-macosarm64/3.7.0/mokkery-runtime-macosarm64-3.7.0.klib",
-            "sha256": "f4f4efa07cd1ebea872cd37b93b524d573c49229250f4a8cef49c3dc02cf00d6"
-          }
-        ],
-        "deps": [
-          "dev.drewhamilton.poko:poko-annotations",
-          "dev.mokkery:mokkery-core",
-          "org.jetbrains.kotlinx:atomicfu"
-        ]
-      },
-      "metadata": {
-        "version": "3.7.0",
-        "files": [
-          {
-            "name": "mokkery-runtime-metadata-3.7.0.jar",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime/3.7.0/mokkery-runtime-3.7.0.jar",
-            "sha256": "66c53d61ca970b9210fee655d702ce5a335d3ba4d16930f33248bd4ac716459c"
-          }
-        ],
-        "deps": [
-          "dev.drewhamilton.poko:poko-annotations",
-          "dev.mokkery:mokkery-core"
-        ],
-        "source_sets": [
-          "commonMain"
-        ]
-      },
-      "metadataWeb": {
-        "version": "3.7.0",
-        "files": [
-          {
-            "name": "mokkery-runtime-metadata-3.7.0.jar",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime/3.7.0/mokkery-runtime-3.7.0.jar",
-            "sha256": "66c53d61ca970b9210fee655d702ce5a335d3ba4d16930f33248bd4ac716459c"
-          }
-        ],
-        "deps": [
-          "dev.drewhamilton.poko:poko-annotations",
-          "dev.mokkery:mokkery-core"
-        ],
-        "source_sets": [
-          "commonMain"
-        ]
-      },
-      "mingwX64": {
-        "version": "3.7.0",
-        "files": [
-          {
-            "name": "mokkery-runtime-mingwX64Main-3.7.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-mingwx64/3.7.0/mokkery-runtime-mingwx64-3.7.0.klib",
-            "sha256": "716dd2ef6367a87e45c4b2bee562adc75436a369bdec4c1ca1c53eb2c2728f65"
-          }
-        ],
-        "deps": [
-          "dev.drewhamilton.poko:poko-annotations",
-          "dev.mokkery:mokkery-core",
-          "org.jetbrains.kotlinx:atomicfu"
-        ]
-      },
-      "wasmJs": {
-        "version": "3.7.0",
-        "files": [
-          {
-            "name": "mokkery-runtime-wasm-js-3.7.0.klib",
-            "url": "https://repo1.maven.org/maven2/dev/mokkery/mokkery-runtime-wasm-js/3.7.0/mokkery-runtime-wasm-js-3.7.0.klib",
-            "sha256": "7e8862ef360a686cff42c31473e22c0f2e7b8a80ad49a8185fe29ddf80a91c2b"
-          }
-        ],
-        "deps": [
-          "dev.mokkery:mokkery-core",
-          "org.jetbrains.kotlinx:atomicfu"
-        ],
-        "runtime_deps": [
-          "dev.drewhamilton.poko:poko-annotations"
         ]
       }
     },
@@ -13972,110 +12414,6 @@
             "url": "https://repo1.maven.org/maven2/dev/zacsweers/metro/runtime-wasm-js/1.6.1/runtime-wasm-js-1.6.1.klib",
             "sha256": "2c38a757e3aec321a9e321c491f6a57f99a02ff4b86ffa31c9d9dff45aa39035"
           }
-        ]
-      }
-    },
-    "io.github.ehsannarmani:compose-charts": {
-      "android": {
-        "version": "1.0.0",
-        "files": [
-          {
-            "name": "compose-charts-debug.aar",
-            "url": "https://repo1.maven.org/maven2/io/github/ehsannarmani/compose-charts-android-debug/1.0.0/compose-charts-android-debug-1.0.0.aar",
-            "sha256": "a833691ea70c6be9ad17af76b11a9408b8630bb4b0aae56207190173053cfec9"
-          }
-        ],
-        "runtime_deps": [
-          "org.jetbrains.compose.foundation:foundation"
-        ]
-      },
-      "js": {
-        "version": "1.0.0",
-        "files": [
-          {
-            "name": "compose-charts-js.klib",
-            "url": "https://repo1.maven.org/maven2/io/github/ehsannarmani/compose-charts-js/1.0.0/compose-charts-js-1.0.0.klib",
-            "sha256": "d0aa3b7f16227f5c0033d07ed6123a53ed62d36b3e59d6b4390fd2f718ff2eb0"
-          }
-        ],
-        "deps": [
-          "org.jetbrains.kotlin:kotlin-dom-api-compat"
-        ],
-        "runtime_deps": [
-          "org.jetbrains.compose.foundation:foundation"
-        ]
-      },
-      "jvm": {
-        "version": "1.0.0",
-        "files": [
-          {
-            "name": "compose-charts-desktop.jar",
-            "url": "https://repo1.maven.org/maven2/io/github/ehsannarmani/compose-charts-desktop/1.0.0/compose-charts-desktop-1.0.0.jar",
-            "sha256": "a9ffd169e1f9c46b210b2c02ccead3b6d3ab4450b3624c48a3406c1082a3b61a"
-          }
-        ],
-        "runtime_deps": [
-          "org.jetbrains.compose.foundation:foundation"
-        ]
-      },
-      "metadata": {
-        "version": "1.0.0",
-        "files": [
-          {
-            "name": "compose-charts-metadata.jar",
-            "url": "https://repo1.maven.org/maven2/io/github/ehsannarmani/compose-charts/1.0.0/compose-charts-1.0.0.jar",
-            "sha256": "4ad2d5bae5604eacaa7355c57eccee38fa40b07ea93d5b5bfc08c5f55a09f698"
-          }
-        ],
-        "deps": [
-          "org.jetbrains.compose.foundation:foundation"
-        ],
-        "source_sets": [
-          "commonMain"
-        ]
-      },
-      "metadataWeb": {
-        "version": "1.0.0",
-        "files": [
-          {
-            "name": "compose-charts-metadata.jar",
-            "url": "https://repo1.maven.org/maven2/io/github/ehsannarmani/compose-charts/1.0.0/compose-charts-1.0.0.jar",
-            "sha256": "4ad2d5bae5604eacaa7355c57eccee38fa40b07ea93d5b5bfc08c5f55a09f698"
-          }
-        ],
-        "deps": [
-          "org.jetbrains.compose.foundation:foundation"
-        ],
-        "source_sets": [
-          "commonMain"
-        ]
-      },
-      "wasmJs": {
-        "version": "1.0.0",
-        "files": [
-          {
-            "name": "compose-charts-wasm-js.klib",
-            "url": "https://repo1.maven.org/maven2/io/github/ehsannarmani/compose-charts-wasm-js/1.0.0/compose-charts-wasm-js-1.0.0.klib",
-            "sha256": "6353036929210933872b1819366673bee2d0fa69c1320552444fcf9815d90978"
-          }
-        ],
-        "runtime_deps": [
-          "org.jetbrains.compose.foundation:foundation"
-        ]
-      }
-    },
-    "io.github.ehsannarmani:compose-charts-desktop": {
-      "jvm": {
-        "version": "1.0.0",
-        "files": [
-          {
-            "name": "compose-charts-desktop.jar",
-            "url": "https://repo1.maven.org/maven2/io/github/ehsannarmani/compose-charts-desktop/1.0.0/compose-charts-desktop-1.0.0.jar",
-            "sha256": "a9ffd169e1f9c46b210b2c02ccead3b6d3ab4450b3624c48a3406c1082a3b61a"
-          }
-        ],
-        "runtime_deps": [
-          "org.jetbrains.compose.foundation:foundation"
         ]
       }
     },
@@ -17164,21 +15502,21 @@
         ]
       },
       "linuxArm64": {
-        "version": "2.9.5",
+        "version": "2.9.2",
         "files": null,
         "deps": [
           "androidx.lifecycle:lifecycle-common"
         ]
       },
       "linuxX64": {
-        "version": "2.9.5",
+        "version": "2.9.2",
         "files": null,
         "deps": [
           "androidx.lifecycle:lifecycle-common"
         ]
       },
       "macosArm64": {
-        "version": "2.9.5",
+        "version": "2.9.2",
         "files": null,
         "deps": [
           "androidx.lifecycle:lifecycle-common"
@@ -17217,12 +15555,12 @@
         ]
       },
       "mingwX64": {
-        "version": "2.9.5",
+        "version": "2.9.2",
         "files": [
           {
-            "name": "lifecycle-common-mingwX64Main-2.9.5.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/androidx/lifecycle/lifecycle-common-mingwx64/2.9.5/lifecycle-common-mingwx64-2.9.5.klib",
-            "sha256": "31d07fed834c55c18e294217aacb0a25db6db1de9a352a8af25534cdcb7be817"
+            "name": "lifecycle-common-mingwX64Main-2.9.2.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/androidx/lifecycle/lifecycle-common-mingwx64/2.9.2/lifecycle-common-mingwx64-2.9.2.klib",
+            "sha256": "0412c2d2aca139c21f95f95242fc7f06da2b07698504e871b159dd7dab2deb32"
           }
         ],
         "deps": [
@@ -17276,21 +15614,21 @@
         ]
       },
       "linuxArm64": {
-        "version": "2.9.5",
+        "version": "2.9.2",
         "files": null,
         "deps": [
           "androidx.lifecycle:lifecycle-runtime"
         ]
       },
       "linuxX64": {
-        "version": "2.9.5",
+        "version": "2.9.2",
         "files": null,
         "deps": [
           "androidx.lifecycle:lifecycle-runtime"
         ]
       },
       "macosArm64": {
-        "version": "2.9.5",
+        "version": "2.9.2",
         "files": null,
         "deps": [
           "androidx.lifecycle:lifecycle-runtime"
@@ -17331,17 +15669,16 @@
         ]
       },
       "mingwX64": {
-        "version": "2.9.5",
+        "version": "2.9.2",
         "files": [
           {
-            "name": "lifecycle-runtime-mingwX64Main-2.9.5.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/androidx/lifecycle/lifecycle-runtime-mingwx64/2.9.5/lifecycle-runtime-mingwx64-2.9.5.klib",
-            "sha256": "5dc7874cde545195cd988eca8102f6461fd109a35e3eb409f7d89d3968ecfdfb"
+            "name": "lifecycle-runtime-mingwX64Main-2.9.2.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/androidx/lifecycle/lifecycle-runtime-mingwx64/2.9.2/lifecycle-runtime-mingwx64-2.9.2.klib",
+            "sha256": "007077392a1b026c4a8c8b7ee172b13df48a5e344cdb5268566a07e426ee9a8a"
           }
         ],
         "deps": [
-          "androidx.lifecycle:lifecycle-runtime",
-          "org.jetbrains.androidx.lifecycle:lifecycle-common"
+          "androidx.lifecycle:lifecycle-runtime"
         ]
       },
       "wasmJs": {
@@ -17410,50 +15747,50 @@
         ]
       },
       "linuxArm64": {
-        "version": "2.9.5",
+        "version": "2.9.2",
         "files": [
           {
-            "name": "lifecycle-runtime-compose-linuxArm64Main-2.9.5.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/androidx/lifecycle/lifecycle-runtime-compose-linuxarm64/2.9.5/lifecycle-runtime-compose-linuxarm64-2.9.5.klib",
-            "sha256": "5a1d24c0cd8b0078064ba69a91b7ca8f925251818d5b82dd3c7d97c81ab0f4d6"
+            "name": "lifecycle-runtime-compose-linuxArm64Main-2.9.2.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/androidx/lifecycle/lifecycle-runtime-compose-linuxarm64/2.9.2/lifecycle-runtime-compose-linuxarm64-2.9.2.klib",
+            "sha256": "8a7f8804777f927c84995fe7f808298ccf2bc90546e130223216d4df016717f2"
           }
         ],
         "deps": [
-          "androidx.lifecycle:lifecycle-runtime-compose",
           "org.jetbrains.androidx.lifecycle:lifecycle-common",
           "org.jetbrains.androidx.lifecycle:lifecycle-runtime",
+          "org.jetbrains.compose.annotation-internal:annotation",
           "org.jetbrains.compose.runtime:runtime"
         ]
       },
       "linuxX64": {
-        "version": "2.9.5",
+        "version": "2.9.2",
         "files": [
           {
-            "name": "lifecycle-runtime-compose-linuxX64Main-2.9.5.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/androidx/lifecycle/lifecycle-runtime-compose-linuxx64/2.9.5/lifecycle-runtime-compose-linuxx64-2.9.5.klib",
-            "sha256": "b1e0e72521e9e985984091742c95b69ac3b84d5c54417ebd37e6ab3340dcb7bc"
+            "name": "lifecycle-runtime-compose-linuxX64Main-2.9.2.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/androidx/lifecycle/lifecycle-runtime-compose-linuxx64/2.9.2/lifecycle-runtime-compose-linuxx64-2.9.2.klib",
+            "sha256": "ff9156101ee94f3c1fc26b7278ed064341fc77879bbdf73001c5da20056d9efb"
           }
         ],
         "deps": [
-          "androidx.lifecycle:lifecycle-runtime-compose",
           "org.jetbrains.androidx.lifecycle:lifecycle-common",
           "org.jetbrains.androidx.lifecycle:lifecycle-runtime",
+          "org.jetbrains.compose.annotation-internal:annotation",
           "org.jetbrains.compose.runtime:runtime"
         ]
       },
       "macosArm64": {
-        "version": "2.9.5",
+        "version": "2.9.2",
         "files": [
           {
-            "name": "lifecycle-runtime-compose-macosArm64Main-2.9.5.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/androidx/lifecycle/lifecycle-runtime-compose-macosarm64/2.9.5/lifecycle-runtime-compose-macosarm64-2.9.5.klib",
-            "sha256": "a0d0f12655ecb8890d0c0e09bec0a0567b9c307381da60f41bff24b7f231b0b0"
+            "name": "lifecycle-runtime-compose-macosArm64Main-2.9.2.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/androidx/lifecycle/lifecycle-runtime-compose-macosarm64/2.9.2/lifecycle-runtime-compose-macosarm64-2.9.2.klib",
+            "sha256": "aadfc7e8d535a877517482d8ae6ad12ae66dc4c26a6ebd9102018793012b6800"
           }
         ],
         "deps": [
-          "androidx.lifecycle:lifecycle-runtime-compose",
           "org.jetbrains.androidx.lifecycle:lifecycle-common",
           "org.jetbrains.androidx.lifecycle:lifecycle-runtime",
+          "org.jetbrains.compose.annotation-internal:annotation",
           "org.jetbrains.compose.runtime:runtime"
         ]
       },
@@ -17496,18 +15833,18 @@
         ]
       },
       "mingwX64": {
-        "version": "2.9.5",
+        "version": "2.9.2",
         "files": [
           {
-            "name": "lifecycle-runtime-compose-mingwX64Main-2.9.5.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/androidx/lifecycle/lifecycle-runtime-compose-mingwx64/2.9.5/lifecycle-runtime-compose-mingwx64-2.9.5.klib",
-            "sha256": "0138a56679ed63d3e2eedd09adc7c249dac8594363eff3b4ef1fb870e2abb3e2"
+            "name": "lifecycle-runtime-compose-mingwX64Main-2.9.2.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/androidx/lifecycle/lifecycle-runtime-compose-mingwx64/2.9.2/lifecycle-runtime-compose-mingwx64-2.9.2.klib",
+            "sha256": "59f10ab4b79b462aa2ce0765ae092a8635fde5e61008d8bb8d842aaedd380ebe"
           }
         ],
         "deps": [
-          "androidx.lifecycle:lifecycle-runtime-compose",
           "org.jetbrains.androidx.lifecycle:lifecycle-common",
           "org.jetbrains.androidx.lifecycle:lifecycle-runtime",
+          "org.jetbrains.compose.annotation-internal:annotation",
           "org.jetbrains.compose.runtime:runtime"
         ]
       },
@@ -17531,13 +15868,6 @@
       }
     },
     "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel": {
-      "android": {
-        "version": "2.9.6",
-        "files": null,
-        "deps": [
-          "androidx.lifecycle:lifecycle-viewmodel"
-        ]
-      },
       "js": {
         "version": "2.9.6",
         "files": [
@@ -17559,22 +15889,6 @@
           "androidx.lifecycle:lifecycle-viewmodel"
         ]
       },
-      "metadata": {
-        "version": "2.9.6",
-        "files": [
-          {
-            "name": "lifecycle-viewmodel-2.9.6.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/androidx/lifecycle/lifecycle-viewmodel/2.9.6/lifecycle-viewmodel-2.9.6.jar",
-            "sha256": "9ecd2bc61365fb4fa3f6f284aba92148dbfd3d1aca38662ad54bcecac2ab5546"
-          }
-        ],
-        "deps": [
-          "androidx.lifecycle:lifecycle-viewmodel"
-        ],
-        "source_sets": [
-          "commonMain"
-        ]
-      },
       "wasmJs": {
         "version": "2.9.6",
         "files": [
@@ -17590,15 +15904,6 @@
       }
     },
     "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-savedstate": {
-      "android": {
-        "version": "2.9.6",
-        "files": null,
-        "deps": [
-          "androidx.lifecycle:lifecycle-viewmodel-savedstate",
-          "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel",
-          "org.jetbrains.androidx.savedstate:savedstate"
-        ]
-      },
       "js": {
         "version": "2.9.6",
         "files": [
@@ -17627,24 +15932,6 @@
           "org.jetbrains.androidx.savedstate:savedstate"
         ]
       },
-      "metadata": {
-        "version": "2.9.6",
-        "files": [
-          {
-            "name": "lifecycle-viewmodel-savedstate-2.9.6.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/androidx/lifecycle/lifecycle-viewmodel-savedstate/2.9.6/lifecycle-viewmodel-savedstate-2.9.6.jar",
-            "sha256": "74239398cb1f20a8113b37b93d309f1f57494a14f70d6578648e8bb083f80f5d"
-          }
-        ],
-        "deps": [
-          "androidx.lifecycle:lifecycle-viewmodel-savedstate",
-          "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel",
-          "org.jetbrains.androidx.savedstate:savedstate"
-        ],
-        "source_sets": [
-          "commonMain"
-        ]
-      },
       "wasmJs": {
         "version": "2.9.6",
         "files": [
@@ -17661,116 +15948,6 @@
         ],
         "runtime_deps": [
           "org.jetbrains.androidx.lifecycle:lifecycle-common"
-        ]
-      }
-    },
-    "org.jetbrains.androidx.navigation3:navigation3-ui": {
-      "js": {
-        "version": "1.2.0",
-        "files": [
-          {
-            "name": "navigation3-ui-js-1.2.0.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/androidx/navigation3/navigation3-ui-js/1.2.0/navigation3-ui-js-1.2.0.klib",
-            "sha256": "d701d0f55d8f661efa89d0c6460d812fd903d5ed41ade91284cdd2386312e4e0"
-          }
-        ],
-        "deps": [
-          "androidx.navigation3:navigation3-runtime",
-          "androidx.savedstate:savedstate",
-          "androidx.savedstate:savedstate-compose",
-          "org.jetbrains.androidx.navigationevent:navigationevent-compose",
-          "org.jetbrains.compose.animation:animation",
-          "org.jetbrains.compose.runtime:runtime",
-          "org.jetbrains.compose.runtime:runtime-saveable",
-          "org.jetbrains.compose.ui:ui",
-          "org.jetbrains.kotlin:kotlin-dom-api-compat"
-        ],
-        "runtime_deps": [
-          "androidx.annotation:annotation",
-          "androidx.collection:collection",
-          "androidx.lifecycle:lifecycle-runtime",
-          "androidx.lifecycle:lifecycle-runtime-compose"
-        ]
-      },
-      "metadataWeb": {
-        "version": "1.2.0",
-        "files": [
-          {
-            "name": "navigation3-ui-metadata-1.2.0.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/androidx/navigation3/navigation3-ui/1.2.0/navigation3-ui-1.2.0.jar",
-            "sha256": "a088253a249784c2878d89fe82d6650c5bff378eb0ce1ebc449bc9025e470c41"
-          }
-        ],
-        "deps": [
-          "androidx.annotation:annotation",
-          "androidx.collection:collection",
-          "androidx.lifecycle:lifecycle-runtime",
-          "androidx.lifecycle:lifecycle-runtime-compose",
-          "androidx.navigation3:navigation3-runtime",
-          "androidx.savedstate:savedstate",
-          "androidx.savedstate:savedstate-compose",
-          "org.jetbrains.androidx.navigationevent:navigationevent-compose",
-          "org.jetbrains.compose.animation:animation",
-          "org.jetbrains.compose.runtime:runtime",
-          "org.jetbrains.compose.runtime:runtime-saveable",
-          "org.jetbrains.compose.ui:ui"
-        ],
-        "source_sets": [
-          "commonMain"
-        ]
-      },
-      "wasmJs": {
-        "version": "1.2.0",
-        "files": [
-          {
-            "name": "navigation3-ui-wasm-js-1.2.0.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/androidx/navigation3/navigation3-ui-wasm-js/1.2.0/navigation3-ui-wasm-js-1.2.0.klib",
-            "sha256": "d13f44ea7d1abc40b90b005a26150b35633dcb31e4ae0d0795946a76fb13932f"
-          }
-        ],
-        "deps": [
-          "androidx.navigation3:navigation3-runtime",
-          "androidx.savedstate:savedstate",
-          "androidx.savedstate:savedstate-compose",
-          "org.jetbrains.androidx.navigationevent:navigationevent-compose",
-          "org.jetbrains.compose.animation:animation",
-          "org.jetbrains.compose.runtime:runtime",
-          "org.jetbrains.compose.runtime:runtime-saveable",
-          "org.jetbrains.compose.ui:ui"
-        ],
-        "runtime_deps": [
-          "androidx.annotation:annotation",
-          "androidx.collection:collection",
-          "androidx.lifecycle:lifecycle-runtime",
-          "androidx.lifecycle:lifecycle-runtime-compose"
-        ]
-      }
-    },
-    "org.jetbrains.androidx.navigation3:navigation3-ui-desktop": {
-      "jvm": {
-        "version": "1.2.0",
-        "files": [
-          {
-            "name": "navigation3-ui-desktop-1.2.0.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/androidx/navigation3/navigation3-ui-desktop/1.2.0/navigation3-ui-desktop-1.2.0.jar",
-            "sha256": "e76b629be4a1a97ab83e341312a3bb4acb5379118ce3f9f16ab08cbcede8edcd"
-          }
-        ],
-        "deps": [
-          "androidx.navigation3:navigation3-runtime",
-          "androidx.savedstate:savedstate",
-          "androidx.savedstate:savedstate-compose",
-          "org.jetbrains.androidx.navigationevent:navigationevent-compose",
-          "org.jetbrains.compose.animation:animation",
-          "org.jetbrains.compose.runtime:runtime",
-          "org.jetbrains.compose.runtime:runtime-saveable",
-          "org.jetbrains.compose.ui:ui"
-        ],
-        "runtime_deps": [
-          "androidx.annotation:annotation",
-          "androidx.collection:collection",
-          "androidx.lifecycle:lifecycle-runtime",
-          "androidx.lifecycle:lifecycle-runtime-compose"
         ]
       }
     },
@@ -17802,6 +15979,23 @@
         "deps": [
           "androidx.navigationevent:navigationevent-compose",
           "org.jetbrains.compose.runtime:runtime"
+        ]
+      },
+      "metadata": {
+        "version": "1.1.0",
+        "files": [
+          {
+            "name": "navigationevent-compose-1.1.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/androidx/navigationevent/navigationevent-compose/1.1.0/navigationevent-compose-1.1.0.jar",
+            "sha256": "26c0c8ba35740bc66d9288a385eab8a7450762d260556db63c241339895a908f"
+          }
+        ],
+        "deps": [
+          "androidx.navigationevent:navigationevent-compose",
+          "org.jetbrains.compose.runtime:runtime"
+        ],
+        "source_sets": [
+          "commonMain"
         ]
       },
       "metadataWeb": {
@@ -18012,18 +16206,25 @@
     },
     "org.jetbrains.compose.animation:animation": {
       "android": {
-        "version": "1.10.1",
-        "files": null,
+        "version": "1.13.0",
+        "files": [
+          {
+            "name": "animation.aar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/animation/animation-android/1.13.0/animation-android-1.13.0.aar",
+            "sha256": "0642aff4e12eb2a7ab97f6e69d1378b0e62c8e9805b40c2461b902210ed0ee5b"
+          }
+        ],
         "deps": [
           "androidx.compose.animation:animation",
           "org.jetbrains.compose.animation:animation-core",
           "org.jetbrains.compose.foundation:foundation-layout",
           "org.jetbrains.compose.runtime:runtime",
-          "org.jetbrains.compose.ui:ui",
           "org.jetbrains.compose.ui:ui-geometry"
         ],
         "runtime_deps": [
-          "org.jetbrains.compose.collection-internal:collection",
+          "androidx.collection:collection",
+          "org.jetbrains.compose.ui:ui",
+          "org.jetbrains.compose.ui:ui-graphics",
           "org.jetbrains.compose.ui:ui-util"
         ]
       },
@@ -18073,25 +16274,27 @@
         ]
       },
       "metadata": {
-        "version": "1.10.1",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "animation-1.10.1.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/animation/animation/1.10.1/animation-1.10.1.jar",
-            "sha256": "9747436cf1633b6e655059febdde7c249102bd5ff3c7bd8dbb496c0a9c2d936d"
+            "name": "animation-metadata-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/animation/animation/1.13.0/animation-1.13.0.jar",
+            "sha256": "fa660a56d504e8c99aa51123eebcc9b1a8d230a36ffba8c49f463028630a7fb3"
           }
         ],
         "deps": [
+          "androidx.collection:collection",
           "org.jetbrains.compose.animation:animation-core",
-          "org.jetbrains.compose.collection-internal:collection",
           "org.jetbrains.compose.foundation:foundation-layout",
           "org.jetbrains.compose.runtime:runtime",
           "org.jetbrains.compose.ui:ui",
           "org.jetbrains.compose.ui:ui-geometry",
+          "org.jetbrains.compose.ui:ui-graphics",
           "org.jetbrains.compose.ui:ui-util"
         ],
         "source_sets": [
-          "commonMain"
+          "commonMain",
+          "nonAndroidMain"
         ]
       },
       "metadataWeb": {
@@ -18143,17 +16346,23 @@
     },
     "org.jetbrains.compose.animation:animation-core": {
       "android": {
-        "version": "1.10.1",
-        "files": null,
+        "version": "1.13.0",
+        "files": [
+          {
+            "name": "animation-core.aar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/animation/animation-core-android/1.13.0/animation-core-android-1.13.0.aar",
+            "sha256": "b82d7323d6565beb83750313ef84c08cb4a722bc84f5eff07c404dff97c1cd39"
+          }
+        ],
         "deps": [
           "androidx.compose.animation:animation-core",
           "org.jetbrains.kotlinx:kotlinx-coroutines-core"
         ],
         "runtime_deps": [
-          "org.jetbrains.compose.annotation-internal:annotation",
-          "org.jetbrains.compose.collection-internal:collection",
+          "androidx.collection:collection",
           "org.jetbrains.compose.runtime:runtime",
           "org.jetbrains.compose.ui:ui",
+          "org.jetbrains.compose.ui:ui-graphics",
           "org.jetbrains.compose.ui:ui-unit",
           "org.jetbrains.compose.ui:ui-util"
         ]
@@ -18205,19 +16414,19 @@
         ]
       },
       "metadata": {
-        "version": "1.10.1",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "animation-core-1.10.1.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/animation/animation-core/1.10.1/animation-core-1.10.1.jar",
-            "sha256": "bfc4f43d664575ac10db61649212f45392f968247f96ae91e1a73e4bd0a204f3"
+            "name": "animation-core-metadata-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/animation/animation-core/1.13.0/animation-core-1.13.0.jar",
+            "sha256": "f157c376abb180c6c864b6857f5700d438a0f99653575b624aa13f6de66525b5"
           }
         ],
         "deps": [
-          "org.jetbrains.compose.annotation-internal:annotation",
-          "org.jetbrains.compose.collection-internal:collection",
+          "androidx.collection:collection",
           "org.jetbrains.compose.runtime:runtime",
           "org.jetbrains.compose.ui:ui",
+          "org.jetbrains.compose.ui:ui-graphics",
           "org.jetbrains.compose.ui:ui-unit",
           "org.jetbrains.compose.ui:ui-util",
           "org.jetbrains.kotlinx:atomicfu",
@@ -18322,13 +16531,6 @@
       }
     },
     "org.jetbrains.compose.annotation-internal:annotation": {
-      "android": {
-        "version": "1.10.1",
-        "files": null,
-        "deps": [
-          "androidx.annotation:annotation"
-        ]
-      },
       "js": {
         "version": "1.10.0",
         "files": [
@@ -18343,20 +16545,44 @@
           "org.jetbrains.kotlin:kotlin-dom-api-compat"
         ]
       },
-      "metadata": {
-        "version": "1.10.1",
+      "linuxArm64": {
+        "version": "1.9.0-beta03",
         "files": [
           {
-            "name": "annotation-1.10.1.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/annotation-internal/annotation/1.10.1/annotation-1.10.1.jar",
-            "sha256": "59a0e9b77b3e1f61d3e3f0df8f99ed2a12b168ded809ea39e6fd75eeff94be12"
+            "name": "annotation-linuxArm64Main-1.9.0-beta03.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/annotation-internal/annotation-linuxarm64/1.9.0-beta03/annotation-linuxarm64-1.9.0-beta03.klib",
+            "sha256": "bbf38d96a16353206669729d5197c4976f1123bb13c3494eb16e0e6e8616e495"
           }
         ],
         "deps": [
           "androidx.annotation:annotation"
+        ]
+      },
+      "linuxX64": {
+        "version": "1.9.0-beta03",
+        "files": null,
+        "deps": [
+          "androidx.annotation:annotation"
+        ]
+      },
+      "macosArm64": {
+        "version": "1.9.0-beta03",
+        "files": null,
+        "deps": [
+          "androidx.annotation:annotation"
+        ]
+      },
+      "mingwX64": {
+        "version": "1.9.0-beta03",
+        "files": [
+          {
+            "name": "annotation-mingwX64Main-1.9.0-beta03.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/annotation-internal/annotation-mingwx64/1.9.0-beta03/annotation-mingwx64-1.9.0-beta03.klib",
+            "sha256": "fa9f465e4efd5b39e53f9256016c1b5ed93a15a10bc165527b1187cb6ff18f7a"
+          }
         ],
-        "source_sets": [
-          "commonMain"
+        "deps": [
+          "androidx.annotation:annotation"
         ]
       },
       "wasmJs": {
@@ -18375,7 +16601,7 @@
     },
     "org.jetbrains.compose.collection-internal:collection": {
       "android": {
-        "version": "1.10.1",
+        "version": "1.8.2",
         "files": null,
         "deps": [
           "androidx.collection:collection"
@@ -18430,12 +16656,12 @@
         ]
       },
       "metadata": {
-        "version": "1.10.1",
+        "version": "1.8.2",
         "files": [
           {
-            "name": "collection-1.10.1.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/collection-internal/collection/1.10.1/collection-1.10.1.jar",
-            "sha256": "367b8ea28496dc024531a0fe97576dd76864bb066ffa09ba2141f73c79bf3c3d"
+            "name": "collection-1.8.2.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/collection-internal/collection/1.8.2/collection-1.8.2.jar",
+            "sha256": "ed73891406046b98739f34f4befe60f62091c28706f2cb36330297fd9fd88129"
           }
         ],
         "deps": [
@@ -18558,17 +16784,23 @@
     },
     "org.jetbrains.compose.foundation:foundation": {
       "android": {
-        "version": "1.10.1",
-        "files": null,
+        "version": "1.13.0",
+        "files": [
+          {
+            "name": "foundation.aar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/foundation/foundation-android/1.13.0/foundation-android-1.13.0.aar",
+            "sha256": "3be773458cf5c7a4ce250d0b455eac96b1b147d9baa3a06f3345db9702e28baf"
+          }
+        ],
         "deps": [
+          "androidx.collection:collection",
           "androidx.compose.foundation:foundation",
           "org.jetbrains.compose.animation:animation",
           "org.jetbrains.compose.runtime:runtime",
           "org.jetbrains.compose.ui:ui"
         ],
         "runtime_deps": [
-          "org.jetbrains.compose.annotation-internal:annotation",
-          "org.jetbrains.compose.collection-internal:collection",
+          "androidx.graphics:graphics-shapes",
           "org.jetbrains.compose.foundation:foundation-layout",
           "org.jetbrains.compose.ui:ui-text",
           "org.jetbrains.compose.ui:ui-util"
@@ -18626,27 +16858,29 @@
         ]
       },
       "metadata": {
-        "version": "1.10.1",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "foundation-1.10.1.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/foundation/foundation/1.10.1/foundation-1.10.1.jar",
-            "sha256": "e1922ed2a810b419e53f3b621a09d22783a1bb853d6f427da9f3201209712b1f"
+            "name": "foundation-metadata-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/foundation/foundation/1.13.0/foundation-1.13.0.jar",
+            "sha256": "a8fbad6cd32f9e0c32ac4fbe62ffe6453f0a6e891ba1b51e0e5ce329d99bdd20"
           }
         ],
         "deps": [
+          "androidx.collection:collection",
+          "androidx.graphics:graphics-shapes",
           "org.jetbrains.compose.animation:animation",
-          "org.jetbrains.compose.annotation-internal:annotation",
-          "org.jetbrains.compose.collection-internal:collection",
           "org.jetbrains.compose.foundation:foundation-layout",
           "org.jetbrains.compose.runtime:runtime",
           "org.jetbrains.compose.ui:ui",
+          "org.jetbrains.compose.ui:ui-skiko",
           "org.jetbrains.compose.ui:ui-text",
           "org.jetbrains.compose.ui:ui-util",
           "org.jetbrains.kotlinx:atomicfu"
         ],
         "source_sets": [
-          "commonMain"
+          "commonMain",
+          "skikoMain"
         ]
       },
       "metadataWeb": {
@@ -18730,16 +16964,22 @@
     },
     "org.jetbrains.compose.foundation:foundation-layout": {
       "android": {
-        "version": "1.10.1",
-        "files": null,
+        "version": "1.13.0",
+        "files": [
+          {
+            "name": "foundation-layout.aar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/foundation/foundation-layout-android/1.13.0/foundation-layout-android-1.13.0.aar",
+            "sha256": "ae2301283de4093d4e889291a24041421323508800d8520c3fd4dbbc3268590f"
+          }
+        ],
         "deps": [
           "androidx.compose.foundation:foundation-layout",
           "org.jetbrains.compose.ui:ui"
         ],
         "runtime_deps": [
-          "org.jetbrains.compose.annotation-internal:annotation",
-          "org.jetbrains.compose.collection-internal:collection",
+          "androidx.collection:collection",
           "org.jetbrains.compose.runtime:runtime",
+          "org.jetbrains.compose.ui:ui-unit",
           "org.jetbrains.compose.ui:ui-util"
         ]
       },
@@ -18783,23 +17023,24 @@
         ]
       },
       "metadata": {
-        "version": "1.10.1",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "foundation-layout-1.10.1.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/foundation/foundation-layout/1.10.1/foundation-layout-1.10.1.jar",
-            "sha256": "2392e6e030bf59d0316169f017dbdc37c4ec4f8a7ef7bd4ce551c27a07c20912"
+            "name": "foundation-layout-metadata-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/foundation/foundation-layout/1.13.0/foundation-layout-1.13.0.jar",
+            "sha256": "9d0c1c0ed4aaa48a3f1f9dc1d14cc9d90680606ad7c8430bb50d082594d5edf6"
           }
         ],
         "deps": [
-          "org.jetbrains.compose.annotation-internal:annotation",
-          "org.jetbrains.compose.collection-internal:collection",
+          "androidx.collection:collection",
           "org.jetbrains.compose.runtime:runtime",
           "org.jetbrains.compose.ui:ui",
+          "org.jetbrains.compose.ui:ui-unit",
           "org.jetbrains.compose.ui:ui-util"
         ],
         "source_sets": [
-          "commonMain"
+          "commonMain",
+          "skikoMain"
         ]
       },
       "metadataWeb": {
@@ -19092,78 +17333,6 @@
           "org.jetbrains.compose.foundation:foundation-layout",
           "org.jetbrains.compose.ui:ui-util",
           "org.jetbrains.kotlinx:atomicfu"
-        ]
-      }
-    },
-    "org.jetbrains.compose.material:material-icons-core": {
-      "js": {
-        "version": "1.7.3",
-        "files": [
-          {
-            "name": "material-icons-core-js-1.7.3.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/material/material-icons-core-js/1.7.3/material-icons-core-js-1.7.3.klib",
-            "sha256": "ac77047429412a27ddc95f8a7cc92281822941c496671b350397a326bd8066b6"
-          }
-        ],
-        "deps": [
-          "org.jetbrains.compose.ui:ui",
-          "org.jetbrains.kotlin:kotlin-dom-api-compat"
-        ],
-        "runtime_deps": [
-          "org.jetbrains.compose.ui:ui-graphics",
-          "org.jetbrains.compose.ui:ui-unit"
-        ]
-      },
-      "metadataWeb": {
-        "version": "1.7.3",
-        "files": [
-          {
-            "name": "material-icons-core-1.7.3.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/material/material-icons-core/1.7.3/material-icons-core-1.7.3.jar",
-            "sha256": "de5a0c277e1598c121d2c4606cc03bdffebd059e32b3494ddfb84c08d51da701"
-          }
-        ],
-        "deps": [
-          "org.jetbrains.compose.ui:ui"
-        ],
-        "source_sets": [
-          "commonMain"
-        ]
-      },
-      "wasmJs": {
-        "version": "1.7.3",
-        "files": [
-          {
-            "name": "material-icons-core-wasm-js-1.7.3.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/material/material-icons-core-wasm-js/1.7.3/material-icons-core-wasm-js-1.7.3.klib",
-            "sha256": "b49e6d71be88de8ff909b7b741f21b744c7d24d7c73e2949e75dfbf581561020"
-          }
-        ],
-        "deps": [
-          "org.jetbrains.compose.ui:ui"
-        ],
-        "runtime_deps": [
-          "org.jetbrains.compose.ui:ui-graphics",
-          "org.jetbrains.compose.ui:ui-unit"
-        ]
-      }
-    },
-    "org.jetbrains.compose.material:material-icons-core-desktop": {
-      "jvm": {
-        "version": "1.7.3",
-        "files": [
-          {
-            "name": "material-icons-core-desktop-1.7.3.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/material/material-icons-core-desktop/1.7.3/material-icons-core-desktop-1.7.3.jar",
-            "sha256": "bcf6c853b6db2ff148d2d3aad3b7a7ea54d93fc7b42e0afd840eb6daf1a1c681"
-          }
-        ],
-        "deps": [
-          "org.jetbrains.compose.ui:ui"
-        ],
-        "runtime_deps": [
-          "org.jetbrains.compose.ui:ui-graphics",
-          "org.jetbrains.compose.ui:ui-unit"
         ]
       }
     },
@@ -19491,12 +17660,20 @@
     },
     "org.jetbrains.compose.ui:ui": {
       "android": {
-        "version": "1.10.1",
-        "files": null,
+        "version": "1.13.0",
+        "files": [
+          {
+            "name": "ui.aar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-android/1.13.0/ui-android-1.13.0.aar",
+            "sha256": "38bc9f09a0a5a07185cfec005327c6b19dd0099baed60a8f8d6fca739a6f8416"
+          }
+        ],
         "deps": [
+          "androidx.annotation:annotation",
           "androidx.compose.runtime:runtime-retain",
           "androidx.compose.ui:ui",
-          "org.jetbrains.androidx.lifecycle:lifecycle-common",
+          "androidx.savedstate:savedstate-compose",
+          "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose",
           "org.jetbrains.compose.runtime:runtime-saveable",
           "org.jetbrains.compose.ui:ui-geometry",
           "org.jetbrains.compose.ui:ui-graphics",
@@ -19505,12 +17682,7 @@
           "org.jetbrains.compose.ui:ui-util"
         ],
         "runtime_deps": [
-          "org.jetbrains.androidx.lifecycle:lifecycle-runtime",
-          "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose",
-          "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel",
-          "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-savedstate",
-          "org.jetbrains.compose.annotation-internal:annotation",
-          "org.jetbrains.compose.collection-internal:collection",
+          "androidx.collection:collection",
           "org.jetbrains.compose.runtime:runtime",
           "org.jetbrains.kotlinx:kotlinx-coroutines-core"
         ]
@@ -19588,27 +17760,28 @@
         ]
       },
       "metadata": {
-        "version": "1.10.1",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "ui-1.10.1.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui/1.10.1/ui-1.10.1.jar",
-            "sha256": "aca32b05689bb4116ac10eeeb283a57d0cb7ea1efcd97621d4643f5cb44fec6c"
+            "name": "ui-metadata-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui/1.13.0/ui-1.13.0.jar",
+            "sha256": "61999bf61404101b81cdd5aad6e2e847d2344d21771af90113da730b636cbedf"
           }
         ],
         "deps": [
+          "androidx.annotation:annotation",
+          "androidx.collection:collection",
           "androidx.compose.runtime:runtime-retain",
-          "org.jetbrains.androidx.lifecycle:lifecycle-common",
-          "org.jetbrains.androidx.lifecycle:lifecycle-runtime",
+          "androidx.lifecycle:lifecycle-viewmodel-compose",
+          "androidx.lifecycle:lifecycle-viewmodel-savedstate",
+          "androidx.savedstate:savedstate-compose",
           "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose",
-          "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel",
-          "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-savedstate",
-          "org.jetbrains.compose.annotation-internal:annotation",
-          "org.jetbrains.compose.collection-internal:collection",
+          "org.jetbrains.androidx.navigationevent:navigationevent-compose",
           "org.jetbrains.compose.runtime:runtime",
           "org.jetbrains.compose.runtime:runtime-saveable",
           "org.jetbrains.compose.ui:ui-geometry",
           "org.jetbrains.compose.ui:ui-graphics",
+          "org.jetbrains.compose.ui:ui-skiko",
           "org.jetbrains.compose.ui:ui-text",
           "org.jetbrains.compose.ui:ui-unit",
           "org.jetbrains.compose.ui:ui-util",
@@ -19616,7 +17789,8 @@
           "org.jetbrains.kotlinx:kotlinx-coroutines-core"
         ],
         "source_sets": [
-          "commonMain"
+          "commonMain",
+          "skikoMain"
         ]
       },
       "metadataWeb": {
@@ -19804,8 +17978,14 @@
     },
     "org.jetbrains.compose.ui:ui-geometry": {
       "android": {
-        "version": "1.10.1",
-        "files": null,
+        "version": "1.13.0",
+        "files": [
+          {
+            "name": "ui-geometry.aar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-geometry-android/1.13.0/ui-geometry-android-1.13.0.aar",
+            "sha256": "2a561476e922837494395814b18087c30439e6fbeb8ea4f1e93fd82e102790ea"
+          }
+        ],
         "deps": [
           "androidx.compose.ui:ui-geometry"
         ],
@@ -19846,12 +18026,12 @@
         ]
       },
       "metadata": {
-        "version": "1.10.1",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "ui-geometry-1.10.1.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-geometry/1.10.1/ui-geometry-1.10.1.jar",
-            "sha256": "16ee911b8b3e51d69cc08981d95723a1682d578fefaf7f8e8a54d5555bf85925"
+            "name": "ui-geometry-metadata-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-geometry/1.13.0/ui-geometry-1.13.0.jar",
+            "sha256": "e05f708e1a5890281613b4ad3f46662dbc6cb4e7739b47af8bc21f5ea2bfdec0"
           }
         ],
         "deps": [
@@ -19912,17 +18092,22 @@
     },
     "org.jetbrains.compose.ui:ui-graphics": {
       "android": {
-        "version": "1.10.1",
-        "files": null,
+        "version": "1.13.0",
+        "files": [
+          {
+            "name": "ui-graphics.aar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-graphics-android/1.13.0/ui-graphics-android-1.13.0.aar",
+            "sha256": "ba509d329aefb685ebf42e9c2292a998ed43b18049bc7ce084671ae55da51ca4"
+          }
+        ],
         "deps": [
+          "androidx.annotation:annotation",
           "androidx.compose.ui:ui-graphics",
           "org.jetbrains.compose.ui:ui-unit"
         ],
         "runtime_deps": [
-          "org.jetbrains.compose.annotation-internal:annotation",
-          "org.jetbrains.compose.collection-internal:collection",
+          "androidx.collection:collection",
           "org.jetbrains.compose.runtime:runtime",
-          "org.jetbrains.compose.ui:ui-geometry",
           "org.jetbrains.compose.ui:ui-util"
         ]
       },
@@ -19971,24 +18156,27 @@
         ]
       },
       "metadata": {
-        "version": "1.10.1",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "ui-graphics-1.10.1.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-graphics/1.10.1/ui-graphics-1.10.1.jar",
-            "sha256": "3771d0df250c09e0e938d07073c089eaeb6612cb8ca86153bdb0d70443e04b97"
+            "name": "ui-graphics-metadata-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-graphics/1.13.0/ui-graphics-1.13.0.jar",
+            "sha256": "e6da063be4907a7316d500f10c75fa2abceeaebf42f5d154e96f92c87c4919ec"
           }
         ],
         "deps": [
-          "org.jetbrains.compose.annotation-internal:annotation",
-          "org.jetbrains.compose.collection-internal:collection",
+          "androidx.annotation:annotation",
+          "androidx.collection:collection",
           "org.jetbrains.compose.runtime:runtime",
-          "org.jetbrains.compose.ui:ui-geometry",
           "org.jetbrains.compose.ui:ui-unit",
-          "org.jetbrains.compose.ui:ui-util"
+          "org.jetbrains.compose.ui:ui-util",
+          "org.jetbrains.kotlinx:atomicfu",
+          "org.jetbrains.skiko:skiko"
         ],
         "source_sets": [
-          "commonMain"
+          "commonMain",
+          "nonAndroidMain",
+          "skikoMain"
         ]
       },
       "metadataWeb": {
@@ -20105,6 +18293,22 @@
           "org.jetbrains.skiko:skiko-awt-runtime-all"
         ]
       },
+      "metadata": {
+        "version": "1.13.0",
+        "files": [
+          {
+            "name": "ui-skiko-metadata-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-skiko/1.13.0/ui-skiko-1.13.0.jar",
+            "sha256": "b12b569e986bdfe97580c3b567e1dd833359c54ec7a247e7ca72b01795d1ac75"
+          }
+        ],
+        "deps": [
+          "org.jetbrains.compose.runtime:runtime",
+          "org.jetbrains.compose.ui:ui-graphics",
+          "org.jetbrains.compose.ui:ui-text",
+          "org.jetbrains.compose.ui:ui-util"
+        ]
+      },
       "metadataWeb": {
         "version": "1.13.0",
         "files": [
@@ -20176,19 +18380,23 @@
     },
     "org.jetbrains.compose.ui:ui-text": {
       "android": {
-        "version": "1.10.1",
-        "files": null,
+        "version": "1.13.0",
+        "files": [
+          {
+            "name": "ui-text.aar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-text-android/1.13.0/ui-text-android-1.13.0.aar",
+            "sha256": "bc5e32ea3fde2e0a7c2d0ab516fa965fc351cdebaf7119f219cb3b34797cf40d"
+          }
+        ],
         "deps": [
           "androidx.compose.ui:ui-text",
           "org.jetbrains.compose.ui:ui-graphics",
           "org.jetbrains.compose.ui:ui-unit"
         ],
         "runtime_deps": [
-          "org.jetbrains.compose.annotation-internal:annotation",
-          "org.jetbrains.compose.collection-internal:collection",
+          "androidx.collection:collection",
           "org.jetbrains.compose.runtime:runtime",
           "org.jetbrains.compose.runtime:runtime-saveable",
-          "org.jetbrains.compose.ui:ui-geometry",
           "org.jetbrains.compose.ui:ui-util",
           "org.jetbrains.kotlinx:kotlinx-coroutines-core"
         ]
@@ -20241,20 +18449,18 @@
         ]
       },
       "metadata": {
-        "version": "1.10.1",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "ui-text-1.10.1.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-text/1.10.1/ui-text-1.10.1.jar",
-            "sha256": "b537d0b3bb23ec795a1b35627deaa93703cfd0733bc7b2dc346415df06243a91"
+            "name": "ui-text-metadata-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-text/1.13.0/ui-text-1.13.0.jar",
+            "sha256": "95c866a3f52070f701c0e1549aa69e59d905e17bcb00ed03e974602e82151596"
           }
         ],
         "deps": [
-          "org.jetbrains.compose.annotation-internal:annotation",
-          "org.jetbrains.compose.collection-internal:collection",
+          "androidx.collection:collection",
           "org.jetbrains.compose.runtime:runtime",
           "org.jetbrains.compose.runtime:runtime-saveable",
-          "org.jetbrains.compose.ui:ui-geometry",
           "org.jetbrains.compose.ui:ui-graphics",
           "org.jetbrains.compose.ui:ui-unit",
           "org.jetbrains.compose.ui:ui-util",
@@ -20262,7 +18468,8 @@
           "org.jetbrains.kotlinx:kotlinx-coroutines-core"
         ],
         "source_sets": [
-          "commonMain"
+          "commonMain",
+          "nonAndroidMain"
         ]
       },
       "metadataWeb": {
@@ -20355,14 +18562,21 @@
     },
     "org.jetbrains.compose.ui:ui-unit": {
       "android": {
-        "version": "1.10.1",
-        "files": null,
+        "version": "1.13.0",
+        "files": [
+          {
+            "name": "ui-unit.aar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-unit-android/1.13.0/ui-unit-android-1.13.0.aar",
+            "sha256": "8d1add3b57449d0bf23a2a329a8f814ffc8bf18ec34b09ad35678da7d6851294"
+          }
+        ],
         "deps": [
+          "androidx.annotation:annotation",
           "androidx.compose.ui:ui-unit",
           "org.jetbrains.compose.ui:ui-geometry"
         ],
         "runtime_deps": [
-          "org.jetbrains.compose.annotation-internal:annotation",
+          "androidx.collection:collection",
           "org.jetbrains.compose.runtime:runtime",
           "org.jetbrains.compose.ui:ui-util"
         ]
@@ -20411,22 +18625,24 @@
         ]
       },
       "metadata": {
-        "version": "1.10.1",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "ui-unit-1.10.1.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-unit/1.10.1/ui-unit-1.10.1.jar",
-            "sha256": "92107f897d6d868fc33e7e4eddc3e874ca9aeb22d87127646ac8ed2b676bc47a"
+            "name": "ui-unit-metadata-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-unit/1.13.0/ui-unit-1.13.0.jar",
+            "sha256": "ea22a1982bf0b73483ebadb12f8760023f93b39b5fd20a22c1832f53d123e2cf"
           }
         ],
         "deps": [
-          "org.jetbrains.compose.annotation-internal:annotation",
+          "androidx.annotation:annotation",
+          "androidx.collection:collection",
           "org.jetbrains.compose.runtime:runtime",
           "org.jetbrains.compose.ui:ui-geometry",
           "org.jetbrains.compose.ui:ui-util"
         ],
         "source_sets": [
-          "commonMain"
+          "commonMain",
+          "nonAndroidMain"
         ]
       },
       "metadataWeb": {
@@ -20496,13 +18712,20 @@
     },
     "org.jetbrains.compose.ui:ui-util": {
       "android": {
-        "version": "1.10.1",
-        "files": null,
+        "version": "1.13.0",
+        "files": [
+          {
+            "name": "ui-util.aar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-util-android/1.13.0/ui-util-android-1.13.0.aar",
+            "sha256": "7718689d929fe6dd724897a58cf0bb4db87032423bb08b35497db097979fd20f"
+          }
+        ],
         "deps": [
           "androidx.compose.ui:ui-util"
         ],
         "runtime_deps": [
-          "org.jetbrains.compose.collection-internal:collection"
+          "androidx.collection:collection",
+          "org.jetbrains.compose.runtime:runtime"
         ]
       },
       "js": {
@@ -20538,16 +18761,17 @@
         ]
       },
       "metadata": {
-        "version": "1.10.1",
+        "version": "1.13.0",
         "files": [
           {
-            "name": "ui-util-1.10.1.jar",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-util/1.10.1/ui-util-1.10.1.jar",
-            "sha256": "f0adcb93a17f27b5548314207db8aaf98faed62e3db2d22ca98c499ea2bc23ed"
+            "name": "ui-util-metadata-1.13.0.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/compose/ui/ui-util/1.13.0/ui-util-1.13.0.jar",
+            "sha256": "c2885d09a7fb44e158085b1fde15702b3182feec77d95e7ba06f8df3c3272cba"
           }
         ],
         "deps": [
-          "org.jetbrains.compose.collection-internal:collection"
+          "androidx.collection:collection",
+          "org.jetbrains.compose.runtime:runtime"
         ],
         "source_sets": [
           "commonMain"
@@ -20750,11 +18974,11 @@
     },
     "org.jetbrains.kotlin:kotlinx-atomicfu-runtime": {
       "js": {
-        "version": "2.5.0",
+        "version": "2.4.20",
         "files": [
           {
-            "name": "kotlinx-atomicfu-runtime-2.5.0.klib",
-            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlinx-atomicfu-runtime/2.5.0/kotlinx-atomicfu-runtime-2.5.0.klib",
+            "name": "kotlinx-atomicfu-runtime-2.4.20.klib",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlinx-atomicfu-runtime/2.4.20/kotlinx-atomicfu-runtime-2.4.20.klib",
             "sha256": "c6deada2fac53b8ea6523dbda77597b128006674616f140f04df23264c6d1aa3"
           }
         ]
@@ -22006,6 +20230,22 @@
           "org.jetbrains.kotlinx:kotlinx-coroutines-core",
           "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm",
           "org.jetbrains.runtime:jbr-api"
+        ]
+      },
+      "metadata": {
+        "version": "0.156.1",
+        "files": [
+          {
+            "name": "skiko-metadata-0.156.1.jar",
+            "url": "https://repo1.maven.org/maven2/org/jetbrains/skiko/skiko/0.156.1/skiko-0.156.1.jar",
+            "sha256": "f9a1b10dd9307775a48953f5f36b74daf729966a4d62a02961cccf6eb3194eee"
+          }
+        ],
+        "deps": [
+          "org.jetbrains.kotlinx:kotlinx-coroutines-core"
+        ],
+        "source_sets": [
+          "commonMain"
         ]
       },
       "metadataWeb": {

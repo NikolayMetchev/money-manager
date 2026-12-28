@@ -1,0 +1,133 @@
+saveUnpairedDecision:
+INSERT OR IGNORE INTO decision_unpaired (decision_id, change_id, content) VALUES (?, ?, ?);
+
+clearAmountTarget:
+DELETE FROM decision_amount WHERE decision_id = ?;
+
+clearRecordTarget:
+DELETE FROM decision_transaction_record WHERE decision_id = ?;
+
+linkDecisionSource:
+INSERT OR IGNORE INTO decision_source (decision_id, source_id) VALUES (?, ?);
+
+insertDecision:
+INSERT INTO decision (change_id) VALUES (?);
+
+correctAmount:
+INSERT INTO decision_amount (decision_id, record_line_id, amount) VALUES (?, ?, ?);
+
+withdrawDecision:
+INSERT INTO decision_withdrawal (decision_id, change_id) VALUES (?, ?);
+
+deleteCorrectedLine:
+DELETE FROM record_line WHERE id = ?;
+
+insertRecordTarget:
+INSERT INTO decision_transaction_record (decision_id, record_id) VALUES (?, ?);
+
+insertVoidDecision:
+INSERT INTO decision_void (decision_id, reason) VALUES (?, ?);
+
+insertAppVersionChange:
+INSERT INTO change_app_version (change_id, version) VALUES (?, ?);
+
+saveChangeRules:
+INSERT INTO change_rules (change_id, rules) VALUES (?, ?);
+
+mergeEntity:
+INSERT INTO decision_entity_merge (decision_id, entity_id, into_entity_id) VALUES (?, ?, ?);
+
+refuseEntityName:
+INSERT INTO decision_entity_not_name (decision_id, entity_id, name_key) VALUES (?, ?, ?);
+
+refuseEntityIdentifier:
+INSERT INTO decision_entity_not_identifier (decision_id, entity_id, type_id, value) VALUES (?, ?, ?, ?);
+
+refuseAccountOwner:
+INSERT INTO decision_account_not_owner (decision_id, account_id, person_id) VALUES (?, ?, ?);
+
+setEntityPattern:
+INSERT INTO decision_entity_pattern (decision_id, entity_id, pattern) VALUES (?, ?, ?);
+
+setInstitutionName:
+INSERT INTO decision_entity_institution_name (decision_id, entity_id, institution, name_key) VALUES (?, ?, ?, ?);
+
+chooseEntityName:
+INSERT INTO decision_entity_name (decision_id, entity_id, name_key) VALUES (?, ?, ?);
+
+chooseAssetSymbol:
+INSERT INTO decision_asset_symbol (decision_id, asset_id, type_id, value) VALUES (?, ?, ?, ?);
+
+correctAsset:
+INSERT INTO decision_asset (decision_id, record_line_id, asset_id) VALUES (?, ?, ?);
+
+saveTransactionMade:
+INSERT INTO transaction_made (transaction_id, change_id) VALUES (?, ?);
+
+-- A transaction made and gone in one change was never there to be seen.
+forgetTransactionMade:
+DELETE FROM transaction_made WHERE transaction_id = ? AND change_id = ?;
+
+saveTransactionVersion:
+INSERT OR IGNORE INTO transaction_version (transaction_id, change_id, content) VALUES (?, ?, ?);
+
+linkTransactionVersionSource:
+INSERT OR IGNORE INTO transaction_version_source (transaction_id, change_id, source_id) VALUES (?, ?, ?);
+
+dropTransactionVersion:
+DELETE FROM transaction_version WHERE transaction_id = ? AND change_id = ?;
+
+withdrawSourceDecisions:
+INSERT OR IGNORE INTO decision_withdrawal (decision_id, change_id)
+SELECT decision_id, :erased_at FROM decision_source WHERE source_id = :source;
+
+clearAccountTarget:
+DELETE FROM decision_account WHERE decision_id = ?;
+
+clearAssetTarget:
+DELETE FROM decision_asset WHERE decision_id = ?;
+
+clearExchangedTarget:
+DELETE FROM decision_exchanged WHERE decision_id = ?;
+
+clearUseLineTarget:
+DELETE FROM decision_use_line WHERE decision_id = ?;
+
+clearSameEventTarget:
+DELETE FROM decision_same_event WHERE decision_id = ?;
+
+clearRefundTarget:
+DELETE FROM decision_refund WHERE decision_id = ?;
+
+clearGapAnswerTarget:
+DELETE FROM decision_gap_answer WHERE decision_id = ?;
+
+correctTimestamp:
+INSERT INTO decision_timestamp (decision_id, timestamp, date_only) VALUES (?, ?, ?);
+
+correctDescription:
+INSERT INTO decision_description (decision_id, description) VALUES (?, ?);
+
+useLine:
+INSERT INTO decision_use_line (decision_id, record_line_id, fact) VALUES (?, ?, ?);
+
+decideSameEvent:
+INSERT INTO decision_same_event (decision_id, other_record_id, same) VALUES (?, ?, ?);
+
+refuseSameEntity:
+INSERT INTO decision_entity_not_same (decision_id, entity_id, other_entity_id) VALUES (?, ?, ?);
+
+deleteDecision:
+DELETE FROM decision WHERE id = ?;
+
+refuseAccountThrough:
+INSERT INTO decision_account_not_through (decision_id, account_id, pattern) VALUES (?, ?, ?);
+
+insertHappenedDecision:
+INSERT INTO decision_happened (decision_id) VALUES (?);
+
+differenceUnknown:
+INSERT INTO decision_difference_unknown (decision_id) VALUES (?);
+
+markExchanged:
+INSERT INTO decision_exchanged (decision_id, record_line_id) VALUES (?, ?);

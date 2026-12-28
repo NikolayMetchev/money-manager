@@ -14,7 +14,7 @@ kmp_library(
     visibility = ["//visibility:public"],
 )
 
-# The repository's scripts (no Python is committed): repin, dependency-snapshot, startup-bench.
+# The repository's scripts (no Python is committed): repin, dependency-snapshot, startup-bench, accept-android-license.
 java_binary(
     name = "repo-scripts-tool",
     main_class = "com.moneymanager.tools.repo.MainKt",

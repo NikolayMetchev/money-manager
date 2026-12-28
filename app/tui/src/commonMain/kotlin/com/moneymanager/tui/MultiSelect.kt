@@ -31,6 +31,8 @@ class MultiSelect<T>(
     private val items: List<Pair<T, String>>,
     initial: Set<T>,
     val single: Boolean = false,
+    /** How many of the first items stay whatever is typed, as "Type another" does. */
+    private val pinned: Int = 0,
 ) {
     val filter = LineEditor()
     var selected: Set<T> by mutableStateOf(initial)
@@ -38,9 +40,14 @@ class MultiSelect<T>(
     var cursor by mutableIntStateOf(0)
         private set
 
-    /** The items whose label contains the filter text. */
+    /** The items whose label contains the filter text, after the pinned ones. */
     val shown: List<Pair<T, String>>
-        get() = items.filter { [_, label] -> label.contains(filter.text, ignoreCase = true) }
+        get() = items.filterIndexed { index, [_, label] -> index < pinned || label.contains(filter.text, ignoreCase = true) }
+
+    // What was typed is looked for, so the first that has it is chosen rather than a pinned one.
+    private fun narrowed() {
+        cursor = if (filter.text.isNotEmpty() && shown.size > pinned) pinned else 0
+    }
 
     fun handle(
         event: KeyEvent,
@@ -61,8 +68,9 @@ class MultiSelect<T>(
                 return PickResult.Cancel
             }
 
+            // Where one is chosen there is nothing to tick: a space is part of the words that narrow the list.
             single && event.key == " " -> {
-                return PickResult.Continue
+                if (filter.text.isNotEmpty() && filter.handle(event)) narrowed()
             }
 
             event.ctrl && event.key == "a" -> {
@@ -90,7 +98,7 @@ class MultiSelect<T>(
             }
 
             filter.handle(event) -> {
-                cursor = 0
+                narrowed()
             }
         }
         return PickResult.Continue

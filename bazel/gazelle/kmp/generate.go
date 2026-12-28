@@ -90,7 +90,6 @@ var pluginSignals = []struct {
 	{"compose", func(l string) bool { return strings.Contains(l, "@Composable") }},
 	{"metro", func(l string) bool { return strings.HasPrefix(l, "import dev.zacsweers.metro.") }},
 	{"mappie", func(l string) bool { return strings.HasPrefix(l, "import tech.mappie.") }},
-	{"mokkery", func(l string) bool { return strings.HasPrefix(l, "import dev.mokkery.") }},
 }
 
 func scan(dir string, sets []sourceSet) (*scanned, []sourceSet) {
@@ -182,7 +181,6 @@ func (*kmpLang) GenerateRules(args language.GenerateArgs) language.GenerateResul
 	}
 
 	plugins := union(main.plugins, kc.plugins)
-	delete(plugins, "mokkery")
 
 	lib := rule.NewRule("kmp_library", name)
 	for _, set := range mainSetsPresent {
@@ -304,6 +302,9 @@ func (*kmpLang) GenerateRules(args language.GenerateArgs) language.GenerateResul
 		}
 		if kc.testFlaky {
 			t.SetAttr("flaky", true)
+		}
+		if kc.testShardCount > 0 {
+			t.SetAttr("shard_count", kc.testShardCount)
 		}
 		if res, ok := resourceGlob(args.Dir, "Test"); ok {
 			t.SetAttr("resources", res)

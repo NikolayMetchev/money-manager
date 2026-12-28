@@ -18,4 +18,5 @@ kmp_library(
         "wasmJs",
         "js",
     ],
+    deps = ["@maven_kmp//:kotlinx_coroutines_core"],
 )

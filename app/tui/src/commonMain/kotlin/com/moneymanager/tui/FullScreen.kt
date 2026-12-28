@@ -21,7 +21,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
 /** Thrown when there's no terminal to draw on: stdin or stdout is redirected. */
-class NotATerminalException : IllegalStateException("The TUI needs a terminal: stdin and stdout must not be redirected")
+class NotATerminalException : IllegalStateException("The terminal needs a terminal: stdin and stdout must not be redirected")
 
 /**
  * Runs [content] full screen until [body] returns: raw mode, the alternate screen, no cursor. However [body]
@@ -132,7 +132,7 @@ private const val CSI = "\u001b["
 
 /**
  * [terminal], minus the key presses Mosaic can't name. Mosaic 0.18 throws on those rather than skipping them,
- * which would end the TUI at the first `é` typed into a prompt.
+ * which would end the terminal at the first `é` typed into a prompt.
  *
  * Events move to an unbounded buffer as they arrive, on a thread of their own, rather than waiting for Mosaic
  * to take them once a frame: the TTY terminal keeps only the last 64. A paste of more than about 64 characters
@@ -147,7 +147,7 @@ internal class KeyFilterTerminal(
 
     override val events: ReceiveChannel<Event> = filtered
 
-    // The TTY terminal never closes its event channel, so this must be cancelled, or it outlives the TUI.
+    // The TTY terminal never closes its event channel, so this must be cancelled, or it outlives the terminal.
     private val forwarding =
         scope.launch(dispatcher) {
             try {

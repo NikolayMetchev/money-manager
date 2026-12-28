@@ -1,0 +1,15 @@
+CREATE TABLE asset (
+    id INTEGER PRIMARY KEY NOT NULL,
+    -- What is shown after an amount, worked out as described in "Names and symbols". Two assets can have the same one.
+    symbol TEXT NOT NULL CHECK (length(trim(symbol)) > 0),
+    FOREIGN KEY (id) REFERENCES entity(id) ON DELETE CASCADE
+);
+
+
+CREATE INDEX idx_asset_symbol ON asset(symbol);
+
+CREATE TRIGGER asset_entity_kind_insert BEFORE INSERT ON asset
+WHEN (SELECT kind FROM entity WHERE id = new.id) <> 'ASSET'
+BEGIN
+    SELECT RAISE(ABORT, 'Asset entity kind must be ASSET');
+END;

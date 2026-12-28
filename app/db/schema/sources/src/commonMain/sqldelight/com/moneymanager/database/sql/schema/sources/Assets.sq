@@ -1,0 +1,95 @@
+CREATE TABLE asset_record_kind (
+    fact_id INTEGER PRIMARY KEY NOT NULL,
+    asset_kind TEXT NOT NULL CHECK (asset_kind IN ('CURRENCY', 'CRYPTO', 'SECURITY', 'PROPERTY')),
+    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE
+);
+
+CREATE TABLE asset_record_decimals (
+    fact_id INTEGER PRIMARY KEY NOT NULL,
+    decimals INTEGER NOT NULL CHECK (decimals BETWEEN 0 AND 18),
+    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE
+);
+
+CREATE TABLE source_catalog (
+    source_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE
+);
+
+CREATE TABLE record_line_asset_record (
+    record_line_id INTEGER PRIMARY KEY NOT NULL REFERENCES record_line(id) ON DELETE CASCADE,
+    asset_record_id INTEGER NOT NULL REFERENCES entity_record(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_record_line_asset_record ON record_line_asset_record(asset_record_id);
+
+CREATE VIEW asset_kind AS
+SELECT asset_id, asset_kind FROM (
+    SELECT entity_record_entity.entity_id AS asset_id, said.asset_kind,
+        ROW_NUMBER() OVER (
+            PARTITION BY entity_record_entity.entity_id
+            ORDER BY typed_entity_record.entity_id IS NULL, source.produced_at DESC, said.fact_id DESC
+        ) AS position
+    FROM asset_record_kind AS said
+    JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
+    JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+    JOIN source ON source.id = active_entity_record.source_id
+    JOIN entity_record_entity ON entity_record_entity.entity_record_id = active_entity_record.id
+    LEFT JOIN typed_entity_record ON typed_entity_record.entity_record_id = active_entity_record.id
+    JOIN asset ON asset.id = entity_record_entity.entity_id
+) WHERE position = 1;
+
+CREATE VIEW asset_decimals AS
+SELECT asset_id, decimals FROM (
+    SELECT entity_record_entity.entity_id AS asset_id, said.decimals,
+        ROW_NUMBER() OVER (
+            PARTITION BY entity_record_entity.entity_id
+            ORDER BY typed_entity_record.entity_id IS NULL, source.produced_at DESC, said.fact_id DESC
+        ) AS position
+    FROM asset_record_decimals AS said
+    JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
+    JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+    JOIN source ON source.id = active_entity_record.source_id
+    JOIN entity_record_entity ON entity_record_entity.entity_record_id = active_entity_record.id
+    LEFT JOIN typed_entity_record ON typed_entity_record.entity_record_id = active_entity_record.id
+    JOIN asset ON asset.id = entity_record_entity.entity_id
+) WHERE position = 1;
+
+CREATE TRIGGER line_asset_record_insert BEFORE INSERT ON record_line_asset_record
+WHEN (SELECT kind FROM entity_record WHERE id = new.asset_record_id) <> 'ASSET'
+    OR (SELECT source_id FROM entity_record WHERE id = new.asset_record_id)
+        <> (SELECT source_id FROM record_line WHERE id = new.record_line_id)
+BEGIN
+    SELECT RAISE(ABORT, 'Line asset record must be an asset from the same source');
+END;
+
+CREATE TRIGGER asset_kind_fact_insert BEFORE INSERT ON asset_record_kind
+WHEN (SELECT entity_record.kind FROM entity_record_fact JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
+    WHERE entity_record_fact.id = new.fact_id) <> 'ASSET'
+    OR EXISTS (
+        SELECT 1 FROM asset_record_kind AS existing JOIN entity_record_fact AS existing_fact ON existing_fact.id = existing.fact_id
+        WHERE existing_fact.entity_record_id = (SELECT entity_record_id FROM entity_record_fact WHERE id = new.fact_id)
+    )
+BEGIN
+    SELECT RAISE(ABORT, 'An asset record may have one kind');
+END;
+
+CREATE TRIGGER asset_decimals_fact_insert BEFORE INSERT ON asset_record_decimals
+WHEN (SELECT entity_record.kind FROM entity_record_fact JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
+    WHERE entity_record_fact.id = new.fact_id) <> 'ASSET'
+    OR EXISTS (
+        SELECT 1 FROM asset_record_decimals AS existing JOIN entity_record_fact AS existing_fact ON existing_fact.id = existing.fact_id
+        WHERE existing_fact.entity_record_id = (SELECT entity_record_id FROM entity_record_fact WHERE id = new.fact_id)
+    )
+BEGIN
+    SELECT RAISE(ABORT, 'An asset record may have one decimal count');
+END;
+
+
+CREATE TABLE asset_provider_code_type (
+    type_id INTEGER PRIMARY KEY NOT NULL REFERENCES entity_identifier_type(id) ON DELETE CASCADE
+);
+
+CREATE TRIGGER provider_code_kind_insert BEFORE INSERT ON asset_provider_code_type
+WHEN (SELECT kind FROM entity_identifier_type WHERE id = new.type_id) <> 'ASSET'
+BEGIN
+    SELECT RAISE(ABORT, 'Only an asset identifier type can be a provider code');
+END;

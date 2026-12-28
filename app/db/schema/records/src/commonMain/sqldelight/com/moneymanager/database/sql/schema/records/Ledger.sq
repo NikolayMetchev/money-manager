@@ -1,0 +1,147 @@
+CREATE TABLE transaction_record (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    source_id INTEGER NOT NULL REFERENCES source(id) ON DELETE CASCADE,
+    event_date TEXT NOT NULL,
+    description TEXT NOT NULL,
+    UNIQUE (id, source_id)
+);
+CREATE INDEX idx_transaction_record_source ON transaction_record(source_id);
+
+-- The days that the record pays for, both included, and the first day of the year that they are counted in.
+CREATE TABLE record_pay_period (
+    record_id INTEGER PRIMARY KEY NOT NULL,
+    first_date TEXT NOT NULL,
+    last_date TEXT NOT NULL,
+    year_start TEXT NOT NULL,
+    CHECK (year_start <= first_date AND first_date <= last_date),
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
+);
+
+CREATE TABLE record_line (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    record_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    position INTEGER NOT NULL,
+    standing TEXT NOT NULL CHECK (standing IN ('OWN', 'CLAIMED', 'STATED')),
+    account TEXT NOT NULL,
+    asset TEXT NOT NULL,
+    amount TEXT NOT NULL,
+    FOREIGN KEY (record_id, source_id) REFERENCES transaction_record(id, source_id) ON DELETE CASCADE,
+    UNIQUE (record_id, position),
+    UNIQUE (id, source_id)
+);
+
+CREATE TABLE record_line_row (
+    line_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    sheet INTEGER NOT NULL,
+    row_number INTEGER NOT NULL,
+    PRIMARY KEY (line_id, source_id, sheet, row_number),
+    FOREIGN KEY (line_id, source_id) REFERENCES record_line(id, source_id) ON DELETE CASCADE,
+    FOREIGN KEY (source_id, sheet, row_number) REFERENCES sheet_row(source_id, sheet, row_number)
+);
+CREATE INDEX idx_record_line_row_source ON record_line_row(source_id, sheet, row_number);
+
+CREATE TABLE record_line_cell (
+    line_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
+    sheet INTEGER NOT NULL,
+    row_number INTEGER NOT NULL,
+    column_number INTEGER NOT NULL,
+    PRIMARY KEY (line_id, source_id, sheet, row_number, column_number),
+    FOREIGN KEY (line_id, source_id, sheet, row_number)
+        REFERENCES record_line_row(line_id, source_id, sheet, row_number) ON DELETE CASCADE,
+    FOREIGN KEY (source_id, sheet, row_number, column_number)
+        REFERENCES sheet_cell(source_id, sheet, row_number, column_number)
+);
+CREATE INDEX idx_record_line_cell_source ON record_line_cell(source_id, sheet, row_number, column_number);
+
+-- The date is the one that the source wrote, in its own time zone. The timestamp orders the payments of a day, and is
+-- the start of that day in UTC when the source gave only a date.
+CREATE TABLE ledger_transaction (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    event_date TEXT NOT NULL,
+    timestamp INTEGER NOT NULL,
+    date_only INTEGER NOT NULL CHECK (date_only IN (0, 1)),
+    description TEXT NOT NULL
+);
+
+-- A transaction that is recorded but did not happen (a declined payment). It is shown and never counted.
+CREATE TABLE void_transaction (
+    transaction_id INTEGER PRIMARY KEY NOT NULL REFERENCES ledger_transaction(id) ON DELETE CASCADE,
+    reason TEXT NOT NULL CHECK (length(trim(reason)) > 0)
+);
+
+CREATE TABLE transaction_record_match (
+    record_id INTEGER PRIMARY KEY NOT NULL REFERENCES transaction_record(id) ON DELETE CASCADE,
+    transaction_id INTEGER NOT NULL REFERENCES ledger_transaction(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_transaction_record_match_transaction ON transaction_record_match(transaction_id);
+
+CREATE TABLE leg (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    transaction_id INTEGER NOT NULL REFERENCES ledger_transaction(id) ON DELETE CASCADE,
+    account TEXT NOT NULL,
+    asset TEXT NOT NULL,
+    amount TEXT NOT NULL,
+    -- What the account's own statement says, else the transaction's.
+    event_date TEXT NOT NULL,
+    timestamp INTEGER NOT NULL,
+    date_only INTEGER NOT NULL CHECK (date_only IN (0, 1))
+);
+CREATE INDEX idx_leg_transaction ON leg(transaction_id);
+CREATE INDEX idx_leg_account ON leg(account, asset);
+
+CREATE TABLE record_line_match (
+    line_id INTEGER PRIMARY KEY NOT NULL REFERENCES record_line(id) ON DELETE CASCADE,
+    leg_id INTEGER NOT NULL REFERENCES leg(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_record_line_match_leg ON record_line_match(leg_id);
+
+
+CREATE TRIGGER stated_line_cannot_match BEFORE INSERT ON record_line_match
+WHEN (SELECT standing FROM record_line WHERE id = new.line_id) = 'STATED'
+BEGIN
+    SELECT RAISE(ABORT, 'A stated line cannot support a leg');
+END;
+
+
+-- The records of one event that isn't counted have its oldest record, by which the event is found.
+CREATE TABLE record_set_aside (
+    record_id INTEGER PRIMARY KEY NOT NULL REFERENCES transaction_record(id) ON DELETE CASCADE,
+    reason TEXT NOT NULL CHECK (length(trim(reason)) > 0),
+    event_record_id INTEGER NOT NULL REFERENCES transaction_record(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_record_set_aside_event ON record_set_aside(event_record_id);
+
+-- Part of a leg, explained: an item on a receipt, an earning on a payslip. It has no account or asset of its own, so it is
+-- never counted. amount is in ledger units (value × 10^18), with the leg's sign convention.
+CREATE TABLE sub_leg (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    leg_id INTEGER NOT NULL,
+    position INTEGER NOT NULL,
+    description TEXT NOT NULL CHECK (length(trim(description)) > 0),
+    amount TEXT NOT NULL
+        CHECK ((amount GLOB '[0-9]*' OR amount GLOB '-[1-9]*') AND substr(amount, 2) NOT GLOB '*[^0-9]*'),
+    FOREIGN KEY (leg_id) REFERENCES leg(id) ON DELETE CASCADE,
+    UNIQUE (leg_id, position)
+);
+
+-- A leg no record supports, such as a fee nobody states, and how it was worked out.
+CREATE TABLE leg_worked_out (
+    leg_id INTEGER PRIMARY KEY NOT NULL REFERENCES leg(id) ON DELETE CASCADE,
+    explanation TEXT NOT NULL CHECK (length(trim(explanation)) > 0)
+);
+
+-- The source says the event did not happen (a declined payment).
+CREATE TABLE void_record (
+    record_id INTEGER PRIMARY KEY NOT NULL,
+    reason TEXT NOT NULL CHECK (length(trim(reason)) > 0),
+    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
+);
+
+-- The record only says what an amount was made of. Its lines never decide an amount.
+CREATE TABLE record_only_itemises (
+    record_id INTEGER PRIMARY KEY NOT NULL REFERENCES transaction_record(id) ON DELETE CASCADE
+);

@@ -3,15 +3,19 @@ package com.moneymanager.cli
 import co.touchlab.kermit.LogWriter
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
+import com.moneymanager.files.appDataDirectory
 import com.moneymanager.files.appendText
 import com.moneymanager.terminal.StderrRegion
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlin.time.Clock
 
+/** Version 1 of `mm` logs beside it, to `mm.log`. */
+internal fun defaultLogFile(): Path = Path(Path(appDataDirectory(), "logs"), "mm2.log")
+
 /**
- * Routes Kermit for a CLI run. Logs never touch stdout, which carries the command's result: errors (or
- * everything with [verbose]) go to stderr, unless [quiet]; Info and above go to [logFile] as well.
+ * Routes Kermit for a run. Logs never touch stdout, which carries the command's result: errors (or everything with
+ * [verbose]) go to stderr, unless [quiet]; Info and above go to [logFile] as well.
  */
 internal fun installCliLogging(
     stderr: StderrRegion,
@@ -77,7 +81,7 @@ private class FileLogWriter(
             buildString {
                 append(Clock.System.now())
                     .append(' ')
-                    .append(severity.name.uppercase())
+                    .append(severity.name)
                     .append(" [")
                     .append(tag)
                     .append("] ")

@@ -1,0 +1,69 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+
+kmp_library(
+    name = "database",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    plugins = ["serialization"],
+    visibility = ["//visibility:public"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    deps = [
+        "//app/db/core",
+        "//app/db/repository",
+        "//app/presenter/accounts",
+        "//app/presenter/checks",
+        "//app/presenter/core",
+        "//app/presenter/parts",
+        "//app/presenter/setup",
+        "//app/presenter/status",
+        "//app/presenter/wizard",
+        "//app/query",
+        "//app/remotestorage/core",
+        "//app/remotestorage/sync",
+        "//app/sampledata",
+        "//app/session",
+        "//app/tasks",
+        "//utils/archive",
+        "//utils/coroutines",
+        "//utils/credentialvault",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:kotlinx_serialization_core",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    associate = ":database",
+    jvm_deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "//app/remotestorage/sync",
+        "//app/db/core",
+        "//app/session",
+        "//app/presenter/checks",
+        "//app/presenter/status",
+        "//app/presenter/core",
+        "//app/presenter/parts",
+        "//app/presenter/setup",
+        "//app/presenter/wizard",
+        "//test/app/remotestorage",
+        "//test/utils/credentialvault",
+        "//utils/credentialvault",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_datetime",
+    ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    plugins = ["serialization"],
+)

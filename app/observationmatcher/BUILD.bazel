@@ -1,20 +1,13 @@
-load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+load("//bazel/kmp:defs.bzl", "kmp_library")
 
 # gazelle:kmp_generate true
-# gazelle:kmp_export //app/importengineapi
-# gazelle:kmp_export //app/model/observation
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
-# gazelle:kmp_forbid_deps //app/db/core //app/di/core //app/ui/core
+# gazelle:kmp_android_host_tests false
 
 kmp_library(
     name = "observationmatcher",
     android = True,
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
-    forbidden_deps = [
-        "//app/db/core",
-        "//app/di/core",
-        "//app/ui/core",
-    ],
     native_targets = [
         "linuxArm64",
         "linuxX64",
@@ -26,48 +19,9 @@ kmp_library(
         "wasmJs",
         "js",
     ],
-    exports = [
-        "//app/importengineapi",
-        "//app/model/observation",
-    ],
     deps = [
-        "//app/model/calendar",
         "//app/model/core",
-        "//app/model/rules",
         "//utils/bigdecimal",
-    ],
-)
-
-kmp_test(
-    name = "test",
-    android = True,
-    associate = ":observationmatcher",
-    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
-    forbidden_deps = [
-        "//app/db/core",
-        "//app/di/core",
-        "//app/ui/core",
-    ],
-    native_targets = [
-        "linuxArm64",
-        "linuxX64",
-        "macosArm64",
-        "mingwX64",
-    ],
-    web_targets = [
-        "wasmJs",
-        "js",
-    ],
-    deps = [
-        "//app/importengineapi",
-        "//app/importer",
-        "//app/model/calendar",
-        "//app/model/core",
-        "//app/model/observation",
-        "//app/model/rules",
-        "//bazel/kmp/deps:kotlin_test",
-        "//utils/bigdecimal",
-        "@maven_kmp//:kotlinx_coroutines_test",
         "@maven_kmp//:kotlinx_datetime",
     ],
 )

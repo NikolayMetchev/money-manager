@@ -1,0 +1,38 @@
+insertCategory:
+INSERT INTO category (name) VALUES (?);
+
+setCategoryParent:
+INSERT INTO category_parent (category_id, parent_id) VALUES (?, ?)
+ON CONFLICT (category_id) DO UPDATE SET parent_id = excluded.parent_id;
+
+clearCategoryParent:
+DELETE FROM category_parent WHERE category_id = ?;
+
+renameCategory:
+UPDATE category SET name = ? WHERE id = ?;
+
+markCategoryRemoved:
+INSERT INTO category_removed (category_id) VALUES (?);
+
+restoreCategory:
+DELETE FROM category_removed WHERE category_id = ?;
+
+saveCategoryVersion:
+INSERT INTO category_version (category_id, change_id, content) VALUES (?, ?, ?)
+ON CONFLICT (category_id, change_id) DO UPDATE SET content = excluded.content;
+
+categoryDecision:
+INSERT INTO decision_category (decision_id, category_id) VALUES (?, ?);
+
+categoryNoneDecision:
+INSERT INTO decision_category_none (decision_id) VALUES (?);
+
+saveRefundDecision:
+INSERT INTO decision_refund (decision_id, purchase_record_id, refund) VALUES (?, ?, ?);
+
+saveRefundIdentifierByName:
+INSERT INTO record_refund (record_id, type_id, value)
+SELECT :record_id, id, :identifier_value FROM transaction_identifier_type WHERE name = :identifier_type;
+
+clearRecordRefunds:
+DELETE FROM record_refund WHERE record_id = ?;

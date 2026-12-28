@@ -8,7 +8,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.InputStream
 import java.io.InputStreamReader
@@ -20,16 +25,16 @@ actual fun rememberFilePicker(
     onResult: (FilePickerResult?) -> Unit,
 ): FilePickerLauncher {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val result = rememberUpdatedState(onResult)
 
+    // Read away from the main thread: a file of a cloud provider is fetched as it is read.
     val launcher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.OpenDocument(),
         ) { uri: Uri? ->
-            if (uri != null) {
-                val result = readFileContent(context, uri)
-                onResult(result)
-            } else {
-                onResult(null)
+            scope.launch {
+                result.value(uri?.let { withContext(Dispatchers.IO) { readFileContent(context, it) } })
             }
         }
 
@@ -47,12 +52,16 @@ actual fun rememberMultipleBinaryFilePicker(
     onResult: (List<BinaryFilePickerResult>) -> Unit,
 ): MultipleBinaryFilePickerLauncher {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val result = rememberUpdatedState(onResult)
 
     val launcher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.OpenMultipleDocuments(),
         ) { uris: List<Uri> ->
-            onResult(uris.mapNotNull { uri -> readBinaryFileContent(context, uri) })
+            scope.launch {
+                result.value(withContext(Dispatchers.IO) { uris.mapNotNull { uri -> readBinaryFileContent(context, uri) } })
+            }
         }
 
     return remember(launcher, mimeTypes) {

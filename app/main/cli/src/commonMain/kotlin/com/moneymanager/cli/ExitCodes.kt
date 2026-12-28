@@ -9,10 +9,10 @@ internal object ExitCodes {
     const val ERROR = 1
     const val USAGE = 2
 
-    /** Some of the work failed, or something needs a person (a refused upload, files no strategy matched). */
+    /** Some of the work failed, or something needs a person. */
     const val NEEDS_ATTENTION = 3
 
-    /** Ctrl-C stopped the running tasks (after printing their summary). */
+    /** Ctrl-C stopped the running tasks. */
     const val INTERRUPTED = INTERRUPTED_EXIT_CODE
 }
 
@@ -20,3 +20,5 @@ internal object ExitCodes {
 internal class NeedsAttention(
     message: String,
 ) : CliktError(message, statusCode = ExitCodes.NEEDS_ATTENTION)
+
+internal fun needsAttention(message: String): Nothing = throw NeedsAttention(message)

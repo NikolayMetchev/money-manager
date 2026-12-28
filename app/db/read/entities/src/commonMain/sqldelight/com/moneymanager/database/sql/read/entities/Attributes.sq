@@ -1,0 +1,25 @@
+attributesForRecord:
+SELECT attribute_name.name, record_attribute.value
+FROM record_attribute JOIN attribute_name ON attribute_name.id = record_attribute.attribute_name_id
+WHERE record_attribute.record_id = ? ORDER BY attribute_name.name;
+
+eventTimeRanges:
+SELECT record_attribute.record_id, attribute_name.name, record_attribute.value AS time_bound
+FROM record_attribute JOIN attribute_name ON attribute_name.id = record_attribute.attribute_name_id
+WHERE attribute_name.name IN ('Event time range start', 'Event time range end');
+
+attributeNameId:
+SELECT id FROM attribute_name WHERE name = ?;
+
+transactionAttributes:
+SELECT attribute_name.name AS type, transaction_attribute.attribute_value AS value
+FROM transaction_attribute JOIN attribute_name ON attribute_name.id = transaction_attribute.attribute_name_id
+WHERE transaction_id = ? ORDER BY attribute_name.name;
+
+entityAttributes:
+SELECT attribute_name.name AS type, entity_attribute.value AS value
+FROM entity_attribute JOIN attribute_name ON attribute_name.id = entity_attribute.attribute_name_id
+WHERE entity_id = ? ORDER BY attribute_name.name;
+
+allSubLines:
+SELECT record_line_id, description, amount FROM record_sub_line ORDER BY record_line_id, position;

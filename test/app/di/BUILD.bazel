@@ -1,0 +1,41 @@
+load("//bazel/kmp:defs.bzl", "kmp_library")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_export //app/di/core
+
+kmp_library(
+    name = "di",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    visibility = ["//visibility:public"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    exports = ["//app/di/core"],
+    deps = [
+        "//app/apiimporter",
+        "//app/db/core",
+        "//app/di/params",
+        "//app/importfilesource/localfolder",
+        "//app/presenter/imports",
+        "//app/presenter/wizard",
+        "//app/remotestorage/sync",
+        "//app/strategycatalog",
+        "//test/app/db",
+        "//test/app/remotestorage",
+        "//test/utils/credentialvault",
+        "//utils/credentialvault",
+        "//utils/localsettings",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:kotlinx_io_core",
+    ],
+)

@@ -1,278 +1,202 @@
 package com.moneymanager
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import co.touchlab.kermit.Logger
-import com.moneymanager.browser.BrowserLaunchException
-import com.moneymanager.browser.BrowserLauncher
-import com.moneymanager.cryptodata.HttpCryptoCatalogRefresher
-import com.moneymanager.cryptodata.installCryptoCatalog
-import com.moneymanager.database.write.MoneyManagerDatabaseWrapper
-import com.moneymanager.di.AppComponent
-import com.moneymanager.di.params.AppComponentParams
-import com.moneymanager.importfilesource.di.createDriveFolderBrowser
-import com.moneymanager.importfilesource.di.createImportFileSourceFactory
-import com.moneymanager.presenter.error.GlobalSchemaErrorState
-import com.moneymanager.presenter.error.SchemaErrorDetector
-import com.moneymanager.session.CloseDecision
-import com.moneymanager.session.DatabaseSessions
-import com.moneymanager.session.closeDecision
-import com.moneymanager.session.performClose
-import com.moneymanager.tasks.Progress
-import com.moneymanager.ui.AppStartupHost
-import com.moneymanager.ui.CloseDatabaseDialog
-import com.moneymanager.ui.components.DatabaseProgressScreen
-import com.moneymanager.ui.foundation.CredentialVaultPromptHost
-import com.moneymanager.ui.foundation.LocalStartupProbe
-import com.moneymanager.ui.foundation.StartupMilestone
-import com.moneymanager.ui.util.setPlainText
-import kotlinx.coroutines.Dispatchers
+import com.moneymanager.csvimporter.FileReading
+import com.moneymanager.csvimporter.SourceFile
+import com.moneymanager.csvimporter.readFile
+import com.moneymanager.database.LedgerOpenException
+import com.moneymanager.domain.model.AccountRecord
+import com.moneymanager.domain.model.Fact
+import com.moneymanager.files.lastModifiedEpochMs
+import com.moneymanager.files.readBytes
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importer.applyRequest
+import com.moneymanager.importer.requireSaved
+import com.moneymanager.presenter.imports.ReportRef
+import com.moneymanager.presenter.parts.PageAction
+import com.moneymanager.presenter.wizard.StartPages
+import com.moneymanager.remotestorage.sync.CloseQuestion
+import com.moneymanager.ui.App
+import com.moneymanager.ui.AppContent
+import com.moneymanager.ui.Plain
+import com.moneymanager.ui.components.AskDialog
+import com.moneymanager.ui.components.Loading
+import com.moneymanager.ui.foundation.ErrorScreen
+import com.moneymanager.ui.foundation.LocalStartupTour
+import com.moneymanager.ui.open
+import com.moneymanager.ui.screens.cloud.CloseDialog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.swing.Swing
-import kotlin.system.exitProcess
+import kotlinx.coroutines.runBlocking
+import kotlinx.io.files.Path
+import java.awt.GraphicsEnvironment
+import kotlin.time.Instant
+
+private const val TITLE = "Money Manager 2"
 
 private val logger = Logger.withTag("Main")
 
-fun main() {
-    Logger.setLogWriters(Slf4jLogWriter())
-    logger.i { "Starting Money Manager application" }
-
-    // On Linux, AWT's FileDialog uses an in-process GTK file chooser whose text rendering
-    // breaks when the JDK's bundled libfreetype clashes with the system GTK's (blank labels,
-    // "drawing failure ... error occurred in libfreetype" warnings). Fall back to AWT's own
-    // dialog instead. Must be set before AWT initialises.
-    val osName = System.getProperty("os.name").orEmpty().lowercase()
-    if (osName.contains("linux")) {
+/**
+ * CSV files can be supplied at startup, with their account first. `--db <file>` before them opens, or
+ * creates, that database rather than the one opened last.
+ */
+fun main(args: Array<String>) {
+    installLogging()
+    // On Linux, AWT's FileDialog uses an in-process GTK file chooser whose text rendering breaks when the JDK's bundled
+    // libfreetype clashes with the system GTK's (blank labels, libfreetype errors). Fall back to AWT's own dialog. Must be
+    // set before AWT initialises.
+    if (System
+            .getProperty("os.name")
+            .orEmpty()
+            .lowercase()
+            .contains("linux")
+    ) {
         System.setProperty("sun.awt.disableGtkFileDialogs", "true")
     }
+    val named = args.getOrNull(1).takeIf { args.firstOrNull() == "--db" }
+    val imports = if (named == null) args.toList() else args.drop(2)
+    try {
+        runBlocking { run(named, imports, this) }
+    } catch (failure: LedgerOpenException) {
+        couldNotStart(checkNotNull(failure.message))
+    } catch (expected: Exception) {
+        couldNotStart(expected.message ?: "Something went wrong.", expected.stackTraceToString())
+    }
+    endProcess()
+}
 
-    // Desktop runs need the Swing Main dispatcher provider on the application classpath.
-    Dispatchers.Swing
-
-    // Set up global exception handler for schema errors
-    val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
-    Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-        if (SchemaErrorDetector.isSchemaError(throwable)) {
-            logger.e(throwable) { "Schema error detected: ${throwable.message}" }
-            GlobalSchemaErrorState.reportError(throwable)
-        } else {
-            // Delegate to default handler for non-schema errors
-            logger.e(throwable) { "Uncaught exception on thread ${thread.name}: ${throwable.message}" }
-            defaultHandler?.uncaughtException(thread, throwable)
+private suspend fun run(
+    named: String?,
+    imports: List<String>,
+    scope: CoroutineScope,
+) {
+    val files =
+        imports
+            .drop(1)
+            .map { name ->
+                val path = Path(name)
+                val account = AccountRecord(listOf(Fact(imports.first())), emptyList())
+                val source = SourceFile(path.name, readBytes(path), account)
+                when (val reading = readFile(source, Instant.fromEpochMilliseconds(lastModifiedEpochMs(path)))) {
+                    is FileReading.Read -> reading.file
+                    FileReading.NotRecognised -> error("No strategy reads $name")
+                    is FileReading.CannotRead -> error(reading.reason)
+                    is FileReading.Several -> error("$name fits ${reading.strategies.joinToString()}")
+                }
+            }.distinctBy { it.batch.source }
+    val app = desktopApp(scope)
+    // What can be opened without asking is opened before the window; anything else is chosen in it.
+    val start = app.open(named)
+    try {
+        if (files.isNotEmpty()) {
+            val ledger = checkNotNull(app.databases.current.value) { "Files are added to a database that is open. Name one with --db." }
+            ledger.database.applyRequest(ImportRequest(files, app.stamp)).requireSaved()
         }
-    }
-
-    // Install the bundled crypto-asset name catalog (+ any network-refreshed layer) before imports run.
-    // This auxiliary feature must not block startup, so a failure is logged rather than propagated.
-    runCatching { installCryptoCatalog() }
-        .onFailure { logger.e(it) { "Failed to install crypto catalog" } }
-
-    // Not System.exit while the window is still being torn down: exit runs at a safepoint, and libGLX's unload
-    // hook then waits for the X display lock, which AWT's X thread can be holding while its error handler (an X
-    // error from the window just destroyed) waits for that safepoint — the app hung on close. Returning instead
-    // lets the JVM end once AWT has shut itself down, by which point no X call is in flight.
-    application(exitProcessOnExit = false) {
-        MainWindow(onExit = ::exitApplication)
-    }
-    logger.i { "Window closed; waiting for AWT to shut down" }
-    exitIfStillRunningAfterGracePeriod()
-}
-
-private const val EXIT_GRACE_MILLIS = 10_000L
-
-/** A non-daemon thread (an HTTP client's pool, say) would keep the JVM up; by now AWT is quiet, so exit is safe. */
-private fun exitIfStillRunningAfterGracePeriod() {
-    Thread {
-        Thread.sleep(EXIT_GRACE_MILLIS)
-        logger.w { "Still running ${EXIT_GRACE_MILLIS}ms after the window closed; exiting" }
-        exitProcess(0)
-    }.apply {
-        isDaemon = true
-        name = "exit-watchdog"
-        start()
+        // The installer's smoke test waits for this line.
+        logger.i { "Money Manager started" }
+        application(exitProcessOnExit = false) { MainWindow(app, start) }
+        // Every save was waited for before the window closed, and what is left is atomic.
+        endProcessIfStuck()
+    } finally {
+        // The save queues wait for more for as long as they are let, which would keep the app running without a window.
+        scope.coroutineContext.job.children
+            .toList()
+            .forEach { it.cancelAndJoin() }
+        app.databases.close()
     }
 }
 
+/** The one window, and the question before it closes. */
 @Composable
-@Suppress("FunctionName")
-private fun MainWindow(onExit: () -> Unit) {
-    // Initialize DI component once
-    val params = remember { AppComponentParams() }
-    val component =
-        remember {
-            AppComponent.create(params).also {
-                logger.i { "DI component created successfully" }
-            }
-        }
-
-    val databaseManager = component.databaseManager
-    val appVersion = component.appVersion
-    val localSettings = component.localSettings
-    val remoteController = component.remoteDatabaseController
-    val sessions =
-        remember { DatabaseSessions(databaseManager, localSettings, component.credentialVault, remoteController) }
-    val importFileSourceFactory = createImportFileSourceFactory(params, component.credentialVault)
-    val driveFolderBrowser = createDriveFolderBrowser(params, component.credentialVault)
-    // The currently open database, tracked so we can push it and clean up on app close.
-    val openDatabase = remember { arrayOfNulls<MoneyManagerDatabaseWrapper>(1) }
+private fun ApplicationScope.MainWindow(
+    app: App,
+    start: StartPages,
+) {
+    val ledger by app.databases.current.collectAsState()
+    var closing by remember { mutableStateOf<CloseQuestion?>(null) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var closed by remember { mutableStateOf(false) }
+    val probe = remember { DesktopStartupProbe.fromEnvironment(onDone = ::exitApplication) }
     val scope = rememberCoroutineScope()
-    // Non-null while the closing sync (shrink → encrypt → upload) is running; drives the progress UI.
-    var closeProgress by remember { mutableStateOf<Progress?>(null) }
-    // Non-null while the close dialog (upload / keep-local tickboxes) is shown for a cloud-backed database.
-    var closeDecision by remember { mutableStateOf<CloseDecision?>(null) }
-    val startupProbe = remember { DesktopStartupProbe.fromEnvironment(onDone = onExit) }
-
     Window(
         onCloseRequest = {
-            val database = openDatabase[0]
-            val cloudBacked = remoteController.activeBinding() != null
-            logger.i { "Window close: database=${database != null}, cloudBacked=$cloudBacked" }
-            when {
-                closeProgress != null -> {}
-
-                // a close sync is already in progress; ignore repeat clicks
-                closeDecision != null -> {}
-
-                // the close dialog is already open
-                database == null || !cloudBacked -> {
-                    onExit()
-                }
-
-                else -> {
-                    // Decide the dialog's defaults (is the local copy dirty? do we still need a password?)
-                    // off the close click, then show the tickbox dialog.
-                    scope.launch { closeDecision = remoteController.closeDecision(database) }
-                }
+            scope.launch {
+                // First, as a save that is waited for is one more change that the cloud hasn't.
+                if (!app.leaving.settle()) return@launch
+                val question = if (ledger == null) null else app.cloudPages.closeQuestion()
+                if (question == null) exitApplication() else closing = question
             }
         },
-        title = "Money Manager",
-        state = rememberWindowState(width = 1000.dp, height = 900.dp),
+        title = ledger?.let { "$TITLE: ${Path(it.location).name}" } ?: TITLE,
+        state = rememberWindowState(width = 1000.dp, height = 700.dp),
     ) {
-        if (startupProbe != null) {
-            LaunchedEffect(Unit) {
-                withFrameNanos { }
-                startupProbe.reached(StartupMilestone.FIRST_FRAME)
-            }
+        LaunchedEffect(Unit) {
+            withFrameNanos { }
+            probe?.reached("first-frame")
         }
-        val progress = closeProgress
-        if (progress != null) {
-            DatabaseProgressScreen(progress, title = "Closing Money Manager")
-            // The closing upload needs the Google sign-in from the credential vault, and AppStartupHost (which
-            // normally hosts the unlock prompt) isn't composed while this progress screen is up.
-            CredentialVaultPromptHost(component.credentialVault)
+        if (closed) {
+            Plain(app) { Loading(what = "Closing") }
+            problem?.let { says ->
+                Plain(app) {
+                    AskDialog(
+                        "Closed",
+                        listOf(says),
+                        PageAction("Close") { exitApplication() },
+                        PageAction("Exit") { exitApplication() },
+                    )
+                }
+            }
         } else {
-            closeDecision?.let { decision ->
-                val database = openDatabase[0]
-                CloseDatabaseDialog(
-                    remoteName = decision.remoteName,
-                    localChanged = decision.localChanged,
-                    needsPassword = decision.needsPassword,
-                    compressionLevel = remoteController.compressionLevel,
-                    onCompressionLevelChange = { remoteController.compressionLevel = it },
-                    onCancel = { closeDecision = null },
-                    onConfirm = { upload, keepLocal, password ->
-                        closeDecision = null
-                        if (database == null) {
-                            onExit()
-                        } else {
-                            closeProgress = Progress.counted("Finishing…", 0, 100)
-                            scope.launch {
-                                remoteController.performClose(database, upload, keepLocal, password, decision.localChanged) {
-                                    closeProgress = it
-                                }
-                                onExit()
-                            }
-                        }
-                    },
-                )
+            CompositionLocalProvider(LocalStartupTour provides probe?.tour) {
+                AppContent(app, start) { session, show ->
+                    fileDrops { files ->
+                        session.add(files)
+                        show(ReportRef)
+                    }
+                }
             }
-            // Every link in the app opens through the same launcher as the Google sign-in, so the browser also
-            // comes to the front where `xdg-open` alone leaves it behind (Hyprland).
-            var unopenedUrl by remember { mutableStateOf<String?>(null) }
-            val uriHandler = remember { BrowserUriHandler(params.browserLauncher) { url -> unopenedUrl = url } }
-            unopenedUrl?.let { url -> UnopenedLinkDialog(url, onDismiss = { unopenedUrl = null }) }
-            CompositionLocalProvider(LocalStartupProbe provides startupProbe, LocalUriHandler provides uriHandler) {
-                AppStartupHost(
-                    databaseManager = databaseManager,
-                    appVersion = appVersion,
-                    sessions = sessions,
-                    onInfoLog = { message -> logger.i { message } },
-                    onErrorLog = { message, error -> logger.e(error) { message } },
-                    remoteController = remoteController,
-                    strategySyncController = component.strategySyncController,
-                    strategyCatalogController = component.strategyCatalogController,
-                    importFileSourceFactory = importFileSourceFactory,
-                    driveFolderBrowser = driveFolderBrowser,
-                    cryptoCatalogRefresher = HttpCryptoCatalogRefresher(),
-                    credentialVault = component.credentialVault,
-                    credentialSyncController = component.credentialSyncController,
-                    onDatabaseReady = { database, _ -> openDatabase[0] = database },
-                )
+        }
+        closing?.let { question ->
+            Plain(app, filled = false) {
+                CloseDialog(app.cloudPages, question, onCancel = { closing = null }) { says ->
+                    closing = null
+                    if (says == null) {
+                        exitApplication()
+                    } else {
+                        problem = says
+                        closed = true
+                    }
+                }
             }
         }
     }
 }
 
-/** Compose's links, opened by [launcher]; a link no browser opened goes to [onUnopened] rather than throwing into the click. */
-private class BrowserUriHandler(
-    private val launcher: BrowserLauncher,
-    private val onUnopened: (String) -> Unit,
-) : UriHandler {
-    override fun openUri(uri: String) {
-        try {
-            launcher.open(uri)
-        } catch (failed: BrowserLaunchException) {
-            logger.w(failed) { "Couldn't open $uri" }
-            onUnopened(uri)
-        }
-    }
-}
-
-/** No browser opened [url], so it is shown for the person to copy and open themselves. */
-@Composable
-@Suppress("FunctionName")
-private fun UnopenedLinkDialog(
-    url: String,
-    onDismiss: () -> Unit,
+/** Says why the app can't start, instead of only printing it: a person who started it from an icon sees no output. */
+private fun couldNotStart(
+    message: String,
+    details: String? = null,
 ) {
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Couldn't open a browser") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Open this link in your browser:")
-                SelectionContainer { Text(url, style = MaterialTheme.typography.bodySmall) }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                scope.launch { clipboard.setPlainText(url) }
-                onDismiss()
-            }) { Text("Copy link") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-    )
+    logger.e { "Could not start: ${details ?: message}" }
+    if (GraphicsEnvironment.isHeadless()) return
+    application(exitProcessOnExit = false) {
+        Window(onCloseRequest = ::exitApplication, title = TITLE) { ErrorScreen(message, details) }
+    }
 }

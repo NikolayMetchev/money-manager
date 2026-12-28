@@ -1,47 +1,42 @@
 package com.moneymanager.tools.strategycatalog
 
-import com.moneymanager.domain.model.calendar.HolidayCalendar
+import com.moneymanager.domain.model.CatalogueLocation
 import com.opengamma.strata.basics.date.HolidayCalendarIds
 import com.opengamma.strata.basics.date.HolidayCalendars
-import kotlinx.datetime.DayOfWeek
-import kotlinx.datetime.LocalDate
+import java.time.DayOfWeek
 import java.time.LocalDate as JavaLocalDate
 
 /**
- * A Strata holiday calendar as a location: Strata knows only the [id] and the days, so the name, the zone its days are
- * read in and the countries whose locale suggests it are kept here. [countries] is empty for a calendar no locale
- * should suggest (an exchange's, or a second one for a country another location already serves).
+ * A Strata holiday calendar as a location: Strata knows only the [id] and the days, so the name and the zone its
+ * days are read in are kept here.
  */
 internal data class StrataLocation(
     val id: String,
     val name: String,
     val timeZone: String,
-    val countries: List<String> = emptyList(),
 )
-
-private val EURO_AREA = "AT BE BG CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK".split(' ')
 
 /** Every Strata calendar the catalog publishes. */
 internal val STRATA_LOCATIONS: List<StrataLocation> =
     listOf(
-        StrataLocation("GBLO", "London", "Europe/London", listOf("GB")),
-        StrataLocation("EUTA", "TARGET (euro area)", "Europe/Berlin", EURO_AREA),
-        StrataLocation("USNY", "New York", "America/New_York", listOf("US")),
-        StrataLocation("JPTO", "Tokyo", "Asia/Tokyo", listOf("JP")),
-        StrataLocation("CHZU", "Zurich", "Europe/Zurich", listOf("CH", "LI")),
-        StrataLocation("AUSY", "Sydney", "Australia/Sydney", listOf("AU")),
-        StrataLocation("BRBD", "Brazil", "America/Sao_Paulo", listOf("BR")),
-        StrataLocation("CATO", "Toronto", "America/Toronto", listOf("CA")),
-        StrataLocation("CZPR", "Prague", "Europe/Prague", listOf("CZ")),
-        StrataLocation("DKCO", "Copenhagen", "Europe/Copenhagen", listOf("DK")),
-        StrataLocation("HUBU", "Budapest", "Europe/Budapest", listOf("HU")),
-        StrataLocation("MXMC", "Mexico City", "America/Mexico_City", listOf("MX")),
-        StrataLocation("NOOS", "Oslo", "Europe/Oslo", listOf("NO")),
-        StrataLocation("NZBD", "New Zealand", "Pacific/Auckland", listOf("NZ")),
-        StrataLocation("PLWA", "Warsaw", "Europe/Warsaw", listOf("PL")),
-        StrataLocation("SEST", "Stockholm", "Europe/Stockholm", listOf("SE")),
-        StrataLocation("THBA", "Bangkok", "Asia/Bangkok", listOf("TH")),
-        StrataLocation("ZAJO", "Johannesburg", "Africa/Johannesburg", listOf("ZA")),
+        StrataLocation("GBLO", "London", "Europe/London"),
+        StrataLocation("EUTA", "TARGET (euro area)", "Europe/Berlin"),
+        StrataLocation("USNY", "New York", "America/New_York"),
+        StrataLocation("JPTO", "Tokyo", "Asia/Tokyo"),
+        StrataLocation("CHZU", "Zurich", "Europe/Zurich"),
+        StrataLocation("AUSY", "Sydney", "Australia/Sydney"),
+        StrataLocation("BRBD", "Brazil", "America/Sao_Paulo"),
+        StrataLocation("CATO", "Toronto", "America/Toronto"),
+        StrataLocation("CZPR", "Prague", "Europe/Prague"),
+        StrataLocation("DKCO", "Copenhagen", "Europe/Copenhagen"),
+        StrataLocation("HUBU", "Budapest", "Europe/Budapest"),
+        StrataLocation("MXMC", "Mexico City", "America/Mexico_City"),
+        StrataLocation("NOOS", "Oslo", "Europe/Oslo"),
+        StrataLocation("NZBD", "New Zealand", "Pacific/Auckland"),
+        StrataLocation("PLWA", "Warsaw", "Europe/Warsaw"),
+        StrataLocation("SEST", "Stockholm", "Europe/Stockholm"),
+        StrataLocation("THBA", "Bangkok", "Asia/Bangkok"),
+        StrataLocation("ZAJO", "Johannesburg", "Africa/Johannesburg"),
         StrataLocation("FRPA", "Paris", "Europe/Paris"),
         StrataLocation("DEFR", "Frankfurt", "Europe/Berlin"),
         StrataLocation("CAMO", "Montreal", "America/Toronto"),
@@ -74,9 +69,9 @@ private val WEEKEND_ONLY_IDS =
         .map { it.name }
 
 /** Each of [STRATA_LOCATIONS] as Strata's data gives it. */
-internal fun strataHolidayCalendars(): List<HolidayCalendar> = STRATA_LOCATIONS.map(::strataHolidayCalendar)
+internal fun strataCatalogueLocations(): List<CatalogueLocation> = STRATA_LOCATIONS.map(::strataCatalogueLocation)
 
-private fun strataHolidayCalendar(location: StrataLocation): HolidayCalendar {
+private fun strataCatalogueLocation(location: StrataLocation): CatalogueLocation {
     val strata = HolidayCalendars.of(location.id)
     val days =
         generateSequence(JavaLocalDate.of(FIRST_YEAR, 1, 1)) { it.plusDays(1) }
@@ -84,21 +79,15 @@ private fun strataHolidayCalendar(location: StrataLocation): HolidayCalendar {
             .toList()
     val closed = days.filter(strata::isHoliday).toSet()
     val weekend =
-        java.time.DayOfWeek
-            .entries
+        DayOfWeek.entries
             .filter { weekday ->
                 val ofWeekday = days.filter { it.dayOfWeek == weekday }
                 ofWeekday.count { it in closed } >= ofWeekday.size * WEEKEND_SHARE
             }.toSet()
-    return HolidayCalendar(
-        id = location.id,
+    return CatalogueLocation(
         name = location.name,
         timeZone = location.timeZone,
-        countries = location.countries.sorted(),
-        weekend = weekend.map { DayOfWeek.valueOf(it.name) }.sorted(),
-        holidays = days.filter { it in closed && it.dayOfWeek !in weekend }.map { it.toKotlin() },
-        workingDays = days.filter { it !in closed && it.dayOfWeek in weekend }.map { it.toKotlin() },
+        holidays = days.filter { it in closed && it.dayOfWeek !in weekend }.map { it.toString() },
+        weekendDays = weekend.sorted().map { it.name },
     )
 }
-
-private fun JavaLocalDate.toKotlin(): LocalDate = LocalDate(year, monthValue, dayOfMonth)

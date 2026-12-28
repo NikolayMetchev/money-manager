@@ -18,14 +18,27 @@ flags=("$@" --config=coverage)
 
 testlogs=$(bazel info "${flags[@]}" bazel-testlogs)
 reports=()
-for test in $(bazel query "${flags[@]}" "attr(name, '^test_($platforms)\$', tests(//...))"); do
-  report="$testlogs/$(tr : / <<<"${test#//}")/test.outputs/coverage.ic"
-  if [ ! -f "$report" ]; then
-    echo "$test has no coverage report: run it with --config=coverage first" >&2
-    exit 1
+# Each test with its shard_count (0 if unsharded): a sharded test leaves a report per shard, and the testlogs can keep
+# the reports of an earlier, differently sharded run.
+tests=$(bazel query "${flags[@]}" "attr(name, '^test_($platforms)\$', tests(//...))" --output=xml |
+  awk -F'"' '/<rule /{ for (i = 1; i < NF; i++) if ($i == " name=") label = $(i + 1); shards[label] += 0 }
+    /<int name="shard_count"/ { shards[label] = $4 }
+    END { for (label in shards) print label, shards[label] }' | sort)
+while read -r test shards; do
+  dir="$testlogs/$(tr : / <<<"${test#//}")"
+  outputs=("$dir/test.outputs")
+  if [ "$shards" -gt 1 ]; then
+    outputs=()
+    for ((shard = 1; shard <= shards; shard++)); do outputs+=("$dir/shard_${shard}_of_$shards/test.outputs"); done
   fi
-  reports+=("$report")
-done
+  for output in "${outputs[@]}"; do
+    if [ ! -f "$output/coverage.ic" ]; then
+      echo "$test has no coverage report in $output: run it with --config=coverage first" >&2
+      exit 1
+    fi
+    reports+=("$output/coverage.ic")
+  done
+done <<<"$tests"
 
 libs="attr(name, '_($platforms)\$', kind('kt_jvm_library', //app/... + //utils/... + //tools/...))
   except attr(name, '_sqldelight_', //...)"
@@ -41,4 +54,4 @@ done
 # The XML names files by package, and Codecov maps them onto the repository's paths. Only the HTML report reads
 # sources, but the reporter wants a source root.
 bazel run "${flags[@]}" //bazel/kmp/testing:kover_cli -- report "${reports[@]}" "${classfiles[@]}" \
-  --src "$PWD/app" --xml "$out"
+  --src "$PWD/core" --src "$PWD/pages" --src "$PWD/screens" --xml "$out"

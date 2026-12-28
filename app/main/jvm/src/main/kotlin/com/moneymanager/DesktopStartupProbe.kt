@@ -1,63 +1,64 @@
 package com.moneymanager
 
 import co.touchlab.kermit.Logger
-import com.moneymanager.domain.model.Account
 import com.moneymanager.files.writeText
-import com.moneymanager.ui.foundation.StartupMilestone
-import com.moneymanager.ui.foundation.StartupProbe
+import com.moneymanager.presenter.core.Place
+import com.moneymanager.ui.foundation.StartupTour
 import kotlinx.io.files.Path
+import kotlin.time.ComparableTimeMark
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 private val logger = Logger.withTag("DesktopStartupProbe")
 
 /**
- * The desktop app's [StartupProbe] (#1254), on when `MM_STARTUP_PROBE` names a file. It times each milestone
- * from the process's start. Once the accounts load it opens `MM_STARTUP_PROBE_ACCOUNT`'s transactions, when
- * that's set. After the last milestone it writes the times to the file as JSON and closes the app through
- * [onDone]. The startup benchmark (`bazel/perf`) and the AOT cache's training run drive the app this way.
+ * The startup measurement, on when `MM_STARTUP_PROBE` names a file: the app shows Accounts and then Transactions, writes
+ * how long after the process's start each was ready, as JSON, and closes through [onDone]. The startup benchmark
+ * (`bazel/perf`) and the AOT caches' training run drive the app this way.
  */
 internal class DesktopStartupProbe(
-    private val output: Path,
-    private val accountName: String?,
-    private val onDone: () -> Unit,
-) : StartupProbe {
-    private val processStartMillis =
-        ProcessHandle
-            .current()
-            .info()
-            .startInstant()
-            .map { it.toEpochMilli() }
-            .orElse(System.currentTimeMillis())
-    private val reachedAt = linkedMapOf<StartupMilestone, Long>()
-    private val last = if (accountName == null) StartupMilestone.ACCOUNTS_READY else StartupMilestone.TRANSACTIONS_READY
+    output: Path,
+    onDone: () -> Unit,
+) {
+    private val start = processStart()
+    private val reached = linkedMapOf<String, Long>()
 
-    @Synchronized
-    override fun reached(milestone: StartupMilestone) {
-        if (milestone in reachedAt) return
-        val elapsed = System.currentTimeMillis() - processStartMillis
-        reachedAt[milestone] = elapsed
-        logger.i { "Startup milestone $milestone after ${elapsed}ms" }
-        if (milestone == last) {
-            writeText(output, toJson())
-            onDone()
-        }
+    val tour =
+        StartupTour(
+            places = listOf(Place.ACCOUNTS, Place.TRANSACTIONS),
+            shown = { place, at -> reached("${place.name.lowercase()}-ready", at) },
+            done = {
+                writeText(output, reached.entries.joinToString(",", "{", "}\n") { [name, millis] -> "\"$name\":$millis" })
+                onDone()
+            },
+        )
+
+    fun reached(
+        milestone: String,
+        at: ComparableTimeMark = TimeSource.Monotonic.markNow(),
+    ) {
+        if (milestone in reached) return
+        val millis = (at - start).inWholeMilliseconds
+        reached[milestone] = millis
+        logger.i { "Startup: $milestone after ${millis}ms" }
     }
 
-    override fun accountToOpen(accounts: List<Account>): Account? {
-        val name = accountName ?: return null
-        return accounts.firstOrNull { it.name == name }
-            ?: error("Startup probe: no account named \"$name\" among ${accounts.size}")
+    private fun processStart(): ComparableTimeMark {
+        val age =
+            ProcessHandle
+                .current()
+                .info()
+                .startInstant()
+                .map { System.currentTimeMillis() - it.toEpochMilli() }
+                .orElse(0L)
+        return TimeSource.Monotonic.markNow() - age.milliseconds
     }
-
-    private fun toJson(): String =
-        reachedAt.entries.joinToString(",", "{", "}\n") { [milestone, millis] ->
-            "\"${milestone.name.lowercase().replace('_', '-')}\":$millis"
-        }
 
     companion object {
-        /** The probe the environment asks for, or null for a normal start. */
+        /** The probe that the environment asks for, or null for a normal start. */
         fun fromEnvironment(onDone: () -> Unit): DesktopStartupProbe? {
             val output = System.getenv("MM_STARTUP_PROBE")?.takeIf { it.isNotBlank() } ?: return null
-            return DesktopStartupProbe(Path(output), System.getenv("MM_STARTUP_PROBE_ACCOUNT")?.takeIf { it.isNotBlank() }, onDone)
+            return DesktopStartupProbe(Path(output), onDone)
         }
     }
 }

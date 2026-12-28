@@ -64,17 +64,6 @@ METRO_OPTIONS = {
     "warn-on-inject-annotation-placement": "true",
 }
 
-MOKKERY_OPTIONS = {
-    "annotations.copyToMock": "all",
-    "defaultMockMode": "strict",
-    "defaultVerifyMode": "soft",
-    "enableFirDiagnostics": "true",
-    "ignoreFinalMembers": "false",
-    "ignoreInlineMembers": "false",
-    "stubs.allowClassInheritance": "false",
-    "stubs.allowConcreteClassInstantiation": "false",
-}
-
 [
     (
         kt_compiler_plugin(
@@ -96,7 +85,6 @@ MOKKERY_OPTIONS = {
         ("compose", "androidx.compose.compiler.plugins.kotlin", "@maven_kmp//:kotlin_compose_compiler_plugin_embeddable", COMPOSE_OPTIONS),
         ("mappie", "mappie", "@maven_kmp//:mappie_compiler_plugin", MAPPIE_OPTIONS),
         ("metro", "dev.zacsweers.metro.compiler", "@maven_kmp//:metro_compiler", METRO_OPTIONS),
-        ("mokkery", "dev.mokkery", "@maven_kmp//:mokkery_plugin", MOKKERY_OPTIONS),
         ("serialization", "org.jetbrains.kotlinx.serialization", "@maven_kmp//:kotlin_serialization_compiler_plugin_embeddable", {}),
     ]
 ]

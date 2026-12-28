@@ -1,27 +1,30 @@
 package com.moneymanager.cli
 
 import com.github.ajalt.mordant.terminal.Terminal
+import com.moneymanager.files.isRegularFile
+import com.moneymanager.files.readText
 import com.moneymanager.terminal.Prompter
 import com.moneymanager.terminal.StderrRegion
+import kotlinx.io.files.Path
+
+private const val HOSTNAME_FILE = "/etc/hostname"
 
 /**
- * Talks to the person running `mm`. Prompts and messages go to stderr, so stdout stays the command's result
- * even when a prompt is answered; secrets come from the environment, stdin or a no-echo prompt, and are
- * never written anywhere. Everything goes through [stderr], so a message or prompt during a run with live
- * progress bars lands above them, or clears them while the person answers.
+ * What a person is told besides the result, and asked. It all goes through stderr, so stdout stays the result even when
+ * a question is answered. Secrets come from the environment, stdin or a prompt without echo, and are never written.
  */
 internal class Console(
     private val terminal: Terminal,
     private val readEnvvar: (String) -> String?,
-    /** `--vault-password-stdin`: the vault password is the first line of stdin, so stdin isn't the person. */
-    val vaultPasswordFromStdin: Boolean,
+    /** `--vault-password-stdin`: the first line of stdin is the password, so stdin isn't a person. */
+    private val vaultPasswordFromStdin: Boolean,
     private val quiet: Boolean,
-    private val stderr: StderrRegion = StderrRegion { terminal.rawPrint(it, stderr = true) },
+    private val stderr: StderrRegion,
 ) : Prompter {
-    private var stdinPassword: String? = null
-    private var stdinRead = false
+    private val stdinPassword: String? by lazy {
+        stderr.paused { terminal.readLineOrNull(hideInput = true) }?.trimEnd('\r', '\n')?.takeIf { it.isNotEmpty() }
+    }
 
-    /** True when there's a person at a terminal to answer prompts. Reading the vault password from stdin rules that out. */
     override val interactive: Boolean get() = !vaultPasswordFromStdin && terminal.terminalInfo.inputInteractive
 
     /** A message the person must see, even with `--quiet`. */
@@ -31,24 +34,18 @@ internal class Console(
         if (!quiet) error(message)
     }
 
-    /** The vault password given up front (`--vault-password-stdin`, then [VAULT_PASSWORD_ENV]), or null. */
-    fun suppliedVaultPassword(): String? {
-        if (vaultPasswordFromStdin) {
-            if (!stdinRead) {
-                stdinPassword =
-                    stderr
-                        .paused { terminal.readLineOrNull(hideInput = true) }
-                        ?.trimEnd('\r', '\n')
-                        ?.takeIf { it.isNotEmpty() }
-                stdinRead = true
-            }
-            return stdinPassword
-        }
-        return readEnvvar(VAULT_PASSWORD_ENV)?.takeIf { it.isNotEmpty() }
-    }
+    /** The password of the credentials file that was given up front, or null. */
+    fun suppliedVaultPassword(): String? =
+        if (vaultPasswordFromStdin) stdinPassword else readEnvvar(VAULT_PASSWORD_ENV)?.takeIf { it.isNotEmpty() }
 
-    /** The cloud database password from [REMOTE_PASSWORD_ENV] only, never asking. */
-    fun suppliedRemotePassword(): String? = readEnvvar(REMOTE_PASSWORD_ENV)?.takeIf { it.isNotEmpty() }
+    /** The password of the copy in the cloud from [CLOUD_PASSWORD_ENV], never asking. */
+    fun suppliedCloudPassword(): String? = readEnvvar(CLOUD_PASSWORD_ENV)?.takeIf { it.isNotEmpty() }
+
+    /** What this computer is called, unless a person named it in the app. Windows and some shells say, and Linux has a file. */
+    fun computersName(): String =
+        listOf("COMPUTERNAME", "HOSTNAME").firstNotNullOfOrNull { readEnvvar(it)?.takeIf(String::isNotBlank) }
+            ?: Path(HOSTNAME_FILE).takeIf(::isRegularFile)?.let { readText(it).trim() }?.takeIf { it.isNotEmpty() }
+            ?: "A computer"
 
     override suspend fun secret(label: String): String? = ask(label, hideInput = true)?.takeIf { it.isNotEmpty() }
 
@@ -57,7 +54,6 @@ internal class Console(
         default: String,
     ): String? = ask("$label [$default]", hideInput = false)?.trim()?.ifEmpty { default }
 
-    // An empty answer takes [default], and so does the end of input.
     override suspend fun confirm(
         label: String,
         default: Boolean,
@@ -88,7 +84,7 @@ internal class Console(
 
     companion object {
         const val VAULT_PASSWORD_ENV = "MM_VAULT_PASSWORD"
-        const val REMOTE_PASSWORD_ENV = "MM_REMOTE_PASSWORD"
+        const val CLOUD_PASSWORD_ENV = "MM_REMOTE_PASSWORD"
         const val MAX_ATTEMPTS = 3
     }
 }

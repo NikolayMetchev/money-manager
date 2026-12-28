@@ -1,0 +1,74 @@
+CREATE VIEW entity_merge AS
+SELECT decision_entity_merge.entity_id, into_entity_id, MAX(decision_entity_merge.decision_id) AS decision_id
+FROM decision_entity_merge JOIN decision_in_force ON decision_in_force.decision_id = decision_entity_merge.decision_id
+GROUP BY decision_entity_merge.entity_id;
+
+CREATE VIEW entity_name_pattern AS
+SELECT entity.kind, decision_entity_pattern.pattern, decision_entity_pattern.entity_id,
+    MAX(decision_entity_pattern.decision_id) AS decision_id
+FROM decision_entity_pattern
+JOIN decision_in_force ON decision_in_force.decision_id = decision_entity_pattern.decision_id
+JOIN entity ON entity.id = decision_entity_pattern.entity_id
+GROUP BY entity.kind, decision_entity_pattern.pattern;
+
+CREATE VIEW entity_name AS
+SELECT entity_record_entity.entity_id, said.name_key, said.name, said.fact_id
+FROM entity_record_name AS said
+JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+JOIN entity_record_entity ON entity_record_entity.entity_record_id = entity_record_fact.entity_record_id
+WHERE NOT EXISTS (
+    SELECT 1 FROM decision_entity_not_name AS refused
+    JOIN decision_in_force ON decision_in_force.decision_id = refused.decision_id
+    WHERE refused.entity_id = entity_record_entity.entity_id AND refused.name_key = said.name_key
+);
+
+CREATE VIEW entity_identifier AS
+SELECT entity_record_entity.entity_id, said.type_id, said.value, said.fact_id
+FROM entity_record_identifier AS said
+JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+JOIN entity_record_entity ON entity_record_entity.entity_record_id = entity_record_fact.entity_record_id
+WHERE NOT EXISTS (
+    SELECT 1 FROM decision_entity_not_identifier AS refused
+    JOIN decision_in_force ON decision_in_force.decision_id = refused.decision_id
+    WHERE refused.entity_id = entity_record_entity.entity_id
+        AND refused.type_id = said.type_id AND refused.value = said.value
+);
+
+CREATE VIEW account_owner AS
+SELECT owned.entity_id AS account_id, owner.entity_id AS person_id, said.fact_id
+FROM account_record_owner AS said
+JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
+JOIN active_entity_record AS account_record ON account_record.id = entity_record_fact.entity_record_id
+JOIN active_entity_record AS person_record ON person_record.id = said.person_record_id
+JOIN entity_record_entity AS owned ON owned.entity_record_id = account_record.id
+JOIN entity_record_entity AS owner ON owner.entity_record_id = person_record.id
+JOIN account ON account.id = owned.entity_id
+JOIN person ON person.id = owner.entity_id
+WHERE NOT EXISTS (
+    SELECT 1 FROM decision_account_not_owner AS refused
+    JOIN decision_in_force ON decision_in_force.decision_id = refused.decision_id
+    WHERE refused.account_id = owned.entity_id AND refused.person_id = owner.entity_id
+);
+
+CREATE VIEW account_through AS
+SELECT entity_record_entity.entity_id AS account_id, said.pattern, said.fact_id
+FROM account_record_through AS said
+JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
+JOIN active_entity_record ON active_entity_record.id = entity_record_fact.entity_record_id
+JOIN entity_record_entity ON entity_record_entity.entity_record_id = entity_record_fact.entity_record_id
+JOIN account ON account.id = entity_record_entity.entity_id
+WHERE NOT EXISTS (
+    SELECT 1 FROM decision_account_not_through AS refused
+    JOIN decision_in_force ON decision_in_force.decision_id = refused.decision_id
+    WHERE refused.account_id = entity_record_entity.entity_id AND refused.pattern = said.pattern
+);
+
+CREATE VIEW institution_entity_name AS
+SELECT decision_entity_institution_name.institution, decision_entity_institution_name.name_key,
+    entity.kind, decision_entity_institution_name.entity_id, MAX(decision_entity_institution_name.decision_id) AS decision_id
+FROM decision_entity_institution_name
+JOIN decision_in_force ON decision_in_force.decision_id = decision_entity_institution_name.decision_id
+JOIN entity ON entity.id = decision_entity_institution_name.entity_id
+GROUP BY decision_entity_institution_name.institution, decision_entity_institution_name.name_key, entity.kind;

@@ -1,0 +1,92 @@
+CREATE TABLE import_folder (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0)
+);
+
+CREATE TABLE import_folder_local (
+    folder_id INTEGER PRIMARY KEY NOT NULL,
+    device_id INTEGER NOT NULL,
+    path TEXT NOT NULL CHECK (length(path) > 0),
+    UNIQUE (device_id, path),
+    FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE,
+    FOREIGN KEY (device_id) REFERENCES device(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE import_folder_drive (
+    folder_id INTEGER PRIMARY KEY NOT NULL,
+    drive_id TEXT NOT NULL UNIQUE CHECK (length(drive_id) > 0),
+    FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE
+);
+
+CREATE TABLE import_folder_unasked (
+    folder_id INTEGER PRIMARY KEY NOT NULL,
+    FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE
+);
+
+CREATE TABLE import_folder_skipped (
+    folder_id INTEGER NOT NULL,
+    path TEXT NOT NULL CHECK (length(path) > 0 AND instr(path, char(92)) = 0),
+    PRIMARY KEY (folder_id, path),
+    FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE TABLE import_folder_account (
+    folder_id INTEGER NOT NULL,
+    path TEXT NOT NULL CHECK (instr(path, char(92)) = 0),
+    account_id INTEGER NOT NULL,
+    PRIMARY KEY (folder_id, path),
+    FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE,
+    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
+) WITHOUT ROWID;
+
+CREATE INDEX idx_import_folder_account ON import_folder_account(account_id);
+
+CREATE TABLE import_folder_file (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    folder_id INTEGER NOT NULL,
+    -- What stays the same when its content changes: its path in a local folder, or Drive's id for the file.
+    file_key TEXT NOT NULL CHECK (length(file_key) > 0),
+    -- Where it is inside the folder: '2026/bank.csv'.
+    path TEXT NOT NULL CHECK (length(path) > 0 AND instr(path, char(92)) = 0),
+    -- What tells whether it changed, without fetching it: its size and time, or Drive's own checksum.
+    version TEXT NOT NULL CHECK (length(version) > 0),
+    UNIQUE (folder_id, file_key),
+    FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE
+);
+
+CREATE TABLE import_folder_file_source (
+    file_id INTEGER PRIMARY KEY NOT NULL,
+    source_id INTEGER NOT NULL,
+    FOREIGN KEY (file_id) REFERENCES import_folder_file(id) ON DELETE CASCADE,
+    FOREIGN KEY (source_id) REFERENCES source_file(source_id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_import_folder_file_source ON import_folder_file_source(source_id);
+
+-- A file that was fetched and couldn't be read, so that it isn't fetched and read at every look. It is looked at again
+-- when its version, or what reads it, is another. One that a person left out is in import_folder_skipped.
+CREATE TABLE import_folder_not_added (
+    folder_id INTEGER NOT NULL,
+    file_key TEXT NOT NULL CHECK (length(file_key) > 0),
+    path TEXT NOT NULL CHECK (length(path) > 0 AND instr(path, char(92)) = 0),
+    version TEXT NOT NULL CHECK (length(version) > 0),
+    -- Of the file's bytes, by which it is known when it has been added some other way since.
+    checksum TEXT NOT NULL CHECK (length(checksum) = 64),
+    -- A checksum of the strategies, the account and the name that it was read with.
+    readers TEXT NOT NULL CHECK (length(readers) = 64),
+    reason TEXT NOT NULL CHECK (length(reason) > 0),
+    PRIMARY KEY (folder_id, file_key),
+    FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE TRIGGER folder_local_kind BEFORE INSERT ON import_folder_local
+WHEN EXISTS (SELECT 1 FROM import_folder_drive WHERE folder_id = new.folder_id)
+BEGIN
+    SELECT RAISE(ABORT, 'A folder cannot be local and on Drive');
+END;
+
+CREATE TRIGGER folder_drive_kind BEFORE INSERT ON import_folder_drive
+WHEN EXISTS (SELECT 1 FROM import_folder_local WHERE folder_id = new.folder_id)
+BEGIN
+    SELECT RAISE(ABORT, 'A folder cannot be local and on Drive');
+END;

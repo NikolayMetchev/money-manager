@@ -1,0 +1,2 @@
+CREATE INDEX idx_source_reading_strategy ON source_reading(strategy_id);
+CREATE INDEX idx_source_reading_account_account ON source_reading_account(account_id);

@@ -1,77 +1,42 @@
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
+# gazelle:kmp_export //app/presenter/ledger
 # gazelle:kmp_targets android web
 # gazelle:kmp_web_tests false
 # gazelle:kmp_android_host_tests false
 # gazelle:kmp_keep_dep //bazel/kmp/deps:compose_desktop_current_os jvmTest
 # gazelle:kmp_test_jvm_flags -Djava.awt.headless=true -Dskiko.test.harness=true
-# gazelle:kmp_test_flaky true
-# gazelle:kmp_device_test_srcs src/commonTest/kotlin
-# gazelle:kmp_device_test_resources src/commonTest/resources
 
 kmp_library(
     name = "foundation",
     android = True,
-    android_deps = [
-        "@maven_kmp//:androidx_compose_material3",
-        "@maven_kmp//:androidx_compose_material_icons_core",
-        "@maven_kmp//:androidx_compose_foundation_layout",
-    ],
-    android_srcs = glob(["src/androidMain/kotlin/**/*.kt"]),
+    android_deps = ["@maven_kmp//:androidx_compose_material3"],
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
-    js_deps = ["@maven_kmp//:compose_material_icons_core"],
-    jvm_android_srcs = glob(["src/jvmAndroidMain/kotlin/**/*.kt"]),
-    jvm_deps = [
-        "@maven_kmp//:kermit",
-        "@maven_kmp//:compose_material3_desktop",
-        "@maven_kmp//:compose_material_icons_core_desktop",
-        "@maven_kmp//:compose_foundation_layout_desktop",
-        "@maven_kmp//:compose_ui_desktop",
-        "@maven_kmp//:org_jetbrains_skiko_skiko",
-        "//utils/compose/filePicker",
-    ],
-    jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
-    metadata_deps = [
-        "@maven_kmp//:compose_material3",
-        "@maven_kmp//:compose_material_icons_core",
-    ],
-    plugins = [
-        "compose",
-        "serialization",
-    ],
+    js_deps = ["@maven_kmp//:compose_material3"],
+    jvm_deps = ["@maven_kmp//:compose_material3_desktop"],
+    metadata_deps = ["@maven_kmp//:compose_material3"],
+    plugins = ["compose"],
     visibility = ["//visibility:public"],
-    wasm_js_deps = ["@maven_kmp//:compose_material_icons_core"],
-    web_deps = [
-        "@maven_kmp//:compose_material3",
-        "@maven_kmp//:org_jetbrains_skiko_skiko",
-    ],
-    web_srcs = glob(["src/webMain/kotlin/**/*.kt"]),
+    wasm_js_deps = ["@maven_kmp//:compose_material3"],
     web_targets = [
         "wasmJs",
         "js",
     ],
+    exports = ["//app/presenter/ledger"],
     deps = [
-        "//app/importengineapi",
-        "//app/model/core",
-        "//app/model/csvstrategy",
-        "//app/model/reconciliation",
+        "//app/presenter/core",
+        "//app/presenter/parts",
         "//app/tasks",
-        "//utils/archive",
-        "//utils/bigdecimal",
-        "//utils/credentialvault",
-        "//utils/currency",
-        "//utils/localsettings",
+        "//app/ui/components",
+        "//utils/compose/navigation",
         "@maven_kmp//:androidx_compose_runtime",
-        "@maven_kmp//:androidx_navigation3_runtime",
-        "@maven_kmp//:androidx_savedstate",
+        "@maven_kmp//:androidx_compose_runtime_runtime_saveable",
         "@maven_kmp//:compose_foundation",
         "@maven_kmp//:compose_ui",
+        "@maven_kmp//:kermit",
         "@maven_kmp//:kotlinx_coroutines_core",
-        "@maven_kmp//:kotlinx_datetime",
-        "@maven_kmp//:kotlinx_serialization_core",
         "@maven_kmp//:org_jetbrains_compose_foundation_foundation_layout",
-        "@maven_kmp//:org_jetbrains_compose_ui_ui_text",
     ],
 )
 
@@ -79,55 +44,23 @@ kmp_test(
     name = "test",
     associate = ":foundation",
     common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
-    device_deps = [
-        "//app/model/core",
-        "//app/model/csvstrategy",
-        "//app/tasks",
-        "//bazel/kmp/deps:kotlin_test",
-        "//test/app/ui",
-        "//test/utils/credentialvault",
-        "//utils/credentialvault",
-        "@maven_kmp//:androidx_compose_material3",
-        "@maven_kmp//:androidx_compose_runtime",
-        "@maven_kmp//:androidx_compose_ui_test",
-        "@maven_kmp//:androidx_navigation3_runtime",
-        "@maven_kmp//:kotlinx_coroutines_core",
-        "@maven_kmp//:kotlinx_coroutines_test",
-        "@maven_kmp//:kotlinx_serialization_core",
-        "@maven_kmp//:kotlinx_serialization_json",
-        "@maven_kmp//:androidx_compose_foundation_layout",
-        "@maven_kmp//:compose_ui",
-    ],
-    device_manifest = "src/androidDeviceTest/AndroidManifest.xml",
-    device_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
-    flaky = True,
     jvm_deps = ["//bazel/kmp/deps:compose_desktop_current_os"],
     jvm_flags = [
         "-Djava.awt.headless=true",
         "-Dskiko.test.harness=true",
     ],
     keep_deps = ["//bazel/kmp/deps:compose_desktop_current_os"],
-    plugins = [
-        "compose",
-        "serialization",
-    ],
+    plugins = ["compose"],
     deps = [
-        "//app/model/core",
-        "//app/model/csvstrategy",
+        "//app/presenter/core",
+        "//app/presenter/parts",
         "//app/tasks",
+        "//app/ui/components",
         "//bazel/kmp/deps:kotlin_test",
-        "//test/app/ui",
-        "//test/utils/credentialvault",
-        "//utils/credentialvault",
         "@maven_kmp//:androidx_compose_runtime",
-        "@maven_kmp//:androidx_navigation3_runtime",
         "@maven_kmp//:compose_foundation_layout_desktop",
-        "@maven_kmp//:compose_material3_desktop",
         "@maven_kmp//:compose_ui_desktop",
         "@maven_kmp//:compose_ui_test_desktop",
         "@maven_kmp//:kotlinx_coroutines_core",
-        "@maven_kmp//:kotlinx_coroutines_test",
-        "@maven_kmp//:kotlinx_serialization_core",
-        "@maven_kmp//:kotlinx_serialization_json",
     ],
 )

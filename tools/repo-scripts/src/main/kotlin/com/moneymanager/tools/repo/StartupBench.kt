@@ -17,7 +17,7 @@ private const val TENTHS_PER_UNIT = 10
 private const val TENTHS_PER_UNIT_DOUBLE = 10.0
 
 /**
- * Startup benchmark for the desktop app, mm-jvm and native mm (#1254).
+ * Startup benchmark for the desktop app, mm-jvm and native mm (#1254), on the database that tools/sample-db writes.
  *
  * Each run gets a home of its own (HOME, USERPROFILE, APPDATA, LOCALAPPDATA, and -Duser.home for the JVM, which
  * otherwise reads the password database rather than HOME) holding a fresh copy of the benchmark database as its last
@@ -33,7 +33,7 @@ private const val TENTHS_PER_UNIT_DOUBLE = 10.0
  * The desktop app reports its milestones through the startup probe (MM_STARTUP_PROBE) and closes itself; on Linux it
  * needs a display (DISPLAY, e.g. Xvfb).
  */
-private const val BENCH_ACCOUNT = "Alex Current Account"
+private const val BENCH_ACCOUNT = "Monzo"
 private val VARIANT_FLAGS = mapOf("cache" to emptyList(), "nocache" to listOf("-XX:AOTMode=off"))
 private const val DESKTOP_TIMEOUT_S = 300L
 private const val CLI_TIMEOUT_S = 120L
@@ -227,7 +227,7 @@ private fun archName(): String {
 /** The part of `settings.json` the benchmark's home needs: the database the launchers open. */
 @Serializable
 internal class BenchSettings(
-    val lastDatabase: String,
+    @SerialName("v2.lastDatabase") val lastDatabase: String,
 )
 
 /** One line of the results: the shape `bazel/perf/record.sh` appends to `startup.jsonl` and `performance.html` graphs. */

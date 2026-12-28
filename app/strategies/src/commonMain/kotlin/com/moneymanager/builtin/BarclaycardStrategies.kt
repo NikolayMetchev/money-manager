@@ -1,204 +1,286 @@
 package com.moneymanager.builtin
 
-import com.moneymanager.builtin.StatementDefaults.QIF_STATEMENT_RECONCILE_WINDOW_SECONDS
-import com.moneymanager.builtin.StatementDefaults.STATEMENT_PLACEHOLDER_WINDOW
-import com.moneymanager.domain.model.CsvImportStrategyId
-import com.moneymanager.domain.model.CurrencyId
-import com.moneymanager.domain.model.csvstrategy.AmountMode
-import com.moneymanager.domain.model.csvstrategy.AmountParsingMapping
-import com.moneymanager.domain.model.csvstrategy.CsvImportStrategy
-import com.moneymanager.domain.model.csvstrategy.CsvStrategyConfig
-import com.moneymanager.domain.model.csvstrategy.CurrencyLookupMapping
-import com.moneymanager.domain.model.csvstrategy.DateTimeParsingMapping
-import com.moneymanager.domain.model.csvstrategy.DirectColumnMapping
-import com.moneymanager.domain.model.csvstrategy.HardCodedCurrencyMapping
-import com.moneymanager.domain.model.csvstrategy.HardCodedTimezoneMapping
-import com.moneymanager.domain.model.csvstrategy.TransferField
-import com.moneymanager.domain.model.ofx.OfxColumns
-import com.moneymanager.domain.model.rules.AccountNaming
-import com.moneymanager.domain.model.rules.AccountSide
+import com.moneymanager.domain.model.rules.AssetPart
+import com.moneymanager.domain.model.rules.Case
 import com.moneymanager.domain.model.rules.Condition
-import com.moneymanager.domain.model.rules.ConditionOp
-import com.moneymanager.domain.model.rules.Extraction
-import com.moneymanager.domain.model.rules.FeeRule
-import com.moneymanager.domain.model.rules.ForeignAmount
-import com.moneymanager.domain.model.rules.RuleAction
-import com.moneymanager.domain.model.rules.SettlementWindow
-import com.moneymanager.domain.model.rules.ValueExpr
-import kotlin.time.Instant
-import kotlin.uuid.Uuid
+import com.moneymanager.domain.model.rules.FileKind
+import com.moneymanager.domain.model.rules.LineIs
+import com.moneymanager.domain.model.rules.LinePart
+import com.moneymanager.domain.model.rules.Recognise
+import com.moneymanager.domain.model.rules.Rule
+import com.moneymanager.domain.model.rules.Sign
+import com.moneymanager.domain.model.rules.Strategy
+import com.moneymanager.domain.model.rules.Then
+import com.moneymanager.domain.model.rules.Value
+import com.moneymanager.domain.model.rules.named
+import com.moneymanager.domain.model.rules.text
 
-/** Built-in Barclaycard OFX and CSV strategies. */
-object BarclaycardStrategies {
-    private val barclaycardCsvStrategyId: Uuid = Uuid.parse("00000000-0000-0000-0000-00000000001c")
-
-    private val barclaycardOfxStrategyId: Uuid = Uuid.parse("00000000-0000-0000-0000-00000000001b")
-
-    private const val BARCLAYCARD_ACCOUNT = "Barclaycard"
-
-    /**
-     * A Barclaycard transaction's FITID: its posting date-time and a per-day counter (`20190722000000001`), which tells
-     * a Barclaycard export from another institution's OFX file.
-     */
-    private const val BARCLAYCARD_FITID = "^\\d{17}$"
-
-    /** A payment into the card (`Payment By Direct Debit`), which never says who paid. */
-    private const val BARCLAYCARD_PAYMENT = "(?i)^payment\\b"
-
-    /**
-     * A foreign spend's memo: the card, then the amount and currency it was made in, the currency as words and followed
-     * by the country (`1234/8.64 US DOLLAR UNITED STATES`).
-     */
-    private const val BARCLAYCARD_FOREIGN_MEMO = """^\d+/([\d.,]+) (\S.*)$"""
-
-    /** The sterling fee a foreign spend's memo ends with (`Transaction Fee £0.62`), included in the row's amount. */
-    private const val BARCLAYCARD_TRANSACTION_FEE = "Transaction Fee £([\\d.,]+)"
-
-    /**
-     * Built-in OFX strategy for Barclaycard's transaction downloads: one credit-card statement per file, in the
-     * currency its `CURDEF` names, dated by day. Downloads overlap (a month's partial file and its full one), so the
-     * FITID identifies a transaction across them. A payment into the card names no payer: a placeholder, which
-     * reconciles against the paying bank's own record of it, as American Express's does. Barclaycard writes a foreign
-     * spend's original amount and currency in the memo, the currency as words and followed by the country
-     * (`1234/8.10 EURO FRANCE`), not as OFX's `ORIGCURRENCY`: the currency resolves by its name (see `resolveAssetCode`).
-     * The non-sterling transaction fee follows it (`Transaction Fee £0.62`), already part of the sterling amount.
-     */
-    fun buildBarclaycardOfxStrategy(now: Instant): CsvImportStrategy {
-        val fieldMappings =
-            mapOf(
-                accountFromRules(TransferField.SOURCE_ACCOUNT),
-                accountFromRules(TransferField.TARGET_ACCOUNT),
-                TransferField.TIMESTAMP to
-                    DateTimeParsingMapping(
-                        fieldType = TransferField.TIMESTAMP,
-                        dateColumnName = OfxColumns.COL_DATE,
-                        dateFormat = "yyyy-MM-dd",
-                    ),
-                TransferField.DESCRIPTION to
-                    DirectColumnMapping(
-                        fieldType = TransferField.DESCRIPTION,
-                        value = ValueExpr.of(OfxColumns.COL_NAME),
-                    ),
-                TransferField.AMOUNT to
-                    AmountParsingMapping(
-                        fieldType = TransferField.AMOUNT,
-                        mode = AmountMode.SINGLE_COLUMN,
-                        amountColumnName = OfxColumns.COL_AMOUNT,
-                    ),
-                TransferField.CURRENCY to
-                    CurrencyLookupMapping(fieldType = TransferField.CURRENCY, value = ValueExpr.of(OfxColumns.COL_CURRENCY)),
-                TransferField.TIMEZONE to HardCodedTimezoneMapping(fieldType = TransferField.TIMEZONE, timezoneId = "UTC"),
-            )
-        val rules =
-            listOf(
-                attribute(OfxColumns.COL_FITID, "barclaycard-fitid", unique = true),
-                rule(
-                    RuleAction.Foreign(
-                        ForeignAmount(
-                            amount = ValueExpr(listOf(OfxColumns.COL_MEMO), Extraction(BARCLAYCARD_FOREIGN_MEMO, "$1")),
-                            currency = ValueExpr(listOf(OfxColumns.COL_MEMO), Extraction(BARCLAYCARD_FOREIGN_MEMO, "$2")),
-                        ),
-                    ),
-                    conditions = listOf(Condition(OfxColumns.COL_MEMO, ConditionOp.MATCHES, BARCLAYCARD_FOREIGN_MEMO)),
-                    name = "Foreign spend",
-                ),
-                rule(
-                    RuleAction.Fee(
-                        FeeRule(
-                            amount = ValueExpr(listOf(OfxColumns.COL_MEMO), Extraction(BARCLAYCARD_TRANSACTION_FEE, "$1")),
-                            includedInAmount = true,
-                        ),
-                    ),
-                    conditions = listOf(Condition(OfxColumns.COL_MEMO, ConditionOp.MATCHES, BARCLAYCARD_TRANSACTION_FEE)),
-                    name = "Transaction fee",
-                ),
-                // Negative = a purchase on the card; positive = a refund or a payment into it.
-                incomingWhenPositive(OfxColumns.COL_AMOUNT),
-                accounts(AccountSide.SOURCE, fixedNaming(OfxColumns.COL_DATE, BARCLAYCARD_ACCOUNT)),
-                accounts(
-                    AccountSide.TARGET,
-                    naming(OfxColumns.COL_NAME, pattern = BARCLAYCARD_PAYMENT, unidentified = true),
-                    AccountNaming(value = ValueExpr.of(OfxColumns.COL_NAME)),
-                ),
-            )
-        return CsvImportStrategy(
-            id = CsvImportStrategyId(barclaycardOfxStrategyId),
-            name = "Barclaycard (OFX)",
-            config =
-                CsvStrategyConfig(
-                    identificationColumns = OfxColumns.headers.toSet(),
-                    fieldMappings = fieldMappings,
-                    rules = rules,
-                    contentMatchRules = listOf(Condition(OfxColumns.COL_FITID, ConditionOp.MATCHES, BARCLAYCARD_FITID)),
-                    crossSourceReconcileWindow = SettlementWindow.Elapsed(QIF_STATEMENT_RECONCILE_WINDOW_SECONDS),
-                    placeholderReconcileWindow = STATEMENT_PLACEHOLDER_WINDOW,
-                ),
-            createdAt = now,
-            updatedAt = now,
-        )
-    }
-
-    /**
-     * Barclaycard's sterling CSV lists purchases as positive and payments to the card as negative.
-     * It has no FITID or running balance. Identical purchases on the same day are separate rows, so
-     * use the existing one-to-one all-fields dedupe for overlapping downloads.
-     */
-    fun buildBarclaycardCsvStrategy(
-        now: Instant,
-        currencyId: CurrencyId,
-    ): CsvImportStrategy {
-        val date = "Date"
-        val card = "Account/Card No"
-        val amount = "Amount"
-        val subcategory = "Subcategory"
-        val memo = "Memo"
-        // A tab or padding separates the merchant label from an additional description.
-        val merchant = ValueExpr.of(memo, extraction = Extraction("""^\s*(\S.*?)(?:\t| {2,}|$)""", "$1"))
-        return CsvImportStrategy(
-            id = CsvImportStrategyId(barclaycardCsvStrategyId),
+internal val BARCLAYCARD_CSV: Strategy
+    get() =
+        Strategy(
             name = "Barclaycard CSV",
-            config =
-                CsvStrategyConfig(
-                    identificationColumns = setOf(date, card, amount, subcategory, memo),
-                    fieldMappings =
-                        mapOf(
-                            accountFromRules(TransferField.SOURCE_ACCOUNT),
-                            accountFromRules(TransferField.TARGET_ACCOUNT),
-                            TransferField.TIMESTAMP to
-                                DateTimeParsingMapping(
-                                    fieldType = TransferField.TIMESTAMP,
-                                    dateColumnName = date,
-                                    dateFormat = "dd/MM/yyyy",
-                                ),
-                            TransferField.DESCRIPTION to DirectColumnMapping(fieldType = TransferField.DESCRIPTION, value = merchant),
-                            TransferField.AMOUNT to
-                                AmountParsingMapping(
-                                    fieldType = TransferField.AMOUNT,
-                                    mode = AmountMode.SINGLE_COLUMN,
-                                    amountColumnName = amount,
-                                ),
-                            TransferField.CURRENCY to HardCodedCurrencyMapping(fieldType = TransferField.CURRENCY, currencyId = currencyId),
-                            TransferField.TIMEZONE to HardCodedTimezoneMapping(fieldType = TransferField.TIMEZONE, timezoneId = "UTC"),
-                        ),
-                    rules =
-                        listOf(
-                            incomingWhen(Condition(amount, ConditionOp.NEGATIVE)),
-                            attribute(card, "barclaycard-card-number"),
-                            attribute(subcategory, "barclaycard-subcategory"),
-                            attribute(memo, "barclaycard-memo"),
-                            accounts(AccountSide.SOURCE, fixedNaming(card, BARCLAYCARD_ACCOUNT)),
-                            rule(
-                                RuleAction.Account(AccountSide.TARGET, AccountNaming(value = merchant, unidentified = true)),
-                                conditions = listOf(Condition(subcategory, ConditionOp.EQUALS, "Payment received")),
-                            ),
-                            accounts(AccountSide.TARGET, AccountNaming(value = merchant)),
-                        ),
-                    duplicateDateTolerance = SettlementWindow.Elapsed(0),
-                    crossSourceReconcileWindow = SettlementWindow.Elapsed(QIF_STATEMENT_RECONCILE_WINDOW_SECONDS),
-                    placeholderReconcileWindow = STATEMENT_PLACEHOLDER_WINDOW,
+            institution = "Barclaycard",
+            recognise =
+                Recognise(
+                    kind = FileKind.CSV,
+                    columns = listOf("Date", "Account/Card No", "Amount", "Subcategory", "Memo"),
                 ),
-            createdAt = now,
-            updatedAt = now,
+            rules =
+                listOf(
+                    Rule(
+                        name = "Nothing moved",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{Amount}"), sign = Sign.POSITIVE, not = true),
+                                Condition(value = text("{Amount}"), sign = Sign.NEGATIVE, not = true),
+                            ),
+                        then = Then(skip = text("Moves nothing")),
+                    ),
+                    Rule(
+                        name = "Merchant label",
+                        then =
+                            Then(
+                                set =
+                                    mapOf(
+                                        "merchant" to
+                                            Value.Cases(
+                                                read = text("{Memo}"),
+                                                cases = listOf(Case(matches = """^\s*(\S.*?)(?:\t| {2,}|$)""", gives = text("$1"))),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                    Rule(
+                        name = "Merchant purchase or refund",
+                        conditions =
+                            listOf(
+                                Condition(
+                                    value = text("{Subcategory}"),
+                                    isAny = listOf(text("Payment received")),
+                                    not = true,
+                                ),
+                            ),
+                        then = Then(lines = mapOf("other" to LinePart(account = named("{merchant}")))),
+                    ),
+                    Rule(
+                        then =
+                            Then(
+                                time = Value.Time(read = text("{Date}"), formats = listOf("dd/MM/yyyy")),
+                                description = text("{merchant}"),
+                                attributes =
+                                    mapOf(
+                                        "barclaycard-card-number" to text("{Account/Card No}"),
+                                        "Bank's category" to text("{Subcategory}"),
+                                        "barclaycard-memo" to text("{Memo}"),
+                                    ),
+                                lines =
+                                    mapOf(
+                                        "own" to
+                                            LinePart(
+                                                standing = LineIs.OWN,
+                                                account = named("Barclaycard"),
+                                                asset = AssetPart(currency = text("GBP")),
+                                                amount = text("-{Amount}"),
+                                            ),
+                                        "other" to LinePart(standing = LineIs.CLAIMED),
+                                    ),
+                            ),
+                    ),
+                ),
         )
-    }
-}
+
+internal val BARCLAYCARD_OFX: Strategy
+    get() =
+        Strategy(
+            name = "Barclaycard (OFX)",
+            institution = "Barclaycard",
+            recognise =
+                Recognise(
+                    kind = FileKind.OFX,
+                    columns =
+                        listOf(
+                            "Date",
+                            "Time",
+                            "UTC Offset",
+                            "User Date",
+                            "Amount",
+                            "Type",
+                            "FITID",
+                            "Reference",
+                            "Check Number",
+                            "Name",
+                            "Memo",
+                            "Currency",
+                            "Original Currency",
+                            "Exchange Rate",
+                            "Account ID",
+                            "Bank ID",
+                            "Account Type",
+                            "Institution",
+                        ),
+                    conditions = listOf(Condition(value = text("{FITID}"), matches = """^\d{17}$""")),
+                ),
+            rules =
+                listOf(
+                    Rule(
+                        name = "Nothing moved",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{Amount}"), sign = Sign.POSITIVE, not = true),
+                                Condition(value = text("{Amount}"), sign = Sign.NEGATIVE, not = true),
+                            ),
+                        then = Then(skip = text("Moves nothing")),
+                    ),
+                    Rule(
+                        name = "Foreign amount and fee",
+                        then =
+                            Then(
+                                set =
+                                    mapOf(
+                                        "foreign" to
+                                            Value.Cases(
+                                                read = text("{Memo}"),
+                                                cases = listOf(Case(matches = """^\d+/([\d.,]+) """, gives = text("$1"))),
+                                            ),
+                                        "currency" to
+                                            Value.Cases(
+                                                read = text("{Memo}"),
+                                                cases =
+                                                    listOf(
+                                                        Case(matches = """(?i)^\d+/[\d.,]+ EURO\b""", gives = text("EUR")),
+                                                        Case(
+                                                            matches = """(?i)^\d+/[\d.,]+ (?:U\.?S\.?|UNITED STATES) DOLLAR\b""",
+                                                            gives = text("USD"),
+                                                        ),
+                                                        Case(
+                                                            matches = """(?i)^\d+/[\d.,]+ (?:UK POUND|POUND STERLING)\b""",
+                                                            gives = text("GBP"),
+                                                        ),
+                                                        Case(matches = """(?i)^\d+/[\d.,]+ CANADIAN DOLLAR\b""", gives = text("CAD")),
+                                                        Case(matches = """(?i)^\d+/[\d.,]+ AUSTRALIAN DOLLAR\b""", gives = text("AUD")),
+                                                        Case(matches = """(?i)^\d+/[\d.,]+ NEW ZEALAND DOLLAR\b""", gives = text("NZD")),
+                                                        Case(matches = """(?i)^\d+/[\d.,]+ (?:JAPANESE YEN|YEN)\b""", gives = text("JPY")),
+                                                        Case(matches = """(?i)^\d+/[\d.,]+ SWISS FRANC\b""", gives = text("CHF")),
+                                                        Case(matches = """(?i)^\d+/[\d.,]+ (?:BULGARIAN LEV|LEV)\b""", gives = text("BGN")),
+                                                        Case(
+                                                            matches =
+                                                                """(?i)^\d+/[\d.,]+ """ +
+"""(?:POLISH ZLOTY|ZLOTY)\b""",
+                                                            gives = text("PLN"),
+                                                        ),
+                                                        Case(
+                                                            matches = """(?i)^\d+/[\d.,]+ (?:CZECH KORUNA|KORUNA)\b""",
+                                                            gives = text("CZK"),
+                                                        ),
+                                                        Case(
+                                                            matches = """(?i)^\d+/[\d.,]+ (?:SOUTH AFRICAN RAND|RAND)\b""",
+                                                            gives = text("ZAR"),
+                                                        ),
+                                                        Case(
+                                                            matches = """(?i)^\d+/[\d.,]+ (?:HONG KONG DOLLAR|HK DOLLAR)\b""",
+                                                            gives = text("HKD"),
+                                                        ),
+                                                        Case(matches = """(?i)^\d+/[\d.,]+ SINGAPORE DOLLAR\b""", gives = text("SGD")),
+                                                        Case(matches = """(?i)^\d+/[\d.,]+ (?:THAI BAHT|BAHT)\b""", gives = text("THB")),
+                                                        Case(
+                                                            matches =
+                                                                """(?i)^\d+/[\d.,]+ """ +
+"""(?:INDIAN RUPEE|RUPEE)\b""",
+                                                            gives = text("INR"),
+                                                        ),
+                                                    ),
+                                            ),
+                                        "fee" to
+                                            Value.Cases(
+                                                read = text("{Memo}"),
+                                                cases = listOf(Case(matches = """Transaction Fee £([\d.,]+)""", gives = text("$1"))),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                    Rule(
+                        name = "Foreign fee included in the card amount",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{fee}"), blank = false),
+                                Condition(value = text("{currency}"), blank = false),
+                            ),
+                        then =
+                            Then(
+                                lines =
+                                    mapOf(
+                                        "fee" to
+                                            LinePart(
+                                                standing = LineIs.FEE,
+                                                feeOf = "own",
+                                                asset = AssetPart(currency = text("{Currency}")),
+                                                amount = text("{fee}"),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                    Rule(
+                        name = "Foreign refund",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{foreign}"), blank = false),
+                                Condition(value = text("{currency}"), blank = false),
+                                Condition(value = text("{currency}"), isAny = listOf(text("{Currency}")), not = true),
+                                Condition(value = text("{Amount}"), sign = Sign.POSITIVE),
+                            ),
+                        then = Then(lines = mapOf("other" to LinePart(amount = text("-{foreign}")))),
+                    ),
+                    Rule(
+                        name = "Foreign purchase or refund",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{foreign}"), blank = false),
+                                Condition(value = text("{currency}"), blank = false),
+                                Condition(value = text("{currency}"), isAny = listOf(text("{Currency}")), not = true),
+                            ),
+                        then =
+                            Then(
+                                lines =
+                                    mapOf(
+                                        "own" to LinePart(exchanged = true),
+                                        "other" to
+                                            LinePart(
+                                                asset = AssetPart(currency = text("{currency}")),
+                                                exchanged = true,
+                                                amount = text("{foreign}"),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                    Rule(
+                        name = "Merchant purchase or refund",
+                        conditions = listOf(Condition(value = text("{Name}"), matches = """(?i)^payment\b""", not = true)),
+                        then = Then(lines = mapOf("other" to LinePart(account = named("{Name}")))),
+                    ),
+                    Rule(
+                        then =
+                            Then(
+                                time = Value.Time(read = text("{Date}"), formats = listOf("yyyy-MM-dd")),
+                                description = text("{Name}"),
+                                identifiers = mapOf("barclaycard-fitid" to text("{FITID}")),
+                                attributes =
+                                    mapOf(
+                                        "Foreign amount" to text("{foreign}"),
+                                        "Foreign fee" to text("{fee}"),
+                                        "Memo" to text("{Memo}"),
+                                    ),
+                                lines =
+                                    mapOf(
+                                        "own" to
+                                            LinePart(
+                                                standing = LineIs.OWN,
+                                                account = named("Barclaycard"),
+                                                asset = AssetPart(currency = text("{Currency}")),
+                                                amount = text("{Amount}"),
+                                            ),
+                                        "other" to LinePart(standing = LineIs.CLAIMED),
+                                    ),
+                            ),
+                    ),
+                ),
+        )

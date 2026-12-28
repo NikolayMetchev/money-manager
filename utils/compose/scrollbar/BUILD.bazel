@@ -8,7 +8,11 @@ load("//bazel/kmp:defs.bzl", "kmp_library")
 kmp_library(
     name = "scrollbar",
     android = True,
-    android_deps = ["@maven_kmp//:kotlinx_coroutines_android"],
+    android_deps = [
+        "@maven_kmp//:kotlinx_coroutines_android",
+        "@maven_kmp//:androidx_compose_foundation",
+        "@maven_kmp//:androidx_compose_ui",
+    ],
     android_srcs = glob(["src/androidMain/kotlin/**/*.kt"]),
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
     jvm_deps = ["@maven_kmp//:compose_ui_desktop"],

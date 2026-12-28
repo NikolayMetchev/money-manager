@@ -1,2 +1,0 @@
-insert:
-INSERT INTO relationship_type (name) VALUES (?);

@@ -1,28 +1,30 @@
-# gazelle:kmp_plugins serialization
+load("//bazel/kmp:defs.bzl", "kmp_library")
+
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
-# gazelle:kmp_forbid_deps //app/db/core //app/di/core //app/ui/core
-# gazelle:kmp_export //app/importengineapi
-# gazelle:kmp_export //app/model/apistrategy
-# gazelle:kmp_export //app/model/core
-# gazelle:kmp_export //app/model/csv
-# gazelle:kmp_export //app/model/passthrough
-# gazelle:kmp_export //app/model/repository/read
-# gazelle:kmp_export //utils/rest
-# gazelle:kmp_export @maven_kmp//:kotlinx_serialization_json
-# gazelle:kmp_export //app/tasks jvmMain
-
-load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+# gazelle:kmp_export //app/model/rules
+# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_jdk jvmMain
+# gazelle:kmp_keep_dep @maven_kmp//:cryptography_bigint jvmMain
+# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_jdk androidMain
+# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_openssl3_prebuilt nativeMain
+# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_webcrypto webMain
 
 kmp_library(
     name = "apiimporter",
     android = True,
+    android_deps = ["@maven_kmp//:cryptography_provider_jdk"],
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
-    forbidden_deps = [
-        "//app/db/core",
-        "//app/di/core",
-        "//app/ui/core",
+    jvm_deps = [
+        "@maven_kmp//:cryptography_bigint",
+        "@maven_kmp//:cryptography_provider_jdk",
     ],
+    keep_deps = [
+        "@maven_kmp//:cryptography_bigint",
+        "@maven_kmp//:cryptography_provider_jdk",
+        "@maven_kmp//:cryptography_provider_openssl3_prebuilt",
+        "@maven_kmp//:cryptography_provider_webcrypto",
+    ],
+    native_deps = ["@maven_kmp//:cryptography_provider_openssl3_prebuilt"],
     native_targets = [
         "linuxArm64",
         "linuxX64",
@@ -31,67 +33,31 @@ kmp_library(
     ],
     plugins = ["serialization"],
     visibility = ["//visibility:public"],
+    web_deps = ["@maven_kmp//:cryptography_provider_webcrypto"],
     web_targets = [
         "wasmJs",
         "js",
     ],
-    exports = [
-        "//app/importengineapi",
-        "//app/model/apistrategy",
-        "//app/model/core",
-        "//app/model/csv",
-        "//app/model/passthrough",
-        "//app/model/repository/read",
-        "//app/tasks",
-        "//utils/rest",
-        "@maven_kmp//:kotlinx_serialization_json",
-    ],
+    exports = ["//app/model/rules"],
     deps = [
-        "//app/model/accountmapping",
-        "//app/model/observation",
-        "//app/model/rules",
-        "//utils/bigdecimal",
-        "//utils/coroutines",
+        "//app/csvimporter",
+        "//app/db/core",
+        "//app/importengineapi",
+        "//app/importer",
+        "//app/model/core",
+        "//app/tasks",
+        "//utils/credentialvault",
+        "//utils/httpclient",
+        "//utils/rest",
+        "@maven_kmp//:cryptography_core",
+        "@maven_kmp//:cryptography_random",
         "@maven_kmp//:kermit",
         "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:kotlinx_serialization_core",
-        "@maven_kmp//:ktor_http",
-    ],
-)
-
-kmp_test(
-    name = "test",
-    android = True,
-    associate = ":apiimporter",
-    common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
-    forbidden_deps = [
-        "//app/db/core",
-        "//app/di/core",
-        "//app/ui/core",
-    ],
-    native_targets = [
-        "linuxArm64",
-        "linuxX64",
-        "macosArm64",
-        "mingwX64",
-    ],
-    plugins = ["serialization"],
-    web_targets = [
-        "wasmJs",
-        "js",
-    ],
-    deps = [
-        "//app/importengineapi",
-        "//app/model/accountmapping",
-        "//app/model/apistrategy",
-        "//app/model/core",
-        "//app/model/rules",
-        "//app/tasks",
-        "//bazel/kmp/deps:kotlin_test",
-        "//utils/bigdecimal",
-        "//utils/regex",
-        "@maven_kmp//:kotlinx_coroutines_core",
-        "@maven_kmp//:kotlinx_coroutines_test",
         "@maven_kmp//:kotlinx_serialization_json",
+        "@maven_kmp//:ktor_client_core",
+        "@maven_kmp//:ktor_http",
+        "@maven_kmp//:sqldelight_async_extensions",
     ],
 )

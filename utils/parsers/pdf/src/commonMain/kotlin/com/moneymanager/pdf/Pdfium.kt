@@ -123,7 +123,7 @@ internal abstract class Pdfium<H : Any> {
         page: H,
         number: Int,
     ): PdfPage {
-        val textPage = loadTextPage(page) ?: return PdfPage(number, emptyList())
+        val textPage = loadTextPage(page) ?: return PdfPage(number, emptyList(), tool = PDFIUM_TOOL)
         try {
             var visible = false
             val glyphs =
@@ -132,7 +132,7 @@ internal abstract class Pdfium<H : Any> {
                         if (!visible) visible = isVisibleText(textPage, index)
                     }
                 }
-            return PdfPage(number, glyphs, visible)
+            return PdfPage(number, glyphs, visible, PDFIUM_TOOL)
         } finally {
             closeTextPage(textPage)
         }

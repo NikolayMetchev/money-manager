@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"slices"
 	"sort"
 	"strings"
@@ -51,6 +52,8 @@ const (
 	// kmp_test_jvm_flags flag …: JVM flags for the JVM tests, Gradle's `systemProperty`s (headless Compose
 	// Desktop: -Djava.awt.headless=true -Dskiko.test.harness=true).
 	testJvmFlagsDirective = "kmp_test_jvm_flags"
+	// kmp_test_shard_count <n>: split the JVM, Android host and native tests' cases over n actions that run at once.
+	testShardCountDirective = "kmp_test_shard_count"
 	// kmp_test_flaky true: retry failing JVM tests, as the Compose modules' Gradle test-retry plugin does.
 	testFlakyDirective = "kmp_test_flaky"
 	// kmp_main_platform android: what a non-KMP module's `src/main` compiles for: the JVM (`kotlin("jvm")`, the
@@ -109,6 +112,7 @@ type kmpConfig struct {
 	testSize          string
 	testJvmFlags      []string
 	testFlaky         bool
+	testShardCount    int
 	noHostTests       bool
 	noWebTests        bool
 	mainPlatform      string // what src/main compiles for: "" (the JVM), "android" or "web" (kmp_main_platform)
@@ -139,6 +143,7 @@ func (c *kmpConfig) clone() *kmpConfig {
 	out.testSize = ""
 	out.testJvmFlags = nil
 	out.testFlaky = false
+	out.testShardCount = 0
 	out.noHostTests = false
 	out.noWebTests = false
 	out.mainPlatform = ""
@@ -163,7 +168,7 @@ func (*kmpLang) RegisterFlags(fs *flag.FlagSet, cmd string, c *config.Config) {
 func (*kmpLang) CheckFlags(fs *flag.FlagSet, c *config.Config) error { return nil }
 
 func (*kmpLang) KnownDirectives() []string {
-	return []string{generateDirective, targetsDirective, pluginsDirective, exportDirective, sqldelightPackageDirective, sqldelightDepDirective, lockFileDirective, keepDepDirective, generatedSrcsDirective, cinteropsDirective, testDataDirective, testSizeDirective, testJvmFlagsDirective, testFlakyDirective, androidHostTestsDirective, webTestsDirective, mainPlatformDirective, visibilityDirective, forbidDepsDirective, forbidReferenceDirective, allowReferenceDirective, deviceTestSrcsDirective, deviceTestResourcesDirective}
+	return []string{generateDirective, targetsDirective, pluginsDirective, exportDirective, sqldelightPackageDirective, sqldelightDepDirective, lockFileDirective, keepDepDirective, generatedSrcsDirective, cinteropsDirective, testDataDirective, testSizeDirective, testJvmFlagsDirective, testFlakyDirective, testShardCountDirective, androidHostTestsDirective, webTestsDirective, mainPlatformDirective, visibilityDirective, forbidDepsDirective, forbidReferenceDirective, allowReferenceDirective, deviceTestSrcsDirective, deviceTestResourcesDirective}
 }
 
 func (*kmpLang) Configure(c *config.Config, rel string, f *rule.File) {
@@ -216,6 +221,13 @@ func (*kmpLang) Configure(c *config.Config, rel string, f *rule.File) {
 				kc.testJvmFlags = append(kc.testJvmFlags, strings.Fields(d.Value)...)
 			case testFlakyDirective:
 				kc.testFlaky = strings.TrimSpace(d.Value) == "true"
+			case testShardCountDirective:
+				// Bazel's own limit.
+				if n, err := strconv.Atoi(strings.TrimSpace(d.Value)); err != nil || n < 1 || n > 50 {
+					log.Printf("%s: %s wants a number from 1 to 50, got %q", rel, testShardCountDirective, d.Value)
+				} else {
+					kc.testShardCount = n
+				}
 			case mainPlatformDirective:
 				switch v := strings.TrimSpace(d.Value); v {
 				case "android", "web":

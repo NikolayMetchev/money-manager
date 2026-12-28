@@ -37,7 +37,7 @@ internal object WebPdfium : PdfTextExtractor, PdfRenderer {
             val result = opened(extractPages(module, bytes.toInt8Array()))
             (0 until pageCount(result)).map { index ->
                 if (pageMissing(result, index)) throw PdfParseException("Page ${index + 1} can't be read")
-                PdfPage(index + 1, glyphs(pageNumbers(result, index)))
+                PdfPage(index + 1, glyphs(pageNumbers(result, index)), tool = WEB_PDFIUM_TOOL)
             }
         }
 

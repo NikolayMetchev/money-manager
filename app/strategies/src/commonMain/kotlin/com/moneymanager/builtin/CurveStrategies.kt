@@ -1,226 +1,296 @@
 package com.moneymanager.builtin
 
-import com.moneymanager.domain.model.CsvImportStrategyId
-import com.moneymanager.domain.model.WellKnownIds
-import com.moneymanager.domain.model.csvstrategy.AmountMode
-import com.moneymanager.domain.model.csvstrategy.AmountParsingMapping
-import com.moneymanager.domain.model.csvstrategy.AttributeAccountMatch
-import com.moneymanager.domain.model.csvstrategy.CsvImportStrategy
-import com.moneymanager.domain.model.csvstrategy.CsvStrategyConfig
-import com.moneymanager.domain.model.csvstrategy.CurrencyLookupMapping
-import com.moneymanager.domain.model.csvstrategy.DateTimeParsingMapping
-import com.moneymanager.domain.model.csvstrategy.DirectColumnMapping
-import com.moneymanager.domain.model.csvstrategy.HardCodedTimezoneMapping
-import com.moneymanager.domain.model.csvstrategy.TransferField
-import com.moneymanager.domain.model.rules.AccountNaming
-import com.moneymanager.domain.model.rules.AccountSide
+import com.moneymanager.domain.model.rules.AccountPart
+import com.moneymanager.domain.model.rules.AssetPart
 import com.moneymanager.domain.model.rules.Condition
-import com.moneymanager.domain.model.rules.ConditionOp
-import com.moneymanager.domain.model.rules.RuleAction
-import com.moneymanager.domain.model.rules.RuleValue
-import com.moneymanager.domain.model.rules.SettlementWindow
-import com.moneymanager.domain.model.rules.StrategyRule
-import com.moneymanager.domain.model.rules.ValueExpr
-import kotlin.time.Instant
-import kotlin.uuid.Uuid
+import com.moneymanager.domain.model.rules.FileKind
+import com.moneymanager.domain.model.rules.LineIs
+import com.moneymanager.domain.model.rules.LinePart
+import com.moneymanager.domain.model.rules.Recognise
+import com.moneymanager.domain.model.rules.Rule
+import com.moneymanager.domain.model.rules.Sign
+import com.moneymanager.domain.model.rules.Strategy
+import com.moneymanager.domain.model.rules.Then
+import com.moneymanager.domain.model.rules.Value
+import com.moneymanager.domain.model.rules.described
+import com.moneymanager.domain.model.rules.named
+import com.moneymanager.domain.model.rules.text
 
-/** Built-in Curve CSV strategy (a conduit: every card payment passes through it). */
-object CurveStrategies {
-    private val curveCsvStrategyId: Uuid = Uuid.parse("00000000-0000-0000-0000-00000000000a")
+/** How card statements write a payment through Curve: `CRV*Sainsburys`, `Refund: CRV*NATIONAL LOTTERY   London   GBR`. */
+private const val CURVE_THROUGH =
+    "(?i)^(?:Refund: |Refund reversal: |Cancellation: " +
+""")?CRV\*\s*(.+?)(?:\s{2,}.*)?$"""
 
-    /**
-     * The Curve conduit account. Matches [com.moneymanager.builtin.BuiltInPassThroughs.curve]'s
-     * conduitAccountName, so a Curve CSV row's chain (funding card -> Curve -> merchant) runs through the
-     * same account as the chain the pass-through detector builds from an underlying card's "CRV*<merchant>"
-     * row, letting cross-source reconciliation link the two. Every payment passes through, so it nets to zero.
-     */
-    private const val CURVE_CONDUIT_ACCOUNT = "Curve"
-
-    /**
-     * Names the placeholder that funds a Curve row: the card it names by its last four digits, which the
-     * export can't identify further. The engine reconciles it against that card's own statement where the
-     * card's import booked the same charge into Curve.
-     */
-    private fun curveFundingCards(): Array<AccountNaming> =
-        arrayOf(
-            naming("Card Last 4 Digits", trim = true, pattern = "^(\\S+)$", name = "$CURVE_FUNDING_CARD_PREFIX $1", unidentified = true),
-            naming("Card Last 4 Digits", name = CURVE_FUNDING_CARD_PREFIX, unidentified = true),
-        )
-
-    /** Prefix of the per-card placeholder accounts funding Curve rows ("Curve card 7721"). */
-    private const val CURVE_FUNDING_CARD_PREFIX = "Curve card"
-
-    /**
-     * Cross-source reconciliation window for the Curve CSV strategy. Curve's export stamps only a
-     * Created Date (no time), and a card authorisation can settle a day or two later, so allow 48h —
-     * still gated on an exact same-merchant-account + same amount + same currency match.
-     */
-    private const val CURVE_RECONCILE_WINDOW_SECONDS = 172_800L
-
-    /** Curve Cash, Curve's rewards balance, held in points ([CURVE_CASH_ASSET]) rather than money. */
-    private const val CURVE_CASH_ACCOUNT = "Curve Cash"
-
-    /** Where the Curve Cash points earned on a purchase come from. */
-    private const val CURVE_CASHBACK_ACCOUNT = "Curve Cashback"
-
-    /**
-     * Money Manager's code for Curve Cash points. Curve's export calls them `CPT`, which the crypto catalog
-     * already uses for an unrelated token, so a rule rewrites the export's code to this one.
-     */
-    private const val CURVE_CASH_ASSET = "CURVECASH"
-
-    /**
-     * Built-in strategy for Curve's transaction exports: the older "Transaction History <date>.csv" and the
-     * newer "Transactions <dates>.csv" that replaced it. Curve is a card aggregator: a Curve payment is
-     * forwarded to an underlying card, so each Curve row is the merchant-facing side of a movement whose
-     * funding side lives on the underlying card's statement.
-     *
-     * The two exports share no column, so the rules first gather what the mappings read under one name each
-     * (`Date`, `Time`, `Merchant`, `Amount`, `Currency`, `Card Last 4 Digits`) from whichever column the file
-     * has, and nothing identifies a file by its columns alone: every column is optional, and the file name
-     * (`Transaction History…` or `Transactions…`) picks the strategy.
-     *
-     * Every row but a Curve Cash one runs through [CURVE_CONDUIT_ACCOUNT] (the strategy's conduit) as the chain
-     * `Curve card <last 4> -> Curve -> merchant`, so Curve always nets to zero. The funding side is a
-     * placeholder per card. Where the card's own import booked the charge into Curve (its "CRV*<merchant>"
-     * pass-through, see [com.moneymanager.builtin.BuiltInPassThroughs.curve]), the two reconcile — by the
-     * card's `card-last4` attribute, or by the card's movement into Curve alone — and, in either import
-     * order, the card's record of the funding stays counted while this row's merchant leg, naming the real
-     * merchant, supersedes the card's guess at it.
-     *
-     * **Older export.** Its first column has a BLANK header (a running row index), which is otherwise unused.
-     * Amounts are the merchant-side amount and currency, always positive spends out of Curve, so there is
-     * deliberately no flip-on-positive. A foreign-currency row can't match the card's funding leg, so it stays
-     * funded by the placeholder, in its own currency.
-     *
-     * **Newer export.** It gives the amount the funding card was charged (`Txn Amount (Funding Card)`, which
-     * includes any Curve fee) alongside the merchant-side foreign spend, so the spend is booked in what the
-     * card paid: that is what the card statement's funding leg holds, foreign purchases included. The foreign
-     * spend and the fee are kept as attributes. Curve Cash rows have no card. Their amounts are points (`CPT`,
-     * booked as [CURVE_CASH_ASSET]):
-     *  - a row with no Type is points earned on a purchase: [CURVE_CASHBACK_ACCOUNT] -> [CURVE_CASH_ACCOUNT];
-     *  - a row paid with the "Curve Cash" card spends points: [CURVE_CASH_ACCOUNT] -> merchant.
-     */
-    fun buildCurveCsvStrategy(now: Instant): CsvImportStrategy {
-        val earned = listOf(Condition("Card Name", ConditionOp.EQUALS, "Curve Cash"), Condition("Type", ConditionOp.BLANK))
-        val curveCash = Condition("Card Name", ConditionOp.EQUALS, "Curve Cash")
-        val fieldMappings =
-            mapOf(
-                accountFromRules(TransferField.SOURCE_ACCOUNT),
-                accountFromRules(TransferField.TARGET_ACCOUNT),
-                TransferField.TIMESTAMP to
-                    DateTimeParsingMapping(
-                        fieldType = TransferField.TIMESTAMP,
-                        dateColumnName = "Date",
-                        dateFormat = "yyyy-MM-dd",
-                        timeColumnName = "Time",
-                        timeFormat = "HH:mm:ss",
-                    ),
-                TransferField.DESCRIPTION to
-                    DirectColumnMapping(fieldType = TransferField.DESCRIPTION, value = ValueExpr(listOf("Merchant"))),
-                TransferField.AMOUNT to
-                    AmountParsingMapping(
-                        fieldType = TransferField.AMOUNT,
-                        mode = AmountMode.SINGLE_COLUMN,
-                        amountColumnName = "Amount",
-                    ),
-                TransferField.CURRENCY to
-                    CurrencyLookupMapping(fieldType = TransferField.CURRENCY, value = ValueExpr(listOf("Currency"))),
-                TransferField.TIMEZONE to HardCodedTimezoneMapping(fieldType = TransferField.TIMEZONE, timezoneId = "UTC"),
-            )
-        val rules =
-            listOf(
-                // One name for what each export keeps under its own column. The older export has no time, so
-                // its rows take the default one.
-                setFrom("Date", "Date (YYYY-MM-DD as UTC)", "Created Date"),
-                setFrom("Time", "Time (HH:MM:SS as UTC)"),
-                setFrom("Merchant", "Merchant", "Merchant Name"),
-                setFrom("Amount", "Txn Amount (Funding Card)", "Txn Amount"),
-                setFrom("Currency", "Txn Currency (Funding Card)", "Txn Currency"),
-                // CPT is Curve's own name for its points here, so this is no alias: other sources' CPT is another asset.
-                rule(
-                    RuleAction.SetValue("Currency", RuleValue.constant(CURVE_CASH_ASSET)),
-                    conditions = listOf(Condition("Currency", ConditionOp.EQUALS, "CPT")),
-                ),
-                setFrom("Card Last 4 Digits", "Card Last 4 Digits", "Funding Card Last 4 Digits"),
-                attribute("Card Last 4 Digits", "curve-funding-card"),
-                attribute("Merchant MCC Code", "curve-mcc"),
-                attribute("Card Name", "curve-card-name"),
-                attribute("Category", "curve-category"),
-                attribute("Fees", "curve-fee"),
-                attribute("Txn Amount (Foreign Spend)", "curve-foreign-amount"),
-                attribute("Txn Currency (Foreign Spend)", "curve-foreign-currency"),
-                attribute("Notes", "curve-notes"),
-                accounts(AccountSide.SOURCE, fixedNaming("Merchant", CURVE_CASHBACK_ACCOUNT), conditions = earned),
-                accounts(AccountSide.SOURCE, fixedNaming("Merchant", CURVE_CASH_ACCOUNT), conditions = listOf(curveCash)),
-                accounts(AccountSide.SOURCE, *curveFundingCards()),
-                accounts(AccountSide.TARGET, fixedNaming("Merchant", CURVE_CASH_ACCOUNT), conditions = earned),
-                // Merchant account, looked up/created from the clean merchant name; persisted account mappings
-                // apply, so a user can normalise Curve's names onto their own merchant accounts.
-                accounts(AccountSide.TARGET, naming("Merchant")),
-                rule(
-                    RuleAction.ThroughConduit(CURVE_CONDUIT_ACCOUNT),
-                    conditions = listOf(Condition("Card Name", ConditionOp.NOT_EQUALS, "Curve Cash")),
-                ),
-            )
-        return CsvImportStrategy(
-            id = CsvImportStrategyId(curveCsvStrategyId),
+/**
+ * Curve's transaction export (`Transactions <dates>.csv`). Curve is a card that passes each payment on to another card, so a
+ * row is money passing through the account "Curve": the card it names by its last four digits pays Curve, and Curve pays the
+ * merchant, in what the card was charged (`Txn Amount (Funding Card)`, a Curve fee included). Those are the record's four
+ * lines, in the order the money moved: the card, Curve in, Curve out, the merchant. The card's own statement writes the same
+ * payment `CRV*<merchant>`, which Curve's account gives as its way of writing money through it, so the card's claim is met
+ * by Curve's record, and Curve names the merchant. Four digits don't name an account: until a person says whose card it is,
+ * or the card's statement meets the record, the card's side waits on Unidentified.
+ *
+ * Curve Cash, Curve's rewards, is a balance of points (`CPT`, Curve's own code) on the account "Curve Cash", and never passes
+ * through Curve: a row with no `Type` earns points from Curve Cashback, and one paid with the Curve Cash card spends them on
+ * the merchant. What was spent abroad, in what currency, and Curve's fee are kept as details. Times are UTC. The export has no
+ * transaction id, and overlapping exports repeat a row exactly, so its time, card, amount, merchant and type identify it:
+ * Curve Cash spent and given back in the same second differ only by type. A row of nothing, a card checked for £0, moves
+ * nothing.
+ */
+internal val CURVE_CSV: Strategy
+    get() =
+        Strategy(
             name = "Curve CSV",
-            config =
-                CsvStrategyConfig(
-                    identificationColumns = emptySet(),
-                    optionalColumns = CURVE_COLUMNS,
-                    fieldMappings = fieldMappings,
-                    rules = rules,
-                    // What picks the strategy, as no column does: Curve's column sets are disjoint from every other
-                    // strategy's, so only a file named like a Curve export can reach it.
-                    fileNamePattern = "^(Transaction History|Transactions)",
-                    crossSourceReconcileWindow = SettlementWindow.Elapsed(CURVE_RECONCILE_WINDOW_SECONDS),
-                    // Reconcile each spend against the funding leg on the account whose card-last4 attribute
-                    // matches this column, so a Curve charge isn't double-counted against the underlying card's
-                    // own import.
-                    fundingAttributeMatch =
-                        AttributeAccountMatch(
-                            column = "Card Last 4 Digits",
-                            attributeTypeName = WellKnownIds.ACCOUNT_CARD_LAST4_ATTR_TYPE_NAME,
+            institution = "Curve",
+            recognise =
+                Recognise(
+                    kind = FileKind.CSV,
+                    columns =
+                        listOf(
+                            "Export Format",
+                            "Date (YYYY-MM-DD as UTC)",
+                            "Time (HH:MM:SS as UTC)",
+                            "Merchant",
+                            "Txn Amount (Funding Card)",
+                            "Txn Currency (Funding Card)",
+                            "Txn Amount (Foreign Spend)",
+                            "Txn Currency (Foreign Spend)",
+                            "Card Name",
+                            "Card Last 4 Digits",
+                            "Type",
+                            "Category",
+                            "Notes",
+                            "Fees",
                         ),
                 ),
-            createdAt = now,
-            updatedAt = now,
+            rules =
+                listOf(
+                    Rule(
+                        name = "Nothing moved",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{Txn Amount (Funding Card)}"), sign = Sign.POSITIVE, not = true),
+                                Condition(value = text("{Txn Amount (Funding Card)}"), sign = Sign.NEGATIVE, not = true),
+                            ),
+                        then = Then(skip = text("Moves nothing")),
+                    ),
+                    Rule(
+                        then =
+                            Then(
+                                time =
+                                    Value.Time(
+                                        read = text("{Date (YYYY-MM-DD as UTC)} {Time (HH:MM:SS as UTC)}"),
+                                        formats = listOf("yyyy-MM-dd HH:mm:ss"),
+                                        zone = text("UTC"),
+                                    ),
+                                description = text("{Merchant}"),
+                                identifiers =
+                                    mapOf(
+                                        "Curve row" to
+                                            text(
+                                                "{Date (YYYY-MM-DD as UTC)} {Time (HH:MM:SS as UTC)} {Card Last " +
+                                                    "4 Digits} {Txn Amount (Funding Card)} {Merchant} {Type}",
+                                            ),
+                                    ),
+                                attributes =
+                                    mapOf(
+                                        "Curve card" to text("{Card Name}"),
+                                        "Bank's category" to text("{Category}"),
+                                        "Notes" to text("{Notes}"),
+                                        "Curve fee" to text("{Fees}"),
+                                        "Foreign amount" to text("{Txn Amount (Foreign Spend)}"),
+                                        "Foreign currency" to text("{Txn Currency (Foreign Spend)}"),
+                                    ),
+                            ),
+                    ),
+                    Rule(
+                        name = "Curve Cash earned",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{Card Name}"), isAny = listOf(text("Curve Cash"))),
+                                Condition(value = text("{Type}"), blank = true),
+                            ),
+                        then =
+                            Then(
+                                lines =
+                                    mapOf(
+                                        "own" to
+                                            LinePart(
+                                                standing = LineIs.OWN,
+                                                account = named("Curve Cash"),
+                                                asset =
+                                                    AssetPart(
+                                                        name = text("Curve Cash"),
+                                                        ids = mapOf("Curve asset code" to text("CPT")),
+                                                    ),
+                                                amount = text("{Txn Amount (Funding Card)}"),
+                                            ),
+                                        "other" to
+                                            LinePart(
+                                                standing = LineIs.CLAIMED,
+                                                account = named("Curve Cashback"),
+                                                amount = text("-{Txn Amount (Funding Card)}"),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                    Rule(
+                        name = "Curve Cash spent",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{Card Name}"), isAny = listOf(text("Curve Cash"))),
+                                Condition(value = text("{Type}"), blank = false),
+                            ),
+                        then =
+                            Then(
+                                lines =
+                                    mapOf(
+                                        "own" to
+                                            LinePart(
+                                                standing = LineIs.OWN,
+                                                account = named("Curve Cash"),
+                                                asset =
+                                                    AssetPart(
+                                                        name = text("Curve Cash"),
+                                                        ids = mapOf("Curve asset code" to text("CPT")),
+                                                    ),
+                                                amount = text("-{Txn Amount (Funding Card)}"),
+                                            ),
+                                        "other" to
+                                            LinePart(
+                                                standing = LineIs.CLAIMED,
+                                                account = named("{Merchant}"),
+                                                amount = text("{Txn Amount (Funding Card)}"),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                    Rule(
+                        name = "A card payment through Curve",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{Card Name}"), isAny = listOf(text("Curve Cash")), not = true),
+                            ),
+                        then =
+                            Then(
+                                lines =
+                                    mapOf(
+                                        "card" to
+                                            LinePart(
+                                                standing = LineIs.CLAIMED,
+                                                account = described(AccountPart(cardLastFour = text("{Card Last 4 Digits}"))),
+                                                asset = AssetPart(currency = text("{Txn Currency (Funding Card)}")),
+                                                amount = text("-{Txn Amount (Funding Card)}"),
+                                            ),
+                                        "in" to
+                                            LinePart(
+                                                standing = LineIs.OWN,
+                                                account = described(AccountPart(name = text("Curve"), through = listOf(CURVE_THROUGH))),
+                                                asset = AssetPart(currency = text("{Txn Currency (Funding Card)}")),
+                                                amount = text("{Txn Amount (Funding Card)}"),
+                                            ),
+                                        "out" to
+                                            LinePart(
+                                                standing = LineIs.OWN,
+                                                account = named("Curve"),
+                                                asset = AssetPart(currency = text("{Txn Currency (Funding Card)}")),
+                                                amount = text("-{Txn Amount (Funding Card)}"),
+                                            ),
+                                        "shop" to
+                                            LinePart(
+                                                standing = LineIs.CLAIMED,
+                                                account = named("{Merchant}"),
+                                                asset = AssetPart(currency = text("{Txn Currency (Funding Card)}")),
+                                                amount = text("{Txn Amount (Funding Card)}"),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                ),
+            order = listOf("card", "in", "out", "shop"),
         )
-    }
 
-    /** `column` set to the first non-blank of [from]. */
-    private fun setFrom(
-        column: String,
-        vararg from: String,
-    ): StrategyRule = rule(RuleAction.SetValue(column, RuleValue.read(from.first(), *from.drop(1).toTypedArray())))
-
-    /** Every column of Curve's two exports (the older one's first column has a blank header). */
-    private val CURVE_COLUMNS =
-        setOf(
-            // Older "Transaction History" export.
-            "",
-            "Created Date",
-            "Merchant Name",
-            "Funding Card Last 4 Digits",
-            "Merchant MCC Code",
-            "Txn Currency",
-            "Txn Amount",
-            // Newer "Transactions" export.
-            "Export Format",
-            "Date (YYYY-MM-DD as UTC)",
-            "Time (HH:MM:SS as UTC)",
-            "Merchant",
-            "Txn Amount (Funding Card)",
-            "Txn Currency (Funding Card)",
-            "Txn Amount (Foreign Spend)",
-            "Txn Currency (Foreign Spend)",
-            "Card Name",
-            "Card Last 4 Digits",
-            "Type",
-            "Category",
-            "Notes",
-            "Fees",
+/**
+ * Curve's older export (`Transaction History <date>.csv`), which the newer one replaced: dated without a time, in the
+ * merchant's amount and currency, and with no Curve Cash. Each row passes through the account "Curve" as in [CURVE_CSV]. Its
+ * first column, a running row number with no heading, changes between exports, so the rest of the row identifies it.
+ */
+internal val CURVE_HISTORY_CSV: Strategy
+    get() =
+        Strategy(
+            name = "Curve Transaction History CSV",
+            institution = "Curve",
+            recognise =
+                Recognise(
+                    kind = FileKind.CSV,
+                    columns =
+                        listOf(
+                            "Created Date",
+                            "Merchant Name",
+                            "Funding Card Last 4 Digits",
+                            "Merchant MCC Code",
+                            "Txn Currency",
+                            "Txn Amount",
+                        ),
+                ),
+            rules =
+                listOf(
+                    Rule(
+                        name = "Nothing moved",
+                        conditions =
+                            listOf(
+                                Condition(value = text("{Txn Amount}"), sign = Sign.POSITIVE, not = true),
+                                Condition(value = text("{Txn Amount}"), sign = Sign.NEGATIVE, not = true),
+                            ),
+                        then = Then(skip = text("Moves nothing")),
+                    ),
+                    Rule(
+                        then =
+                            Then(
+                                time = Value.Time(read = text("{Created Date}"), formats = listOf("yyyy-MM-dd")),
+                                description = text("{Merchant Name}"),
+                                identifiers =
+                                    mapOf(
+                                        "Curve history row" to
+                                            text(
+                                                "{Created Date} {Funding Card Last 4 Digits} {Txn Currency} {Txn " +
+                                                    "Amount} {Merchant Name}",
+                                            ),
+                                    ),
+                                attributes = mapOf("Merchant category code" to text("{Merchant MCC Code}")),
+                                lines =
+                                    mapOf(
+                                        "card" to
+                                            LinePart(
+                                                standing = LineIs.CLAIMED,
+                                                account = described(AccountPart(cardLastFour = text("{Funding Card Last 4 Digits}"))),
+                                                asset = AssetPart(currency = text("{Txn Currency}")),
+                                                amount = text("-{Txn Amount}"),
+                                            ),
+                                        "in" to
+                                            LinePart(
+                                                standing = LineIs.OWN,
+                                                account = described(AccountPart(name = text("Curve"), through = listOf(CURVE_THROUGH))),
+                                                asset = AssetPart(currency = text("{Txn Currency}")),
+                                                amount = text("{Txn Amount}"),
+                                            ),
+                                        "out" to
+                                            LinePart(
+                                                standing = LineIs.OWN,
+                                                account = named("Curve"),
+                                                asset = AssetPart(currency = text("{Txn Currency}")),
+                                                amount = text("-{Txn Amount}"),
+                                            ),
+                                        "shop" to
+                                            LinePart(
+                                                standing = LineIs.CLAIMED,
+                                                account = named("{Merchant Name}"),
+                                                asset = AssetPart(currency = text("{Txn Currency}")),
+                                                amount = text("{Txn Amount}"),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                ),
+            order = listOf("card", "in", "out", "shop"),
         )
-}

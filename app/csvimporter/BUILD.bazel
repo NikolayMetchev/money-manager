@@ -1,84 +1,56 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_export //app/model/rules
+# gazelle:kmp_export //app/importer
+# gazelle:kmp_keep_dep //utils/sqlite3/web webMain
 # gazelle:kmp_keep_dep @maven_kmp//:androidx_test_runner androidDeviceTest
-# gazelle:kmp_forbid_deps //app/db/core //app/di/core //app/ui/core
-# gazelle:kmp_export //app/importengineapi
-# gazelle:kmp_export //app/importfilesource/core
-# gazelle:kmp_export //app/model/accountmapping
-# gazelle:kmp_export //app/model/core
-# gazelle:kmp_export //app/model/csv
-# gazelle:kmp_export //app/model/csvstrategy
-# gazelle:kmp_export //app/model/importdirectory
-# gazelle:kmp_export //app/model/passthrough
-# gazelle:kmp_export //app/model/qif
-# gazelle:kmp_export //app/model/repository/read
-# gazelle:kmp_export @maven_kmp//:kotlinx_coroutines_core
-# gazelle:kmp_export //app/tasks jvmMain
-# gazelle:kmp_export //utils/parsers/csv
-# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_jdk jvmMain
-# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_openssl3_prebuilt nativeMain
-# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_jdk androidMain
-# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_webcrypto webMain
-
-load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 kmp_library(
     name = "csvimporter",
     android = True,
-    android_deps = ["@maven_kmp//:cryptography_provider_jdk"],
     android_srcs = glob(["src/androidMain/kotlin/**/*.kt"]),
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
-    forbidden_deps = [
-        "//app/db/core",
-        "//app/di/core",
-        "//app/ui/core",
-    ],
-    jvm_android_srcs = glob(["src/jvmAndroidMain/kotlin/**/*.kt"]),
-    jvm_deps = [
-        "@maven_kmp//:cryptography_provider_jdk",
-        "@maven_kmp//:org_xerial_sqlite_jdbc",
-    ],
+    jvm_deps = ["@maven_kmp//:org_xerial_sqlite_jdbc"],
     jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
-    keep_deps = [
-        "@maven_kmp//:cryptography_provider_jdk",
-        "@maven_kmp//:cryptography_provider_openssl3_prebuilt",
-        "@maven_kmp//:cryptography_provider_webcrypto",
-    ],
-    native_deps = ["@maven_kmp//:cryptography_provider_openssl3_prebuilt"],
+    keep_deps = ["//utils/sqlite3/web"],
+    native_deps = ["//utils/sqlite3"],
+    native_srcs = glob(["src/nativeMain/kotlin/**/*.kt"]),
     native_targets = [
         "linuxArm64",
         "linuxX64",
         "macosArm64",
         "mingwX64",
     ],
-    non_jvm_srcs = glob(["src/nonJvmMain/kotlin/**/*.kt"]),
     visibility = ["//visibility:public"],
-    web_deps = ["@maven_kmp//:cryptography_provider_webcrypto"],
+    web_deps = [
+        "//utils/sqlite3/web",
+        "@maven_kmp//:kotlinx_browser",
+    ],
+    web_srcs = glob(["src/webMain/kotlin/**/*.kt"]),
     web_targets = [
         "wasmJs",
         "js",
     ],
     exports = [
-        "//app/importengineapi",
-        "//app/importfilesource/core",
-        "//app/model/accountmapping",
-        "//app/model/core",
-        "//app/model/csv",
-        "//app/model/csvstrategy",
-        "//app/model/importdirectory",
-        "//app/model/passthrough",
-        "//app/model/qif",
-        "//app/model/repository/read",
-        "//app/tasks",
-        "//utils/parsers/csv",
-        "@maven_kmp//:kotlinx_coroutines_core",
+        "//app/importer",
+        "//app/model/rules",
     ],
     deps = [
-        "//app/model/observation",
-        "//app/model/ofx",
-        "//app/model/rules",
+        "//app/db/core",
+        "//app/db/schema/sources",
+        "//app/importengineapi",
+        "//app/importfilesource/core",
+        "//app/importfilesource/localfolder",
+        "//app/model/core",
+        "//app/observationmatcher",
+        "//app/remotestorage/googledrive",
+        "//app/strategies",
+        "//app/tasks",
         "//utils/bigdecimal",
         "//utils/coroutines",
+        "//utils/parsers/csv",
         "//utils/parsers/ofx",
         "//utils/parsers/pdf",
         "//utils/parsers/qif",
@@ -86,9 +58,10 @@ kmp_library(
         "//utils/regex",
         "@maven_kmp//:cryptography_core",
         "@maven_kmp//:kermit",
+        "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_datetime",
-        "@maven_kmp//:kotlinx_serialization_core",
         "@maven_kmp//:kotlinx_serialization_json",
+        "@maven_kmp//:sqldelight_async_extensions",
     ],
 )
 
@@ -99,45 +72,55 @@ kmp_test(
     common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
     device_deps = [
         "//bazel/kmp/deps:kotlin_test",
-        "@maven_kmp//:androidx_test_runner",
         "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:androidx_test_runner",
     ],
     device_srcs = glob(["src/androidDeviceTest/kotlin/**/*.kt"]),
-    forbidden_deps = [
+    jvm_deps = [
+        "@maven_kmp//:poi_ooxml",
+        "@maven_kmp//:org_xerial_sqlite_jdbc",
         "//app/db/core",
-        "//app/di/core",
-        "//app/ui/core",
+        "//test/utils/credentialvault",
+        "//utils/credentialvault",
+        "@maven_kmp//:sqldelight_async_extensions",
+        "//app/importfilesource/core",
+        "//app/remotestorage/core",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "//test/app/db",
+        "//app/strategycatalog",
+        "//app/importer",
+        "//test/app/db/read",
+        "//app/db/writer:writer_for_tests",
     ],
-    jvm_deps = ["//app/importfilesource/core"],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     keep_deps = ["@maven_kmp//:androidx_test_runner"],
+    native_srcs = glob(["src/nativeTest/kotlin/**/*.kt"]),
     native_targets = [
         "linuxArm64",
         "linuxX64",
         "macosArm64",
         "mingwX64",
     ],
+    plugins = ["serialization"],
+    web_srcs = glob(["src/webTest/kotlin/**/*.kt"]),
     web_targets = [
         "wasmJs",
         "js",
     ],
     deps = [
+        "//app/apiimporter",
         "//app/importengineapi",
-        "//app/model/accountmapping",
         "//app/model/core",
-        "//app/model/csv",
-        "//app/model/csvstrategy",
-        "//app/model/ofx",
-        "//app/model/passthrough",
-        "//app/model/qif",
-        "//app/model/repository/read",
         "//app/model/rules",
         "//app/strategies",
         "//bazel/kmp/deps:kotlin_test",
         "//utils/bigdecimal",
+        "//utils/parsers/pdf",
         "//utils/regex",
-        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:cryptography_core",
         "@maven_kmp//:kotlinx_coroutines_test",
         "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:kotlinx_serialization_core",
+        "@maven_kmp//:kotlinx_serialization_json",
     ],
 )

@@ -80,3 +80,13 @@ fun writeAtomically(
 }
 
 private const val TEMP_SUFFIX_RADIX = 36
+
+/** [name] with a number before its ending, so that a file doesn't take the place of another: `a.csv`, `a (2).csv`. */
+fun freeName(
+    name: String,
+    taken: (String) -> Boolean,
+): String {
+    if (!taken(name)) return name
+    val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
+    return generateSequence(2) { it + 1 }.map { "${name.substring(0, dot)} ($it)${name.substring(dot)}" }.first { !taken(it) }
+}

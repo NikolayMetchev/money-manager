@@ -3,9 +3,11 @@ package com.moneymanager.tui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import com.jakewharton.mosaic.layout.KeyEvent
 import com.moneymanager.terminal.Prompter
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -43,9 +45,9 @@ data class Info(
 )
 
 /**
- * The TUI's [Prompter]: each question opens a dialog and waits for its answer, so the code that asks (the vault
+ * The terminal's [Prompter]: each question opens a dialog and waits for its answer, so the code that asks (the vault
  * unlocker, the cloud close prompts) is the same code the CLI runs. Questions from concurrent callers queue up,
- * one dialog at a time. The TUI counterpart of the desktop's `CredentialVaultPromptHost`.
+ * one dialog at a time. The terminal counterpart of the desktop's `CredentialVaultPromptHost`.
  */
 class DialogPrompter : Prompter {
     private val oneAtATime = Mutex()
@@ -68,6 +70,15 @@ class DialogPrompter : Prompter {
         text: String,
     ) {
         info = Info(title, text)
+    }
+
+    /** As [inform], and waits until it is closed, for what has to be read before what is asked next. */
+    suspend fun read(
+        title: String,
+        text: String,
+    ) {
+        inform(title, text)
+        snapshotFlow { info }.first { it == null }
     }
 
     override fun error(message: String) {

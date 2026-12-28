@@ -1,13 +1,22 @@
 load("@rules_java//java:java_binary.bzl", "java_binary")
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+load("//bazel/kmp/constants:constants.bzl", "kotlin_constants")
 
 # gazelle:kmp_generate true
-# gazelle:kmp_test_data //app/cryptodata:data/coins.tsv
+# gazelle:kmp_generated_srcs :generated_crypto_dataset
+
+kotlin_constants(
+    name = "generated_crypto_dataset",
+    constants = {"data/coins.tsv": "COINS_TSV"},
+    generated_by = ":tools:crypto-dataset:generated_crypto_dataset",
+    object = "GeneratedCryptoDataset",
+    package = "com.moneymanager.tools.cryptodataset",
+)
 
 kmp_library(
     name = "crypto-dataset",
+    generated_srcs = [":generated_crypto_dataset"],
     jvm_deps = [
-        "//app/cryptodata",
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_serialization_core",
         "@maven_kmp//:kotlinx_serialization_json",
@@ -22,19 +31,15 @@ kmp_library(
 kmp_test(
     name = "test",
     associate = ":crypto-dataset",
-    data = ["//app/cryptodata:data/coins.tsv"],
-    jvm_deps = [
-        "//app/cryptodata",
-        "//bazel/kmp/deps:kotlin_test",
-    ],
+    jvm_deps = ["//bazel/kmp/deps:kotlin_test"],
     jvm_srcs = glob(["src/test/kotlin/**/*.kt"]),
     plugins = ["serialization"],
 )
 
-# generateCryptoDataset: `bazel run //tools/crypto-dataset:generate` rewrites app/cryptodata's coins.tsv from CoinGecko.
+# `bazel run //tools/crypto-dataset:generate` rewrites data/coins.tsv from CoinGecko.
 java_binary(
     name = "generate",
-    args = ["app/cryptodata/data/coins.tsv"],
+    args = ["tools/crypto-dataset/data/coins.tsv"],
     main_class = "com.moneymanager.tools.cryptodataset.CryptoDatasetToolKt",
     runtime_deps = [":crypto-dataset_jvm"],
 )

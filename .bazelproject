@@ -21,5 +21,12 @@ targets:
   -//app/main/jvm:release
   -//app/main/jvm:release_service_providers_test
   -//app/main/jvm:app_image
-  -//app/main/jvm:app_image_aot
   -//app/main/jvm:installer
+  # These run a Kotlin tool while building, which compiles the app a second time in the exec configuration. A sync
+  # that reaches one gets two copies of every such module over the same sources: references are counted against
+  # one copy and declarations reported on the other, so Qodana's full scan finds hundreds of "unused" symbols.
+  # Their libraries and tools are still synced through their own targets.
+  -//tools/sample-db:sample_db
+  -//tools/sample-db:empty_db
+  -//tools/strategy-catalog:catalog_site
+  -//webpage:site

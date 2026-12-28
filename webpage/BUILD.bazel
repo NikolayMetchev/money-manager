@@ -8,7 +8,7 @@ pages_site(
     srcs = glob(["*.html"]),
     generated = {
         "//app/main/web:dist": "app",
-        "//app/db/schemaspy:docs": "database",
+        "//tools/schemaspy:docs": "database",
         ":kdoc": "kdoc",
         "//tools/strategy-catalog:catalog_site": ".",
         ":modules-graph": "modules-graph.json",
@@ -23,7 +23,7 @@ module_graph(
     tags = ["manual"],
 )
 
-# The root build's dokkaGeneratePublicationHtml.
+# The API documentation, every module's KDoc.
 dokka_site(
     name = "kdoc",
     module_name = "Money Manager",

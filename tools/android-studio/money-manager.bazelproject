@@ -5,7 +5,9 @@
 # Not ".": ASwB's query sync skips every scanned directory holding a MODULE.bazel, the workspace root included,
 # so list the top-level source directories instead.
 directories:
-  app
+  core
+  pages
+  screens
   bazel
   test
   tools

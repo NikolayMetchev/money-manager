@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
 # Installs the desktop installer `//app/main/jvm:installer` built (deb, dmg or msi, by host) and checks the
 # installed app: `mm-jvm version` and the bundled native `mm version` print the version, `mm-jvm pdf-lines` reads a
-# PDF through the bundled pdfium, and the desktop app starts and stays up (#1020). The JVM launchers run with
-# -XX:AOTMode=on, which fails unless the installed AOT cache loads (#1254). CI runs it on fresh runners; it needs root
-# on Linux (apt) and a display (Linux: Xvfb).
+# PDF through the bundled pdfium, and the desktop app starts and stays up (#1020). CI runs it on fresh runners; it needs
+# root on Linux (apt) and a display (Linux: Xvfb).
 #
-# A pull request's installers are built without the AOT caches (--define=aot=false), and its macOS and Windows ones
-# without the native mm (#1273): INSTALLER_AOT=false drops AOTMode=on, INSTALLER_NATIVE_CLI=false skips checking mm.
-# Both default to true, so main and releases check everything.
+# A pull request's macOS and Windows installers are built without the native mm (#1273): INSTALLER_NATIVE_CLI=false
+# skips checking it. It defaults to true, so main and releases check everything.
 #
 # Usage: install_smoke_test.sh <installer directory> <expected version>
 set -euo pipefail
@@ -25,7 +23,6 @@ case "$(uname -s)" in
     ;;
   Darwin)
     hdiutil attach -nobrowse -mountpoint "$work/dmg" "$dir"/*.dmg
-    # ditto keeps modification times, as Finder's copy does: the AOT caches are only valid with them (#1254).
     ditto "$work/dmg/MoneyManager.app" "$work/MoneyManager.app"
     hdiutil detach "$work/dmg"
     root=$work/MoneyManager.app/Contents
@@ -36,13 +33,6 @@ case "$(uname -s)" in
   MINGW* | MSYS*)
     msi=$(cygpath -w "$(realpath "$dir"/*.msi)")
     log=$(cygpath -w "$work/msi.log")
-    # A cabinet keeps file times as local time, which Windows Installer converts with the machine's time zone, and
-    # the AOT caches need the jars' exact times. The runners are on UTC, where nothing shifts, so install under
-    # another zone (only on CI: it's the machine's setting).
-    if [ -n "${GITHUB_ACTIONS:-}" ]; then
-      tzutil //s "Pacific Standard Time"
-      echo "Time zone: $(tzutil //g)"
-    fi
     code=$(powershell -NoProfile -Command \
       "(Start-Process msiexec -ArgumentList '/i','\"$msi\"','/qn','/l*v','\"$log\"' -Wait -PassThru).ExitCode")
     if [ "${code//[$'\r\n']/}" != 0 ]; then
@@ -75,14 +65,6 @@ if [ "${INSTALLER_NATIVE_CLI:-true}" = true ]; then
     exit 1
   fi
   clis+=("$mm")
-fi
-
-# The AOT caches were trained against these modification times (PINNED_MTIME in JPackageRunner.kt).
-find "$root" \( -name 'app-main-jvm.jar' -o -name '*.aot' \) -exec ls -l {} +
-
-# AOTMode=on: a JVM launcher whose AOT cache doesn't load fails instead of starting without it.
-if [ "${INSTALLER_AOT:-true}" = true ]; then
-  export JAVA_TOOL_OPTIONS=-XX:AOTMode=on
 fi
 
 for cli in "${clis[@]}"; do
@@ -119,7 +101,7 @@ start_xvfb() {
   done
 }
 
-# A fresh runner, so this is the app's first run: the database setup screen.
+# A fresh runner, so this is the app's first run: the start page.
 if [ "$(uname -s)" = Linux ]; then
   start_xvfb
   export DISPLAY=:99
@@ -128,7 +110,7 @@ fi
 pid=$!
 started=
 for _ in $(seq 120); do
-  if grep -q "DI component created successfully" "$work/app.log"; then
+  if grep -q "Money Manager started" "$work/app.log"; then
     started=1
     break
   fi

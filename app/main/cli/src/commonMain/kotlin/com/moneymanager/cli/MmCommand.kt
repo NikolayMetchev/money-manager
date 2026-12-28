@@ -14,52 +14,30 @@ import com.github.ajalt.clikt.parameters.options.flag
 import com.github.ajalt.clikt.parameters.options.nullableFlag
 import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.types.enum
-import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.credentialvault.CredentialVaultLockedException
-import com.moneymanager.importengineapi.EditingLockedException
-import com.moneymanager.session.DatabaseSession
+import com.moneymanager.database.LedgerLockedException
 import com.moneymanager.tasks.TaskManager
 import com.moneymanager.terminal.ProgressMode
-import com.moneymanager.terminal.Prompter
 import com.moneymanager.terminal.StderrRegion
 import com.moneymanager.terminal.TaskProgressRenderer
 import com.moneymanager.terminal.TasksInterruptedException
-import com.moneymanager.tui.TuiController
 import kotlinx.coroutines.CancellationException
 
 private val logger = Logger.withTag("MmCommand")
 
-/** What every subcommand gets from the root: the parsed global options and the services behind them. */
+/** What every subcommand gets from the root: the parsed global options and what they lead to. */
 internal class CliRuntime(
     val output: Output,
     val console: Console,
-    private val sessionOptions: SessionOptions,
+    val database: CliDatabase,
+    val version: String,
+    val platform: CliPlatform,
+    val noBrowser: Boolean,
     private val progress: TaskProgressRenderer,
-    /** Stops logging to stderr (the log file keeps everything), for a command that takes over the terminal. */
-    val silenceStderrLogs: () -> Unit,
-    /** Runs the TUI full screen (see [CliPlatform.runTui]). */
-    val runTui: suspend (TuiController, CredentialVault) -> Unit,
-    /** Where the services' Google sign-in URLs go. */
-    val signIn: SignInRelay,
-    servicesFactory: () -> CliServices,
 ) {
-    val services: CliServices by lazy(servicesFactory)
-
     /**
-     * Runs [block] on the open database, then closes it (asking about a cloud upload when it changed). A read-only
-     * command passes [dropRestoredCopy], so a cloud database it had to restore goes back to being only the archive.
-     */
-    suspend fun <T> withSession(
-        dropRestoredCopy: Boolean = false,
-        block: suspend (DatabaseSession) -> T,
-    ): T = session().run(dropRestoredCopy, block)
-
-    /** How this run opens and closes databases, asking its questions through [prompter]. */
-    fun session(prompter: Prompter = console): CliSession = CliSession(services, console, sessionOptions, prompter)
-
-    /**
-     * Runs [block] while showing the tasks it starts on [manager] on stderr: live bars in a terminal, plain
-     * lines otherwise, nothing with `--quiet`. Ctrl-C cancels them and exits with [ExitCodes.INTERRUPTED].
+     * Runs [block] while showing the tasks it starts on [manager] on stderr: bars in a terminal, lines otherwise,
+     * nothing with `--quiet`. Ctrl-C cancels them and exits with [ExitCodes.INTERRUPTED].
      */
     suspend fun <T> withProgress(
         manager: TaskManager,
@@ -71,7 +49,7 @@ internal class CliRuntime(
 internal class MmCommand(
     private val platform: CliPlatform = CliPlatform.system(),
 ) : SuspendingCliktCommand(name = "mm") {
-    private val db by option("--db", metavar = "PATH", help = "Database file (default: the last one the desktop app or mm opened)")
+    private val db by option("--db", metavar = "PATH", help = "Database file (default: the one opened last)")
     private val format by option(
         "--format",
         help = "Output format (default: table in a terminal, json when stdout is redirected)",
@@ -80,28 +58,37 @@ internal class MmCommand(
     private val verbose by option("--verbose", "-v", help = "Also print debug logs to stderr").flag()
     private val vaultPasswordStdin by option(
         "--vault-password-stdin",
-        help = "Read the credential vault password from the first line of stdin (or set ${Console.VAULT_PASSWORD_ENV})",
+        help = "Read the password of the credentials file from the first line of stdin (or set ${Console.VAULT_PASSWORD_ENV})",
     ).flag()
-    private val noBrowser by option("--no-browser", help = "Print the Google sign-in URL instead of opening a browser").flag()
+    private val noBrowser by option("--no-browser", help = "Print the Google sign-in address instead of opening a browser").flag()
     private val hydrate by option("--hydrate", help = "Cloud database: download the cloud copy before running").flag()
-    private val push by option("--push", help = "Cloud database: upload changes on exit (default: ask in a terminal)")
+    private val push by option("--push", help = "Cloud database: upload changes afterwards (default: ask in a terminal)")
         .nullableFlag("--no-push")
-    private val keepLocal by option("--keep-local", help = "Cloud database: keep the local working copy on exit (default)")
+    private val keepLocal by option("--keep-local", help = "Cloud database: keep it on this device afterwards (default)")
         .nullableFlag("--drop-local")
+
+    private var opened: CliDatabase? = null
 
     init {
         subcommands(
             VersionCommand(),
-            StatusCommand(),
+            StatusCommand(platform.settings),
             AccountsCommand(),
             BalancesCommand(),
+            ChecksCommand(),
+            HistoryCommand(),
             TransactionsCommand(),
+            TransactionCommand(),
             PeopleCommand(),
             StrategiesCommand(),
             ImportDirsCommand(),
             SqlCommand(),
             PdfLinesCommand(),
+            TryStrategyCommand(),
             ImportCommand(),
+            DownloadCommand(),
+            UploadCommand(),
+            UnlockCommand(),
             TuiCommand(),
         )
     }
@@ -114,29 +101,28 @@ internal class MmCommand(
         """.trimIndent()
 
     override suspend fun run() {
-        // One region owns stderr, so logs, messages and prompts all print around any live progress bars.
+        // One region owns stderr, so logs and messages print around any live progress.
         val stderr = StderrRegion { terminal.rawPrint(it, stderr = true) }
-        installCliLogging(stderr, verbose, quiet, platform.logFile)
+        installCliLogging(stderr, verbose, quiet, platform.logFile())
         val console = Console(terminal, currentContext.readEnvvar, vaultPasswordStdin, quiet, stderr)
         val resolvedFormat = format ?: if (terminal.terminalInfo.outputInteractive) OutputFormat.TABLE else OutputFormat.JSON
-        val browser = platform.browser(noBrowser, console::error)
-        val signIn = SignInRelay(default = browser, system = browser.takeUnless { noBrowser })
-        val progressMode = ProgressMode.of(quiet, platform.stderrIsTerminal(), currentContext.readEnvvar)
+        val database = CliDatabase(platform, db, CloudOptions(hydrate, push, keepLocal, noBrowser), console)
+        opened = database
         currentContext.obj =
             CliRuntime(
                 output = Output(terminal, resolvedFormat, console::warn),
                 console = console,
-                sessionOptions = SessionOptions(db, hydrate, push, keepLocal),
+                database = database,
+                version = platform.version,
+                platform = platform,
+                noBrowser = noBrowser,
                 progress =
                     TaskProgressRenderer(
-                        mode = progressMode,
+                        mode = ProgressMode.of(quiet, platform.stderrIsTerminal(), currentContext.readEnvvar),
                         region = stderr,
                         width = { terminal.updateSize().width },
+                        interrupts = platform.interrupts,
                     ),
-                silenceStderrLogs = { installCliLogging(stderr, verbose = false, quiet = true, platform.logFile) },
-                runTui = platform.runTui,
-                signIn = signIn,
-                servicesFactory = { platform.services(signIn) },
             )
     }
 
@@ -144,24 +130,31 @@ internal class MmCommand(
     suspend fun execute(argv: List<String>): Int =
         try {
             parse(argv)
-            ExitCodes.OK
+            closingProblem() ?: ExitCodes.OK
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: CliktError) {
             echoFormattedHelp(error)
+            val _ = closingProblem()
             exitCodeFor(error)
         } catch (interrupted: TasksInterruptedException) {
             logger.i(interrupted) { "mm interrupted" }
             ExitCodes.INTERRUPTED
-        } catch (locked: EditingLockedException) {
-            report(locked, "The cloud copy has changes this device hasn't downloaded; rerun with --hydrate")
-            ExitCodes.ERROR
+        } catch (locked: LedgerLockedException) {
+            report(locked, "${locked.message} Run `mm download`, then try again.")
+            ExitCodes.NEEDS_ATTENTION
         } catch (locked: CredentialVaultLockedException) {
-            report(locked, "The credential vault is locked: ${locked.message}")
-            ExitCodes.ERROR
+            report(locked, "The credentials file is locked")
+            ExitCodes.NEEDS_ATTENTION
         } catch (expected: Exception) {
             report(expected, expected.message ?: expected.toString())
             ExitCodes.ERROR
+        }
+
+    private fun closingProblem(): Int? =
+        opened?.problem?.let {
+            terminal.rawPrint("Error: $it\n", stderr = true)
+            ExitCodes.NEEDS_ATTENTION
         }
 
     private fun report(

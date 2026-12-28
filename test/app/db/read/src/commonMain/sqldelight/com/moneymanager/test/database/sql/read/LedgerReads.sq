@@ -1,0 +1,29 @@
+-- Reads of ledger that only tests make.
+
+importedRows:
+SELECT DISTINCT sheet, row_number FROM record_line_row WHERE source_id = ? ORDER BY sheet, row_number;
+
+knownFiles:
+SELECT checksum FROM source_file ORDER BY checksum;
+
+allCountedLegs:
+SELECT account, asset, amount FROM leg
+WHERE NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id)
+ORDER BY account, asset, id;
+
+transactionsForAccount:
+SELECT DISTINCT ledger_transaction.id AS id, ledger_transaction.event_date AS event_date, transaction_record.description AS description
+FROM leg JOIN ledger_transaction ON leg.transaction_id = ledger_transaction.id
+JOIN transaction_record_match ON transaction_record_match.transaction_id = ledger_transaction.id
+JOIN transaction_record ON transaction_record_match.record_id = transaction_record.id
+WHERE leg.account = ?
+ORDER BY event_date DESC, id DESC, description;
+
+setAsideByStrategy:
+SELECT source_strategy.strategy, record_set_aside.reason, count(*) AS records FROM record_set_aside
+JOIN transaction_record ON transaction_record.id = record_set_aside.record_id
+JOIN source_strategy ON source_strategy.source_id = transaction_record.source_id
+GROUP BY source_strategy.strategy, record_set_aside.reason ORDER BY source_strategy.strategy, record_set_aside.reason;
+
+allLegs:
+SELECT account, asset, amount FROM leg ORDER BY account, asset, id;

@@ -1,13 +1,8 @@
 package com.moneymanager.tools.strategycatalog
 
-import com.moneymanager.cryptodata.BundledCryptoCatalog
-import com.moneymanager.cryptodata.CryptoDatasetEntry
-import com.moneymanager.database.json.AssetListExportCodec
-import com.moneymanager.domain.model.AssetExportKind
-import com.moneymanager.domain.model.CurrencyExportEntry
-import com.moneymanager.domain.strategy.StrategyFileNaming
-import com.moneymanager.domain.strategy.StrategyKey
-import com.moneymanager.domain.strategy.StrategyKind
+import com.moneymanager.domain.model.AssetKind
+import com.moneymanager.tools.cryptodataset.CryptoDatasetEntry
+import com.moneymanager.tools.cryptodataset.bundledCryptoRows
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -15,8 +10,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AssetListTest {
-    private val usd = CurrencyExportEntry("USD", "US Dollar", 2, setOf("U.S. DOLLAR"))
-    private val eur = CurrencyExportEntry("EUR", "Euro", 2)
+    private val usd = ListedAsset("USD", "US Dollar", AssetKind.CURRENCY, 2, setOf("U.S. DOLLAR"))
+    private val eur = ListedAsset("EUR", "Euro", AssetKind.CURRENCY, 2)
 
     @Test
     fun `an alias row is no asset and its target carries it`() {
@@ -26,20 +21,20 @@ class AssetListTest {
                 CryptoDatasetEntry("LUNC", "Terra Classic", aliasOf = "LUNA"),
                 CryptoDatasetEntry("ZUSD", "Kraken dollar", aliasOf = "USD"),
             )
-        val assets = assetListExport(rows, listOf(usd, eur)).assets.associateBy { it.code }
+        val assets = assetListExport(rows, listOf(usd, eur)).associateBy { it.code }
 
         assertEquals(setOf("LUNA", "USD", "EUR"), assets.keys)
         assertEquals(setOf("LUNC"), assets.getValue("LUNA").aliases)
         assertEquals(setOf("U.S. DOLLAR", "ZUSD"), assets.getValue("USD").aliases)
-        assertEquals(AssetExportKind.CURRENCY, assets.getValue("USD").kind)
+        assertEquals(AssetKind.CURRENCY, assets.getValue("USD").kind)
         assertEquals(2, assets.getValue("USD").fractionDigits)
-        assertEquals(AssetExportKind.CURRENCY, assets.getValue("EUR").kind, "every currency is listed, aliased or not")
+        assertEquals(AssetKind.CURRENCY, assets.getValue("EUR").kind, "every currency is listed, aliased or not")
     }
 
     @Test
     fun `a coin sharing an ISO code is left out`() {
-        val assets = assetListExport(listOf(CryptoDatasetEntry("USD", "A token")), listOf(usd)).assets
-        assertEquals(listOf(AssetExportKind.CURRENCY), assets.map { it.kind })
+        val assets = assetListExport(listOf(CryptoDatasetEntry("USD", "A token")), listOf(usd))
+        assertEquals(listOf(AssetKind.CURRENCY), assets.map { it.kind })
     }
 
     @Test
@@ -51,8 +46,7 @@ class AssetListTest {
 
     @Test
     fun `the published list has this JDK's currencies and the dataset's coins and aliases`() {
-        val json = builtInArtifacts().getValue(StrategyKey(StrategyKind.ASSET_LIST, StrategyFileNaming.ASSET_LIST_NAME))
-        val [currencies, coins] = AssetListExportCodec.decode(json).assets.partition { it.kind == AssetExportKind.CURRENCY }
+        val [currencies, coins] = assetListExport(bundledCryptoRows, jdkIsoCurrencies()).partition { it.kind == AssetKind.CURRENCY }
         val coinsByCode = coins.associateBy { it.code }
         val currenciesByCode = currencies.associateBy { it.code }
 
@@ -67,6 +61,6 @@ class AssetListTest {
         assertEquals(setOf("LUNC"), coinsByCode.getValue("LUNA").aliases)
         assertEquals(setOf("XBT", "XXBT"), coinsByCode.getValue("BTC").aliases)
         assertFalse("LUNC" in coinsByCode)
-        assertTrue(coins.size > BundledCryptoCatalog.rows.size / 2)
+        assertTrue(coins.size > bundledCryptoRows.size / 2)
     }
 }

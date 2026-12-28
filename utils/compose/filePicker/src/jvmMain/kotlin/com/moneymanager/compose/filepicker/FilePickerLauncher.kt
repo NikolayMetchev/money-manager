@@ -5,6 +5,7 @@ package com.moneymanager.compose.filepicker
 import com.moneymanager.localsettings.KEY_LAST_DIRECTORY
 import com.moneymanager.localsettings.LocalSettings
 import com.moneymanager.localsettings.desktopLocalSettings
+import java.awt.EventQueue
 import java.awt.FileDialog
 import java.io.File
 import java.io.FilenameFilter
@@ -20,9 +21,12 @@ actual class FilePickerLauncher(
     private val onResult: (FilePickerResult?) -> Unit,
 ) {
     actual fun launch() {
-        val files = showLoadDialog("Select a file", mimeTypes, multiple = false)
-        files.firstOrNull()?.parent?.let { localSettings.putString(KEY_LAST_DIRECTORY, it) }
-        onResult(files.firstOrNull()?.let { readFileAsResult(it) })
+        // A modal dialog shown from inside a coroutine re-enters Compose's dispatcher and crashes it.
+        EventQueue.invokeLater {
+            val files = showLoadDialog("Select a file", mimeTypes, multiple = false)
+            files.firstOrNull()?.parent?.let { localSettings.putString(KEY_LAST_DIRECTORY, it) }
+            onResult(files.firstOrNull()?.let { readFileAsResult(it) })
+        }
     }
 }
 
@@ -31,9 +35,12 @@ actual class MultipleBinaryFilePickerLauncher(
     private val onResult: (List<BinaryFilePickerResult>) -> Unit,
 ) {
     actual fun launch() {
-        val files = showLoadDialog("Select files", mimeTypes, multiple = true)
-        files.firstOrNull()?.parent?.let { localSettings.putString(KEY_LAST_DIRECTORY, it) }
-        onResult(files.mapNotNull { readFileAsBinaryResult(it) })
+        // A modal dialog shown from inside a coroutine re-enters Compose's dispatcher and crashes it.
+        EventQueue.invokeLater {
+            val files = showLoadDialog("Select files", mimeTypes, multiple = true)
+            files.firstOrNull()?.parent?.let { localSettings.putString(KEY_LAST_DIRECTORY, it) }
+            onResult(files.mapNotNull { readFileAsBinaryResult(it) })
+        }
     }
 }
 

@@ -1,129 +1,107 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
 # gazelle:kmp_generate true
+# gazelle:kmp_plugins serialization
+# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_jdk jvmMain
+# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_jdk androidMain
+# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_openssl3_prebuilt nativeMain
+# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_webcrypto webMain
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
-# gazelle:kmp_forbid_deps //app/db/core //app/di/core //app/ui/core
-# The engine is the sole writer: only ImportEngineImpl and the steps it delegates to (the files allowed below) may
-# take a write repository.
-# gazelle:kmp_forbid_reference \b[A-Za-z]+WriteRepository\b route writes through the ImportEngine (CLAUDE.md, "Database Writes")
-# gazelle:kmp_allow_reference src/commonMain/kotlin/com/moneymanager/importer/AccountResolver.kt
-# gazelle:kmp_allow_reference src/commonMain/kotlin/com/moneymanager/importer/ConfigMutationWriter.kt
-# gazelle:kmp_allow_reference src/commonMain/kotlin/com/moneymanager/importer/ExistingTransferLoader.kt
-# gazelle:kmp_allow_reference src/commonMain/kotlin/com/moneymanager/importer/HandEdits.kt
-# gazelle:kmp_allow_reference src/commonMain/kotlin/com/moneymanager/importer/ImportEngineImpl.kt
-# gazelle:kmp_allow_reference src/commonMain/kotlin/com/moneymanager/importer/MatchSync.kt
-# gazelle:kmp_allow_reference src/commonMain/kotlin/com/moneymanager/importer/ObservationMaterialization.kt
-# gazelle:kmp_allow_reference src/commonMain/kotlin/com/moneymanager/importer/PersonResolver.kt
-# gazelle:kmp_allow_reference src/commonMain/kotlin/com/moneymanager/importer/ReconciliationCopier.kt
-# gazelle:kmp_allow_reference src/commonMain/kotlin/com/moneymanager/importer/ReferenceDataWriter.kt
-# gazelle:kmp_allow_reference src/commonMain/kotlin/com/moneymanager/importer/ReportedBalanceWriter.kt
-# gazelle:kmp_allow_reference src/commonMain/kotlin/com/moneymanager/importer/RerunSettlement.kt
-# gazelle:kmp_allow_reference src/commonMain/kotlin/com/moneymanager/importer/ReversalLinker.kt
-# gazelle:kmp_allow_reference src/commonMain/kotlin/com/moneymanager/importer/SourceObservations.kt
-# gazelle:kmp_allow_reference src/commonMain/kotlin/com/moneymanager/importer/TradeImporter.kt
-# gazelle:kmp_allow_reference src/commonMain/kotlin/com/moneymanager/importer/TransferImporter.kt
-# gazelle:kmp_allow_reference src/commonMain/kotlin/com/moneymanager/importer/TransferWriter.kt
+# gazelle:kmp_export //app/db/core
 # gazelle:kmp_export //app/importengineapi
 # gazelle:kmp_export //app/model/core
-# gazelle:kmp_export //app/model/csv
-# gazelle:kmp_export //app/model/passthrough
-# gazelle:kmp_export //app/model/repository/read
-# gazelle:kmp_export //app/model/repository/write
-# gazelle:kmp_export //app/tasks jvmMain
-
-load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+# gazelle:kmp_export //app/reconciliation
+# gazelle:kmp_keep_dep @maven_kmp//:sqldelight_sqlite_driver jvmTest
+# gazelle:kmp_android_host_tests false
 
 kmp_library(
     name = "importer",
     android = True,
+    android_deps = ["@maven_kmp//:cryptography_provider_jdk"],
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
-    forbidden_deps = [
-        "//app/db/core",
-        "//app/di/core",
-        "//app/ui/core",
+    jvm_android_srcs = glob(["src/jvmAndroidMain/kotlin/**/*.kt"]),
+    jvm_deps = ["@maven_kmp//:cryptography_provider_jdk"],
+    keep_deps = [
+        "@maven_kmp//:cryptography_provider_jdk",
+        "@maven_kmp//:cryptography_provider_openssl3_prebuilt",
+        "@maven_kmp//:cryptography_provider_webcrypto",
     ],
-    forbidden_reference = "\\b[A-Za-z]+WriteRepository\\b",
-    forbidden_reference_allowed = [
-        "src/commonMain/kotlin/com/moneymanager/importer/ImportEngineImpl.kt",
-        "src/commonMain/kotlin/com/moneymanager/importer/MatchSync.kt",
-        "src/commonMain/kotlin/com/moneymanager/importer/ObservationMaterialization.kt",
-        "src/commonMain/kotlin/com/moneymanager/importer/HandEdits.kt",
-        "src/commonMain/kotlin/com/moneymanager/importer/ReconciliationCopier.kt",
-        "src/commonMain/kotlin/com/moneymanager/importer/RerunSettlement.kt",
-        "src/commonMain/kotlin/com/moneymanager/importer/SourceObservations.kt",
-        "src/commonMain/kotlin/com/moneymanager/importer/AccountResolver.kt",
-        "src/commonMain/kotlin/com/moneymanager/importer/PersonResolver.kt",
-        "src/commonMain/kotlin/com/moneymanager/importer/ConfigMutationWriter.kt",
-        "src/commonMain/kotlin/com/moneymanager/importer/ReversalLinker.kt",
-        "src/commonMain/kotlin/com/moneymanager/importer/ExistingTransferLoader.kt",
-        "src/commonMain/kotlin/com/moneymanager/importer/TransferWriter.kt",
-        "src/commonMain/kotlin/com/moneymanager/importer/ReferenceDataWriter.kt",
-        "src/commonMain/kotlin/com/moneymanager/importer/TradeImporter.kt",
-        "src/commonMain/kotlin/com/moneymanager/importer/TransferImporter.kt",
-        "src/commonMain/kotlin/com/moneymanager/importer/ReportedBalanceWriter.kt",
-    ],
-    forbidden_reference_reason = "route writes through the ImportEngine (CLAUDE.md, \"Database Writes\")",
+    native_deps = ["@maven_kmp//:cryptography_provider_openssl3_prebuilt"],
     native_targets = [
         "linuxArm64",
         "linuxX64",
         "macosArm64",
         "mingwX64",
     ],
+    non_jvm_srcs = glob(["src/nonJvmMain/kotlin/**/*.kt"]),
+    plugins = ["serialization"],
     visibility = ["//visibility:public"],
+    web_deps = ["@maven_kmp//:cryptography_provider_webcrypto"],
     web_targets = [
         "wasmJs",
         "js",
     ],
     exports = [
+        "//app/db/core",
         "//app/importengineapi",
         "//app/model/core",
-        "//app/model/csv",
-        "//app/model/passthrough",
-        "//app/model/repository/read",
-        "//app/model/repository/write",
-        "//app/tasks",
+        "//app/reconciliation",
     ],
     deps = [
-        "//app/model/calendar",
-        "//app/model/observation",
-        "//app/model/rules",
+        "//app/db/read/decisions",
+        "//app/db/read/ledger",
+        "//app/db/schema/records",
+        "//app/db/write/entities",
+        "//app/db/writer",
         "//app/observationmatcher",
+        "//app/tasks",
         "//utils/bigdecimal",
-        "//utils/coroutines",
+        "//utils/regex",
+        "@maven_kmp//:cryptography_core",
         "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:kotlinx_serialization_core",
+        "@maven_kmp//:kotlinx_serialization_json",
+        "@maven_kmp//:sqldelight_async_extensions",
     ],
 )
 
 kmp_test(
     name = "test",
-    android = True,
     associate = ":importer",
     common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
-    forbidden_deps = [
-        "//app/db/core",
-        "//app/di/core",
-        "//app/ui/core",
+    jvm_deps = [
+        "@maven_kmp//:sqldelight_sqlite_driver",
+        "//app/sampledata",
+        "//app/observationmatcher",
+        "//app/db/schema",
+        "//app/db/writer:writer_for_tests",
     ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],
     native_targets = [
         "linuxArm64",
         "linuxX64",
         "macosArm64",
         "mingwX64",
     ],
+    plugins = ["serialization"],
     web_targets = [
         "wasmJs",
         "js",
     ],
     deps = [
+        "//app/db/core",
         "//app/importengineapi",
-        "//app/model/calendar",
         "//app/model/core",
-        "//app/model/csv",
-        "//app/model/observation",
-        "//app/model/passthrough",
-        "//app/model/repository/read",
-        "//app/model/rules",
+        "//app/reconciliation",
         "//bazel/kmp/deps:kotlin_test",
-        "//test/app/model/calendar",
+        "//test/app/db",
+        "//test/app/db/read",
         "//utils/bigdecimal",
+        "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:sqldelight_async_extensions",
     ],
 )

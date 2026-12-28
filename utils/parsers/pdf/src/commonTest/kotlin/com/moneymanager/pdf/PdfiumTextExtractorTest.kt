@@ -25,6 +25,13 @@ class PdfiumTextExtractorTest {
         }
 
     @Test
+    fun `a page records the version of the PDFium build that read it`() =
+        runTest {
+            val page = extractor.extract(STATEMENT_EXCERPT_PDF).single()
+            assertTrue(page.tool.orEmpty().matches(Regex("pdfium (Chromium|EmbedPDF) .+")))
+        }
+
+    @Test
     fun `bytes that are not a PDF fail as a parse error`() =
         runTest {
             assertFailsWith<PdfParseException> {

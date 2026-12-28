@@ -1,0 +1,69 @@
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+
+# gazelle:kmp_generate true
+# gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
+# gazelle:kmp_export //app/db/core
+# gazelle:kmp_export //app/query
+# gazelle:kmp_keep_dep //app/presenter/core jvmTest
+
+kmp_library(
+    name = "pay",
+    android = True,
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    native_targets = [
+        "linuxArm64",
+        "linuxX64",
+        "macosArm64",
+        "mingwX64",
+    ],
+    visibility = ["//visibility:public"],
+    web_targets = [
+        "wasmJs",
+        "js",
+    ],
+    exports = [
+        "//app/db/core",
+        "//app/query",
+    ],
+    deps = [
+        "//app/csvimporter",
+        "//app/importdirectory",
+        "//app/importengineapi",
+        "//app/importer",
+        "//app/model/accounts",
+        "//app/model/core",
+        "//app/model/rules",
+        "//app/presenter/core",
+        "//app/presenter/parts",
+        "//utils/bigdecimal",
+        "//utils/coroutines",
+        "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
+)
+
+kmp_test(
+    name = "test",
+    associate = ":pay",
+    jvm_deps = [
+        "//bazel/kmp/deps:kotlin_test",
+        "//app/db/core",
+        "//app/importer",
+        "//app/model/core",
+        "//app/query",
+        "//app/csvimporter",
+        "//app/presenter/parts",
+        "//test/app/db",
+        "//utils/bigdecimal",
+        "@maven_kmp//:kotlinx_coroutines_test",
+        "@maven_kmp//:kotlinx_datetime",
+        "//app/presenter/core",
+        "//test/utils/parsers/pdf",
+        "@maven_kmp//:sqldelight_async_extensions",
+        "//app/model/rules",
+        "//app/importengineapi",
+    ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    keep_deps = ["//app/presenter/core"],
+)
