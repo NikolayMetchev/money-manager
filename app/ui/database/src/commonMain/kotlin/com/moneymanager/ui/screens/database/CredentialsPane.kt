@@ -70,7 +70,7 @@ internal fun PaneScope.CredentialsPane(
                 )
             }
             outside.chooseVault?.let { choose ->
-                TextAction(PageAction("Use another…") { scope.launch { another = choose() } })
+                TextAction(PageAction("Open another file…") { scope.launch { another = choose() } })
             }
         }
         card.holds?.let { holds ->
@@ -89,7 +89,7 @@ internal fun PaneScope.CredentialsPane(
     }
     another?.let { path ->
         var password by remember(path) { mutableStateOf("") }
-        AppDialog("Use another file", onDismiss = { another = null }) {
+        AppDialog("Open another file", onDismiss = { another = null }) {
             Form(
                 PageAction("Use it", password.isNotEmpty()) {
                     another = null

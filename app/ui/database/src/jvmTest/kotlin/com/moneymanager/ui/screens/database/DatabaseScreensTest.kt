@@ -71,6 +71,7 @@ class DatabaseScreensTest {
     private fun app(
         page: SetupPage,
         cloudKeys: InMemoryCloud = InMemoryCloud(),
+        outside: DatabaseOutside = DatabaseOutside(),
         test: ComposeUiTest.(Path) -> Unit,
     ) {
         val folder = Files.createTempDirectory("databases")
@@ -104,7 +105,7 @@ class DatabaseScreensTest {
             )
         val list = DatabasesPages(databases, cloud, StartPages(databases, cloud, places, account), places, scope)
         val backup = CredentialBackup(vault, cloudKeys, settings)
-        val screens = DatabaseScreens(database, list, CredentialsPages(vault, backup, account))
+        val screens = DatabaseScreens(database, list, CredentialsPages(vault, backup, account), outside)
         try {
             runComposeUiTest {
                 setContent { AppFrame(listOf(Only(screens, SetupRef(page)))) }
@@ -159,6 +160,16 @@ class DatabaseScreensTest {
             waitForText("Unlocked")
             click("Lock now")
             waitForText("Unlock")
+        }
+
+    @Test
+    fun `another credentials file is chosen and asks for its password`() =
+        app(SetupPage.CREDENTIALS, outside = DatabaseOutside(chooseVault = { "elsewhere.credentials" })) {
+            click("Open another file…")
+            waitForText("elsewhere.credentials")
+            onAllNodes(hasSetTextAction()).onLast().performTextInput("its password")
+            click("Use it")
+            waitForText("That password doesn't open it")
         }
 
     @Test

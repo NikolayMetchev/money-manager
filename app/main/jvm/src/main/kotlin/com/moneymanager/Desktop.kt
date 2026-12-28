@@ -67,7 +67,7 @@ private val desktopPlatform =
             DatabaseOutside(
                 chooseFile = { chooseDatabase(save = false) },
                 chooseNew = { chooseDatabase(save = true, suggested = it) },
-                chooseVault = { chooseDatabase(save = false) },
+                chooseVault = { chooseDatabase(save = false, title = "Credentials file") },
             )
         },
     )

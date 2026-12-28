@@ -20,6 +20,7 @@ import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.core.opening
 import com.moneymanager.presenter.wizard.StartPages
 import com.moneymanager.ui.components.Loading
+import com.moneymanager.ui.components.LocalVaultChooser
 import com.moneymanager.ui.components.LocalWriteLock
 import com.moneymanager.ui.components.MoneyTheme
 import com.moneymanager.ui.components.rememberCopy
@@ -59,24 +60,26 @@ private fun Content(
     val files = app.platform.files()
     val open = session?.takeIf { it.ledger === ledger }
     app.leaving.queues = session?.saves
-    when {
-        !everOpened -> {
-            Plain(app) {
-                StartScreen(
-                    start,
-                    app.vault,
-                    { files.chooseFile?.invoke() },
-                    files.chooseNew?.let { choose -> { choose(NEW_DATABASE_FILE) } },
-                )
+    CompositionLocalProvider(LocalVaultChooser provides files.chooseVault) {
+        when {
+            !everOpened -> {
+                Plain(app) {
+                    StartScreen(
+                        start,
+                        app.vault,
+                        { files.chooseFile?.invoke() },
+                        files.chooseNew?.let { choose -> { choose(NEW_DATABASE_FILE) } },
+                    )
+                }
             }
-        }
 
-        open == null -> {
-            Plain(app) { Loading(what = "Opening") }
-        }
+            open == null -> {
+                Plain(app) { Loading(what = "Opening") }
+            }
 
-        else -> {
-            OpenDatabase(open, outside)
+            else -> {
+                OpenDatabase(open, outside)
+            }
         }
     }
     Plain(app, filled = false) { app.leaving.Question() }

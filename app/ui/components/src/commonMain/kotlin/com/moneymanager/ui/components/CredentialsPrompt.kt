@@ -1,14 +1,20 @@
 package com.moneymanager.ui.components
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.unit.dp
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.presenter.parts.CredentialsQuestion
 import com.moneymanager.presenter.parts.PageAction
@@ -16,6 +22,12 @@ import com.moneymanager.presenter.parts.answer
 import com.moneymanager.presenter.parts.canAnswer
 import com.moneymanager.presenter.parts.credentialsQuestion
 import kotlinx.coroutines.launch
+
+/**
+ * The device's dialog for picking a credentials file, which answers null when nothing was chosen. Null where a front
+ * end has none, and then the path is typed.
+ */
+val LocalVaultChooser = compositionLocalOf<(suspend () -> String?)?> { null }
 
 /**
  * Asks for the password of the credentials file whenever [vault] waits for it, or for a new one where there is no
@@ -42,7 +54,8 @@ fun CredentialsPrompt(vault: CredentialVault) {
             waiting
         }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(waiting) { focus.requestFocus() }
+    LaunchedEffect(waiting, another) { focus.requestFocus() }
+    val choose = LocalVaultChooser.current
 
     val create = question is CredentialsQuestion.Create
     val ready = !busy && canAnswer(question, file, password, again)
@@ -100,8 +113,22 @@ fun CredentialsPrompt(vault: CredentialVault) {
             )
         }
         if (!another) {
-            val label = if (create) "Use a file that is there" else "Use another file"
-            TextAction(PageAction(label, enabled = !busy) { another = true })
+            val label = if (create) "Open an existing file…" else "Open another file…"
+            TextAction(
+                PageAction(label, enabled = !busy) {
+                    if (choose == null) {
+                        another = true
+                    } else {
+                        scope.launch {
+                            val chosen = choose() ?: return@launch
+                            file = chosen
+                            wrong = null
+                            another = true
+                        }
+                    }
+                },
+                Modifier.border(1.dp, Theme.colours.accent, RoundedCornerShape(2.dp)).padding(horizontal = 12.dp),
+            )
         }
     }
 }
