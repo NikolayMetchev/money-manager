@@ -2,6 +2,7 @@ package com.moneymanager.query
 
 import com.moneymanager.database.repository.repositories
 import com.moneymanager.database.withInMemoryLedger
+import com.moneymanager.database.writer.write
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals

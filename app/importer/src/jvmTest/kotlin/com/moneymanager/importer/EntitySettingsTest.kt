@@ -5,7 +5,6 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.accountLocationsInForce
 import com.moneymanager.database.feeAccountsInForce
-import com.moneymanager.database.saveHolidayCalendar
 import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.importengineapi.Edit

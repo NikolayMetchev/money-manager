@@ -4,7 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.preserveTransactionVersion
+import com.moneymanager.database.writer.write
 import com.moneymanager.observationmatcher.Moment
 import com.moneymanager.observationmatcher.Movement
 import com.moneymanager.observationmatcher.SubLine

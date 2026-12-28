@@ -6,8 +6,6 @@ import com.moneymanager.apiimporter.connections
 import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.credentialvault.bundleOrNull
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault
-import com.moneymanager.database.saveHolidayCalendar
-import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.domain.model.CatalogueEntry
 import com.moneymanager.domain.model.CatalogueIndex
@@ -15,6 +13,8 @@ import com.moneymanager.domain.model.CatalogueKind
 import com.moneymanager.domain.model.CatalogueLocation
 import com.moneymanager.domain.model.catalogueJson
 import com.moneymanager.importer.requireSaved
+import com.moneymanager.importer.saveHolidayCalendar
+import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.strategycatalog.CatalogueInstaller
 import com.moneymanager.strategycatalog.CatalogueState
 import com.moneymanager.strategycatalog.StrategyFiles

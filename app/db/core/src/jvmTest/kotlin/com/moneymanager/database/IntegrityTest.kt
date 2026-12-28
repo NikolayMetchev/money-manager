@@ -3,6 +3,7 @@ package com.moneymanager.database
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.moneymanager.database.sql.schema.MoneyManagerDatabase
+import com.moneymanager.database.writer.write
 import com.moneymanager.test.database.insertTestChange
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test

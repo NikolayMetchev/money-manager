@@ -89,6 +89,7 @@ kmp_test(
         "//test/app/db",
         "//app/strategycatalog",
         "//app/importer",
+        "//app/db/writer:writer_for_tests",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     keep_deps = ["@maven_kmp//:androidx_test_runner"],

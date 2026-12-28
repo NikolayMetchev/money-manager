@@ -6,7 +6,7 @@ import com.moneymanager.csvimporter.FileReading
 import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.csvimporter.readFile
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.saveImportStrategy
+import com.moneymanager.database.writer.write
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.Fact
 import com.moneymanager.files.writeText
@@ -16,6 +16,7 @@ import com.moneymanager.importengineapi.RequestDecision
 import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.createEntity
+import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.test.database.onTestDevice
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runTest

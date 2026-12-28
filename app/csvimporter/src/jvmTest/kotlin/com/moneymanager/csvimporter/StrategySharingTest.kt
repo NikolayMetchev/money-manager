@@ -1,9 +1,9 @@
 package com.moneymanager.csvimporter
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import com.moneymanager.database.removeImportStrategy
-import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.database.withInMemoryLedger
+import com.moneymanager.importer.removeImportStrategy
+import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.remotestorage.RemoteFile
 import com.moneymanager.remotestorage.RemoteStorageProvider
 import com.moneymanager.strategycatalog.KeepSide

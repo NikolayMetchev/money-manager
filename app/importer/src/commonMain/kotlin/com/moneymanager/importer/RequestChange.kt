@@ -2,7 +2,7 @@ package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.dropUnalteredVersions
+import com.moneymanager.database.writer.write
 import kotlinx.coroutines.currentCoroutineContext
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext

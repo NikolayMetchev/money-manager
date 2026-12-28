@@ -12,6 +12,7 @@ import com.moneymanager.database.LostLine
 import com.moneymanager.database.RecordContext
 import com.moneymanager.database.lostDecisionOf
 import com.moneymanager.database.unpairedDecision
+import com.moneymanager.database.writer.write
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.importengineapi.RequestDecision
 import com.moneymanager.observationmatcher.plain

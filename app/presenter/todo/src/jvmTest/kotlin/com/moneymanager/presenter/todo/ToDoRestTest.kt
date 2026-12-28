@@ -4,9 +4,10 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.apiimporter.Connections
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.database.saveImportStrategy
+import com.moneymanager.database.writer.write
 import com.moneymanager.domain.model.ACCOUNT_NOT_CHOSEN
 import com.moneymanager.importer.addLocalFolder
+import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.presenter.parts.SaveQueues
 import com.moneymanager.presenter.transactions.OpenForm
 import com.moneymanager.presenter.transactions.TransactionPages

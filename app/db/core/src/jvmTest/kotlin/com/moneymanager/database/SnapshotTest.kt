@@ -2,6 +2,9 @@ package com.moneymanager.database
 
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import com.moneymanager.database.writer.write
+import com.moneymanager.importer.completeSetup
+import com.moneymanager.importer.eraseSourceWithHistory
 import com.moneymanager.test.database.insertTestChange
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.files.Path

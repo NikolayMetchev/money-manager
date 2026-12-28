@@ -29,6 +29,7 @@ import com.moneymanager.importengineapi.SheetContent
 import com.moneymanager.importengineapi.SourceChange
 import com.moneymanager.importer.ImportPreview
 import com.moneymanager.importer.previewRequest
+import com.moneymanager.importer.rememberAddedFromCatalogue
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
@@ -290,7 +291,7 @@ class CatalogueInstaller(
         name: String,
         file: String,
     ) {
-        database.write.cataloguesQueries.saveAddedFromCatalogue(kind.name, name, fileChecksum(file.encodeToByteArray()))
+        database.rememberAddedFromCatalogue(kind.name, name, fileChecksum(file.encodeToByteArray()))
     }
 
     /** A catalogue of assets, or a names file from another database: the same list of entities, kept whole. */

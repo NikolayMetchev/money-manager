@@ -5,6 +5,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.unpairedDecisions
+import com.moneymanager.database.writer.write
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.EventTime
 import com.moneymanager.domain.model.Gap

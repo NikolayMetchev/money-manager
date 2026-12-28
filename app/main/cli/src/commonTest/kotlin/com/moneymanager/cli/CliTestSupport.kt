@@ -13,7 +13,7 @@ import com.moneymanager.credentialvault.FileVaultStorage
 import com.moneymanager.credentialvault.testing.InMemoryLocalSettings
 import com.moneymanager.credentialvault.vaultPathBesideDatabaseFile
 import com.moneymanager.database.LedgerStore
-import com.moneymanager.database.saveImportStrategy
+import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.remotestorage.sync.CloudAccount
 import com.moneymanager.remotestorage.sync.CloudDatabases
 import com.moneymanager.remotestorage.testing.InMemoryCloud

@@ -10,13 +10,13 @@ import com.moneymanager.apiimporter.read
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.registerConnection
-import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.importengineapi.ImportReport
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importer.applyRequest
+import com.moneymanager.importer.registerConnection
+import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.test.database.onTestDevice
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
