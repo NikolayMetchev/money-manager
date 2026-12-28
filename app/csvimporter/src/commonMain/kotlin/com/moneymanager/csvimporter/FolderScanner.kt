@@ -536,7 +536,8 @@ class FolderScanner(
             val reading = if (unread) readFile(sourceFile, time, strategies).askingForAccount(chosen) else null
             if (reading != null) {
                 val outcome = if (reading is FileReading.Read) "read" else reading.whyNot()
-                logger.i { "Read $path in ${readStarted.elapsedNow()}: $outcome" }
+                // The time includes waiting for a turn: files are read side by side.
+                logger.i { "Read $path: $outcome, ${readStarted.elapsedNow()} after it was ready" }
             }
             val changed = old?.version != version || previous != known || old.path != path
             return apply@{

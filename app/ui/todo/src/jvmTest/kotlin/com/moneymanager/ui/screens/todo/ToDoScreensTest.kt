@@ -14,9 +14,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.domain.model.ACCOUNT_NOT_CHOSEN
+import com.moneymanager.importer.addLocalFolder
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
+import com.moneymanager.test.database.TEST_DEVICE
 import com.moneymanager.test.di.withTestGraph
 import com.moneymanager.ui.foundation.AppFrame
 import kotlinx.coroutines.runBlocking
@@ -87,4 +92,42 @@ class ToDoScreensTest {
             onAllNodesWithText("Put off").onLast().performClick()
             waitForText("Put off")
         }
+
+    @Test
+    fun `files that say no account are named and can be given a new one`() {
+        runBlocking {
+            withTestGraph(NOW) { database ->
+                database.filesWithNoAccount((1..7).map { "2026/statement$it.csv" })
+                val pages = toDo
+                runComposeUiTest {
+                    setContent { AppFrame(listOf(ToDoScreens(pages, toDoSaves, runs)), Place.TO_DO) }
+                    waitForText("Which account are 7 files for?")
+                    onAllNodesWithText("Which account are 7 files for?").onFirst().performClick()
+                    scrollTo("Show all 7 files")
+                    onNodeWithText("Show all 7 files").performClick()
+                    scrollTo("statement7.csv")
+                    scrollTo("It is for")
+                    onNode(hasSetTextAction() and hasContentDescription("It is for")).performTextInput("Joint")
+                    waitForText("+ New account: Joint")
+                    onNodeWithText("+ New account: Joint").performClick()
+                    scrollTo("Use it for these 7 files only")
+                    onNodeWithText("Use it for these 7 files only").performClick()
+                    waitForIdle()
+                }
+            }
+        }
+    }
+
+    private suspend fun LedgerDatabase.filesWithNoAccount(names: List<String>) {
+        addLocalFolder("Statements", "/statements", TEST_DEVICE)
+        val folder =
+            read.queriesQueries
+                .folderList()
+                .awaitAsList()
+                .single()
+                .id
+        for (name in names) {
+            write.importFoldersQueries.rememberNotAdded(folder, name, name, "1", "c".repeat(64), "r".repeat(64), ACCOUNT_NOT_CHOSEN)
+        }
+    }
 }
