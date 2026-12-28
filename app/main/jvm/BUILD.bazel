@@ -43,6 +43,7 @@ kmp_library(
         "//app/importengineapi",
         "@maven_kmp//:org_slf4j_slf4j_api",
         "//app/di/params",
+        "//utils/compose/filePicker",
     ],
     jvm_srcs = glob(["src/main/kotlin/**/*.kt"]),
     plugins = ["compose"],
