@@ -100,8 +100,10 @@ class TerminalController(
                                 ) {
                                     session.open(WizardRef)
                                 }
-                                database = TerminalDatabase(opened, session)
+                                // Keys are refused while busy, so the database is shown only once that is over: a key pressed
+                                // as soon as it is seen would otherwise be lost.
                                 busy = null
+                                database = TerminalDatabase(opened, session)
                                 leave = leaving.receive()
                                 // What is still being saved is written before the database closes.
                                 session.saves.dropAsking()
