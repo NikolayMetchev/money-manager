@@ -70,6 +70,23 @@ class PaySpendingSavingTest {
         }
 
     @Test
+    fun aGroupUnfoldsToItsPaymentsAndOneCanBeLeftOut() =
+        driven {
+            session.goTo(Place.SPENDING)
+            session.open(UncategorisedRef(allTime = true))
+            settle()
+            see("No category")
+            enter("▸")
+            see("Open it")
+            enter("[x]")
+            see("[ ]")
+            enter("[ ]")
+            until("the payment to be ticked again") { "[ ]" !in text() }
+            enter("▾")
+            until("the group to fold") { "Open it" !in text() }
+        }
+
+    @Test
     fun paymentsWithoutACategoryAreGivenOneAndItIsUndone() =
         driven {
             val before = uncategorised()
