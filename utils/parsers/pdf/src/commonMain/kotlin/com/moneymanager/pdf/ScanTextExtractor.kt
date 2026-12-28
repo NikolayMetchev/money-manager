@@ -12,12 +12,12 @@ internal class ScanTextExtractor(
     private val renderer: PdfRenderer,
     private val ocr: Ocr? = createOcr(),
 ) : PdfTextExtractor {
-    override suspend fun extract(bytes: ByteArray): List<PdfPage> = extract(bytes, null)
+    override suspend fun extract(bytes: ByteArray): List<PdfPage> = extract(bytes, null) { true }
 
-    suspend fun extract(
+    override suspend fun extract(
         bytes: ByteArray,
         matches: ((List<PdfLine>) -> Boolean)?,
-        plausible: (List<PdfLine>) -> Boolean = { true },
+        plausible: (List<PdfLine>) -> Boolean,
     ): List<PdfPage> {
         val pages = textExtractor.extract(bytes)
         if (ocr == null || pages.all { it.hasVisibleText }) return pages
