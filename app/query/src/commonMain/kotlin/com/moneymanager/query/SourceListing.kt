@@ -30,7 +30,7 @@ data class SourcePlacing(
 data class SourceItem(
     val id: Long,
     val kind: SourceKind,
-    /** The file's name or the connection's; for what a person typed, the description of its first payment. */
+    /** The file's or connection's name; for what a person typed, its first payment's description, else what it is about. */
     val name: String,
     val key: SourceKey,
     val strategy: String?,
@@ -117,14 +117,26 @@ internal suspend fun LedgerDatabase.sourceItems(only: Long): List<SourceItem> {
             .sourceComparisons()
             .awaitAsList()
             .associate { it.source_id to it.name }
+    val about =
+        read.queriesQueries
+            .sourceEntityNames(only)
+            .awaitAsList()
+            .groupBy { it.source_id }
+            .mapValues { [_, entities] ->
+                // A fee names its asset too, which says little beside the accounts.
+                entities.filter { it.kind != "ASSET" }.ifEmpty { entities }.joinToString { it.name }
+            }
     return read.queriesQueries
         .sourceListing(only)
         .awaitAsList()
-        .map { it.item(places[it.id].orEmpty()).copy(comparison = comparisons[it.id]) }
+        .map { it.item(places[it.id].orEmpty(), about[it.id].orEmpty()).copy(comparison = comparisons[it.id]) }
         .sortedWith(compareByDescending<SourceItem> { it.lastDate ?: it.addedAt }.thenByDescending { it.id })
 }
 
-private fun SourceListing.item(places: List<SourcePlacing>): SourceItem =
+private fun SourceListing.item(
+    places: List<SourcePlacing>,
+    about: String,
+): SourceItem =
     SourceItem(
         id,
         when {
@@ -132,7 +144,7 @@ private fun SourceListing.item(places: List<SourcePlacing>): SourceItem =
             is_download -> SourceKind.DOWNLOAD
             else -> SourceKind.TYPED
         },
-        name.ifEmpty { first_description },
+        name.ifEmpty { first_description }.ifEmpty { about },
         SourceKey(source_key),
         strategy.ifEmpty { null },
         when {
