@@ -192,7 +192,6 @@ class PdfTest {
             assertEquals(FileReading.NotRecognised, readFile(SourceFile("s.pdf", BYTES), NOW, listOf(payslip), pdf))
         }
 
-    /** A page drawing [lines] one below the other, 12 points high; [visible] text, or a scan that OCR read. */
     @Test
     fun `a PDF that cannot be read can still be typed whole`() =
         runTest {
@@ -202,6 +201,7 @@ class PdfTest {
             assertEquals(listOf("Paid 5"), page.lines.map { it.text })
         }
 
+    /** A page drawing [lines] one below the other, 12 points high; [visible] text, or a scan that OCR read. */
     private fun page(
         visible: Boolean,
         vararg lines: String,
