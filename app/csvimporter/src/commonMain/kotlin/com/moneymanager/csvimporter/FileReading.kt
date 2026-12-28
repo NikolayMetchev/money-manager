@@ -108,14 +108,24 @@ private suspend fun readPdf(
     val candidates = strategies.filter { it.recognise?.kind == FileKind.PDF }
     val pages =
         try {
-            // A scan read badly is read again, if no strategy fits what was read.
-            reader.read(file.bytes, file.typed) { lines ->
-                val text = listOf(PdfPageContent(PdfMethod.TYPED, null, lines.map { PdfTextLine(it) }))
-                candidates.any { candidate ->
-                    val sheet = candidate.pdfSheet(text, file.name)
-                    candidate.fits(sheet) && candidate.read(sheet.rows, file.account).unread.isEmpty()
-                }
-            }
+            fun text(lines: List<String>) = listOf(PdfPageContent(PdfMethod.TYPED, null, lines.map { PdfTextLine(it) }))
+
+            // A scan read badly is read again, if no strategy reads what was read but one nearly fits it.
+            reader.read(
+                file.bytes,
+                file.typed,
+                matches = { lines ->
+                    val text = text(lines)
+                    candidates.any { candidate ->
+                        val sheet = candidate.pdfSheet(text, file.name)
+                        candidate.fits(sheet) && candidate.read(sheet.rows, file.account).unread.isEmpty()
+                    }
+                },
+                plausible = { lines ->
+                    val text = text(lines)
+                    candidates.any { it.couldFit(it.pdfSheet(text, file.name)) }
+                },
+            )
         } catch (refusal: IllegalArgumentException) {
             return FileReading.CannotRead(refusal.message ?: "${file.name} can't be read as a PDF")
         } catch (refusal: UnsupportedOperationException) {

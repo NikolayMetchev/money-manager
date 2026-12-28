@@ -28,18 +28,23 @@ class PdfReader(
     /**
      * Every page's lines, and how each page's were obtained. A page in [typed] (counted from 0) is what a person typed instead,
      * so a page nothing could read, or read wrongly, can still be imported; if every page is typed, the PDF needn't be readable
-     * at all. A scan is read again with another layout when its lines don't satisfy [matches].
+     * at all. A scan is read again with another layout when its lines don't satisfy [matches] but are [plausible].
      *
      * @throws PdfParseException if the PDF can't be read and nothing was typed.
      */
     suspend fun read(
         bytes: ByteArray,
         typed: Map<Int, List<String>> = emptyMap(),
+        plausible: (List<String>) -> Boolean = { true },
         matches: (List<String>) -> Boolean = { true },
     ): List<PdfPageContent> {
         val pages =
             try {
-                text.extractPages(bytes) { lines -> matches(lines.map { it.text }) }
+                text.extractPages(
+                    bytes,
+                    matches = { lines -> matches(lines.map { it.text }) },
+                    plausible = { lines -> plausible(lines.map { it.text }) },
+                )
             } catch (failure: PdfParseException) {
                 if (typed.isEmpty()) throw failure
                 emptyList()

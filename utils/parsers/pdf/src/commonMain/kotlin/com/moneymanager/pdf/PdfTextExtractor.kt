@@ -40,6 +40,13 @@ interface PdfTextExtractor {
      * @throws PdfUnsupportedPlatformException if this build cannot load PDFium.
      */
     suspend fun extract(bytes: ByteArray): List<PdfPage>
+
+    /** [extract] for an extractor that can read a page again, as [extractPages] describes. Others read it once. */
+    suspend fun extract(
+        bytes: ByteArray,
+        matches: ((List<PdfLine>) -> Boolean)?,
+        plausible: (List<PdfLine>) -> Boolean,
+    ): List<PdfPage> = extract(bytes)
 }
 
 /** A PDF or one of its scanned pages couldn't be read. */
@@ -63,17 +70,20 @@ expect fun createPdfTextExtractor(): PdfTextExtractor
 /** The PDF's text as lines (see [PdfLineBuilder]). */
 suspend fun PdfTextExtractor.extractLines(
     bytes: ByteArray,
+    plausible: (List<PdfLine>) -> Boolean = { true },
     matches: ((List<PdfLine>) -> Boolean)? = null,
-): List<PdfLine> = PdfLineBuilder.build(extractPages(bytes, matches))
+): List<PdfLine> = PdfLineBuilder.build(extractPages(bytes, plausible, matches))
 
 /**
  * Every page's glyphs. A scanned page (one with no visible text) is read by OCR where this build has it, and read again with
- * another layout if its lines don't satisfy [matches]; such a page keeps `hasVisibleText` false.
+ * another layout if its lines don't satisfy [matches]; such a page keeps `hasVisibleText` false. It is read only once when
+ * the first reading's lines aren't [plausible] either: nothing suggests that another reading would satisfy [matches].
  */
 suspend fun PdfTextExtractor.extractPages(
     bytes: ByteArray,
+    plausible: (List<PdfLine>) -> Boolean,
     matches: ((List<PdfLine>) -> Boolean)? = null,
-): List<PdfPage> = if (this is ScanTextExtractor) extract(bytes, matches) else extract(bytes)
+): List<PdfPage> = extract(bytes, matches, plausible)
 
 /** Why pdfium couldn't open a document, from `FPDF_GetLastError`'s code (fpdfview.h's `FPDF_ERR_*`). */
 internal fun pdfiumOpenError(code: Long): PdfParseException {

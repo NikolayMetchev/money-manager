@@ -12,11 +12,12 @@ internal class ScanTextExtractor(
     private val renderer: PdfRenderer,
     private val ocr: Ocr? = createOcr(),
 ) : PdfTextExtractor {
-    override suspend fun extract(bytes: ByteArray): List<PdfPage> = extract(bytes, null)
+    override suspend fun extract(bytes: ByteArray): List<PdfPage> = extract(bytes, null) { true }
 
-    suspend fun extract(
+    override suspend fun extract(
         bytes: ByteArray,
         matches: ((List<PdfLine>) -> Boolean)?,
+        plausible: (List<PdfLine>) -> Boolean,
     ): List<PdfPage> {
         val pages = textExtractor.extract(bytes)
         if (ocr == null || pages.all { it.hasVisibleText }) return pages
@@ -34,6 +35,8 @@ internal class ScanTextExtractor(
         val first = recognizePages(OcrLayout.SPARSE)
         if (matches == null) return first
         matchingRows(first, matches)?.let { return it }
+        // Every retry reads every scanned page again, which a file nothing could make sense of isn't worth.
+        if (readings(first).none { plausible(PdfLineBuilder.build(it)) }) return first
 
         // Ruled and faint scans sometimes read better as a single column or at another resolution.
         val retries =
@@ -60,19 +63,21 @@ internal class ScanTextExtractor(
     private fun matchingRows(
         pages: List<PdfPage>,
         matches: (List<PdfLine>) -> Boolean,
-    ): List<PdfPage>? {
-        if (matches(PdfLineBuilder.build(pages))) return pages
-        val straightened =
-            pages.map { page ->
-                if (page.readByOcr) page.copy(rowSlope = estimatedSlope(page.glyphs)) else page
+    ): List<PdfPage>? = readings(pages).firstOrNull { matches(PdfLineBuilder.build(it)) }
+
+    /** The ways the words of one OCR pass can be put into rows: as read, straightened, and with wider rows. */
+    private fun readings(pages: List<PdfPage>): Sequence<List<PdfPage>> =
+        sequence {
+            yield(pages)
+            val straightened =
+                pages.map { page ->
+                    if (page.readByOcr) page.copy(rowSlope = estimatedSlope(page.glyphs)) else page
+                }
+            if (straightened != pages) yield(straightened)
+            for (candidate in listOf(straightened, pages).distinct()) {
+                yield(candidate.map { if (it.readByOcr) it.copy(widerRows = true) else it })
             }
-        if (straightened != pages && matches(PdfLineBuilder.build(straightened))) return straightened
-        for (candidate in listOf(straightened, pages).distinct()) {
-            val wider = candidate.map { if (it.readByOcr) it.copy(widerRows = true) else it }
-            if (matches(PdfLineBuilder.build(wider))) return wider
         }
-        return null
-    }
 
     private suspend fun recognize(
         bytes: ByteArray,
