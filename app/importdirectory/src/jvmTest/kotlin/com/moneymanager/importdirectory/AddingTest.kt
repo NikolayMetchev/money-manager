@@ -77,6 +77,20 @@ class AddingTest {
         }
 
     @Test
+    fun `two files of one name that each ask something are both asked about`() =
+        adding { database, run ->
+            database.saveImportStrategy("First", strategy("First"))
+            val one = SourceFile("odd.csv", "a,b\n1,2\n".encodeToByteArray())
+            val other = SourceFile("odd.csv", "c,d\n3,4\n".encodeToByteArray())
+
+            val first = inTask { run.prepareFiles(it, listOf(one)) }
+            val second = inTask { run.prepareFiles(it, listOf(other)) }
+            val again = inTask { run.prepareFiles(it, listOf(one)) }
+
+            assertEquals(2, (first + second + again).questions.size)
+        }
+
+    @Test
     fun `a file that is left out is not added`() =
         adding { database, run ->
             database.saveImportStrategy("First", strategy("First"))

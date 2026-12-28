@@ -109,7 +109,7 @@ internal class PageContext(
             is QuestionSubject.Pairs -> pairs(page, subject)
             is QuestionSubject.ConnectionFailed -> connectionFailed(page, subject)
             is QuestionSubject.FileAccount -> fileAccount(page, subject)
-            is QuestionSubject.FolderAccount -> folderAccount(page, subject)
+            is QuestionSubject.FolderAccount -> folderAccount(page, subject, accounts)
         }
     }
 
@@ -330,20 +330,6 @@ internal class PageContext(
             files = FileChoice(listOf(subject.name), accounts, source = subject.source),
             leads = listOf(Lead("Open Sources", Place.SOURCES)),
         )
-
-    private fun folderAccount(
-        page: QuestionPage,
-        subject: QuestionSubject.FolderAccount,
-    ): QuestionPage {
-        val more = subject.paths.size - CANDIDATES
-        val named = subject.paths.take(CANDIDATES).joinToString("; ") + if (more > 0) "; and $more more" else ""
-        return page.copy(
-            intro = "These don't say which account they are for: $named.",
-            meanwhile = "Nothing of them is added.",
-            files = FileChoice(subject.paths, accounts, folder = subject.folder, directory = subject.directory),
-            leads = listOf(Lead("Open Sources", Place.SOURCES)),
-        )
-    }
 
     private suspend fun matches(
         page: QuestionPage,
@@ -702,6 +688,29 @@ internal class PageContext(
             leads = listOf(Lead("Open Sources", Place.SOURCES)),
         )
     }
+}
+
+private fun folderAccount(
+    page: QuestionPage,
+    subject: QuestionSubject.FolderAccount,
+    accounts: List<Pick>,
+): QuestionPage {
+    val where = listOf(subject.folderName, subject.directory).filter { it.isNotEmpty() }.joinToString("/")
+    val count = subject.paths.size
+    val these =
+        if (count ==
+            1
+        ) {
+            "1 file in $where doesn't say which account it is"
+        } else {
+            "$count files in $where don't say which account they are"
+        }
+    return page.copy(
+        intro = "$these for.",
+        meanwhile = "Nothing of them is added.",
+        files = FileChoice(subject.paths, accounts, folder = subject.folder, directory = subject.directory, where = where),
+        leads = listOf(Lead("Open Sources", Place.SOURCES)),
+    )
 }
 
 /** What a decision said, after "You". */

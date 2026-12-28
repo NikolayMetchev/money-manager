@@ -43,4 +43,32 @@ class LedgerDriverTest {
             SystemFileSystem.delete(file, mustExist = false)
         }
     }
+
+    @Test
+    fun `the ledger is read while another connection is writing it`() {
+        val file = Path(SystemTemporaryDirectory, "mm-driver-${Random.nextLong()}.db")
+        val url = "jdbc:sqlite:$file"
+        try {
+            LedgerDriver(url, ledgerProperties()).use { driver ->
+                driver.execute(null, "CREATE TABLE entry (id INTEGER PRIMARY KEY)", 0)
+                DriverManager.getConnection(url).use { writer ->
+                    writer.createStatement().use {
+                        it.execute("BEGIN EXCLUSIVE")
+                        it.execute("INSERT INTO entry DEFAULT VALUES")
+                        val count =
+                            driver
+                                .executeQuery(1, "SELECT count(*) FROM entry", { cursor ->
+                                    cursor.next()
+                                    QueryResult.Value(checkNotNull(cursor.getLong(0)))
+                                }, 0)
+                                .value
+                        assertEquals(0L, count)
+                        it.execute("COMMIT")
+                    }
+                }
+            }
+        } finally {
+            listOf("", "-wal", "-shm").forEach { SystemFileSystem.delete(Path("$file$it"), mustExist = false) }
+        }
+    }
 }

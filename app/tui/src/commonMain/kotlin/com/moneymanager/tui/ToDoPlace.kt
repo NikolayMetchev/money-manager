@@ -18,6 +18,7 @@ import com.moneymanager.presenter.todo.QuestionPage
 import com.moneymanager.presenter.todo.QuestionPageRef
 import com.moneymanager.presenter.todo.ToDoList
 import com.moneymanager.presenter.todo.ToDoPart
+import com.moneymanager.presenter.todo.scope
 import com.moneymanager.presenter.transactions.JoinSide
 
 internal val TODO_KEYS = listOf(KeyBinding("Enter", "Open the question"), KeyBinding("p", "Filter by person"))
@@ -261,6 +262,10 @@ private fun MutableList<Line>.fileLines(
     choice: FileChoice,
     state: QuestionState,
 ) {
+    if (choice.folder != null) {
+        choice.files.forEach { add(note("  ${it.substringAfterLast('/')}")) }
+        add(note(choice.scope()))
+    }
     add(
         scope.choiceField("It is for", state.files?.name ?: "choose", choice.accounts.map { it to it.name }, state.files) {
             state.files = it
@@ -279,11 +284,9 @@ private fun MutableList<Line>.fileLines(
         }
         scope.session.goTo(Place.SOURCES)
     }
-    offer(scope, if (choice.files.size == 1) "Read this file" else "Read these ${choice.files.size} files") { read(null) }
-    if (folder != null) {
-        val whole = if (choice.directory.isEmpty()) "the whole folder" else "all of ${choice.directory}"
-        offer(scope, "It is for $whole") { read(choice.directory) }
-    }
+    val these = if (choice.files.size == 1) "Use it for this file only" else "Use it for these ${choice.files.size} files only"
+    offer(scope, these) { read(null) }
+    if (folder != null) offer(scope, "Use it for everything in ${choice.where}, also later files") { read(choice.directory) }
 }
 
 private fun MutableList<Line>.gapLines(

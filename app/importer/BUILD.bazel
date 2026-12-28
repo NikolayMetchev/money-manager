@@ -53,6 +53,7 @@ kmp_library(
         "//app/db/schema/records",
         "//app/db/write/entities",
         "//app/observationmatcher",
+        "//app/tasks",
         "//utils/bigdecimal",
         "//utils/regex",
         "@maven_kmp//:cryptography_core",

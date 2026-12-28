@@ -1,5 +1,6 @@
 package com.moneymanager.importdirectory
 
+import co.touchlab.kermit.Logger
 import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.csvimporter.FolderScan
 import com.moneymanager.database.Ledger
@@ -11,6 +12,8 @@ import com.moneymanager.importengineapi.ImportReport
 import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importengineapi.staleReport
 import com.moneymanager.importer.ImportPreview
+import com.moneymanager.tasks.step
+import com.moneymanager.tasks.within
 
 /** What [Adding] would do. Confirm it to save it, or drop it and nothing has changed. */
 class Previewed internal constructor(
@@ -40,6 +43,8 @@ internal class Attempt(
     val save: suspend () -> ImportReport,
 )
 
+private val logger = Logger.withTag("Preview")
+
 private typealias Try = suspend (FolderScan, Set<SourceKey>) -> Attempt
 
 internal class Refusal(
@@ -59,8 +64,11 @@ suspend fun ImportRun.preview(
     replaced: Replaced,
 ): Previewed {
     if (adding.isEmpty) return Previewed(null, adding, emptyList(), emptyList())
-    val ledger = ledger ?: return preview(adding, replaced) { scan, keep -> inPlace(scan, keep) }
-    return ledger.onCopy { copy -> preview(adding, replaced) { scan, keep -> ledger.onCopied(copy, scan, keep) } }
+    return step("Working out the report: ${adding.found.files.size} file(s), ${adding.found.downloads.size} download(s)") {
+        ledger?.let { on ->
+            on.onCopy { copy -> preview(adding, replaced) { scan, keep -> on.onCopied(copy, scan, keep) } }
+        } ?: preview(adding, replaced) { scan, keep -> inPlace(scan, keep) }
+    }
 }
 
 private suspend fun ImportRun.preview(
@@ -74,6 +82,7 @@ private suspend fun ImportRun.preview(
     var chosen = adding.found
     var preview = tryPreview(chosen, present)
     if (preview.report.status == RequestStatus.REFUSED) {
+        logger.i { "The preview was refused, so finding out what by: ${problemsOf(preview.report)}" }
         chosen = withoutRefused(adding, present, refused, tryPreview)
         preview = tryPreview(chosen, present)
     }
@@ -95,12 +104,12 @@ private suspend fun ImportRun.preview(
                             Attention(AttentionKind.UNREAD, "${folders[source]}: $name", "$reason. The old one was kept.")
                     }
                     chosen = chosen.without(unreadable.keys)
-                    preview = tryPreview(chosen, present)
+                    preview = within("Again without what has unreadable rows") { tryPreview(chosen, present) }
                 }
             }
 
             Replaced.KEEP_BOTH -> {
-                preview = tryPreview(chosen, present + leaving.keys)
+                preview = within("Again keeping the replaced files") { tryPreview(chosen, present + leaving.keys) }
             }
 
             Replaced.ASK -> {
@@ -115,7 +124,7 @@ private suspend fun ImportRun.preview(
                         )
                 }
                 chosen = chosen.without(leaving.keys)
-                preview = tryPreview(chosen, present)
+                preview = within("Again without what replaces files") { tryPreview(chosen, present) }
             }
         }
     }
@@ -196,8 +205,8 @@ private fun ImportRun.refused(
 }
 
 /**
- * Takes out what is refused alone, and then, if the rest is still refused together, adds them one at a time as long as
- * they are taken.
+ * Finds what is refused and takes it out. The result is what adding one item at a time, as long as it is taken, would
+ * give.
  */
 private suspend fun ImportRun.withoutRefused(
     adding: Adding,
@@ -205,27 +214,45 @@ private suspend fun ImportRun.withoutRefused(
     refused: MutableList<Refusal>,
     tryPreview: Try,
 ): FolderScan {
-    suspend fun refuse(
-        item: FolderScan,
-        all: FolderScan = item,
-    ): Boolean {
-        val report = tryPreview(all, present).report
-        if (report.status != RequestStatus.REFUSED) return false
-        val source = item.sourcesFound().first()
-        refused +=
-            Refusal(source, adding.originOf(source), problemsOf(report) ?: "It was refused", item.downloads.isNotEmpty())
-        return true
+    val items = adding.found.itemByItem()
+    var tries = 0
+    return mostAccepted(FolderScan.of(database, adding.found.time), items, FolderScan::plus) { all, added ->
+        val report = within("Something was refused, finding it, try ${++tries}") { tryPreview(all, present) }.report
+        val taken = report.status != RequestStatus.REFUSED
+        val only = added.singleOrNull()
+        if (!taken && only != null) {
+            val source = only.sourcesFound().first()
+            val reason = problemsOf(report) ?: "It was refused"
+            logger.i { "Left out ${adding.originOf(source).name}: $reason" }
+            refused += Refusal(source, adding.originOf(source), reason, only.downloads.isNotEmpty())
+        }
+        taken
     }
-    val empty = FolderScan.of(database, adding.found.time)
-    var accepted =
-        adding.found
-            .itemByItem()
-            .filterNot { refuse(it) }
-            .fold(empty) { all, item -> all + item }
-    if (tryPreview(accepted, present).report.status == RequestStatus.REFUSED) {
-        val still = adding.found.itemByItem().filterNot { item -> refused.any { it.source in item.sourcesFound() } }
-        accepted = still.fold(empty) { all, item -> if (refuse(item, all + item)) all else all + item }
+}
+
+/**
+ * The most of [items] that [accepts] takes together with [start], kept in their order. A group that is refused is halved
+ * until what is wrong with it is found, so a few bad items among many cost a few tries each, not one try for every item.
+ * [accepts] is given everything that would then be taken and the items that are new in it.
+ */
+internal suspend fun <T> mostAccepted(
+    start: T,
+    items: List<T>,
+    plus: (T, T) -> T,
+    accepts: suspend (all: T, added: List<T>) -> Boolean,
+): T {
+    var accepted = start
+
+    suspend fun add(group: List<T>) {
+        val all = group.fold(accepted, plus)
+        if (accepts(all, group)) {
+            accepted = all
+        } else if (group.size > 1) {
+            add(group.subList(0, group.size / 2))
+            add(group.subList(group.size / 2, group.size))
+        }
     }
+    if (items.isNotEmpty()) add(items)
     return accepted
 }
 

@@ -50,6 +50,10 @@ kmp_test(
         "@maven_kmp//:kotlinx_coroutines_core",
         "//test/app/di",
         "//app/presenter/todo",
+        "//app/db/core",
+        "//app/model/core",
+        "@maven_kmp//:sqldelight_async_extensions",
+        "//app/presenter/imports",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

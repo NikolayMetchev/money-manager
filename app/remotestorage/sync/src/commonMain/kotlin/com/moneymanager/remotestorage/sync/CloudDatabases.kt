@@ -399,7 +399,7 @@ class CloudDatabases(
                 return Downloaded(ledger)
             }
             if (here != binding.syncedMark && !discardChanges) throw ChangesNotInCloud()
-            onProgress(Progress("Downloading from the cloud", DOWNLOAD_AT))
+            say(onProgress, Progress("Downloading from the cloud", DOWNLOAD_AT))
             val image = unpack(copies, wanted, password, onProgress)
             // One that the cloud holds as well isn't lost yet. The upload that deletes it there sets it aside.
             val losing = here != binding.syncedMark && current.none { it.mark == here }
@@ -409,14 +409,14 @@ class CloudDatabases(
                     // Another program may have saved to it during the download, which this one's lock doesn't stop.
                     if (!discardChanges) requireUnchanged(ledger.location, here)
                     if (losing) kept = setAsideOpenFile(ledger.location, binding.name)
-                    onProgress(Progress("Writing the database", WRITE_AT))
+                    say(onProgress, Progress("Writing the database", WRITE_AT))
                     store.replace(ledger.location, image)
                     bindings.save(binding.copy(agreed = agreedAt(ledger.location), behind = false))
                 }
             replaced = true
             // With two in the cloud the other is still there, and it stays locked until an upload leaves one.
             note(opened, bound(opened), current)
-            onProgress(Progress("Downloaded", 1f))
+            say(onProgress, Progress("Downloaded", 1f))
             return Downloaded(opened, kept)
         } finally {
             see(ledger.location) { it.copy(downloading = false) }
@@ -488,7 +488,7 @@ class CloudDatabases(
         onProgress: (Progress) -> Unit,
     ): ByteArray {
         val bytes = copies.download(copy)
-        onProgress(Progress("Decrypting", DECRYPT_AT))
+        say(onProgress, Progress("Decrypting", DECRYPT_AT))
         return withContext(dispatcher) { ArchiveCodec.unpack(bytes, password) }
     }
 
@@ -499,11 +499,11 @@ class CloudDatabases(
         password: String,
         onProgress: (Progress) -> Unit,
     ) {
-        onProgress(Progress("Downloading from the cloud", DOWNLOAD_AT))
+        say(onProgress, Progress("Downloading from the cloud", DOWNLOAD_AT))
         val image = unpack(copies, copy, password, onProgress)
-        onProgress(Progress("Writing the database", WRITE_AT))
+        say(onProgress, Progress("Writing the database", WRITE_AT))
         store.replace(location, image)
-        onProgress(Progress("Downloaded", 1f))
+        say(onProgress, Progress("Downloaded", 1f))
     }
 
     private suspend fun push(
@@ -515,7 +515,7 @@ class CloudDatabases(
         sameDatabase: Boolean,
         onProgress: (Progress) -> Unit,
     ): UploadResult {
-        onProgress(Progress("Compacting the database", SNAPSHOT_AT))
+        say(onProgress, Progress("Compacting the database", SNAPSHOT_AT))
         var mark: String
         var change: Long
         var image: ByteArray
@@ -525,7 +525,7 @@ class CloudDatabases(
             change = ledger.lastChange()
             image = ledger.image()
         } while (ledger.mark() != mark)
-        onProgress(Progress("Encrypting", ENCRYPT_AT))
+        say(onProgress, Progress("Encrypting", ENCRYPT_AT))
         val packed = withContext(dispatcher) { ArchiveCodec.pack(image, password, compressionLevel) }
         // Looked at only now, as all of the above takes long enough for another device to upload.
         val files = copies.files(binding.name)
@@ -544,13 +544,13 @@ class CloudDatabases(
                     null
                 }
             }
-        onProgress(Progress("Uploading to the cloud", UPLOAD_AT))
+        say(onProgress, Progress("Uploading to the cloud", UPLOAD_AT))
         copies.upload(binding.name, mark, deviceName(), clock.now(), packed, files)
         val agreed = Agreed(mark, change, clock.now().toEpochMilliseconds())
         val synced = binding.copy(agreed = agreed, behind = false)
         bindings.save(synced)
         val after = note(ledger, synced, copies.files(binding.name).current())
-        onProgress(Progress("Uploaded", 1f))
+        say(onProgress, Progress("Uploaded", 1f))
         return UploadResult.Uploaded(after, kept)
     }
 
@@ -571,4 +571,12 @@ class CloudDatabases(
         see(ledger.location) { it.copy(copies = current, trouble = null) }
         return Comparison(standing, current)
     }
+}
+
+private fun say(
+    onProgress: (Progress) -> Unit,
+    progress: Progress,
+) {
+    logger.i { progress.detail }
+    onProgress(progress)
 }

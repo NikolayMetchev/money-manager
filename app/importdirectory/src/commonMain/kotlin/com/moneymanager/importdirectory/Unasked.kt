@@ -4,6 +4,7 @@ import com.moneymanager.csvimporter.FolderScan
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.importengineapi.ImportReport
 import com.moneymanager.importengineapi.RequestStatus
+import com.moneymanager.tasks.within
 
 /**
  * Adds what [adding] has from folders and connections that are added without asking, and returns the rest, which is shown
@@ -64,7 +65,7 @@ suspend fun ImportRun.previewToSaveAtOnce(
     )
 }
 
-/** The most of [wanted] that [quiet] accepts, tried as a whole and then one at a time. Null if nothing is. */
+/** The most of [wanted] that [quiet] accepts, tried as a whole and then in ever smaller parts. Null if nothing is. */
 private suspend fun ImportRun.mostThatNeedntWait(
     adding: Adding,
     wanted: Set<SourceKey>,
@@ -73,16 +74,12 @@ private suspend fun ImportRun.mostThatNeedntWait(
 ): Previewed? {
     suspend fun quietly(scan: FolderScan): Previewed? =
         preview(Adding(scan, adding.origins, downloads = adding.downloads), replaced).takeIf { quiet(it) }
-    val all = adding.found.only(wanted)
-    var accepted = quietly(all)
-    if (accepted == null) {
-        var taken = adding.found.only(emptySet())
-        for (item in all.itemByItem()) {
-            quietly(taken + item)?.let {
-                taken += item
-                accepted = it
-            }
-        }
+    var accepted: Previewed? = null
+    var tries = 0
+    mostAccepted(adding.found.only(emptySet()), adding.found.only(wanted).itemByItem(), FolderScan::plus) { all, _ ->
+        val previewed = within("Seeing what can be added without asking, try ${++tries}") { quietly(all) }
+        if (previewed != null) accepted = previewed
+        previewed != null
     }
     return accepted
 }

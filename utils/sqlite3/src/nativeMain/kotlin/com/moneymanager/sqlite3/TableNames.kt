@@ -14,10 +14,13 @@ private const val SQLITE_ROW = 100
 private const val SQLITE_DONE = 101
 
 /**
- * The tables of the database file at the absolute [path], or null when SQLite can't read it. It is opened as immutable,
- * so nothing is written to it or beside it.
+ * The tables of the database file at the absolute [path], or null when SQLite can't read it. It is opened read-only, and
+ * unless its write-ahead log is there to be read too, as immutable, so that nothing is written beside it.
  */
-fun sqliteTableNames(path: String): Set<String>? {
+fun sqliteTableNames(
+    path: String,
+    immutable: Boolean,
+): Set<String>? {
     val escaped =
         path
             .replace('\\', '/')
@@ -25,7 +28,7 @@ fun sqliteTableNames(path: String): Set<String>? {
             .replace("?", "%3f")
             .replace("#", "%23")
     val rooted = if (escaped.startsWith("/")) escaped else "/$escaped"
-    val database = mm_sqlite_open_immutable("file://$rooted?immutable=1") ?: return null
+    val database = mm_sqlite_open_read_only(if (immutable) "file://$rooted?immutable=1" else "file://$rooted?mode=ro") ?: return null
     try {
         return memScoped {
             val statement = alloc<COpaquePointerVar>()

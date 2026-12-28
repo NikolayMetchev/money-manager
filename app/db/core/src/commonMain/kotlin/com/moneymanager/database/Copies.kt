@@ -2,6 +2,8 @@ package com.moneymanager.database
 
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.coroutines.runCatchingCancellable
+import com.moneymanager.tasks.step
+import com.moneymanager.tasks.stepOf
 import kotlin.random.Random
 
 /**
@@ -51,7 +53,7 @@ suspend fun <T> Ledger.onCopy(block: suspend (LedgerCopy) -> T): T {
     val mark = mark()
     val at = "$location$COPY_MARKER${Random.nextLong().toULong()}"
     try {
-        store.copy(this, at)
+        step("Copying the database") { store.copy(this, at) }
         return store.open(at).use { block(LedgerCopy(it, written, mark)) }
     } finally {
         runCatchingCancellable { store.delete(at) }
@@ -70,7 +72,8 @@ suspend fun Ledger.write(recorded: RecordedWrites): Boolean =
         ) {
             return@transactionWithResult false
         }
-        for (write in recorded.writes) {
+        for ([index, write] in recorded.writes.withIndex()) {
+            stepOf("Saving", index, recorded.writes.size)
             val changed = gate.driver.execute(write.identifier, write.sql, write.parameters, write.binders).await()
             check(changed == write.changed) { "The database isn't the one that was previewed" }
         }

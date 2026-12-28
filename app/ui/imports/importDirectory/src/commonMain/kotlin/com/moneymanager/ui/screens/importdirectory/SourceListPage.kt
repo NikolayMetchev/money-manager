@@ -17,6 +17,7 @@ import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.presenter.imports.CoverageRef
 import com.moneymanager.presenter.imports.FolderRef
+import com.moneymanager.presenter.imports.ReportKind
 import com.moneymanager.presenter.imports.ReportRef
 import com.moneymanager.presenter.imports.RunState
 import com.moneymanager.presenter.imports.Runs
@@ -44,6 +45,7 @@ import com.moneymanager.ui.components.Rule
 import com.moneymanager.ui.components.TextAction
 import com.moneymanager.ui.components.Theme
 import com.moneymanager.ui.components.Words
+import com.moneymanager.ui.components.WorkingOut
 import com.moneymanager.ui.foundation.PaneScope
 import com.moneymanager.ui.foundation.ReadContent
 import kotlinx.coroutines.launch
@@ -59,7 +61,7 @@ internal fun PaneScope.SourceListPage(
 ) {
     val run by runs.state.collectAsState()
     var changed by rememberSaveable { mutableStateOf(0) }
-    val result by read(pages, run, changed) {
+    val result by read(pages, run.readKey, changed) {
         val list = pages.list()
         list to pages.nowRead(list)
     }
@@ -151,10 +153,21 @@ internal fun RunLine(
     show: () -> Unit,
 ) {
     when (run) {
-        RunState.Idle -> Unit
-        is RunState.Working -> LinkRow("${run.what}…", show)
-        is RunState.Shown -> LinkRow(run.view.title, show, says = run.view.verdict)
-        is RunState.Message -> Notice(run.says)
+        RunState.Idle -> {}
+
+        is RunState.Working -> {
+            val detail = run.detail.takeUnless { it.isEmpty() || it == run.what }
+            WorkingOut(what = listOfNotNull(run.what, detail).joinToString(": "), done = run.done, stop = run.stop)
+            LinkRow(ReportKind.ADDING.before, show)
+        }
+
+        is RunState.Shown -> {
+            LinkRow(run.view.title, show, says = run.view.verdict)
+        }
+
+        is RunState.Message -> {
+            Notice(run.says)
+        }
     }
 }
 

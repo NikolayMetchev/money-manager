@@ -1,5 +1,6 @@
 package com.moneymanager.apiimporter
 
+import co.touchlab.kermit.Logger
 import com.moneymanager.csvimporter.Compiled
 import com.moneymanager.csvimporter.Evaluation
 import com.moneymanager.csvimporter.Item
@@ -15,6 +16,7 @@ import com.moneymanager.domain.model.rules.Request
 import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.domain.model.rules.Value
 import com.moneymanager.domain.model.rules.Window
+import com.moneymanager.tasks.saying
 import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.json.Json
@@ -50,6 +52,8 @@ class Download(
     val failedRequests: List<Exchange> = emptyList(),
 )
 
+private val downloadLogger = Logger.withTag("Downloader")
+
 /**
  * Downloads what [strategy]'s requests ask for, signed with [secrets]. A request whose [Request.window] or time-ordered
  * paging was fully fetched before starts a week before that `coverage` (unless `full`); `earlier` is what earlier
@@ -71,6 +75,7 @@ class Downloader(
     internal val signer = Signer(api.auth, secrets, http, api.url.trimEnd('/'), clock, servers)
     private val compiled = Compiled()
     private var lastSent: Instant? = null
+    private var asked = 0
 
     suspend fun download(
         coverage: Map<String, Instant> = emptyMap(),
@@ -342,6 +347,9 @@ class Downloader(
                     try {
                         val call = signer.sign(unsigned)
                         sentRequest = true
+                        // No path or query: they may hold account numbers, a signature or a key.
+                        saying("Asking for ${request.name}, request ${++asked}")
+                        downloadLogger.i { "${request.name}: ${unsigned.method}" }
                         val first = http.send(call)
                         signer.answer(unsigned, call, first)?.let { http.send(it) } ?: first
                     } catch (e: Exception) {
@@ -355,7 +363,11 @@ class Downloader(
                     sleep((reply.headers["retry-after"]?.toLongOrNull() ?: api.pace.wait) * MILLIS)
                     return@repeat
                 }
-                return Sent(request, unsigned, requestedAt, reply, clock())
+                val answered = clock()
+                downloadLogger.i {
+                    "${request.name}: ${reply.status} in ${answered - requestedAt}, ${reply.body.length} characters"
+                }
+                return Sent(request, unsigned, requestedAt, reply, answered)
             }
             return null
         }

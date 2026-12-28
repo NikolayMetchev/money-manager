@@ -13,6 +13,7 @@ import com.moneymanager.importengineapi.RequestDecision
 import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importengineapi.SourceChange
 import com.moneymanager.importengineapi.staleReport
+import com.moneymanager.tasks.step
 import kotlinx.coroutines.withContext
 
 /**
@@ -20,8 +21,7 @@ import kotlinx.coroutines.withContext
  * is held while a person looks at it, except the database's mark.
  */
 suspend fun LedgerDatabase.previewRequest(request: ImportRequest): ImportPreview {
-    val prepared = prepared(request)
-    val identities = prepared.identities()
+    val [prepared, identities] = step("Checking what was read") { prepared(request).let { it to it.identities() } }
     return withContext(RequestChange()) {
         this@previewRequest.transactionWithResult {
             val mark = this@previewRequest.mark()
@@ -127,10 +127,10 @@ private suspend fun LedgerDatabase.run(
     status: RequestStatus,
 ): ImportReport {
     val matching = this.canChangeMatches(request)
-    val basis = this.reportBasis(request, matching)
+    val basis = step("Noting how things are now") { this.reportBasis(request, matching) }
     requestChange()?.narrow = request.bringsNoSource
     requestChange()?.rewritten = basis.rewritten
-    if (matching) requestChange()?.baseline = this.baseline()
+    if (matching) requestChange()?.baseline = step("Reading what is already matched") { this.baseline() }
     var saved = emptyList<SavedTyped>()
     try {
         require(
@@ -167,7 +167,7 @@ private suspend fun LedgerDatabase.run(
     }
     // What only shows differently is not worth reading the whole ledger for.
     if (!matching) return ImportReport(status, changed = this.mark() != basis.mark)
-    return basis.report(this, status, request).copy(typedSources = saved.map { it.key })
+    return step("Writing the report") { basis.report(this, status, request) }.copy(typedSources = saved.map { it.key })
 }
 
 private suspend fun LedgerDatabase.canChangeMatches(request: ImportRequest): Boolean =

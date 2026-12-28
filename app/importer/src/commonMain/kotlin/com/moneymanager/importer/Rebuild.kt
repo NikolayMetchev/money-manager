@@ -10,6 +10,7 @@ import com.moneymanager.observationmatcher.Movement
 import com.moneymanager.observationmatcher.SubLine
 import com.moneymanager.observationmatcher.fromLedgerUnits
 import com.moneymanager.observationmatcher.toLedgerUnits
+import com.moneymanager.tasks.stepOf
 
 internal suspend fun LedgerDatabase.matchedRecordSets(): Map<Set<Long>, Long> =
     read.ledgerQueries
@@ -49,6 +50,7 @@ internal suspend fun LedgerDatabase.replaceConclusions(
     val rewritten = linkedSetOf<Int>()
     val reported = requestChange()?.rewritten
     for ([index, conclusion] in conclusions.withIndex()) {
+        stepOf("Comparing with what is saved", index, conclusions.size)
         val transaction = kept[index] ?: continue
         if (transaction in changedTransactions || !this.unchanged(transaction, recordsOf.getValue(transaction), conclusion)) {
             reported?.remember(this, transaction)
@@ -69,6 +71,7 @@ internal suspend fun LedgerDatabase.replaceConclusions(
         writes.clearVoidTransaction(transaction)
     }
     for ([index, conclusion] in conclusions.withIndex()) {
+        stepOf("Writing transactions", index, conclusions.size)
         val keptId = kept[index]
         if (keptId != null && index !in rewritten) continue
         val transaction =

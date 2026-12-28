@@ -69,6 +69,7 @@ kmp_library(
         "@maven_kmp//:kotlinx_io_core",
     ],
     deps = [
+        "//app/tasks",
         "//utils/bigdecimal",
         "//utils/coroutines",
         "//utils/files",
