@@ -10,6 +10,8 @@ import com.moneymanager.session.Databases
 import com.moneymanager.test.database.TestLedgers
 import com.moneymanager.test.database.onTestDevice
 import com.moneymanager.test.database.testLedgers
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.time.Clock
 
 internal const val PASSWORD = "correct horse"
@@ -109,14 +111,18 @@ internal class Device(
     }
 }
 
+// In real time: under a test's virtual clock a timeout expires while the browser is still doing real work off the
+// test dispatcher, as closing's wait for the cloud did.
 internal suspend fun withDevices(block: suspend (InMemoryCloud, Device, Device) -> Unit) {
-    val cloud = InMemoryCloud()
-    val first = Device(cloud, name = "Jo's laptop")
-    val second = Device(cloud, name = "Jo's phone")
-    try {
-        block(cloud, first, second)
-    } finally {
-        first.delete()
-        second.delete()
+    withContext(Dispatchers.Default) {
+        val cloud = InMemoryCloud()
+        val first = Device(cloud, name = "Jo's laptop")
+        val second = Device(cloud, name = "Jo's phone")
+        try {
+            block(cloud, first, second)
+        } finally {
+            first.delete()
+            second.delete()
+        }
     }
 }
