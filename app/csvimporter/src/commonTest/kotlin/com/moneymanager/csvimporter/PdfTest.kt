@@ -13,6 +13,7 @@ import com.moneymanager.pdf.PdfPageSize
 import com.moneymanager.pdf.PdfParseException
 import com.moneymanager.pdf.PdfRenderer
 import com.moneymanager.pdf.PdfTextExtractor
+import com.moneymanager.pdf.PdfUnsupportedPlatformException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -201,6 +202,15 @@ class PdfTest {
             assertEquals(listOf("Paid 5"), page.lines.map { it.text })
         }
 
+    @Test
+    fun `a PDF on a platform that cannot read any can still be typed whole`() =
+        runTest {
+            val cannot = PdfUnsupportedPlatformException("No pdfium here")
+            val reader = reader(unreadable = cannot)
+            assertFailsWith<PdfUnsupportedPlatformException> { reader.read(BYTES) }
+            assertEquals(PdfMethod.TYPED, reader.read(BYTES, mapOf(0 to listOf("Paid 5"))).single().method)
+        }
+
     /** A page drawing [lines] one below the other, 12 points high; [visible] text, or a scan that OCR read. */
     private fun page(
         visible: Boolean,
@@ -217,22 +227,24 @@ class PdfTest {
         hasVisibleText = visible,
     )
 
-    private fun reader(vararg pages: PdfPage) =
-        PdfReader(
-            object : PdfTextExtractor {
-                override suspend fun extract(bytes: ByteArray) = pages.toList().ifEmpty { throw PdfParseException("not a PDF") }
-            },
-            object : PdfRenderer {
-                override suspend fun pageSizes(bytes: ByteArray) = pages.map { PdfPageSize(612f, 792f) }
+    private fun reader(
+        vararg pages: PdfPage,
+        unreadable: Exception = PdfParseException("not a PDF"),
+    ) = PdfReader(
+        object : PdfTextExtractor {
+            override suspend fun extract(bytes: ByteArray) = pages.toList().ifEmpty { throw unreadable }
+        },
+        object : PdfRenderer {
+            override suspend fun pageSizes(bytes: ByteArray) = pages.map { PdfPageSize(612f, 792f) }
 
-                override suspend fun render(
-                    bytes: ByteArray,
-                    pageIndex: Int,
-                    width: Int,
-                    height: Int,
-                ): PdfPageImage = error("Not drawn")
-            },
-        )
+            override suspend fun render(
+                bytes: ByteArray,
+                pageIndex: Int,
+                width: Int,
+                height: Int,
+            ): PdfPageImage = error("Not drawn")
+        },
+    )
 
     private companion object {
         val BYTES = byteArrayOf(1, 2, 3)

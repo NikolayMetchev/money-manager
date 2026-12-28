@@ -78,10 +78,11 @@ class PaySpendingSavingTest {
             see("No category")
             enter("▸")
             see("Open it")
-            enter("[x]")
-            see("[ ]")
-            enter("[ ]")
-            until("the payment to be ticked again") { "[ ]" !in text() }
+            // Indented as a payment is: the boxes above the groups are ticked too.
+            enter("    [x]")
+            see("    [ ]")
+            enter("    [ ]")
+            until("the payment to be ticked again") { "    [ ]" !in text() }
             enter("▾")
             until("the group to fold") { "Open it" !in text() }
         }
