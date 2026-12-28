@@ -16,22 +16,38 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.folderAccountForPath
+import com.moneymanager.database.saveImportStrategy
 import com.moneymanager.domain.model.ACCOUNT_NOT_CHOSEN
-import com.moneymanager.importer.addLocalFolder
 import com.moneymanager.presenter.core.Place
+import com.moneymanager.presenter.imports.RunState
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
-import com.moneymanager.test.database.TEST_DEVICE
 import com.moneymanager.test.di.withTestGraph
 import com.moneymanager.ui.foundation.AppFrame
 import kotlinx.coroutines.runBlocking
+import kotlin.io.path.createDirectory
+import kotlin.io.path.createTempDirectory
+import kotlin.io.path.writeText
 import kotlin.test.Test
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 private val NOW = Instant.parse("2026-12-20T00:00:00Z")
 
 private fun ComposeUiTest.waitForText(text: String) =
     waitUntil(timeoutMillis = 30_000) { onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+private val BANK_FILE =
+    """
+    {"name":"Bank file","recognise":{"kind":"csv","columns":["Date","Amount"]},"rules":[{"then":{
+      "time":{"read":"{Date}","formats":["yyyy-MM-dd"]},
+      "description":"Bought",
+      "lines":{"own":{"is":"own","account":"chosen","asset":{"currency":"GBP"},"amount":"{Amount}"},
+               "other":{"is":"claimed","account":{"name":"Shop"}}}
+    }}]}
+    """.trimIndent()
 
 class ToDoScreensTest {
     private fun app(test: ComposeUiTest.() -> Unit) {
@@ -97,7 +113,16 @@ class ToDoScreensTest {
     fun `files that say no account are named and can be given a new one`() {
         runBlocking {
             withTestGraph(NOW) { database ->
-                database.filesWithNoAccount((1..7).map { "2026/statement$it.csv" })
+                val names = (1..7).map { "2026/statement$it.csv" }
+                val directory = createTempDirectory()
+                directory.resolve("2026").createDirectory()
+                for ([index, name] in names.withIndex()) {
+                    directory.resolve(name).writeText("Date,Amount\n2026-05-0${index + 1},-1\n")
+                }
+                database.saveImportStrategy("Bank file", BANK_FILE)
+                // Added by the app, so that the folder is one of the device that reads it.
+                sources.folders.addLocal(directory.toString(), "Statements")
+                val folder = database.filesWithNoAccount(names)
                 val pages = toDo
                 runComposeUiTest {
                     setContent { AppFrame(listOf(ToDoScreens(pages, toDoSaves, runs)), Place.TO_DO) }
@@ -112,14 +137,17 @@ class ToDoScreensTest {
                     onNodeWithText("+ New account: Joint").performClick()
                     scrollTo("Use it for these 7 files only")
                     onNodeWithText("Use it for these 7 files only").performClick()
-                    waitForIdle()
+                    waitUntil(timeoutMillis = 30_000) { runs.state.value is RunState.Shown }
                 }
+                val report = (runs.state.value as RunState.Shown).view
+                assertTrue(report.balances.any { it.account == "Joint" }, report.toString())
+                // The choice was for these files, so the folder has no account of its own.
+                assertNull(database.folderAccountForPath(folder, "2026/statement1.csv"))
             }
         }
     }
 
-    private suspend fun LedgerDatabase.filesWithNoAccount(names: List<String>) {
-        addLocalFolder("Statements", "/statements", TEST_DEVICE)
+    private suspend fun LedgerDatabase.filesWithNoAccount(names: List<String>): Long {
         val folder =
             read.queriesQueries
                 .folderList()
@@ -129,5 +157,6 @@ class ToDoScreensTest {
         for (name in names) {
             write.importFoldersQueries.rememberNotAdded(folder, name, name, "1", "c".repeat(64), "r".repeat(64), ACCOUNT_NOT_CHOSEN)
         }
+        return folder
     }
 }

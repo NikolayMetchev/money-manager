@@ -50,7 +50,7 @@ internal fun PaneScope.FolderPageContent(
     ref: FolderRef,
 ) {
     val run by runs.state.collectAsState()
-    val result by read(pages, ref, run) { pages.folders.folder(ref.folder) }
+    val result by read(pages, ref, run.readKey) { pages.folders.folder(ref.folder) }
     PageColumn {
         ReadContent(result) { folder ->
             if (folder == null) {

@@ -56,6 +56,9 @@ import kotlin.time.Clock
 
 /** How far what is being added has got. */
 sealed interface RunState {
+    /** What a page reads again for: how far a run has got changes nothing that is read, so its progress isn't part of it. */
+    val readKey: Any get() = if (this is Working) what else this
+
     data object Idle : RunState
 
     /** It is being read or worked out. It goes on if the page is left, and can be stopped. */
@@ -612,6 +615,7 @@ class Runs(
                 try {
                     val latest = latestChange()
                     block(this)
+                    watching.cancel()
                     val now = latestChange()
                     if (now > latest) saved.update { it + (taskId to now) }
                 } catch (expected: Exception) {

@@ -2,7 +2,6 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android web
-# gazelle:kmp_keep_dep //app/presenter/imports jvmTest
 # gazelle:kmp_keep_dep //app/presenter/todo jvmTest
 # gazelle:kmp_web_tests false
 # gazelle:kmp_android_host_tests false
@@ -52,9 +51,7 @@ kmp_test(
         "//test/app/di",
         "//app/presenter/todo",
         "//app/db/core",
-        "//app/importer",
         "//app/model/core",
-        "//test/app/db",
         "@maven_kmp//:sqldelight_async_extensions",
         "//app/presenter/imports",
     ],
@@ -66,7 +63,6 @@ kmp_test(
     keep_deps = [
         "//bazel/kmp/deps:compose_desktop_current_os",
         "//app/presenter/todo",
-        "//app/presenter/imports",
     ],
     plugins = ["compose"],
 )

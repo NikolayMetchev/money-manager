@@ -73,6 +73,8 @@ class FolderScan internal constructor(
     private val database: LedgerDatabase,
     private val request: ImportRequest,
     val problems: List<ScanProblem>,
+    /** The sources that were brought without a folder, which stay whatever a folder's copy of them becomes. */
+    private val byHand: Set<SourceKey> = emptySet(),
 ) {
     /** When it was read, and by which device. */
     val time: ChangeStamp get() = request.time
@@ -168,7 +170,7 @@ class FolderScan internal constructor(
         val [replaced, kept] = request.folderLinks.partition { it.folder to it.fileKey in seen }
         val links = kept + other.request.folderLinks
         // What was read of a content that its file no longer has goes with it.
-        val gone = replaced.map { it.source }.toSet() - links.map { it.source }.toSet()
+        val gone = replaced.map { it.source }.toSet() - links.map { it.source }.toSet() - byHand - other.byHand
         return FolderScan(
             database,
             request.copy(
@@ -177,6 +179,7 @@ class FolderScan internal constructor(
                 folderLinks = links,
             ),
             (problems + other.problems).distinct(),
+            byHand + other.byHand,
         )
     }
 
@@ -192,13 +195,15 @@ class FolderScan internal constructor(
                 folderLinks = request.folderLinks + waiting.link.copy(source = read.batch.source),
             ),
             problems.filterNot { it.waiting === waiting },
+            byHand,
         )
 
     /** With what a person changes beside adding: saved with it, as one change. */
     fun changing(
         edits: List<Edit>,
         decisions: List<RequestDecision> = emptyList(),
-    ): FolderScan = FolderScan(database, request.copy(edits = request.edits + edits, decisions = request.decisions + decisions), problems)
+    ): FolderScan =
+        FolderScan(database, request.copy(edits = request.edits + edits, decisions = request.decisions + decisions), problems, byHand)
 
     /** Without the file or download whose source is [source]. */
     fun leaving(source: SourceKey): FolderScan =
@@ -210,6 +215,7 @@ class FolderScan internal constructor(
                 folderLinks = request.folderLinks.filterNot { it.source == source },
             ),
             problems,
+            byHand,
         )
 
     private fun unlinked(): List<FileBatch> {
@@ -224,7 +230,7 @@ class FolderScan internal constructor(
     ): FolderScan {
         val linked = links.map { it.source }.toSet()
         val kept = request.files.filter { it.batch.source in linked } + files
-        return FolderScan(database, request.copy(files = kept, downloads = downloads, folderLinks = links), problems)
+        return FolderScan(database, request.copy(files = kept, downloads = downloads, folderLinks = links), problems, byHand)
     }
 
     companion object {
@@ -234,7 +240,10 @@ class FolderScan internal constructor(
             time: ChangeStamp,
             files: List<FileBatch> = emptyList(),
             downloads: List<DownloadBatch> = emptyList(),
-        ): FolderScan = FolderScan(database, ImportRequest(files.distinctBy { it.batch.source }, time, downloads = downloads), emptyList())
+        ): FolderScan {
+            val request = ImportRequest(files.distinctBy { it.batch.source }, time, downloads = downloads)
+            return FolderScan(database, request, emptyList(), files.map { it.batch.source }.toSet())
+        }
     }
 }
 

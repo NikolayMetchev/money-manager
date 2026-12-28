@@ -61,7 +61,7 @@ internal fun PaneScope.SourceListPage(
 ) {
     val run by runs.state.collectAsState()
     var changed by rememberSaveable { mutableStateOf(0) }
-    val result by read(pages, run, changed) {
+    val result by read(pages, run.readKey, changed) {
         val list = pages.list()
         list to pages.nowRead(list)
     }

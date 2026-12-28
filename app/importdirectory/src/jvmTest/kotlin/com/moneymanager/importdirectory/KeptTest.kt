@@ -305,6 +305,34 @@ class KeptTest {
             assertEquals(emptyList(), database.integrityProblems())
         }
 
+    @Test
+    fun `a file brought by hand stays when its folder copy changes`() =
+        running { ledger, run ->
+            val database = ledger.database
+            database.saveImportStrategy("Bank file", csv())
+            database.addLocalFolder("Statements", "/statements", DEVICE)
+            var content = STATEMENT.bytes
+            val source =
+                object : ImportFileSource {
+                    override suspend fun list() = listOf(ImportFileEntry("may.csv", "may.csv", null))
+
+                    override suspend fun listSubfolders() = emptyList<ImportSubfolder>()
+
+                    override suspend fun download(fileRef: String) = content
+                }
+            val opened: suspend (String) -> ImportFileSource = { source }
+            val scanner = FolderScanner(database, opened, opened, DEVICE)
+            val folder = SetupQueries(database).folders().single()
+
+            val byHand = inTask { run.prepareFiles(it, listOf(STATEMENT)) }
+            val first = inTask { run.prepareFolders(it, scanner, listOf(folder)) }
+            content = "Date,Amount\n2026-07-01,-9\n".encodeToByteArray()
+            val changed = inTask { run.prepareFolders(it, scanner, listOf(folder)) }
+
+            val previewed = run.preview(byHand + first + changed, Replaced.ASK)
+            assertEquals(2, previewed.report?.transactionsMade?.size)
+        }
+
     private fun running(test: suspend (Ledger, ImportRun) -> Unit) =
         runTest {
             val ledgers = testLedgers()

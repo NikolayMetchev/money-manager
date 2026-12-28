@@ -90,7 +90,7 @@ fun PaneScope.ReportContent(
     PageHeading(view.title, facts = listOf(view.subtitle).filter { it.isNotEmpty() }, back = back.takeIf { backs })
     Verdict(if (view.needs) Standing.DIFFERS else Standing.AGREES, view.verdict)
     // Above the report, which can be far longer than the screen: nothing is saved until it is confirmed.
-    view.confirm?.let { Words("Nothing is saved until you choose ${it.label}.", Modifier.padding(vertical = 4.dp)) }
+    view.confirm?.let { Words("The changes waiting here aren't saved until you choose ${it.label}.", Modifier.padding(vertical = 4.dp)) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         view.confirm?.let { PrimaryButton(it) }
         view.undo?.let { TextAction(it) }

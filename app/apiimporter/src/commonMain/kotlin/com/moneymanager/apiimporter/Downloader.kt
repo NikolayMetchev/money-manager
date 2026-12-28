@@ -327,9 +327,9 @@ class Downloader(
                     try {
                         val call = signer.sign(unsigned)
                         sentRequest = true
-                        // The path and no query, which may carry a signature or a key.
+                        // No path or query: they may hold account numbers, a signature or a key.
                         saying("Asking for ${request.name}, request ${++asked}")
-                        downloadLogger.i { "${request.name}: ${unsigned.method} ${relative.substringBefore('?')}" }
+                        downloadLogger.i { "${request.name}: ${unsigned.method}" }
                         val first = http.send(call)
                         signer.answer(unsigned, call, first)?.let { http.send(it) } ?: first
                     } catch (e: Exception) {

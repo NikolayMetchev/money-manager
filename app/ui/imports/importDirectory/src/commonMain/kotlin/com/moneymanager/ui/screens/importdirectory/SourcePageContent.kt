@@ -46,7 +46,7 @@ internal fun PaneScope.SourcePageContent(
     val run by runs.state.collectAsState()
     var picked by rememberSaveable(ref.source, at) { mutableStateOf(ContentView.ROWS) }
     val list = rememberLazyListState()
-    val result by read(pages, ref.source, run) {
+    val result by read(pages, ref.source, run.readKey) {
         val page = pages.source(ref.source)
         val kind = page?.overview?.source?.kind
         val views = if (kind == SourceKind.FILE || kind == SourceKind.DOWNLOAD) pages.views(ref.source) else emptyList()
@@ -75,12 +75,12 @@ internal fun PaneScope.SourcePageContent(
         val view = picked.takeIf { it in views } ?: views.firstOrNull() ?: ContentView.ROWS
         val content =
             when {
-                view == ContentView.ITEMS -> itemsContent(pages, ref.source, source.unread, run, at, list)
-                view == ContentView.REQUESTS -> requestsContent(pages, ref.source, run)
+                view == ContentView.ITEMS -> itemsContent(pages, ref.source, source.unread, run.readKey, at, list)
+                view == ContentView.REQUESTS -> requestsContent(pages, ref.source, run.readKey)
                 source.kind != SourceKind.FILE -> null
-                view == ContentView.PAGES -> pagesContent(pages, ref.source, run)
+                view == ContentView.PAGES -> pagesContent(pages, ref.source, run.readKey)
                 view == ContentView.TABLES -> tablesContent(pages, ref.source)
-                else -> rowsContent(pages, ref.source, source.unread, run, (at as? SourceSpot.Row)?.position, list)
+                else -> rowsContent(pages, ref.source, source.unread, run.readKey, (at as? SourceSpot.Row)?.position, list)
             }
         DetailPage(
             source.name,

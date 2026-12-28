@@ -107,7 +107,8 @@ data class FileChoice(
 /** What choosing an account for all of [FileChoice.where] does, besides reading the files. */
 fun FileChoice.scope(): String =
     "Other folders aren't touched. For everything in $where includes the folders inside it that have no account of their own, " +
-        "and is remembered at once. Either way you then see what would be added, and this question stays until you choose Add there."
+        "and is remembered at once. Either way you then see what would be added, and this question stays until you choose Add there. " +
+        "A folder set to add without asking saves its files first and lists them afterwards."
 
 /** One answer to a question. It is saved as one change. */
 data class Answer(
