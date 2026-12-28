@@ -68,7 +68,7 @@ kmp_test(
         "//app/presenter/setup",
         "//app/presenter/core",
         "//app/importengineapi",
-        "//test/app/db/read:read_for_tests",
+        "//test/app/db/read",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     plugins = ["serialization"],

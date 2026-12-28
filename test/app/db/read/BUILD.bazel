@@ -6,15 +6,14 @@ load("//bazel/kmp/sqldelight:sqldelight.bzl", "sqldelight_library")
 # gazelle:kmp_sqldelight_package com.moneymanager.test.database.sql.read
 # gazelle:kmp_sqldelight_dep //app/db/schema:sqldelight
 # gazelle:kmp_export //app/db/schema
-# Queries no production code makes: only tests may use them.
-# gazelle:kmp_visibility //test:__subpackages__
+# Queries no production code makes: only tests use them (CLAUDE.md, "Testing": test/ is for test support only).
 
 sqldelight_library(
     name = "sqldelight",
     srcs = glob(["src/commonMain/sqldelight/**/*.sq"]),
     module_name = "read",
     package = "com.moneymanager.test.database.sql.read",
-    visibility = ["//test:__subpackages__"],
+    visibility = ["//visibility:public"],
     deps = ["//app/db/schema:sqldelight"],
 )
 
@@ -29,7 +28,7 @@ kmp_library(
         "mingwX64",
     ],
     sqldelight = ":sqldelight",
-    visibility = ["//test:__subpackages__"],
+    visibility = ["//visibility:public"],
     web_targets = [
         "wasmJs",
         "js",

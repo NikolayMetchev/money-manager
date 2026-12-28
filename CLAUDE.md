@@ -220,8 +220,8 @@ The design is [`docs/v2/design/database`](docs/v2/design/database/README.md), an
   `executeAs*`, which compiles but throws on an async result. **Never `withContext` inside a `transaction {}`**: the JVM
   and native drivers keep the open transaction per thread.
 - **No raw SQL** unless SQLDelight can't express the statement. Every query is a `.sq` query.
-- **Every query has a caller in the app.** A read only tests make lives in `test/app/db/read` (`database.testReads`), which
-  only tests can depend on; `bazel test //bazel/checks:query_callers_test` fails on a query no main source calls.
+- **Every query has a caller in the app.** A read only tests make lives in `test/app/db/read` (`database.testReads`);
+  `bazel test //bazel/checks:query_callers_test` fails on a query no main source calls.
 - **No versioning or migrations yet** (BETA): don't write backward-compatible changes.
 - Store booleans as INTEGER (0/1). Don't use `AS Boolean` in `.sq` files.
 - **Nullable columns are a code smell**: put a value only some rows have in its own table keyed by the row.
