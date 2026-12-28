@@ -7,8 +7,8 @@ if [ -d .idea ]; then
   rm -rf .qodana/idea
   mv .idea .qodana/idea
 fi
-# PR mode opens the base and head in the same container cache. Bazel enumerates source files
-# during sync, so reusing the base revision's project model hides newly added Kotlin files.
+# A container cache kept from an earlier scan holds its project model. Bazel enumerates source files
+# during sync, so reusing that model hides newly added Kotlin files.
 # Drop the IDE's per-project state before each import and keep the shared indexes.
 rm -rf /data/cache/idea/*/projects
 # Manual targets are synced for the IDE's sake: `:<name>_ide_native` is what owns the native sources. It holds the
