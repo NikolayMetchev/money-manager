@@ -125,7 +125,8 @@ class CatalogueInstaller(
         database.transactionWithResult {
             val strategy = StrategyJson.read(json)
             val id = StrategyFiles(database).add(json)
-            remember(CatalogueKind.STRATEGY, strategy.name, StrategyJson.write(strategy))
+            val checksum = fileChecksum(StrategyJson.write(strategy).encodeToByteArray())
+            database.rememberAddedFromCatalogue(CatalogueKind.STRATEGY.name, strategy.name, checksum)
             id
         }
 
@@ -279,14 +280,6 @@ class CatalogueInstaller(
                     .map { DayOfWeek(it.toInt()).name },
             ),
         )
-    }
-
-    private suspend fun remember(
-        kind: CatalogueKind,
-        name: String,
-        file: String,
-    ) {
-        database.rememberAddedFromCatalogue(kind.name, name, fileChecksum(file.encodeToByteArray()))
     }
 
     /** A catalogue of assets, or a names file from another database: the same list of entities, kept whole. */
