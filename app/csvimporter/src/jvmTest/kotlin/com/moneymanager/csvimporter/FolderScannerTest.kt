@@ -15,6 +15,8 @@ import com.moneymanager.importer.applyRequest
 import com.moneymanager.importfilesource.ImportFileEntry
 import com.moneymanager.importfilesource.ImportFileSource
 import com.moneymanager.importfilesource.ImportSubfolder
+import com.moneymanager.pdf.testing.minimalPdf
+import com.moneymanager.tasks.Progress
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,6 +25,27 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class FolderScannerTest {
+    @Test
+    fun `a scanned PDF is told of as it is parsed and scanned and its share done only grows`() =
+        runTest {
+            withInMemoryLedger { database ->
+                val fixture = Folders(database)
+                val folder = fixture.addLocal("laptop")
+                // A page with nothing on it, which is all ASCII, and is scanned as it holds no text.
+                fixture.backend.files("laptop")["scan.pdf"] = minimalPdf().decodeToString()
+                val said = mutableListOf<Progress>()
+
+                fixture.local(folder) { said += it }
+
+                val details = said.map { it.detail }
+                assertTrue("0 of 1 files · scan.pdf: parsing" in details, "$details")
+                assertTrue("0 of 1 files · scan.pdf: OCR scanning page 1 of 1" in details, "$details")
+                val shares = said.mapNotNull { it.fraction }
+                assertEquals(shares.sorted(), shares)
+                assertEquals(1f, shares.last())
+            }
+        }
+
     @Test
     fun `a file that cannot be read is only listed until it or the strategies change`() =
         runTest {
@@ -235,7 +258,10 @@ class FolderScannerTest {
             return folder
         }
 
-        suspend fun local(folder: Long): FolderScan = scanner.scanLocal(folder, listOf(strategy))
+        suspend fun local(
+            folder: Long,
+            progress: (Progress) -> Unit = {},
+        ): FolderScan = scanner.scanLocal(folder, listOf(strategy), progress = progress)
 
         suspend fun drive(folder: Long): FolderScan = scanner.scanDrive(folder, listOf(strategy))
 

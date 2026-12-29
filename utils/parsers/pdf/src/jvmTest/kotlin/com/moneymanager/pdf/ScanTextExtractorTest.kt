@@ -5,6 +5,7 @@ import com.moneymanager.ocr.OcrWord
 import com.moneymanager.pdf.testing.PdfText
 import com.moneymanager.pdf.testing.STATEMENT_EXCERPT_PDF
 import com.moneymanager.pdf.testing.minimalPdf
+import com.moneymanager.pdf.testing.minimalPdfPages
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,6 +40,12 @@ class ScanTextExtractorTest {
             val steps = mutableListOf<PdfReadStep>()
             extractor.extractPages(minimalPdf(), plausible = { true }, matches = { false }, onStep = { steps += it })
             assertEquals<List<PdfReadStep>>((1..7).map { PdfReadStep.Scanning(1, 1, it, 7) }, steps)
+
+            // A page that holds its own text is neither scanned nor counted.
+            steps.clear()
+            val mixed = minimalPdfPages(listOf(listOf(PdfText(100, 700, "Typed")), emptyList()))
+            extractor.extractPages(mixed, plausible = { false }, matches = { false }, onStep = { steps += it })
+            assertEquals<List<PdfReadStep>>(listOf(PdfReadStep.Scanning(1, 1, 1, 7)), steps)
         }
 
     @Test
