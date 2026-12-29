@@ -232,7 +232,7 @@ class FeeAccountsTest {
             database.removeFeeAccountLinks(exchange, change)
             database.write.decisionsQueries.saveChangeRules(change, MATCHING_RULES - 1L)
             assertTrue(database.feeAccountsInForce().isEmpty())
-            assertEquals(Opening.Ready, database.openForWriting("2.0.0", TIME))
+            assertEquals(RulesOpening.Ready, database.openForWriting("2.0.0", TIME))
             assertEquals(mapOf(database.feeAccountsInForce().getValue(exchange) to "1"), database.feeLegs())
         }
 

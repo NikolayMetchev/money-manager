@@ -382,7 +382,7 @@ class CloudDatabases(
         val ledger = checkNotNull(databases.current.value) { "No database is open" }
         val binding = bound(ledger)
         val password = passwords[ledger.location] ?: throw CloudPasswordNeeded(ledger.location)
-        val before = ledger.writeLock
+        val before = ledger.externalWriteLock
         // Nothing may be written between looking for changes and putting the other file in place.
         ledger.lockWrites(REPLACING)
         see(ledger.location) { it.copy(downloading = true) }

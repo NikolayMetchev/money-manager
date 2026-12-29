@@ -36,7 +36,7 @@ class EngineVersionTest {
     @Test
     fun `a new database is ready and its first change records the rules`() =
         ledger { database ->
-            assertEquals(Opening.Ready, database.openForWriting(APP, TIME))
+            assertEquals(RulesOpening.Ready, database.openForWriting(APP, TIME))
             database.applyRequest(ImportRequest(listOf(bank()), TIME)).requireSaved()
             assertEquals(
                 MATCHING_RULES.toLong(),
@@ -44,7 +44,7 @@ class EngineVersionTest {
                     .latestRules()
                     .awaitAsOne(),
             )
-            assertEquals(Opening.Ready, database.openForWriting(APP, TIME))
+            assertEquals(RulesOpening.Ready, database.openForWriting(APP, TIME))
         }
 
     @Test
@@ -52,7 +52,7 @@ class EngineVersionTest {
         ledger { database ->
             database.applyRequest(ImportRequest(listOf(bank(), card()), TIME)).requireSaved()
             database.stampOlderRules()
-            assertEquals(Opening.Ready, database.openForWriting(APP, TIME))
+            assertEquals(RulesOpening.Ready, database.openForWriting(APP, TIME))
             assertEquals(
                 MATCHING_RULES.toLong(),
                 database.read.decisionsQueries
@@ -71,7 +71,7 @@ class EngineVersionTest {
             database.write.ledgerQueries.deleteTransaction(transaction)
             database.stampOlderRules()
 
-            val opening = assertIs<Opening.Improved>(database.openForWriting(APP, TIME))
+            val opening = assertIs<RulesOpening.Improved>(database.openForWriting(APP, TIME))
             assertEquals(RequestStatus.READY, opening.report.status)
             assertEquals(1, opening.report.transactionsMade.size)
             assertEquals(emptyList(), database.transactionIds())
@@ -89,7 +89,7 @@ class EngineVersionTest {
             assertEquals(APP, database.workedOutAgainBy(change))
             assertEquals(1, database.transactionIds().size)
             database.applyRequest(ImportRequest(listOf(savings()), TIME)).requireSaved()
-            assertEquals(Opening.Ready, database.openForWriting(APP, TIME))
+            assertEquals(RulesOpening.Ready, database.openForWriting(APP, TIME))
         }
 
     @Test
@@ -98,8 +98,8 @@ class EngineVersionTest {
             database.applyRequest(ImportRequest(listOf(bank(), card()), TIME)).requireSaved()
             database.write.ledgerQueries.deleteTransaction(database.transactionIds().single())
             database.stampOlderRules()
-            val first = assertIs<Opening.Improved>(database.openForWriting(APP, TIME))
-            assertIs<Opening.Improved>(database.openForWriting(APP, TIME)).accept().requireSaved()
+            val first = assertIs<RulesOpening.Improved>(database.openForWriting(APP, TIME))
+            assertIs<RulesOpening.Improved>(database.openForWriting(APP, TIME)).accept().requireSaved()
             assertEquals(RequestStatus.STALE, first.accept().status)
         }
 
@@ -107,8 +107,8 @@ class EngineVersionTest {
     fun `never backwards`() =
         ledger { database ->
             database.applyRequest(ImportRequest(listOf(bank()), TIME)).requireSaved()
-            assertEquals(Opening.Ready, database.openForWriting("9.0.0", TIME, rules = MATCHING_RULES + 1))
-            assertEquals(Opening.TooOld(MATCHING_RULES + 1), database.openForWriting(APP, TIME))
+            assertEquals(RulesOpening.Ready, database.openForWriting("9.0.0", TIME, rules = MATCHING_RULES + 1))
+            assertEquals(RulesOpening.TooOld(MATCHING_RULES + 1), database.openForWriting(APP, TIME))
             assertEquals(
                 listOf("A newer version of Money Manager changed this database. Update the app to change it"),
                 database.applyRequest(ImportRequest(listOf(card()), TIME)).problems,
@@ -129,7 +129,7 @@ class EngineVersionTest {
             database.applyRequest(ImportRequest(time = TIME, decisions = listOf(void))).requireSaved()
             database.write.ledgerQueries.deleteTransaction(database.transactionIds().single())
             database.stampOlderRules()
-            assertIs<Opening.Improved>(database.openForWriting(APP, TIME)).accept().requireSaved()
+            assertIs<RulesOpening.Improved>(database.openForWriting(APP, TIME)).accept().requireSaved()
             assertEquals(
                 listOf("Never happened"),
                 database.transactionIds().map {

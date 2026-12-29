@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -41,6 +42,7 @@ import com.moneymanager.presenter.core.TransactionRef
 import com.moneymanager.presenter.core.TypePayRef
 import com.moneymanager.presenter.imports.FolderRef
 import com.moneymanager.presenter.imports.SourceRef
+import com.moneymanager.presenter.imports.rulesReport
 import com.moneymanager.presenter.pay.CorrectPayslipRef
 import com.moneymanager.presenter.pay.CorrectYearRef
 import com.moneymanager.presenter.pay.FillPayslipRef
@@ -65,6 +67,7 @@ import com.moneymanager.presenter.todo.QuestionPageRef
 import com.moneymanager.presenter.transactions.AddPaymentRef
 import com.moneymanager.presenter.transactions.ListWindow
 import com.moneymanager.presenter.transactions.TransactionListRef
+import com.moneymanager.session.RulesReview
 import com.moneymanager.terminal.fit
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -101,6 +104,9 @@ fun TerminalApp(controller: TerminalController) {
     val busy = controller.busy
     val width = size.columns
     val bodyHeight = (size.rows - 2).coerceAtLeast(0)
+    var dismissedRules by remember(database) { mutableStateOf<RulesReview?>(null) }
+    val pendingRules by (database?.opened?.databases?.rulesReview ?: NO_RULES_REVIEW).collectAsState()
+    val rulesDismissed = dismissedRules != null && dismissedRules === pendingRules
 
     // Reads the state when the key arrives, not as the last composition saw it: keys that arrive together (fast typing,
     // a paste) are handled before the screen is drawn again.
@@ -156,6 +162,8 @@ fun TerminalApp(controller: TerminalController) {
             // What waits to be agreed to is answered first.
             current.proposal != null -> return false
 
+            event.key == "R" && rulesDismissed -> dismissedRules = null
+
             event.key == "q" -> controller.quit()
 
             event.key == "o" -> controller.chooseDatabase()
@@ -183,9 +191,11 @@ fun TerminalApp(controller: TerminalController) {
         Column {
             TabBar(session?.place, width)
             Box(modifier = Modifier.size(width, bodyHeight)) {
-                if (database != null) Body(database, prompter, width, bodyHeight)
+                if (database != null) {
+                    Body(database, prompter, width, bodyHeight, pendingRules.takeUnless { rulesDismissed }) { dismissedRules = it }
+                }
             }
-            Footer(database, prompter, width)
+            Footer(database, prompter, width, rulesDismissed)
         }
         val dialogWidth = (width - 4).coerceIn(1, MAX_DIALOG_WIDTH)
         val request = prompter.request
@@ -208,6 +218,8 @@ private fun Body(
     prompter: DialogPrompter,
     width: Int,
     height: Int,
+    pendingRules: RulesReview?,
+    dismissRules: (RulesReview) -> Unit,
 ) {
     val session = database.session
     val ledger by database.opened.databases.current
@@ -219,7 +231,41 @@ private fun Body(
     // What a key starts runs where the frames do, and as work of the database, which closing waits for.
     val coroutines = remember(session) { session.work(frames.coroutineContext) }
     val scope = PlaceScope(session, pages, prompter, width, height, coroutines, locked != null)
-    CompositionLocalProvider(LocalDatabaseWork provides coroutines) { Pages(scope) }
+    val review = pendingRules?.takeIf { it.ledger === open }
+    CompositionLocalProvider(LocalDatabaseWork provides coroutines) {
+        if (review == null) {
+            Pages(scope)
+        } else {
+            key(review, open.externalWriteLock) {
+                val blocked = open.externalWriteLock
+                val report =
+                    read(open, review, blocked) {
+                        review.rulesReport(
+                            blocked,
+                            accept = { scope.act { database.opened.databases.acceptRules(review) } },
+                            dismiss = { dismissRules(review) },
+                        )
+                    }
+                val cursor = remember(review) { Cursor() }
+                val view = report.value
+                if (view == null) {
+                    Page(
+                        listOf(heading("Money Manager has improved"), note("Esc Not now")),
+                        waitingLines(report),
+                        cursor,
+                        width,
+                        height,
+                    ) { event ->
+                        if (event.key != "Escape") return@Page false
+                        dismissRules(review)
+                        true
+                    }
+                } else {
+                    ReportPage(scope, view, cursor)
+                }
+            }
+        }
+    }
 }
 
 /** The page that is shown, with what waits to be agreed to over it. */
@@ -483,6 +529,7 @@ private fun Footer(
     database: TerminalDatabase?,
     prompter: DialogPrompter,
     width: Int,
+    rulesDismissed: Boolean,
 ) {
     val notice = prompter.notice
     if (notice != null) {
@@ -504,15 +551,21 @@ private fun Footer(
                     is VaultState.Locked -> "credentials locked"
                     is VaultState.Unlocked -> "credentials unlocked"
                 }
-            listOfNotNull(ledger?.location, "editing locked".takeIf { locked != null }, vault).joinToString(" · ")
+            val reason = locked?.takeIf { ledger?.externalWriteLock == null }
+            if (reason != null) {
+                reason
+            } else {
+                listOfNotNull(ledger?.location, "editing locked".takeIf { locked != null }, vault).joinToString(" · ")
+            }
         }
     // The keys stay visible however long the path: it's the path that gets cut.
-    val keys = " · ? help · q quit"
+    val keys = if (rulesDismissed) " · R review rules · q quit" else " · ? help · q quit"
     val line = if (width > keys.length * 2) fit(status, width - keys.length) + keys else fit(status + keys, width)
     Text(line, textStyle = TextStyle.Dim)
 }
 
 private val NEVER_LOCKED = MutableStateFlow<String?>(null)
+private val NO_RULES_REVIEW = MutableStateFlow<RulesReview?>(null)
 
 @Composable
 private fun ChoiceDialog(

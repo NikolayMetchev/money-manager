@@ -236,6 +236,9 @@ of the old one, when a row of it can't be read, unless the old one had that very
 A source that would take a correction's record away `waits`, as with `import dirs`. Transactions that only disappear
 because the strategies no longer give them are removed: that is what reading again is for.
 
+An import exits 3 if updated matching rules need acceptance. Open the same database with `mm tui` and accept
+the report before retrying. If a newer version changed the database, update Money Manager before retrying.
+
 ### What `import` prints
 
 | Field | |

@@ -176,6 +176,7 @@ internal class CliDatabase(
                 val drop = restored && dropRestoredCopy
                 try {
                     prepare(session, restored, replacing, prompter)
+                    if (!replacing) databases.finishRulesCheck(session.ledger)
                     val result = block(session)
                     succeeded = true
                     result
@@ -235,7 +236,7 @@ internal class CliDatabase(
                 .onFailure { prompter.warn("Couldn't compare ${binding.name} with the cloud: ${it.message}") }
         }
         val download = if (prompter === console) "Run `mm download`." else "Press d on Set-up."
-        session.ledger.writeLock?.let { prompter.warn("$it $download") }
+        session.ledger.externalWriteLock?.let { prompter.warn("$it $download") }
     }
 
     private suspend fun download(session: CliSession) {

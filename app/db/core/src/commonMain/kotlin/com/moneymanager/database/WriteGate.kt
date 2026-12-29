@@ -4,9 +4,13 @@ import app.cash.sqldelight.SuspendingTransacter
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlPreparedStatement
+import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 
 /** One statement that wrote, as it can be run again, and how many rows it changed. */
 internal class Write(
@@ -29,15 +33,38 @@ class LedgerLockedException(
 internal class WriteGate(
     real: SqlDriver,
 ) {
-    private val lock = MutableStateFlow<String?>(null)
+    private data class Locks(
+        val external: String? = null,
+        val rules: String? = null,
+    ) {
+        val reason: String? get() = external ?: rules
+    }
 
-    val locks: StateFlow<String?> = lock.asStateFlow()
+    private val state = MutableStateFlow(Locks())
 
-    var locked: String?
-        get() = lock.value
-        set(value) {
-            lock.value = value
+    @OptIn(ExperimentalForInheritanceCoroutinesApi::class)
+    val locks: StateFlow<String?> =
+        object : StateFlow<String?> {
+            override val value: String? get() = state.value.reason
+            override val replayCache: List<String?> get() = listOf(value)
+
+            override suspend fun collect(collector: FlowCollector<String?>): Nothing {
+                state.map { it.reason }.distinctUntilChanged().collect(collector)
+                error("The write locks flow completed")
+            }
         }
+
+    val externalLocks = state.map { it.external }.distinctUntilChanged()
+    val locked: String? get() = state.value.reason
+    var externalLock: String?
+        get() = state.value.external
+        set(value) {
+            state.update { it.copy(external = value) }
+        }
+
+    fun lockForRules(reason: String?) {
+        state.update { it.copy(rules = reason) }
+    }
 
     /** How many statements have written, by which a copy knows that it is out of date. */
     var writes = 0L
@@ -46,12 +73,19 @@ internal class WriteGate(
     /** While set, is told of every statement that writes. */
     var journal: ((Write) -> Unit)? = null
 
-    val driver: SqlDriver =
-        // The browser's driver also hands out turns to transactions, which SQLDelight asks the driver it was given for.
-        if (real is SuspendingTransacter.TransactionDispatcher) Dispatching(real, real) else Gated(real)
+    val driver: SqlDriver = gated(real) { locked }
+    val rulesDriver: SqlDriver = gated(real) { externalLock }
+
+    private fun gated(
+        real: SqlDriver,
+        lock: () -> String?,
+    ): SqlDriver =
+        // The browser's driver also hands out turns to transactions.
+        if (real is SuspendingTransacter.TransactionDispatcher) Dispatching(real, real, lock) else Gated(real, lock)
 
     private open inner class Gated(
         private val real: SqlDriver,
+        private val lock: () -> String?,
     ) : SqlDriver by real {
         override fun execute(
             identifier: Int?,
@@ -59,7 +93,7 @@ internal class WriteGate(
             parameters: Int,
             binders: (SqlPreparedStatement.() -> Unit)?,
         ): QueryResult<Long> {
-            locked?.let { throw LedgerLockedException(it) }
+            lock()?.let { throw LedgerLockedException(it) }
             val result = real.execute(identifier, sql, parameters, binders)
             val kept = journal
             if (kept == null) {
@@ -78,6 +112,7 @@ internal class WriteGate(
     private inner class Dispatching(
         real: SqlDriver,
         dispatcher: SuspendingTransacter.TransactionDispatcher,
-    ) : Gated(real),
+        lock: () -> String?,
+    ) : Gated(real, lock),
         SuspendingTransacter.TransactionDispatcher by dispatcher
 }

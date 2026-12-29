@@ -1,13 +1,24 @@
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
+load("//bazel/kmp/constants:constants.bzl", "kotlin_constants")
 
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_export @maven_kmp//:kotlinx_io_core
+# gazelle:kmp_generated_srcs :generated_version
+
+kotlin_constants(
+    name = "generated_version",
+    constants = {"//:VERSION": "VERSION"},
+    object = "GeneratedVersion",
+    package = "com.moneymanager.session",
+    trim = ["VERSION"],
+)
 
 kmp_library(
     name = "session",
     android = True,
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    generated_srcs = [":generated_version"],
     native_targets = [
         "linuxArm64",
         "linuxX64",
@@ -22,8 +33,11 @@ kmp_library(
     exports = ["@maven_kmp//:kotlinx_io_core"],
     deps = [
         "//app/db/core",
+        "//app/importengineapi",
         "//app/importer",
+        "//app/model/core",
         "//app/tasks",
+        "//utils/coroutines",
         "//utils/files",
         "//utils/localsettings",
         "@maven_kmp//:kotlinx_coroutines_core",
@@ -37,6 +51,17 @@ kmp_test(
     android = True,
     associate = ":session",
     common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    jvm_deps = [
+        "//app/db/writer:writer_for_tests",
+        "//app/importengineapi",
+        "//app/importer",
+        "//app/model/core",
+        "//test/app/db",
+        "//utils/bigdecimal",
+        "@maven_kmp//:kotlinx_datetime",
+        "@maven_kmp//:sqldelight_async_extensions",
+    ],
+    jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     native_targets = [
         "linuxArm64",
         "linuxX64",
