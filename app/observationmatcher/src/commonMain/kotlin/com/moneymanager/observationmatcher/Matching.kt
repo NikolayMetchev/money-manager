@@ -124,22 +124,25 @@ class Matched(
  * own line is what it claims joins too.
  *
  * [records] matched, as part of [everything]: what a statement covers and which accounts we have statements of are those of
- * all the records.
+ * all the records. [checkCancellation] lets coroutine callers stop the CPU-bound search.
  */
 fun matchAll(
     records: List<Record>,
     everything: List<Record> = records,
+    checkCancellation: () -> Unit = {},
 ): Matched {
+    checkCancellation()
     val [speaking, typed] = records.partition { it.speaks }
     val halves = speaking.flatMap { it.halves() }
     val all = if (everything === records) halves else everything.filter { it.speaks }.flatMap { it.halves() }
-    val matched = matchSpeaking(halves, all).joiningHalves(speaking.filter { it.passesThrough })
+    val matched = matchSpeaking(halves, all, checkCancellation).joiningHalves(speaking.filter { it.passesThrough })
     if (typed.isEmpty()) return matched
     val groups = matched.groups.map { it.toMutableList() }.toMutableList()
     val statements = all.map { it.own.movement.statementKey() }.toSet()
     val named = { _: Record -> false }
     val open = { record: Record -> record.payerHasNoStatement(statements) }
     for (answer in typed.sortedBy { it.id }) {
+        checkCancellation()
         val group =
             groups.firstOrNull { group -> group.none { sameEvent(answer, it) == false } && group.any { sameEvent(answer, it) == true } }
                 ?: groups.firstOrNull { group ->
@@ -230,6 +233,7 @@ val MATCHING_ORDER: Comparator<Record> =
 private fun matchSpeaking(
     records: List<Record>,
     everything: List<Record>,
+    checkCancellation: () -> Unit,
 ): Matched {
     val ordered = records.sortedWith(MATCHING_ORDER)
     val groups = ordered.indices.associateWith { listOf(it) }.toMutableMap()
@@ -277,6 +281,7 @@ private fun matchSpeaking(
     for ([step, oneStrategyOnly] in listOf(2 to true) + (2..4).map { it to false }) {
         val possible =
             ordered.indices.flatMap { index ->
+                checkCancellation()
                 val record = ordered[index]
                 val pool =
                     when (step) {
@@ -326,6 +331,7 @@ private fun matchSpeaking(
                 possible
                     .filter { [first, second] -> (first to second) !in timeAmbiguities && (second to first) !in timeAmbiguities }
                     .mapNotNull { edge ->
+                        checkCancellation()
                         val first = memberGroup[edge.first]
                         val second = memberGroup[edge.second]
                         if (first == second ||
@@ -343,13 +349,14 @@ private fun matchSpeaking(
             for (edge in selected) join(edge.first, edge.second)
         }
     }
-    return withLaterSteps(everything, groups.values.map { indices -> indices.map(ordered::get) })
+    return withLaterSteps(everything, groups.values.map { indices -> indices.map(ordered::get) }, checkCancellation)
 }
 
 /** Steps 6 and 7 for what steps 1 to 5 left alone. */
 private fun withLaterSteps(
     everything: List<Record>,
     existing: List<List<Record>>,
+    checkCancellation: () -> Unit,
 ): Matched {
     // Overlapping exports repeat a payment or a half of an exchange, and a person may have typed its other half: the repeats
     // are one record of it, which the later steps can still pair.
@@ -365,7 +372,7 @@ private fun withLaterSteps(
             .mapValues { it.value.single() }
     val unmatched = existing.filter { it.size == 1 }.flatten() + repeatable.keys
     val whole = { record: Record -> repeatable[record] ?: listOf(record) }
-    val later = laterSteps(everything, unmatched) { first, second -> refusedBetween(whole(first), whole(second)) }
+    val later = laterSteps(everything, unmatched, checkCancellation) { first, second -> refusedBetween(whole(first), whole(second)) }
     val [kept, refused] = later.groups.partition { !refusedBetween(it, it) }
     return Matched(
         existing.filter { group -> group.size > 1 && group !in repeatable.values } + kept.map { group -> group.flatMap(whole) } +

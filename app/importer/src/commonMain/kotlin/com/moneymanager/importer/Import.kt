@@ -28,6 +28,8 @@ import com.moneymanager.observationmatcher.matchAll
 import com.moneymanager.observationmatcher.toLedgerUnits
 import com.moneymanager.tasks.step
 import com.moneymanager.tasks.stepOf
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlin.time.Instant
 
 /** Reads the request's files, skipping any already read the same way. */
@@ -112,7 +114,12 @@ internal suspend fun LedgerDatabase.workOut(
 ): WorkedOut {
     val loaded = step("Reading the records") { loadRecords(baseline?.loaded?.takeIf { narrow }) }
     val records = loaded.records
-    val matched = step("Matching ${records.size} records") { baseline?.let { matchReached(it, records) } ?: matchAll(records) }
+    val context = currentCoroutineContext()
+    val matched =
+        step("Matching ${records.size} records") {
+            baseline?.let { matchReached(it, records, checkCancellation = context::ensureActive) }
+                ?: matchAll(records, checkCancellation = context::ensureActive)
+        }
     val feeAccounts = loaded.evidence.feeAccounts
     val untouched =
         if (narrow && baseline?.loaded?.evidence?.feeAccounts == feeAccounts) untouched(baseline, matched) else emptyMap()
