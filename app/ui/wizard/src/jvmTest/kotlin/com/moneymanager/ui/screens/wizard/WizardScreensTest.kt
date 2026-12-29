@@ -227,10 +227,10 @@ class WizardScreensTest {
                 click("My Drive")
                 click("Statements")
                 click("Choose Statements")
-                waitUntil(timeoutMillis = SLOW) { onAllNodesWithText("Statements").fetchSemanticsNodes().isNotEmpty() }
+                waitUntil(timeoutMillis = SLOW) { onAllNodesWithText("My Drive/Statements").fetchSemanticsNodes().isNotEmpty() }
                 assertEquals(emptyList(), onAllNodesWithText("Add a folder…").fetchSemanticsNodes())
             }
-            assertEquals("Statements", runBlocking { pages.folders().single().path })
+            assertEquals("My Drive/Statements", runBlocking { pages.folders().single().path })
         }
 
     @Test

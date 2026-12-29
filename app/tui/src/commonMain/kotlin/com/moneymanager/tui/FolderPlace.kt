@@ -8,6 +8,7 @@ import com.moneymanager.presenter.imports.DriveChoice
 import com.moneymanager.presenter.imports.FolderPage
 import com.moneymanager.presenter.imports.FolderPlace
 import com.moneymanager.presenter.imports.SourceRef
+import com.moneymanager.presenter.imports.drivePath
 import com.moneymanager.presenter.parts.Standing
 
 internal val FOLDER_KEYS =
@@ -44,10 +45,11 @@ internal fun PlaceScope.browseDrive(
                 inside.forEachIndexed { index, folder -> add(index to "${folder.name}/") }
                 if (current != null) add(UP to "Up")
             }
-        session.pick(title, items, emptySet(), single = true) { picked ->
+        val heading = if (current == null) title else "$title (${drivePath(path)})"
+        session.pick(heading, items, emptySet(), single = true) { picked ->
             when (val index = picked.singleOrNull()) {
                 null -> Unit
-                CHOOSE -> current?.let { act { chosen(it) } }
+                CHOOSE -> current?.let { act { chosen(it.copy(name = drivePath(path))) } }
                 UP -> browseDrive(title, path.dropLast(1), chosen)
                 else -> browseDrive(title, path + inside[index], chosen)
             }
@@ -193,15 +195,18 @@ private fun move(
 ) {
     val folders = scope.pages.sources.folders
 
-    suspend fun consider(place: String) {
+    suspend fun confirmed(place: String): Boolean {
         val says = folders.relocation(page.id, place).says
-        if (scope.prompter.confirm("$says. Is it here?", false)) folders.move(page.id, place)
+        return scope.prompter.confirm("$says. Is it here?", false)
     }
     if (page.place == FolderPlace.DRIVE) {
-        if (folders.drive) scope.browseDrive("Which folder is it?") { consider(it.id) }
+        if (folders.drive) {
+            scope.browseDrive("Which folder is it?") { if (confirmed(it.id)) folders.moveDrive(page.id, it) }
+        }
     } else {
         scope.ask("Path of the folder now") { typed ->
-            if (typed.isNotBlank()) consider(expandTilde(typed.trim()))
+            val path = expandTilde(typed.trim())
+            if (typed.isNotBlank() && confirmed(path)) folders.move(page.id, path)
         }
     }
 }

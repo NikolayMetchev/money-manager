@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import com.moneymanager.presenter.imports.DRIVE_ROOTS
 import com.moneymanager.presenter.imports.DriveChoice
 import com.moneymanager.presenter.imports.FolderPages
+import com.moneymanager.presenter.imports.drivePath
 import com.moneymanager.presenter.parts.PageAction
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -41,11 +42,14 @@ fun DriveFolderDialog(
             TextAction(PageAction("Cancel", run = dismiss))
             // What is shared with a person is no folder itself.
             if (current != null && current.id != DRIVE_ROOTS.last().id) {
-                PrimaryButton(PageAction("Choose ${current.name}", writes = true) { choose(current) })
+                PrimaryButton(PageAction("Choose ${current.name}", writes = true) { choose(current.copy(name = drivePath(path))) })
             }
         },
     ) {
-        if (current != null) TextAction(PageAction("Up") { path = path.dropLast(1) })
+        if (current != null) {
+            Words(drivePath(path))
+            TextAction(PageAction("Up") { path = path.dropLast(1) })
+        }
         val folders = inside
         when {
             folders == null -> {

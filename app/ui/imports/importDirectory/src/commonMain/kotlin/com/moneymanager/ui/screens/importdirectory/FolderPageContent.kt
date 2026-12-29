@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import com.moneymanager.compose.filepicker.rememberFolderPicker
 import com.moneymanager.coroutines.runCatchingCancellable
+import com.moneymanager.presenter.imports.DriveChoice
 import com.moneymanager.presenter.imports.FolderPage
 import com.moneymanager.presenter.imports.FolderPlace
 import com.moneymanager.presenter.imports.FolderRef
@@ -220,6 +221,7 @@ private fun Move(
     val scope = rememberCoroutineScope()
     // The place chosen and how many of the files are there, until a person agrees.
     var chosen by rememberSaveable { mutableStateOf("") }
+    var drivePath by rememberSaveable { mutableStateOf("") }
     var says by rememberSaveable { mutableStateOf("") }
     var browsing by rememberSaveable { mutableStateOf(false) }
     var unreadable by rememberSaveable { mutableStateOf(false) }
@@ -254,6 +256,7 @@ private fun Move(
     if (browsing) {
         DriveFolderDialog(pages.folders, "Which folder is it?", { browsing = false }) {
             browsing = false
+            drivePath = it.name
             consider(it.id)
         }
     }
@@ -264,7 +267,13 @@ private fun Move(
             PageAction("It is here", writes = true) {
                 val place = chosen
                 chosen = ""
-                scope.launch { pages.folders.move(folder.id, place) }
+                scope.launch {
+                    if (folder.place == FolderPlace.DRIVE) {
+                        pages.folders.moveDrive(folder.id, DriveChoice(place, drivePath))
+                    } else {
+                        pages.folders.move(folder.id, place)
+                    }
+                }
             },
             PageAction("Cancel") { chosen = "" },
         )

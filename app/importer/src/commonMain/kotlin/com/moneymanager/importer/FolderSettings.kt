@@ -45,7 +45,7 @@ suspend fun LedgerDatabase.addLocalFolder(
     }
 }
 
-/** Adds a folder of Google Drive, by the id that Drive gives it. One that is there already is left as it is. */
+/** Adds a folder of Google Drive, by the id that Drive gives it. One that is there already only takes [name]. */
 suspend fun LedgerDatabase.addDriveFolder(
     name: String,
     driveId: String,
@@ -55,7 +55,11 @@ suspend fun LedgerDatabase.addDriveFolder(
     transaction {
         val foldersReads = read.importFoldersQueries
         val foldersWrites = write.importFoldersQueries
-        if (foldersReads.driveFolders().awaitAsList().any { it.drive_id == driveId }) return@transaction
+        val there = foldersReads.driveFolders().awaitAsList().firstOrNull { it.drive_id == driveId }
+        if (there != null) {
+            foldersWrites.renameFolder(name.trim(), there.id)
+            return@transaction
+        }
         foldersWrites.insertFolder(name.trim())
         foldersWrites.saveDriveFolder(read.ledgerQueries.lastId().awaitAsOne(), driveId)
     }
@@ -77,13 +81,18 @@ suspend fun LedgerDatabase.moveLocalFolder(
     }
 }
 
-/** Says that [folder] is the folder [driveId] of Google Drive now. */
+/** Says that [folder] is the folder [driveId] of Google Drive now, which is called [name]. */
 suspend fun LedgerDatabase.moveDriveFolder(
     folder: Long,
+    name: String,
     driveId: String,
 ) {
+    require(name.isNotBlank()) { "The folder needs a name" }
     require(driveId.isNotBlank()) { "The folder needs a place" }
-    changingFolder { write.importFoldersQueries.saveDriveFolder(folder, driveId) }
+    changingFolder {
+        write.importFoldersQueries.saveDriveFolder(folder, driveId)
+        write.importFoldersQueries.renameFolder(name.trim(), folder)
+    }
 }
 
 /** Stops looking in [folder]. What came from it stays. */

@@ -60,7 +60,7 @@ class FolderScreensTest {
                     waitForText("Files are for")
                     onNodeWithText("Add without asking").performScrollTo().performClick()
                     onNodeWithText("Remove…").performScrollTo().performClick()
-                    waitForText("Stop looking in Statements?")
+                    waitForText("Stop looking in My Drive/Statements?")
                     onNodeWithText("Remove").performClick()
                     waitForText("Nothing has been added yet")
                 }

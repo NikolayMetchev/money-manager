@@ -382,6 +382,19 @@ class FoldersTest {
         }
 
     @Test
+    fun `a folder of Drive takes the name that it was last chosen by`() =
+        folders {
+            settings.addDrive(DriveChoice("statements", "statements"))
+            settings.addDrive(DriveChoice("statements", "My Drive/statements"))
+            val folder = pages.list().folders.single()
+            assertEquals("My Drive/statements", folder.name)
+
+            settings.moveDrive(folder.id, DriveChoice("other", "Shared with me/statements"))
+
+            assertEquals("Shared with me/statements", page(folder.id).name)
+        }
+
+    @Test
     fun `a moved folder says how many of its files are there`() =
         folders {
             disk.put("bank/savings.csv", SAVINGS_TEXT)
