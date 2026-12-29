@@ -63,6 +63,18 @@ class EngineVersionTest {
         }
 
     @Test
+    fun `newer rules recognise accounts again`() =
+        ledger { database ->
+            database.applyRequest(ImportRequest(listOf(bank()), TIME)).requireSaved()
+            val before = database.lineAccounts()
+            // What older rules made of it: a line that no account was recognised for.
+            database.write.entitiesQueries.clearLineAccount(before.keys.first())
+            database.stampOlderRules()
+            database.openForWriting(APP, TIME)
+            assertEquals(before, database.lineAccounts())
+        }
+
+    @Test
     fun `newer rules show their report first and the database is only read until it is accepted`() =
         ledger { database ->
             database.applyRequest(ImportRequest(listOf(bank(), card()), TIME)).requireSaved()
@@ -145,6 +157,12 @@ class EngineVersionTest {
     private suspend fun LedgerDatabase.stampOlderRules() {
         write.decisionsQueries.saveChangeRules(insertTestChange(TIME.time.toString()), (MATCHING_RULES - 1).toLong())
     }
+
+    private suspend fun LedgerDatabase.lineAccounts(): Map<Long, Long> =
+        read.ledgerQueries
+            .matchingLineAccounts()
+            .awaitAsList()
+            .associate { it.record_line_id to it.account_id }
 
     private suspend fun LedgerDatabase.transactionIds(): List<Long> =
         read.ledgerQueries

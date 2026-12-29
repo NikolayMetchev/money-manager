@@ -42,6 +42,10 @@ which file came first. The exception is a statement's own account. If only payee
 own, the statement gets an account of its own: it speaks for one, and nothing says that a payee is it. So Curve's export is
 about "Curve" even when a bank paid two others called Curve.
 
+An account that [money passes through](#accounts-that-money-passes-through) is also what its bare name means to others. A
+bank that writes `PAYPAL`, with no identifier, means PayPal's account, even if others that somebody paid are called that too,
+each with a number of its own.
+
 **Merges are followed last.** If the account found has been [merged](../database/entities.md#merging) into another, the line
 is about that one.
 
