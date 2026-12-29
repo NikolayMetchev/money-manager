@@ -1,6 +1,6 @@
 load("@rules_java//java:java_binary.bzl", "java_binary")
 load("@rules_java//java:java_test.bzl", "java_test")
-load("//bazel/kmp:defs.bzl", "kmp_library")
+load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 load("//bazel/kmp/jpackage:jpackage.bzl", "aot_app_image", "jlink_runtime", "jpackage_app_image", "jpackage_installer")
 load("//bazel/kmp/r8:r8.bzl", "r8_jars")
 
@@ -263,4 +263,12 @@ jpackage_installer(
         "@platforms//os:windows": "@wix",
         "//conditions:default": None,
     }),
+)
+
+kmp_test(
+    name = "test",
+    associate = ":jvm",
+    jvm_deps = ["//bazel/kmp/deps:kotlin_test"],
+    jvm_srcs = glob(["src/test/kotlin/**/*.kt"]),
+    plugins = ["compose"],
 )

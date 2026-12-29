@@ -111,7 +111,8 @@ private suspend fun run(
         }
         // The installer's smoke test waits for this line.
         logger.i { "Money Manager started" }
-        application(exitProcessOnExit = false) { MainWindow(app, start) }
+        val scale = displayScale()
+        application(exitProcessOnExit = false) { MainWindow(app, start, scale) }
         // Every save was waited for before the window closed, and what is left is atomic.
         endProcessIfStuck()
     } finally {
@@ -128,6 +129,7 @@ private suspend fun run(
 private fun ApplicationScope.MainWindow(
     app: App,
     start: StartPages,
+    scale: Float,
 ) {
     val ledger by app.databases.current.collectAsState()
     var closing by remember { mutableStateOf<CloseQuestion?>(null) }
@@ -145,43 +147,45 @@ private fun ApplicationScope.MainWindow(
             }
         },
         title = ledger?.let { "$TITLE: ${Path(it.location).name}" } ?: TITLE,
-        state = rememberWindowState(width = 1000.dp, height = 700.dp),
+        state = rememberWindowState(width = 1000.dp * scale, height = 700.dp * scale),
     ) {
-        LaunchedEffect(Unit) {
-            withFrameNanos { }
-            probe?.reached("first-frame")
-        }
-        if (closed) {
-            Plain(app) { Loading(what = "Closing") }
-            problem?.let { says ->
-                Plain(app) {
-                    AskDialog(
-                        "Closed",
-                        listOf(says),
-                        PageAction("Close") { exitApplication() },
-                        PageAction("Exit") { exitApplication() },
-                    )
-                }
+        Scaled(scale) {
+            LaunchedEffect(Unit) {
+                withFrameNanos { }
+                probe?.reached("first-frame")
             }
-        } else {
-            CompositionLocalProvider(LocalStartupTour provides probe?.tour) {
-                AppContent(app, start) { session, show ->
-                    fileDrops { files ->
-                        session.add(files)
-                        show(ReportRef)
+            if (closed) {
+                Plain(app) { Loading(what = "Closing") }
+                problem?.let { says ->
+                    Plain(app) {
+                        AskDialog(
+                            "Closed",
+                            listOf(says),
+                            PageAction("Close") { exitApplication() },
+                            PageAction("Exit") { exitApplication() },
+                        )
+                    }
+                }
+            } else {
+                CompositionLocalProvider(LocalStartupTour provides probe?.tour) {
+                    AppContent(app, start) { session, show ->
+                        fileDrops { files ->
+                            session.add(files)
+                            show(ReportRef)
+                        }
                     }
                 }
             }
-        }
-        closing?.let { question ->
-            Plain(app, filled = false) {
-                CloseDialog(app.cloudPages, question, onCancel = { closing = null }) { says ->
-                    closing = null
-                    if (says == null) {
-                        exitApplication()
-                    } else {
-                        problem = says
-                        closed = true
+            closing?.let { question ->
+                Plain(app, filled = false) {
+                    CloseDialog(app.cloudPages, question, onCancel = { closing = null }) { says ->
+                        closing = null
+                        if (says == null) {
+                            exitApplication()
+                        } else {
+                            problem = says
+                            closed = true
+                        }
                     }
                 }
             }
@@ -196,7 +200,8 @@ private fun couldNotStart(
 ) {
     logger.e { "Could not start: ${details ?: message}" }
     if (GraphicsEnvironment.isHeadless()) return
+    val scale = displayScale()
     application(exitProcessOnExit = false) {
-        Window(onCloseRequest = ::exitApplication, title = TITLE) { ErrorScreen(message, details) }
+        Window(onCloseRequest = ::exitApplication, title = TITLE) { Scaled(scale) { ErrorScreen(message, details) } }
     }
 }
