@@ -7,11 +7,16 @@ import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.database.Ledger
+import com.moneymanager.domain.model.AssetIdentifier
+import com.moneymanager.domain.model.AssetKind
+import com.moneymanager.domain.model.AssetRecord
 import com.moneymanager.domain.model.CatalogueEntry
 import com.moneymanager.domain.model.CatalogueIndex
 import com.moneymanager.domain.model.CatalogueKind
 import com.moneymanager.domain.model.CatalogueLocation
 import com.moneymanager.domain.model.ChangeStamp
+import com.moneymanager.domain.model.EntityCatalogue
+import com.moneymanager.domain.model.Fact
 import com.moneymanager.domain.model.catalogueJson
 import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.localsettings.LocalSettings
@@ -287,6 +292,53 @@ class SetupInwardsTest {
                     .item.state,
             )
             assertTrue("This is what was there on" in assertNotNull(offline.problem))
+        }
+
+    @Test
+    fun `adding the catalogue makes currencies available for defaults on an empty database`() =
+        inwards(seed = false) { ledger, vault ->
+            val sterling =
+                AssetRecord(
+                    names = listOf(Fact("Pound Sterling")),
+                    identifiers = listOf(Fact(AssetIdentifier.CurrencyCode("GBP"))),
+                    kind = Fact(AssetKind.CURRENCY),
+                )
+            val bitcoin =
+                AssetRecord(
+                    names = listOf(Fact("Bitcoin")),
+                    identifiers = listOf(Fact(AssetIdentifier.Ticker("BTC"))),
+                    kind = Fact(AssetKind.CRYPTO),
+                )
+            val assets = catalogueJson.encodeToString(EntityCatalogue("Assets", listOf(sterling, bitcoin)))
+            val published =
+                Published(
+                    mapOf(
+                        "bank.json" to (CatalogueKind.STRATEGY to ("Example Bank" to strategy("Bank"))),
+                        "assets.json" to (CatalogueKind.ASSETS to ("Assets" to assets)),
+                    ),
+                )
+            val catalogue = CataloguePages(ledger, { TEST_DEVICE }) { Catalogue(published, "https://example.invalid") }
+            val setup = pages(ledger, vault, catalogue)
+            assertTrue(
+                setup.places
+                    .defaults()
+                    .currencies
+                    .isEmpty(),
+            )
+
+            assertNull(catalogue.add(catalogue.page().addable))
+
+            val currency =
+                setup.places
+                    .defaults()
+                    .currencies
+                    .single()
+            assertEquals("GBP", currency.name)
+            assertEquals("Pound Sterling", currency.about)
+            assertNull(setup.assets.named("BTC"))
+            assertIs<Outcome.Saved>(setup.places.defaultCurrency(currency.id))
+            assertEquals(currency, setup.places.defaults().currency)
+            assertTrue(catalogue.page().addable.isEmpty())
         }
 
     @Test

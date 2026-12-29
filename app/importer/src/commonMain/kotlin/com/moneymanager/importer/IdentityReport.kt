@@ -1,5 +1,6 @@
 package com.moneymanager.importer
 
+import com.moneymanager.domain.model.AssetKind
 import com.moneymanager.observationmatcher.nameKey
 import kotlin.time.Instant
 
@@ -180,8 +181,11 @@ internal fun groupIdentities(
         if (group != null) index.add(group, report) else unresolved.add(report)
     }
     for (report in unresolved) index.candidates(report).singleOrNull()?.let { index.add(it, report) }
-    return index.groups.filter { group -> group.reports.any { !it.catalog } }
+    return index.groups.filter { group -> group.reports.any { !it.catalog || it.isCatalogueCurrency() } }
 }
+
+private fun IdentityReport.isCatalogueCurrency(): Boolean =
+    assetKind == AssetKind.CURRENCY.name && identifiers.any { it.type == "Currency code" }
 
 fun IdentityGroup.displayName(): String =
     reports

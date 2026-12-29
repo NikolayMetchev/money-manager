@@ -7,6 +7,7 @@ import com.moneymanager.database.writer.write
 import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
+import com.moneymanager.domain.model.AssetKind
 import com.moneymanager.domain.model.AssetRecord
 import com.moneymanager.domain.model.EntityCatalogue
 import com.moneymanager.domain.model.EntityRecord
@@ -17,7 +18,7 @@ import com.moneymanager.domain.model.Place
 import com.moneymanager.domain.model.catalogueJson
 import com.moneymanager.observationmatcher.nameKey
 
-/** Keep whole catalogues, but only turn their entries into evidence when another source mentions them. */
+/** Keep whole catalogues and materialise currencies for setup and other entries as sources mention them. */
 internal suspend fun LedgerDatabase.materialiseCatalogueRecords(kind: String) {
     val documents = read.cataloguesQueries.activeCatalogueDocuments().awaitAsList()
     if (documents.isEmpty()) return
@@ -59,8 +60,8 @@ internal suspend fun LedgerDatabase.materialiseCatalogueRecords(kind: String) {
                 .toSet()
         val writer = ReportedEntityWriter(this, source)
         for ([index, entry] in catalogue.entities.withIndex().filter { it.value.catalogueKind() == kind }) {
-            if (index.toLong() in existing || !entry.mentioned(names, codes, exact)) continue
             val row = index.toLong()
+            if (row in existing || (!entry.isCatalogueCurrency() && !entry.mentioned(names, codes, exact))) continue
             write.ledgerQueries.insertRow(source, 0, row)
             write.ledgerQueries.insertCell(source, 0, row, 0, catalogueJson.encodeToString(entry))
             val record =
@@ -73,6 +74,9 @@ internal suspend fun LedgerDatabase.materialiseCatalogueRecords(kind: String) {
         }
     }
 }
+
+private fun EntityRecord.isCatalogueCurrency(): Boolean =
+    this is AssetRecord && kind?.value == AssetKind.CURRENCY && identifiers.any { it.value is AssetIdentifier.CurrencyCode }
 
 private fun EntityRecord.mentioned(
     names: Set<String>,

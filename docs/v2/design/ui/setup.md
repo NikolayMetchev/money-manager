@@ -197,8 +197,8 @@ It has a page of its own: [the strategy editor](strategy-editor.md).
 ```
 
 Only assets that exist in this database are listed, grouped by [kind](../database/assets.md#kinds), the default currency
-first. The catalogue makes [no assets](../database/assets.md#the-catalogue), so "From catalogue" only fills in what is known
-of those that sources mention.
+first. The [catalogue](../database/assets.md#the-catalogue) adds currencies for setup and supplies details for other assets
+as sources mention them.
 
 ### An asset's page
 

@@ -66,8 +66,8 @@ CREATE TABLE asset_record_decimals (
     FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE
 );
 
--- The source lists what exists, and not what anybody has: a catalogue of assets, or names from another database. By itself it
--- makes no entities.
+-- The source lists what exists, and not what anybody has: a catalogue of assets, or names from another database.
+-- It makes currencies available for setup and supplies evidence for other entities as they are used.
 CREATE TABLE source_catalog (
     source_id INTEGER PRIMARY KEY NOT NULL,
     FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE
@@ -221,12 +221,10 @@ Two assets can have one symbol. Where both could be meant, the name is shown as 
 A catalogue lists the assets that exist, with their names, codes, kinds and decimals. It is a [source](records.md) like any
 other: a file that can be read, replaced by a newer one, and shown as the place where "Kraken calls it XBT" comes from.
 
-**It makes no assets.** There are thousands of currencies and coins, and a person uses a few dozen. An asset exists when
-another source uses it, or when a person adds it.
-
-**Only the entries that something mentions are read into records:** those with a code or a name that another source gives, or
-that a person picked. All of them, so that two coins with one ticker are both there to be asked about. The rest stays
-in the file, where it can be searched.
+**Currencies with a currency code are available as soon as the catalogue is added**, so a new database can choose a
+default before importing any statements. Other entries are read into records when another source gives their code or name,
+or when a person picks them. All matching entries are included, so that two coins with one ticker are both there to be
+asked about. The rest stays in the file, where it can be searched.
 
 **It gives a code only to the asset that is normally meant by it.** Thousands of coins exist, and several call themselves
 `BTC`. If the catalogue listed it for all of them, a person would be asked about every common code. So it lists `BTC` for
@@ -305,7 +303,7 @@ Those for [all entities](entities.md#rules) apply, and:
 | 1 | Every record line has an asset record. | Schema, and the writer for its kind |
 | 2 | A line without a known asset supports no leg. | Writer |
 | 3 | Every amount is in units of 10⁻¹⁸. | Writer |
-| 4 | A catalogue's records make no assets. | Writer |
+| 4 | Catalogue currencies with a currency code are available for setup. Other catalogue assets need another source. | Writer |
 | 5 | Two assets that were exchanged for each other can't be merged. | Writer, as for all entities |
 
 ## What something is worth
