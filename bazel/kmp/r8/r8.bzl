@@ -6,6 +6,7 @@ Compose's default; `--define=r8_optimize=false` turns the optimizer off too. The
 `java_binary` runs the shrunk app.
 """
 
+load("//bazel/kmp:no_ide.bzl", "no_ide")
 load("@rules_java//java/common:java_info.bzl", "JavaInfo")
 
 def _quote(path):
@@ -45,7 +46,7 @@ def _impl(ctx):
         JavaInfo(output_jar = out, compile_jar = out),
     ]
 
-r8_jars = rule(
+_r8_jars = rule(
     implementation = _impl,
     doc = "A JVM program's runtime classpath, shrunk by R8 into one jar.",
     attrs = {
@@ -60,3 +61,6 @@ r8_jars = rule(
         "_runner": attr.label(default = "//bazel/kmp/r8:runner", executable = True, cfg = "exec"),
     },
 )
+
+def r8_jars(name, tags = None, **kwargs):
+    _r8_jars(name = name, tags = no_ide(tags), **kwargs)

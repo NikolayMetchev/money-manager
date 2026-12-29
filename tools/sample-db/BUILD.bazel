@@ -14,6 +14,7 @@ genrule(
     name = "sample_db",
     outs = ["sample.db"],
     cmd = "$(location :tool) --payments=20000 $@",
+    tags = ["no-ide"],
     tools = [":tool"],
     visibility = ["//visibility:public"],
 )
@@ -23,6 +24,7 @@ genrule(
     name = "empty_db",
     outs = ["empty.db"],
     cmd = "$(location :tool) --empty $@",
+    tags = ["no-ide"],
     tools = [":tool"],
     visibility = ["//visibility:public"],
 )
