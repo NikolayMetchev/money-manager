@@ -19,7 +19,8 @@ import com.moneymanager.importengineapi.Setting
 import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.suggestions
-import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.todo.ToDoPages
 import com.moneymanager.query.CheckQueries
 import com.moneymanager.query.DetailQueries
@@ -225,7 +226,7 @@ class AccountsPages(
         name: String,
         owner: Long?,
         newOwner: String,
-    ): Outcome {
+    ): SaveOutcome<Preview> {
         val facts =
             listOfNotNull(
                 owner?.let(TypedFact::Owner),
@@ -245,40 +246,40 @@ class AccountsPages(
     suspend fun rename(
         account: Long,
         name: String,
-    ): Outcome {
+    ): SaveOutcome<Preview> {
         // A new name only changes how payments are written, so there is nothing to agree to.
         val report =
             withContext(ioDispatcher) {
                 database.applyRequest(ImportRequest(time = stamp(), edits = listOf(Edit.Rename(account, name.trim()))))
             }
-        return if (report.status == RequestStatus.SAVED) Outcome.Saved else Outcome.Refused(saving.refusal(report))
+        return if (report.status == RequestStatus.SAVED) SaveOutcome.Saved() else SaveOutcome.Refused(saving.refusal(report))
     }
 
     suspend fun addFact(
         account: Long,
         fact: TypedFact,
-    ): Outcome = save(Edit.AddFacts(account, listOf(fact)))
+    ): SaveOutcome<Preview> = save(Edit.AddFacts(account, listOf(fact)))
 
     suspend fun addPattern(
         account: Long,
         pattern: String,
-    ): Outcome = save(Edit.Pattern(account, pattern.trim()))
+    ): SaveOutcome<Preview> = save(Edit.Pattern(account, pattern.trim()))
 
     suspend fun addInstitutionName(
         account: Long,
         institution: String,
         name: String,
-    ): Outcome = save(Edit.InstitutionName(account, institution.trim(), name.trim()))
+    ): SaveOutcome<Preview> = save(Edit.InstitutionName(account, institution.trim(), name.trim()))
 
     suspend fun set(
         account: Long,
         setting: Setting,
-    ): Outcome = save(Edit.Set(account, setting))
+    ): SaveOutcome<Preview> = save(Edit.Set(account, setting))
 
     suspend fun remove(
         account: Long,
         removal: Removal,
-    ): Outcome =
+    ): SaveOutcome<Preview> =
         when (removal) {
             is Removal.Fact -> save(Edit.RemoveFact(account, removal.fact))
             is Removal.Cleared -> save(Edit.Set(account, removal.setting))
@@ -292,14 +293,14 @@ class AccountsPages(
         asset: Long,
         amount: BigDecimal,
         on: LocalDate,
-    ): Outcome = save(request(RequestDecision.TypeWorth(account, asset, amount, on.atStartOfDayIn(TimeZone.UTC))))
+    ): SaveOutcome<Preview> = save(request(RequestDecision.TypeWorth(account, asset, amount, on.atStartOfDayIn(TimeZone.UTC))))
 
     suspend fun notSame(
         first: Long,
         second: Long,
-    ): Outcome = save(Edit.NotSame(first, second))
+    ): SaveOutcome<Preview> = save(Edit.NotSame(first, second))
 
-    suspend fun delete(ids: List<Long>): Outcome =
+    suspend fun delete(ids: List<Long>): SaveOutcome<Preview> =
         preview(
             if (ids.size == 1) "Delete it" else "Delete them",
             ImportRequest(time = stamp(), edits = ids.map { Edit.Delete(it) }),
@@ -311,7 +312,7 @@ class AccountsPages(
         survivor: Choice,
         other: Choice,
         name: String,
-    ): Outcome {
+    ): SaveOutcome<Preview> {
         val edits =
             listOfNotNull(
                 Edit.Merge(other.id, survivor.id),
@@ -322,13 +323,13 @@ class AccountsPages(
 
     private fun request(decision: RequestDecision) = ImportRequest(time = stamp(), decisions = listOf(decision))
 
-    private suspend fun save(edit: Edit): Outcome = save(ImportRequest(time = stamp(), edits = listOf(edit)))
+    private suspend fun save(edit: Edit): SaveOutcome<Preview> = save(ImportRequest(time = stamp(), edits = listOf(edit)))
 
-    private suspend fun save(request: ImportRequest): Outcome = saving.save(request)
+    private suspend fun save(request: ImportRequest): SaveOutcome<Preview> = saving.save(request)
 
     internal suspend fun preview(
         title: String,
         request: ImportRequest,
         note: String = "",
-    ): Outcome = saving.preview(title, request, note)
+    ): SaveOutcome<Preview> = saving.preview(title, request, note)
 }

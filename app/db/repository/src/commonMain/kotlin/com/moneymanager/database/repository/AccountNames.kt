@@ -2,11 +2,10 @@ package com.moneymanager.database.repository
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.dates.monthName
+import kotlinx.datetime.LocalDate
 
 private const val NUMBER_END = 4
-
-private val MONTHS =
-    listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
 
 /** What could tell accounts of one name apart, the first that differs first (accounts.md, "Accounts with the same name"). */
 private class Traits(
@@ -29,10 +28,7 @@ private fun told(
     return mine.all.filter { it.isNotEmpty() }.joinToString(", ")
 }
 
-private fun spoken(date: String): String {
-    val [year, month, day] = date.split('-')
-    return "${day.toInt()} ${MONTHS[month.toInt() - 1]} $year"
-}
+private fun spoken(date: String): String = LocalDate.parse(date).let { "${it.day} ${monthName(it.month)} ${it.year}" }
 
 internal suspend fun namesToldApart(database: LedgerDatabase): Map<Long, String> {
     val queries = database.read.accountPagesQueries

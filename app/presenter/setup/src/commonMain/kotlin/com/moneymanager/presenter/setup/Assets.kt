@@ -11,10 +11,10 @@ import com.moneymanager.domain.model.setup.AssetDetail
 import com.moneymanager.domain.model.setup.AssetHeld
 import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.accounts.AccountRef
-import com.moneymanager.presenter.accounts.dayText
 import com.moneymanager.presenter.accounts.written
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.parts.Figure
+import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.presenter.parts.matchesQuery
 import com.moneymanager.presenter.why.according
 import com.moneymanager.presenter.why.sourcesOf

@@ -8,7 +8,8 @@ import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.localsettings.LocalSettings
 import com.moneymanager.presenter.accounts.AccountsPages
 import com.moneymanager.presenter.core.DeviceMemory
-import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.why.FactPlaceRef
 import com.moneymanager.presenter.why.WhyAction
 import com.moneymanager.presenter.why.WhyPages
@@ -69,7 +70,7 @@ class EntityEvidenceTest {
         }
 
     private suspend fun Evidence.added(name: String): Long {
-        assertIs<Outcome.Saved>(pages.people.add(name))
+        assertIs<SaveOutcome.Saved<Preview>>(pages.people.add(name))
         return assertNotNull(pages.people.named(name))
     }
 
@@ -77,7 +78,7 @@ class EntityEvidenceTest {
     fun `what was typed says when and opens nothing`() =
         evidence {
             val id = added("Sam")
-            assertIs<Outcome.Saved>(pages.people.addName(id, "Sammy"))
+            assertIs<SaveOutcome.Saved<Preview>>(pages.people.addName(id, "Sammy"))
 
             val name =
                 assertNotNull(pages.people.page(id))
@@ -94,9 +95,9 @@ class EntityEvidenceTest {
     fun `the history has each name added and removed and undoes a change`() =
         evidence {
             val id = added("Sam")
-            assertIs<Outcome.Saved>(pages.people.addName(id, "Sammy"))
-            assertIs<Outcome.Saved>(pages.people.rename(id, "Sam Bloggs"))
-            assertIs<Outcome.Saved>(pages.people.removeFact(id, TypedFact.Name("Sammy")))
+            assertIs<SaveOutcome.Saved<Preview>>(pages.people.addName(id, "Sammy"))
+            assertIs<SaveOutcome.Saved<Preview>>(pages.people.rename(id, "Sam Bloggs"))
+            assertIs<SaveOutcome.Saved<Preview>>(pages.people.removeFact(id, TypedFact.Name("Sammy")))
 
             val history = why.entityHistory(id)
 
@@ -113,8 +114,8 @@ class EntityEvidenceTest {
 
             val undo = assertNotNull(history.lines[0].undo)
             assertIs<WhyAction.Undo>(undo)
-            val asked = assertIs<Outcome.Ask>(why.ask(null, undo))
-            assertNull(asked.preview.confirm())
+            val asked = assertIs<SaveOutcome.Asks<Preview>>(why.ask(null, undo))
+            assertIs<SaveOutcome.Saved<Preview>>(asked.confirm())
             assertTrue("Sammy" in assertNotNull(pages.people.page(id)).names.map { it.value })
         }
 
@@ -124,7 +125,7 @@ class EntityEvidenceTest {
             val id = added("Sam")
             val other = added("Samuel")
             val account = pages.people.accountsToOwn(id).first()
-            assertIs<Outcome.Saved>(pages.people.owns(other, account.id))
+            assertIs<SaveOutcome.Saved<Preview>>(pages.people.owns(other, account.id))
 
             val owned = why.entityHistory(other).lines.first()
             // What the account is called may be worked out afresh when something is said of it.
@@ -142,8 +143,8 @@ class EntityEvidenceTest {
                         .differences,
             )
 
-            val merge = assertIs<Outcome.Ask>(pages.people.merge(id, other))
-            assertNull(merge.preview.confirm())
+            val merge = assertIs<SaveOutcome.Asks<Preview>>(pages.people.merge(id, other))
+            assertIs<SaveOutcome.Saved<Preview>>(merge.confirm())
 
             val merged = why.entityHistory(id).lines.first()
             assertTrue("Samuel was merged into it" in merged.differences, merged.differences.toString())

@@ -5,14 +5,13 @@ import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.counted
-import com.moneymanager.presenter.parts.dateText
+import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.presenter.parts.figure
 import com.moneymanager.query.LegLine
 import com.moneymanager.query.NotCounted
 import com.moneymanager.query.TransactionRow
 import com.moneymanager.query.TransactionTotals
 import com.moneymanager.query.UNRESOLVED_ASSET
-import kotlinx.datetime.LocalDate
 
 /** One payment as the list shows it. */
 data class RowModel(
@@ -52,7 +51,7 @@ internal fun rowModel(
         )
     return RowModel(
         row.id,
-        day(row.date),
+        dayText(row.date),
         name,
         notes.joinToString(" · "),
         amounts(row),
@@ -63,7 +62,7 @@ internal fun rowModel(
 /** An event that isn't counted: what it is, and in place of an amount what is in the way. */
 internal fun rowModel(event: NotCounted): RowModel {
     val name = event.description.ifBlank { event.accounts.joinToString(" → ") }
-    return RowModel(event.record, day(event.date), name, inTheWay(event), emptyList(), struck = false, waiting = true)
+    return RowModel(event.record, dayText(event.date), name, inTheWay(event), emptyList(), struck = false, waiting = true)
 }
 
 /** "Santander says 650.00 GBP, Card says 640.00 GBP" */
@@ -107,10 +106,6 @@ private fun List<LegLine>.names(account: AccountKey?): List<String> =
     filter { it.account.key != account }.map { it.account.name }.distinct()
 
 private fun side(names: List<String>): String = if (names.size <= 1) names.firstOrNull().orEmpty() else "${names.size} accounts"
-
-private const val ISO_DATE_LENGTH = 10
-
-internal fun day(text: String): String = runCatching { dateText(LocalDate.parse(text.take(ISO_DATE_LENGTH))) }.getOrDefault(text)
 
 /** "7 transactions", then what went out and what came in, and how many are [waiting] to be counted. */
 fun totalsSentence(

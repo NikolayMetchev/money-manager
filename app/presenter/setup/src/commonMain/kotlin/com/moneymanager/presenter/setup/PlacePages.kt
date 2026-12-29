@@ -8,7 +8,8 @@ import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.setup.AssetEntry
 import com.moneymanager.importengineapi.Edit
 import com.moneymanager.presenter.accounts.Saving
-import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.query.SetupQueries
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -32,12 +33,12 @@ class PlacePages internal constructor(
         zone: String,
         holidays: Set<LocalDate>,
         weekend: Set<DayOfWeek>,
-    ): Outcome {
+    ): SaveOutcome<Preview> {
         val timeZone =
             try {
                 TimeZoneContext.System.get(zone.trim())
             } catch (_: IllegalArgumentException) {
-                return Outcome.Refused("There is no time zone ${zone.trim()}. One is like Europe/London")
+                return SaveOutcome.Refused("There is no time zone ${zone.trim()}. One is like Europe/London")
             }
         return save(Edit.SaveLocation(name.trim(), timeZone, holidays, weekend))
     }
@@ -49,7 +50,7 @@ class PlacePages internal constructor(
             .awaitAsOneOrNull()
             ?.id
 
-    suspend fun remove(location: Long): Outcome = save(Edit.RemoveLocation(location))
+    suspend fun remove(location: Long): SaveOutcome<Preview> = save(Edit.RemoveLocation(location))
 
     suspend fun defaults(): DefaultsPage {
         val currencies =
@@ -71,7 +72,7 @@ class PlacePages internal constructor(
     // A file names a currency by its code, and may not say that it is one.
     private fun AssetEntry.isCurrency(): Boolean = kind == AssetKind.CURRENCY.name || identifiers.any { it.type == "Currency code" }
 
-    suspend fun defaultCurrency(asset: Long): Outcome = save(Edit.DefaultCurrency(asset))
+    suspend fun defaultCurrency(asset: Long): SaveOutcome<Preview> = save(Edit.DefaultCurrency(asset))
 
-    suspend fun defaultLocation(location: Long): Outcome = save(Edit.DefaultLocation(location))
+    suspend fun defaultLocation(location: Long): SaveOutcome<Preview> = save(Edit.DefaultLocation(location))
 }

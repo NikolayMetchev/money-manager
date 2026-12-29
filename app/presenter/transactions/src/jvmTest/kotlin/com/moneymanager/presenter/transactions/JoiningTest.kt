@@ -8,7 +8,8 @@ import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestDecision
 import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importer.applyRequest
-import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.query.TransactionQueries
 import com.moneymanager.test.database.PAID_TIME
 import com.moneymanager.test.database.PaidFile
@@ -72,10 +73,10 @@ class JoiningTest {
         ): List<String> {
             val comparison = assertNotNull(joining.compare(first, second))
             val outcome = joining.ask(first, second, answer(comparison))
-            val preview = assertIs<Outcome.Ask>(outcome, outcome.toString()).preview
-            assertNull(preview.confirm())
+            val asked = assertIs<SaveOutcome.Asks<Preview>>(outcome, outcome.toString())
+            assertIs<SaveOutcome.Saved<Preview>>(asked.confirm())
             assertEquals(emptyList(), database.integrityProblems())
-            return preview.lines
+            return asked.preview.lines
         }
     }
 
@@ -190,6 +191,6 @@ class JoiningTest {
             val comparison = assertNotNull(joining.compare(bank, of("PAYMENT RECEIVED")))
             assertEquals("A payment that didn't happen can't be joined", comparison.cannot)
             assertNull(comparison.question)
-            assertIs<Outcome.Refused>(joining.ask(bank, card, null))
+            assertIs<SaveOutcome.Refused>(joining.ask(bank, card, null))
         }
 }

@@ -1,5 +1,7 @@
 package com.moneymanager.presenter.transactions
 
+import com.moneymanager.presenter.parts.dayText
+
 /** A form after its payment changed: as it is opened now, with what was typed, and what is different of the payment. */
 data class Carried(
     val open: OpenForm,
@@ -149,7 +151,7 @@ private fun differences(
             ?.symbol
             .orEmpty()
     if (before.date != now.date || before.time != now.time) {
-        says += "The date is now ${listOf(day(now.date), now.time).filter { it.isNotEmpty() }.joinToString(", ")}"
+        says += "The date is now ${listOf(dayText(now.date), now.time).filter { it.isNotEmpty() }.joinToString(", ")}"
     }
     if (before.description != now.description) says += "The description is now ${now.description}"
     val old = (before.gave + before.received).associateBy { it.leg }
@@ -173,7 +175,7 @@ private fun differences(
         }
         if (was.amount != line.amount || was.asset != line.asset) says += "The amount of $name is now $amount"
         if (was.date != line.date || was.time != line.time) {
-            says += "The date of $name is now ${listOfNotNull(line.date?.let(::day), line.time.ifEmpty { null }).joinToString(", ")}"
+            says += "The date of $name is now ${listOfNotNull(line.date?.let(::dayText), line.time.ifEmpty { null }).joinToString(", ")}"
         }
         if (was.parts != line.parts) says += "What the amount of $name was made of changed"
     }

@@ -1,6 +1,6 @@
 package com.moneymanager.presenter.pay
 
-import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.parts.Standing
 import com.moneymanager.query.PayLineKind
 import kotlinx.datetime.DateTimeUnit
@@ -122,7 +122,7 @@ class PayPagesTest {
             val form = pages.fillPayslip(SUBJECT, payDay(2))
             val empty = form.copy(lines = emptyList())
             assertEquals("A payslip needs a line", empty.problem(TODAY))
-            assertIs<Outcome.Refused>(pages.save(empty))
+            assertIs<SaveOutcome.Refused>(pages.save(empty))
             val more = form.copy(lines = form.lines.map { if (it.kind == PayLineKind.DEDUCTION) it.copy(amount = "2,000") else it })
             assertEquals("The deductions are more than the pay", more.problem(TODAY))
         }
@@ -238,5 +238,12 @@ class PayPagesTest {
             assertTrue("employer | $EMPLOYER" in page)
             assertTrue("month | 2" in page)
             assertTrue("line | HMRC | GBP | 100 | Income tax | Tax" in page)
+        }
+
+    @Test
+    fun `restoring a missing annual document explains why it cannot be read`() =
+        payLedger {
+            val outcome = pages.readYearAsPdfSays("Unknown employer", payDay(1))
+            assertEquals("There is no document any more", assertIs<SaveOutcome.Refused>(outcome).reason)
         }
 }

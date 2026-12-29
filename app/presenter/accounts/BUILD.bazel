@@ -41,6 +41,7 @@ kmp_library(
         "//app/presenter/transactions",
         "//utils/bigdecimal",
         "//utils/coroutines",
+        "//utils/dates",
         "//utils/regex",
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_datetime",

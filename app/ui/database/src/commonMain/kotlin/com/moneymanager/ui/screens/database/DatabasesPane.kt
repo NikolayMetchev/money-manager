@@ -14,8 +14,9 @@ import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.presenter.database.DatabaseRow
 import com.moneymanager.presenter.database.DatabasesPages
 import com.moneymanager.presenter.database.Deletion
-import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.parts.PageAction
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.status.CloudDone
 import com.moneymanager.presenter.status.CloudPages
 import com.moneymanager.presenter.wizard.Opened
@@ -100,8 +101,8 @@ internal fun PaneScope.DatabasesPane(
         }
     }
 
-    fun said(done: Outcome) {
-        if (done is Outcome.Refused) failed = done.why
+    fun said(done: SaveOutcome<Preview>) {
+        if (done is SaveOutcome.Refused) failed = done.reason
     }
 
     // Choosing one asks first what to do with changes that the cloud hasn't, as closing does.

@@ -4,7 +4,8 @@ import com.moneymanager.database.Ledger
 import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.importengineapi.Setting
 import com.moneymanager.importengineapi.TypedFact
-import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.parts.SaveQueues
 import com.moneymanager.presenter.transactions.FormAccount
 import com.moneymanager.presenter.transactions.OpenForm
@@ -59,9 +60,9 @@ class AccountsPagesTest {
 
     private suspend fun AccountsPages.id(name: String): Long = assertNotNull(named(name), "No account $name")
 
-    private suspend fun confirm(outcome: Outcome) {
-        val asked = assertIs<Outcome.Ask>(outcome)
-        assertNull(asked.preview.confirm())
+    private suspend fun confirm(outcome: SaveOutcome<Preview>) {
+        val asked = assertIs<SaveOutcome.Asks<Preview>>(outcome)
+        assertIs<SaveOutcome.Saved<Preview>>(asked.confirm())
     }
 
     @Test
@@ -89,10 +90,10 @@ class AccountsPagesTest {
     @Test
     fun `owners are added one at a time`() =
         sample { _, pages ->
-            assertEquals(Outcome.Saved, pages.add("Pot", null, ""))
+            assertEquals(SaveOutcome.Saved(), pages.add("Pot", null, ""))
             val id = pages.id("Pot")
-            assertEquals(Outcome.Saved, pages.addFact(id, TypedFact.NewOwner("Robin Ash")))
-            assertEquals(Outcome.Saved, pages.addFact(id, TypedFact.NewOwner("Sam Elm")))
+            assertEquals(SaveOutcome.Saved(), pages.addFact(id, TypedFact.NewOwner("Robin Ash")))
+            assertEquals(SaveOutcome.Saved(), pages.addFact(id, TypedFact.NewOwner("Sam Elm")))
             val owners = assertNotNull(pages.about(id)).sections.single { it.title == "Owner" }.lines
             assertEquals(listOf("Robin Ash", "Sam Elm"), owners.map { it.value }.sorted())
         }
@@ -133,11 +134,11 @@ class AccountsPagesTest {
     fun `about says who says each fact and a typed one can be taken away`() =
         sample { _, pages ->
             val id = pages.id("Monzo")
-            assertEquals(Outcome.Saved, pages.addFact(id, TypedFact.AccountId(AccountIdentifier.CardLastFour("9999"))))
+            assertEquals(SaveOutcome.Saved(), pages.addFact(id, TypedFact.AccountId(AccountIdentifier.CardLastFour("9999"))))
             val numbers = assertNotNull(pages.about(id)).sections.single { it.title == "Numbers" }
             val added = numbers.lines.single { "9999" in it.value }
             assertEquals("According to you", added.says)
-            assertEquals(Outcome.Saved, pages.remove(id, assertNotNull(added.removal)))
+            assertEquals(SaveOutcome.Saved(), pages.remove(id, assertNotNull(added.removal)))
             val after = assertNotNull(pages.about(id)).sections.single { it.title == "Numbers" }
             assertTrue(after.lines.none { "9999" in it.value })
         }
@@ -146,7 +147,7 @@ class AccountsPagesTest {
     fun `renaming keeps the old name and a location can be set and cleared`() =
         sample { _, pages ->
             val id = pages.id("Monzo")
-            assertEquals(Outcome.Saved, pages.rename(id, "Daily"))
+            assertEquals(SaveOutcome.Saved(), pages.rename(id, "Daily"))
             val about = assertNotNull(pages.about(id))
             assertEquals("Daily", about.name)
             assertTrue(
@@ -156,27 +157,27 @@ class AccountsPagesTest {
                     .any { it.value == "Monzo" },
             )
             val location = pages.choices().locations.first()
-            assertEquals(Outcome.Saved, pages.set(id, Setting.Location(location.id)))
+            assertEquals(SaveOutcome.Saved(), pages.set(id, Setting.Location(location.id)))
             val line =
                 assertNotNull(pages.about(id))
                     .sections
                     .single { it.title == "Location" }
                     .lines
                     .single()
-            assertEquals(Outcome.Saved, pages.remove(id, assertNotNull(line.removal)))
+            assertEquals(SaveOutcome.Saved(), pages.remove(id, assertNotNull(line.removal)))
             assertTrue(assertNotNull(pages.about(id)).sections.none { it.title == "Location" })
         }
 
     @Test
     fun `an added account is unused until something needs it and deleting all asks first`() =
         sample { _, pages ->
-            assertEquals(Outcome.Saved, pages.add("Spare", null, "Robin Ash"))
-            assertEquals(Outcome.Saved, pages.add("Spare two", null, "Robin Ash"))
+            assertEquals(SaveOutcome.Saved(), pages.add("Spare", null, "Robin Ash"))
+            assertEquals(SaveOutcome.Saved(), pages.add("Spare two", null, "Robin Ash"))
             val unused = pages.list(emptySet()).unused.map { it.name }
             assertEquals(listOf("Spare", "Spare two"), unused.sorted())
             val ids = unused.map { pages.id(it) }
             // Not confirming leaves them.
-            assertIs<Outcome.Ask>(pages.delete(ids))
+            assertIs<SaveOutcome.Asks<Preview>>(pages.delete(ids))
             assertEquals(2, pages.list(emptySet()).unused.size)
             confirm(pages.delete(ids))
             assertTrue(pages.list(emptySet()).unused.isEmpty())
@@ -197,13 +198,21 @@ class AccountsPagesTest {
             val other = pages.others(monzo).first { it.name == "Santander" }
             val merging = assertNotNull(pages.merging(monzo, other.id))
             val outcome = pages.merge(merging.survivor, merging.other, merging.survivor.name)
-            assertIs<Outcome.Refused>(outcome)
+            assertIs<SaveOutcome.Refused>(outcome)
+        }
+
+    @Test
+    fun `accounts can be marked as different`() =
+        sample { _, pages ->
+            val first = pages.id("Monzo")
+            val second = pages.id("Santander")
+            assertEquals(SaveOutcome.Saved(), pages.notSame(first, second))
         }
 
     @Test
     fun `merging shows what it would do and can be undone`() =
         sample { _, pages ->
-            assertEquals(Outcome.Saved, pages.add("Old pot", null, ""))
+            assertEquals(SaveOutcome.Saved(), pages.add("Old pot", null, ""))
             val old = pages.id("Old pot")
             val monzo = pages.id("Monzo")
             val merging = assertNotNull(pages.merging(old, monzo))
@@ -296,12 +305,12 @@ class AccountsPagesTest {
     @Test
     fun `a number that another account has is offered to be moved and takes its payments along`() =
         sample { _, pages ->
-            assertEquals(Outcome.Saved, pages.add("One", null, ""))
-            assertEquals(Outcome.Saved, pages.add("Two", null, ""))
+            assertEquals(SaveOutcome.Saved(), pages.add("One", null, ""))
+            assertEquals(SaveOutcome.Saved(), pages.add("Two", null, ""))
             val one = pages.id("One")
             val two = pages.id("Two")
             val number = TypedFact.AccountId(AccountIdentifier.BankAccount("GB", "000000", "55555555"))
-            assertEquals(Outcome.Saved, pages.addFact(one, number))
+            assertEquals(SaveOutcome.Saved(), pages.addFact(one, number))
             assertEquals(one, assertNotNull(pages.holder(two, number)).id)
             assertNull(pages.holder(one, number))
             assertNull(pages.holder(two, TypedFact.AccountId(AccountIdentifier.CardLastFour("1234"))))
@@ -312,11 +321,11 @@ class AccountsPagesTest {
     @Test
     fun `a name is moved to another account`() =
         sample { _, pages ->
-            assertEquals(Outcome.Saved, pages.add("One", null, ""))
-            assertEquals(Outcome.Saved, pages.add("Two", null, ""))
+            assertEquals(SaveOutcome.Saved(), pages.add("One", null, ""))
+            assertEquals(SaveOutcome.Saved(), pages.add("Two", null, ""))
             val one = pages.id("One")
             val two = pages.id("Two")
-            assertEquals(Outcome.Saved, pages.addFact(one, TypedFact.Name("Jo Savings")))
+            assertEquals(SaveOutcome.Saved(), pages.addFact(one, TypedFact.Name("Jo Savings")))
             confirm(pages.move(one, two, TypedFact.Name("Jo Savings")))
 
             suspend fun names(account: Long) =
@@ -420,5 +429,19 @@ class AccountsPagesTest {
                 assertTrue(remedies().none { it is Remedy.AddOpening || it is Remedy.RemoveOpening })
             }
             saving.cancel()
+        }
+
+    @Test
+    fun `a delete preview becomes stale after another account is saved`() =
+        sample { _, pages ->
+            assertEquals(SaveOutcome.Saved(), pages.add("Spare", null, ""))
+            val spare = pages.id("Spare")
+            val preview = assertIs<SaveOutcome.Asks<Preview>>(pages.delete(listOf(spare)))
+            assertEquals(SaveOutcome.Saved(), pages.add("New pot", null, ""))
+            val refused = assertIs<SaveOutcome.Refused>(preview.confirm())
+            assertEquals("The database changed after the preview", refused.reason)
+            assertEquals(spare, pages.id("Spare"))
+            confirm(pages.delete(listOf(spare)))
+            assertNull(pages.named("Spare"))
         }
 }

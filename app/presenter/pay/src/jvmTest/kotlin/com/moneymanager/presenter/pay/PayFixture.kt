@@ -27,13 +27,13 @@ import com.moneymanager.importengineapi.FileBatch
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.requireSaved
-import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.test.database.onTestDevice
 import com.moneymanager.test.database.withTestLedger
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.assertIs
-import kotlin.test.assertNull
 import kotlin.time.Instant
 
 // Invented pay: a job at Example Limited, paid monthly into an account called Current.
@@ -179,9 +179,9 @@ internal class PayLedger(
         for (month in months) add(listOf(received(payDay(month), 900)))
     }
 
-    suspend fun save(outcome: Outcome) {
-        val asked = assertIs<Outcome.Ask>(outcome)
-        assertNull(asked.preview.confirm())
+    suspend fun save(outcome: SaveOutcome<Preview>) {
+        val asked = assertIs<SaveOutcome.Asks<Preview>>(outcome)
+        assertIs<SaveOutcome.Saved<Preview>>(asked.confirm())
     }
 }
 

@@ -5,6 +5,7 @@ import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.dateText
+import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.presenter.parts.figure
 import com.moneymanager.presenter.parts.perOne
 import com.moneymanager.presenter.parts.timeText

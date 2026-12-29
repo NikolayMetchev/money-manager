@@ -1,6 +1,8 @@
 package com.moneymanager.presenter.spending
 
+import com.moneymanager.dates.monthName
 import com.moneymanager.presenter.parts.dateText
+import com.moneymanager.presenter.parts.monthText
 import com.moneymanager.query.DateSpan
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.DateTimeUnit
@@ -38,7 +40,7 @@ data class Period(
         get() {
             val first = span.from
             return when (kind) {
-                PeriodKind.MONTH -> "${monthName(first)} ${first.year}"
+                PeriodKind.MONTH -> monthText(first)
                 PeriodKind.YEAR -> first.year.toString()
                 PeriodKind.DATES -> "${dateText(first)} to ${dateText(span.to)}"
             }
@@ -83,11 +85,6 @@ data class Period(
     }
 }
 
-internal fun monthName(day: LocalDate): String =
-    day.month.name
-        .lowercase()
-        .replaceFirstChar { it.uppercase() }
-
 /** A chart's columns: the twelve months or years that end with the one chosen, oldest first. Dates show months. */
 internal fun columnsOf(
     period: Period,
@@ -104,7 +101,7 @@ internal fun columnsOf(
 /** What stands under a column, and what it is called. */
 internal fun columnLabel(period: Period): String {
     val first = period.span.from
-    return if (period.kind == PeriodKind.YEAR) first.year.toString() else monthName(first).take(1)
+    return if (period.kind == PeriodKind.YEAR) first.year.toString() else monthName(first.month).take(1)
 }
 
 /** What a period is compared with, and the words for it: "March", or "1 to 21 March" while it isn't over. */
@@ -131,13 +128,13 @@ internal fun comparisonOf(
         }
     val words =
         when {
-            !running && period.kind == PeriodKind.MONTH -> monthName(before.from)
+            !running && period.kind == PeriodKind.MONTH -> monthName(before.from.month)
             !running && period.kind == PeriodKind.YEAR -> before.from.year.toString()
             else -> range(compared)
         }
     val soFar =
         if (running) {
-            val name = if (period.kind == PeriodKind.MONTH) monthName(span.from) else period.title
+            val name = if (period.kind == PeriodKind.MONTH) monthName(span.from.month) else period.title
             "$name so far, ${range(DateSpan(span.from, today))}"
         } else {
             null

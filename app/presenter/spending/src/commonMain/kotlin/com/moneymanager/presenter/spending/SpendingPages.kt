@@ -17,6 +17,7 @@ import com.moneymanager.importer.undoRequest
 import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.parts.SaveQueues
 import com.moneymanager.presenter.parts.Signs
+import com.moneymanager.presenter.parts.saveResult
 import com.moneymanager.query.CategoryFilter
 import com.moneymanager.query.HistoryQueries
 import com.moneymanager.query.SetupQueries
@@ -231,7 +232,7 @@ class SpendingPages(
                     )
                 val report = database.applyRequest(request)
                 if (report.status != RequestStatus.SAVED) {
-                    return@withContext refused(report.problems)
+                    return@withContext report.saveResult()
                 }
                 val change = HistoryQueries(database).changes(1).firstOrNull()?.id
                 SaveOutcome.Saved(change?.let { undoOf(it) })
@@ -243,9 +244,7 @@ class SpendingPages(
         {
             withContext(dispatcher) {
                 val report = database.applyRequest(database.undoRequest(change, stamp()))
-                if (report.status == RequestStatus.SAVED) SaveOutcome.Saved() else refused(report.problems)
+                report.saveResult()
             }
         }
-
-    private fun refused(problems: List<String>) = SaveOutcome.Refused(problems.joinToString(" ").ifEmpty { "It could not be done" })
 }

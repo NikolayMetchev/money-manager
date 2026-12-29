@@ -10,8 +10,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
 import com.moneymanager.credentialvault.VaultState
-import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.parts.PageAction
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.parts.Standing
 import com.moneymanager.presenter.setup.ConnectionPages
 import com.moneymanager.presenter.setup.ConnectionRef
@@ -147,7 +148,7 @@ internal fun SecretsDialog(
     provider: ProviderChoice,
     asking: Asking,
     onClose: () -> Unit,
-    onSave: suspend (Map<String, String>) -> Outcome,
+    onSave: suspend (Map<String, String>) -> SaveOutcome<Preview>,
 ) {
     var secrets by remember { mutableStateOf(emptyMap<String, String>()) }
     AppDialog("Type the secrets again", onDismiss = onClose) {

@@ -6,7 +6,8 @@ import com.moneymanager.localsettings.LocalSettings
 import com.moneymanager.presenter.core.APPEARANCE
 import com.moneymanager.presenter.core.Appearance
 import com.moneymanager.presenter.core.DeviceMemory
-import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
 import com.moneymanager.test.database.onTestDevice
@@ -69,17 +70,17 @@ private fun arranging(test: suspend Arranging.() -> Unit) =
     }
 
 /** Says yes to whatever is asked. */
-private suspend fun Outcome.agreed() {
+private suspend fun SaveOutcome<Preview>.agreed() {
     when (this) {
-        Outcome.Saved -> {
+        is SaveOutcome.Saved -> {
         }
 
-        is Outcome.Ask -> {
-            assertNull(preview.confirm())
+        is SaveOutcome.Asks -> {
+            assertIs<SaveOutcome.Saved<Preview>>(confirm())
         }
 
-        is Outcome.Refused -> {
-            error(why)
+        is SaveOutcome.Refused -> {
+            error(reason)
         }
     }
 }
@@ -147,7 +148,7 @@ class SetupPagesTest {
             val sam = assertNotNull(pages.people.named("Sam"))
             val other = assertNotNull(pages.people.named("S Bloggs"))
 
-            val merge = assertIs<Outcome.Ask>(pages.people.merge(sam, other))
+            val merge = assertIs<SaveOutcome.Asks<Preview>>(pages.people.merge(sam, other))
             assertTrue(merge.preview.lines.any { "can be undone" in it })
             merge.agreed()
             val merged = assertNotNull(pages.people.page(sam))
@@ -163,7 +164,7 @@ class SetupPagesTest {
         arranging {
             pages.people.add("Nobody").agreed()
             val id = assertNotNull(pages.people.named("Nobody"))
-            assertIs<Outcome.Ask>(pages.people.delete(id)).agreed()
+            assertIs<SaveOutcome.Asks<Preview>>(pages.people.delete(id)).agreed()
             assertFalse(pages.people.list().any { it.id == id })
         }
 
@@ -198,10 +199,13 @@ class SetupPagesTest {
             pages.assets.add("CHF", "Swiss franc", AssetKind.CURRENCY).agreed()
             val franc = assertNotNull(pages.assets.named("CHF"))
             pages.assets.setDecimals(franc, 2).agreed()
+            val symbol = assertNotNull(pages.assets.page(franc)).symbols.single()
+            pages.assets.showAs(franc, symbol).agreed()
+            assertEquals(symbol.value, assertNotNull(pages.assets.page(franc)).symbol)
             pages.assets.add("FRANC", "", AssetKind.PROPERTY).agreed()
             val other = assertNotNull(pages.assets.named("FRANC"))
 
-            assertIs<Outcome.Ask>(pages.assets.merge(franc, other)).agreed()
+            assertIs<SaveOutcome.Asks<Preview>>(pages.assets.merge(franc, other)).agreed()
             val page = assertNotNull(pages.assets.page(franc))
             assertEquals(2, page.decimals)
             assertEquals(AssetKind.CURRENCY, page.kind)
@@ -226,7 +230,7 @@ class SetupPagesTest {
 
             pages.assets.add("WRONG", "", AssetKind.CRYPTO).agreed()
             val wrong = assertNotNull(pages.assets.named("WRONG"))
-            assertIs<Outcome.Ask>(pages.assets.delete(wrong)).agreed()
+            assertIs<SaveOutcome.Asks<Preview>>(pages.assets.delete(wrong)).agreed()
             assertNull(pages.assets.page(wrong))
         }
 
@@ -236,8 +240,8 @@ class SetupPagesTest {
             val assets = pages.assets.list().flatMap { it.rows }
             val pounds = assets.single { it.symbol == "GBP" }.id
             val coin = assets.single { it.symbol == "BTC" }.id
-            val refused = assertIs<Outcome.Refused>(pages.assets.merge(pounds, coin))
-            assertTrue("exchanged" in refused.why, refused.why)
+            val refused = assertIs<SaveOutcome.Refused>(pages.assets.merge(pounds, coin))
+            assertTrue("exchanged" in refused.reason, refused.reason)
         }
 
     @Test
@@ -258,7 +262,7 @@ class SetupPagesTest {
             assertTrue(tree.taken("meals", spending))
             assertFalse(tree.canMove(spending, food))
             assertFalse(tree.places(spending).any { it.id == food || it.id == spending })
-            assertIs<Outcome.Refused>(pages.categories.add("Meals", spending))
+            assertIs<SaveOutcome.Refused>(pages.categories.add("Meals", spending))
 
             pages.categories.change(coffee, "Espresso", food).agreed()
             tree = pages.categories.tree()
@@ -275,7 +279,7 @@ class SetupPagesTest {
     @Test
     fun `a location is added with its days and one in use is kept`() =
         arranging {
-            assertIs<Outcome.Refused>(pages.places.save("Madrid", "Nowhere/Town", emptySet(), setOf(SATURDAY, SUNDAY)))
+            assertIs<SaveOutcome.Refused>(pages.places.save("Madrid", "Nowhere/Town", emptySet(), setOf(SATURDAY, SUNDAY)))
             pages.places.save("Madrid", "Europe/Madrid", setOf(LocalDate(2026, 1, 6)), setOf(SUNDAY)).agreed()
             val madrid = assertNotNull(pages.places.named("Madrid"))
             val page = assertNotNull(pages.places.page(madrid))
@@ -285,7 +289,7 @@ class SetupPagesTest {
 
             val london = assertNotNull(pages.places.named("London"))
             assertEquals("It is the default location", assertNotNull(pages.places.page(london)).kept)
-            assertIs<Outcome.Refused>(pages.places.remove(london))
+            assertIs<SaveOutcome.Refused>(pages.places.remove(london))
 
             pages.places.defaultLocation(madrid).agreed()
             assertEquals(

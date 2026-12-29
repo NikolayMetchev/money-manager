@@ -6,7 +6,6 @@ import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.database.Ledger
 import com.moneymanager.domain.model.ChangeStamp
-import com.moneymanager.importdirectory.Change
 import com.moneymanager.importdirectory.LeftOutOf
 import com.moneymanager.importdirectory.applyUnlessMoreOnCopy
 import com.moneymanager.importdirectory.leftOutOf
@@ -14,7 +13,6 @@ import com.moneymanager.importdirectory.previewOnCopy
 import com.moneymanager.importengineapi.ImportReport
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestDecision
-import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importer.Explanation
 import com.moneymanager.importer.FactReason
 import com.moneymanager.importer.Join
@@ -23,11 +21,13 @@ import com.moneymanager.importer.explainTransaction
 import com.moneymanager.importer.undoRequest
 import com.moneymanager.observationmatcher.ChosenFact
 import com.moneymanager.presenter.parts.MINUS
-import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.parts.Signs
+import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.presenter.parts.figure
 import com.moneymanager.presenter.parts.largest
+import com.moneymanager.presenter.parts.saveOutcome
 import com.moneymanager.query.ChangeCause
 import com.moneymanager.query.Changed
 import com.moneymanager.query.DetailQueries
@@ -200,9 +200,9 @@ class WhyPages(
         val gone = queries.gone(transaction) ?: return null
         return GoneWhy(
             gone.title.ifBlank { "A payment" },
-            day(gone.date),
+            dayText(gone.date),
             historyLine(HistoryEntry(gone.change, false, emptyList(), null)),
-            gone.replacedBy.map { it.transaction to "${day(it.date)}, ${it.description.ifBlank { "A payment" }}" },
+            gone.replacedBy.map { it.transaction to "${dayText(it.date)}, ${it.description.ifBlank { "A payment" }}" },
             gone.waiting,
         )
     }
@@ -216,54 +216,23 @@ class WhyPages(
     suspend fun ask(
         transaction: Long?,
         action: WhyAction,
-    ): Outcome {
+    ): SaveOutcome<Preview> {
         // Working out what changes can take seconds, so it is never done on the thread that draws.
         return withContext(ioDispatcher) {
             val request =
                 try {
                     request(action)
                 } catch (refused: IllegalArgumentException) {
-                    return@withContext Outcome.Refused(refused.message.orEmpty())
+                    return@withContext SaveOutcome.Refused(refused.message.orEmpty())
                 }
             val change =
                 when (action) {
                     is WhyAction.UseThis, is WhyAction.Withdraw -> ledger.applyUnlessMoreOnCopy(request, setOfNotNull(transaction))
                     is WhyAction.NotTheSame, is WhyAction.Undo -> ledger.previewOnCopy(request)
                 }
-            result(action, change)
+            change.saveOutcome(ioDispatcher, preview = { Preview(title(action), consequences(it)) })
         }
     }
-
-    private fun result(
-        action: WhyAction,
-        change: Change,
-    ): Outcome =
-        when (change.report.status) {
-            RequestStatus.SAVED -> {
-                Outcome.Saved
-            }
-
-            RequestStatus.READY -> {
-                Outcome.Ask(
-                    Preview(title(action), consequences(change.report)) {
-                        val report = withContext(ioDispatcher) { change.confirm() }
-                        if (report.status == RequestStatus.SAVED) {
-                            null
-                        } else {
-                            report.problems.firstOrNull() ?: "Something was saved meanwhile. Try again"
-                        }
-                    },
-                )
-            }
-
-            else -> {
-                Outcome.Refused(
-                    change.report.problems
-                        .joinToString(" ")
-                        .ifEmpty { "It could not be done" },
-                )
-            }
-        }
 
     private suspend fun request(action: WhyAction): ImportRequest =
         when (action) {
@@ -350,7 +319,7 @@ internal fun historyLine(entry: HistoryEntry): HistoryLine {
                 }
             val values =
                 listOf(difference.before, difference.after).map { value ->
-                    if (difference.what == Changed.DATE) day(value) else value.ifEmpty { "nothing" }
+                    if (difference.what == Changed.DATE) dayText(value) else value.ifEmpty { "nothing" }
                 }
             "$name  ${values[0]} → ${values[1]}"
         }
@@ -380,7 +349,7 @@ internal fun historyLine(entry: HistoryEntry): HistoryLine {
 
 private fun whole(version: WholeVersion): List<Pair<String, String>> =
     listOfNotNull(
-        "Date" to day(version.date),
+        "Date" to dayText(version.date),
         "Description" to version.description,
         version.didNotHappen?.let { "Didn't happen" to it },
         ("Category" to version.category).takeIf { version.category.isNotEmpty() },
@@ -431,7 +400,7 @@ private fun whyModel(
             val more = sourceNames.size - 1
             "According to ${newest.source.who()}" +
                 (if (more > 0) " and $more ${if (more == 1) "other" else "others"}" else "") +
-                ", ${day(newest.source.producedAt)}."
+                ", ${dayText(newest.source.producedAt)}."
         }
     val happened =
         explanation.happened
@@ -446,10 +415,10 @@ private fun whyModel(
     return TransactionWhy(
         id = detail.id,
         title = detail.description.ifBlank { "A payment" },
-        date = day(detail.date),
+        date = dayText(detail.date),
         common = common.orEmpty(),
         didNotHappen = detail.voidReason?.let { "Didn't happen: $it" }.orEmpty(),
-        dateFact = part("Date", day(detail.date), ChosenFact.DATE, explanation.date, null, ::day).unlessCommon(),
+        dateFact = part("Date", dayText(detail.date), ChosenFact.DATE, explanation.date, null, ::dayText).unlessCommon(),
         descriptionFact =
             part("Description", detail.description, ChosenFact.DESCRIPTION, explanation.description, null) { it }.unlessCommon(),
         happenedFact = happened,
@@ -468,7 +437,7 @@ private fun whyModel(
                     leg.parts.map { it.description to figure(it.amount.abs(), symbol, signs = Signs.NONE) },
                     part("Amount", figure(amount, symbol).toString(), ChosenFact.AMOUNT, reason, leg.leg.id, shown)
                         .let { fact -> fact.copy(rests = leg.workedOut ?: fact.unlessCommon().rests) },
-                    if (dated) day(leg.leg.date) else "",
+                    if (dated) dayText(leg.leg.date) else "",
                 )
             },
         exchange = exchange,

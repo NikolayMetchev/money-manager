@@ -9,11 +9,13 @@ import com.moneymanager.importdirectory.applyUnlessMoreOnCopy
 import com.moneymanager.importdirectory.previewOnCopy
 import com.moneymanager.importengineapi.ImportReport
 import com.moneymanager.importengineapi.ImportRequest
-import com.moneymanager.importengineapi.RequestStatus
-import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.parts.Signs
+import com.moneymanager.presenter.parts.counted
 import com.moneymanager.presenter.parts.figure
+import com.moneymanager.presenter.parts.saveOutcome
+import com.moneymanager.presenter.parts.saveRefusal
 import kotlinx.coroutines.withContext
 
 /**
@@ -25,7 +27,7 @@ class Saving(
     private val metWords: (Int) -> String = { "They paid each other in ${counted(it.toLong(), "payment")}, so they can't be one." },
 ) {
     /** Saves at once what changes no payment, and otherwise shows what it would do. */
-    suspend fun save(request: ImportRequest): Outcome =
+    suspend fun save(request: ImportRequest): SaveOutcome<Preview> =
         work {
             ledger.applyUnlessMoreOnCopy(request, emptySet())
         }
@@ -35,7 +37,7 @@ class Saving(
         title: String,
         request: ImportRequest,
         note: String = "",
-    ): Outcome =
+    ): SaveOutcome<Preview> =
         work(title, note) {
             ledger.previewOnCopy(request)
         }
@@ -45,40 +47,29 @@ class Saving(
         title: String = "Save",
         note: String = "",
         run: suspend () -> Change,
-    ): Outcome =
+    ): SaveOutcome<Preview> =
         withContext(ioDispatcher) {
             val preview =
                 try {
                     run()
                 } catch (refused: IllegalArgumentException) {
-                    return@withContext Outcome.Refused(refused.message.orEmpty())
+                    return@withContext SaveOutcome.Refused(refused.message.orEmpty())
                 }
-            when (preview.report.status) {
-                RequestStatus.SAVED -> {
-                    Outcome.Saved
-                }
-
-                RequestStatus.READY -> {
-                    Outcome.Ask(
-                        Preview(title, consequences(preview.report) + listOfNotNull(note.ifEmpty { null })) {
-                            val report = withContext(ioDispatcher) { preview.confirm() }
-                            if (report.status == RequestStatus.SAVED) null else refusal(report)
-                        },
-                    )
-                }
-
-                else -> {
-                    Outcome.Refused(refusal(preview.report))
-                }
-            }
+            preview.saveOutcome(
+                ioDispatcher,
+                preview = { Preview(title, consequences(it) + listOfNotNull(note.ifEmpty { null })) },
+                refusal = { report, confirmed -> refusal(report, confirmed) },
+            )
         }
 
     /** Why a request wasn't saved, in words. */
-    fun refusal(report: ImportReport): String =
+    fun refusal(
+        report: ImportReport,
+        confirmed: Boolean = false,
+    ): String =
         when {
             report.metIn.isNotEmpty() -> metWords(report.metIn.size)
-            report.problems.isNotEmpty() -> report.problems.first()
-            else -> "Something was saved meanwhile. Try again."
+            else -> report.saveRefusal(confirmed)
         }
 
     private suspend fun consequences(report: ImportReport): List<String> {

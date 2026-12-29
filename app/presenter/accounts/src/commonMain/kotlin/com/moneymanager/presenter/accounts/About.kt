@@ -7,9 +7,10 @@ import com.moneymanager.domain.model.accounts.Said
 import com.moneymanager.importengineapi.Setting
 import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.core.PageRef
+import com.moneymanager.presenter.parts.counted
+import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.presenter.why.FactSource
 import com.moneymanager.presenter.why.according
-import com.moneymanager.presenter.why.day
 import com.moneymanager.presenter.why.sourcesOf
 import com.moneymanager.query.AccountAbout
 
@@ -90,7 +91,7 @@ private fun saidLine(
 ): AboutLine = AboutLine(value, according(said), removal, move = move, sources = sourcesOf(said))
 
 /** What a person decided has no source, and says when. */
-private fun decided(at: String): String = "Decided by you on ${day(at)}"
+private fun decided(at: String): String = "Decided by you on ${dayText(at)}"
 
 internal fun aboutPage(
     about: AccountAbout,

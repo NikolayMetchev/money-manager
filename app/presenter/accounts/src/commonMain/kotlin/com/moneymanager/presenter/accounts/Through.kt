@@ -3,6 +3,7 @@ package com.moneymanager.presenter.accounts
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.Signs
+import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.query.LegLine
 import com.moneymanager.query.TransactionRow
 

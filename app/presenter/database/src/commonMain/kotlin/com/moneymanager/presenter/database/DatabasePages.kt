@@ -9,11 +9,12 @@ import com.moneymanager.database.saveCopy
 import com.moneymanager.database.sizeBytes
 import com.moneymanager.database.spaceUsed
 import com.moneymanager.database.tidyUp
-import com.moneymanager.presenter.accounts.counted
 import com.moneymanager.presenter.checks.OwnCheck
 import com.moneymanager.presenter.core.Memory
 import com.moneymanager.presenter.core.Remembered
-import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
+import com.moneymanager.presenter.parts.counted
 import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.presenter.parts.sizeText
 import com.moneymanager.presenter.status.CloudPages
@@ -119,10 +120,10 @@ class DatabasePages(
     suspend fun copy(): ByteArray = withContext(ioDispatcher) { ledger.image() }
 
     /** Writes a copy of the whole database to [location], which a person chose. */
-    suspend fun saveCopy(location: String): Outcome =
+    suspend fun saveCopy(location: String): SaveOutcome<Preview> =
         withContext(ioDispatcher) {
             val failure = runCatchingCancellable { ledger.saveCopy(location) }.exceptionOrNull()
-            if (failure == null) Outcome.Saved else Outcome.Refused(failure.message ?: "It couldn't be saved")
+            if (failure == null) SaveOutcome.Saved() else SaveOutcome.Refused(failure.message ?: "It couldn't be saved")
         }
 
     private fun checkSays(last: LastCheck?): String {

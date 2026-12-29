@@ -6,7 +6,8 @@ import com.moneymanager.csvimporter.keptFile
 import com.moneymanager.importer.keep
 import com.moneymanager.pdf.testing.PdfText
 import com.moneymanager.pdf.testing.minimalPdf
-import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.query.PayLineKind
 import com.moneymanager.query.SourceQueries
 import com.moneymanager.query.SourceState
@@ -116,6 +117,8 @@ class FromFileTest {
             val typed = secondMonth()
             assertEquals("1,000.00", typed.gross?.number)
             assertTrue(typed.correctable)
+            val restore = assertIs<SaveOutcome.Refused>(pages.readAsPdfSays(typed.transaction))
+            assertTrue(restore.reason.contains("Without what was typed", ignoreCase = true))
 
             val again = pages.correct(typed.transaction).single()
             val changed = again.copy(lines = again.lines.map { if (it.description == "Salary") it.copy(amount = "2,000.00") else it })
@@ -179,8 +182,8 @@ class FromFileTest {
             val source = kept(SCAN)
             val form = assertNotNull(pages.fromFile(source))
             val gone = form.copy(mode = FormMode.Correct(source + 100, listOf(0)))
-            assertIs<Outcome.Refused>(pages.save(gone))
-            assertIs<Outcome.Ask>(pages.save(form))
+            assertIs<SaveOutcome.Refused>(pages.save(gone))
+            assertIs<SaveOutcome.Asks<Preview>>(pages.save(form))
             assertEquals(SourceState.NOT_ADDED, state(source))
         }
 

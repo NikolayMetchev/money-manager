@@ -7,12 +7,13 @@ import com.moneymanager.presenter.core.BalanceCheckRef
 import com.moneymanager.presenter.core.ComparedEventRef
 import com.moneymanager.presenter.core.TransactionRef
 import com.moneymanager.presenter.imports.CoverageRef
-import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.transactions.FormAccount
 import com.moneymanager.presenter.why.SourcePlaceRef
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -87,7 +88,10 @@ class ChecksRestTest {
             val broken = pages.balancePage().breaks.single()
             assertEquals("150", broken.to.typed)
 
-            assertEquals(Outcome.Saved, pages.correctBalance(assertNotNull(broken.to.line), "90"))
+            val line = assertNotNull(broken.to.line)
+            val refused = assertIs<SaveOutcome.Refused>(pages.correctBalance(line, "unknown"))
+            assertEquals("This isn't an amount", refused.reason)
+            assertEquals(SaveOutcome.Saved(), pages.correctBalance(line, "90"))
 
             assertTrue(pages.balancePage().breaks.isEmpty())
         }

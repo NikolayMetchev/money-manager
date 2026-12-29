@@ -99,4 +99,14 @@ class SpendingPagesTest {
         assertEquals("October", comparisonOf(Period.month(LocalDate(2026, 11, 3)), TODAY).words)
         assertEquals("2024", comparisonOf(Period.year(2025), TODAY).words)
     }
+
+    @Test
+    fun `choosing a category that was removed reports the refusal`() =
+        sample { _, pages ->
+            val before = pages.uncategorised(null, emptySet()).model(wentOut = true, GroupOrder.MOST)
+            val group = before.groups.first { !it.unidentified }
+            pages.give(group.name, listOf(Assignment(group.payments.map { it.record }, CategoryChoice.Existing(Long.MAX_VALUE))))
+            val state = withTimeout(30.seconds) { pages.saves.state.first { !it.busy && it.refused.isNotEmpty() } }
+            assertTrue(state.refused.getValue(group.name).isNotBlank())
+        }
 }

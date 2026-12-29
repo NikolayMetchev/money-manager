@@ -1,12 +1,14 @@
 package com.moneymanager.presenter.imports
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.dates.monthName
 import com.moneymanager.importengineapi.BalanceCheck
 import com.moneymanager.presenter.core.leftOutByPerson
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.presenter.parts.figure
 import com.moneymanager.presenter.parts.matchesQuery
+import com.moneymanager.presenter.parts.monthText
 import com.moneymanager.query.CoveredAccount
 import com.moneymanager.query.CoveringSource
 import com.moneymanager.query.SourceCoverage
@@ -183,17 +185,15 @@ private fun holdsAMonth(gap: CoverageGap): Boolean {
     return start.plus(DatePeriod(months = 1)).previous <= gap.to
 }
 
-private fun monthName(month: Month): String = month.name.lowercase().replaceFirstChar { it.uppercase() }
-
 /** Such as `March 2026`, `March to May 2026` or `3 April to 12 May 2026`. */
 fun periodText(gap: CoverageGap): String {
     val [from, to] = gap
     if (from.day != 1 || to.next.day != 1) return coveredDays(from.toString(), to.toString()).orEmpty()
-    val last = "${monthName(to.month)} ${to.year}"
+    val last = monthText(to)
     return when {
         from.year == to.year && from.month == to.month -> last
         from.year == to.year -> "${monthName(from.month)} to $last"
-        else -> "${monthName(from.month)} ${from.year} to $last"
+        else -> "${monthText(from)} to $last"
     }
 }
 

@@ -7,9 +7,9 @@ import androidx.compose.runtime.getValue
 import com.jakewharton.mosaic.layout.KeyEvent
 import com.jakewharton.mosaic.ui.Color
 import com.moneymanager.presenter.core.filteredPeople
-import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.parts.SaveQueue
 
 // The terminal's forms and actions. A form is a page of lines: Enter on a field asks for it, Enter on an action does it.
@@ -121,26 +121,32 @@ internal fun PlaceScope.saves(line: Line): Line = if (locked) line.copy(key = nu
 
 /** Saved, or what has to be agreed to first, or why not. */
 internal fun PlaceScope.settle(
-    outcome: Outcome,
+    outcome: SaveOutcome<Preview>,
     done: () -> Unit = {},
 ) {
     when (outcome) {
-        Outcome.Saved -> done()
-        is Outcome.Refused -> prompter.error(outcome.why)
-        is Outcome.Ask -> propose(outcome.preview, done)
-    }
-}
+        is SaveOutcome.Saved -> {
+            done()
+        }
 
-internal fun PlaceScope.propose(
-    preview: Preview,
-    done: () -> Unit = {},
-) {
-    session.proposal =
-        Proposal(preview.title, preview.lines, "Save", {
-            val why = preview.confirm()
-            if (why == null) done()
-            why
-        })
+        is SaveOutcome.Refused -> {
+            prompter.error(outcome.reason)
+        }
+
+        is SaveOutcome.Asks -> {
+            val preview = outcome.preview
+            session.proposal =
+                Proposal(preview.title, preview.lines, "Save", {
+                    val confirmed = outcome.confirm()
+                    if (confirmed is SaveOutcome.Refused) {
+                        confirmed.reason
+                    } else {
+                        settle(confirmed, done)
+                        null
+                    }
+                })
+        }
+    }
 }
 
 /** The page over every other while something waits to be agreed to. */
@@ -229,5 +235,5 @@ internal fun PlaceScope.menu(
 /** Does [work], which saves or asks first. */
 internal fun PlaceScope.saving(
     done: () -> Unit = {},
-    work: suspend () -> Outcome,
+    work: suspend () -> SaveOutcome<Preview>,
 ) = act { settle(work(), done) }

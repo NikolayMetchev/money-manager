@@ -8,7 +8,6 @@ import com.moneymanager.database.Ledger
 import com.moneymanager.database.repository.repositories
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.accounts.AccountKey
-import com.moneymanager.importdirectory.Change
 import com.moneymanager.importdirectory.applyUnlessMoreOnCopy
 import com.moneymanager.importdirectory.previewOnCopy
 import com.moneymanager.importengineapi.AnswerAccount
@@ -17,7 +16,6 @@ import com.moneymanager.importengineapi.BalanceCheck
 import com.moneymanager.importengineapi.BalancePoint
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestDecision
-import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importer.ComparisonReport
 import com.moneymanager.importer.NotComparedReason
 import com.moneymanager.importer.TotalPoint
@@ -25,11 +23,14 @@ import com.moneymanager.presenter.accounts.AccountRef
 import com.moneymanager.presenter.core.BalanceCheckRef
 import com.moneymanager.presenter.core.ComparisonRef
 import com.moneymanager.presenter.imports.uncoveredDays
-import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.TypedAmount
+import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.presenter.parts.figure
+import com.moneymanager.presenter.parts.saveOutcome
+import com.moneymanager.presenter.parts.shortDay
 import com.moneymanager.presenter.parts.typedAmount
 import com.moneymanager.presenter.pay.PayYearRef
 import com.moneymanager.presenter.transactions.FormAccount
@@ -595,20 +596,21 @@ class ChecksPages(
         records: List<Long>,
         transactions: List<Long>,
         same: Boolean,
-    ): Outcome {
+    ): SaveOutcome<Preview> {
         val ours = transactions.mapNotNull { queries.recordsOf(it).firstOrNull() }
         val decisions = records.flatMap { record -> ours.map { RequestDecision.SameEvent(record, it, same) } }
         return save("Save this", decisions)
     }
 
     /** Ignores their events, all as one change. */
-    suspend fun ignore(records: List<Long>): Outcome = save("Ignore these", records.map { RequestDecision.Void(it, "Ignored") })
+    suspend fun ignore(records: List<Long>): SaveOutcome<Preview> =
+        save("Ignore these", records.map { RequestDecision.Void(it, "Ignored") })
 
     /** Counts their events, with the account of ours of the lines that have none. It is always shown first. */
     suspend fun count(
         records: List<Long>,
         accounts: Map<Long, Long>,
-    ): Outcome {
+    ): SaveOutcome<Preview> {
         val decisions =
             records.map { RequestDecision.Adopt(it) } +
                 accounts.map { [line, account] -> RequestDecision.CorrectAccount(line, AnswerAccount.Known(account)) }
@@ -619,7 +621,7 @@ class ChecksPages(
     suspend fun link(
         comparison: String,
         links: Map<String, AnswerAccount>,
-    ): Outcome =
+    ): SaveOutcome<Preview> =
         save(
             "Link these accounts",
             links.map { [name, account] -> RequestDecision.LinkComparisonAccount(comparison, name, account) },
@@ -629,67 +631,36 @@ class ChecksPages(
     suspend fun noneOfOurs(
         comparison: String,
         name: String,
-    ): Outcome = save("None of ours", listOf(RequestDecision.NoComparisonAccount(comparison, name)))
+    ): SaveOutcome<Preview> = save("None of ours", listOf(RequestDecision.NoComparisonAccount(comparison, name)))
 
     /** Puts what a person reads where a statement's balance was misread. */
     suspend fun correctBalance(
         line: Long,
         typed: String,
-    ): Outcome {
+    ): SaveOutcome<Preview> {
         val amount =
             typedAmount(typed, signed = true) as? TypedAmount.Amount
-                ?: return Outcome.Refused("This isn't an amount")
+                ?: return SaveOutcome.Refused("This isn't an amount")
         return save("Correct this balance", listOf(RequestDecision.CorrectAmounts(mapOf(line to amount.value))))
     }
 
-    suspend fun undo(decisions: Set<Long>): Outcome = save("Undo this", decisions.map { RequestDecision.Withdraw(it) })
+    suspend fun undo(decisions: Set<Long>): SaveOutcome<Preview> = save("Undo this", decisions.map { RequestDecision.Withdraw(it) })
 
     /** Saves [decisions]. What changes beyond them is shown first, and always for [showFirst]. */
     private suspend fun save(
         title: String,
         decisions: List<RequestDecision>,
         showFirst: Boolean = false,
-    ): Outcome =
+    ): SaveOutcome<Preview> =
         withContext(ioDispatcher) {
             val request = ImportRequest(time = stamp(), decisions = decisions)
             val preview =
                 try {
                     if (showFirst) ledger.previewOnCopy(request) else ledger.applyUnlessMoreOnCopy(request, emptySet())
                 } catch (refused: IllegalArgumentException) {
-                    return@withContext Outcome.Refused(refused.message.orEmpty())
+                    return@withContext SaveOutcome.Refused(refused.message.orEmpty())
                 }
-            outcome(title, preview)
-        }
-
-    private fun outcome(
-        title: String,
-        preview: Change,
-    ): Outcome =
-        when (preview.report.status) {
-            RequestStatus.SAVED -> {
-                Outcome.Saved
-            }
-
-            RequestStatus.READY -> {
-                Outcome.Ask(
-                    Preview(title, consequences(preview.report)) {
-                        val report = withContext(ioDispatcher) { preview.confirm() }
-                        if (report.status == RequestStatus.SAVED) {
-                            null
-                        } else {
-                            report.problems.firstOrNull() ?: "Something was saved meanwhile. Try again"
-                        }
-                    },
-                )
-            }
-
-            else -> {
-                Outcome.Refused(
-                    preview.report.problems
-                        .joinToString(" ")
-                        .ifEmpty { "It could not be done" },
-                )
-            }
+            preview.saveOutcome(ioDispatcher, preview = { Preview(title, consequences(it)) })
         }
 
     private companion object {

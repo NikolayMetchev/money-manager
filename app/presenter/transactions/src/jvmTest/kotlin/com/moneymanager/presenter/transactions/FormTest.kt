@@ -521,4 +521,17 @@ class FormTest {
             val names = mapOf(btc to "BTC", eth to "ETH")
             assertEquals("1 BTC was 15 ETH", form.price { names.getValue(it) })
         }
+
+    @Test
+    fun `a refreshed payment shows its changed dates and keeps what was typed`() {
+        val line = FormLine(account = FormAccount.Typed("Card"), leg = 1, date = "2026-12-01")
+        val form = PaymentForm(date = "2026-12-01", gave = listOf(line))
+        val was = OpenForm(1, form)
+        val refreshed = was.copy(form = form.copy(date = "2026-12-02", gave = listOf(line.copy(date = "2026-12-03"))))
+
+        val result = carried(was, form.copy(description = "Dinner"), refreshed, Choices())
+
+        assertEquals(listOf("The date is now 2 December 2026", "The date of Card is now 3 December 2026"), result.says)
+        assertEquals("Dinner", result.form.description)
+    }
 }

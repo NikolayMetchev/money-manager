@@ -8,10 +8,8 @@ import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.domain.model.setup.CategoryNode
-import com.moneymanager.importdirectory.Change
 import com.moneymanager.importdirectory.applyUnlessMoreOnCopy
 import com.moneymanager.importdirectory.previewOnCopy
-import com.moneymanager.importengineapi.ImportReport
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestDecision
 import com.moneymanager.importengineapi.RequestStatus
@@ -23,7 +21,11 @@ import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.parts.SaveQueues
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.TypedAmount
+import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.presenter.parts.figure
+import com.moneymanager.presenter.parts.saveOutcome
+import com.moneymanager.presenter.parts.saveRefusal
+import com.moneymanager.presenter.parts.saveResult
 import com.moneymanager.presenter.parts.typedAmount
 import com.moneymanager.presenter.parts.typedDate
 import com.moneymanager.presenter.why.called
@@ -297,7 +299,7 @@ class TransactionPages(
                         row.legs
                             .first()
                             .asset.symbol
-                    AlreadyThere(row.id, "$who already lists ${said(amount, symbol)} to $payee on ${day(row.date)}")
+                    AlreadyThere(row.id, "$who already lists ${said(amount, symbol)} to $payee on ${dayText(row.date)}")
                 }
         }
 
@@ -353,47 +355,19 @@ class TransactionPages(
                 if (ids.isNotEmpty()) ledger.applyUnlessMoreOnCopy(request, ids) else ledger.previewOnCopy(request)
             val report = preview.report
             val id = ids.firstOrNull()
-            when {
-                report.status == RequestStatus.SAVED -> {
-                    saved(id)
+            val changesExisting = report.transactionsChanged.isNotEmpty() || report.transactionsRemoved.isNotEmpty()
+            if (report.status == RequestStatus.READY && id == null && !changesExisting) {
+                val confirmed = preview.confirm()
+                // Nobody is asked, so what was saved meanwhile only means working it out again.
+                when (confirmed.status) {
+                    RequestStatus.STALE if tries < NEW_PAYMENT_TRIES -> outcome(request, ids, tries + 1)
+                    RequestStatus.SAVED -> saved(confirmed.transactionsMade.singleOrNull())
+                    else -> SaveOutcome.Refused(confirmed.saveRefusal(afterConfirmation = true))
                 }
-
-                report.status != RequestStatus.READY -> {
-                    refused(report.problems)
-                }
-
-                id == null && report.transactionsChanged.isEmpty() && report.transactionsRemoved.isEmpty() -> {
-                    val report = preview.confirm()
-                    // Nobody is asked, so what was saved meanwhile only means working it out again.
-                    if (report.status == RequestStatus.STALE && tries < NEW_PAYMENT_TRIES) {
-                        outcome(request, ids, tries + 1)
-                    } else {
-                        finished(report, null)
-                    }
-                }
-
-                else -> {
-                    SaveOutcome.Asks(consequences(report)) { confirm(preview, id) }
-                }
+            } else {
+                preview.saveOutcome(dispatcher, preview = ::consequences, saved = { saved(id ?: it.transactionsMade.singleOrNull()) })
             }
         }
-
-    private suspend fun confirm(
-        preview: Change,
-        id: Long?,
-    ): SaveOutcome<List<String>> = withContext(dispatcher) { finished(preview.confirm(), id) }
-
-    private suspend fun finished(
-        report: ImportReport,
-        id: Long?,
-    ): SaveOutcome<List<String>> =
-        if (report.status == RequestStatus.SAVED) {
-            saved(id ?: report.transactionsMade.singleOrNull())
-        } else {
-            refused(report.problems.ifEmpty { listOf("Something was saved meanwhile. Try again") })
-        }
-
-    private fun refused(problems: List<String>) = SaveOutcome.Refused(problems.joinToString(" ").ifEmpty { "It could not be done" })
 
     /** With the undo of the change that was just made to [transaction]. */
     private suspend fun saved(transaction: Long?): SaveOutcome<List<String>> {
@@ -404,7 +378,7 @@ class TransactionPages(
             undo = {
                 withContext(dispatcher) {
                     val report = database.applyRequest(database.undoRequest(change, stamp()))
-                    if (report.status == RequestStatus.SAVED) SaveOutcome.Saved() else refused(report.problems)
+                    report.saveResult()
                 }
             },
         )

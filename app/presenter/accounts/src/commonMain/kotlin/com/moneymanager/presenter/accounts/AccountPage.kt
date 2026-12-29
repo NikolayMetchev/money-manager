@@ -1,6 +1,7 @@
 package com.moneymanager.presenter.accounts
 
 import com.moneymanager.bigdecimal.BigDecimal
+import com.moneymanager.dates.monthName
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.accounts.AccountEntry
 import com.moneymanager.domain.model.accounts.AccountKey
@@ -14,8 +15,11 @@ import com.moneymanager.importer.AccountWorth
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.Standing
+import com.moneymanager.presenter.parts.counted
 import com.moneymanager.presenter.parts.dateText
+import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.presenter.transactions.PaymentForm
+import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
 /** Something that can be done about a line of the verdict. The screen says how. */
@@ -99,9 +103,6 @@ data class AccountPage(
     val orders: Int,
     val deletable: Boolean,
 )
-
-private val MONTH_NAMES =
-    listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
 
 /** What was read for the page of an account. */
 internal class AccountRead(
@@ -317,7 +318,7 @@ private fun paid(
                         periods
                             .filter { it.start.startsWith(year) }
                             .sortedByDescending { it.start }
-                            .map { MONTH_NAMES[it.start.substringAfter('-').toInt() - 1] to written(toward(it), asset) },
+                            .map { monthName(LocalDate.parse("${it.start}-01").month) to written(toward(it), asset) },
                     )
                 },
             )

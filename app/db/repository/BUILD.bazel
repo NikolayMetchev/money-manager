@@ -29,6 +29,8 @@ kmp_library(
         "//app/model/accounts",
         "//app/model/setup",
         "//utils/bigdecimal",
+        "//utils/dates",
+        "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:mappie_api",
         "@maven_kmp//:sqldelight_async_extensions",
     ],

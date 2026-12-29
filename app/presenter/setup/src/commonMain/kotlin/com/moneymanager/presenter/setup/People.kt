@@ -11,13 +11,13 @@ import com.moneymanager.domain.model.setup.PersonPayment
 import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.accounts.AccountRef
 import com.moneymanager.presenter.accounts.assetOrder
-import com.moneymanager.presenter.accounts.counted
-import com.moneymanager.presenter.accounts.dayOfMonth
-import com.moneymanager.presenter.accounts.dayText
 import com.moneymanager.presenter.accounts.written
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.Signs
+import com.moneymanager.presenter.parts.counted
+import com.moneymanager.presenter.parts.dayText
+import com.moneymanager.presenter.parts.shortDay
 import com.moneymanager.presenter.why.FactSource
 import com.moneymanager.presenter.why.according
 import com.moneymanager.presenter.why.sourcesOf
@@ -172,7 +172,7 @@ private fun totals(
 
 private fun line(payment: PersonPayment): PaymentLine =
     PaymentLine(
-        dayOfMonth(payment.date),
+        shortDay(payment.date),
         "${payment.from} → ${payment.to}",
         payment.description,
         // For us: what we paid them went out.

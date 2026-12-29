@@ -20,6 +20,7 @@ kmp_library(
         "js",
     ],
     deps = [
+        "//app/presenter/parts",
         "//utils/localsettings",
         "@maven_kmp//:kotlinx_serialization_core",
     ],

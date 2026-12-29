@@ -283,6 +283,7 @@ kmp_modules(
         "//test/app/di:di_module",
         "//test/app/db/read:read_module",
         "//app/db/writer:writer_module",
+        "//utils/dates:dates_module",
     ],
     visibility = ["//visibility:public"],
 )

@@ -9,6 +9,7 @@ import com.moneymanager.presenter.core.TransactionRef
 import com.moneymanager.presenter.imports.CoverageGap
 import com.moneymanager.presenter.imports.CoverageRef
 import com.moneymanager.presenter.imports.periodText
+import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.query.CheckLeg
 import com.moneymanager.query.UncountedRecord
 

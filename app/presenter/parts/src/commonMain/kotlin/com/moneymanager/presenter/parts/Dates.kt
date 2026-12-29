@@ -1,11 +1,11 @@
 package com.moneymanager.presenter.parts
 
+import com.moneymanager.dates.monthName
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.Month
-import kotlinx.datetime.number
 
-private val MONTHS = Month.entries.map { month -> month.name.lowercase().replaceFirstChar { it.uppercase() } }
+private val MONTHS = Month.entries.map(::monthName)
 
 private const val SHORT_MONTH = 3
 
@@ -21,9 +21,23 @@ fun dateText(
     date: LocalDate,
     withYear: Boolean = true,
 ): String {
-    val dayAndMonth = "${date.day} ${MONTHS[date.month.number - 1]}"
+    val dayAndMonth = "${date.day} ${monthName(date.month)}"
     return if (withYear) "$dayAndMonth ${date.year}" else dayAndMonth
 }
+
+/** Render a stored ISO day or timestamp. If its day is invalid, show the original text. */
+fun dayText(text: String): String = storedDay(text)?.let { dateText(it) } ?: text
+
+/** A stored day under a heading that already gives the year, such as `30 Nov`. */
+fun shortDay(text: String): String = storedDay(text)?.let { "${it.day} ${monthName(it.month).take(SHORT_MONTH)}" } ?: text
+
+/** Such as `March 2026`. */
+fun monthText(date: LocalDate): String = "${monthName(date.month)} ${date.year}"
+
+fun monthText(text: String): String = storedDay(text)?.let(::monthText) ?: text
+
+private fun storedDay(text: String): LocalDate? =
+    runCatching { LocalDate.parse(text.substringBefore('T').substringBefore(' ')) }.getOrNull()
 
 /**
  * Reads a typed date: `14 March 2026`, `14 Mar`, `14/3/2026` or `2026-03-14`. Without a year it is the one of [today].

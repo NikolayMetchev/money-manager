@@ -9,8 +9,9 @@ import com.moneymanager.importengineapi.Edit
 import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.accounts.Saving
-import com.moneymanager.presenter.accounts.counted
-import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
+import com.moneymanager.presenter.parts.counted
 import com.moneymanager.query.SetupQueries
 
 /** The list of assets and the page of each. */
@@ -33,7 +34,7 @@ class AssetPages internal constructor(
         code: String,
         name: String,
         kind: AssetKind,
-    ): Outcome {
+    ): SaveOutcome<Preview> {
         val identifier =
             if (kind == AssetKind.CURRENCY) AssetIdentifier.CurrencyCode(code.trim()) else AssetIdentifier.Ticker(code.trim())
         val facts = listOf(TypedFact.AssetId(identifier), TypedFact.Kind(kind))
@@ -51,17 +52,17 @@ class AssetPages internal constructor(
     suspend fun setKind(
         asset: Long,
         kind: AssetKind,
-    ): Outcome = addFact(asset, TypedFact.Kind(kind))
+    ): SaveOutcome<Preview> = addFact(asset, TypedFact.Kind(kind))
 
     suspend fun setDecimals(
         asset: Long,
         decimals: Int,
-    ): Outcome = addFact(asset, TypedFact.Decimals(decimals))
+    ): SaveOutcome<Preview> = addFact(asset, TypedFact.Decimals(decimals))
 
     suspend fun showAs(
         asset: Long,
         symbol: Symbol,
-    ): Outcome = save(Edit.ShowAs(asset, symbol.type, symbol.value))
+    ): SaveOutcome<Preview> = save(Edit.ShowAs(asset, symbol.type, symbol.value))
 
     /** Those that [asset] can be merged with. */
     suspend fun others(asset: Long): List<Option> =
@@ -75,7 +76,7 @@ class AssetPages internal constructor(
     suspend fun merge(
         asset: Long,
         other: Long,
-    ): Outcome {
+    ): SaveOutcome<Preview> {
         val note =
             assetsRead.asset(other)?.let { gone ->
                 val held = gone.holdings.map { it.account.name }

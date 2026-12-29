@@ -10,8 +10,9 @@ import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importengineapi.Setting
 import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.accounts.Saving
-import com.moneymanager.presenter.accounts.counted
-import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
+import com.moneymanager.presenter.parts.counted
 import com.moneymanager.query.SetupQueries
 
 /** The list of people and the page of each. */
@@ -30,7 +31,7 @@ class PeoplePages internal constructor(
             .person(id)
             ?.let { personPage(it, queries.defaults().currency) }
 
-    suspend fun add(name: String): Outcome = save(Edit.Create(EntityKind.PERSON, name.trim()))
+    suspend fun add(name: String): SaveOutcome<Preview> = save(Edit.Create(EntityKind.PERSON, name.trim()))
 
     /** The person that has [name], to open what was just added. */
     suspend fun named(name: String): Long? =
@@ -42,12 +43,12 @@ class PeoplePages internal constructor(
     suspend fun addName(
         person: Long,
         name: String,
-    ): Outcome = addFact(person, TypedFact.Name(name.trim()))
+    ): SaveOutcome<Preview> = addFact(person, TypedFact.Name(name.trim()))
 
     suspend fun favourite(
         person: Long,
         favourite: Boolean,
-    ): Outcome = save(Edit.Set(person, Setting.Favourite(favourite)))
+    ): SaveOutcome<Preview> = save(Edit.Set(person, Setting.Favourite(favourite)))
 
     /** The accounts that can be said to be theirs. */
     suspend fun accountsToOwn(person: Long): List<Option> {
@@ -75,7 +76,7 @@ class PeoplePages internal constructor(
     suspend fun owns(
         person: Long,
         account: Long,
-    ): Outcome = save(Edit.AddFacts(account, listOf(TypedFact.Owner(person))))
+    ): SaveOutcome<Preview> = save(Edit.AddFacts(account, listOf(TypedFact.Owner(person))))
 
     /** Those that [person] can be merged with. */
     suspend fun others(person: Long): List<Option> =
@@ -88,7 +89,7 @@ class PeoplePages internal constructor(
     suspend fun merge(
         person: Long,
         other: Long,
-    ): Outcome {
+    ): SaveOutcome<Preview> {
         val staying =
             database.repositories.people
                 .person(person)

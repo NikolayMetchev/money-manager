@@ -1,5 +1,7 @@
 package com.moneymanager.presenter.core
 
+import com.moneymanager.presenter.parts.counted
+
 /**
  * Whose things are shown, by the one filter of the whole app (docs/v2/design/ui/README.md, "Finding things"). Empty
  * means everyone's. [chosen] is what the person last chose, or null if they never did: the filter then starts with the
@@ -25,8 +27,3 @@ fun leftOutByPerson(
         noOwner.takeIf { it > 0 }?.let { "${counted(it, thing)} ${if (it == 1) "has" else "have"} no owner" },
         others.takeIf { it > 0 }?.let { "${counted(it, thing)} of other people ${if (it == 1) "is" else "are"} left out" },
     )
-
-private fun counted(
-    count: Int,
-    thing: String,
-) = if (count == 1) "1 $thing" else "$count ${thing}s"

@@ -12,8 +12,8 @@ import com.moneymanager.compose.filepicker.rememberFilesSaver
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.database.DatabasePages
-import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.parts.PageAction
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.status.CloudOffer
 import com.moneymanager.presenter.status.Connected
 import com.moneymanager.presenter.status.cloudLines
@@ -96,7 +96,7 @@ internal fun PaneScope.DatabasePane(
                             val to = choose("${card.name} copy.db") ?: return@launch
                             said =
                                 when (val done = pages.saveCopy(to)) {
-                                    is Outcome.Refused -> done.why
+                                    is SaveOutcome.Refused -> done.reason
                                     else -> "Saved a copy at $to"
                                 }
                         }

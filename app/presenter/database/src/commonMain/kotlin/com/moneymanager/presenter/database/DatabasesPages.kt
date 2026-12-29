@@ -3,7 +3,8 @@ package com.moneymanager.presenter.database
 import com.moneymanager.archive.ArchiveDecryptionException
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.coroutines.runCatchingCancellable
-import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.status.databaseName
 import com.moneymanager.presenter.wizard.Opened
 import com.moneymanager.presenter.wizard.Places
@@ -141,7 +142,7 @@ class DatabasesPages(
     private suspend fun leaving(open: suspend () -> Opened): Opened = scope.async { beforeLeaving()?.let(Opened::Failed) ?: open() }.await()
 
     /** Takes one off the list, and leaves its file. */
-    suspend fun forget(row: DatabaseRow): Outcome = attempt { databases.forget(row.location) }
+    suspend fun forget(row: DatabaseRow): SaveOutcome<Preview> = attempt { databases.forget(row.location) }
 
     /** What to say before [row] is deleted. */
     suspend fun deletion(row: DatabaseRow): Deletion =
@@ -159,7 +160,7 @@ class DatabasesPages(
     suspend fun delete(
         row: DatabaseRow,
         typed: String,
-    ): Outcome =
+    ): SaveOutcome<Preview> =
         attempt {
             require(typed.trim() == row.name) { "That isn't its name" }
             databases.delete(row.location)
@@ -170,15 +171,15 @@ class DatabasesPages(
     suspend fun find(
         row: DatabaseRow,
         location: String,
-    ): Outcome =
+    ): SaveOutcome<Preview> =
         attempt {
             databases.relocate(row.location, location)
             cloud.moved(row.location, location)
         }
 
-    private suspend fun attempt(work: suspend () -> Unit): Outcome =
+    private suspend fun attempt(work: suspend () -> Unit): SaveOutcome<Preview> =
         withContext(ioDispatcher) {
             val failure = runCatchingCancellable { work() }.exceptionOrNull()
-            if (failure == null) Outcome.Saved else Outcome.Refused(failure.message.orEmpty())
+            if (failure == null) SaveOutcome.Saved() else SaveOutcome.Refused(failure.message.orEmpty())
         }
 }

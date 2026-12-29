@@ -1,6 +1,7 @@
 package com.moneymanager.presenter.history
 
 import com.moneymanager.database.CategoryChange
+import com.moneymanager.presenter.parts.counted
 import com.moneymanager.query.ChangeFacts
 import com.moneymanager.query.ChangedEntityFact
 import com.moneymanager.query.ChangedSource
@@ -116,7 +117,7 @@ private fun came(facts: ChangeFacts): String {
 internal fun payments(
     count: Long,
     kind: String = "",
-): String = "$count ${kind}payment${if (count == 1L) "" else "s"}"
+): String = counted(count, "${kind}payment")
 
 private fun undoWording(
     facts: ChangeFacts,
