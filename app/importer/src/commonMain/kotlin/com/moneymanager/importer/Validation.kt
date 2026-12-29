@@ -18,6 +18,7 @@ import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.PdfMethod
 import com.moneymanager.observationmatcher.displayCode
 import com.moneymanager.observationmatcher.displayName
+import com.moneymanager.observationmatcher.displayNameOrNull
 import com.moneymanager.observationmatcher.requireFitsLedger
 
 /** Checks the file transport and the transfer shapes the engine currently accepts. */
@@ -140,7 +141,7 @@ private fun checkBatch(
             record.lines.mapIndexed { index, line ->
                 when (val account = line.account) {
                     is LineAccount.Reported -> {
-                        require(line.standing == Standing.Claimed || runCatching { account.record.displayName() }.isSuccess) {
+                        require(line.standing == Standing.Claimed || account.record.displayNameOrNull() != null) {
                             "Missing account name or unique identifier"
                         }
                     }
@@ -255,7 +256,7 @@ private fun passesThrough(lines: List<ImportLine>): Boolean {
     val owns = lines.filter { it.standing == Standing.Own }
     if (lines.size != PASSING_LINES || owns.size != 2 || owns.any { it.exchanged }) return false
     val accounts =
-        owns.map { line -> (line.account as? LineAccount.Reported)?.record?.let { runCatching { it.displayName() }.getOrNull() } }
+        owns.map { line -> (line.account as? LineAccount.Reported)?.record?.displayNameOrNull() }
     return accounts[0] != null && accounts[0] == accounts[1] && (owns[0].amount + owns[1].amount).compareTo(BigDecimal.ZERO) == 0
 }
 
@@ -292,7 +293,7 @@ private fun checkOrders(
     val orders = batch.orders
     require(orders.distinctBy { it.number }.size == orders.size) { "An order is reported twice" }
     for (order in orders) {
-        require(runCatching { order.account.displayName() }.isSuccess) { "An order needs an account" }
+        val _ = requireNotNull(order.account.displayNameOrNull()) { "An order needs an account" }
         val asset = order.asset.displayCode()
         val against = order.against.displayCode()
         require(!asset.isNullOrBlank() && !against.isNullOrBlank() && asset != against) { "An order needs two assets" }

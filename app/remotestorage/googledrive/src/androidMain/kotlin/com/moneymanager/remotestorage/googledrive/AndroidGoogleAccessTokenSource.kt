@@ -6,6 +6,7 @@ import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
+import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.remotestorage.RemoteAuthException
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -42,12 +43,12 @@ class AndroidGoogleAccessTokenSource(
             },
         )
 
-    override suspend fun isSignedIn(): Boolean = runCatching { authorizeSilently() != null }.getOrDefault(false)
+    override suspend fun isSignedIn(): Boolean = runCatchingCancellable { authorizeSilently() != null }.getOrDefault(false)
 
     // authorize() carries this instance's scopes, so a silent grant covering them all means no consent
     // sheet is needed; anything else (no grant, or a narrower earlier grant) must go through signIn().
     override suspend fun isSignedInWithRequiredScopes(): Boolean =
-        runCatching { authorizeSilently()?.grantedScopes?.containsAll(scopes) == true }.getOrDefault(false)
+        runCatchingCancellable { authorizeSilently()?.grantedScopes?.containsAll(scopes) == true }.getOrDefault(false)
 
     override suspend fun signIn() {
         cachedToken =

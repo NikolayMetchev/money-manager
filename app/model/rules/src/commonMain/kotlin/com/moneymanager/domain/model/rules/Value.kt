@@ -84,7 +84,7 @@ data class Case(
 /** A value is text, a list, or an object with `sum`, `product`, `minor`, `cases` or `formats`. */
 internal object ValueSerializer : KSerializer<Value> {
     override val descriptor: SerialDescriptor =
-        SerialDescriptor("com.moneymanager.csvimporter.Value", JsonElement.serializer().descriptor)
+        SerialDescriptor("com.moneymanager.domain.model.rules.Value", JsonElement.serializer().descriptor)
 
     override fun deserialize(decoder: Decoder): Value {
         val json = decoder as? JsonDecoder ?: throw SerializationException("A strategy is read from JSON")

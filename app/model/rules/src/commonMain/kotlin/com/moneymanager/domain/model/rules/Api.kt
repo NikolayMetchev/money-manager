@@ -320,7 +320,7 @@ data class Window(
 /** A sign part is text, or an object with `sha256`. */
 internal object SignPartSerializer : KSerializer<SignPart> {
     override val descriptor: SerialDescriptor =
-        SerialDescriptor("com.moneymanager.csvimporter.SignPart", JsonElement.serializer().descriptor)
+        SerialDescriptor("com.moneymanager.domain.model.rules.SignPart", JsonElement.serializer().descriptor)
 
     override fun deserialize(decoder: Decoder): SignPart {
         val json = decoder as? JsonDecoder ?: throw SerializationException("A strategy is read from JSON")

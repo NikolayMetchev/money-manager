@@ -14,19 +14,23 @@ val TEST_DEVICE = Device("test-device-0000-0000-0000-000000000000", "Test comput
 /** A change made on the test device at this time. */
 fun Instant.onTestDevice(): ChangeStamp = ChangeStamp(this, TEST_DEVICE)
 
-/** Starts a change without the engine, for tests that write to the tables themselves. */
-suspend fun LedgerDatabase.insertTestChange(at: String): Long {
-    this.write.importFoldersQueries.registerDevice(TEST_DEVICE.installation, TEST_DEVICE.name)
-    val device =
-        this.read.importFoldersQueries
-            .deviceByInstallation(TEST_DEVICE.installation)
+/**
+ * Starts a change without the engine, for tests that write to the tables themselves. In a transaction, as a driver may
+ * read on another connection, which knows nothing of the insert.
+ */
+suspend fun LedgerDatabase.insertTestChange(at: String): Long =
+    transactionWithResult {
+        write.importFoldersQueries.registerDevice(TEST_DEVICE.installation, TEST_DEVICE.name)
+        val device =
+            read.importFoldersQueries
+                .deviceByInstallation(TEST_DEVICE.installation)
+                .awaitAsOne()
+                .id
+        write.ledgerQueries.insertChange(at, device)
+        read.ledgerQueries
+            .lastId()
             .awaitAsOne()
-            .id
-    this.write.ledgerQueries.insertChange(at, device)
-    return this.read.ledgerQueries
-        .lastId()
-        .awaitAsOne()
-}
+    }
 
 /** Removes the sole conclusion and records the rules that left it out. */
 suspend fun LedgerDatabase.simulateOlderConclusion(

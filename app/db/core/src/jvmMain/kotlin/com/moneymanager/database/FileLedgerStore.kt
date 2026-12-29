@@ -1,6 +1,7 @@
 package com.moneymanager.database
 
 import app.cash.sqldelight.db.QueryResult
+import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -9,48 +10,17 @@ import java.util.Properties
 
 /** Databases in files, on the desktop.  `onCreate` fills a new one. */
 class FileLedgerStore(
-    private val onCreate: suspend (LedgerDatabase) -> Unit = {},
-) : LedgerStore {
-    override fun canonical(location: String): String = absoluteLocation(location)
+    onCreate: suspend (LedgerDatabase) -> Unit = {},
+) : FileBackedLedgerStore(onCreate) {
+    override fun connect(path: Path): SqlDriver = LedgerDriver("jdbc:sqlite:$path", ledgerProperties())
 
-    override suspend fun exists(location: String): Boolean = ledgerFileExists(Path(canonical(location)))
-
-    override suspend fun open(location: String): Ledger {
-        val path = Path(canonical(location))
-        return openLedger(
-            store = this,
-            location = path.toString(),
-            exists = ledgerFileExists(path),
-            format = { detectLedgerFormat(path) },
-            connect = {
-                createParentDirectories(path)
-                LedgerDriver("jdbc:sqlite:$path", ledgerProperties())
-            },
-            delete = { deleteLedgerFiles(path) },
-            onCreate = onCreate,
-            image = { fileImage(it, path) },
-        )
-    }
-
-    override suspend fun replace(
-        location: String,
-        image: ByteArray,
-    ) {
-        replaceLedgerFile(Path(canonical(location)), image, ::detectLedgerFormat) { open(location).use { it.mark() } }
-    }
+    override fun detectFormat(path: Path): LedgerFormat = detectLedgerFormat(path)
 
     // Page by page is several times as quick as writing a compacted copy, which a copy to work on has no use for.
     override suspend fun copy(
         ledger: Ledger,
         location: String,
     ) = (ledger.driver as LedgerDriver).backupTo(canonical(location))
-
-    override suspend fun delete(location: String) = deleteLedgerFiles(Path(canonical(location)))
-
-    override fun beside(
-        location: String,
-        name: String,
-    ): String = besideFile(canonical(location), name)
 }
 
 suspend fun <T> withFileLedger(

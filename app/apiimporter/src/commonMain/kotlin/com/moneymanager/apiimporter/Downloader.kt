@@ -62,13 +62,13 @@ private val downloadLogger = Logger.withTag("Downloader")
 class Downloader(
     private val strategy: Strategy,
     secrets: Map<String, String>,
-    // / The servers the secrets were given for, as [serverOf] writes them.
+    /** The servers the secrets were given for, as [serverOf] writes them. */
     servers: Set<String>,
     private val http: HttpTransport = PlatformTransport(),
     private val clock: () -> Instant = { Clock.System.now() },
     private val sleep: suspend (Long) -> Unit = { delay(it.milliseconds) },
 ) {
-    // / Set for a try of the server: one item of `for`, the newest window and one page of each request.
+    /** Set for a try of the server: one item of `for`, the newest window and one page of each request. */
     internal var trial: Trial? = null
 
     private val api = requireNotNull(strategy.api) { "${strategy.name} isn't an API strategy" }

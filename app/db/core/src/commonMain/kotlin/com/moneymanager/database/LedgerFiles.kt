@@ -81,3 +81,52 @@ internal fun besideFile(
     location: String,
     name: String,
 ): String = Path(Path(location).parent ?: Path("."), "$name.db").toString()
+
+/** Databases in files. A platform says how one is connected to and what kind of file it is. */
+abstract class FileBackedLedgerStore internal constructor(
+    private val onCreate: suspend (LedgerDatabase) -> Unit,
+) : LedgerStore {
+    override fun canonical(location: String): String = absoluteLocation(location)
+
+    internal abstract fun connect(path: Path): SqlDriver
+
+    internal abstract fun detectFormat(path: Path): LedgerFormat
+
+    override suspend fun exists(location: String): Boolean = ledgerFileExists(Path(canonical(location)))
+
+    override suspend fun open(location: String): Ledger {
+        val path = Path(canonical(location))
+        return openLedger(
+            store = this,
+            location = path.toString(),
+            exists = ledgerFileExists(path),
+            format = { detectFormat(path) },
+            connect = {
+                createParentDirectories(path)
+                connect(path)
+            },
+            delete = { deleteLedgerFiles(path) },
+            onCreate = onCreate,
+            image = { fileImage(it, path) },
+        )
+    }
+
+    override suspend fun replace(
+        location: String,
+        image: ByteArray,
+    ) {
+        replaceLedgerFile(Path(canonical(location)), image, ::detectFormat) { open(location).use { it.mark() } }
+    }
+
+    override suspend fun copy(
+        ledger: Ledger,
+        location: String,
+    ) = compactLedger(ledger.driver, canonical(location))
+
+    override suspend fun delete(location: String) = deleteLedgerFiles(Path(canonical(location)))
+
+    override fun beside(
+        location: String,
+        name: String,
+    ): String = besideFile(canonical(location), name)
+}
