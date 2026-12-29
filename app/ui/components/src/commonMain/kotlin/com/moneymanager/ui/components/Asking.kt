@@ -15,9 +15,11 @@ import kotlinx.coroutines.launch
 /**
  * What a page asks the engine for. A request that changes only what the page shows is saved, and any other says what it
  * would do and waits for a yes. One thing is worked out at a time: [busy] says so, as it can take seconds.
+ *
+ * [start] runs each piece of that work, under the title it was asked with, and is told how it ended.
  */
 class Asking internal constructor(
-    private val scope: CoroutineScope,
+    private val start: (title: String, doing: String, work: suspend () -> String) -> Unit,
 ) {
     var busy by mutableStateOf(false)
         private set
@@ -29,37 +31,42 @@ class Asking internal constructor(
     /** [onSaved] is called once the request is saved, at once or after the yes. */
     fun ask(
         onSaved: () -> Unit = {},
+        title: String = "",
         request: suspend () -> SaveOutcome<Preview>,
-    ) = work {
+    ) = work(title, "Working out what changes") {
+        asked = title
         settle(request(), onSaved)
     }
 
     private fun settle(
         outcome: SaveOutcome<Preview>,
         onSaved: () -> Unit,
-    ) {
+    ): String =
         when (outcome) {
             is SaveOutcome.Saved -> {
                 onSaved()
+                "Saved"
             }
 
             is SaveOutcome.Asks -> {
                 saved = onSaved
                 pending = outcome
+                "Worked out what changes"
             }
 
             is SaveOutcome.Refused -> {
                 refused = outcome.reason
+                COULD_NOT
             }
         }
-    }
 
     private var saved: () -> Unit = {}
+    private var asked = ""
 
     internal fun confirm() {
         val confirmed = pending ?: return
         pending = null
-        work { settle(confirmed.confirm(), saved) }
+        work(asked, "Saving") { settle(confirmed.confirm(), saved) }
     }
 
     internal fun close() {
@@ -67,15 +74,20 @@ class Asking internal constructor(
         refused = null
     }
 
-    private fun work(block: suspend () -> Unit) {
+    private fun work(
+        title: String,
+        doing: String,
+        block: suspend () -> String,
+    ) {
         if (busy) return
         busy = true
-        scope.launch {
+        start(title, doing) {
             try {
                 block()
             } catch (refusal: IllegalArgumentException) {
                 // Such as a write while the database is locked, which says why.
                 refused = refusal.message
+                COULD_NOT
             } finally {
                 busy = false
             }
@@ -83,11 +95,26 @@ class Asking internal constructor(
     }
 }
 
-/** The [Asking] of the page about [thing], with its dialogs. */
+private const val COULD_NOT = "It couldn't be done"
+
+private fun CoroutineScope.start(work: suspend () -> String) {
+    launch { val _ = work() }
+}
+
+/** The [Asking] of the page about [thing], with its dialogs. What it works out stops when the page is left. */
 @Composable
 fun rememberAsking(thing: Any?): Asking {
     val scope = rememberCoroutineScope()
-    val asking = remember(thing) { Asking(scope) }
+    return rememberAsking(thing) { _, _, work -> scope.start(work) }
+}
+
+/** An [Asking] whose work [start] runs, with its dialogs. */
+@Composable
+fun rememberAsking(
+    thing: Any?,
+    start: (title: String, doing: String, work: suspend () -> String) -> Unit,
+): Asking {
+    val asking = remember(thing) { Asking(start) }
     asking.preview?.let { preview ->
         AskDialog(
             preview.title,

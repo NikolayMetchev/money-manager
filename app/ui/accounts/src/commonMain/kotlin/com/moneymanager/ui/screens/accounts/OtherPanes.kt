@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +40,7 @@ import com.moneymanager.ui.components.Section
 import com.moneymanager.ui.components.TextInput
 import com.moneymanager.ui.components.Words
 import com.moneymanager.ui.components.rememberAsking
+import com.moneymanager.ui.foundation.LocalBackgroundAsking
 import com.moneymanager.ui.foundation.PageRead
 import com.moneymanager.ui.foundation.PaneScope
 import com.moneymanager.ui.foundation.ReadContent
@@ -138,6 +140,12 @@ internal fun PaneScope.MergePane(
     }
     val result by read(pages, ref, with) { pages.merging(ref.account, with) }
     val asking = rememberAsking(ref)
+    // Merging takes long enough that nobody should have to stay on the page for it.
+    val background = LocalBackgroundAsking.current ?: asking
+    var mergedInto by remember(ref) { mutableStateOf<Long?>(null) }
+    // The account that this was opened from is part of the other now, or has a new name. Done here rather than
+    // on saving, so that a person who has left this page stays where they are.
+    LaunchedEffect(mergedInto) { mergedInto?.let { replaceOpener(AccountRef(it)) } }
     ReadContent(result) { merging ->
         if (merging == null) {
             DetailPage("This account is gone", back = back)
@@ -153,9 +161,9 @@ internal fun PaneScope.MergePane(
                     Choices(names, shown, { shown = it }, { it }, upright = true)
                 }
                 Form(
-                    PageAction("Merge", !asking.busy, writes = true) {
-                        // The account that this was opened from is part of the other now, or has a new name.
-                        asking.ask(onSaved = { replaceOpener(AccountRef(merging.survivor.id)) }) {
+                    PageAction("Merge", !background.busy, writes = true) {
+                        val title = "Merge ${merging.other.name} into ${merging.survivor.name}"
+                        background.ask(onSaved = { mergedInto = merging.survivor.id }, title = title) {
                             pages.merge(merging.survivor, merging.other, shown)
                         }
                     },

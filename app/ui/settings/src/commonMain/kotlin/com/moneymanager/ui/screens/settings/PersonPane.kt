@@ -35,6 +35,7 @@ import com.moneymanager.ui.components.Section
 import com.moneymanager.ui.components.TextAction
 import com.moneymanager.ui.components.WorkingOut
 import com.moneymanager.ui.components.rememberAsking
+import com.moneymanager.ui.foundation.LocalBackgroundAsking
 import com.moneymanager.ui.foundation.PageRead
 import com.moneymanager.ui.foundation.PaneScope
 import com.moneymanager.ui.foundation.ReadContent
@@ -51,6 +52,8 @@ internal fun PaneScope.PersonPane(
 ) {
     val result by read(pages, ref) { pages.people.page(ref.person) }
     val asking = rememberAsking(ref)
+    // Merging takes long enough that nobody should have to stay on the page for it.
+    val merging = LocalBackgroundAsking.current ?: asking
     var dialog by remember(ref) { mutableStateOf<PersonDialog?>(null) }
     ReadContent(result) { page ->
         if (page == null) {
@@ -102,14 +105,14 @@ internal fun PaneScope.PersonPane(
             item("actions") {
                 Column(Modifier.padding(top = 14.dp)) {
                     TextAction(PageAction("Show only ${page.name}'s in the app") { showOnly(setOf(id)) })
-                    TextAction(PageAction("Merge with…", writes = true) { dialog = PersonDialog.MERGE })
+                    TextAction(PageAction("Merge with…", !merging.busy, writes = true) { dialog = PersonDialog.MERGE })
                     if (page.deletable) {
                         TextAction(PageAction("Delete", writes = true) { asking.ask(onSaved = ::close) { pages.people.delete(id) } })
                     }
                 }
             }
         }
-        dialog?.let { PersonDialogs(pages, page, it, asking) { dialog = null } }
+        dialog?.let { PersonDialogs(pages, page, it, asking, merging) { dialog = null } }
     }
 }
 
@@ -172,6 +175,7 @@ private fun PaneScope.PersonDialogs(
     page: PersonPage,
     dialog: PersonDialog,
     asking: Asking,
+    merging: Asking,
     onClose: () -> Unit,
 ) {
     val result by read(pages, dialog) {
@@ -205,7 +209,9 @@ private fun PaneScope.PersonDialogs(
 
         PersonDialog.MERGE -> {
             ChooseDialog("Merge ${page.name} with", "Person", "Merge…", options, onClose) { other ->
-                if (other != null) asking.ask { pages.people.merge(page.id, other.id) }
+                if (other != null) {
+                    merging.ask(title = "Merge ${other.name} into ${page.name}") { pages.people.merge(page.id, other.id) }
+                }
             }
         }
     }

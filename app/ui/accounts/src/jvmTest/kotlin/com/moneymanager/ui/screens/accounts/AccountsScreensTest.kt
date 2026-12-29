@@ -32,6 +32,7 @@ import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
+import com.moneymanager.tasks.TaskManager
 import com.moneymanager.test.di.withTestGraph
 import com.moneymanager.ui.components.LocalWriteLock
 import com.moneymanager.ui.components.PageColumn
@@ -41,6 +42,10 @@ import com.moneymanager.ui.foundation.PaneContent
 import com.moneymanager.ui.foundation.Screens
 import com.moneymanager.ui.screens.why.EntityEvidence
 import com.moneymanager.ui.screens.why.WhyScreens
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertNotNull
@@ -69,16 +74,19 @@ class AccountsScreensTest {
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
                 val pages = accounts
                 val evidence = EntityEvidence(why)
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+                val tasks = TaskManager(scope)
                 runComposeUiTest {
                     setContent {
                         CompositionLocalProvider(LocalWriteLock provides lock) {
                             val why = WhyScreens(why)
-                            AppFrame(listOf(AccountsScreens(pages, evidence), why), Place.ACCOUNTS)
+                            AppFrame(listOf(AccountsScreens(pages, evidence), why), Place.ACCOUNTS, tasks = tasks)
                         }
                     }
                     waitForText("Add an account")
                     test(pages)
                 }
+                scope.cancel()
             }
         }
     }
@@ -98,6 +106,21 @@ class AccountsScreensTest {
             onNodeWithText("Rename").assertIsNotEnabled()
             onNodeWithText("Merge").assertIsNotEnabled()
             onNodeWithText("About").assertIsEnabled()
+        }
+
+    @Test
+    fun `two accounts are merged by a task and the one that stays is opened`() =
+        app {
+            find("Barclaycard")
+            press(hasText("Barclaycard", substring = true) and hasSetTextAction().not())
+            press(hasText("Merge"))
+            press(hasText("Marcus") and hasSetTextAction().not())
+            waitForText("These two become one account")
+            press(hasText("Merge"))
+            waitForText("1 payment will change")
+            press(hasText("Merge"))
+            waitForText("Merge Barclaycard into Marcus: Saved")
+            waitUntil(timeoutMillis = 30_000) { onAllNodesWithText("These two become one account").fetchSemanticsNodes().isEmpty() }
         }
 
     @Test

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -183,40 +184,50 @@ fun AppFrame(
         }
         // What is dropped is shown beside the list of the place where one is, and going back returns there.
         val dropped = drops { ref -> moveTo(navigation.open(navigation.current.opened(0, ref))) }
-        Surface(
-            Modifier
-                .fillMaxSize()
-                .then(dropped)
-                .mouseButtonNavigation(onBack = ::back, onForward = ::forward)
-                .onPreviewKeyEvent { it.navigates(::back, ::forward) || it.searches(::search) }
-                .onFocusChanged { focused = it.hasFocus }
-                .focusRequester(focus)
-                .focusable(),
-        ) {
-            screens.forEach { it.overlay()?.invoke() }
-            if (Theme.smallScreen) {
-                Column {
-                    header()
-                    Box(Modifier.weight(1f)) {
-                        if (more) {
-                            PlacesList(Place.entries.filterNot { it.onSmallScreens }, location.place, searching, counts, ::goTo, ::search)
-                        } else {
-                            content(Modifier.fillMaxSize())
+        val asking = tasks?.let { rememberBackgroundAsking(it) }
+        CompositionLocalProvider(LocalBackgroundAsking provides asking) {
+            Surface(
+                Modifier
+                    .fillMaxSize()
+                    .then(dropped)
+                    .mouseButtonNavigation(onBack = ::back, onForward = ::forward)
+                    .onPreviewKeyEvent { it.navigates(::back, ::forward) || it.searches(::search) }
+                    .onFocusChanged { focused = it.hasFocus }
+                    .focusRequester(focus)
+                    .focusable(),
+            ) {
+                screens.forEach { it.overlay()?.invoke() }
+                if (Theme.smallScreen) {
+                    Column {
+                        header()
+                        Box(Modifier.weight(1f)) {
+                            if (more) {
+                                PlacesList(
+                                    Place.entries.filterNot { it.onSmallScreens },
+                                    location.place,
+                                    searching,
+                                    counts,
+                                    ::goTo,
+                                    ::search,
+                                )
+                            } else {
+                                content(Modifier.fillMaxSize())
+                            }
                         }
+                        if (tasks != null) TaskStrip(tasks, leadsTo = ::seeTask)
+                        Rule()
+                        PlacesBar(location.place, more, counts, ::goTo) { more = !more }
                     }
-                    if (tasks != null) TaskStrip(tasks, leadsTo = ::seeTask)
-                    Rule()
-                    PlacesBar(location.place, more, counts, ::goTo) { more = !more }
-                }
-            } else {
-                Column {
-                    header()
-                    Row(Modifier.weight(1f)) {
-                        PlacesList(Place.entries, location.place, searching, counts, ::goTo, ::search)
-                        UprightRule()
-                        content(Modifier.weight(1f))
+                } else {
+                    Column {
+                        header()
+                        Row(Modifier.weight(1f)) {
+                            PlacesList(Place.entries, location.place, searching, counts, ::goTo, ::search)
+                            UprightRule()
+                            content(Modifier.weight(1f))
+                        }
+                        if (tasks != null) TaskStrip(tasks, leadsTo = ::seeTask)
                     }
-                    if (tasks != null) TaskStrip(tasks, leadsTo = ::seeTask)
                 }
             }
         }

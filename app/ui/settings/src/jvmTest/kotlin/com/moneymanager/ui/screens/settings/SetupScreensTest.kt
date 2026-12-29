@@ -25,10 +25,15 @@ import com.moneymanager.presenter.setup.SetupPages
 import com.moneymanager.presenter.why.WhyPages
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
+import com.moneymanager.tasks.TaskManager
 import com.moneymanager.test.database.onTestDevice
 import com.moneymanager.test.database.withTestLedger
 import com.moneymanager.ui.foundation.AppFrame
 import com.moneymanager.ui.screens.why.EntityEvidence
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -77,11 +82,14 @@ class SetupScreensTest {
                 val stamp = { Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice() }
                 val pages = SetupPages(ledger, stamp, DeviceMemory(Remembered()), "desk")
                 val evidence = EntityEvidence(WhyPages(ledger, stamp))
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+                val tasks = TaskManager(scope)
                 runComposeUiTest {
-                    setContent { AppFrame(listOf(SetupScreens(pages, evidence)), Place.SET_UP, changes = changes) }
+                    setContent { AppFrame(listOf(SetupScreens(pages, evidence)), Place.SET_UP, changes = changes, tasks = tasks) }
                     waitForText("This database")
                     test(pages)
                 }
+                scope.cancel()
             }
         }
     }
@@ -262,4 +270,38 @@ class SetupScreensTest {
             openPart("History")
             waitForText("Shown as: ")
         }
+
+    @Test
+    fun `two people are merged by a task`() =
+        app { pages ->
+            click("People")
+            click("Sam Rivers")
+            mergeWith("Jo Rivers")
+            waitForText("Sam Rivers gets")
+            confirmMerge()
+            waitForText("Merge Jo Rivers into Sam Rivers: Saved")
+        }
+
+    @Test
+    fun `two assets are merged by a task`() =
+        app {
+            click("Assets")
+            click("EUR")
+            mergeWith("JPY")
+            waitForText("Its amounts, names and codes move here")
+            confirmMerge()
+            waitForText("Merge JPY into EUR: Saved")
+        }
+
+    private fun ComposeUiTest.mergeWith(other: String) {
+        openPart("Merge with…")
+        waitForText("Cancel")
+        onAllNodes(hasSetTextAction()).onLast().performClick()
+        waitForText("Type to search")
+        // The option in the list that opened: the page behind has a row of the same name.
+        onAllNodes(hasText(other, substring = true) and hasClickAction()).onLast().performClick()
+        click("Merge…")
+    }
+
+    private fun ComposeUiTest.confirmMerge() = onAllNodes(hasText("Merge") and hasClickAction()).onLast().performClick()
 }
