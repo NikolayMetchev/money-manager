@@ -276,7 +276,7 @@ private fun Record.itemisesReceipt(
  * an account that has no statement, such as a bank's payment to "Freetrade Limited", is about the own line of another record
  * that said nothing of where its money came from, when that line receives what the claim sends and no claim names it. It is
  * also about the own line of a record that claims this one's: an exchange that says what reached the bank, after its fee, is
- * the "Payments Ltd" that the bank was paid by.
+ * the "Payments Ltd" that the bank was paid by. Overlapping files repeat a claim, and every copy is about the same line.
  */
 private fun answeredAlone(
     ordered: List<Record>,
@@ -284,12 +284,14 @@ private fun answeredAlone(
     speaking: Set<String>,
 ): Map<Long, Movement> {
     val claims = ordered.flatMap { record -> record.claims().map { record to it } }
-    val open =
+    val silentLines =
         owned
             .filter { entry ->
                 entry.record.claims().isNotEmpty() && entry.record.claims().all { it.movement.account == UNIDENTIFIED } &&
                     claims.none { [_, claim] -> claim.landingVariants.any { it.sameAmountAs(entry.movement) } }
-            }.toMutableList()
+            }
+    // Who each silent line has answered: a copy of the same claim, from another source, may be answered by it again.
+    val takers = mutableMapOf<Entry, MutableList<Record>>()
     val answered = mutableMapOf<Long, Movement>()
     val named =
         claims.filter { [_, claim] ->
@@ -300,15 +302,24 @@ private fun answeredAlone(
         val counted = claim.decidedVariants.single()
         val payer = owned.firstOrNull { it.record != record && it.isOtherEndOf(record, counted) }
         val silent =
-            open.firstOrNull { entry ->
+            silentLines.firstOrNull { entry ->
                 entry.record != record && entry.movement.assetKey() == counted.assetKey() &&
-                    entry.movement.amount.compareTo(counted.amount) == 0
+                    entry.movement.amount.compareTo(counted.amount) == 0 &&
+                    takers[entry].orEmpty().all { record.repeatsInAnotherSource(it) }
             }
         val entry = payer ?: silent ?: continue
-        if (payer == null) open -= entry
+        if (payer == null) takers.getOrPut(entry) { mutableListOf() } += record
         answered[claim.id] = entry.movement
     }
     return answered
+}
+
+/** Both say the same of the same accounts, as two files that cover one day do. */
+private fun Record.repeatsInAnotherSource(other: Record): Boolean {
+    val own = ownLines().map { it.movement }
+    val theirs = other.ownLines().map { it.movement }
+    return source != other.source && own.isNotEmpty() && own.size == theirs.size &&
+        own.all { mine -> theirs.any { mine.sameAmountAs(it) } }
 }
 
 /** This own line's record names [record]'s own line, and gives or takes as [claim], the only one of [record], says. */

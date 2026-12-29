@@ -321,7 +321,7 @@ payment went to `CURVE*UBER`. Curve says where it sent the money next.
   [amount and time alone](../import-engine/matching.md#steps) has made them one event. The bank paid `Freetrade Limited`,
   Freetrade's ISA received a top-up from nobody it names: the money went from the bank to the ISA. The same goes for a record
   that names this one's account: an exchange says that £1,000 reached the bank after its fee, and the bank was paid by
-  `Payments Ltd`, so that is the exchange.
+  `Payments Ltd`, so that is the exchange. Overlapping files that repeat the claim are all about that one record.
 - **Of two records of the same line, the newer one's claims count.** If it makes none, the older one's do. If the older
   one's claims split the newer one's into more parts that add up to the same, they count instead: Wise's statement counts a
   cash withdrawal's fee in the payment, and its transaction history itemises the fee. Records produced at the same moment are

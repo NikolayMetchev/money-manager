@@ -135,6 +135,16 @@ class LaterStepsTest {
     }
 
     @Test
+    fun `amount and time alone prefer the row that names the account at the same time`() {
+        val toSomewhere = record("bank", 1, own = "Current" to "-5000", claim = UNIDENTIFIED to "5000")
+        val toSaver = record("bank", 2, own = "Current" to "-5000", claim = "Saver" to "5000")
+        val saver = record("saver", 3, own = "Saver" to "5000", claim = "An old number" to "-5000")
+        for (input in listOf(listOf(toSomewhere, toSaver, saver), listOf(saver, toSaver, toSomewhere))) {
+            assertEquals(setOf(setOf(1L), setOf(2L, 3L)), ids(match(input)))
+        }
+    }
+
+    @Test
     fun `a payment two statements repeat can still be met by amount and time alone`() {
         val bank = record("bank", 1, own = "Current" to "-1000", claim = "Savings Ltd" to "1000")
         val again = record("later bank", 2, own = "Current" to "-1000", claim = "Savings Ltd" to "1000")

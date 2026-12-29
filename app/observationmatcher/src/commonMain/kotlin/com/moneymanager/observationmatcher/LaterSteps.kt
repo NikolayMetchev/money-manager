@@ -323,6 +323,20 @@ fun aloneFits(
         (secondOpen || sameAccountOrName(second.claim.movement, own))
 }
 
+/**
+ * Nearer in time first. At the same time, a pair in which one names the other's account is preferred: a bank may list two
+ * payments of one amount on a day, one saying whom it paid and one not.
+ */
+private fun aloneDistance(
+    first: Record,
+    second: Record,
+): Long {
+    val names =
+        sameAccountOrName(first.claim.movement, second.own.movement) ||
+            sameAccountOrName(second.claim.movement, first.own.movement)
+    return timeDistance(first, second) * 2 + if (names) 0 else 1
+}
+
 /** Step 6: opposite amounts, one saying nothing about the other side, and only one account fits. */
 private fun amountAndTimeAlone(
     all: List<Record>,
@@ -367,7 +381,7 @@ private fun amountAndTimeAlone(
                 .filter { second -> second > first && records[second] in clearSet }
                 .distinct()
                 .sorted()
-                .map { second -> CandidatePair(first, second, timeDistance(records[first], records[second])) }
+                .map { second -> CandidatePair(first, second, aloneDistance(records[first], records[second])) }
                 .toList()
         }
     val pairs = selectPairs(edges).map { listOf(records[it.first], records[it.second]) }

@@ -125,7 +125,9 @@ on one day: each payer pairs with itself, not with whoever is listed in the same
 the place in it. The choice doesn't change any balance, but it has to be the same every time.
 
 **Step 6 is stricter.** With only an amount and a time, the nearest is a guess if the other end could be Savings or ISA. If
-more than one account fits, nothing is matched and it becomes a [suggestion](#suggestions).
+more than one account fits, nothing is matched and it becomes a [suggestion](#suggestions). Of candidates at the same
+time, one that names the other record's account, or is named by it, is preferred: a bank may list two payments of one amount
+on a day, one saying whom it paid and one not.
 
 ## When a match is refused
 
