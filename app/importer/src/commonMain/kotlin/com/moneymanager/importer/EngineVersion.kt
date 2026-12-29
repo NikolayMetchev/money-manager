@@ -15,7 +15,7 @@ import com.moneymanager.importengineapi.staleReport
  * other questions about them, so that a database is worked out again, once, by the first version that has it (history.md,
  * "When the app improves").
  */
-const val MATCHING_RULES: Int = 3
+const val MATCHING_RULES: Int = 4
 
 /** What opening a database for writing finds. */
 sealed interface RulesOpening {
@@ -131,8 +131,11 @@ private suspend fun LedgerDatabase.workOutAgain(
     status: RequestStatus,
 ): ImportReport {
     val before = snapshot()
-    val worked = concludeAll()
     val change = insertChange(at)
+    // The rules say which account a line is about too, and matching reads what they said.
+    refreshAccountRecognition(change)
+    refreshAssetRecognition(change)
+    val worked = concludeAll()
     write.decisionsQueries.saveChangeRules(change, rules.toLong())
     if (worked.counted.isNotEmpty() || before.transactions.isNotEmpty()) write.decisionsQueries.insertAppVersionChange(change, appVersion)
     replaceConclusions(worked.counted, change)

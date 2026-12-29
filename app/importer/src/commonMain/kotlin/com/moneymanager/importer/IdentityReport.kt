@@ -22,6 +22,8 @@ data class IdentityReport(
     val decimals: Long? = null,
     /** The people the source says own it. */
     val owners: Set<Long> = emptySet(),
+    /** Whether the source says how others write that money goes through it, as PayPal's does. */
+    val passesOn: Boolean = false,
 ) {
     val keys get() = names.map(::nameKey).toSet()
     val unique get() = identifiers.filterNot { it.shareable }
@@ -135,6 +137,18 @@ private class IdentityIndex(
         }
     }
 
+    /**
+     * An account that money passes through, for a payee written as its bare name, which others have too: they are accounts
+     * that somebody paid, each with an identifier of its own. Null if it isn't the only one of them that is spoken for.
+     */
+    private fun passThroughAmongPayees(
+        report: IdentityReport,
+        named: Set<IdentityGroup>,
+    ): IdentityGroup? {
+        if (kind != "ACCOUNT" || report.own || report.identifiers.isNotEmpty()) return null
+        return named.singleOrNull { it.isSpokenFor }?.takeIf { group -> group.reports.any { it.passesOn } }
+    }
+
     fun choose(report: IdentityReport): IdentityGroup? {
         report.forced?.let { return forced.getOrPut(it) { newGroup(it) } }
         report.previous?.let { forced[it] }?.let { return it }
@@ -147,7 +161,7 @@ private class IdentityIndex(
         val matches = candidates(report)
         return when {
             matches.size == 1 -> matches.single()
-            matches.isNotEmpty() -> statementAmongPayees(report, matches)
+            matches.isNotEmpty() -> passThroughAmongPayees(report, matches) ?: statementAmongPayees(report, matches)
             report.keys.isNotEmpty() || report.unique.isNotEmpty() -> newGroup()
             kind == "ASSET" && report.identifiers.isNotEmpty() -> newGroup()
             else -> null

@@ -166,6 +166,7 @@ private suspend fun LedgerDatabase.loadIdentityReports(
         } else {
             emptyList()
         }
+    val passingOn = through.map { it.recordId }.toSet()
     val ownerReports = if (kind == "ACCOUNT") queries.identityReportOwners().awaitAsList().groupBy { it.entity_record_id } else emptyMap()
     val personNames =
         if (kind ==
@@ -231,6 +232,7 @@ private suspend fun LedgerDatabase.loadIdentityReports(
             kinds[report.id],
             decimals[report.id],
             ownerReports[report.id].orEmpty().mapNotNull { people[it.person_record_id] }.toSet(),
+            report.id in passingOn,
         )
     }
 }

@@ -400,8 +400,9 @@ and the old one waits as it did.
 A newer version may match better. No file was added and nobody decided anything, and still some transactions come out
 differently. The cause is then the version, and history says "Money Manager 2.3.0 worked these out again".
 
-- **It happens once,** when a database is first opened for writing with a version whose rules differ. All records are
-  [matched](../import-engine/matching.md) again, as one change.
+- **It happens once,** when a database is first opened for writing with a version whose rules differ. Accounts are
+  [recognised](../import-engine/accounts.md) again, then all records are [matched](../import-engine/matching.md) again, as
+  one change.
 - **A person sees the [report](../import-engine/README.md#the-report) first,** as for a file. Until they accept it, the
   database can be read and not changed. Otherwise the next file would bring both at once, and nobody could tell them apart.
 - **If nothing comes out differently,** nobody is asked.

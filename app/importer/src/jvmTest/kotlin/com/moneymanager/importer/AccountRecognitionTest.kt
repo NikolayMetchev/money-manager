@@ -168,6 +168,51 @@ class AccountRecognitionTest {
         }
 
     @Test
+    fun `a bare name of an account that money passes through is that account`() =
+        runTest {
+            withInMemoryLedger { database ->
+                val paypal = AccountRecord(listOf(Fact("PayPal")), emptyList(), through = listOf(Fact("PAYPAL \\*(.+)")))
+                val bank = AccountRecord(listOf(Fact("Bank")), emptyList())
+                val numbered =
+                    AccountRecord(listOf(Fact("PAYPAL")), listOf(Fact(AccountIdentifier.BankAccount("GB", "235262", "64286847"))))
+                val other = AccountRecord(listOf(Fact("PAYPAL")), listOf(Fact(AccountIdentifier.BankAccount("GB", "235262", "78959595"))))
+                val bare = AccountRecord(listOf(Fact("PAYPAL")), emptyList())
+                val uber = AccountRecord(listOf(Fact("Uber")), emptyList())
+                val files =
+                    listOf(
+                        namedFile("PayPal statement", paypal, uber, "-10"),
+                        namedFile("Bank by number", bank, numbered, "-20"),
+                        namedFile("Bank by another number", bank, other, "-25"),
+                        namedFile("Bank by name", bank, bare, "-30"),
+                    )
+                assertTrue(database.applyRequest(ImportRequest(files, TIME)).changed)
+                val testEntities = database.testReads.entityReadsQueries
+                val accounts =
+                    database.read.ledgerQueries
+                        .recordsForMatching(WORKED_OUT_SET_ASIDE, emptyList())
+                        .awaitAsList()
+                        .filter {
+                            it.checksum ==
+                                files
+                                    .last()
+                                    .batch.source.value && it.standing == "CLAIMED"
+                        }.map { testEntities.lineAccount(it.line_id).awaitAsOne() }
+                val passThrough =
+                    database.read.ledgerQueries
+                        .recordsForMatching(WORKED_OUT_SET_ASIDE, emptyList())
+                        .awaitAsList()
+                        .filter {
+                            it.checksum ==
+                                files
+                                    .first()
+                                    .batch.source.value && it.standing == "OWN"
+                        }.map { testEntities.lineAccount(it.line_id).awaitAsOne() }
+                assertEquals(passThrough, accounts)
+                assertTrue(database.integrityProblems().isEmpty())
+            }
+        }
+
+    @Test
     fun `a person chosen pattern overrides pass through recognition`() =
         runTest {
             withInMemoryLedger { database ->
