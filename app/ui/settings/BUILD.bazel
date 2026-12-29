@@ -71,6 +71,7 @@ kmp_test(
         "//app/remotestorage/sync",
         "//test/utils/credentialvault",
         "//test/app/remotestorage",
+        "//app/tasks",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

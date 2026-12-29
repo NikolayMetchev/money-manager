@@ -67,4 +67,39 @@ class BackgroundAskingTest {
             assertEquals(listOf("Merge the two", "Merge the two"), tasks.tasks.value.map { it.title })
             scope.cancel()
         }
+
+    @Test
+    fun what_is_refused_by_a_task_says_why() =
+        runComposeUiTest {
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val tasks = TaskManager(scope)
+            val page =
+                object : Screens {
+                    override fun list(place: Place): PaneContent? =
+                        if (place != Place.ACCOUNTS) {
+                            null
+                        } else {
+                            {
+                                val asking = LocalBackgroundAsking.current
+                                PageColumn {
+                                    TextAction(
+                                        PageAction("Ask") {
+                                            asking?.ask(title = "Merge the two") {
+                                                require(false) { "They are locked" }.let { SaveOutcome.Saved() }
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                }
+            setContent { AppFrame(listOf(page), Place.ACCOUNTS, tasks = tasks) }
+
+            onNodeWithText("Ask").performClick()
+            waitUntil { tasks.tasks.value.any { it.status == TaskStatus.SUCCEEDED } }
+            onNodeWithText("They are locked").assertExists()
+            onNodeWithText("Close").performClick()
+            onNodeWithText("They are locked").assertDoesNotExist()
+            scope.cancel()
+        }
 }

@@ -58,6 +58,7 @@ kmp_test(
         "//app/ui/why",
         "@maven_kmp//:compose_ui_desktop",
         "//test/app/di",
+        "//app/tasks",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",
