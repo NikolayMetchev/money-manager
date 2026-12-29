@@ -235,7 +235,12 @@ private fun List<Record>.asSaid(): List<Record> {
     }
 }
 
-/** A balanced document can itemise the other side of an account's net receipt, such as an employer's payslip. */
+/**
+ * A balanced document can itemise the other side of an account's net receipt, such as an employer's payslip: what the
+ * account's record says about where the money came from is then what the document says in full. A document that says only
+ * that the amount arrived somewhere speaks for any payer the record names, as a bank often names one by a payment reference.
+ * One that names the account speaks only for a payer it names too.
+ */
 private fun itemisedClaims(
     records: List<Record>,
     owned: List<Entry>,
@@ -243,20 +248,27 @@ private fun itemisedClaims(
     val documents = records.filter { !it.speaks && it.lines.count { line -> line.standing == Standing.Claimed } > 2 }
     return owned
         .filter { entry ->
-            val claims = entry.record.claims()
-            claims.size == 1 &&
-                documents.any { document ->
-                    document.lines.any { line ->
-                        line.movement.sameAmountAs(entry.movement) ||
-                            (
-                                line.movement.account == UNIDENTIFIED && line.movement.asset == entry.movement.asset &&
-                                    line.movement.amount.compareTo(entry.movement.amount) == 0
-                            )
-                    } &&
-                        document.lines.any { line -> line.movement.accountKey() == claims.single().movement.accountKey() }
-                }
+            val claim = entry.record.claims().singleOrNull() ?: return@filter false
+            documents.any { document -> document.itemisesReceipt(entry.movement, claim) }
         }.map { it.record }
         .toSet()
+}
+
+private fun Record.itemisesReceipt(
+    received: Movement,
+    claim: Line,
+): Boolean {
+    val unplaced =
+        claim.through.isEmpty() && received.amount > BigDecimal.ZERO &&
+            lines.any { line ->
+                line.movement.account == UNIDENTIFIED && line.movement.asset == received.asset &&
+                    line.movement.amount.compareTo(received.amount) == 0
+            }
+    return unplaced ||
+        (
+            lines.any { it.movement.sameAmountAs(received) } &&
+                lines.any { it.movement.accountKey() == claim.movement.accountKey() }
+        )
 }
 
 /**

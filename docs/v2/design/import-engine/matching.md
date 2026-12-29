@@ -292,7 +292,9 @@ Unidentified, in the currency it names.
 ### A salary
 
 A payslip claims £2,400 was paid, and doesn't say where. The bank received £2,400 from `ACME LTD`. If the payslip's employer
-is recognised as Acme, or the bank's line names no account we have a statement for, step 6 joins them.
+is recognised as Acme, or the bank's line names no account we have a statement for, step 6 joins them. A bank often names a
+payer by a payment reference, or by a short name that it takes for a person's: both are such accounts. A line that names Acme or nobody comes first. If more than one line
+fits, the payslip stays on its own.
 
 ### A refund
 
