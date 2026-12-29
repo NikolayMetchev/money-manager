@@ -15,7 +15,7 @@ import kotlin.coroutines.cancellation.CancellationException
 /** Browses Google Drive a level at a time until a person chooses a folder. */
 @Composable
 fun DriveFolderDialog(
-    folders: FolderPages,
+    pages: FolderPages,
     title: String,
     dismiss: () -> Unit,
     choose: (DriveChoice) -> Unit,
@@ -28,7 +28,7 @@ fun DriveFolderDialog(
             if (current == null) {
                 Result.success(DRIVE_ROOTS)
             } else {
-                runCatching { folders.driveFolders(current.id) }.also {
+                runCatching { pages.driveFolders(current.id) }.also {
                     val failure = it.exceptionOrNull()
                     if (failure is CancellationException) throw failure
                 }
@@ -46,18 +46,18 @@ fun DriveFolderDialog(
         },
     ) {
         if (current != null) TextAction(PageAction("Up") { path = path.dropLast(1) })
-        val result = inside
+        val folders = inside
         when {
-            result == null -> {
+            folders == null -> {
                 Words("Looking…")
             }
 
-            result.isFailure -> {
-                Words(result.exceptionOrNull()?.message ?: "Google Drive can't be reached")
+            folders.isFailure -> {
+                Words(folders.exceptionOrNull()?.message ?: "Google Drive can't be reached")
             }
 
             else -> {
-                val list = result.getOrThrow()
+                val list = folders.getOrThrow()
                 if (list.isEmpty()) Empty("No folders inside")
                 for (folder in list) {
                     ListRow(folder.name, onClick = { path = path + folder })

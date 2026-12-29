@@ -7,9 +7,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
+import com.moneymanager.compose.filepicker.rememberFolderPicker
 import com.moneymanager.compose.filepicker.rememberMultipleBinaryFilePicker
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.csvimporter.SourceFile
@@ -28,7 +30,7 @@ import com.moneymanager.presenter.imports.waitingCount
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.parts.Standing
 import com.moneymanager.query.SourceList
-import com.moneymanager.ui.components.AddFolderActions
+import com.moneymanager.ui.components.AddDriveFolderAction
 import com.moneymanager.ui.components.AskDialog
 import com.moneymanager.ui.components.CredentialsPrompt
 import com.moneymanager.ui.components.DownloadNotice
@@ -47,6 +49,7 @@ import com.moneymanager.ui.components.Words
 import com.moneymanager.ui.components.WorkingOut
 import com.moneymanager.ui.foundation.PaneScope
 import com.moneymanager.ui.foundation.ReadContent
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun PaneScope.SourceListPage(
@@ -63,11 +66,21 @@ internal fun PaneScope.SourceListPage(
         val list = pages.list()
         list to pages.nowRead(list)
     }
+    val scope = rememberCoroutineScope()
     val files =
         rememberMultipleBinaryFilePicker(listOf("*/*")) { picked ->
             if (picked.isNotEmpty()) {
                 runs.addFiles(picked.map { SourceFile(it.fileName, it.bytes) })
                 open(ReportRef)
+            }
+        }
+    val folder =
+        rememberFolderPicker { picked ->
+            if (picked != null) {
+                scope.launch {
+                    pages.folders.addLocal(picked.ref, picked.displayName)
+                    changed++
+                }
             }
         }
     var everything by rememberSaveable { mutableStateOf(false) }
@@ -102,7 +115,8 @@ internal fun PaneScope.SourceListPage(
                 },
             )
             TextAction(PageAction("Download everything again…", writes = true) { everything = true })
-            AddFolderActions(pages.folders, folders) { changed++ }
+            if (folders) TextAction(PageAction("Add a folder…", writes = true) { folder.launch() })
+            AddDriveFolderAction(pages.folders) { changed++ }
         }
         CredentialsPrompt(vault)
         DownloadNotice()

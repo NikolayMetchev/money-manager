@@ -222,6 +222,8 @@ class WizardScreensTest {
                 waitForText("There are no currencies yet")
                 click("Next")
                 click("Add a Google Drive folder…")
+                click("Cancel")
+                click("Add a Google Drive folder…")
                 click("My Drive")
                 click("Statements")
                 click("Choose Statements")

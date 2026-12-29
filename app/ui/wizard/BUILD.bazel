@@ -27,6 +27,7 @@ kmp_library(
         "//app/remotestorage/sync",
         "//app/ui/components",
         "//app/ui/settings",
+        "//utils/compose/filePicker",
         "//utils/coroutines",
         "//utils/credentialvault",
         "@maven_kmp//:androidx_compose_runtime",

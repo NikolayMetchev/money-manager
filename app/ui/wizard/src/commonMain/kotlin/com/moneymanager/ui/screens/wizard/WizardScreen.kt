@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.moneymanager.compose.filepicker.rememberFolderPicker
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.setup.DefaultsPage
 import com.moneymanager.presenter.status.Connected
@@ -25,7 +26,7 @@ import com.moneymanager.presenter.wizard.Wizard
 import com.moneymanager.presenter.wizard.WizardFolder
 import com.moneymanager.presenter.wizard.WizardPages
 import com.moneymanager.presenter.wizard.WizardStep
-import com.moneymanager.ui.components.AddFolderActions
+import com.moneymanager.ui.components.AddDriveFolderAction
 import com.moneymanager.ui.components.CredentialsPrompt
 import com.moneymanager.ui.components.Empty
 import com.moneymanager.ui.components.Loading
@@ -196,10 +197,22 @@ private fun FoldersStep(
 ) {
     var revision by remember { mutableStateOf(0) }
     val folders by produceState<List<WizardFolder>?>(null, revision) { value = pages.folders() }
+    val scope = rememberCoroutineScope()
+    val sources = content.sources
+    val folder =
+        rememberFolderPicker { picked ->
+            if (picked != null) {
+                scope.launch {
+                    sources.folders.addLocal(picked.ref, picked.displayName)
+                    revision++
+                }
+            }
+        }
     folders?.forEach { Words(it.path) }
     if (folders?.isEmpty() == true) Empty("No folder has been chosen. Files can also be added one at a time.")
-    AddFolderActions(content.sources.folders, content.folders) { revision++ }
-    if (content.sources.folders.drive) CredentialsPrompt(content.vault)
+    if (content.folders) TextAction(PageAction("Add a folder…", writes = true) { folder.launch() })
+    AddDriveFolderAction(sources.folders) { revision++ }
+    if (sources.folders.drive) CredentialsPrompt(content.vault)
 }
 
 @Composable
