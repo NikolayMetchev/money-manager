@@ -29,6 +29,30 @@ class DependencySnapshotTest {
     }
 
     @Test
+    fun `a v4 lockfile resolves classified artifacts to their Maven package`() {
+        val module = """maven.install(name = "tools", artifacts = ["g:a:1"],"""
+        val lock =
+            """{"version":"4","artifacts":[
+              ["g:a:1","sha",10,{"requests":[{"force_version":true}]}],
+              ["g:b:2","sha",20],
+              ["g:b:2:native","sha",30],
+              ["g:c:3@aar","sha",40]
+            ],"dependencies":{"g:a":["g:b","g:b:jar:native","g:missing"],"g:b:jar:native":["g:c:aar"]}}"""
+        val resolved = manifest("bazel/maven/tools_install.json", lock, module).resolved
+        val direct = "pkg:maven/g/a@1"
+        val transitive = "pkg:maven/g/b@2"
+        val aar = "pkg:maven/g/c@3"
+        assertEquals(
+            mapOf(
+                direct to ResolvedPackage(direct, "direct", "development", listOf(transitive)),
+                transitive to ResolvedPackage(transitive, "indirect", "development", listOf(aar)),
+                aar to ResolvedPackage(aar, "indirect", "development", emptyList()),
+            ),
+            resolved,
+        )
+    }
+
+    @Test
     fun `the median of an even count is the mean of the middle two`() {
         assertEquals(2.5, median(listOf(4.0, 1.0, 3.0, 2.0)))
         assertEquals(12.3, round1(12.34))
