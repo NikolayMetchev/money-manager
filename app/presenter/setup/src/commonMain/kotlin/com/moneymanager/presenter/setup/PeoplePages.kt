@@ -98,7 +98,7 @@ class PeoplePages internal constructor(
         val note =
             database.repositories.people.person(other)?.let {
                 "$staying gets ${counted(it.accounts.size.toLong(), "account")} and the names of ${it.name}. " +
-                    "This can be undone on this page."
+                    "This can be undone on the page of $staying."
             }
         return saving.preview("Merge", request(Edit.Merge(other, person)), note.orEmpty())
     }

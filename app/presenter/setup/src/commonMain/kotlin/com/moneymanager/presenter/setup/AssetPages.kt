@@ -77,11 +77,12 @@ class AssetPages internal constructor(
         asset: Long,
         other: Long,
     ): SaveOutcome<Preview> {
+        val kept = assetsRead.asset(asset)?.symbol.orEmpty()
         val note =
             assetsRead.asset(other)?.let { gone ->
                 val held = gone.holdings.map { it.account.name }
                 val where = if (held.isEmpty()) "no account of ours" else held.joinToString()
-                "${gone.symbol} is held by $where. Its amounts, names and codes move here. This can be undone on this page."
+                "${gone.symbol} is held by $where. Its amounts, names and codes move here. This can be undone on the page of $kept."
             }
         return saving.preview("Merge", request(Edit.Merge(other, asset)), note.orEmpty())
     }

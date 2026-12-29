@@ -41,6 +41,7 @@ import com.moneymanager.ui.components.TextAction
 import com.moneymanager.ui.components.TextInput
 import com.moneymanager.ui.components.WorkingOut
 import com.moneymanager.ui.components.rememberAsking
+import com.moneymanager.ui.foundation.LocalBackgroundAsking
 import com.moneymanager.ui.foundation.PageRead
 import com.moneymanager.ui.foundation.PaneScope
 import com.moneymanager.ui.foundation.ReadContent
@@ -60,6 +61,8 @@ internal fun PaneScope.AssetPane(
 ) {
     val result by read(pages, ref) { pages.assets.page(ref.asset) }
     val asking = rememberAsking(ref)
+    // Merging takes long enough that nobody should have to stay on the page for it.
+    val merging = LocalBackgroundAsking.current ?: asking
     var dialog by remember(ref) { mutableStateOf<AssetDialog?>(null) }
     ReadContent(result) { page ->
         if (page == null) {
@@ -108,14 +111,14 @@ internal fun PaneScope.AssetPane(
                             open(TransactionListRef(TransactionFilter(asset = AssetKey.Linked(id))))
                         },
                     )
-                    TextAction(PageAction("Merge with…", writes = true) { dialog = AssetDialog.MERGE })
+                    TextAction(PageAction("Merge with…", !merging.busy, writes = true) { dialog = AssetDialog.MERGE })
                     if (page.deletable) {
                         TextAction(PageAction("Delete", writes = true) { asking.ask(onSaved = ::close) { pages.assets.delete(id) } })
                     }
                 }
             }
         }
-        dialog?.let { AssetDialogs(pages, page, it, asking) { dialog = null } }
+        dialog?.let { AssetDialogs(pages, page, it, asking, merging) { dialog = null } }
     }
 }
 
@@ -192,6 +195,7 @@ private fun PaneScope.AssetDialogs(
     page: AssetPage,
     dialog: AssetDialog,
     asking: Asking,
+    merging: Asking,
     onClose: () -> Unit,
 ) {
     val result by read(pages, dialog) { if (dialog == AssetDialog.MERGE) pages.assets.others(page.id) else emptyList() }
@@ -211,7 +215,9 @@ private fun PaneScope.AssetDialogs(
 
         AssetDialog.MERGE -> {
             ChooseDialog("Merge ${page.symbol} with", "Asset", "Merge…", options, onClose) { other ->
-                if (other != null) asking.ask { pages.assets.merge(page.id, other.id) }
+                if (other != null) {
+                    merging.ask(title = "Merge ${other.name} into ${page.symbol}") { pages.assets.merge(page.id, other.id) }
+                }
             }
         }
     }
