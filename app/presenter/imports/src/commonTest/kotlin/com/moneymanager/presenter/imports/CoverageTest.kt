@@ -507,4 +507,9 @@ class CoverageOfDatabaseTest {
             assertEquals(download.reaches, row.stretches.single().to)
             assertEquals("Bank", row.download)
         }
+
+    @Test
+    fun a_gap_across_years_includes_both_years() {
+        assertEquals("December 2025 to February 2026", periodText(CoverageGap(date("2025-12-01"), date("2026-02-28"))))
+    }
 }

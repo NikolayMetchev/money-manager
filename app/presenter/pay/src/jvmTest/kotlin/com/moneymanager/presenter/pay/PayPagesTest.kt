@@ -239,4 +239,11 @@ class PayPagesTest {
             assertTrue("month | 2" in page)
             assertTrue("line | HMRC | GBP | 100 | Income tax | Tax" in page)
         }
+
+    @Test
+    fun `restoring a missing annual document explains why it cannot be read`() =
+        payLedger {
+            val outcome = pages.readYearAsPdfSays("Unknown employer", payDay(1))
+            assertEquals("There is no document any more", assertIs<SaveOutcome.Refused>(outcome).reason)
+        }
 }

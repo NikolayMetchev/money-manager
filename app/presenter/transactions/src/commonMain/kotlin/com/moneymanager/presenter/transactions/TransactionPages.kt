@@ -359,12 +359,10 @@ class TransactionPages(
             if (report.status == RequestStatus.READY && id == null && !changesExisting) {
                 val confirmed = preview.confirm()
                 // Nobody is asked, so what was saved meanwhile only means working it out again.
-                if (confirmed.status == RequestStatus.STALE && tries < NEW_PAYMENT_TRIES) {
-                    outcome(request, ids, tries + 1)
-                } else if (confirmed.status == RequestStatus.SAVED) {
-                    saved(confirmed.transactionsMade.singleOrNull())
-                } else {
-                    SaveOutcome.Refused(confirmed.saveRefusal(afterConfirmation = true))
+                when {
+                    confirmed.status == RequestStatus.STALE && tries < NEW_PAYMENT_TRIES -> outcome(request, ids, tries + 1)
+                    confirmed.status == RequestStatus.SAVED -> saved(confirmed.transactionsMade.singleOrNull())
+                    else -> SaveOutcome.Refused(confirmed.saveRefusal(afterConfirmation = true))
                 }
             } else {
                 preview.saveOutcome(dispatcher, preview = ::consequences, saved = { saved(id ?: it.transactionsMade.singleOrNull()) })

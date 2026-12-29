@@ -199,6 +199,9 @@ class SetupPagesTest {
             pages.assets.add("CHF", "Swiss franc", AssetKind.CURRENCY).agreed()
             val franc = assertNotNull(pages.assets.named("CHF"))
             pages.assets.setDecimals(franc, 2).agreed()
+            val symbol = assertNotNull(pages.assets.page(franc)).symbols.single()
+            pages.assets.showAs(franc, symbol).agreed()
+            assertEquals(symbol.value, assertNotNull(pages.assets.page(franc)).symbol)
             pages.assets.add("FRANC", "", AssetKind.PROPERTY).agreed()
             val other = assertNotNull(pages.assets.named("FRANC"))
 

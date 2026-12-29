@@ -117,6 +117,8 @@ class FromFileTest {
             val typed = secondMonth()
             assertEquals("1,000.00", typed.gross?.number)
             assertTrue(typed.correctable)
+            val restore = assertIs<SaveOutcome.Refused>(pages.readAsPdfSays(typed.transaction))
+            assertTrue(restore.reason.contains("Without what was typed", ignoreCase = true))
 
             val again = pages.correct(typed.transaction).single()
             val changed = again.copy(lines = again.lines.map { if (it.description == "Salary") it.copy(amount = "2,000.00") else it })

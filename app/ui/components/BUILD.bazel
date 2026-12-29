@@ -99,6 +99,7 @@ kmp_test(
         "@maven_kmp//:androidx_compose_runtime",
         "@maven_kmp//:compose_foundation",
         "@maven_kmp//:compose_foundation_layout_desktop",
+        "@maven_kmp//:compose_material3_desktop",
         "@maven_kmp//:compose_ui_desktop",
         "@maven_kmp//:compose_ui_test_desktop",
         "@maven_kmp//:kotlinx_datetime",

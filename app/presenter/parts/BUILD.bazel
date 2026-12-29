@@ -47,6 +47,7 @@ kmp_test(
         "js",
     ],
     deps = [
+        "//app/importengineapi",
         "//bazel/kmp/deps:kotlin_test",
         "//utils/bigdecimal",
         "//utils/credentialvault",

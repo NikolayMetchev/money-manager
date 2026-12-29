@@ -34,7 +34,7 @@ class ComparisonPagesTest {
             assertIs<SaveOutcome.Saved<Preview>>(outcome.confirm())
         } else {
             assertEquals(
-                SaveOutcome.Saved<Preview>(),
+                SaveOutcome.Saved(),
                 outcome,
             )
         }
@@ -240,4 +240,18 @@ class ComparisonPagesTest {
         assertNull(suggestedAccount("Coinbase", ours))
         assertNull(suggestedAccount("Kraken", ours))
     }
+
+    @Test
+    fun `an unlinked account can be marked as none of ours`() =
+        pages(BANK, koinly(payment("2026-03-05", "Shop", "8").renamed("Other wallet"))) { pages, _ ->
+            val name =
+                pages
+                    .page()
+                    .whose
+                    .single()
+                    .name
+            confirm(pages.noneOfOurs(KOINLY, name))
+            assertTrue(pages.page().whose.none { it.name == name })
+            assertTrue(pages.page().links.any { it.name == name && it.account == null })
+        }
 }

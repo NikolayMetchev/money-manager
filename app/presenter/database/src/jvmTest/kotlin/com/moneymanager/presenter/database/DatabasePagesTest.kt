@@ -9,7 +9,6 @@ import com.moneymanager.database.FileLedgerStore
 import com.moneymanager.database.ownCheck
 import com.moneymanager.presenter.checks.OwnCheck
 import com.moneymanager.presenter.core.DeviceMemory
-import com.moneymanager.presenter.parts.Preview
 import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.setup.SetupPage
 import com.moneymanager.presenter.status.CloudPages
@@ -159,7 +158,7 @@ class DatabasePagesTest {
             assertEquals("A newer copy is in the cloud.", pages.tidyUp())
 
             val copy = computer.path("copy")
-            assertEquals(SaveOutcome.Saved<Preview>(), pages.saveCopy(copy))
+            assertEquals(SaveOutcome.Saved(), pages.saveCopy(copy))
             assertEquals(Opened.Done, computer.list.switchTo(copy))
             assertFalse("·  0 transactions" in computer.card().card().holds)
         }
@@ -181,7 +180,7 @@ class DatabasePagesTest {
             computer.databases.create(computer.path("money"))
             val other = computer.list.list().single { !it.isOpen }
 
-            assertEquals(SaveOutcome.Saved<Preview>(), computer.list.forget(other))
+            assertEquals(SaveOutcome.Saved(), computer.list.forget(other))
 
             assertEquals(listOf("money"), computer.list.list().map { it.name })
             assertTrue(computer.folder.resolve("try.db").exists())
@@ -198,7 +197,7 @@ class DatabasePagesTest {
             assertIs<SaveOutcome.Refused>(computer.list.delete(other, "money"))
             assertTrue(computer.folder.resolve("try.db").exists())
 
-            assertEquals(SaveOutcome.Saved<Preview>(), computer.list.delete(other, "try"))
+            assertEquals(SaveOutcome.Saved(), computer.list.delete(other, "try"))
             assertFalse(computer.folder.resolve("try.db").exists())
             assertEquals(listOf("money"), computer.list.list().map { it.name })
         }
@@ -234,7 +233,7 @@ class DatabasePagesTest {
             val gone = computer.list.list().single { it.missing }
             assertContains(gone.says, "not found")
 
-            assertEquals(SaveOutcome.Saved<Preview>(), computer.list.find(gone, computer.path("moved")))
+            assertEquals(SaveOutcome.Saved(), computer.list.find(gone, computer.path("moved")))
 
             assertEquals(listOf("money", "moved"), computer.list.list().map { it.name })
         }
@@ -294,7 +293,7 @@ class DatabasePagesTest {
 
             assertEquals("1 connection, 1 Google account", card.holds)
             assertEquals(listOf("Monzo"), card.connections)
-            assertEquals(SaveOutcome.Saved<Preview>(), pages.lock())
+            assertEquals(SaveOutcome.Saved(), pages.lock())
             assertEquals("Locked", pages.card(vault.state.value).stands)
             assertEquals(null, pages.card(vault.state.value).holds)
         }
@@ -306,12 +305,16 @@ class DatabasePagesTest {
             val pages = CredentialsPages(vault)
             vault.create(checkNotNull(vault.defaultPath()), TEST_VAULT_PASSWORD)
 
-            assertEquals(SaveOutcome.Saved<Preview>(), pages.changePassword("another one"))
-            assertEquals(SaveOutcome.Saved<Preview>(), pages.move("/test/moved.credentials"))
+            val empty = assertIs<SaveOutcome.Refused>(pages.changePassword(""))
+            assertEquals("Password must not be empty", empty.reason)
+            assertEquals(SaveOutcome.Saved(), pages.changePassword("another one"))
+            assertEquals(SaveOutcome.Saved(), pages.move("/test/moved.credentials"))
             vault.lock()
+            val locked = assertIs<SaveOutcome.Refused>(pages.changePassword("unavailable"))
+            assertEquals("The credentials file stays locked, so nothing was changed", locked.reason)
 
             assertIs<SaveOutcome.Refused>(pages.useAnother("/test/moved.credentials", TEST_VAULT_PASSWORD))
-            assertEquals(SaveOutcome.Saved<Preview>(), pages.useAnother("/test/moved.credentials", "another one"))
+            assertEquals(SaveOutcome.Saved(), pages.useAnother("/test/moved.credentials", "another one"))
         }
 
     @Test
@@ -324,11 +327,11 @@ class DatabasePagesTest {
             assertTrue(pages.canTurnOnBackup)
             assertEquals(BackupState.Off, pages.backupState?.value)
 
-            assertEquals(SaveOutcome.Saved<Preview>(), pages.turnOnBackup())
-            assertEquals(SaveOutcome.Saved<Preview>(), pages.backUpNow())
-            assertEquals(SaveOutcome.Saved<Preview>(), pages.signInToBackup())
+            assertEquals(SaveOutcome.Saved(), pages.turnOnBackup())
+            assertEquals(SaveOutcome.Saved(), pages.backUpNow())
+            assertEquals(SaveOutcome.Saved(), pages.signInToBackup())
             assertEquals(BackupState.UpToDate(), pages.backupState?.value)
-            assertEquals(SaveOutcome.Saved<Preview>(), pages.turnOffBackup())
+            assertEquals(SaveOutcome.Saved(), pages.turnOffBackup())
 
             assertEquals(BackupState.Off, pages.backupState?.value)
             assertFalse(CredentialsPages(vault).canTurnOnBackup)
