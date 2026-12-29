@@ -3,11 +3,15 @@
 package com.moneymanager.ui
 
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.moneymanager.presenter.wizard.NamedPlaces
+import com.moneymanager.session.REVIEW_RULES
 import com.moneymanager.test.database.testLedgers
 import com.moneymanager.test.di.seedRulesReview
 import com.moneymanager.test.di.testAppParams
@@ -27,7 +31,7 @@ private const val SLOW = 20_000L
 /** What the app shows before there is a database. */
 class StartScreenContentTest {
     @Test
-    fun `a matching rules report can be deferred reopened and accepted`() {
+    fun `a matching rules report opens in To do and blocks navigation until accepted`() {
         val ledgers = testLedgers()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val app =
@@ -44,16 +48,18 @@ class StartScreenContentTest {
                 fun see(text: String) = waitUntil(timeoutMillis = SLOW) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
                 setContent { AppContent(app, start) }
-                // The report is offered beside the pages once the check behind them is done, not put in their place.
-                see("Review the updated matching rules")
-                onNodeWithText("Review the updated matching rules").performClick()
+                waitUntil(timeoutMillis = SLOW) { app.databases.rulesReview.value != null }
                 see("Money Manager has improved")
-                onNodeWithText("Not now").performClick()
-                see("Review the updated matching rules")
-                onNodeWithText("Review the updated matching rules").performClick()
-                see("Accept")
+                onNodeWithText("To do").assertIsSelected()
+                onNodeWithText("Accounts").assertIsNotEnabled()
+                onNodeWithText("Search").assertIsNotEnabled()
+                onNodeWithText(REVIEW_RULES).assertDoesNotExist()
+                onNodeWithText("Not now").assertDoesNotExist()
+                onNodeWithText("Review the updated matching rules").assertDoesNotExist()
                 onNodeWithText("Accept").performClick()
                 waitUntil(timeoutMillis = SLOW) { app.databases.rulesReview.value == null }
+                onNodeWithText("Money Manager has improved").assertDoesNotExist()
+                onNodeWithText("Search").assertIsEnabled()
                 assertNull(
                     app.databases.current.value
                         ?.writeLock,

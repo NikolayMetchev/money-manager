@@ -97,6 +97,7 @@ fun ReportDetails(
     back: PageAction? = null,
     open: ((PageRef) -> Unit)? = null,
     close: (() -> Unit)? = null,
+    showDismiss: Boolean = true,
 ) {
     PageHeading(view.title, facts = listOf(view.subtitle).filter { it.isNotEmpty() }, back = back)
     Verdict(if (view.needs) Standing.DIFFERS else Standing.AGREES, view.verdict)
@@ -105,13 +106,15 @@ fun ReportDetails(
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         view.confirm?.let { PrimaryButton(it) }
         view.undo?.let { TextAction(it) }
-        val dismiss = view.dismiss
-        TextAction(
-            PageAction(dismiss.label) {
-                dismiss.run()
-                close?.invoke()
-            },
-        )
+        if (showDismiss) {
+            val dismiss = view.dismiss
+            TextAction(
+                PageAction(dismiss.label) {
+                    dismiss.run()
+                    close?.invoke()
+                },
+            )
+        }
     }
     for (question in view.questions) {
         Section(question.title) {

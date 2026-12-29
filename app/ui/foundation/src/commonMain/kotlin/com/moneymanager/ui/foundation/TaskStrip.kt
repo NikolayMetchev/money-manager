@@ -39,6 +39,7 @@ private const val FINISHED_SHOWN = 2
 internal fun TaskStrip(
     manager: TaskManager,
     modifier: Modifier = Modifier,
+    interactive: Boolean = true,
     /** What a finished task's message leads to, if anything. */
     leadsTo: (Long) -> PageAction? = { null },
 ) {
@@ -64,9 +65,10 @@ internal fun TaskStrip(
                 val children = tasks.filter { it.parentId == task.id }
                 if (task.isRunning) {
                     val elapsed = remember(task.id, seconds) { formatElapsedTime(task.elapsed()) }
-                    RunningTask(task, children, elapsed) { manager.cancel(task.id) }
+                    RunningTask(task, children, elapsed, onStop = if (interactive) ({ manager.cancel(task.id) }) else null)
                 } else {
-                    FinishedTask(task, leadsTo(task.id)) { dismissed = dismissed + task.id }
+                    val dismiss = if (interactive) PageAction("Dismiss") { dismissed = dismissed + task.id } else null
+                    FinishedTask(task, if (interactive) leadsTo(task.id) else null, dismiss)
                 }
                 children.filter { it.status == TaskStatus.FAILED }.forEach {
                     Verdict(Standing.DIFFERS, it.title, reason = it.progress.detail)
@@ -82,9 +84,13 @@ private fun RunningTask(
     task: TaskState,
     children: List<TaskState>,
     elapsed: String,
-    onStop: () -> Unit,
+    onStop: (() -> Unit)?,
 ) {
-    Loading(what = "${task.title}: ${task.progress.detail}", done = task.progress.fraction, stop = PageAction("Stop", run = onStop))
+    Loading(
+        what = "${task.title}: ${task.progress.detail}",
+        done = task.progress.fraction,
+        stop = onStop?.let { PageAction("Stop", run = it) },
+    )
     val done = if (children.isEmpty()) "" else "  ·  ${children.count { !it.isRunning }} of ${children.size} done"
     Words("Elapsed $elapsed$done", style = Theme.type.small, color = Theme.colours.quiet)
     children.filter { it.isRunning }.forEach {
@@ -96,9 +102,8 @@ private fun RunningTask(
 private fun FinishedTask(
     task: TaskState,
     leads: PageAction?,
-    onDismiss: () -> Unit,
+    dismiss: PageAction?,
 ) {
-    val dismiss = PageAction("Dismiss", run = onDismiss)
     val took = "Took ${formatElapsedTime(task.elapsed())}"
     if (task.status == TaskStatus.FAILED) {
         Verdict(Standing.DIFFERS, task.title, reason = "${task.progress.detail}  ·  $took", actions = listOfNotNull(leads, dismiss))

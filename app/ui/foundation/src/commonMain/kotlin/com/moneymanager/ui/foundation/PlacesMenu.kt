@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -30,6 +31,7 @@ import com.moneymanager.ui.components.icon
 import com.moneymanager.ui.components.touchable
 
 private const val PLACES_WIDTH = 170
+private const val DIMMED_PLACE_ALPHA = 0.38f
 
 /** The places down the side of a window, or those behind "More" on a small screen. */
 @Composable
@@ -41,11 +43,19 @@ internal fun PlacesList(
     onChoose: (Place) -> Unit,
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
+    only: Place? = null,
 ) {
     Column(modifier.verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) {
-        PlaceRow(name = "Search", icon = Icon.SEARCH, chosen = searching, role = Role.Button, onClick = onSearch)
+        PlaceRow(name = "Search", icon = Icon.SEARCH, chosen = searching, role = Role.Button, enabled = only == null, onClick = onSearch)
         places.forEach { place ->
-            PlaceRow(place.title, place.icon, !searching && place == chosen, Role.Tab, counts[place]) { onChoose(place) }
+            PlaceRow(
+                place.title,
+                place.icon,
+                !searching && place == chosen,
+                Role.Tab,
+                counts[place],
+                enabled = only == null || only == place,
+            ) { onChoose(place) }
         }
     }
 }
@@ -57,13 +67,15 @@ private fun PlaceRow(
     chosen: Boolean,
     role: Role,
     count: Int? = null,
+    enabled: Boolean,
     onClick: () -> Unit,
 ) {
     Row(
         Modifier
             .width(with(LocalDensity.current) { PLACES_WIDTH.sp.toDp() })
+            .alpha(if (enabled) 1f else DIMMED_PLACE_ALPHA)
             .background(if (chosen) Theme.colours.chosen else Color.Transparent)
-            .selectable(selected = chosen, role = role, onClick = onClick)
+            .selectable(selected = chosen, enabled = enabled, role = role, onClick = onClick)
             .touchable(36.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -82,6 +94,7 @@ internal fun PlacesBar(
     more: Boolean,
     counts: Map<Place, Int>,
     onChoose: (Place) -> Unit,
+    only: Place? = null,
     onMore: () -> Unit,
 ) {
     // Its names stay small in large type, as there are five of them (docs/v2/design/ui/look.md).
@@ -90,9 +103,10 @@ internal fun PlacesBar(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             Place.entries.filter { it.onSmallScreens }.forEach { place ->
                 val count = counts[place]?.takeIf { it > 0 }?.let { " $it" }.orEmpty()
-                PlaceTab(place.title + count, place.icon, !more && chosen == place) { onChoose(place) }
+                val enabled = only == null || only == place
+                PlaceTab(place.title + count, place.icon, !more && chosen == place, enabled) { onChoose(place) }
             }
-            PlaceTab("More", Icon.MORE, more || !chosen.onSmallScreens, onMore)
+            PlaceTab("More", Icon.MORE, more || !chosen.onSmallScreens, enabled = only == null, onClick = onMore)
         }
     }
 }
@@ -102,12 +116,14 @@ private fun PlaceTab(
     name: String,
     icon: Icon,
     chosen: Boolean,
+    enabled: Boolean,
     onClick: () -> Unit,
 ) {
     Column(
         Modifier
+            .alpha(if (enabled) 1f else DIMMED_PLACE_ALPHA)
             .background(if (chosen) Theme.colours.chosen else Color.Transparent)
-            .selectable(selected = chosen, role = Role.Tab, onClick = onClick)
+            .selectable(selected = chosen, enabled = enabled, role = Role.Tab, onClick = onClick)
             .heightIn(min = 48.dp)
             .padding(horizontal = 5.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

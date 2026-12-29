@@ -79,6 +79,7 @@ fun AppFrame(
     header: @Composable () -> Unit = {},
     onOpen: (Place) -> Unit = {},
     drops: @Composable (show: (PageRef) -> Unit) -> Modifier = { Modifier },
+    required: RequiredPlace? = null,
 ) {
     var navigation by remember(opensWith) { mutableStateOf(Navigation(Location(opensWith))) }
     var more by remember { mutableStateOf(false) }
@@ -101,6 +102,7 @@ fun AppFrame(
     }
 
     fun moveTo(next: Navigation<Location>) {
+        if (required != null) return
         if (navigation.current.place != next.current.place) onOpen(next.current.place)
         navigation = next
         more = false
@@ -113,7 +115,7 @@ fun AppFrame(
     fun forward() = moveTo(navigation.forward())
 
     // The device's own way back, such as a phone's button. With nowhere to go it is left to the device, which leaves the app.
-    SystemBack(enabled = more || navigation.canGoBack, back = ::back)
+    SystemBack(enabled = required == null && (more || navigation.canGoBack), back = ::back)
 
     fun goTo(place: Place) = moveTo(navigation.open(Location(place)))
 
@@ -130,9 +132,10 @@ fun AppFrame(
         moveTo(navigation.open(if (at < 0) here.opened(here.path.size, SearchRef) else here.copy(path = here.path.take(at + 1))))
     }
 
-    val location = navigation.current
-    val searching = !more && SearchRef in location.path
-    val content: @Composable (Modifier) -> Unit = { modifier ->
+    val location = required?.let { Location(it.place) } ?: navigation.current
+    val showMore = required == null && more
+    val searching = !showMore && SearchRef in location.path
+    val pageContent: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier) {
             // Search ignores whose things are shown, and so does what is opened from it.
             val filtered =
@@ -176,6 +179,10 @@ fun AppFrame(
         }
     }
 
+    val content: @Composable (Modifier) -> Unit = { modifier ->
+        if (required == null) pageContent(modifier) else Box(modifier) { required.content() }
+    }
+
     MoneyTheme(appearance) {
         // Keys reach the frame only while something in it has the focus, which the page that had it may have taken
         // along. Asked inside the theme, which composes what it holds late, so that what takes the focus is there.
@@ -183,29 +190,29 @@ fun AppFrame(
             if (!focused) focus.requestFocus()
         }
         // What is dropped is shown beside the list of the place where one is, and going back returns there.
-        val dropped = drops { ref -> moveTo(navigation.open(navigation.current.opened(0, ref))) }
-        val asking = tasks?.let { rememberBackgroundAsking(it) }
+        val dropped = if (required == null) drops { ref -> moveTo(navigation.open(navigation.current.opened(0, ref))) } else Modifier
+        val asking = tasks?.takeIf { required == null }?.let { rememberBackgroundAsking(it) }
         CompositionLocalProvider(LocalBackgroundAsking provides asking) {
             Surface(
                 Modifier
                     .fillMaxSize()
                     .then(dropped)
                     .mouseButtonNavigation(onBack = ::back, onForward = ::forward)
-                    .onPreviewKeyEvent { it.navigates(::back, ::forward) || it.searches(::search) }
+                    .onPreviewKeyEvent { required == null && (it.navigates(::back, ::forward) || it.searches(::search)) }
                     .onFocusChanged { focused = it.hasFocus }
                     .focusRequester(focus)
                     .focusable(),
             ) {
-                screens.forEach { it.overlay()?.invoke() }
+                if (required == null) screens.forEach { it.overlay()?.invoke() }
                 if (Theme.smallScreen) {
                     Column {
                         header()
                         Box(Modifier.weight(1f)) {
-                            if (more) {
+                            if (showMore) {
                                 PlacesList(
                                     Place.entries.filterNot { it.onSmallScreens },
                                     location.place,
-                                    searching,
+                                    searching = false,
                                     counts,
                                     ::goTo,
                                     ::search,
@@ -214,19 +221,19 @@ fun AppFrame(
                                 content(Modifier.fillMaxSize())
                             }
                         }
-                        if (tasks != null) TaskStrip(tasks, leadsTo = ::seeTask)
+                        if (tasks != null) TaskStrip(tasks, interactive = required == null, leadsTo = ::seeTask)
                         Rule()
-                        PlacesBar(location.place, more, counts, ::goTo) { more = !more }
+                        PlacesBar(location.place, showMore, counts, ::goTo, only = required?.place) { more = !more }
                     }
                 } else {
                     Column {
                         header()
                         Row(Modifier.weight(1f)) {
-                            PlacesList(Place.entries, location.place, searching, counts, ::goTo, ::search)
+                            PlacesList(Place.entries, location.place, searching, counts, ::goTo, ::search, only = required?.place)
                             UprightRule()
                             content(Modifier.weight(1f))
                         }
-                        if (tasks != null) TaskStrip(tasks, leadsTo = ::seeTask)
+                        if (tasks != null) TaskStrip(tasks, interactive = required == null, leadsTo = ::seeTask)
                     }
                 }
             }
