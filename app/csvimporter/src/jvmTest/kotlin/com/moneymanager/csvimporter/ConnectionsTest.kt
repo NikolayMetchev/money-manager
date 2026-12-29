@@ -2,12 +2,19 @@ package com.moneymanager.csvimporter
 
 import com.moneymanager.apiimporter.Connections
 import com.moneymanager.apiimporter.MissingSecretException
+import com.moneymanager.builtin.builtInStrategies
+import com.moneymanager.credentialvault.StoredApiCredential
 import com.moneymanager.credentialvault.bundleOrNull
 import com.moneymanager.credentialvault.testing.TEST_VAULT_PASSWORD
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault
 import com.moneymanager.database.withInMemoryLedger
 import com.moneymanager.importer.saveImportStrategy
+import com.moneymanager.test.database.withTestLedger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -58,6 +65,44 @@ class ConnectionsTest {
                 )
             }
         }
+
+    @Test
+    fun `a new database gets the built-in strategy of a saved login`() =
+        runTest {
+            val vault = unlockedCredentialVault()
+            val builtIn = builtInStrategies.first { it.api != null }
+            withInMemoryLedger { database ->
+                vault.update("Save") { bundle ->
+                    bundle
+                        .withApiCredential(saved(builtIn.name, "Mine"))
+                        .withApiCredential(saved("No Such Bank", "Theirs"))
+                }
+                val connections = Connections(database, vault)
+                assertEquals(listOf("Mine"), connections.restore().map { it.name })
+                assertEquals(listOf(builtIn.name), connections.list().map { it.strategy.name })
+                assertEquals(emptyList(), connections.restore())
+            }
+        }
+
+    @Test
+    fun `restores made at the same moment take turns`() =
+        runTest {
+            val vault = unlockedCredentialVault()
+            val names = builtInStrategies.filter { it.api != null }.map { it.name }
+            vault.update("Save") { bundle -> names.fold(bundle) { all, name -> all.withApiCredential(saved(name, name)) } }
+            withTestLedger { ledger ->
+                val restored =
+                    withContext(Dispatchers.Default) {
+                        List(8) { async { Connections(ledger.database, vault).restore() } }.awaitAll()
+                    }
+                assertEquals(names.size, restored.sumOf { it.size })
+            }
+        }
+
+    private fun saved(
+        strategy: String,
+        name: String,
+    ) = StoredApiCredential(strategyName = strategy, token = "", createdAtEpochMillis = 1, connectionName = name)
 
     @Test
     fun `a connection name cannot move to another provider`() =

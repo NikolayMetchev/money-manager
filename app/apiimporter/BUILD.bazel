@@ -45,6 +45,7 @@ kmp_library(
         "//app/importengineapi",
         "//app/importer",
         "//app/model/core",
+        "//app/strategies",
         "//app/tasks",
         "//utils/credentialvault",
         "//utils/httpclient",

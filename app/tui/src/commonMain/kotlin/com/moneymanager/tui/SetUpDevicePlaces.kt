@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.jakewharton.mosaic.ui.Color
+import com.moneymanager.credentialvault.VaultState
 import com.moneymanager.files.expandTilde
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.core.Place
@@ -320,7 +321,16 @@ internal fun CredentialsPlace(
 @Composable
 internal fun WizardPlace(scope: PlaceScope) {
     val wizard = scope.pages.wizard
-    val read = read(scope.pages.ledger, WizardRef) { wizard.wizard() }
+    val connections = scope.pages.setupPages.connections
+    val vault = connections?.vaultState?.collectAsState()?.value
+    val read =
+        read(scope.pages.ledger, WizardRef, vault) {
+            // Before the steps are chosen: the connections that an open credentials file knows bring one with them.
+            if (!scope.locked) {
+                val _ = connections?.restore()
+            }
+            wizard.wizard(credentialsFile = vault is VaultState.Locked || vault is VaultState.Unlocked)
+        }
     val value = read.value
     val lines =
         if (value == null) {

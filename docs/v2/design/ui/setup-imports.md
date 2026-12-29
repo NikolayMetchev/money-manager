@@ -110,7 +110,8 @@ A connection is one login. Its secrets are in the [credentials file](setup-datab
 - **It says how the last download went,** and why it failed, without secrets.
 - **"Download now"** is the same as in [Sources](sources.md), with its report.
 - **Removing one forgets its secrets.** What it downloaded stays, and says which connection it came from.
-- **A database that is new on this device** finds its connections again when the credentials file is unlocked.
+- **A database that is new on this device** finds its connections again when the credentials file is unlocked, adding the
+  built-in strategy of one that isn't there yet.
 
 ### Folders
 

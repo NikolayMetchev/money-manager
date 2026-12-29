@@ -88,7 +88,7 @@ On a phone:
 | 2. Strategies | Those the person [shares between devices](../database/strategies.md#the-library-in-the-cloud), then published ones, with currencies and locations | |
 | 3. Defaults | The currency and the location | |
 | 4. Folders | Where statements are found | |
-| 5. Connections | Logins | If no installed strategy downloads, or this device can't |
+| 5. Connections | Logins | If no installed strategy downloads and there is no credentials file, or this device can't. An open file's connections are made again |
 | 6. Copy in the cloud | A name and a password, so that other devices can have the database | Where there is no cloud, or the database has a copy |
 
 - **Each step is the page that [Set-up](setup.md) has for it,** with a sentence about why it matters. The wizard has no pages or
