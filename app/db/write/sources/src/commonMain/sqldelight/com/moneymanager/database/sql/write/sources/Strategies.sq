@@ -38,7 +38,8 @@ INSERT INTO download_connection (source_id, connection_id) VALUES (?, ?);
 
 saveLibraryBaseline:
 INSERT INTO strategy_library_baseline (name, checksum) VALUES (?, ?)
-ON CONFLICT (name) DO UPDATE SET checksum = excluded.checksum;
+ON CONFLICT (name) DO UPDATE SET checksum = excluded.checksum
+WHERE strategy_library_baseline.checksum <> excluded.checksum;
 
 forgetLibraryBaseline:
 DELETE FROM strategy_library_baseline WHERE name = ?;

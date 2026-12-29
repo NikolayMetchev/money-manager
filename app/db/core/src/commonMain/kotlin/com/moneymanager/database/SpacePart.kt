@@ -58,7 +58,7 @@ suspend fun Ledger.spaceUsed(): List<Pair<SpacePart, Long>>? =
     }.getOrNull()
 
 /** Gives back the space that isn't used, in place. A lock refuses it like any write. */
-suspend fun Ledger.tidyUp() = compactLedger(gate.driver)
+suspend fun Ledger.tidyUp() = gate.compact()
 
 /** Writes a copy of the whole database to [location], in the place of what is there. It can't be this database. */
 suspend fun Ledger.saveCopy(location: String) {

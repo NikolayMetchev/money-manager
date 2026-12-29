@@ -18,15 +18,20 @@ import kotlinx.coroutines.withContext
 
 /**
  * Previews a request: the same work as [applyRequest], rolled back, so the report is exactly what confirming saves. Nothing
- * is held while a person looks at it, except the database's mark.
+ * is held while a person looks at it, except the database's mark. [keep] writes accompanying metadata in both
+ * transactions, so it can be replayed with the request.
  */
-suspend fun LedgerDatabase.previewRequest(request: ImportRequest): ImportPreview {
+suspend fun LedgerDatabase.previewRequest(
+    request: ImportRequest,
+    keep: suspend () -> Unit = {},
+): ImportPreview {
     val [prepared, identities] = step("Checking what was read") { prepared(request).let { it to it.identities() } }
     return withContext(RequestChange()) {
         this@previewRequest.transactionWithResult {
             val mark = this@previewRequest.mark()
             val report = this@previewRequest.run(prepared, identities, RequestStatus.READY)
-            rollback(ImportPreview(report) { this@previewRequest.saved(prepared, identities, mark) })
+            if (report.status == RequestStatus.READY) keep()
+            rollback(ImportPreview(report) { this@previewRequest.saved(prepared, identities, mark, keep) })
         }
     }
 }
@@ -110,13 +115,16 @@ private suspend fun LedgerDatabase.saved(
     request: ImportRequest,
     identities: Identities,
     expectedMark: String? = null,
+    keep: suspend () -> Unit = {},
 ): ImportReport =
     // Outside the transaction, so it runs on the caller's thread throughout.
     withContext(RequestChange()) {
         this@saved.transactionWithResult {
             if (expectedMark != null && this@saved.mark() != expectedMark) return@transactionWithResult staleReport()
             val report = this@saved.run(request, identities, RequestStatus.SAVED)
-            if (report.status == RequestStatus.REFUSED) rollback(report) else report
+            if (report.status == RequestStatus.REFUSED) rollback(report)
+            keep()
+            report
         }
     }
 

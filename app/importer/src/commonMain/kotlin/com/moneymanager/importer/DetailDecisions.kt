@@ -109,6 +109,6 @@ internal suspend fun <T> LedgerDatabase.decideShown(
         val change = newChange(at)
         preserveShown(about.toList(), change)
         val result = write(change)
-        shown(change)
+        keepOnlyDifferences(change)
         result
     }

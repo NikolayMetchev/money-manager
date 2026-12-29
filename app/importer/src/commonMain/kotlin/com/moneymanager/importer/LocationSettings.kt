@@ -41,7 +41,6 @@ suspend fun LedgerDatabase.saveHolidayCalendar(
         for (day in days) writes.insertWeekendDay(calendar, day)
         // A new one is used by nothing yet.
         if (existing != null) write.suggestionsQueries.outdateSuggestions()
-        write.ledgerQueries.renewMark()
         calendar
     }
 
@@ -53,14 +52,12 @@ suspend fun LedgerDatabase.removeHolidayCalendar(calendar: Long): Unit =
         val accounts = read.settingsQueries.accountNamesAt(calendar).awaitAsList()
         require(accounts.isEmpty()) { "$name is used by ${accounts.joinToString()}" }
         write.settingsQueries.deleteCalendar(calendar)
-        write.ledgerQueries.renewMark()
     }
 
 suspend fun LedgerDatabase.setLedgerDefaultCurrency(asset: Long): Unit =
     this.transaction {
         if (read.settingsQueries.defaultCurrency().awaitAsOneOrNull() != asset) {
             write.settingsQueries.setDefaultCurrency(asset)
-            write.ledgerQueries.renewMark()
         }
     }
 
@@ -69,6 +66,5 @@ suspend fun LedgerDatabase.setLedgerDefaultLocation(calendar: Long): Unit =
         if (read.settingsQueries.defaultLocation().awaitAsOneOrNull() != calendar) {
             write.settingsQueries.setDefaultLocation(calendar)
             write.suggestionsQueries.outdateSuggestions()
-            write.ledgerQueries.renewMark()
         }
     }

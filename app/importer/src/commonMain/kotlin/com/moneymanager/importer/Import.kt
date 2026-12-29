@@ -304,7 +304,6 @@ private suspend fun LedgerDatabase.write(
     }
     step("Keeping history") { this.keepFactHistory(change) }
     step("Finding suggestions") { this.keepSuggestions(worked) }
-    writes.renewMark()
     requestChange()?.waiting = false
 }
 

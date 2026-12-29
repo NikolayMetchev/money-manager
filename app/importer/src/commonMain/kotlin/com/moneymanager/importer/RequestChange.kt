@@ -124,5 +124,4 @@ private suspend fun LedgerDatabase.conclude(
     this.cleanupUnusedAssets()
     this.keepFactHistory(change)
     this.keepSuggestions(worked)
-    this.write.ledgerQueries.renewMark()
 }

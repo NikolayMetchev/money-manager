@@ -12,9 +12,14 @@ annotation class LedgerDriverAccess
  * The queries of every area over one [driver]. Those here [read]; those that write are in `app/db/writer`, which only the
  * import engine can depend on.
  */
-class LedgerDatabase(
-    @property:LedgerDriverAccess val driver: SqlDriver,
-) : SuspendingTransacter by MoneyManagerDatabase(driver) {
+class LedgerDatabase internal constructor(
+    gate: WriteGate,
+) : SuspendingTransacter by MoneyManagerDatabase(gate.driver) {
+    constructor(driver: SqlDriver) : this(WriteGate(driver))
+
+    @LedgerDriverAccess
+    val driver: SqlDriver = gate.driver
+
     @OptIn(LedgerDriverAccess::class)
     val read = ReadQueries(driver)
 }

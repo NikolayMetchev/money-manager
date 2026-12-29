@@ -25,20 +25,16 @@ suspend fun LedgerDatabase.keep(
     downloads: List<DownloadBatch> = emptyList(),
 ) {
     transaction {
-        var kept = false
         for (file in files) {
             if (read.filesQueries.fileByChecksum(file.source.value).awaitAsOneOrNull() != null) continue
             write.ledgerQueries.insertSource(file.producedAt.toString())
             val source = read.ledgerQueries.lastId().awaitAsOne()
             write.ledgerQueries.insertFile(source, file.name, file.source.value)
             write.filesQueries.insertBlob(source, file.original)
-            kept = true
         }
         for (download in downloads) {
             if (read.downloadsQueries.downloadByKey(download.batch.source.value).awaitAsOneOrNull() != null) continue
             storeDownloadContent(download)
-            kept = true
         }
-        if (kept) write.ledgerQueries.renewMark()
     }
 }

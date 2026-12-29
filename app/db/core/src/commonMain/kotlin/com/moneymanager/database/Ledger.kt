@@ -24,7 +24,7 @@ class Ledger(
     internal val gate = WriteGate(driver)
 
     /** Every read and write of the app goes through this, so [lockWrites] holds for all of them. */
-    val database: LedgerDatabase = LedgerDatabase(gate.driver)
+    val database: LedgerDatabase = LedgerDatabase(gate)
 
     /** Why nothing can be changed, or null when it can. */
     val writeLock: String? get() = gate.locked
@@ -41,7 +41,7 @@ class Ledger(
         gate.locked = null
     }
 
-    /** The random value that every write replaces, by which two copies of the database are told apart. */
+    /** The random value that each transaction changing a row replaces, by which two copies are told apart. */
     suspend fun mark(): String =
         database.read.ledgerQueries
             .mark()

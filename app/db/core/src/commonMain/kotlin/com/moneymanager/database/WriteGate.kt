@@ -4,9 +4,15 @@ import app.cash.sqldelight.SuspendingTransacter
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlPreparedStatement
+import com.moneymanager.database.sql.write.ledger.LedgerQueries
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 
 /** One statement that wrote, as it can be run again, and how many rows it changed. */
 internal class Write(
@@ -27,7 +33,7 @@ class LedgerLockedException(
  * executed, and every read one that is queried: no statement of the schema writes by returning rows.
  */
 internal class WriteGate(
-    real: SqlDriver,
+    private val real: SqlDriver,
 ) {
     private val lock = MutableStateFlow<String?>(null)
 
@@ -39,45 +45,79 @@ internal class WriteGate(
             lock.value = value
         }
 
-    /** How many statements have written, by which a copy knows that it is out of date. */
-    var writes = 0L
-        private set
+    private val written = MutableStateFlow(0L)
+
+    /** How many write statements have run, by which a copy knows that it is out of date. */
+    val writes: Long get() = written.value
 
     /** While set, is told of every statement that writes. */
     var journal: ((Write) -> Unit)? = null
 
-    val driver: SqlDriver =
-        // The browser's driver also hands out turns to transactions, which SQLDelight asks the driver it was given for.
-        if (real is SuspendingTransacter.TransactionDispatcher) Dispatching(real, real) else Gated(real)
+    val driver: SqlDriver = Gated(real)
 
-    private open inner class Gated(
+    suspend fun compact() {
+        locked?.let { throw LedgerLockedException(it) }
+        // VACUUM cannot run in a transaction and only changes the file's layout.
+        compactLedger(real)
+        written.update { it + 1 }
+    }
+
+    private inner class Gated(
         private val real: SqlDriver,
-    ) : SqlDriver by real {
+    ) : SqlDriver by real,
+        SuspendingTransacter.TransactionDispatcher {
+        private val marks = LedgerQueries(real)
+        private val markKey = object : CoroutineContext.Key<Mark> {}
+
+        override suspend fun <R> dispatch(transaction: suspend () -> R): R {
+            if (currentCoroutineContext()[markKey] != null) return transaction()
+
+            // Enter the scope before beginning the transaction so thread-bound drivers stay on the same thread.
+            val run = suspend { withContext(Mark(markKey)) { transaction() } }
+            val dispatcher = real as? SuspendingTransacter.TransactionDispatcher
+            return if (dispatcher == null) run() else dispatcher.dispatch(run)
+        }
+
         override fun execute(
             identifier: Int?,
             sql: String,
             parameters: Int,
             binders: (SqlPreparedStatement.() -> Unit)?,
-        ): QueryResult<Long> {
-            locked?.let { throw LedgerLockedException(it) }
-            val result = real.execute(identifier, sql, parameters, binders)
-            val kept = journal
-            if (kept == null) {
-                writes++
-                return result
-            }
-            return QueryResult.AsyncValue {
-                result.await().also {
-                    writes++
-                    kept(Write(identifier, sql, parameters, binders, it))
+        ): QueryResult<Long> =
+            QueryResult.AsyncValue {
+                // The browser owns one connection, so inspect its transaction only after taking our turn.
+                dispatch {
+                    locked?.let { throw LedgerLockedException(it) }
+                    val mark = checkNotNull(currentCoroutineContext()[markKey])
+                    if (real.currentTransaction() == null) {
+                        marks.transactionWithResult { executeAndMark(identifier, sql, parameters, binders, mark) }
+                    } else {
+                        executeAndMark(identifier, sql, parameters, binders, mark)
+                    }
                 }
             }
-        }
+
+        private suspend fun executeAndMark(
+            identifier: Int?,
+            sql: String,
+            parameters: Int,
+            binders: (SqlPreparedStatement.() -> Unit)?,
+            mark: Mark,
+        ): Long =
+            real.execute(identifier, sql, parameters, binders).await().also { changed ->
+                written.update { it + 1 }
+                journal?.invoke(Write(identifier, sql, parameters, binders, changed))
+                if (changed > 0 && !mark.renewed) {
+                    // Keep the mark with the write on rollback, and let SQLDelight notify listeners on commit.
+                    marks.renewMark()
+                    mark.renewed = true
+                }
+            }
     }
 
-    private inner class Dispatching(
-        real: SqlDriver,
-        dispatcher: SuspendingTransacter.TransactionDispatcher,
-    ) : Gated(real),
-        SuspendingTransacter.TransactionDispatcher by dispatcher
+    private class Mark(
+        key: CoroutineContext.Key<Mark>,
+    ) : AbstractCoroutineContextElement(key) {
+        var renewed = false
+    }
 }

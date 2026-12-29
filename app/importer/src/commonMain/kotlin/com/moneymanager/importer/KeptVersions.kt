@@ -34,7 +34,6 @@ suspend fun LedgerDatabase.dropCorrectedLine(
             loseDecision(decision, changeId, context)
         }
         decisionsWrites.deleteCorrectedLine(lineId)
-        write.ledgerQueries.renewMark()
     }
 }
 
@@ -134,7 +133,6 @@ suspend fun LedgerDatabase.eraseSourceWithHistory(
         write.sourceLifecycleQueries.unlinkSourceHistory(source)
         write.sourceLifecycleQueries.eraseSource(source)
         write.ordersQueries.removeEmptyOrders()
-        write.ledgerQueries.renewMark()
     }
 }
 
