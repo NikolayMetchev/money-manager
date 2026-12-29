@@ -5,13 +5,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.jakewharton.mosaic.ui.TextStyle
-import com.moneymanager.domain.model.AccountIdentifier
-import com.moneymanager.importengineapi.Setting
-import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.accounts.About
 import com.moneymanager.presenter.accounts.AboutLine
 import com.moneymanager.presenter.accounts.AccountPage
 import com.moneymanager.presenter.accounts.Choice
+import com.moneymanager.presenter.accounts.FactKind
 import com.moneymanager.presenter.accounts.MergeRef
 import com.moneymanager.presenter.accounts.OrderChoice
 import com.moneymanager.presenter.accounts.OrderRef
@@ -111,11 +109,12 @@ private fun PlaceScope.accountMenu(page: AccountPage) {
 
 private fun PlaceScope.addOwner(account: Long) =
     act {
-        val choices = pages.accounts.choices()
-        pickOrType("Owner", choices.people.map { it.name }, "Somebody new") { name ->
-            val known = choices.people.firstOrNull { it.name == name }
-            val fact = known?.let { TypedFact.Owner(it.id) } ?: TypedFact.NewOwner(name)
-            saving { pages.accounts.addFact(account, fact) }
+        val accounts = pages.accounts
+        val kind = FactKind.OWNER
+        val people = kind.choices(accounts.choices(), account)
+        pickOrType(kind.choiceLabel, people.map { it.name }, "Somebody new") { name ->
+            val known = people.firstOrNull { it.name == name }
+            kind.request(accounts, account, listOf(name), known)?.let { request -> saving { request.save() } }
         }
     }
 
@@ -133,117 +132,55 @@ private fun PlaceScope.worth(page: AccountPage) {
     }
 }
 
-/** What can be added to an account, by the words for its choice. */
-private enum class Kind(
-    val label: String,
-) {
-    NAME("Another name"),
-    BANK("Sort code and account number"),
-    IBAN("IBAN"),
-    CARD("Last four digits of a card"),
-    NUMBER("Account number"),
-    OWNER("Owner"),
-    FEES("Where fees go"),
-    LOCATION("Location"),
-    PATTERN("Any name like"),
-    INSTITUTION("What an institution calls it"),
-    THROUGH("Money goes through it"),
-    DETAIL("Detail"),
-}
-
 private fun PlaceScope.addFact(account: Long) =
-    pickOne("Add", Kind.entries.map { it to it.label }, null) { kind ->
+    pickOne("Add", FactKind.entries.map { it to it.label }, null) { kind ->
         val accounts = pages.accounts
         act {
-            suspend fun typed(label: String): String? = prompter.text(label, "")?.trim()?.takeIf { it.isNotEmpty() }
-
-            suspend fun fact(fact: TypedFact) = settle(accounts.addFact(account, fact))
-
-            suspend fun number(identifier: AccountIdentifier) {
-                val number = TypedFact.AccountId(identifier)
-                val holder = accounts.holder(account, number)
-                if (holder == null) {
-                    fact(number)
-                } else if (prompter.confirm("${holder.name} has it. Move it here", default = false)) {
-                    settle(accounts.move(holder.id, account, number))
-                }
-            }
             when (kind) {
-                Kind.NAME -> {
-                    typed("Another name")?.let { fact(TypedFact.Name(it)) }
-                }
-
-                Kind.BANK -> {
-                    val sort = typed("Sort code") ?: return@act
-                    val number = typed("Account number") ?: return@act
-                    val roll = prompter.text("Roll number, or nothing", "").orEmpty()
-                    number(AccountIdentifier.BankAccount(sort, number, roll.trim()))
-                }
-
-                Kind.IBAN -> {
-                    typed("IBAN")?.let { number(AccountIdentifier.Iban(it)) }
-                }
-
-                Kind.CARD -> {
-                    typed("Last four digits")?.let { number(AccountIdentifier.CardLastFour(it)) }
-                }
-
-                Kind.NUMBER -> {
-                    val scheme = typed("Kind of number") ?: return@act
-                    val number = typed("The number") ?: return@act
-                    number(AccountIdentifier.AccountNumber(scheme, number))
-                }
-
-                Kind.OWNER -> {
+                FactKind.OWNER -> {
                     addOwner(account)
                 }
 
-                Kind.FEES -> {
-                    chooseFor("Fees go to", accounts.others(account)) { saving { accounts.set(account, Setting.FeeAccount(it.id)) } }
+                FactKind.FEES, FactKind.LOCATION -> {
+                    val choices = if (kind == FactKind.FEES) accounts.others(account) else kind.choices(accounts.choices(), account)
+                    chooseFor(kind.choiceLabel, choices) { choice ->
+                        kind.request(accounts, account, emptyList(), choice)?.let { request -> saving { request.save() } }
+                    }
                 }
 
-                Kind.LOCATION -> {
-                    val choices = accounts.choices()
-                    chooseFor("Location", choices.locations) { saving { accounts.set(account, Setting.Location(it.id)) } }
-                }
-
-                Kind.PATTERN -> {
-                    addPattern(account, typed("Any name like (a pattern)") ?: return@act)
-                }
-
-                Kind.INSTITUTION -> {
-                    val institution = typed("Institution") ?: return@act
-                    val name = typed("What it calls it") ?: return@act
-                    settle(accounts.addInstitutionName(account, institution, name))
-                }
-
-                Kind.THROUGH -> {
-                    typed("How its statements write it (a pattern)")?.let { fact(TypedFact.Through(it)) }
-                }
-
-                Kind.DETAIL -> {
-                    val name = typed("Detail") ?: return@act
-                    val value = typed("Value") ?: return@act
-                    settle(accounts.set(account, Setting.Detail(name, value)))
+                else -> {
+                    val fields =
+                        kind.fields.map { field ->
+                            prompter.text(field.label, "")?.trim()?.takeIf { it.isNotEmpty() } ?: return@act
+                        }
+                    val request = kind.request(accounts, account, fields) ?: return@act
+                    val number = request.number
+                    val holder = number?.let { accounts.holder(account, it) }
+                    if (number != null && holder != null) {
+                        if (prompter.confirm("${holder.name} has it. Move it here", default = false)) {
+                            settle(accounts.move(holder.id, account, number))
+                        }
+                    } else if (kind != FactKind.PATTERN || confirmPattern(account, fields.first())) {
+                        settle(request.save())
+                    }
                 }
             }
         }
     }
 
-private suspend fun PlaceScope.addPattern(
+private suspend fun PlaceScope.confirmPattern(
     account: Long,
     pattern: String,
-) {
-    val accounts = pages.accounts
-    val examples = accounts.examples(account, pattern, through = false)
+): Boolean {
+    val examples = pages.accounts.examples(account, pattern, through = false)
     val says =
         examples.problem
             ?: (examples.lines + listOfNotNull(examples.more.takeIf { it > 0 }?.let { "and $it more" })).joinToString("; ")
     if (examples.problem != null) {
         prompter.error(says)
-    } else if (prompter.confirm("It fits: ${says.ifEmpty { "nothing yet" }}. Save it", default = true)) {
-        settle(accounts.addPattern(account, pattern))
+        return false
     }
+    return prompter.confirm("It fits: ${says.ifEmpty { "nothing yet" }}. Save it", default = true)
 }
 
 private fun PlaceScope.chooseFor(
