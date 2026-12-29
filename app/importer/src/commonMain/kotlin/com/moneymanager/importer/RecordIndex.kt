@@ -21,6 +21,7 @@ import com.moneymanager.observationmatcher.matchStep
 import com.moneymanager.observationmatcher.nameKey
 import com.moneymanager.observationmatcher.names
 import com.moneymanager.observationmatcher.ownKeys
+import com.moneymanager.observationmatcher.payerHasNoStatement
 import com.moneymanager.observationmatcher.possibleParts
 import com.moneymanager.observationmatcher.recordsFitWindow
 import com.moneymanager.observationmatcher.sizeKey
@@ -266,8 +267,9 @@ internal class Relations(
         second: Record,
     ): Boolean {
         if (first.source == second.source || !recordsFitWindow(first, second)) return false
-        if (!first.speaks) return claimedBy(first, second)
-        if (!second.speaks) return claimedBy(second, first)
+        val unstated = { side: Record -> side.payerHasNoStatement(was.statements) || side.payerHasNoStatement(now.statements) }
+        if (!first.speaks) return claimedBy(first, second, unstated)
+        if (!second.speaks) return claimedBy(second, first, unstated)
         return listOf(was, now).any {
             matchStep(first, second, it.coverage) != null || matchStep(second, first, it.coverage) != null
         } ||

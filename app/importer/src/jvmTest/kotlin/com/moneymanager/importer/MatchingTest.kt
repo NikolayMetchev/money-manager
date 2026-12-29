@@ -56,8 +56,31 @@ class MatchingTest {
             conclusion.legs.associate { it.movement.account to it.movement.amount.toString() },
         )
         val unrelated = payment("statement", "Bank", "Other", "2026-01-30", "2500").copy(id = 2)
-        assertEquals(2, match(listOf(payslip, unrelated)).size)
+        val others = payment("other statement", "Other", "Shop", "2026-01-02", "-1").copy(id = 3)
+        assertEquals(3, match(listOf(payslip, unrelated, others)).size)
+
+        // A payment reference for a name says nothing about who paid: we have no statement of it.
+        val reference = payment("statement", "Bank", "104066401EMPL", "2026-01-30", "2500").copy(id = 4)
+        // The payslip says who paid, so the reference adds no second payer.
+        assertEquals(
+            mapOf("Employer" to "-3000", "HMRC" to "500", "Bank" to "2500"),
+            conclude(match(listOf(payslip, reference)).single()).legs.associate { it.movement.account to it.movement.amount.toString() },
+        )
+        assertEquals(1, match(listOf(payslip, reference)).size)
+        // Nor does it matter that the bank takes the name for a person's.
+        val person = reference.copy(lines = reference.lines.map { it.copy(namesOwner = it.standing == Standing.Claimed) })
+        assertEquals(1, match(listOf(payslip, person)).size)
+        // A payer the payslip names comes first, and two it knows nothing of leave the payslip on its own.
+        val second = payment("savings", "Savings", "PAYER REF", "2026-01-30", "2500").copy(id = 5)
+        assertEquals(
+            listOf(listOf(1L, 2L), listOf(4L)),
+            grouped(payslip, bank, reference.copy(source = SourceKey("third"), lines = second.lines)),
+        )
+        assertEquals(3, match(listOf(payslip, reference, second)).size)
     }
+
+    private fun grouped(vararg records: Record) =
+        match(records.toList()).map { group -> group.map { it.id }.sorted() }.sortedBy { it.first() }
 
     @Test
     fun `a sweep whose fee and received amount were rounded separately matches its statement`() {

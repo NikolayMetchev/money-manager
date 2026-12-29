@@ -327,6 +327,9 @@ payment went to `CURVE*UBER`. Curve says where it sent the money next.
   cash withdrawal's fee in the payment, and its transaction history itemises the fee. Records produced at the same moment are
   neither newer, so both count, and if they disagree the event is set aside.
 
+- **A payslip says who paid.** A document that itemises a receipt, and doesn't say which account received it, replaces what
+  the receiving account's record says about the payer. A bank that calls the employer by a payment reference adds no second
+  payer.
 - **A typed fee is another amount beside the rest.** What a person typed as a fee, and the amount it is a fee of, are not a
   second account of a payment that another record claims.
 - **Once a person has said that two sides are an exchange,** what each claimed about its own asset is left out: the other

@@ -136,6 +136,9 @@ fun matchAll(
     val matched = matchSpeaking(halves, all).joiningHalves(speaking.filter { it.passesThrough })
     if (typed.isEmpty()) return matched
     val groups = matched.groups.map { it.toMutableList() }.toMutableList()
+    val statements = all.map { it.own.movement.statementKey() }.toSet()
+    val named = { _: Record -> false }
+    val open = { record: Record -> record.payerHasNoStatement(statements) }
     for (answer in typed.sortedBy { it.id }) {
         val group =
             groups.firstOrNull { group -> group.none { sameEvent(answer, it) == false } && group.any { sameEvent(answer, it) == true } }
@@ -144,9 +147,7 @@ fun matchAll(
                         group.any { !it.speaks && answer.identifiers.intersect(it.identifiers).isNotEmpty() }
                 }
                 // What only says what an amount was made of joins what a person says it is part of, and nothing else.
-                ?: groups
-                    .takeUnless { answer.onlyItemises }
-                    ?.singleOrNull { group -> group.none { sameEvent(answer, it) == false } && group.any { claimedBy(answer, it) } }
+                ?: groups.takeUnless { answer.onlyItemises }?.let { claimedGroup(answer, it, named, open) }
         if (group == null) {
             groups += mutableListOf(answer)
             continue
@@ -154,7 +155,7 @@ fun matchAll(
         group += answer
         val alone =
             groups.filter {
-                !answer.onlyItemises && it.size == 1 && it !== group && claimedBy(answer, it.single()) && !refusedBetween(it, group)
+                !answer.onlyItemises && it.size == 1 && it !== group && claimedBy(answer, it.single(), named) && !refusedBetween(it, group)
             }
         alone.firstOrNull()?.let { other ->
             group += other
@@ -165,21 +166,46 @@ fun matchAll(
 }
 
 /**
+ * The one group that has a record the answer claims. Records that name a payer the answer names, or nobody, come first: only
+ * if there are none does one whose payer we know nothing of count. Several of either kind leave the answer on its own.
+ */
+private fun claimedGroup(
+    answer: Record,
+    groups: List<MutableList<Record>>,
+    named: (Record) -> Boolean,
+    open: (Record) -> Boolean,
+): MutableList<Record>? {
+    fun claimed(payerIsOpen: (Record) -> Boolean) =
+        groups.filter { group ->
+            group.none { sameEvent(answer, it) == false } && group.any { claimedBy(answer, it, payerIsOpen) }
+        }
+    return claimed(named).ifEmpty { claimed(open) }.singleOrNull()
+}
+
+/**
  * The record speaks for an account, at about the time the answer was given for, and its own line is what the answer claims,
- * or what it claims arrived somewhere nobody knows.
+ * or what it claims arrived somewhere nobody knows. A document that itemises what it claims must also agree with the payer the
+ * record names, unless [payerIsOpen] says that the name tells nothing.
  */
 fun claimedBy(
     answer: Record,
     record: Record,
+    payerIsOpen: (Record) -> Boolean,
 ): Boolean =
     record.speaks && record.source != answer.source && recordsFitWindow(answer, record) &&
-        documentFitsCounterparty(answer, record) &&
+        (documentFitsCounterparty(answer, record) || payerIsOpen(record)) &&
         answer.lines.any { claim ->
             claim.landingVariants.any { it in record.own.variants } ||
                 (claim.movement.account == UNIDENTIFIED && record.own.variants.any { it.sameAssetAndAmount(claim.movement) })
         }
 
-/** An itemised document can supply a bank's unnamed receipt, but must agree with any payer the bank names. */
+/**
+ * The record names a payer of which there is no statement. A bank often calls an employer by a payment reference, or by a
+ * short name that it takes for a person's, so a document doesn't need that name to agree.
+ */
+fun Record.payerHasNoStatement(statements: Set<StatementKey>): Boolean = claim.movement.statementKey() !in statements
+
+/** An itemised document can supply a bank's unnamed receipt, but must agree with a payer the bank names. */
 private fun documentFitsCounterparty(
     document: Record,
     record: Record,
