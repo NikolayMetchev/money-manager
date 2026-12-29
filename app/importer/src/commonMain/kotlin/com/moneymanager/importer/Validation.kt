@@ -256,7 +256,7 @@ private fun passesThrough(lines: List<ImportLine>): Boolean {
     val owns = lines.filter { it.standing == Standing.Own }
     if (lines.size != PASSING_LINES || owns.size != 2 || owns.any { it.exchanged }) return false
     val accounts =
-        owns.map { line -> (line.account as? LineAccount.Reported)?.record?.let { it.displayNameOrNull() } }
+        owns.map { line -> (line.account as? LineAccount.Reported)?.record?.displayNameOrNull() }
     return accounts[0] != null && accounts[0] == accounts[1] && (owns[0].amount + owns[1].amount).compareTo(BigDecimal.ZERO) == 0
 }
 
