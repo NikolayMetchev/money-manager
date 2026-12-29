@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.moneymanager.presenter.accounts.AccountRef
+import com.moneymanager.presenter.accounts.AccountsPages
 import com.moneymanager.presenter.accounts.Payment
 import com.moneymanager.presenter.accounts.PaymentFilter
 import com.moneymanager.presenter.accounts.PaymentWindow
@@ -42,6 +43,7 @@ import com.moneymanager.ui.screens.why.EntityEvidence
 import com.moneymanager.ui.screens.why.WhyScreens
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
+import kotlin.test.assertNotNull
 import kotlin.time.Instant
 
 private val NOW = Instant.parse("2026-12-20T00:00:00Z")
@@ -60,7 +62,7 @@ private class LeadsTo(
 class AccountsScreensTest {
     private fun app(
         lock: String? = null,
-        test: ComposeUiTest.() -> Unit,
+        test: ComposeUiTest.(AccountsPages) -> Unit,
     ) {
         runBlocking {
             withTestGraph(NOW) { database ->
@@ -75,7 +77,7 @@ class AccountsScreensTest {
                         }
                     }
                     waitForText("Add an account")
-                    test()
+                    test(pages)
                 }
             }
         }
@@ -117,6 +119,33 @@ class AccountsScreensTest {
             waitForText("Add to Monzo")
             onNodeWithText("Cancel").performClick()
         }
+
+    @Test
+    fun `a location can be chosen from an account about tab`() =
+        app { pages ->
+            val account = assertNotNull(runBlocking { pages.named("Monzo") })
+            openMonzoAbout()
+            onNodeWithText("+ Add a name, number, owner or detail").performClick()
+            waitForText("Add to Monzo")
+            onNode(hasSetTextAction() and hasContentDescription("What")).performTextInput("Location")
+            press(hasText("Location") and hasSetTextAction().not())
+            onNode(hasSetTextAction() and hasContentDescription("Location")).performTextInput("Paris")
+            press(hasText("Paris") and hasSetTextAction().not())
+            onNodeWithText("Add").performClick()
+            waitUntil(timeoutMillis = 30_000) { onAllNodesWithText("Add to Monzo").fetchSemanticsNodes().isEmpty() }
+            waitForAccountFact(pages, account, "Paris")
+        }
+
+    private fun ComposeUiTest.waitForAccountFact(
+        pages: AccountsPages,
+        account: Long,
+        value: String,
+    ) = waitUntil(timeoutMillis = 30_000) {
+        runBlocking {
+            val sections = pages.about(account)?.sections.orEmpty()
+            sections.any { section -> section.lines.any { it.value == value } }
+        }
+    }
 
     @Test
     fun `an added account opens its page and can be found`() =

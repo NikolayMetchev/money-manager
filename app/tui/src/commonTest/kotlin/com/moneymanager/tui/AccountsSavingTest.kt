@@ -128,6 +128,13 @@ class AccountsSavingTest {
             saved("the name to go") { about(id).none { "Doohickey" in it } }
 
             val other = add("Spare account")
+            addFact(id, "Where fees go")
+            pick("Spare account", title = "Fees go to")
+            says("Spare account")
+            addFact(id, "Location")
+            pick("Paris", title = "Location")
+            says("Paris")
+
             session.goTo(Place.ACCOUNTS)
             session.open(AboutRef(id))
             see("4321")
