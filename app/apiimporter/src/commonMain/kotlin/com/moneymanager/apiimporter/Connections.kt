@@ -11,7 +11,6 @@ import com.moneymanager.csvimporter.ServerNotAllowedException
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.csvimporter.secretServers
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.domain.model.rules.Connect
 import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.importengineapi.DownloadBatch
 import com.moneymanager.importer.registerConnection
@@ -36,8 +35,6 @@ data class Connection(
     /** Its downloads are added without asking. */
     val unasked: Boolean = false,
 ) {
-    @Suppress("unused") // The connection setup UI reads these provider instructions.
-    val instructions: Connect? get() = strategy.api?.connect
     val requiredSecrets: List<String> get() = requireNotNull(strategy.api).auth.secrets
 }
 

@@ -57,6 +57,7 @@ kmp_library(
         "//app/presenter/core",
         "//app/presenter/imports",
         "//app/presenter/parts",
+        "//utils/coroutines",
         "//utils/credentialvault",
         "@maven_kmp//:androidx_compose_runtime",
         "@maven_kmp//:androidx_compose_runtime_runtime_saveable",

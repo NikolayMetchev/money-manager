@@ -6,12 +6,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.presenter.imports.DRIVE_ROOTS
 import com.moneymanager.presenter.imports.DriveChoice
 import com.moneymanager.presenter.imports.FolderPages
 import com.moneymanager.presenter.imports.drivePath
 import com.moneymanager.presenter.parts.PageAction
-import kotlin.coroutines.cancellation.CancellationException
 
 /** Browses Google Drive a level at a time until a person chooses a folder. */
 @Composable
@@ -29,10 +29,7 @@ fun DriveFolderDialog(
             if (current == null) {
                 Result.success(DRIVE_ROOTS)
             } else {
-                runCatching { pages.driveFolders(current.id) }.also {
-                    val failure = it.exceptionOrNull()
-                    if (failure is CancellationException) throw failure
-                }
+                runCatchingCancellable { pages.driveFolders(current.id) }
             }
     }
     AppDialog(

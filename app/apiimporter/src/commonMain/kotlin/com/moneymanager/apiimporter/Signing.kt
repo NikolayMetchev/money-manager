@@ -63,12 +63,12 @@ internal class Signer(
     private val http: HttpTransport,
     private val server: String,
     private val clock: () -> Instant,
-    // / The only servers a secret is ever sent to.
+    /** The only servers a secret is ever sent to. */
     private val allowed: Set<String>,
 ) {
     private var lastNonce = 0L
 
-    // / What was last signed, readably, and every secret value made or used, by the name to show in its place.
+    /** What was last signed, readably, and every secret value made or used, by the name to show in its place. */
     var signedText: String? = null
         private set
     val concealed = mutableMapOf<String, String>()

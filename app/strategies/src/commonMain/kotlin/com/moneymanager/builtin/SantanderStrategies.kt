@@ -25,7 +25,7 @@ import com.moneymanager.domain.model.rules.text
  * PAYMENT" and "REF.<x>" that vary from row to row. A pended payment to someone is theirs, and any other pended text is a fee
  * of the account.
  *
- * The old app matched every pattern ignoring case, so each pattern here does too: `(?i)`.
+ * The bank's capitals vary, so every pattern here ignores case: `(?i)`.
  */
 internal val SANTANDER_QIF: Strategy
     get() =

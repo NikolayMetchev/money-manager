@@ -2,6 +2,7 @@
 
 package com.moneymanager.remotestorage.googledrive
 
+import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.remotestorage.RemoteAuthException
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -78,7 +79,7 @@ class BrowserGoogleAccessTokenSource(
             val current = token ?: return@withLock null
             if (current.isUsable(now())) return@withLock current.accessToken
             // Signed in earlier but lapsed: Google re-grants without a prompt while the person's session lasts.
-            token = runCatching { requestToken(prompt = "none", hint = accountEmail) }.getOrNull()
+            token = runCatchingCancellable { requestToken(prompt = "none", hint = accountEmail) }.getOrNull()
             token?.accessToken
         }
 
@@ -88,9 +89,9 @@ class BrowserGoogleAccessTokenSource(
 
     /** The chosen account's address, from Drive's `about` (readable with [DRIVE_FILE_SCOPE]); null if unavailable. */
     private suspend fun signedInEmail(): String? =
-        runCatching {
+        runCatchingCancellable {
             val response = httpClient.get(ABOUT_ENDPOINT) { url { parameters.append("fields", "user(emailAddress)") } }
-            if (!response.status.isSuccess()) return@runCatching null
+            if (!response.status.isSuccess()) return@runCatchingCancellable null
             json.decodeFromString<DriveAbout>(response.bodyAsText()).user?.emailAddress
         }.getOrNull()
 

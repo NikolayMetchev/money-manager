@@ -50,7 +50,10 @@ fun AccountIdentifier.normalised(): AccountIdentifier =
         }
     }
 
-fun AccountRecord.displayName(): String =
+fun AccountRecord.displayName(): String = displayNameOrNull() ?: error("An account needs a name or a unique identifier")
+
+/** [displayName], or null for an account that nothing tells apart. */
+fun AccountRecord.displayNameOrNull(): String? =
     names.firstNotNullOfOrNull { it.value.trim().takeIf(String::isNotEmpty) }
         ?: identifiers.firstNotNullOfOrNull { fact ->
             when (val id = fact.value.normalised()) {
@@ -60,7 +63,7 @@ fun AccountRecord.displayName(): String =
                 is AccountIdentifier.CardLastFour -> null
                 is AccountIdentifier.AccountNumber -> null
             }?.takeIf(String::isNotBlank)
-        } ?: error("An account needs a name or a unique identifier")
+        }
 
 /** Equal names alone cannot resolve conflicting identifiers or an ambiguous identity. */
 fun recogniseAccount(

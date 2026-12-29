@@ -40,7 +40,7 @@ class StrategyOutput(
     val skipped: Map<SourceRow, String>,
     /** What couldn't be read where there is no row to say it of: an item of an API's response. */
     val problems: List<String> = emptyList(),
-    // / Which rule gave what, if the reading was asked for it.
+    /** Which rule gave what, if the reading was asked for it. */
     val trace: Trace? = null,
 )
 

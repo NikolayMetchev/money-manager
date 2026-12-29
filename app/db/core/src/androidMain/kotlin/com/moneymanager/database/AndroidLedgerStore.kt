@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import androidx.sqlite.db.SupportSQLiteDatabase
 import app.cash.sqldelight.async.coroutines.synchronous
+import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import com.moneymanager.database.sql.schema.MoneyManagerDatabase
 import kotlinx.io.files.Path
@@ -12,52 +13,19 @@ import kotlinx.io.files.Path
 /** Databases in files, on Android. A location is a name among the app's databases, or a full path. */
 class AndroidLedgerStore(
     private val context: Context,
-    private val onCreate: suspend (LedgerDatabase) -> Unit = {},
-) : LedgerStore {
+    onCreate: suspend (LedgerDatabase) -> Unit = {},
+) : FileBackedLedgerStore(onCreate) {
     override fun canonical(location: String): String = context.getDatabasePath(location).absolutePath
 
-    override suspend fun exists(location: String): Boolean = ledgerFileExists(Path(canonical(location)))
-
-    override suspend fun open(location: String): Ledger {
-        val path = Path(canonical(location))
-        return openLedger(
-            store = this,
-            location = path.toString(),
-            exists = ledgerFileExists(path),
-            format = { detectLedgerFormat(path) },
-            connect = {
-                createParentDirectories(path)
-                AndroidSqliteDriver(
-                    schema = MoneyManagerDatabase.Schema.synchronous(),
-                    context = context,
-                    name = path.toString(),
-                    callback = KeepAsIs,
-                )
-            },
-            delete = { deleteLedgerFiles(path) },
-            onCreate = onCreate,
-            image = { fileImage(it, path) },
+    override fun connect(path: Path): SqlDriver =
+        AndroidSqliteDriver(
+            schema = MoneyManagerDatabase.Schema.synchronous(),
+            context = context,
+            name = path.toString(),
+            callback = KeepAsIs,
         )
-    }
 
-    override suspend fun replace(
-        location: String,
-        image: ByteArray,
-    ) {
-        replaceLedgerFile(Path(canonical(location)), image, ::detectLedgerFormat) { open(location).use { it.mark() } }
-    }
-
-    override suspend fun copy(
-        ledger: Ledger,
-        location: String,
-    ) = compactLedger(ledger.driver, canonical(location))
-
-    override suspend fun delete(location: String) = deleteLedgerFiles(Path(canonical(location)))
-
-    override fun beside(
-        location: String,
-        name: String,
-    ): String = besideFile(canonical(location), name)
+    override fun detectFormat(path: Path): LedgerFormat = detectLedgerFormat(path)
 }
 
 /**

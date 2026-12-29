@@ -23,7 +23,7 @@ import com.moneymanager.importengineapi.FileBatch
 import com.moneymanager.importengineapi.PdfContent
 import com.moneymanager.observationmatcher.Matched
 import com.moneymanager.observationmatcher.Record
-import com.moneymanager.observationmatcher.displayName
+import com.moneymanager.observationmatcher.displayNameOrNull
 import com.moneymanager.observationmatcher.matchAll
 import com.moneymanager.observationmatcher.toLedgerUnits
 import com.moneymanager.tasks.step
@@ -397,7 +397,7 @@ internal suspend fun LedgerDatabase.storeRecord(
                 .linkCell(lineId, source, cell.sheet.toLong(), cell.row.toLong(), cell.column.toLong())
         }
         if (comparison != null) {
-            val name = line.reportedAccount?.let { runCatching { it.displayName() }.getOrNull() }
+            val name = line.reportedAccount?.displayNameOrNull()
             if (name == null) {
                 write.reconciliationQueries.clearComparisonLine(lineId)
             } else {

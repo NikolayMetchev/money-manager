@@ -275,8 +275,8 @@ fun recognise(batch: ImportBatch): List<Record> =
                     val charged = (line.account as? LineAccount.FeeOf)?.line
                     val reported = ((charged?.let { record.lines[it].account } ?: line.account) as LineAccount.Reported).record
                     val recognised =
-                        runCatching { (recogniseAccount(reported, listOfNotNull(batch.reading.account)) ?: reported).displayName() }
-                            .getOrDefault(UNIDENTIFIED)
+                        (recogniseAccount(reported, listOfNotNull(batch.reading.account)) ?: reported).displayNameOrNull()
+                            ?: UNIDENTIFIED
                     val account = if (charged == null) recognised else feeAccountName(recognised)
                     val knownAssets = batch.entities.filterIsInstance<AssetRecord>()
                     val asset = checkNotNull((recogniseAsset(line.asset, knownAssets) ?: line.asset).displayCode())
