@@ -98,6 +98,7 @@ kmp_test(
         "//app/di/core",
         "//app/importengineapi",
         "//app/importer",
+        "//app/importfilesource/core",
         "//app/model/accounts",
         "//app/model/core",
         "//app/presenter/accounts",
