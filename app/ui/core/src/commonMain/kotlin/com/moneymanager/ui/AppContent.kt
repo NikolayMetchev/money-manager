@@ -12,7 +12,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -46,24 +48,26 @@ import com.moneymanager.ui.screens.wizard.WizardScreen
  * What the app shows: choosing a database, the wizard, or the places, and the question about what is being saved.
  *
  * [outside] is what the front end adds to the places of an open database, such as taking files that are dropped on it.
- * It is told how to show a page.
+ * It is told how to show a page. [onReady] runs once when the chooser or open database is ready to show.
  */
 @Composable
 fun AppContent(
     app: App,
     start: StartPages,
+    onReady: (() -> Unit)? = null,
     outside: @Composable (Session, show: (PageRef) -> Unit) -> Modifier = { _, _ -> Modifier },
 ) {
     // The person's own size of text, on top of the device's.
     val density = LocalDensity.current
     val sized = Density(density.density, density.fontScale * app.textSize.factor)
-    CompositionLocalProvider(LocalDensity provides sized) { Content(app, start, outside) }
+    CompositionLocalProvider(LocalDensity provides sized) { Content(app, start, onReady, outside) }
 }
 
 @Composable
 private fun Content(
     app: App,
     start: StartPages,
+    onReady: (() -> Unit)?,
     outside: @Composable (Session, show: (PageRef) -> Unit) -> Modifier,
 ) {
     val ledger by app.databases.current.collectAsState()
@@ -96,6 +100,18 @@ private fun Content(
         }
     }
     Plain(app, filled = false) { app.leaving.Question() }
+    if (onReady != null) {
+        val ready = !everOpened || open != null
+        val notifyReady by rememberUpdatedState(onReady)
+        var notified by remember { mutableStateOf(false) }
+        LaunchedEffect(ready) {
+            if (ready && !notified) {
+                withFrameNanos { }
+                notified = true
+                notifyReady()
+            }
+        }
+    }
 }
 
 private const val NEW_DATABASE_FILE = "money.db"

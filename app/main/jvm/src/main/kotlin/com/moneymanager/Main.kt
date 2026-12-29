@@ -31,6 +31,7 @@ import com.moneymanager.presenter.imports.ReportRef
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.wizard.StartPages
 import com.moneymanager.remotestorage.sync.CloseQuestion
+import com.moneymanager.tasks.Steps
 import com.moneymanager.ui.App
 import com.moneymanager.ui.AppContent
 import com.moneymanager.ui.Plain
@@ -42,9 +43,12 @@ import com.moneymanager.ui.open
 import com.moneymanager.ui.screens.cloud.CloseDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.io.files.Path
 import java.awt.GraphicsEnvironment
 import kotlin.time.Instant
@@ -108,19 +112,40 @@ private suspend fun run(
     val app = desktopApp(scope)
     // Open what we can while the splash is visible. Anything else is chosen in the main window.
     splash?.showStatus("Opening database…")
-    val start = app.open(named)
+    val steps = Steps { splash?.showStatus(it.detail) }
+    val start = withContext(steps) { app.open(named) }
     try {
+        val ledger = app.databases.current.value
+        if (ledger != null) {
+            splash?.showStatus("Checking the matching rules…")
+            coroutineScope {
+                val progress =
+                    splash?.let {
+                        launch {
+                            app.databases.rulesProgress
+                                .filterNotNull()
+                                .collect { splash.showStatus(it.detail) }
+                        }
+                    }
+                try {
+                    withContext(steps) { app.databases.finishRulesCheck(ledger) }
+                } finally {
+                    progress?.cancelAndJoin()
+                }
+            }
+        }
         if (files.isNotEmpty()) {
             splash?.showStatus("Importing transactions…")
-            val ledger = checkNotNull(app.databases.current.value) { "Files are added to a database that is open. Name one with --db." }
-            app.databases.finishRulesCheck(ledger)
-            ledger.database.applyRequest(ImportRequest(files, app.stamp)).requireSaved()
+            checkNotNull(ledger) { "Files are added to a database that is open. Name one with --db." }
+            withContext(steps) {
+                ledger.database.applyRequest(ImportRequest(files, app.stamp)).requireSaved()
+            }
         }
         // The installer's smoke test waits for this line.
         logger.i { "Money Manager started" }
         splash?.showStatus("Starting the main window…")
         val scale = displayScale()
-        application(exitProcessOnExit = false) { MainWindow(app, start, scale) { splash?.close() } }
+        application(exitProcessOnExit = false) { MainWindow(app, start, scale, splash) }
         // Every save was waited for before the window closed, and what is left is atomic.
         endProcessIfStuck()
     } finally {
@@ -138,7 +163,7 @@ private fun ApplicationScope.MainWindow(
     app: App,
     start: StartPages,
     scale: Float,
-    onFirstFrame: () -> Unit,
+    splash: StartupSplash?,
 ) {
     val ledger by app.databases.current.collectAsState()
     var closing by remember { mutableStateOf<CloseQuestion?>(null) }
@@ -159,10 +184,11 @@ private fun ApplicationScope.MainWindow(
         state = rememberWindowState(width = 1000.dp * scale, height = 700.dp * scale),
     ) {
         Scaled(scale) {
-            LaunchedEffect(Unit) {
-                withFrameNanos { }
-                onFirstFrame()
-                probe?.reached("first-frame")
+            if (probe != null) {
+                LaunchedEffect(probe) {
+                    withFrameNanos { }
+                    probe.reached("first-frame")
+                }
             }
             if (closed) {
                 Plain(app) { Loading(what = "Closing") }
@@ -178,7 +204,11 @@ private fun ApplicationScope.MainWindow(
                 }
             } else {
                 CompositionLocalProvider(LocalStartupTour provides probe?.tour) {
-                    AppContent(app, start) { session, show ->
+                    AppContent(
+                        app,
+                        start,
+                        onReady = splash?.let { it::close },
+                    ) { session, show ->
                         fileDrops { files ->
                             session.add(files)
                             show(ReportRef)
