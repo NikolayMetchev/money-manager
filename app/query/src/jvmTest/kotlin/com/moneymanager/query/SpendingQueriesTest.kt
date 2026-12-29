@@ -67,6 +67,17 @@ class SpendingQueriesTest {
     }
 
     @Test
+    fun `what may be missing for a person says which of our accounts are left out`(): Unit =
+        spending(purchase()) { database ->
+            val jo = database.createEntity(EntityKind.PERSON, "Jo Bloggs", NOW.onTestDevice())
+
+            val gaps = SpendingQueries(database).gaps(MARCH.span(), setOf(jo))
+
+            assertEquals(1, gaps.noOwner)
+            assertEquals(0, gaps.others)
+        }
+
+    @Test
     fun `a full refund leaves nothing spent in the category of its purchase`(): Unit =
         spending(purchase(), refund("2026-03-09", "40")) { database ->
             database.categoriseAsFood()

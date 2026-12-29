@@ -108,6 +108,15 @@ class LegsTest {
     }
 
     @Test
+    fun `overlapping files that name an account with no statement all mean the one that received it`() {
+        val bank = record("bank", 1, "Current" to "100", UNIDENTIFIED to "-100")
+        val exports = (2L..4L).map { record("export $it", it, "Saver" to "-100", "An old number" to "100") }
+        for (input in listOf(listOf(bank) + exports, exports.reversed() + bank)) {
+            assertEquals(setOf("Current" to "100", "Saver" to "-100"), amounts(conclude(input)))
+        }
+    }
+
+    @Test
     fun `a claim through other accounts is believed until one speaks for itself`() {
         val card = record("card", 1, "Card" to "-10", "Uber" to "10").throughPayPal()
         assertEquals(

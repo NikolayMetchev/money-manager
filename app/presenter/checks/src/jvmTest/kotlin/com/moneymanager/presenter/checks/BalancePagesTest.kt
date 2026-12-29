@@ -1,7 +1,13 @@
 package com.moneymanager.presenter.checks
 
+import com.moneymanager.importengineapi.EntityKind
+import com.moneymanager.importengineapi.TypedFact
+import com.moneymanager.importer.addEntityFacts
+import com.moneymanager.importer.createEntity
+import com.moneymanager.importer.entities
 import com.moneymanager.presenter.core.BalanceCheckRef
 import com.moneymanager.presenter.parts.Standing
+import com.moneymanager.test.database.onTestDevice
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
@@ -58,6 +64,28 @@ class BalancePagesTest {
             assertEquals(listOf(Standing.AGREES, Standing.UNEXPLAINED), page.verdict.map { it.standing })
             assertEquals(2, page.agreeing.size)
             assertTrue(page.breaks.isEmpty())
+        }
+
+    @Test
+    fun `a person sees the statement balances of their own accounts`() =
+        pages(AGREEING) { pages, database ->
+            val current = database.entities(EntityKind.ACCOUNT).single { it.name == CURRENT }.id
+            val jo = database.createEntity(EntityKind.PERSON, "Jo Bloggs", NOW.onTestDevice())
+            val sam = database.createEntity(EntityKind.PERSON, "Sam Elm", NOW.onTestDevice())
+            database.addEntityFacts(current, listOf(TypedFact.Owner(jo)), NOW.onTestDevice())
+
+            assertEquals(
+                1,
+                pages
+                    .balances(setOf(jo))
+                    .part.lines.size,
+            )
+            assertEquals(
+                0,
+                pages
+                    .balances(setOf(sam))
+                    .part.lines.size,
+            )
         }
 
     @Test
