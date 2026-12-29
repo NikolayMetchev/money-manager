@@ -212,7 +212,7 @@ fun AppFrame(
                                 PlacesList(
                                     Place.entries.filterNot { it.onSmallScreens },
                                     location.place,
-                                    searching,
+                                    searching = false,
                                     counts,
                                     ::goTo,
                                     ::search,
