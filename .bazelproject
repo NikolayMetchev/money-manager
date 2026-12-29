@@ -14,19 +14,7 @@ derive_targets_from_directories: true
 # linuxMain sources. It is manual, so `bazel build //...` never compiles it.
 allow_manual_targets_sync: true
 
-# The release packaging: `:release_jars` is a JavaInfo (R8's output), so a sync would shrink the app (minutes,
-# even remote) for jars no module needs. Everything here is manual and only reached by allow_manual_targets_sync.
-targets:
-  -//app/main/jvm:release_jars
-  -//app/main/jvm:release
-  -//app/main/jvm:release_service_providers_test
-  -//app/main/jvm:app_image
-  -//app/main/jvm:installer
-  # These run a Kotlin tool while building, which compiles the app a second time in the exec configuration. A sync
-  # that reaches one gets two copies of every such module over the same sources: references are counted against
-  # one copy and declarations reported on the other, so Qodana's full scan finds hundreds of "unused" symbols.
-  # Their libraries and tools are still synced through their own targets.
-  -//tools/sample-db:sample_db
-  -//tools/sample-db:empty_db
-  -//tools/strategy-catalog:catalog_site
-  -//webpage:site
+# A sync skips targets tagged `no-ide`: the release packaging, which would run R8 over the app (minutes), and the
+# targets that run a Kotlin tool while building, which would give the IDE a second copy of every module it compiles.
+# Don't exclude them with `-//…` under `targets:`: the plugin also excludes such a target's whole folder.
+drop_no_ide: true

@@ -8,6 +8,7 @@ Compose's `prepareWorkingDir` does and fills in the platform's details (skiko's 
 ad-hoc signing). jpackage only packages for the host, so the image and installer are the build machine's own.
 """
 
+load("//bazel/kmp:no_ide.bzl", "no_ide")
 load("@rules_java//java/common:java_info.bzl", "JavaInfo")
 
 JPackageInfo = provider(
@@ -135,7 +136,7 @@ def _image_impl(ctx):
     )
     return [DefaultInfo(files = depset([out])), info]
 
-jpackage_app_image = rule(
+_jpackage_app_image = rule(
     implementation = _image_impl,
     doc = "Compose's `createReleaseDistributable`: jpackage's app image of a runtime and the app's jars.",
     attrs = {
@@ -161,6 +162,9 @@ jpackage_app_image = rule(
         "_runner": attr.label(default = "//bazel/kmp/jpackage:runner", executable = True, cfg = "exec"),
     },
 )
+
+def jpackage_app_image(name, tags = None, **kwargs):
+    _jpackage_app_image(name = name, tags = no_ide(tags), **kwargs)
 
 def _aot_impl(ctx):
     out = ctx.actions.declare_directory(ctx.label.name)
@@ -237,7 +241,7 @@ def _installer_impl(ctx):
     )
     return [DefaultInfo(files = depset([out]))]
 
-jpackage_installer = rule(
+_jpackage_installer = rule(
     implementation = _installer_impl,
     doc = """Compose's `package<Format>`: jpackage's installer over a `jpackage_app_image` (its name and version
     repeated, as Compose repeats them), in a directory.""",
@@ -256,3 +260,6 @@ jpackage_installer = rule(
         "_runner": attr.label(default = "//bazel/kmp/jpackage:runner", executable = True, cfg = "exec"),
     },
 )
+
+def jpackage_installer(name, tags = None, **kwargs):
+    _jpackage_installer(name = name, tags = no_ide(tags), **kwargs)

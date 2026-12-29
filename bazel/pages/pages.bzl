@@ -6,6 +6,7 @@ app/db/schemaspy's `publishSchemaSpyDocs` and `pages_site` lays the site out as 
 graph webpage/modules.html reads.
 """
 
+load("//bazel/kmp:no_ide.bzl", "no_ide")
 load("//bazel/kmp:module_info.bzl", "KmpModulesInfo")
 
 def _tool_output_dir_impl(ctx):
@@ -19,7 +20,7 @@ def _tool_output_dir_impl(ctx):
     )
     return [DefaultInfo(files = depset([out]))]
 
-tool_output_dir = rule(
+_tool_output_dir = rule(
     implementation = _tool_output_dir_impl,
     doc = "A directory a tool writes: `{out}` in `tool_args` is its path.",
     attrs = {
@@ -27,6 +28,9 @@ tool_output_dir = rule(
         "tool_args": attr.string_list(),
     },
 )
+
+def tool_output_dir(name, tags = None, **kwargs):
+    _tool_output_dir(name = name, tags = no_ide(tags), **kwargs)
 
 def _schemaspy_docs_impl(ctx):
     db = ctx.actions.declare_file(ctx.label.name + ".db")
@@ -96,7 +100,7 @@ def _pages_site_impl(ctx):
     )
     return [DefaultInfo(files = depset([out]))]
 
-pages_site = rule(
+_pages_site = rule(
     implementation = _pages_site_impl,
     doc = "The site: `srcs` at their paths under `strip_prefix`, each `generated` output at its path in the site " +
           "(a directory's contents, or one file).",
@@ -106,6 +110,9 @@ pages_site = rule(
         "strip_prefix": attr.string(mandatory = True),
     },
 )
+
+def pages_site(name, tags = None, **kwargs):
+    _pages_site(name = name, tags = no_ide(tags), **kwargs)
 
 def _module_package(dep, module):
     """The package a dependency label names (`:x` is `module`'s own), or None for an external repository's."""
