@@ -113,6 +113,7 @@ private suspend fun run(
         if (files.isNotEmpty()) {
             splash?.showStatus("Importing transactions…")
             val ledger = checkNotNull(app.databases.current.value) { "Files are added to a database that is open. Name one with --db." }
+            app.databases.finishRulesCheck(ledger)
             ledger.database.applyRequest(ImportRequest(files, app.stamp)).requireSaved()
         }
         // The installer's smoke test waits for this line.

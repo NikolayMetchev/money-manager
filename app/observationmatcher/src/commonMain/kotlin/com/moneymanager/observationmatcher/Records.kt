@@ -47,6 +47,8 @@ data class Line(
     val exchanged: Boolean = false,
     /** The source said whose account it is. */
     val namesOwner: Boolean = false,
+    /** A claim about an account of a person who also owns the account of the record that makes it. */
+    val namesOwnAccount: Boolean = false,
     val subLines: List<SubLine> = emptyList(),
     /** The accounts a claim says the money passed through on its way, in order. */
     val through: List<Via> = emptyList(),

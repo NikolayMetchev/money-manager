@@ -323,6 +323,13 @@ fun aloneFits(
         (secondOpen || sameAccountOrName(second.claim.movement, own))
 }
 
+private fun eitherNames(
+    first: Record,
+    second: Record,
+): Boolean =
+    sameAccountOrName(first.claim.movement, second.own.movement) ||
+        sameAccountOrName(second.claim.movement, first.own.movement)
+
 /**
  * Nearer in time first. At the same time, a pair in which one names the other's account is preferred: a bank may list two
  * payments of one amount on a day, one saying whom it paid and one not.
@@ -330,12 +337,7 @@ fun aloneFits(
 private fun aloneDistance(
     first: Record,
     second: Record,
-): Long {
-    val names =
-        sameAccountOrName(first.claim.movement, second.own.movement) ||
-            sameAccountOrName(second.claim.movement, first.own.movement)
-    return timeDistance(first, second) * 2 + if (names) 0 else 1
-}
+): Long = timeDistance(first, second) * 2 + if (eitherNames(first, second)) 0 else 1
 
 /** Step 6: opposite amounts, one saying nothing about the other side, and only one account fits. */
 private fun amountAndTimeAlone(
@@ -350,12 +352,18 @@ private fun amountAndTimeAlone(
         listOf(record.own, record.claim).map { it.movement.amount.sizeKey() }.distinct()
     }
     val neighbours = Neighbours(records, sizes)
+    // A line that names the account, or is named by it, is better evidence than the same amount on a day: where there is
+    // one, the others are not candidates.
     val candidates =
         records.associateWith { record ->
-            neighbours
-                .of(record, sizes(record))
-                .map(records::get)
-                .filter { aloneFits(record, it) { side -> side.claimIsOpen(statements) } && !refused.between(record, it) }
+            val fitting =
+                neighbours
+                    .of(record, sizes(record))
+                    .map(records::get)
+                    .filter { aloneFits(record, it) { side -> side.claimIsOpen(statements) } && !refused.between(record, it) }
+            val claim = record.claim
+            val openToItsOwn = claim.movement.account == UNIDENTIFIED || claim.namesOwnAccount
+            if (openToItsOwn) fitting.filter { eitherNames(record, it) }.ifEmpty { fitting } else fitting
         }
     val clear =
         records.filter { record ->
@@ -378,8 +386,10 @@ private fun amountAndTimeAlone(
                 .getValue(records[first])
                 .asSequence()
                 .flatMap { positions.getValue(it) }
-                .filter { second -> second > first && records[second] in clearSet }
-                .distinct()
+                // Both have to prefer each other: a record that names somebody takes nobody else.
+                .filter { second ->
+                    second > first && records[second] in clearSet && records[first] in candidates.getValue(records[second])
+                }.distinct()
                 .sorted()
                 .map { second -> CandidatePair(first, second, aloneDistance(records[first], records[second])) }
                 .toList()

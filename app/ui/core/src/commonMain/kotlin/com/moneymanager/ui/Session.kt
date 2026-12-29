@@ -20,6 +20,7 @@ import com.moneymanager.presenter.history.HISTORY_FILTER
 import com.moneymanager.presenter.imports.ReportRef
 import com.moneymanager.presenter.imports.SOURCE_FILTER
 import com.moneymanager.remotestorage.sync.CloudState
+import com.moneymanager.session.RulesReview
 import com.moneymanager.tasks.TaskManager
 import com.moneymanager.ui.audit.HistoryScreens
 import com.moneymanager.ui.components.Leaving
@@ -43,6 +44,8 @@ import com.moneymanager.ui.screens.why.WhyScreens
 import com.moneymanager.ui.screens.wizard.WizardContent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZoneContext
 
@@ -89,6 +92,8 @@ class App(
     fun status(): Flow<CloudState?> = cloud.status(databases)
 }
 
+internal const val ACCEPT_RULES_TASK = "accept rules"
+
 /** The pages of one open database. */
 class Session internal constructor(
     val app: App,
@@ -127,6 +132,31 @@ class Session internal constructor(
     internal suspend fun lookForWizard() {
         val locked = app.cloud.binding(ledger.location)?.behind == true
         needsWizard = !pages.statusQueries.status().setUp && !locked
+    }
+
+    /** Shows the check of the matching rules among the tasks, once it has something to say. */
+    internal suspend fun showRulesCheck() {
+        val progress = app.databases.rulesProgress
+        progress.first { it != null }
+        val _ =
+            tasks.start("check rules", "Checking the matching rules", "Starting") {
+                progress.takeWhile { it != null }.collect { it?.let(::report) }
+                if (app.databases.rulesReview.value
+                        ?.ledger === ledger
+                ) {
+                    "There is a report to review"
+                } else {
+                    "Checked"
+                }
+            }
+    }
+
+    internal fun acceptRules(review: RulesReview) {
+        val _ =
+            tasks.start(ACCEPT_RULES_TASK, "Applying the matching rules", "Saving") {
+                app.databases.acceptRules(review)
+                "Saved"
+            }
     }
 
     private suspend fun leaveProblem(): String? =

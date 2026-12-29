@@ -125,9 +125,17 @@ on one day: each payer pairs with itself, not with whoever is listed in the same
 the place in it. The choice doesn't change any balance, but it has to be the same every time.
 
 **Step 6 is stricter.** With only an amount and a time, the nearest is a guess if the other end could be Savings or ISA. If
-more than one account fits, nothing is matched and it becomes a [suggestion](#suggestions). Of candidates at the same
-time, one that names the other record's account, or is named by it, is preferred: a bank may list two payments of one amount
-on a day, one saying whom it paid and one not.
+more than one account fits, nothing is matched and it becomes a [suggestion](#suggestions).
+
+One record says more than that. If it says nothing of the other side, or names an account owned by the same person as its
+own, which may only be another name for one of theirs, then a candidate that names its account, or is named by it, counts
+before the rest. A bank says it paid Savings, Savings says the money came from an account number that nobody has yet joined
+to the bank, and a wallet sent the same amount that day to nobody it names: the bank and Savings are one payment. A record
+that names somebody else, such as a shop or an exchange, says where the money went, and no candidate is put before another
+for it.
+
+Of candidates at the same time, one that names the other is preferred too: a bank may list two payments of one amount on a
+day, one saying whom it paid and one not.
 
 ## When a match is refused
 

@@ -9,8 +9,10 @@ import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importer.RulesOpening
 import com.moneymanager.importer.forgetKeptRecords
 import com.moneymanager.importer.openForWriting
+import com.moneymanager.importer.openWithoutWorking
 import com.moneymanager.localsettings.LocalSettings
 import com.moneymanager.tasks.Progress
+import com.moneymanager.tasks.Steps
 import com.moneymanager.tasks.step
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -85,6 +88,10 @@ class Databases(
     val current: StateFlow<Ledger?> = opened.asStateFlow()
     private val pending = MutableStateFlow<RulesReview?>(null)
     val rulesReview: StateFlow<RulesReview?> = pending.asStateFlow()
+    private val progress = MutableStateFlow<Progress?>(null)
+
+    /** What the check of the matching rules is doing, while it takes long enough to say. */
+    val rulesProgress: StateFlow<Progress?> = progress.asStateFlow()
     private var checking: Job? = null
 
     /** [explicit] is a location a person named, which wins over the one opened last. */
@@ -137,7 +144,8 @@ class Databases(
             val opening =
                 rules?.let {
                     ledger.lockForRules("Money Manager is checking the matching rules.")
-                    checkRules(ledger, it)
+                    // Working a large database out again takes a while, so it is left to the background: see [publish].
+                    lockedBy(ledger) { ledger.databaseForRules.openWithoutWorking() }
                 }
             hooked = true
             return Opened(ledger, opening)
@@ -276,12 +284,14 @@ class Databases(
         val check = rules ?: return
         if (open != null && open.rules == null) {
             checking =
-                check.scope.launch {
+                check.scope.launch(check.dispatcher) {
                     // A newer cloud copy can keep the local ledger read-only until the cloud lock clears.
                     runCatchingCancellable {
-                        while (true) {
-                            open.ledger.externalWriteLocks.first { it == null }
-                            if (finishRulesCheck(open.ledger, check)) break
+                        withContext(Steps { progress.value = it }) {
+                            while (true) {
+                                open.ledger.externalWriteLocks.first { it == null }
+                                if (finishRulesCheck(open.ledger, check)) break
+                            }
                         }
                     }.onFailure { failure ->
                         open.ledger
@@ -289,6 +299,7 @@ class Databases(
                                 "Couldn't check the matching rules. Reopen the database to try again. ${failure.message.orEmpty()}",
                             )
                     }
+                    progress.value = null
                 }
         }
     }
@@ -319,13 +330,19 @@ class Databases(
     private suspend fun checkRules(
         ledger: Ledger,
         check: RulesCheck,
+    ): RulesOpening? = lockedBy(ledger) { ledger.databaseForRules.openForWriting(check.appVersion, check.stamp()) }
+
+    /** Locks [ledger] as [find] says, or leaves it as it is when that doesn't say yet. */
+    private suspend fun lockedBy(
+        ledger: Ledger,
+        find: suspend () -> RulesOpening?,
     ): RulesOpening? {
         val opening =
             try {
-                ledger.databaseForRules.openForWriting(check.appVersion, check.stamp())
+                find()
             } catch (_: LedgerLockedException) {
-                return null
-            }
+                null
+            } ?: return null
         ledger.lockForRules(
             when (opening) {
                 RulesOpening.Ready -> null

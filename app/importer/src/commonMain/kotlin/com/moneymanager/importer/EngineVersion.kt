@@ -9,13 +9,14 @@ import com.moneymanager.importengineapi.ImportReport
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importengineapi.staleReport
+import com.moneymanager.tasks.step
 
 /**
  * The revision of the matching rules. Raise it with any change to the engine that can work records out differently, or ask
  * other questions about them, so that a database is worked out again, once, by the first version that has it (history.md,
  * "When the app improves").
  */
-const val MATCHING_RULES: Int = 4
+const val MATCHING_RULES: Int = 5
 
 /** What opening a database for writing finds. */
 sealed interface RulesOpening {
@@ -56,27 +57,23 @@ suspend fun LedgerDatabase.openForWriting(
 ): RulesOpening {
     require(appVersion.isNotBlank()) { "An app version is required" }
     return transactionWithResult {
-        val recorded = recordedRules()
-        when {
-            recorded == rules -> {
-                RulesOpening.Ready
-            }
-
-            recorded != null && recorded > rules -> {
-                RulesOpening.TooOld(recorded)
-            }
-
-            recorded == null && !read.decisionsQueries.anyChange().awaitAsOne() -> {
-                RulesOpening.Ready
-            }
-
-            else -> {
-                val mark = mark()
-                val report = workOutAgain(appVersion, at, rules, RequestStatus.READY)
-                if (report.differs()) rollback(RulesOpening.Improved(report, this@openForWriting, appVersion, at, mark, rules))
-                RulesOpening.Ready
-            }
+        openWithoutWorking(rules) ?: run {
+            val mark = mark()
+            val report = workOutAgain(appVersion, at, rules, RequestStatus.READY)
+            if (report.differs()) rollback(RulesOpening.Improved(report, this@openForWriting, appVersion, at, mark, rules))
+            RulesOpening.Ready
         }
+    }
+}
+
+/** What [openForWriting] finds without working anything out, or null when only working the records out again tells. */
+suspend fun LedgerDatabase.openWithoutWorking(rules: Int = MATCHING_RULES): RulesOpening? {
+    val recorded = recordedRules()
+    return when {
+        recorded == rules -> RulesOpening.Ready
+        recorded != null && recorded > rules -> RulesOpening.TooOld(recorded)
+        recorded == null && !read.decisionsQueries.anyChange().awaitAsOne() -> RulesOpening.Ready
+        else -> null
     }
 }
 
@@ -133,8 +130,10 @@ private suspend fun LedgerDatabase.workOutAgain(
     val before = snapshot()
     val change = insertChange(at)
     // The rules say which account a line is about too, and matching reads what they said.
-    refreshAccountRecognition(change)
-    refreshAssetRecognition(change)
+    step("Recognising accounts and assets") {
+        refreshAccountRecognition(change)
+        refreshAssetRecognition(change)
+    }
     val worked = concludeAll()
     write.decisionsQueries.saveChangeRules(change, rules.toLong())
     if (worked.counted.isNotEmpty() || before.transactions.isNotEmpty()) write.decisionsQueries.insertAppVersionChange(change, appVersion)
