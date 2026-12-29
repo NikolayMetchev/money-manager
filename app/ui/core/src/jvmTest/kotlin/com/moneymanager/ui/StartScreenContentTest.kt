@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.moneymanager.presenter.wizard.NamedPlaces
 import com.moneymanager.test.database.testLedgers
+import com.moneymanager.test.di.seedRulesReview
 import com.moneymanager.test.di.testAppParams
 import com.moneymanager.ui.screens.database.DatabaseOutside
 import kotlinx.coroutines.CoroutineScope
@@ -18,12 +19,52 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.time.Clock
 
 private const val SLOW = 20_000L
 
 /** What the app shows before there is a database. */
 class StartScreenContentTest {
+    @Test
+    fun `a matching rules report can be deferred reopened and accepted`() {
+        val ledgers = testLedgers()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val app =
+            App(Platform(currency = "GBP", files = { DatabaseOutside() })) { beforeReplacing ->
+                testAppParams(scope, ledgers.store, beforeReplacing = beforeReplacing)
+            }
+        try {
+            val start =
+                runBlocking {
+                    ledgers.store.open(ledgers.location).use { it.database.seedRulesReview() }
+                    app.open(ledgers.location)
+                }
+            runComposeUiTest {
+                fun see(text: String) = waitUntil(timeoutMillis = SLOW) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
+                setContent { AppContent(app, start) }
+                see("Money Manager has improved")
+                onNodeWithText("Not now").performClick()
+                see("Review the updated matching rules")
+                onNodeWithText("Review the updated matching rules").performClick()
+                see("Accept")
+                onNodeWithText("Accept").performClick()
+                waitUntil(timeoutMillis = SLOW) { app.databases.rulesReview.value == null }
+                assertNull(
+                    app.databases.current.value
+                        ?.writeLock,
+                )
+            }
+        } finally {
+            scope.cancel()
+            runBlocking {
+                app.databases.close()
+                ledgers.delete()
+            }
+        }
+    }
+
     private fun ComposeUiTest.seeStartScreen() =
         waitUntil(timeoutMillis = SLOW) { onAllNodesWithText("Start a new database").fetchSemanticsNodes().isNotEmpty() }
 

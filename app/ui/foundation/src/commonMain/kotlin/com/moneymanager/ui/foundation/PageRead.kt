@@ -34,7 +34,7 @@ sealed interface PageRead<out T> {
 }
 
 @Composable
-internal fun <T> readPage(
+fun <T> readPage(
     vararg keys: Any?,
     read: suspend () -> T,
 ): State<PageRead<T>> {

@@ -1,15 +1,23 @@
 package com.moneymanager.session
 
+import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.database.Ledger
+import com.moneymanager.database.LedgerLockedException
 import com.moneymanager.database.LedgerOpenException
 import com.moneymanager.database.LedgerStore
+import com.moneymanager.importengineapi.RequestStatus
+import com.moneymanager.importer.RulesOpening
 import com.moneymanager.importer.forgetKeptRecords
+import com.moneymanager.importer.openForWriting
 import com.moneymanager.localsettings.LocalSettings
 import com.moneymanager.tasks.Progress
 import com.moneymanager.tasks.step
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.builtins.ListSerializer
@@ -69,11 +77,15 @@ class Databases(
     private val store: LedgerStore,
     private val settings: LocalSettings,
     private val hooks: DatabaseHooks = DatabaseHooks.NONE,
+    private val rules: RulesCheck? = null,
 ) {
     private val turn = Mutex()
     private val opened = MutableStateFlow<Ledger?>(null)
 
     val current: StateFlow<Ledger?> = opened.asStateFlow()
+    private val pending = MutableStateFlow<RulesReview?>(null)
+    val rulesReview: StateFlow<RulesReview?> = pending.asStateFlow()
+    private var checking: Job? = null
 
     /** [explicit] is a location a person named, which wins over the one opened last. */
     suspend fun startup(explicit: String? = null): Startup {
@@ -106,34 +118,39 @@ class Databases(
     suspend fun replaceOpen(change: suspend () -> Unit): Ledger =
         turn.withLock {
             val old = checkNotNull(opened.value) { "No database is open" }
-            opened.value = null
+            publish(null)
             old.close()
             forgetKeptRecords()
             try {
                 change()
             } finally {
-                opened.value = openHooked(old.location)
+                publish(openHooked(old.location))
             }
             checkNotNull(opened.value)
         }
 
-    private suspend fun openHooked(location: String): Ledger {
+    private suspend fun openHooked(location: String): Opened {
         val ledger = step("Opening the database") { store.open(location) }
         var hooked = false
         try {
             step("Looking over the opened database") { hooks.afterOpening(ledger) }
+            val opening =
+                rules?.let {
+                    ledger.lockForRules("Money Manager is checking the matching rules.")
+                    checkRules(ledger, it)
+                }
             hooked = true
+            return Opened(ledger, opening)
         } finally {
             if (!hooked) ledger.close()
         }
-        return ledger
     }
 
     suspend fun close() {
         turn.withLock {
             val ledger = opened.value ?: return@withLock
             hooks.beforeClosing(ledger)
-            opened.value = null
+            publish(null)
             ledger.close()
             forgetKeptRecords()
         }
@@ -219,13 +236,105 @@ class Databases(
                 old?.let { hooks.beforeClosing(it) }
                 switched = true
             } finally {
-                if (!switched) new.close()
+                if (!switched) new.ledger.close()
             }
-            opened.value = new
+            publish(new)
             old?.close()
-            remember(new.location)
-            new
+            remember(new.ledger.location)
+            new.ledger
         }
+
+    /** Saves the preview only while it belongs to the current database and is still current. */
+    suspend fun acceptRules(review: RulesReview) {
+        turn.withLock {
+            if (pending.value !== review) return
+            val ledger = review.ledger
+            ledger.externalWriteLock?.let { throw LedgerLockedException(it) }
+            val result = review.opening.accept()
+            if (result.status == RequestStatus.SAVED) {
+                ledger.lockForRules(null)
+                pending.value = null
+            } else {
+                val opening = checkRules(ledger, checkNotNull(rules)) ?: error("Review the report again after the write lock clears.")
+                pending.value = review(ledger, opening)
+                if (pending.value != null) error("The database changed. Review the updated report.")
+            }
+        }
+    }
+
+    private data class Opened(
+        val ledger: Ledger,
+        val rules: RulesOpening?,
+    )
+
+    private fun publish(open: Opened?) {
+        checking?.cancel()
+        checking = null
+        val ledger = open?.ledger
+        pending.value = open?.let { review(it.ledger, it.rules) }
+        opened.value = ledger
+        val check = rules ?: return
+        if (open != null && open.rules == null) {
+            checking =
+                check.scope.launch {
+                    // A newer cloud copy can keep the local ledger read-only until the cloud lock clears.
+                    runCatchingCancellable {
+                        while (true) {
+                            open.ledger.externalWriteLocks.first { it == null }
+                            if (finishRulesCheck(open.ledger, check)) break
+                        }
+                    }.onFailure { failure ->
+                        open.ledger
+                            .lockForRules(
+                                "Couldn't check the matching rules. Reopen the database to try again. ${failure.message.orEmpty()}",
+                            )
+                    }
+                }
+        }
+    }
+
+    /** Completes a check that was deferred at opening, if the cloud lock has since cleared. */
+    suspend fun finishRulesCheck(ledger: Ledger) {
+        rules?.let { finishRulesCheck(ledger, it) }
+    }
+
+    private suspend fun finishRulesCheck(
+        ledger: Ledger,
+        check: RulesCheck,
+    ): Boolean =
+        turn.withLock {
+            if (opened.value !== ledger || checking == null) return@withLock true
+            if (ledger.externalWriteLock != null) return@withLock false
+            val opening = checkRules(ledger, check) ?: return@withLock false
+            pending.value = review(ledger, opening)
+            checking = null
+            true
+        }
+
+    private fun review(
+        ledger: Ledger,
+        opening: RulesOpening?,
+    ): RulesReview? = (opening as? RulesOpening.Improved)?.let { RulesReview(ledger, it) }
+
+    private suspend fun checkRules(
+        ledger: Ledger,
+        check: RulesCheck,
+    ): RulesOpening? {
+        val opening =
+            try {
+                ledger.databaseForRules.openForWriting(check.appVersion, check.stamp())
+            } catch (_: LedgerLockedException) {
+                return null
+            }
+        ledger.lockForRules(
+            when (opening) {
+                RulesOpening.Ready -> null
+                is RulesOpening.Improved -> REVIEW_RULES
+                is RulesOpening.TooOld -> UPDATE_APP
+            },
+        )
+        return opening
+    }
 
     private fun remember(location: String) {
         settings.putString(KEY_LAST_DATABASE, location)

@@ -74,6 +74,7 @@ enum class ReportKind(
     REMOVING_SEVERAL("What removing them will do", "What removing them did", "Remove"),
     RESTORING_SEVERAL("What restoring them will do", "What restoring them did", "Restore"),
     UNDOING("What undoing it will do", "What undoing it did", "Undo"),
+    MATCHING_RULES("Money Manager has improved", "Updated matching rules", "Accept"),
 }
 
 private const val MONTH_DAYS = 10
