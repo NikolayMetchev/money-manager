@@ -5,18 +5,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
-import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.presenter.core.ChangeRef
 import com.moneymanager.presenter.core.Opening
 import com.moneymanager.presenter.core.PageRef
@@ -26,6 +25,7 @@ import com.moneymanager.presenter.imports.rulesReport
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.wizard.StartPages
 import com.moneymanager.session.RulesReview
+import com.moneymanager.tasks.isRunning
 import com.moneymanager.ui.components.Loading
 import com.moneymanager.ui.components.LocalVaultChooser
 import com.moneymanager.ui.components.LocalWriteLock
@@ -42,7 +42,6 @@ import com.moneymanager.ui.screens.cloud.CloudHeader
 import com.moneymanager.ui.screens.importdirectory.ReportDetails
 import com.moneymanager.ui.screens.wizard.StartScreen
 import com.moneymanager.ui.screens.wizard.WizardScreen
-import kotlinx.coroutines.launch
 
 /**
  * What the app shows: choosing a database, the wizard, or the places, and the question about what is being saved.
@@ -113,14 +112,18 @@ private fun OpenDatabase(
     val lock by session.ledger.writeLocks.collectAsState()
     val pending by app.databases.rulesReview.collectAsState()
     val review = pending?.takeIf { it.ledger === session.ledger }
-    var dismissed by remember(review) { mutableStateOf(false) }
-    if (review != null && !dismissed) {
-        key(review) { RulesReport(app, review, session.ledger.externalWriteLock) { dismissed = true } }
+    LaunchedEffect(session) { session.showRulesCheck() }
+    val tasks by session.tasks.tasks.collectAsState()
+    val accepting = tasks.isRunning(ACCEPT_RULES_TASK)
+    // The report waits to be asked for, so that a check which finished behind the pages doesn't take them away.
+    var asked by remember(review) { mutableStateOf(false) }
+    if (review != null && asked) {
+        key(review) { RulesReport(app, review, session.ledger.externalWriteLock, session::acceptRules) { asked = false } }
         return
     }
     val rulesHeader: @Composable () -> Unit = {
-        if (review != null) {
-            TextAction(PageAction("Review the updated matching rules") { dismissed = false })
+        if (review != null && !accepting) {
+            TextAction(PageAction("Review the updated matching rules") { asked = true })
         } else {
             lock?.takeIf { session.ledger.externalWriteLock == null }?.let { Words(it) }
         }
@@ -167,33 +170,24 @@ private fun RulesReport(
     app: App,
     review: RulesReview,
     blocked: String?,
+    apply: (RulesReview) -> Unit,
     dismiss: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
-    var problem by remember(review) { mutableStateOf<String?>(null) }
-    var accepting by remember(review) { mutableStateOf(false) }
     val view by readPage(review, blocked) {
         review.rulesReport(
             blocked,
             accept = {
-                if (!accepting) {
-                    accepting = true
-                    scope.launch {
-                        runCatchingCancellable { app.databases.acceptRules(review) }
-                            .onFailure { problem = it.message ?: it.toString() }
-                        accepting = false
-                    }
-                }
+                apply(review)
+                dismiss()
             },
-            dismiss = { if (!accepting) dismiss() },
+            dismiss = dismiss,
         )
     }
     Plain(app) {
         PageColumn {
-            problem?.let { Words(it) }
             if (view is PageRead.Failed) TextAction(PageAction("Not now", run = dismiss))
             ReadContent(view) { report ->
-                ReportDetails(report.copy(confirm = report.confirm?.copy(enabled = !accepting && blocked == null)))
+                ReportDetails(report)
             }
         }
     }

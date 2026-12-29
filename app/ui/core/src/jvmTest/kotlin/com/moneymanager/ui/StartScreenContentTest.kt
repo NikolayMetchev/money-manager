@@ -44,6 +44,9 @@ class StartScreenContentTest {
                 fun see(text: String) = waitUntil(timeoutMillis = SLOW) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
                 setContent { AppContent(app, start) }
+                // The report is offered beside the pages once the check behind them is done, not put in their place.
+                see("Review the updated matching rules")
+                onNodeWithText("Review the updated matching rules").performClick()
                 see("Money Manager has improved")
                 onNodeWithText("Not now").performClick()
                 see("Review the updated matching rules")

@@ -127,6 +127,28 @@ class LaterStepsTest {
     }
 
     @Test
+    fun `a line that names the account beats one that only has the amount`() {
+        val bank = record("bank", 1, own = "Current" to "-5000", claim = "Saver" to "5000")
+        val saver = record("saver", 2, own = "Saver" to "5000", claim = "Account 123" to "-5000").claimingOwnAccount()
+        val wallet = record("wallet", 3, own = "Wallet" to "-5000", claim = UNIDENTIFIED to "5000")
+        for (input in listOf(listOf(bank, saver, wallet), listOf(wallet, saver, bank))) {
+            val matched = matchAll(input)
+            assertEquals(setOf(setOf(1L, 2L), setOf(3L)), ids(matched.groups))
+            assertTrue(matched.suggestions.isEmpty())
+        }
+    }
+
+    @Test
+    fun `a payment that names somebody else is not taken by a line that names its account`() {
+        val bank = record("bank", 1, own = "Current" to "-1000", claim = "Exchange" to "1000")
+        val saver = record("saver", 2, own = "Saver" to "1000", claim = "Current" to "-1000")
+        val wallet = record("wallet", 3, own = "Wallet" to "1000", claim = UNIDENTIFIED to "-1000")
+        val matched = matchAll(listOf(bank, saver, wallet))
+        assertEquals(setOf(setOf(1L), setOf(2L), setOf(3L)), ids(matched.groups))
+        assertTrue(matched.suggestions.all { it.kind == SuggestionKind.ONE_EVENT })
+    }
+
+    @Test
     fun `a claim naming another account with a statement refuses amount and time alone`() {
         val bank = record("bank", 1, own = "Current" to "-1000", claim = UNIDENTIFIED to "1000")
         val savings = record("savings", 2, own = "Savings" to "1000", claim = "Other bank" to "-1000")
@@ -271,6 +293,9 @@ class LaterStepsTest {
                 assertTrue(database.suggestions().matches.isEmpty())
             }
         }
+
+    private fun Record.claimingOwnAccount() =
+        copy(lines = lines.map { if (it.standing == Standing.Claimed) it.copy(namesOwnAccount = true) else it })
 
     private fun ids(groups: List<List<Record>>) = groups.map { group -> group.map { it.id }.toSet() }.toSet()
 

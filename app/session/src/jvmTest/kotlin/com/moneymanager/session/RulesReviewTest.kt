@@ -35,6 +35,7 @@ class RulesReviewTest {
                 store.open(file).use { it.database.seedRulesReview() }
 
                 val ledger = databases.open(file)
+                databases.finishRulesCheck(ledger)
                 val review = assertNotNull(databases.rulesReview.value)
                 assertEquals(1, review.report.transactionsMade.size)
                 assertEquals(REVIEW_RULES, ledger.writeLock)

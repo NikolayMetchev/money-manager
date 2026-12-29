@@ -386,3 +386,6 @@ WHERE EXISTS (
 
 isFavourite:
 SELECT EXISTS (SELECT 1 FROM person_favourite WHERE person_id IN ?);
+
+allAccountOwners:
+SELECT DISTINCT account_id, person_id FROM account_owner ORDER BY account_id, person_id;

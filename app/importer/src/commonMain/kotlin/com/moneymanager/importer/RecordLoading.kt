@@ -51,6 +51,8 @@ internal class Evidence(
     val exchanged: Set<Long>,
     val itemising: Set<Long>,
     val namingOwner: Set<Long>,
+    /** Who owns each account that has an owner. */
+    val owners: Map<Long, Set<Long>>,
     val institutions: Map<String, String>,
     val strategies: Map<String, String>,
     val through: Map<Long, List<Via>>,
@@ -142,6 +144,11 @@ private suspend fun LedgerDatabase.evidence(): Evidence {
             .linesNamingOwner()
             .awaitAsList()
             .toSet(),
+        read.entitiesQueries
+            .allAccountOwners()
+            .awaitAsList()
+            .groupBy({ it.account_id }, { it.person_id })
+            .mapValues { it.value.toSet() },
         read.ledgerQueries
             .sourceInstitutions()
             .awaitAsList()
@@ -263,6 +270,9 @@ private suspend fun record(
                     exchanged = it.line_id in evidence.exchanged,
                     decidedExchange = it.line_id in decisions.exchanged,
                     namesOwner = it.line_id in evidence.namingOwner && correctedAccount == null,
+                    namesOwnAccount =
+                        it.standing != "OWN" &&
+                            evidence.shareOwner(ownAccount, correctedAccount?.value?.id ?: it.account_id),
                     subLines = evidence.subLines[it.line_id].orEmpty(),
                     through = evidence.through[it.line_id].orEmpty(),
                     correction = decisions.amounts[it.line_id],
@@ -327,10 +337,15 @@ private fun <T> differing(
     new: Set<T>,
 ): Set<T> = (old - new) + (new - old)
 
+private fun Evidence.shareOwner(
+    first: Long?,
+    second: Long?,
+): Boolean = owners[second].orEmpty().any { it in owners[first].orEmpty() }
+
 /** Null if what changed is not about some records only, and so all are made again. */
 private fun Evidence.changedSince(old: Evidence): Dirty? {
-    val everywhere = listOf(institutions, strategies, places, feeAccounts)
-    if (everywhere != listOf(old.institutions, old.strategies, old.places, old.feeAccounts)) return null
+    val everywhere = listOf(institutions, strategies, places, feeAccounts, owners)
+    if (everywhere != listOf(old.institutions, old.strategies, old.places, old.feeAccounts, old.owners)) return null
     val was = old.decisions
     val accounts = differing(old.accountNames, accountNames)
     val assets = differing(old.assetSymbols, assetSymbols)
