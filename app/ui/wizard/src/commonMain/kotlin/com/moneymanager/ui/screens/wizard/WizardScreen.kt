@@ -19,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.compose.filepicker.rememberFolderPicker
-import com.moneymanager.presenter.imports.SourcePages
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.setup.DefaultsPage
 import com.moneymanager.presenter.status.Connected
@@ -27,6 +26,8 @@ import com.moneymanager.presenter.wizard.Wizard
 import com.moneymanager.presenter.wizard.WizardFolder
 import com.moneymanager.presenter.wizard.WizardPages
 import com.moneymanager.presenter.wizard.WizardStep
+import com.moneymanager.ui.components.AddDriveFolderAction
+import com.moneymanager.ui.components.CredentialsPrompt
 import com.moneymanager.ui.components.Empty
 import com.moneymanager.ui.components.Loading
 import com.moneymanager.ui.components.LocalWriteLock
@@ -80,7 +81,7 @@ fun WizardScreen(
     }
     val steps =
         shown.steps
-            .filter { it != WizardStep.FOLDERS || content.folders }
+            .filter { it != WizardStep.FOLDERS || content.folders || content.sources.folders.drive }
             .filter { it != WizardStep.CONNECTIONS || content.connections != null }
     val index = at.coerceIn(0, steps.lastIndex)
     val step = steps[index]
@@ -115,7 +116,7 @@ fun WizardScreen(
                 }
 
                 WizardStep.FOLDERS -> {
-                    FoldersStep(pages, content.sources)
+                    FoldersStep(pages, content)
                 }
 
                 WizardStep.CONNECTIONS -> {
@@ -192,11 +193,12 @@ private fun DefaultsStep(
 @Composable
 private fun FoldersStep(
     pages: WizardPages,
-    sources: SourcePages,
+    content: WizardContent,
 ) {
     var revision by remember { mutableStateOf(0) }
     val folders by produceState<List<WizardFolder>?>(null, revision) { value = pages.folders() }
     val scope = rememberCoroutineScope()
+    val sources = content.sources
     val folder =
         rememberFolderPicker { picked ->
             if (picked != null) {
@@ -208,7 +210,9 @@ private fun FoldersStep(
         }
     folders?.forEach { Words(it.path) }
     if (folders?.isEmpty() == true) Empty("No folder has been chosen. Files can also be added one at a time.")
-    TextAction(PageAction("Add a folder…", writes = true) { folder.launch() })
+    if (content.folders) TextAction(PageAction("Add a folder…", writes = true) { folder.launch() })
+    AddDriveFolderAction(sources.folders) { revision++ }
+    if (sources.folders.drive) CredentialsPrompt(content.vault)
 }
 
 @Composable

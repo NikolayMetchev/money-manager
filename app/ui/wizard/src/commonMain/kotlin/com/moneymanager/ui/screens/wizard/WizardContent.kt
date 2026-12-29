@@ -1,5 +1,6 @@
 package com.moneymanager.ui.screens.wizard
 
+import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.presenter.imports.SourcePages
 import com.moneymanager.presenter.setup.CataloguePages
 import com.moneymanager.presenter.setup.ConnectionPages
@@ -11,6 +12,7 @@ class WizardContent(
     val catalogue: CataloguePages,
     val places: PlacePages,
     val sources: SourcePages,
+    val vault: CredentialVault,
     /** The currency of the device's country, such as `GBP`. */
     val currency: String?,
     val timeZone: String,

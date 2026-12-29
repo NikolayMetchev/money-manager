@@ -159,6 +159,7 @@ class Session internal constructor(
             pages.catalogue,
             pages.setupPages.places,
             pages.sources,
+            app.vault,
             currency = app.platform.currency,
             timeZone = TimeZoneContext.System.currentTimeZone().id,
             folders = app.platform.diskFolders,

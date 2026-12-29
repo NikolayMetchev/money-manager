@@ -30,6 +30,7 @@ import com.moneymanager.presenter.imports.waitingCount
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.parts.Standing
 import com.moneymanager.query.SourceList
+import com.moneymanager.ui.components.AddDriveFolderAction
 import com.moneymanager.ui.components.AskDialog
 import com.moneymanager.ui.components.CredentialsPrompt
 import com.moneymanager.ui.components.DownloadNotice
@@ -82,16 +83,6 @@ internal fun PaneScope.SourceListPage(
                 }
             }
         }
-    var onDrive by rememberSaveable { mutableStateOf(false) }
-    if (onDrive) {
-        DriveFolderDialog(pages, "Which folder of Google Drive?", { onDrive = false }) { chosen ->
-            onDrive = false
-            scope.launch {
-                pages.folders.addDrive(chosen)
-                changed++
-            }
-        }
-    }
     var everything by rememberSaveable { mutableStateOf(false) }
     if (everything) {
         AskDialog(
@@ -105,7 +96,6 @@ internal fun PaneScope.SourceListPage(
             PageAction("Cancel") { everything = false },
         )
     }
-    CredentialsPrompt(vault)
     PageColumn {
         PageHeading("Sources", back = back)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -126,8 +116,9 @@ internal fun PaneScope.SourceListPage(
             )
             TextAction(PageAction("Download everything again…", writes = true) { everything = true })
             if (folders) TextAction(PageAction("Add a folder…", writes = true) { folder.launch() })
-            if (pages.folders.drive) TextAction(PageAction("Add a Google Drive folder…", writes = true) { onDrive = true })
+            AddDriveFolderAction(pages.folders) { changed++ }
         }
+        CredentialsPrompt(vault)
         DownloadNotice()
         RunLine(run) { open(ReportRef) }
         LinkRow("What is covered", { open(CoverageRef) })

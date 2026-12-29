@@ -24,6 +24,7 @@ import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.parts.Standing
 import com.moneymanager.presenter.parts.matchesQuery
 import com.moneymanager.ui.components.AskDialog
+import com.moneymanager.ui.components.DriveFolderDialog
 import com.moneymanager.ui.components.Empty
 import com.moneymanager.ui.components.Folded
 import com.moneymanager.ui.components.ListRow
@@ -251,7 +252,7 @@ private fun Move(
     }
     if (unreadable) Words("That folder can't be read.", style = Theme.type.small, color = Theme.colours.quiet)
     if (browsing) {
-        DriveFolderDialog(pages, "Which folder is it?", { browsing = false }) {
+        DriveFolderDialog(pages.folders, "Which folder is it?", { browsing = false }) {
             browsing = false
             consider(it.id)
         }
