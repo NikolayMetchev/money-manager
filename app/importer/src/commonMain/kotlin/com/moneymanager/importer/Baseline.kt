@@ -74,6 +74,7 @@ internal fun matchReached(
     /** The most records worth matching apart. */
     most: Int = records.size / 2,
     index: RecordIndex? = before.kept?.index,
+    checkCancellation: () -> Unit = {},
 ): Matched? {
     val reached = reach(before, records, most, index)
     if (NarrowWork.comparedWithWhole) {
@@ -85,7 +86,7 @@ internal fun matchReached(
         before.groups
             .filter { group -> group.none { it in reached } }
             .map { group -> group.map { byId[it] ?: return null }.sortedWith(MATCHING_ORDER) }
-    val matched = matchAll(records.filter { it.id in reached }, records)
+    val matched = matchAll(records.filter { it.id in reached }, records, checkCancellation)
     val suggestions =
         before.suggestions
             .filter { suggestion -> suggestion.records.none { it in reached } }

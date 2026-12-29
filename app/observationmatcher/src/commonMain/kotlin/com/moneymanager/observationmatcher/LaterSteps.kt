@@ -55,13 +55,14 @@ fun interface Refused {
 internal fun laterSteps(
     all: List<Record>,
     unmatched: List<Record>,
+    checkCancellation: () -> Unit,
     refused: Refused,
 ): LaterSteps {
     val suggestions = mutableListOf<Suggestion>()
-    val [summed, afterSums] = sums(unmatched, suggestions, refused)
-    val [alone, afterAlone] = amountAndTimeAlone(all, afterSums, suggestions, refused)
-    val [exchanges, left] = exchangeHalves(afterAlone, suggestions, refused)
-    suggestions += namedButDifferent(left, refused)
+    val [summed, afterSums] = sums(unmatched, suggestions, refused, checkCancellation)
+    val [alone, afterAlone] = amountAndTimeAlone(all, afterSums, suggestions, refused, checkCancellation)
+    val [exchanges, left] = exchangeHalves(afterAlone, suggestions, refused, checkCancellation)
+    suggestions += namedButDifferent(left, refused, checkCancellation)
     return LaterSteps(summed + alone + exchanges, left, suggestions)
 }
 
@@ -133,6 +134,7 @@ private fun sums(
     records: List<Record>,
     suggestions: MutableList<Suggestion>,
     refused: Refused,
+    checkCancellation: () -> Unit,
 ): Pair<List<List<Record>>, List<Record>> {
     val used = mutableSetOf<Record>()
     val groups = mutableListOf<List<Record>>()
@@ -146,6 +148,7 @@ private fun sums(
     // Records of one strategy never add up, so one of the others has to have read each part.
     val strategies = records.mapTo(mutableSetOf(null)) { it.strategy }
     for (target in records) {
+        checkCancellation()
         if (target in used) continue
         val own = target.own.movement
         val found = mutableListOf<List<Record>>()
@@ -345,6 +348,7 @@ private fun amountAndTimeAlone(
     records: List<Record>,
     suggestions: MutableList<Suggestion>,
     refused: Refused,
+    checkCancellation: () -> Unit,
 ): Pair<List<List<Record>>, List<Record>> {
     val statements = all.map { it.own.movement.statementKey() }.toSet()
     // Only amounts of one size can fit: each one's own, or what it says arrived.
@@ -356,6 +360,7 @@ private fun amountAndTimeAlone(
     // one, the others are not candidates.
     val candidates =
         records.associateWith { record ->
+            checkCancellation()
             val fitting =
                 neighbours
                     .of(record, sizes(record))
@@ -418,11 +423,17 @@ private fun exchangeHalves(
     records: List<Record>,
     suggestions: MutableList<Suggestion>,
     refused: Refused,
+    checkCancellation: () -> Unit,
 ): Pair<List<List<Record>>, List<Record>> {
     val halves = records.filter { it.exchangeHalf }
-    val candidates = halves.associateWith { half -> halves.filter { halvesFit(half, it) && !refused.between(half, it) } }
+    val candidates =
+        halves.associateWith { half ->
+            checkCancellation()
+            halves.filter { halvesFit(half, it) && !refused.between(half, it) }
+        }
     val groups = mutableListOf<List<Record>>()
     for (half in halves) {
+        checkCancellation()
         val fits = candidates.getValue(half)
         val other = fits.singleOrNull()
         if (other != null && candidates.getValue(other).singleOrNull() == half) {
@@ -443,6 +454,7 @@ private fun exchangeHalves(
 private fun namedButDifferent(
     records: List<Record>,
     refused: Refused,
+    checkCancellation: () -> Unit,
 ): List<Suggestion> {
     // One names the other only if one's claim is about the other's account.
     val neighbours =
@@ -455,6 +467,7 @@ private fun namedButDifferent(
                     .map { LineKey(LineRole.CLAIMED, it) }
         }
     return records.withIndex().flatMap { [index, first] ->
+        checkCancellation()
         neighbours
             .of(
                 first,
