@@ -233,7 +233,7 @@ http_archive(
 # from native binaries through a loader that embeds it (#1191), and on Android through JNA (#1190): one shared library
 # per OS/arch, each build carrying only its target platform's (Android: arm64 devices and x64 emulators). Renovate bumps PDFIUM (the release's chromium build);
 # bazel/renovate/repin.sh then rewrites the SHA-256s.
-PDFIUM = "8230"
+PDFIUM = "8244"
 
 # The library, its VERSION, its C headers (the native loader includes them), and the license notices a binary
 # distribution must carry: bblanchon's LICENSE, and licenses/ for pdfium and each library it compiles in.
@@ -250,49 +250,49 @@ filegroup(
 http_archive(
     name = "pdfium_android_arm64",
     build_file_content = PDFIUM_BUILD,
-    sha256 = "ed3c3ea004f2ebba30b1f9f3866a6fdf16895cf2be135a7d276441e10d07cae8",
+    sha256 = "96d482a85ab289643cc9ca611ac29087f0148857928ac3642d22d00bd70d0446",
     url = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F" + PDFIUM + "/pdfium-android-arm64.tgz",
 )
 
 http_archive(
     name = "pdfium_android_x64",
     build_file_content = PDFIUM_BUILD,
-    sha256 = "922abf8b534ad141235f4b8ae42281782b48d7d9d17fc6f91bd290949bc4f1a1",
+    sha256 = "5f7b94c4f74868dcf87242053fc7b40afc4c8bf7f3d1426ee27700902ac3360d",
     url = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F" + PDFIUM + "/pdfium-android-x64.tgz",
 )
 
 http_archive(
     name = "pdfium_linux_arm64",
     build_file_content = PDFIUM_BUILD,
-    sha256 = "2aa7b6864f8640a3d529ccbb9658c57c43a95eb311e0e6eafcf663dd44ae5842",
+    sha256 = "b9337879acbcac2d0369d7ff4b8d55a8bb6a32bfa1a77736743bcb5c2c64bfda",
     url = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F" + PDFIUM + "/pdfium-linux-arm64.tgz",
 )
 
 http_archive(
     name = "pdfium_linux_x64",
     build_file_content = PDFIUM_BUILD,
-    sha256 = "c6574db9540041abed514ec5ab51a764a281b9c36bee764b81397ac39ead63a8",
+    sha256 = "ad5d71bf468039425f6022ddcb1e4e30059dba4f5b72c65a22cd1f9b4d9aff44",
     url = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F" + PDFIUM + "/pdfium-linux-x64.tgz",
 )
 
 http_archive(
     name = "pdfium_mac_arm64",
     build_file_content = PDFIUM_BUILD,
-    sha256 = "ff40366e606f1e8fc60a1bc263794f386ec6ce0c891f714d87f2e7c38e324110",
+    sha256 = "507d694c4da611fd9209459644ec85742db0f134baed0fd547f349fa55b334e7",
     url = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F" + PDFIUM + "/pdfium-mac-arm64.tgz",
 )
 
 http_archive(
     name = "pdfium_mac_x64",
     build_file_content = PDFIUM_BUILD,
-    sha256 = "2904d29403216a75542c0aa4e3a93854962f46d1ec5cbbc1dac4dd5a4c817a0d",
+    sha256 = "82611dfa1f07fb0115910d42c44c6a160736a05fdfa335dff521f50d2844c071",
     url = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F" + PDFIUM + "/pdfium-mac-x64.tgz",
 )
 
 http_archive(
     name = "pdfium_win_x64",
     build_file_content = PDFIUM_BUILD,
-    sha256 = "87e9e231c61305fb571cd18e2fa19f9d95a2f3604bd2214a82153da9bfaebdfa",
+    sha256 = "10b05c6add7e0cdc5d675321b794215356c3ec48bff410c673d62a83538b798b",
     url = "https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F" + PDFIUM + "/pdfium-win-x64.tgz",
 )
 
