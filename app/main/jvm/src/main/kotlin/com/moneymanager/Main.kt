@@ -73,7 +73,9 @@ fun main(args: Array<String>) {
     val named = args.getOrNull(1).takeIf { args.firstOrNull() == "--db" }
     val imports = if (named == null) args.toList() else args.drop(2)
     try {
-        runBlocking { run(named, imports, this) }
+        StartupSplash.show(TITLE).use { splash ->
+            runBlocking { run(named, imports, this, splash) }
+        }
     } catch (failure: LedgerOpenException) {
         couldNotStart(checkNotNull(failure.message))
     } catch (expected: Exception) {
@@ -86,10 +88,12 @@ private suspend fun run(
     named: String?,
     imports: List<String>,
     scope: CoroutineScope,
+    splash: StartupSplash?,
 ) {
+    val importPaths = imports.drop(1)
+    if (importPaths.isNotEmpty()) splash?.showStatus("Reading import files…")
     val files =
-        imports
-            .drop(1)
+        importPaths
             .map { name ->
                 val path = Path(name)
                 val account = AccountRecord(listOf(Fact(imports.first())), emptyList())
@@ -102,17 +106,20 @@ private suspend fun run(
                 }
             }.distinctBy { it.batch.source }
     val app = desktopApp(scope)
-    // What can be opened without asking is opened before the window; anything else is chosen in it.
+    // Open what we can while the splash is visible. Anything else is chosen in the main window.
+    splash?.showStatus("Opening database…")
     val start = app.open(named)
     try {
         if (files.isNotEmpty()) {
+            splash?.showStatus("Importing transactions…")
             val ledger = checkNotNull(app.databases.current.value) { "Files are added to a database that is open. Name one with --db." }
             ledger.database.applyRequest(ImportRequest(files, app.stamp)).requireSaved()
         }
         // The installer's smoke test waits for this line.
         logger.i { "Money Manager started" }
+        splash?.showStatus("Starting the main window…")
         val scale = displayScale()
-        application(exitProcessOnExit = false) { MainWindow(app, start, scale) }
+        application(exitProcessOnExit = false) { MainWindow(app, start, scale) { splash?.close() } }
         // Every save was waited for before the window closed, and what is left is atomic.
         endProcessIfStuck()
     } finally {
@@ -130,6 +137,7 @@ private fun ApplicationScope.MainWindow(
     app: App,
     start: StartPages,
     scale: Float,
+    onFirstFrame: () -> Unit,
 ) {
     val ledger by app.databases.current.collectAsState()
     var closing by remember { mutableStateOf<CloseQuestion?>(null) }
@@ -152,6 +160,7 @@ private fun ApplicationScope.MainWindow(
         Scaled(scale) {
             LaunchedEffect(Unit) {
                 withFrameNanos { }
+                onFirstFrame()
                 probe?.reached("first-frame")
             }
             if (closed) {
