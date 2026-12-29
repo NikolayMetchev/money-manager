@@ -11,7 +11,7 @@ class ReadStepTextTest {
         val scans = (1..7).flatMap { attempt -> (1..3).map { PdfReadStep.Scanning(it, 3, attempt, 7) } }
         val done = (listOf(PdfReadStep.Parsing) + scans).map { it.done }
         assertEquals(done.sorted(), done)
-        assertTrue(done.all { it >= 0f && it < 1f })
+        assertTrue(done.all { it in 0f..<1f })
     }
 
     @Test
