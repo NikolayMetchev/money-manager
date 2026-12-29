@@ -1,5 +1,6 @@
 package com.moneymanager.test.database
 
+import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.writer.write
@@ -25,4 +26,19 @@ suspend fun LedgerDatabase.insertTestChange(at: String): Long {
     return this.read.ledgerQueries
         .lastId()
         .awaitAsOne()
+}
+
+/** Removes the sole conclusion and records the rules that left it out. */
+suspend fun LedgerDatabase.simulateOlderConclusion(
+    at: Instant,
+    rules: Int,
+) {
+    val transaction =
+        read.ledgerQueries
+            .matchedRecords()
+            .awaitAsList()
+            .single()
+            .transaction_id
+    write.ledgerQueries.deleteTransaction(transaction)
+    write.decisionsQueries.saveChangeRules(insertTestChange(at.toString()), rules.toLong())
 }

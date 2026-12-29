@@ -3,6 +3,7 @@ package com.moneymanager.tui
 import com.jakewharton.mosaic.terminal.Terminal
 import com.jakewharton.mosaic.testing.runMosaicTest
 import com.moneymanager.test.database.testLedgers
+import com.moneymanager.test.di.seedRulesReview
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -20,6 +21,29 @@ import kotlin.time.Duration.Companion.seconds
 internal fun databaseOpen(screen: String) = screen.contains("no credentials file")
 
 class TerminalAppTest {
+    @Test
+    fun reviewsAndAcceptsUpdatedMatchingRules() =
+        withLedger(seed = { it.seedRulesReview() }) { ledgers ->
+            terminal(ledgers, setUp = false) { _, controller ->
+                screen { it.contains("y Accept") }
+                press("Escape")
+                screen { it.contains("R review rules") }
+                press("R")
+                screen { it.contains("y Accept") }
+                press("y")
+                screen(::databaseOpen)
+                assertEquals(
+                    null,
+                    controller.database
+                        ?.opened
+                        ?.databases
+                        ?.current
+                        ?.value
+                        ?.writeLock,
+                )
+            }
+        }
+
     @Test
     fun opensTheStartupDatabaseWithTabsAndAFooter() =
         withLedger { ledgers ->

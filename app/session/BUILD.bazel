@@ -55,11 +55,10 @@ kmp_test(
         "//app/db/writer:writer_for_tests",
         "//app/importengineapi",
         "//app/importer",
-        "//app/model/core",
         "//test/app/db",
-        "//utils/bigdecimal",
-        "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:sqldelight_async_extensions",
+        "//test/app/di",
+        "@maven_kmp//:kotlinx_coroutines_core",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     native_targets = [

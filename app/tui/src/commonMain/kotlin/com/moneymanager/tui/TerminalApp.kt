@@ -552,11 +552,7 @@ private fun Footer(
                     is VaultState.Unlocked -> "credentials unlocked"
                 }
             val reason = locked?.takeIf { ledger?.externalWriteLock == null }
-            if (reason != null) {
-                reason
-            } else {
-                listOfNotNull(ledger?.location, "editing locked".takeIf { locked != null }, vault).joinToString(" · ")
-            }
+            reason ?: listOfNotNull(ledger?.location, "editing locked".takeIf { locked != null }, vault).joinToString(" · ")
         }
     // The keys stay visible however long the path: it's the path that gets cut.
     val keys = if (rulesDismissed) " · R review rules · q quit" else " · ? help · q quit"
