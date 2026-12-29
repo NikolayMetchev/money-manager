@@ -14,11 +14,13 @@ import com.moneymanager.importer.finishSetup
 import com.moneymanager.presenter.core.DeviceMemory
 import com.moneymanager.presenter.core.LAST_PLACE
 import com.moneymanager.presenter.core.Place
+import com.moneymanager.presenter.imports.FolderSources
 import com.moneymanager.remotestorage.sync.CloudAccount
 import com.moneymanager.remotestorage.testing.InMemoryCloud
 import com.moneymanager.test.database.TestLedgers
 import com.moneymanager.test.database.testLedgers
 import com.moneymanager.test.di.TemporaryPlaces
+import com.moneymanager.test.di.noDriveFolders
 import com.moneymanager.test.di.testAppParams
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -47,6 +49,8 @@ internal class FakeHost(
     private val account: CloudAccount? = null,
     /** What the catalogue is read from. */
     private val published: HttpTransport = HttpTransport { error("No server in this test") },
+    /** What opens folders, on the device and on Google Drive. */
+    private val folders: FolderSources = noDriveFolders(),
 ) : TerminalHost {
     val store = (startup ?: testLedgers()).store
     private val settings = InMemoryLocalSettings().also { DeviceMemory(it).device[LAST_PLACE] = startsAt }
@@ -67,6 +71,7 @@ internal class FakeHost(
                 published = published,
                 deviceName = "This computer",
                 clock = Clock.System,
+                folders = folders,
             ),
         )
     val vault = app.vault
@@ -114,14 +119,15 @@ internal fun terminal(
     startsAt: Place = Place.ACCOUNTS,
     account: CloudAccount? = null,
     published: HttpTransport? = null,
+    folders: FolderSources = noDriveFolders(),
     test: suspend TestMosaic<String>.(FakeHost, TerminalController) -> Unit,
 ) = runBlocking {
     val scope = this
     val host =
         if (published == null) {
-            FakeHost(startup, setUp = setUp, startsAt = startsAt, account = account)
+            FakeHost(startup, setUp = setUp, startsAt = startsAt, account = account, folders = folders)
         } else {
-            FakeHost(startup, setUp = setUp, startsAt = startsAt, account = account, published = published)
+            FakeHost(startup, setUp = setUp, startsAt = startsAt, account = account, published = published, folders = folders)
         }
     val controller = TerminalController(host)
     runMosaicTest {

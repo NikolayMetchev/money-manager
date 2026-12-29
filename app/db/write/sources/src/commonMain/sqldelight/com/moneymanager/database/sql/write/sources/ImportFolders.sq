@@ -5,6 +5,9 @@ ON CONFLICT (installation) DO UPDATE SET name = excluded.name;
 insertFolder:
 INSERT INTO import_folder (name) VALUES (?);
 
+renameFolder:
+UPDATE import_folder SET name = ? WHERE id = ?;
+
 saveLocalFolder:
 INSERT INTO import_folder_local (folder_id, device_id, path) VALUES (?, ?, ?)
 ON CONFLICT (folder_id) DO UPDATE SET device_id = excluded.device_id, path = excluded.path;

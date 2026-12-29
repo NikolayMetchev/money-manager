@@ -31,7 +31,7 @@ class FolderSources(
     val drive: (suspend (String) -> ImportFileSource)? = null,
 )
 
-/** A folder of Google Drive, to choose. */
+/** A folder of Google Drive, to choose. A chosen one is named by its whole path, as many folders share a name. */
 data class DriveChoice(
     val id: String,
     val name: String,
@@ -39,6 +39,9 @@ data class DriveChoice(
 
 /** The two places that browsing Google Drive starts from. */
 val DRIVE_ROOTS: List<DriveChoice> = listOf(DriveChoice(MY_DRIVE, "My Drive"), DriveChoice(SHARED_WITH_ME, "Shared with me"))
+
+/** Such as `My Drive/Statements/2026`, of the folders gone through from one of [DRIVE_ROOTS]. */
+fun drivePath(folders: List<DriveChoice>): String = folders.joinToString("/") { it.name }
 
 /** Where a folder is, as seen from this device. */
 enum class FolderPlace {
@@ -165,17 +168,17 @@ class FolderPages(
         return Relocation(known.count { it in there }, known.size)
     }
 
-    /** Says that [folder] is at [place] now: a path on this device, or the id of a folder of Drive. */
+    /** Says that [folder] is at [path] on this device now. */
     suspend fun move(
         folder: Long,
-        place: String,
-    ) {
-        if (entry(folder).driveId == null) {
-            database.moveLocalFolder(folder, place, device())
-        } else {
-            database.moveDriveFolder(folder, place)
-        }
-    }
+        path: String,
+    ) = database.moveLocalFolder(folder, path, device())
+
+    /** Says that [folder] is the folder [drive] of Google Drive now. */
+    suspend fun moveDrive(
+        folder: Long,
+        drive: DriveChoice,
+    ) = database.moveDriveFolder(folder, drive.name, drive.id)
 
     suspend fun setUnasked(
         folder: Long,

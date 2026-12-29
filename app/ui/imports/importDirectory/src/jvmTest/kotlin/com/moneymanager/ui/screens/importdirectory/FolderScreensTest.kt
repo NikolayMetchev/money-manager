@@ -18,13 +18,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 
-/** Google Drive with one folder, in memory. */
+/** Google Drive with two folders, in memory. */
 private fun drive(ref: String): ImportFileSource =
     object : ImportFileSource {
         override suspend fun list(): List<ImportFileEntry> = emptyList()
 
         override suspend fun listSubfolders(): List<ImportSubfolder> =
-            if (ref == "root") listOf(ImportSubfolder("statements-id", "Statements")) else emptyList()
+            if (ref ==
+                "root"
+            ) {
+                listOf(ImportSubfolder("archive-id", "Archive"), ImportSubfolder("statements-id", "Statements"))
+            } else {
+                emptyList()
+            }
 
         override suspend fun download(fileRef: String): ByteArray = error("Nothing to download")
     }
@@ -59,8 +65,18 @@ class FolderScreensTest {
                     waitForText("On Google Drive")
                     waitForText("Files are for")
                     onNodeWithText("Add without asking").performScrollTo().performClick()
+                    onNodeWithText("It is another Drive folder now…").performScrollTo().performClick()
+                    waitForText("My Drive")
+                    choose("My Drive")
+                    waitForText("Archive")
+                    choose("Archive")
+                    waitForText("Choose Archive")
+                    onNodeWithText("Choose Archive").performClick()
+                    waitForText("Is it here?")
+                    onNodeWithText("It is here").performClick()
+                    waitForText("My Drive/Archive")
                     onNodeWithText("Remove…").performScrollTo().performClick()
-                    waitForText("Stop looking in Statements?")
+                    waitForText("Stop looking in My Drive/Archive?")
                     onNodeWithText("Remove").performClick()
                     waitForText("Nothing has been added yet")
                 }
