@@ -1,5 +1,7 @@
 package com.moneymanager.tui
 
+import com.moneymanager.domain.model.AccountIdentifier
+import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.accounts.AccountItem
 import com.moneymanager.presenter.accounts.AccountPage
 import com.moneymanager.presenter.accounts.AccountRef
@@ -71,14 +73,22 @@ class AccountsSavingTest {
                 }.getOrElse { error("$words is not in $seen: ${controller.prompter.notice?.message}. ${text()}") }
             }
 
+            suspend fun hasIdentifier(identifier: AccountIdentifier) {
+                saved("the identifier $identifier") {
+                    pages.accounts.about(id)?.sections.orEmpty().any { section ->
+                        section.lines.any { it.move == TypedFact.AccountId(identifier) }
+                    }
+                }
+            }
+
             addFact(id, "Another name")
             answer("Doohickey", to = "Another name")
             says("Doohickey")
             addFact(id, "Sort code and account number")
+            answer("GB", to = "Country code")
             answer("00-11-22", to = "Sort code")
             answer("12345678", to = "Account number")
-            answer("", to = "Roll number")
-            says("12345678")
+            hasIdentifier(AccountIdentifier.BankAccount(country = "GB", bankCode = "001122", number = "12345678"))
             addFact(id, "IBAN")
             answer("DE89370400440532013000", to = "IBAN")
             says("DE89")
@@ -88,9 +98,9 @@ class AccountsSavingTest {
             // The words are also in the name of the choice before it.
             menu(id, "Add to it")
             pick("Account number", title = "Add", down = 1)
-            answer("Reference", to = "Kind of number")
-            answer("R-99", to = "The number")
-            says("R-99")
+            answer("GB", to = "Country code")
+            answer("R-99", to = "Account number")
+            hasIdentifier(AccountIdentifier.AccountNumber(country = "GB", number = "R-99"))
             addFact(id, "Owner")
             pick("Somebody new", title = "Owner")
             answer("Sam Example", to = "Owner")

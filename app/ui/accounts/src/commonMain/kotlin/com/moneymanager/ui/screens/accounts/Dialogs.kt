@@ -5,14 +5,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.moneymanager.domain.model.AccountIdentifier
-import com.moneymanager.importengineapi.Setting
 import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.accounts.AboutLine
 import com.moneymanager.presenter.accounts.AccountPage
 import com.moneymanager.presenter.accounts.AccountsPages
 import com.moneymanager.presenter.accounts.Choice
 import com.moneymanager.presenter.accounts.Choices
+import com.moneymanager.presenter.accounts.FactKind
 import com.moneymanager.presenter.accounts.MergeRef
 import com.moneymanager.presenter.accounts.PatternExamples
 import com.moneymanager.presenter.accounts.examples
@@ -167,96 +166,20 @@ private fun PaneScope.AddFactDialog(
     submit: (suspend () -> Outcome) -> Unit,
 ) {
     var kind by remember { mutableStateOf(FactKind.NAME) }
-    var first by remember(kind) { mutableStateOf("") }
-    var second by remember(kind) { mutableStateOf("") }
-    var third by remember(kind) { mutableStateOf("") }
+    var fields by remember(kind) { mutableStateOf(List(kind.fields.size) { "" }) }
     var choice by remember(kind) { mutableStateOf<Choice?>(null) }
     val through = kind == FactKind.THROUGH
-    val typed = first.trim().takeIf { kind == FactKind.PATTERN || through }.orEmpty()
+    val typed = if (kind == FactKind.PATTERN || through) fields.first().trim() else ""
     val examples by read(pages, typed, through) { pages.examples(page.account, typed, through) }
     val shown = (examples as? PageRead.Ready)?.value?.takeIf { typed.isNotEmpty() } ?: PatternExamples()
     val account = page.account
-    val one = first.trim()
-    val two = second.trim()
-
-    fun fact(fact: TypedFact): suspend () -> Outcome = { pages.addFact(account, fact) }
-
-    fun number(identifier: AccountIdentifier) = fact(TypedFact.AccountId(identifier))
-    val request: (suspend () -> Outcome)? =
-        when (kind) {
-            FactKind.NAME -> {
-                one.takeIf { it.isNotEmpty() }?.let { fact(TypedFact.Name(it)) }
-            }
-
-            FactKind.BANK -> {
-                if (one.isEmpty() || two.isEmpty() || third.isBlank()) {
-                    null
-                } else {
-                    number(AccountIdentifier.BankAccount(one, two, third.trim()))
-                }
-            }
-
-            FactKind.IBAN -> {
-                one.takeIf { it.isNotEmpty() }?.let { number(AccountIdentifier.Iban(it)) }
-            }
-
-            FactKind.CARD -> {
-                one.takeIf { it.isNotEmpty() }?.let { number(AccountIdentifier.CardLastFour(it)) }
-            }
-
-            FactKind.NUMBER -> {
-                if (one.isEmpty() || two.isEmpty()) null else number(AccountIdentifier.AccountNumber(one, two))
-            }
-
-            FactKind.OWNER -> {
-                choice?.let { fact(TypedFact.Owner(it.id)) } ?: one.takeIf { it.isNotEmpty() }?.let { fact(TypedFact.NewOwner(it)) }
-            }
-
-            FactKind.FEES -> {
-                choice?.let { chosen -> suspend { pages.set(account, Setting.FeeAccount(chosen.id)) } }
-            }
-
-            FactKind.LOCATION -> {
-                choice?.let { chosen -> suspend { pages.set(account, Setting.Location(chosen.id)) } }
-            }
-
-            FactKind.PATTERN -> {
-                one.takeIf { it.isNotEmpty() }?.let { pattern -> suspend { pages.addPattern(account, pattern) } }
-            }
-
-            FactKind.INSTITUTION -> {
-                if (one.isEmpty() || two.isEmpty()) null else suspend { pages.addInstitutionName(account, one, two) }
-            }
-
-            FactKind.THROUGH -> {
-                one.takeIf { it.isNotEmpty() }?.let { fact(TypedFact.Through(it)) }
-            }
-
-            FactKind.DETAIL -> {
-                if (one.isEmpty() || two.isEmpty()) null else suspend { pages.set(account, Setting.Detail(one, two)) }
-            }
-        }
+    val request = kind.request(pages, account, fields, choice)
     AppDialog("Add to ${page.title}", onDismiss = onClose) {
-        val number =
-            when (kind) {
-                FactKind.BANK -> {
-                    AccountIdentifier.BankAccount(one, two, third.trim()).takeIf {
-                        one.isNotEmpty() && two.isNotEmpty() && third.isNotBlank()
-                    }
-                }
-
-                FactKind.IBAN -> {
-                    AccountIdentifier.Iban(one).takeIf { one.isNotEmpty() }
-                }
-
-                else -> {
-                    null
-                }
-            }
-        val held by read(pages, number) { number?.let { pages.holder(account, TypedFact.AccountId(it)) } }
+        val number = request?.number.takeIf { kind == FactKind.BANK || kind == FactKind.IBAN }
+        val held by read(pages, number) { number?.let { pages.holder(account, it) } }
         val holder = (held as? PageRead.Ready)?.value?.takeIf { number != null }
         val ready = request != null && holder == null && shown.problem == null
-        Form(PageAction("Add", ready, writes = true) { request?.let(submit) }, onClose) {
+        Form(PageAction("Add", ready, writes = true) { request?.save?.let(submit) }, onClose) {
             Picker(
                 "What",
                 kind.label,
@@ -268,66 +191,31 @@ private fun PaneScope.AddFactDialog(
                     )
                 },
             )
-            when (kind) {
-                FactKind.NAME -> {
-                    TextInput(first, { first = it }, "Name")
-                }
-
-                FactKind.BANK -> {
-                    TextInput(first, { first = it }, "Country code", placeholder = "GB")
-                    TextInput(second, { second = it }, "Sort code")
-                    TextInput(third, { third = it }, "Account number")
-                }
-
-                FactKind.IBAN -> {
-                    TextInput(first, { first = it }, "IBAN")
-                }
-
-                FactKind.CARD -> {
-                    TextInput(first, { first = it }, "Last four digits")
-                }
-
-                FactKind.NUMBER -> {
-                    TextInput(first, { first = it }, "Country code", placeholder = "GB")
-                    TextInput(second, { second = it }, "Account number")
-                }
-
-                FactKind.OWNER -> {
-                    ChoicePicker("Person", choices.people, choice, { choice = it }, none = "Somebody new")
-                    if (choice == null) TextInput(first, { first = it }, "Name of a new person")
-                }
-
-                FactKind.FEES -> {
-                    ChoicePicker("Account", choices.accounts.filter { it.id != account }, choice, { choice = it })
-                }
-
-                FactKind.LOCATION -> {
-                    ChoicePicker("Location", choices.locations, choice, { choice = it })
-                }
-
-                FactKind.PATTERN -> {
-                    TextInput(first, { first = it }, "Any name like", hint = "A pattern: it means this account")
-                }
-
-                FactKind.INSTITUTION -> {
-                    TextInput(first, { first = it }, "Institution")
-                    TextInput(second, { second = it }, "What it says")
-                }
-
-                FactKind.THROUGH -> {
-                    TextInput(first, { first = it }, "When it says", hint = "Money goes through this account, to who is named")
-                }
-
-                FactKind.DETAIL -> {
-                    TextInput(first, { first = it }, "What", placeholder = "Branch")
-                    TextInput(second, { second = it }, "It is")
+            if (kind.choiceLabel.isNotEmpty()) {
+                ChoicePicker(
+                    kind.choiceLabel,
+                    kind.choices(choices, account),
+                    choice,
+                    { choice = it },
+                    none = "Somebody new".takeIf { kind == FactKind.OWNER },
+                )
+            }
+            if (choice == null) {
+                kind.fields.forEachIndexed { index, field ->
+                    TextInput(
+                        fields[index],
+                        { value -> fields = fields.toMutableList().also { it[index] = value } },
+                        field.label,
+                        placeholder = field.placeholder,
+                        hint = field.hint,
+                    )
                 }
             }
             PatternShown(shown)
             if (holder != null && number != null) {
                 Words("${holder.name} has this number. Move it here, or merge the two?")
                 TextAction(
-                    PageAction("Move it here", writes = true) { submit { pages.move(holder.id, account, TypedFact.AccountId(number)) } },
+                    PageAction("Move it here", writes = true) { submit { pages.move(holder.id, account, number) } },
                 )
                 TextAction(
                     PageAction("Merge the two", writes = true) {
