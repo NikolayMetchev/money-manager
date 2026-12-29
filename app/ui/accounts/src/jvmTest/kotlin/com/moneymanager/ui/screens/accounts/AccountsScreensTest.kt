@@ -133,19 +133,13 @@ class AccountsScreensTest {
             press(hasText("Paris") and hasSetTextAction().not())
             onNodeWithText("Add").performClick()
             waitUntil(timeoutMillis = 30_000) { onAllNodesWithText("Add to Monzo").fetchSemanticsNodes().isEmpty() }
-            waitForAccountFact(pages, account, "Paris")
+            waitUntil(timeoutMillis = 30_000) {
+                runBlocking {
+                    val sections = pages.about(account)?.sections.orEmpty()
+                    sections.any { section -> section.lines.any { it.value == "Paris" } }
+                }
+            }
         }
-
-    private fun ComposeUiTest.waitForAccountFact(
-        pages: AccountsPages,
-        account: Long,
-        value: String,
-    ) = waitUntil(timeoutMillis = 30_000) {
-        runBlocking {
-            val sections = pages.about(account)?.sections.orEmpty()
-            sections.any { section -> section.lines.any { it.value == value } }
-        }
-    }
 
     @Test
     fun `an added account opens its page and can be found`() =
