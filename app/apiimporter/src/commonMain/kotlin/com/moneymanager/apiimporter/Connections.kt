@@ -3,6 +3,7 @@ package com.moneymanager.apiimporter
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.credentialvault.StoredApiCredential
 import com.moneymanager.credentialvault.VaultState
@@ -16,8 +17,11 @@ import com.moneymanager.importengineapi.DownloadBatch
 import com.moneymanager.importer.registerConnection
 import com.moneymanager.importer.removeConnection
 import com.moneymanager.importer.renameConnection
+import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.importer.setConnectionUnasked
 import com.moneymanager.rest.generateScaKeyPair
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -36,6 +40,9 @@ data class Connection(
     val instructions: Connect? get() = strategy.api?.connect
     val requiredSecrets: List<String> get() = requireNotNull(strategy.api).auth.secrets
 }
+
+/** Held while restoring, by every [Connections]: each front end part makes its own. */
+private val restoring = Mutex()
 
 /** A login's public identity lives in the ledger; its proof of identity lives in the vault. */
 class Connections(
@@ -135,24 +142,38 @@ class Connections(
         database.setConnectionUnasked(connection.id, unasked)
     }
 
-    /** Recreate the connections of installed strategies from an unlocked credentials file. */
+    /**
+     * Recreates the connections that an unlocked credentials file knows and this database doesn't. A strategy that came
+     * with the app becomes this database's own if it isn't there yet, so that a new database needs no step first.
+     */
     suspend fun restore(): List<Connection> {
         val bundle = vault.requireUnlocked("Restore API connections")
-        return bundle.apiCredentials.mapNotNull { credential ->
-            val name = credential.connectionName ?: return@mapNotNull null
-            val stored =
-                database.read.strategiesQueries
-                    .strategyByName(credential.strategyName)
-                    .awaitAsOneOrNull()
-                    ?: return@mapNotNull null
-            if (readStrategy(stored.name, stored.definition).api == null) return@mapNotNull null
-            val existing =
-                database.read.strategiesQueries
-                    .connectionByName(name)
-                    .awaitAsOneOrNull()
-            if (existing != null) return@mapNotNull null
-            register(name, stored.name)
+        // An unlock wakes all who wait to restore at once. They take turns, or SQLite refuses their writes as busy.
+        return restoring.withLock {
+            bundle.apiCredentials.mapNotNull { credential ->
+                val name = credential.connectionName ?: return@mapNotNull null
+                val existing =
+                    database.read.strategiesQueries
+                        .connectionByName(name)
+                        .awaitAsOneOrNull()
+                if (existing != null) return@mapNotNull null
+                val strategy = downloadingStrategy(credential.strategyName) ?: return@mapNotNull null
+                register(name, strategy)
+            }
         }
+    }
+
+    /** The name of the strategy [name] that downloads, adding the built-in one if there is none here. Null if neither. */
+    private suspend fun downloadingStrategy(name: String): String? {
+        val stored =
+            database.read.strategiesQueries
+                .strategyByName(name)
+                .awaitAsOneOrNull()
+        if (stored != null) return stored.name.takeIf { readStrategy(stored.name, stored.definition).api != null }
+        val builtIn = builtInStrategies.firstOrNull { it.name.equals(name, ignoreCase = true) && it.api != null } ?: return null
+        val definition = Json.parseToJsonElement(StrategyJson.write(builtIn)) as JsonObject
+        database.saveImportStrategy(builtIn.name, JsonObject(definition - "name").toString())
+        return builtIn.name
     }
 
     suspend fun saveSecrets(

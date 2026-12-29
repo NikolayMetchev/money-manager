@@ -56,14 +56,15 @@ class WizardPages(
 
     private val hasCopy: Boolean get() = cloud.binding(ledger.location) != null
 
-    suspend fun wizard(): Wizard {
+    /** [credentialsFile] says that there is a credentials file, which may know of connections also while it is locked. */
+    suspend fun wizard(credentialsFile: Boolean = false): Wizard {
         val downloads =
             StrategyFiles(ledger.database)
                 .stored()
                 .any { it is StoredStrategy.Readable && it.strategy.api != null }
         val steps =
             WizardStep.entries
-                .filter { it != WizardStep.CONNECTIONS || downloads }
+                .filter { it != WizardStep.CONNECTIONS || downloads || credentialsFile }
                 .filter { it != WizardStep.CLOUD || (account != null && !hasCopy) }
         val status = StatusQueries(ledger.database).status()
         val connected = queries.connections().isNotEmpty()

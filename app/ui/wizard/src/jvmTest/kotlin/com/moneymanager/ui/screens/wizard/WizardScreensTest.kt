@@ -18,6 +18,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
+import com.moneymanager.builtin.builtInStrategies
+import com.moneymanager.credentialvault.StoredApiCredential
 import com.moneymanager.credentialvault.testing.inMemoryCredentialVault
 import com.moneymanager.importfilesource.ImportFileEntry
 import com.moneymanager.importfilesource.ImportFileSource
@@ -113,10 +115,13 @@ private class Computer(
             account = null,
         )
 
-    fun wizard(folders: FolderSources? = null): Pair<WizardPages, WizardContent> {
+    fun wizard(
+        folders: FolderSources? = null,
+        connections: Boolean = false,
+    ): Pair<WizardPages, WizardContent> {
         val database = ledger.database
         val memory = DeviceMemory(settings)
-        val setup = SetupPages(ledger, { Clock.System.now().onTestDevice() }, memory, "a computer")
+        val setup = SetupPages(ledger, { Clock.System.now().onTestDevice() }, memory, "a computer", vault = vault)
         val content =
             WizardContent(
                 CataloguePages(ledger, { TEST_DEVICE }) { Catalogue({ error("There is no network") }) },
@@ -126,6 +131,7 @@ private class Computer(
                 currency = "GBP",
                 timeZone = "Europe/London",
                 folders = false,
+                connections = setup.connections.takeIf { connections },
             )
         return WizardPages(ledger, clouds, null, memory, setup.places) to content
     }
@@ -231,6 +237,30 @@ class WizardScreensTest {
                 assertEquals(emptyList(), onAllNodesWithText("Add a folder…").fetchSemanticsNodes())
             }
             assertEquals("Statements", runBlocking { pages.folders().single().path })
+        }
+
+    @Test
+    fun `a saved login in the open credentials file is a connection of the wizard`() =
+        computer { computer ->
+            val bank = builtInStrategies.first { it.api != null }
+            runBlocking {
+                computer.start.start()
+                computer.vault.create("a.credentials", "secret")
+                computer.vault.update("Save") {
+                    it.withApiCredential(
+                        StoredApiCredential(strategyName = bank.name, token = "", createdAtEpochMillis = 1, connectionName = "Mine"),
+                    )
+                }
+            }
+            val wizard = computer.wizard(connections = true)
+            runComposeUiTest {
+                setContent { MoneyTheme { WizardScreen(wizard.first, wizard.second) {} } }
+                waitForText("✓ Connections")
+                click("Skip")
+                waitForText("There are no currencies yet")
+                click("Skip")
+                waitForText("Mine")
+            }
         }
 
     @Test

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -19,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.compose.filepicker.rememberFolderPicker
+import com.moneymanager.credentialvault.VaultState
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.setup.DefaultsPage
 import com.moneymanager.presenter.status.Connected
@@ -61,10 +63,16 @@ fun WizardScreen(
 ) {
     var revision by remember { mutableStateOf(0) }
     var at by remember { mutableStateOf(1) }
-    val wizard by produceState<Wizard?>(null, revision) { value = pages.wizard() }
     val scope = rememberCoroutineScope()
-
     val locked = LocalWriteLock.current != null
+    val vault by content.vault.state.collectAsState()
+    val wizard by produceState<Wizard?>(null, revision, vault) {
+        // Before the steps are chosen: the connections that an open credentials file knows bring one with them.
+        if (!locked) {
+            val _ = content.connections?.restore()
+        }
+        value = pages.wizard(credentialsFile = vault is VaultState.Locked || vault is VaultState.Unlocked)
+    }
 
     fun finish() {
         scope.launch {
