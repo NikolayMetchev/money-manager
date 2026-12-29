@@ -3,7 +3,10 @@ package com.moneymanager.tools.repo
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.time.Instant
 import java.time.ZoneOffset
@@ -130,13 +133,14 @@ private fun entry(
     dependencies: Collection<String>,
 ) = ResolvedPackage(packageUrl, if (direct) "direct" else "indirect", scope, dependencies.sorted())
 
-/** What the two lockfile kinds share: rules_jvm_external's alone carries this hash. */
+/** rules_jvm_external v4 writes a string version, while maven_kmp uses a number. */
 @Serializable
 private class LockKind(
+    val version: JsonPrimitive? = null,
     @SerialName("__INPUT_ARTIFACTS_HASH") val inputArtifactsHash: JsonElement? = null,
 )
 
-/** A rules_jvm_external lockfile: one version per library, its dependencies by coordinate. */
+/** Older rules_jvm_external lockfiles index artifacts by coordinate. */
 @Serializable
 private class MavenInstallLock(
     val artifacts: Map<String, LockedVersion>,
@@ -146,6 +150,13 @@ private class MavenInstallLock(
 @Serializable
 private class LockedVersion(
     val version: String,
+)
+
+/** Each v4 artifact tuple starts with the resolved Maven coordinate followed by integrity and request metadata. */
+@Serializable
+private class MavenInstallV4Lock(
+    val artifacts: List<JsonArray>,
+    val dependencies: Map<String, List<String>> = emptyMap(),
 )
 
 /** The `maven_kmp` lockfile: each library's artifact per platform. */
@@ -173,34 +184,60 @@ internal fun manifest(
     text: String,
     module: String,
 ): Manifest {
+    val kind = lockfileJson.decodeFromString<LockKind>(text)
     val resolved =
-        if (lockfileJson.decodeFromString<LockKind>(text).inputArtifactsHash != null) {
-            mavenInstallResolved(path, lockfileJson.decodeFromString<MavenInstallLock>(text), module)
-        } else {
-            mavenKmpResolved(path, lockfileJson.decodeFromString<MavenKmpLock>(text))
+        when {
+            kind.version?.let { it.isString && it.content == "4" } == true -> {
+                val lock = lockfileJson.decodeFromString<MavenInstallV4Lock>(text)
+                val versions = lock.artifacts.associate { mavenV4IdentityAndVersion(it.first().jsonPrimitive.content) }
+                mavenInstallResolved(path, versions, lock.dependencies, module)
+            }
+
+            kind.inputArtifactsHash != null -> {
+                val lock = lockfileJson.decodeFromString<MavenInstallLock>(text)
+                mavenInstallResolved(path, lock.artifacts.mapValues { it.value.version }, lock.dependencies, module)
+            }
+
+            else -> {
+                mavenKmpResolved(path, lockfileJson.decodeFromString<MavenKmpLock>(text))
+            }
         }
     return Manifest(name = path, file = ManifestFile(path), resolved = resolved)
 }
 
+/** Artifact tuples use Gradle coordinates, while dependency edges use versionless Maven keys. */
+private fun mavenV4IdentityAndVersion(coordinate: String): Pair<String, String> {
+    val parts = coordinate.substringBefore('@').split(':')
+    val [group, name, version] = parts
+    val packaging = coordinate.substringAfter('@', "jar")
+    val classifier = parts.getOrNull(3) ?: "jar"
+    val identity =
+        when {
+            classifier != "jar" -> "$group:$name:$packaging:$classifier"
+            packaging != "jar" -> "$group:$name:$packaging"
+            else -> "$group:$name"
+        }
+    return identity to version
+}
+
 private fun mavenInstallResolved(
     path: String,
-    lock: MavenInstallLock,
+    versions: Map<String, String>,
+    dependencies: Map<String, List<String>>,
     module: String,
 ): Map<String, ResolvedPackage> {
     val direct = mavenInstallArtifacts(module, File(path).name.removeSuffix("_install.json"))
-    val version = lock.artifacts.mapValues { it.value.version }
-    return version.keys.sorted().associate { coordinate ->
-        val packageUrl = purl(coordinate, version.getValue(coordinate))
-        packageUrl to
-            entry(
-                packageUrl,
-                coordinate in direct,
-                "development",
-                lock.dependencies[coordinate]
-                    .orEmpty()
-                    .filter { it in version }
-                    .map { purl(it, version.getValue(it)) },
-            )
+    val packageUrls = versions.mapValues { [coordinate, version] -> purl(coordinate, version) }
+    // Artifact types and classifiers can publish under the same Maven package URL.
+    val coordinatesByPackage = packageUrls.keys.groupBy { packageUrls.getValue(it) }
+    return coordinatesByPackage.toSortedMap().mapValues { [packageUrl, coordinates] ->
+        val edges =
+            coordinates
+                .flatMap { dependencies[it].orEmpty() }
+                .mapNotNull(packageUrls::get)
+                .filter { it != packageUrl }
+                .toSet()
+        entry(packageUrl, coordinates.any { ga(it) in direct }, "development", edges)
     }
 }
 
