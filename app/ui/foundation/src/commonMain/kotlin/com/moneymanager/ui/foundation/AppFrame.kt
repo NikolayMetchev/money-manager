@@ -55,12 +55,6 @@ import com.moneymanager.ui.components.Words
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
-/** A place and the only content available until the app can return to normal navigation. */
-class RequiredPlace(
-    val place: Place,
-    val content: @Composable () -> Unit,
-)
-
 /**
  * The frame of the app: the places, what is open in the one that is chosen, the filter by person and the work that goes
  * on. [screens] draw the lists and pages. It opens at [opensWith], looking as [appearance] says, and [onOpen] hears of
