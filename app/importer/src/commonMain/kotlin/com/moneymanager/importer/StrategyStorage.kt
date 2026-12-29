@@ -24,7 +24,6 @@ suspend fun LedgerDatabase.saveImportStrategy(
                 .awaitAsOne()
                 .id
         write.strategiesQueries.restoreStrategy(strategy)
-        write.ledgerQueries.renewMark()
         strategy
     }
 
@@ -51,7 +50,6 @@ suspend fun LedgerDatabase.renameImportStrategy(
         require(taken == null || taken == strategy.id) { "There is a strategy called ${newName.trim()} already" }
         write.strategiesQueries.renameStrategy(newName.trim(), strategy.id)
         write.strategiesQueries.renameReadings(newName.trim(), strategy.name)
-        write.ledgerQueries.renewMark()
         true
     }
 
@@ -76,7 +74,6 @@ suspend fun LedgerDatabase.removeImportStrategy(
         } else {
             write.strategiesQueries.deleteStrategy(strategy)
         }
-        write.ledgerQueries.renewMark()
         true
     }
 
@@ -95,10 +92,8 @@ suspend fun LedgerDatabase.registerConnection(
         require(existing == null || existing.strategy_id == strategyId) { "This name is already used by another strategy" }
         if (existing == null) {
             write.strategiesQueries.saveConnection(strategyId, name.trim())
-            write.ledgerQueries.renewMark()
         } else if (read.strategiesQueries.connectionIsRemoved(existing.id).awaitAsOne()) {
             write.strategiesQueries.restoreConnection(existing.id)
-            write.ledgerQueries.renewMark()
         }
         read.strategiesQueries
             .connectionByName(name.trim())
@@ -120,7 +115,6 @@ suspend fun LedgerDatabase.renameConnection(
                 .singleOrNull()
         require(taken == null || taken.id == connection) { "There is a connection called ${name.trim()} already" }
         write.strategiesQueries.renameConnection(name.trim(), connection)
-        write.ledgerQueries.renewMark()
     }
 
 /** Removes a connection. One with downloads is only no longer offered, so that they still say where they came from. */
@@ -132,7 +126,6 @@ suspend fun LedgerDatabase.removeConnection(connection: Long): Unit =
         } else {
             write.strategiesQueries.deleteConnection(connection)
         }
-        write.ledgerQueries.renewMark()
     }
 
 /** Whether [connection]'s downloads are added without asking. */
@@ -147,7 +140,6 @@ suspend fun LedgerDatabase.setConnectionUnasked(
             write.strategiesQueries
                 .clearConnectionUnasked(connection)
         }
-        write.ledgerQueries.renewMark()
     }
 
 /** Why [connection]'s last download failed, kept so that To do can ask about it. With no [message], it didn't. */
@@ -164,7 +156,6 @@ suspend fun LedgerDatabase.setConnectionProblem(
         } else {
             write.strategiesQueries.saveConnectionProblem(connection, at.toString(), message)
         }
-        write.ledgerQueries.renewMark()
     }
 
 /** What the strategy [name] was when it last agreed with the library. With no [checksum], it isn't known there any more. */

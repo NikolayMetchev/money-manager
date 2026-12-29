@@ -176,7 +176,7 @@ suspend fun LedgerDatabase.withdrawDecision(
         val quiet = decisionOnlyShows(decision) || decisionOnlyCompares(decision)
         write.decisionsQueries.withdrawDecision(decision, change)
         if (quiet) {
-            shown(change)
+            keepOnlyDifferences(change)
             return@transaction
         }
         entityDecisionHistory(decision, change, "REMOVED")
@@ -226,15 +226,6 @@ internal suspend fun LedgerDatabase.namedAccount(
     val record = checkNotNull(writer.storeAccount(AccountRecord(listOf(Fact(trimmed)), emptyList())))
     refreshAccountRecognition(change)
     return read.entitiesQueries.recordEntity(record).awaitAsOne()
-}
-
-/**
- * Saves what only shows differently, such as a category: nothing is matched again. The earlier versions that were kept
- * of transactions which come out the same are dropped, and the database's mark is renewed.
- */
-internal suspend fun LedgerDatabase.shown(change: Long) {
-    keepOnlyDifferences(change)
-    write.ledgerQueries.renewMark()
 }
 
 internal suspend fun LedgerDatabase.newDecision(

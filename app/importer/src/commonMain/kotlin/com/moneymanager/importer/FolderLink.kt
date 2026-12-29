@@ -45,5 +45,4 @@ internal suspend fun LedgerDatabase.applyFolderLinks(
             }
         }
     }
-    write.ledgerQueries.renewMark()
 }

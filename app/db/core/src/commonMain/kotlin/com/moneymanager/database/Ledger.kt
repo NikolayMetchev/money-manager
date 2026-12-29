@@ -24,7 +24,7 @@ class Ledger(
     internal val gate = WriteGate(driver)
 
     /** Every read and write of the app goes through this, so [lockWrites] holds for all of them. */
-    val database: LedgerDatabase = LedgerDatabase(gate.driver)
+    val database: LedgerDatabase = LedgerDatabase(gate)
 
     /** Why nothing can be changed, or null when it can. */
     val writeLock: String? get() = gate.locked
@@ -45,13 +45,13 @@ class Ledger(
     val externalWriteLocks: Flow<String?> get() = gate.externalLocks
 
     /** Used by the session to check and update matching rules while ordinary writes are blocked. */
-    val databaseForRules: LedgerDatabase = LedgerDatabase(gate.rulesDriver)
+    val databaseForRules: LedgerDatabase = LedgerDatabase(gate, forRules = true)
 
     fun lockForRules(reason: String?) {
         gate.lockForRules(reason)
     }
 
-    /** The random value that every write replaces, by which two copies of the database are told apart. */
+    /** The random value that each transaction changing a row replaces, by which two copies are told apart. */
     suspend fun mark(): String =
         database.read.ledgerQueries
             .mark()

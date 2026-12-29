@@ -1,11 +1,11 @@
 package com.moneymanager.importdirectory
 
-import com.moneymanager.database.writer.write
 import com.moneymanager.importengineapi.Edit
 import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importer.applyUnlessMore
+import com.moneymanager.importer.setLibraryBaseline
 import com.moneymanager.test.database.onTestDevice
 import com.moneymanager.test.database.withTestLedger
 import kotlinx.coroutines.test.runTest
@@ -29,8 +29,7 @@ class ChangeTest {
                     untilCurrent {
                         ledger.changeOnCopy { copy ->
                             if (++worked == 1) {
-                                ledger.database.write.ledgerQueries
-                                    .renewMark()
+                                ledger.database.setLibraryBaseline("Strategy", "checksum")
                             }
                             copy.applyUnlessMore(REQUEST, emptySet())
                         }

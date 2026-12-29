@@ -57,7 +57,6 @@ class EvidenceTest {
                 assertEquals(2L, reads.lineRows(literal).awaitAsOne().row_number)
                 assertEquals(listOf(1L, 2L), testReads.importedRows(source).awaitAsList().map { it.row_number })
                 assertNoProblems(database.integrityProblems() + foreignKeyProblems(driver))
-                writes.renewMark()
                 assertNotEquals(mark, reads.mark().awaitAsOne())
             }
         }

@@ -23,7 +23,6 @@ suspend fun LedgerDatabase.createCategory(
         val category = read.ledgerQueries.lastId().awaitAsOne()
         if (parent != null) write.categoriesQueries.setCategoryParent(category, parent)
         recordCategory(category, change, null)
-        write.ledgerQueries.renewMark()
         category
     }
 
@@ -46,7 +45,6 @@ suspend fun LedgerDatabase.editCategory(
         writes.renameCategory(name.trim(), category)
         if (parent == null) writes.clearCategoryParent(category) else writes.setCategoryParent(category, parent)
         for ([descendant, was] in before) recordCategory(descendant, change, was)
-        write.ledgerQueries.renewMark()
         true
     }
 
@@ -84,7 +82,6 @@ suspend fun LedgerDatabase.removeCategory(
         writes.markCategoryRemoved(category)
         for ([descendant, was] in before) recordCategory(descendant, change, was)
         keepOnlyDifferences(change)
-        write.ledgerQueries.renewMark()
         change
     }
 
@@ -105,7 +102,6 @@ suspend fun LedgerDatabase.restoreCategory(
         val change = newChange(at)
         writes.restoreCategory(category)
         recordCategory(category, change, was)
-        write.ledgerQueries.renewMark()
     }
 }
 

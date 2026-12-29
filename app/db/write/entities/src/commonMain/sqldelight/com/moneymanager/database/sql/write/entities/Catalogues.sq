@@ -6,4 +6,5 @@ INSERT INTO catalogue_entry (source_id, position, record_id) VALUES (?, ?, ?);
 
 saveAddedFromCatalogue:
 INSERT INTO catalogue_added (kind, name, checksum) VALUES (?, ?, ?)
-ON CONFLICT (kind, name) DO UPDATE SET checksum = excluded.checksum;
+ON CONFLICT (kind, name) DO UPDATE SET checksum = excluded.checksum
+WHERE catalogue_added.checksum <> excluded.checksum;

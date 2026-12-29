@@ -79,7 +79,6 @@ class AccountRecognitionTest {
                 assertNotEquals(savings[0], savings[1])
                 val ledgerReads = database.read.ledgerQueries
                 val testLedgerReads = database.testReads.ledgerReadsQueries
-                val ledgerWrites = database.write.ledgerQueries
                 assertTrue(testLedgerReads.allLegs().awaitAsList().any { it.account == "Unidentified" })
                 database.transaction {
                     val change = database.insertTestChange(TIME.time.toString())
@@ -89,7 +88,6 @@ class AccountRecognitionTest {
                     database.refreshAccountRecognition(change)
                     database.replaceConclusions(database.concludeAll().counted, change)
                     database.keepFactHistory(change)
-                    ledgerWrites.renewMark()
                 }
                 val claim =
                     database.read.ledgerQueries
@@ -180,10 +178,8 @@ class AccountRecognitionTest {
                 val taxiId = testEntities.findEntityNames("ACCOUNT", "taxi").awaitAsOne()
                 database.transaction {
                     val ledgerReads = database.read.ledgerQueries
-                    val ledgerWrites = database.write.ledgerQueries
                     database.write.decisionsQueries.insertDecision(database.insertTestChange(TIME.time.toString()))
                     database.write.decisionsQueries.setEntityPattern(ledgerReads.lastId().awaitAsOne(), taxiId, "PAYPAL .*")
-                    ledgerWrites.renewMark()
                 }
                 val paypal = AccountRecord(listOf(Fact("PayPal")), emptyList(), through = listOf(Fact("PAYPAL \\*(.+)")))
                 val claim = AccountRecord(listOf(Fact("PAYPAL *UBER")), emptyList())

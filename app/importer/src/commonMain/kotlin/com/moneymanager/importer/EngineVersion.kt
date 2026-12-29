@@ -138,7 +138,6 @@ private suspend fun LedgerDatabase.workOutAgain(
     replaceConclusions(worked.counted, change)
     dropUnalteredVersions(change)
     keepSuggestions(worked)
-    write.ledgerQueries.renewMark()
     return report(status, before, snapshot(), ImportRequest(time = at))
 }
 

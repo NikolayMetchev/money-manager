@@ -33,7 +33,7 @@ suspend fun LedgerDatabase.decideAgain(
         write.historyQueries.copyDecision(copy, decision)
         write.historyQueries.saveCarriedAgain(copy, decision)
         if (decisionOnlyShows(copy) || decisionOnlyCompares(copy)) {
-            shown(change)
+            keepOnlyDifferences(change)
         } else {
             entityDecisionHistory(copy, change, "ADDED")
             if (records.isEmpty()) {

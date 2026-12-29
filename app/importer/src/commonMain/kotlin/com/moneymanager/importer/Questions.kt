@@ -52,7 +52,6 @@ suspend fun LedgerDatabase.putOffQuestion(
     transaction {
         write.settingsQueries.dropPassedQuestions(today.toString())
         write.settingsQueries.putOffQuestion(question.kind.name, question.subject, until.toString())
-        write.ledgerQueries.renewMark()
     }
 }
 
@@ -60,7 +59,6 @@ suspend fun LedgerDatabase.putOffQuestion(
 suspend fun LedgerDatabase.askQuestionAgain(question: QuestionRef) {
     transaction {
         write.settingsQueries.askQuestionAgain(question.kind.name, question.subject)
-        write.ledgerQueries.renewMark()
     }
 }
 

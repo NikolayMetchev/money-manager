@@ -9,7 +9,6 @@ suspend fun LedgerDatabase.completeSetup() {
     this.transaction {
         if (!read.settingsQueries.setupWizardCompleted().awaitAsOne()) {
             write.settingsQueries.completeSetupWizard()
-            write.ledgerQueries.renewMark()
         }
     }
 }

@@ -41,7 +41,6 @@ suspend fun LedgerDatabase.addLocalFolder(
         foldersWrites.insertFolder(name.trim())
         val folder = read.ledgerQueries.lastId().awaitAsOne()
         foldersWrites.saveLocalFolder(folder, id, path)
-        write.ledgerQueries.renewMark()
         folder
     }
 }
@@ -59,7 +58,6 @@ suspend fun LedgerDatabase.addDriveFolder(
         if (foldersReads.driveFolders().awaitAsList().any { it.drive_id == driveId }) return@transaction
         foldersWrites.insertFolder(name.trim())
         foldersWrites.saveDriveFolder(read.ledgerQueries.lastId().awaitAsOne(), driveId)
-        write.ledgerQueries.renewMark()
     }
 }
 
@@ -148,7 +146,6 @@ suspend fun LedgerDatabase.includePath(
 private suspend fun LedgerDatabase.changingFolder(change: suspend () -> Unit) {
     transaction {
         change()
-        write.ledgerQueries.renewMark()
     }
 }
 
@@ -167,7 +164,6 @@ suspend fun LedgerDatabase.rememberNotAdded(
         val now = listOf(path, version, checksum, readers, reason)
         if (old?.let { listOf(it.path, it.version, it.checksum, it.readers, it.reason) } != now) {
             write.importFoldersQueries.rememberNotAdded(folder, key, path, version, checksum, readers, reason)
-            write.ledgerQueries.renewMark()
         }
     }
 
@@ -183,7 +179,6 @@ suspend fun LedgerDatabase.forgetNotAddedBut(
                 .awaitAsList()
                 .filter { it.file_key !in seen }
         gone.forEach { write.importFoldersQueries.forgetNotAdded(folder, it.file_key) }
-        if (gone.isNotEmpty()) write.ledgerQueries.renewMark()
     }
 
 /** Keeps that the file that [source] is waits to be told its account. */

@@ -4,6 +4,7 @@ import com.moneymanager.archive.ArchiveCodec
 import com.moneymanager.archive.ArchiveDecryptionException
 import com.moneymanager.database.LedgerLockedException
 import com.moneymanager.database.LedgerOpenException
+import com.moneymanager.importer.setLibraryBaseline
 import com.moneymanager.localsettings.KEY_ARCHIVE_COMPRESSION_LEVEL
 import com.moneymanager.remotestorage.RemoteStorageException
 import com.moneymanager.session.Startup
@@ -18,6 +19,20 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CloudDatabasesTest {
+    @Test
+    fun a_strategy_library_baseline_is_uploaded() =
+        runTest {
+            withDevices { _, first, _ ->
+                first.create()
+                first.connect()
+                first.ledger.database.setLibraryBaseline("Strategy", "checksum")
+
+                assertTrue(first.clouds.upload(first.ledger) is UploadResult.Uploaded)
+                first.ledger.database.setLibraryBaseline("Strategy", "checksum")
+                assertEquals(UploadResult.AlreadyThere, first.clouds.upload(first.ledger))
+            }
+        }
+
     @Test
     fun a_database_is_uploaded_and_opened_on_another_device() =
         runTest {

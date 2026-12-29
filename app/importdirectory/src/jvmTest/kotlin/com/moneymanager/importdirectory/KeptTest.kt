@@ -11,7 +11,6 @@ import com.moneymanager.csvimporter.FolderScanner
 import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.database.Ledger
 import com.moneymanager.database.integrityProblems
-import com.moneymanager.database.writer.write
 import com.moneymanager.domain.model.ACCOUNT_NOT_CHOSEN
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.ChangeStamp
@@ -22,6 +21,7 @@ import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importer.addLocalFolder
 import com.moneymanager.importer.createEntity
 import com.moneymanager.importer.saveImportStrategy
+import com.moneymanager.importer.setLibraryBaseline
 import com.moneymanager.importfilesource.ImportFileEntry
 import com.moneymanager.importfilesource.ImportFileSource
 import com.moneymanager.importfilesource.ImportSubfolder
@@ -106,8 +106,7 @@ class KeptTest {
         running { ledger, run ->
             ledger.database.saveImportStrategy("Bank file", csv())
             val previewed = run.preview(inTask { run.prepareFiles(it, listOf(STATEMENT)) }, Replaced.ASK)
-            ledger.database.write.ledgerQueries
-                .renewMark()
+            ledger.database.setLibraryBaseline("Strategy", "checksum")
 
             assertEquals(RequestStatus.STALE, run.confirm(previewed)?.status)
             assertEquals(

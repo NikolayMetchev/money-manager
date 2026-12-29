@@ -24,7 +24,6 @@ import com.moneymanager.domain.model.catalogueJson
 import com.moneymanager.importengineapi.Edit
 import com.moneymanager.importengineapi.FileBatch
 import com.moneymanager.importengineapi.ImportRequest
-import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importengineapi.SheetContent
 import com.moneymanager.importengineapi.SourceChange
 import com.moneymanager.importer.ImportPreview
@@ -126,7 +125,8 @@ class CatalogueInstaller(
         database.transactionWithResult {
             val strategy = StrategyJson.read(json)
             val id = StrategyFiles(database).add(json)
-            remember(CatalogueKind.STRATEGY, strategy.name, StrategyJson.write(strategy))
+            val checksum = fileChecksum(StrategyJson.write(strategy).encodeToByteArray())
+            database.rememberAddedFromCatalogue(CatalogueKind.STRATEGY.name, strategy.name, checksum)
             id
         }
 
@@ -136,9 +136,10 @@ class CatalogueInstaller(
      */
     suspend fun previewLocation(json: String): ImportPreview {
         val location = catalogueJson.decodeFromString<CatalogueLocation>(json)
-        val preview = database.previewRequest(locationRequest(location))
-        if (preview.report.status == RequestStatus.READY) rememberLocation(location)
-        return preview
+        val checksum = fileChecksum(canonicalLocationFile(location).encodeToByteArray())
+        return database.previewRequest(locationRequest(location)) {
+            database.rememberAddedFromCatalogue(CatalogueKind.LOCATION.name, location.name, checksum)
+        }
     }
 
     private fun locationRequest(location: CatalogueLocation): ImportRequest =
@@ -156,23 +157,18 @@ class CatalogueInstaller(
         )
 
     // As [heldFile] writes it, so that it is known to be unchanged.
-    private suspend fun rememberLocation(location: CatalogueLocation) {
-        remember(
-            CatalogueKind.LOCATION,
-            location.name,
-            catalogueJson.encodeToString(
-                location.copy(
-                    holidays = location.holidays.distinct().sorted(),
-                    weekendDays =
-                        location.weekendDays
-                            .map(DayOfWeek::valueOf)
-                            .distinct()
-                            .sortedBy { it.ordinal }
-                            .map { it.name },
-                ),
+    private fun canonicalLocationFile(location: CatalogueLocation): String =
+        catalogueJson.encodeToString(
+            location.copy(
+                holidays = location.holidays.distinct().sorted(),
+                weekendDays =
+                    location.weekendDays
+                        .map(DayOfWeek::valueOf)
+                        .distinct()
+                        .sortedBy { it.ordinal }
+                        .map { it.name },
             ),
         )
-    }
 
     /**
      * The strategy or location of this name as it is here, written as a published one is. Null if there is none, or it
@@ -284,14 +280,6 @@ class CatalogueInstaller(
                     .map { DayOfWeek(it.toInt()).name },
             ),
         )
-    }
-
-    private suspend fun remember(
-        kind: CatalogueKind,
-        name: String,
-        file: String,
-    ) {
-        database.rememberAddedFromCatalogue(kind.name, name, fileChecksum(file.encodeToByteArray()))
     }
 
     /** A catalogue of assets, or a names file from another database: the same list of entities, kept whole. */

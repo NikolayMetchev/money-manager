@@ -443,7 +443,7 @@ A copy of the database in the cloud has to be compared with the one here. The la
 [strategies](strategies.md#no-history) and some settings are edited without one.
 
 ```sql
--- A random value that every write replaces. Always one row.
+-- A random value that the app replaces once per transaction that changes rows. Always one row.
 CREATE TABLE database_mark (
     id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
     mark TEXT NOT NULL CHECK (length(mark) >= 32)
