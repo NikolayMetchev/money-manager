@@ -37,7 +37,7 @@ internal class StartupSplash private constructor(
                     }
                 val progress =
                     JProgressBar().apply {
-                        preferredSize = Dimension(240, 8)
+                        preferredSize = Dimension(400, 8)
                         isIndeterminate = true
                         accessibleContext.accessibleName = "Starting Money Manager"
                     }
@@ -45,6 +45,7 @@ internal class StartupSplash private constructor(
                 val window =
                     JWindow().apply {
                         focusableWindowState = false
+                        isAlwaysOnTop = true
                         contentPane =
                             JPanel(BorderLayout(0, 24)).apply {
                                 border = BorderFactory.createEmptyBorder(32, 40, 32, 40)

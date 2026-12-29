@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.moneymanager.presenter.wizard.NamedPlaces
 import com.moneymanager.session.REVIEW_RULES
+import com.moneymanager.session.RulesReview
 import com.moneymanager.test.database.testLedgers
 import com.moneymanager.test.di.seedRulesReview
 import com.moneymanager.test.di.testAppParams
@@ -23,6 +24,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.time.Clock
 
@@ -42,14 +44,31 @@ class StartScreenContentTest {
             val start =
                 runBlocking {
                     ledgers.store.open(ledgers.location).use { it.database.seedRulesReview() }
-                    app.open(ledgers.location)
+                    app.open(ledgers.location).also {
+                        app.databases.finishRulesCheck(checkNotNull(app.databases.current.value))
+                    }
                 }
+            val review = assertNotNull(app.databases.rulesReview.value)
+            var readyCalls = 0
+            var reviewAtHandoff: RulesReview? = null
             runComposeUiTest {
                 fun see(text: String) = waitUntil(timeoutMillis = SLOW) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
-                setContent { AppContent(app, start) }
-                waitUntil(timeoutMillis = SLOW) { app.databases.rulesReview.value != null }
+                setContent {
+                    AppContent(
+                        app,
+                        start,
+                        onReady = {
+                            readyCalls++
+                            reviewAtHandoff = app.databases.rulesReview.value
+                        },
+                    )
+                }
                 see("Money Manager has improved")
+                runOnIdle {
+                    assertEquals(1, readyCalls)
+                    assertEquals(review, reviewAtHandoff)
+                }
                 onNodeWithText("To do").assertIsSelected()
                 onNodeWithText("Accounts").assertIsNotEnabled()
                 onNodeWithText("Search").assertIsNotEnabled()
@@ -60,6 +79,7 @@ class StartScreenContentTest {
                 waitUntil(timeoutMillis = SLOW) { app.databases.rulesReview.value == null }
                 onNodeWithText("Money Manager has improved").assertDoesNotExist()
                 onNodeWithText("Search").assertIsEnabled()
+                runOnIdle { assertEquals(1, readyCalls) }
                 assertNull(
                     app.databases.current.value
                         ?.writeLock,
@@ -82,6 +102,7 @@ class StartScreenContentTest {
         val ledgers = testLedgers()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val asked = mutableListOf<String>()
+        var readyCalls = 0
         val platform =
             Platform(
                 currency = "GBP",
@@ -112,8 +133,9 @@ class StartScreenContentTest {
         try {
             val start = runBlocking { app.open() }
             runComposeUiTest {
-                setContent { Plain(app) { AppContent(app, start) } }
+                setContent { Plain(app) { AppContent(app, start, onReady = { readyCalls++ }) } }
                 seeStartScreen()
+                runOnIdle { assertEquals(1, readyCalls) }
                 onNodeWithText("Somewhere else…").performClick()
                 waitUntil(timeoutMillis = SLOW) { "new" in asked }
                 waitForIdle()
