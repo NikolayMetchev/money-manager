@@ -27,7 +27,6 @@ kmp_library(
         "//app/remotestorage/sync",
         "//app/ui/components",
         "//app/ui/settings",
-        "//utils/compose/filePicker",
         "//utils/coroutines",
         "//utils/credentialvault",
         "@maven_kmp//:androidx_compose_runtime",
@@ -63,6 +62,7 @@ kmp_test(
         "@maven_kmp//:compose_ui_desktop",
         "//app/strategycatalog",
         "//app/apiimporter",
+        "//app/importfilesource/core",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

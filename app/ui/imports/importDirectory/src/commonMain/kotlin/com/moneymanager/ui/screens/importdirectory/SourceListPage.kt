@@ -7,11 +7,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
-import com.moneymanager.compose.filepicker.rememberFolderPicker
 import com.moneymanager.compose.filepicker.rememberMultipleBinaryFilePicker
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.csvimporter.SourceFile
@@ -30,6 +28,7 @@ import com.moneymanager.presenter.imports.waitingCount
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.parts.Standing
 import com.moneymanager.query.SourceList
+import com.moneymanager.ui.components.AddFolderActions
 import com.moneymanager.ui.components.AskDialog
 import com.moneymanager.ui.components.CredentialsPrompt
 import com.moneymanager.ui.components.DownloadNotice
@@ -48,7 +47,6 @@ import com.moneymanager.ui.components.Words
 import com.moneymanager.ui.components.WorkingOut
 import com.moneymanager.ui.foundation.PaneScope
 import com.moneymanager.ui.foundation.ReadContent
-import kotlinx.coroutines.launch
 
 @Composable
 internal fun PaneScope.SourceListPage(
@@ -65,7 +63,6 @@ internal fun PaneScope.SourceListPage(
         val list = pages.list()
         list to pages.nowRead(list)
     }
-    val scope = rememberCoroutineScope()
     val files =
         rememberMultipleBinaryFilePicker(listOf("*/*")) { picked ->
             if (picked.isNotEmpty()) {
@@ -73,25 +70,6 @@ internal fun PaneScope.SourceListPage(
                 open(ReportRef)
             }
         }
-    val folder =
-        rememberFolderPicker { picked ->
-            if (picked != null) {
-                scope.launch {
-                    pages.folders.addLocal(picked.ref, picked.displayName)
-                    changed++
-                }
-            }
-        }
-    var onDrive by rememberSaveable { mutableStateOf(false) }
-    if (onDrive) {
-        DriveFolderDialog(pages, "Which folder of Google Drive?", { onDrive = false }) { chosen ->
-            onDrive = false
-            scope.launch {
-                pages.folders.addDrive(chosen)
-                changed++
-            }
-        }
-    }
     var everything by rememberSaveable { mutableStateOf(false) }
     if (everything) {
         AskDialog(
@@ -105,7 +83,6 @@ internal fun PaneScope.SourceListPage(
             PageAction("Cancel") { everything = false },
         )
     }
-    CredentialsPrompt(vault)
     PageColumn {
         PageHeading("Sources", back = back)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -125,9 +102,9 @@ internal fun PaneScope.SourceListPage(
                 },
             )
             TextAction(PageAction("Download everything again…", writes = true) { everything = true })
-            if (folders) TextAction(PageAction("Add a folder…", writes = true) { folder.launch() })
-            if (pages.folders.drive) TextAction(PageAction("Add a Google Drive folder…", writes = true) { onDrive = true })
+            AddFolderActions(pages.folders, folders) { changed++ }
         }
+        CredentialsPrompt(vault)
         DownloadNotice()
         RunLine(run) { open(ReportRef) }
         LinkRow("What is covered", { open(CoverageRef) })

@@ -19,8 +19,12 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import com.moneymanager.credentialvault.testing.inMemoryCredentialVault
+import com.moneymanager.importfilesource.ImportFileEntry
+import com.moneymanager.importfilesource.ImportFileSource
+import com.moneymanager.importfilesource.ImportSubfolder
 import com.moneymanager.localsettings.LocalSettings
 import com.moneymanager.presenter.core.DeviceMemory
+import com.moneymanager.presenter.imports.FolderSources
 import com.moneymanager.presenter.imports.SourcePages
 import com.moneymanager.presenter.setup.CataloguePages
 import com.moneymanager.presenter.setup.SetupPages
@@ -109,7 +113,7 @@ private class Computer(
             account = null,
         )
 
-    fun wizard(): Pair<WizardPages, WizardContent> {
+    fun wizard(folders: FolderSources? = null): Pair<WizardPages, WizardContent> {
         val database = ledger.database
         val memory = DeviceMemory(settings)
         val setup = SetupPages(ledger, { Clock.System.now().onTestDevice() }, memory, "a computer")
@@ -117,7 +121,8 @@ private class Computer(
             WizardContent(
                 CataloguePages(ledger, { TEST_DEVICE }) { Catalogue({ error("There is no network") }) },
                 setup.places,
-                SourcePages(database) { TEST_DEVICE },
+                SourcePages(database, folders) { TEST_DEVICE },
+                vault,
                 currency = "GBP",
                 timeZone = "Europe/London",
                 folders = false,
@@ -189,6 +194,41 @@ class WizardScreensTest {
                 click("Finish")
                 waitUntil(timeoutMillis = SLOW) { done }
             }
+        }
+
+    @Test
+    fun `a Drive folder can be added during setup without local folders`() =
+        computer { computer ->
+            runBlocking { computer.start.start() }
+            val drive =
+                FolderSources(
+                    local = { error("No local folders") },
+                    drive = { ref ->
+                        object : ImportFileSource {
+                            override suspend fun list(): List<ImportFileEntry> = emptyList()
+
+                            override suspend fun listSubfolders(): List<ImportSubfolder> =
+                                if (ref == "root") listOf(ImportSubfolder("statements-id", "Statements")) else emptyList()
+
+                            override suspend fun download(fileRef: String): ByteArray = error("No files")
+                        }
+                    },
+                )
+            val [pages, content] = computer.wizard(drive)
+            runComposeUiTest {
+                setContent { MoneyTheme { WizardScreen(pages, content) {} } }
+                waitForText("Try again")
+                click("Next")
+                waitForText("There are no currencies yet")
+                click("Next")
+                click("Add a Google Drive folder…")
+                click("My Drive")
+                click("Statements")
+                click("Choose Statements")
+                waitUntil(timeoutMillis = SLOW) { onAllNodesWithText("Statements").fetchSemanticsNodes().isNotEmpty() }
+                assertEquals(emptyList(), onAllNodesWithText("Add a folder…").fetchSemanticsNodes())
+            }
+            assertEquals("Statements", runBlocking { pages.folders().single().path })
         }
 
     @Test
