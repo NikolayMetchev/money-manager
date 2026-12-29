@@ -26,11 +26,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
@@ -144,13 +146,13 @@ internal fun terminal(
 
 internal suspend fun TestMosaic<String>.press(key: String) {
     sendKeyEvent(keyboardEvent(key))
-    screen()
+    takeHold()
 }
 
 /** Sends [keys] before the screen redraws, as a fast typist or a paste does, so they all reach one composition. */
 internal suspend fun TestMosaic<String>.pressTogether(vararg keys: String) {
     keys.forEach { sendKeyEvent(keyboardEvent(it)) }
-    screen()
+    takeHold()
 }
 
 private fun keyboardEvent(key: String): KeyboardEvent {
@@ -173,10 +175,30 @@ private fun keyboardEvent(key: String): KeyboardEvent {
 
 internal suspend fun TestMosaic<String>.pressCtrl(key: Char) {
     sendKeyEvent(KeyboardEvent(key.code, modifiers = KeyboardEvent.ModifierCtrl))
-    screen()
+    takeHold()
 }
 
 internal suspend fun TestMosaic<String>.type(text: String) = text.forEach { press(it.toString()) }
+
+/**
+ * Draws until what was sent, or changed by hand, is on the screen. Waiting for one change isn't enough: a snapshot returns
+ * at once for a change that was drawn before, so the screen read next is the old one, and a key then goes to what is no
+ * longer there. A key is handled in one frame and composed in a later one, each after other work has had its turn.
+ */
+internal suspend fun TestMosaic<String>.takeHold() {
+    repeat(FRAMES_TO_TAKE_HOLD) {
+        delay(1.milliseconds)
+        try {
+            // Too short to wait for a change: it sends one frame.
+            awaitSnapshot(1.milliseconds)
+        } catch (_: TimeoutCancellationException) {
+            // The frame changed nothing.
+        }
+    }
+    screen()
+}
+
+private const val FRAMES_TO_TAKE_HOLD = 3
 
 /**
  * How long to wait for a redraw. A key that changes nothing on screen waits all of it, and most of the time the tests

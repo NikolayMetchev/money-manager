@@ -47,7 +47,7 @@ internal class Driver(
             .orEmpty()
 
     suspend fun settle() {
-        mosaic.screen()
+        mosaic.takeHold()
     }
 
     /** Waits until [done], drawing as it goes; fails with the screen after a while. */
@@ -93,7 +93,7 @@ internal class Driver(
             var before = ""
             var now = chosen()
             var still = 0
-            // A frame may be the one before the key took hold, so only several alike are the end of the list.
+            // Lines next to each other may read alike, so only several alike are the end of the list.
             while (words !in now && still < STILL) {
                 mosaic.press("ArrowDown")
                 before = now
