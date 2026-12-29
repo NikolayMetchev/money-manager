@@ -20,7 +20,7 @@
       "androidx-compose-ui-text": "androidx.compose.ui:ui-text:1.13.1",
       "androidx-compose-ui-tooling": "androidx.compose.ui:ui-tooling:1.13.1",
       "androidx-compose-ui-unit": "androidx.compose.ui:ui-unit:1.13.1",
-      "androidx-core": "androidx.core:core:1.19.0",
+      "androidx-core": "androidx.core:core:1.20.0",
       "androidx-sqlite": "androidx.sqlite:sqlite:2.7.1",
       "androidx-test-monitor": "androidx.test:monitor:1.8.0",
       "androidx-test-runner": "androidx.test:runner:1.7.0",
@@ -5633,12 +5633,12 @@
     },
     "androidx.core:core": {
       "android": {
-        "version": "1.19.0",
+        "version": "1.20.0",
         "files": [
           {
-            "name": "core-1.19.0.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/core/core/1.19.0/core-1.19.0.aar",
-            "sha256": "55445ad0ff025963929892569a0bfc6b4c68e60d8b7c965dcffba09048c36c8e"
+            "name": "core-1.20.0.aar",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/core/core/1.20.0/core-1.20.0.aar",
+            "sha256": "b1444c654bc768db71461ec5a9e7665911cf17e3c6818ca4a225057a497f27a7"
           }
         ],
         "deps": [
@@ -5662,12 +5662,12 @@
     },
     "androidx.core:core-ktx": {
       "android": {
-        "version": "1.19.0",
+        "version": "1.20.0",
         "files": [
           {
-            "name": "core-ktx-1.19.0.aar",
-            "url": "https://dl.google.com/dl/android/maven2/androidx/core/core-ktx/1.19.0/core-ktx-1.19.0.aar",
-            "sha256": "db1ae24b15c36358ad46497d561b19c325642565432d56479ebe47ee3baa0d7e"
+            "name": "core-ktx-1.20.0.aar",
+            "url": "https://dl.google.com/dl/android/maven2/androidx/core/core-ktx/1.20.0/core-ktx-1.20.0.aar",
+            "sha256": "9b37dab1d25a6bf1e300740bde8772ecfda2d45fdfbc72382b1e0317b4b57b8d"
           }
         ],
         "deps": [
