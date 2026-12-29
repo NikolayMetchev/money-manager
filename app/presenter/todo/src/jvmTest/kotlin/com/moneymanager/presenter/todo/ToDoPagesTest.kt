@@ -25,8 +25,11 @@ import com.moneymanager.importengineapi.RequestDecision
 import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.importengineapi.TypedLine
 import com.moneymanager.importengineapi.TypedRecord
+import com.moneymanager.importer.addEntityFacts
 import com.moneymanager.importer.addLocalFolder
 import com.moneymanager.importer.applyRequest
+import com.moneymanager.importer.createEntity
+import com.moneymanager.importer.entities
 import com.moneymanager.importer.openGaps
 import com.moneymanager.importer.requireSaved
 import com.moneymanager.presenter.imports.SourceRowRef
@@ -64,6 +67,19 @@ class ToDoPagesTest : ToDoWorld() {
             assertTrue(pages.lines().isEmpty())
             assertTrue(database.openGaps().isEmpty())
             assertNull(pages.question(page.ref))
+        }
+
+    @Test
+    fun `a person sees only the questions about their accounts`() =
+        ledger { database, pages ->
+            database.import(statement("Exchange", listOf(own("Exchange", "-100")), gap("Withdrawal fee")))
+            val exchange = database.entities(EntityKind.ACCOUNT).single { it.name == "Exchange" }.id
+            val jo = database.createEntity(EntityKind.PERSON, "Jo Bloggs", time())
+            val sam = database.createEntity(EntityKind.PERSON, "Sam Elm", time())
+            database.addEntityFacts(exchange, listOf(TypedFact.Owner(jo)), time())
+
+            assertEquals(1, pages.number(setOf(jo)))
+            assertEquals(0, pages.number(setOf(sam)))
         }
 
     @Test
