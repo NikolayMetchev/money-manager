@@ -22,7 +22,7 @@ class CopiesTest {
             assertEquals(before, ledger.mark())
 
             database.transaction {
-                database.transaction { database.setLibraryBaseline("Strategy", "first") }
+                ledger.databaseForRules.transaction { ledger.databaseForRules.setLibraryBaseline("Strategy", "first") }
                 val renewed = ledger.mark()
                 assertNotEquals(before, renewed)
                 database.setLibraryBaseline("Strategy", "second")

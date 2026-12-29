@@ -14,11 +14,12 @@ annotation class LedgerDriverAccess
  */
 class LedgerDatabase internal constructor(
     gate: WriteGate,
-) : SuspendingTransacter by MoneyManagerDatabase(gate.driver) {
+    forRules: Boolean = false,
+) : SuspendingTransacter by MoneyManagerDatabase(if (forRules) gate.rulesDriver else gate.driver) {
     constructor(driver: SqlDriver) : this(WriteGate(driver))
 
     @LedgerDriverAccess
-    val driver: SqlDriver = gate.driver
+    val driver: SqlDriver = if (forRules) gate.rulesDriver else gate.driver
 
     @OptIn(LedgerDriverAccess::class)
     val read = ReadQueries(driver)

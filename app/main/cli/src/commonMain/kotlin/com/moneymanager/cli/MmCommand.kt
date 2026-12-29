@@ -16,6 +16,8 @@ import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.types.enum
 import com.moneymanager.credentialvault.CredentialVaultLockedException
 import com.moneymanager.database.LedgerLockedException
+import com.moneymanager.session.REVIEW_RULES
+import com.moneymanager.session.UPDATE_APP
 import com.moneymanager.tasks.TaskManager
 import com.moneymanager.terminal.ProgressMode
 import com.moneymanager.terminal.StderrRegion
@@ -141,7 +143,13 @@ internal class MmCommand(
             logger.i(interrupted) { "mm interrupted" }
             ExitCodes.INTERRUPTED
         } catch (locked: LedgerLockedException) {
-            report(locked, "${locked.message} Run `mm download`, then try again.")
+            val action =
+                when (locked.message) {
+                    REVIEW_RULES -> " Run `mm tui` with this database and accept the report."
+                    UPDATE_APP -> ""
+                    else -> " Run `mm download`, then try again."
+                }
+            report(locked, "${locked.message}$action")
             ExitCodes.NEEDS_ATTENTION
         } catch (locked: CredentialVaultLockedException) {
             report(locked, "The credentials file is locked")

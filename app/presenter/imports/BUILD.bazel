@@ -39,6 +39,7 @@ kmp_library(
         "//app/presenter/parts",
         "//app/presenter/strategy",
         "//app/query",
+        "//app/session",
         "//app/strategies",
         "//app/strategycatalog",
         "//app/tasks",

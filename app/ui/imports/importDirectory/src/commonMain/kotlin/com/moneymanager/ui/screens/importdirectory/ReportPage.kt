@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.credentialvault.CredentialVault
+import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.core.TransactionRef
 import com.moneymanager.presenter.imports.MERGE_LABEL
 import com.moneymanager.presenter.imports.ReportRow
@@ -87,7 +88,17 @@ fun PaneScope.ReportContent(
     /** Whether its heading leads back, which it doesn't where another page's heading does. */
     backs: Boolean = true,
 ) {
-    PageHeading(view.title, facts = listOf(view.subtitle).filter { it.isNotEmpty() }, back = back.takeIf { backs })
+    ReportDetails(view, back.takeIf { backs }, ::open, (::close).takeIf { closes })
+}
+
+@Composable
+fun ReportDetails(
+    view: ReportView,
+    back: PageAction? = null,
+    open: ((PageRef) -> Unit)? = null,
+    close: (() -> Unit)? = null,
+) {
+    PageHeading(view.title, facts = listOf(view.subtitle).filter { it.isNotEmpty() }, back = back)
     Verdict(if (view.needs) Standing.DIFFERS else Standing.AGREES, view.verdict)
     // Above the report, which can be far longer than the screen: nothing is saved until it is confirmed.
     view.confirm?.let { Words("The changes waiting here aren't saved until you choose ${it.label}.", Modifier.padding(vertical = 4.dp)) }
@@ -98,7 +109,7 @@ fun PaneScope.ReportContent(
         TextAction(
             PageAction(dismiss.label) {
                 dismiss.run()
-                if (closes) close()
+                close?.invoke()
             },
         )
     }
@@ -108,7 +119,9 @@ fun PaneScope.ReportContent(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 question.answers.forEach { TextAction(it) }
             }
-            question.source?.let { source -> LinkRow("Its page", { open(SourceRef(source)) }) }
+            question.source?.let { source ->
+                if (open != null) LinkRow("Its page", { open(SourceRef(source)) })
+            }
         }
     }
     if (view.balances.isNotEmpty()) {
@@ -125,23 +138,26 @@ fun PaneScope.ReportContent(
         }
     }
     view.sections.filter { it.standsOut }.forEach { part ->
-        Section(part.title) { Rows(part) }
+        Section(part.title) { Rows(part, open) }
     }
     view.sections.filterNot { it.standsOut }.forEach { part ->
-        var open by rememberSaveable(part.key) { mutableStateOf(false) }
-        Folded(part.title, open, { open = it }, named = true) { Column { Rows(part) } }
+        var expanded by rememberSaveable(part.key) { mutableStateOf(false) }
+        Folded(part.title, expanded, { expanded = it }, named = true) { Column { Rows(part, open) } }
     }
 }
 
 @Composable
-private fun PaneScope.Rows(part: ReportSection) {
+private fun Rows(
+    part: ReportSection,
+    open: ((PageRef) -> Unit)?,
+) {
     part.rows.take(MOST_ROWS).forEach { row ->
         ListRow(
             row.text,
             about = listOf(row.date, row.about).filter { it.isNotEmpty() }.joinToString(" · "),
             amounts = row.amounts,
             note = row.note,
-            onClick = leadsTo(row),
+            onClick = open?.let { leadsTo(row, it) },
         )
         if (row.actions.isNotEmpty() || row.choices.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -154,7 +170,10 @@ private fun PaneScope.Rows(part: ReportSection) {
     if (part.rows.size > MOST_ROWS) Words("and ${part.rows.size - MOST_ROWS} more")
 }
 
-private fun PaneScope.leadsTo(row: ReportRow): (() -> Unit)? {
+private fun leadsTo(
+    row: ReportRow,
+    open: (PageRef) -> Unit,
+): (() -> Unit)? {
     val source = row.source?.let { source -> row.at?.let { SourceRowRef(source, SourceSpot.Row(it)) } ?: SourceRef(source) }
     val ref = row.transaction?.let { TransactionRef(it) } ?: source ?: return null
     return { open(ref) }

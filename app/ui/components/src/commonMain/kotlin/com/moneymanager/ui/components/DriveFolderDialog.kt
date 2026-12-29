@@ -1,4 +1,4 @@
-package com.moneymanager.ui.screens.importdirectory
+package com.moneymanager.ui.components
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -8,21 +8,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.moneymanager.presenter.imports.DRIVE_ROOTS
 import com.moneymanager.presenter.imports.DriveChoice
-import com.moneymanager.presenter.imports.SourcePages
+import com.moneymanager.presenter.imports.FolderPages
 import com.moneymanager.presenter.parts.PageAction
-import com.moneymanager.ui.components.AppDialog
-import com.moneymanager.ui.components.Empty
-import com.moneymanager.ui.components.ListRow
-import com.moneymanager.ui.components.PrimaryButton
-import com.moneymanager.ui.components.Rule
-import com.moneymanager.ui.components.TextAction
-import com.moneymanager.ui.components.Words
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Browses Google Drive a level at a time until a person chooses a folder. */
 @Composable
-internal fun DriveFolderDialog(
-    pages: SourcePages,
+fun DriveFolderDialog(
+    pages: FolderPages,
     title: String,
     dismiss: () -> Unit,
     choose: (DriveChoice) -> Unit,
@@ -35,7 +28,7 @@ internal fun DriveFolderDialog(
             if (current == null) {
                 Result.success(DRIVE_ROOTS)
             } else {
-                runCatching { pages.folders.driveFolders(current.id) }.also {
+                runCatching { pages.driveFolders(current.id) }.also {
                     val failure = it.exceptionOrNull()
                     if (failure is CancellationException) throw failure
                 }

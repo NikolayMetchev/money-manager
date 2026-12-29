@@ -168,7 +168,7 @@ class DatabasesTest {
         }
 }
 
-private class MapSettings : LocalSettings {
+internal class MapSettings : LocalSettings {
     private val values = mutableMapOf<String, String>()
 
     override fun getString(key: String): String? = values[key]

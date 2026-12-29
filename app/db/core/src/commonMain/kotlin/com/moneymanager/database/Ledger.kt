@@ -34,11 +34,21 @@ class Ledger(
 
     /** From now on every write fails with [LedgerLockedException] giving [reason]. Reading goes on. */
     fun lockWrites(reason: String) {
-        gate.locked = reason
+        gate.externalLock = reason
     }
 
     fun unlockWrites() {
-        gate.locked = null
+        gate.externalLock = null
+    }
+
+    val externalWriteLock: String? get() = gate.externalLock
+    val externalWriteLocks: Flow<String?> get() = gate.externalLocks
+
+    /** Used by the session to check and update matching rules while ordinary writes are blocked. */
+    val databaseForRules: LedgerDatabase = LedgerDatabase(gate, forRules = true)
+
+    fun lockForRules(reason: String?) {
+        gate.lockForRules(reason)
     }
 
     /** The random value that each transaction changing a row replaces, by which two copies are told apart. */

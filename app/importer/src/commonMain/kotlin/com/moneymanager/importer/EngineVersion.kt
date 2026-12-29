@@ -18,9 +18,9 @@ import com.moneymanager.importengineapi.staleReport
 const val MATCHING_RULES: Int = 2
 
 /** What opening a database for writing finds. */
-sealed interface Opening {
+sealed interface RulesOpening {
     /** It can be changed. */
-    data object Ready : Opening
+    data object Ready : RulesOpening
 
     /** These rules work some transactions out differently. Until a person accepts the report, the database is only read. */
     class Improved internal constructor(
@@ -30,7 +30,7 @@ sealed interface Opening {
         private val at: ChangeStamp,
         private val mark: String,
         private val rules: Int,
-    ) : Opening {
+    ) : RulesOpening {
         /** Saves exactly what the report shows. If anything was saved since, nothing is, and the report asks for a fresh look. */
         suspend fun accept(): ImportReport =
             database.transactionWithResult {
@@ -42,7 +42,7 @@ sealed interface Opening {
     /** A newer version worked the database out with rules this one doesn't have. It can read it, and must be updated to change it. */
     data class TooOld(
         val rules: Int,
-    ) : Opening
+    ) : RulesOpening
 }
 
 /**
@@ -53,14 +53,30 @@ suspend fun LedgerDatabase.openForWriting(
     appVersion: String,
     at: ChangeStamp,
     rules: Int = MATCHING_RULES,
-): Opening {
+): RulesOpening {
     require(appVersion.isNotBlank()) { "An app version is required" }
-    val recorded = recordedRules()
-    return when {
-        recorded == rules -> Opening.Ready
-        recorded != null && recorded > rules -> Opening.TooOld(recorded)
-        recorded == null && !read.decisionsQueries.anyChange().awaitAsOne() -> Opening.Ready
-        else -> this.improve(appVersion, at, rules)
+    return transactionWithResult {
+        val recorded = recordedRules()
+        when {
+            recorded == rules -> {
+                RulesOpening.Ready
+            }
+
+            recorded != null && recorded > rules -> {
+                RulesOpening.TooOld(recorded)
+            }
+
+            recorded == null && !read.decisionsQueries.anyChange().awaitAsOne() -> {
+                RulesOpening.Ready
+            }
+
+            else -> {
+                val mark = mark()
+                val report = workOutAgain(appVersion, at, rules, RequestStatus.READY)
+                if (report.differs()) rollback(RulesOpening.Improved(report, this@openForWriting, appVersion, at, mark, rules))
+                RulesOpening.Ready
+            }
+        }
     }
 }
 
@@ -107,22 +123,6 @@ private suspend fun LedgerDatabase.recordedRules(): Int? =
         .latestRules()
         .awaitAsOneOrNull()
         ?.toInt()
-
-/** Works everything out again and, if nothing comes out differently, records the rules without asking. */
-private suspend fun LedgerDatabase.improve(
-    appVersion: String,
-    at: ChangeStamp,
-    rules: Int,
-): Opening =
-    transactionWithResult {
-        val mark = mark()
-        val report = workOutAgain(appVersion, at, rules, RequestStatus.READY)
-        if (report.differs()) {
-            rollback(Opening.Improved(report, this@improve, appVersion, at, mark, rules))
-        } else {
-            Opening.Ready
-        }
-    }
 
 private suspend fun LedgerDatabase.workOutAgain(
     appVersion: String,

@@ -55,6 +55,7 @@ kmp_library(
     ],
     deps = [
         "//app/presenter/core",
+        "//app/presenter/imports",
         "//app/presenter/parts",
         "//utils/credentialvault",
         "@maven_kmp//:androidx_compose_runtime",

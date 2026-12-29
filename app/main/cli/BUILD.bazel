@@ -172,6 +172,7 @@ kmp_test(
         "//app/terminal",
         "//bazel/kmp/deps:kotlin_test",
         "//test/app/db",
+        "//test/app/di",
         "//test/app/remotestorage",
         "//test/utils/credentialvault",
         "//test/utils/parsers/pdf",

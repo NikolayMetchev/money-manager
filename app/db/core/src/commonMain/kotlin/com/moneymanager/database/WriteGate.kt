@@ -5,10 +5,13 @@ import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlPreparedStatement
 import com.moneymanager.database.sql.write.ledger.LedgerQueries
+import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.AbstractCoroutineContextElement
@@ -35,15 +38,38 @@ class LedgerLockedException(
 internal class WriteGate(
     private val real: SqlDriver,
 ) {
-    private val lock = MutableStateFlow<String?>(null)
+    private data class Locks(
+        val external: String? = null,
+        val rules: String? = null,
+    ) {
+        val reason: String? get() = external ?: rules
+    }
 
-    val locks: StateFlow<String?> = lock.asStateFlow()
+    private val state = MutableStateFlow(Locks())
 
-    var locked: String?
-        get() = lock.value
-        set(value) {
-            lock.value = value
+    @OptIn(ExperimentalForInheritanceCoroutinesApi::class)
+    val locks: StateFlow<String?> =
+        object : StateFlow<String?> {
+            override val value: String? get() = state.value.reason
+            override val replayCache: List<String?> get() = listOf(value)
+
+            override suspend fun collect(collector: FlowCollector<String?>): Nothing {
+                state.map { it.reason }.distinctUntilChanged().collect(collector)
+                error("The write locks flow completed")
+            }
         }
+
+    val externalLocks = state.map { it.external }.distinctUntilChanged()
+    val locked: String? get() = state.value.reason
+    var externalLock: String?
+        get() = state.value.external
+        set(value) {
+            state.update { it.copy(external = value) }
+        }
+
+    fun lockForRules(reason: String?) {
+        state.update { it.copy(rules = reason) }
+    }
 
     private val written = MutableStateFlow(0L)
 
@@ -53,7 +79,10 @@ internal class WriteGate(
     /** While set, is told of every statement that writes. */
     var journal: ((Write) -> Unit)? = null
 
-    val driver: SqlDriver = Gated(real)
+    private val markKey = object : CoroutineContext.Key<Mark> {}
+
+    val driver: SqlDriver = Gated { locked }
+    val rulesDriver: SqlDriver = Gated { externalLock }
 
     suspend fun compact() {
         locked?.let { throw LedgerLockedException(it) }
@@ -63,11 +92,10 @@ internal class WriteGate(
     }
 
     private inner class Gated(
-        private val real: SqlDriver,
+        private val lock: () -> String?,
     ) : SqlDriver by real,
         SuspendingTransacter.TransactionDispatcher {
         private val marks = LedgerQueries(real)
-        private val markKey = object : CoroutineContext.Key<Mark> {}
 
         override suspend fun <R> dispatch(transaction: suspend () -> R): R {
             if (currentCoroutineContext()[markKey] != null) return transaction()
@@ -87,7 +115,7 @@ internal class WriteGate(
             QueryResult.AsyncValue {
                 // The browser owns one connection, so inspect its transaction only after taking our turn.
                 dispatch {
-                    locked?.let { throw LedgerLockedException(it) }
+                    lock()?.let { throw LedgerLockedException(it) }
                     val mark = checkNotNull(currentCoroutineContext()[markKey])
                     if (real.currentTransaction() == null) {
                         marks.transactionWithResult { executeAndMark(identifier, sql, parameters, binders, mark) }
