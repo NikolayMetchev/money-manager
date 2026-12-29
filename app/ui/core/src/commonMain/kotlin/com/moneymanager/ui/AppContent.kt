@@ -22,8 +22,8 @@ import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.core.opening
 import com.moneymanager.presenter.imports.rulesReport
-import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.wizard.StartPages
+import com.moneymanager.session.REVIEW_RULES
 import com.moneymanager.session.RulesReview
 import com.moneymanager.tasks.isRunning
 import com.moneymanager.ui.components.Loading
@@ -31,12 +31,11 @@ import com.moneymanager.ui.components.LocalVaultChooser
 import com.moneymanager.ui.components.LocalWriteLock
 import com.moneymanager.ui.components.MoneyTheme
 import com.moneymanager.ui.components.PageColumn
-import com.moneymanager.ui.components.TextAction
 import com.moneymanager.ui.components.Words
 import com.moneymanager.ui.components.rememberCopy
 import com.moneymanager.ui.foundation.AppFrame
-import com.moneymanager.ui.foundation.PageRead
 import com.moneymanager.ui.foundation.ReadContent
+import com.moneymanager.ui.foundation.RequiredPlace
 import com.moneymanager.ui.foundation.readPage
 import com.moneymanager.ui.screens.cloud.CloudHeader
 import com.moneymanager.ui.screens.importdirectory.ReportDetails
@@ -115,27 +114,25 @@ private fun OpenDatabase(
     LaunchedEffect(session) { session.showRulesCheck() }
     val tasks by session.tasks.tasks.collectAsState()
     val accepting = tasks.isRunning(ACCEPT_RULES_TASK)
-    // The report waits to be asked for, so that a check which finished behind the pages doesn't take them away.
-    var asked by remember(review) { mutableStateOf(false) }
-    if (review != null && asked) {
-        key(review) { RulesReport(app, review, session.ledger.externalWriteLock, session::acceptRules) { asked = false } }
-        return
-    }
-    val rulesHeader: @Composable () -> Unit = {
-        if (review != null && !accepting) {
-            TextAction(PageAction("Review the updated matching rules") { asked = true })
-        } else {
-            lock?.takeIf { session.ledger.externalWriteLock == null }?.let { Words(it) }
+    val required =
+        review?.let {
+            RequiredPlace(Place.TO_DO) {
+                key(review) {
+                    RulesReport(review, session.ledger.externalWriteLock, accepting, session::acceptRules)
+                }
+            }
         }
+    val writeNotice: @Composable () -> Unit = {
+        lock?.takeIf { it != REVIEW_RULES && session.ledger.externalWriteLock == null }?.let { Words(it) }
     }
     val copy = rememberCopy()
 
     val files = app.platform.files()
     CompositionLocalProvider(LocalWriteLock provides lock) {
-        if (wizard) {
+        if (wizard && review == null) {
             Plain(app) {
                 Column {
-                    rulesHeader()
+                    writeNotice()
                     WizardScreen(session.wizard, session.wizardContent) {
                         opensWith = Place.FIRST
                         wizard = false
@@ -155,11 +152,14 @@ private fun OpenDatabase(
                 tasks = session.tasks,
                 leadsTo = { task -> session.changeOf(task)?.let(::ChangeRef) },
                 header = {
-                    rulesHeader()
-                    CloudHeader(app.cloudPages, app.vault)
+                    if (required == null) {
+                        writeNotice()
+                        CloudHeader(app.cloudPages, app.vault)
+                    }
                 },
                 onOpen = session::opened,
                 drops = { show -> outside(session, show) },
+                required = required,
             )
         }
     }
@@ -167,28 +167,18 @@ private fun OpenDatabase(
 
 @Composable
 private fun RulesReport(
-    app: App,
     review: RulesReview,
     blocked: String?,
+    accepting: Boolean,
     apply: (RulesReview) -> Unit,
-    dismiss: () -> Unit,
 ) {
     val view by readPage(review, blocked) {
-        review.rulesReport(
-            blocked,
-            accept = {
-                apply(review)
-                dismiss()
-            },
-            dismiss = dismiss,
-        )
+        review.rulesReport(blocked, accept = { apply(review) }, dismiss = {})
     }
-    Plain(app) {
-        PageColumn {
-            if (view is PageRead.Failed) TextAction(PageAction("Not now", run = dismiss))
-            ReadContent(view) { report ->
-                ReportDetails(report)
-            }
+    PageColumn {
+        ReadContent(view) { report ->
+            val confirm = report.confirm?.let { it.copy(enabled = it.enabled && blocked == null && !accepting) }
+            ReportDetails(report.copy(confirm = confirm), showDismiss = false)
         }
     }
 }

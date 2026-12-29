@@ -145,6 +145,7 @@ kmp_test(
         "@maven_kmp//:kotlinx_coroutines_core",
         "//test/app/ui",
         "//test/app/di",
+        "//app/session",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

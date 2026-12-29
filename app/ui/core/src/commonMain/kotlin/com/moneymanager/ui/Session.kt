@@ -144,7 +144,7 @@ class Session internal constructor(
                 if (app.databases.rulesReview.value
                         ?.ledger === ledger
                 ) {
-                    "There is a report to review"
+                    "There is a report to review in To do"
                 } else {
                     "Checked"
                 }
