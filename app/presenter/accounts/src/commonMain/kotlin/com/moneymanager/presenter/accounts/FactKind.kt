@@ -3,7 +3,8 @@ package com.moneymanager.presenter.accounts
 import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.importengineapi.Setting
 import com.moneymanager.importengineapi.TypedFact
-import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 
 data class FactField(
     val label: String,
@@ -85,5 +86,5 @@ enum class FactKind(
 
 class FactRequest(
     val number: TypedFact.AccountId? = null,
-    val save: suspend () -> Outcome,
+    val save: suspend () -> SaveOutcome<Preview>,
 )

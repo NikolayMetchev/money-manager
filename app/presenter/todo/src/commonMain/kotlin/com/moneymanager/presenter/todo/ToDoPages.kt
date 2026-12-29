@@ -6,7 +6,6 @@ import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.Ledger
 import com.moneymanager.database.repository.repositories
 import com.moneymanager.domain.model.ChangeStamp
-import com.moneymanager.importdirectory.Change
 import com.moneymanager.importdirectory.applyUnlessMoreOnCopy
 import com.moneymanager.importdirectory.previewOnCopy
 import com.moneymanager.importengineapi.AnswerAccount
@@ -16,7 +15,6 @@ import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.QuestionKind
 import com.moneymanager.importengineapi.QuestionRef
 import com.moneymanager.importengineapi.RequestDecision
-import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importengineapi.SourceChange
 import com.moneymanager.importengineapi.TypedRecord
 import com.moneymanager.importengineapi.typedRecordId
@@ -25,10 +23,11 @@ import com.moneymanager.importer.askQuestionAgain
 import com.moneymanager.importer.putOffQuestion
 import com.moneymanager.importer.suggestedAnswers
 import com.moneymanager.importer.undoRequest
-import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.parts.Preview
 import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.parts.TypedAmount
+import com.moneymanager.presenter.parts.saveOutcome
+import com.moneymanager.presenter.parts.saveResult
 import com.moneymanager.presenter.parts.typedAmount
 import com.moneymanager.presenter.parts.typedDate
 import com.moneymanager.presenter.transactions.Joining
@@ -157,7 +156,7 @@ class ToDoPages(
     suspend fun answer(
         answer: Answer,
         shown: Collection<Long?>,
-    ): Outcome =
+    ): SaveOutcome<Preview> =
         withContext(ioDispatcher) {
             val preview =
                 try {
@@ -167,9 +166,9 @@ class ToDoPages(
                         ledger.applyUnlessMoreOnCopy(request(answer), shown.filterNotNullTo(mutableSetOf()))
                     }
                 } catch (refused: IllegalArgumentException) {
-                    return@withContext Outcome.Refused(refused.message.orEmpty())
+                    return@withContext SaveOutcome.Refused(refused.message.orEmpty())
                 }
-            outcome(preview)
+            preview.saveOutcome(ioDispatcher, preview = { Preview("Save this answer", consequences(it)) })
         }
 
     /** As [answer], for a save that nobody waits for: it can be undone, and one that goes further asks. */
@@ -179,12 +178,7 @@ class ToDoPages(
     ): SaveOutcome<List<String>> =
         withContext(ioDispatcher) {
             val preview = ledger.applyUnlessMoreOnCopy(request(answer), shown.filterNotNullTo(mutableSetOf()))
-            val report = preview.report
-            when (report.status) {
-                RequestStatus.SAVED -> saved()
-                RequestStatus.READY -> SaveOutcome.Asks(consequences(report)) { confirmed(preview) }
-                else -> refused(report.problems)
-            }
+            preview.saveOutcome(ioDispatcher, preview = ::consequences, saved = { saved() })
         }
 
     /** An answer that names an account or an asset that isn't in the app, which makes it. */
@@ -205,18 +199,6 @@ class ToDoPages(
             sourceChanges = answer.removes.associateWith { SourceChange.REMOVE },
         )
 
-    private suspend fun confirmed(preview: Change): SaveOutcome<List<String>> =
-        withContext(ioDispatcher) {
-            val report = preview.confirm()
-            if (report.status == RequestStatus.SAVED) {
-                saved()
-            } else {
-                refused(report.problems.ifEmpty { listOf("Something was saved meanwhile. Try again") })
-            }
-        }
-
-    private fun refused(problems: List<String>) = SaveOutcome.Refused(problems.joinToString(" ").ifEmpty { "It could not be done" })
-
     /** With the undo of the change that was just saved. */
     private suspend fun saved(): SaveOutcome<List<String>> {
         val change =
@@ -227,7 +209,7 @@ class ToDoPages(
             undo = {
                 withContext(ioDispatcher) {
                     val report = database.applyRequest(database.undoRequest(change, stamp()))
-                    if (report.status == RequestStatus.SAVED) SaveOutcome.Saved() else refused(report.problems)
+                    report.saveResult()
                 }
             },
         )
@@ -335,34 +317,6 @@ class ToDoPages(
     suspend fun askAgain(ref: QuestionRef) {
         database.askQuestionAgain(ref)
     }
-
-    private fun outcome(preview: Change): Outcome =
-        when (preview.report.status) {
-            RequestStatus.SAVED -> {
-                Outcome.Saved
-            }
-
-            RequestStatus.READY -> {
-                Outcome.Ask(
-                    Preview("Save this answer", consequences(preview.report)) {
-                        val report = withContext(ioDispatcher) { preview.confirm() }
-                        if (report.status == RequestStatus.SAVED) {
-                            null
-                        } else {
-                            report.problems.firstOrNull() ?: "Something was saved meanwhile. Try again"
-                        }
-                    },
-                )
-            }
-
-            else -> {
-                Outcome.Refused(
-                    preview.report.problems
-                        .joinToString(" ")
-                        .ifEmpty { "It could not be done" },
-                )
-            }
-        }
 
     /** What [people] see: everything of no known account, and what is about an account of theirs. */
     private suspend fun shownTo(

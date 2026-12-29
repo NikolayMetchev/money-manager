@@ -12,7 +12,8 @@ import com.moneymanager.credentialvault.VaultState
 import com.moneymanager.csvimporter.StrategyJson
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.rules.Strategy
-import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.SourceQueries
@@ -115,7 +116,7 @@ class ConnectionPages(
         name: String,
         strategy: String,
         secrets: Map<String, String>,
-    ): Outcome =
+    ): SaveOutcome<Preview> =
         attempt {
             require(!taken(name)) { "There is a connection called ${name.trim()} already" }
             val provider = requireNotNull(providers().firstOrNull { it.strategy == strategy }) { "It isn't offered any more" }
@@ -144,10 +145,10 @@ class ConnectionPages(
     suspend fun replaceSecrets(
         id: Long,
         secrets: Map<String, String>,
-    ): Outcome = attempt { logins.saveSecrets(connection(id), secrets) }
+    ): SaveOutcome<Preview> = attempt { logins.saveSecrets(connection(id), secrets) }
 
     /** Makes a new key for signing. The provider has to be given its public half. */
-    suspend fun makeKey(id: Long): Outcome =
+    suspend fun makeKey(id: Long): SaveOutcome<Preview> =
         attempt {
             val _ = logins.makeSigningKey(connection(id))
         }
@@ -163,17 +164,17 @@ class ConnectionPages(
     suspend fun rename(
         id: Long,
         name: String,
-    ): Outcome =
+    ): SaveOutcome<Preview> =
         attempt {
             val _ = logins.rename(connection(id), name)
         }
 
-    suspend fun remove(id: Long): Outcome = attempt { logins.remove(connection(id)) }
+    suspend fun remove(id: Long): SaveOutcome<Preview> = attempt { logins.remove(connection(id)) }
 
     suspend fun setUnasked(
         id: Long,
         unasked: Boolean,
-    ): Outcome = attempt { logins.setUnasked(connection(id), unasked) }
+    ): SaveOutcome<Preview> = attempt { logins.setUnasked(connection(id), unasked) }
 
     /**
      * Makes again the connections that the credentials file knows and this database doesn't, once it is open. Null when it
@@ -187,7 +188,7 @@ class ConnectionPages(
         }
 
     /** Asks to unlock the file, so that [restore] can look in it. */
-    suspend fun unlock(): Outcome =
+    suspend fun unlock(): SaveOutcome<Preview> =
         attempt {
             val _ = logins.restore()
         }
@@ -229,15 +230,15 @@ class ConnectionPages(
 
     private fun day(moment: String): String = dateText(LocalDate.parse(Instant.parse(moment).toString().substringBefore('T')))
 
-    private suspend fun attempt(work: suspend () -> Unit): Outcome =
+    private suspend fun attempt(work: suspend () -> Unit): SaveOutcome<Preview> =
         withContext(ioDispatcher) {
             try {
                 work()
-                Outcome.Saved
+                SaveOutcome.Saved()
             } catch (_: CredentialVaultLockedException) {
-                Outcome.Refused("The credentials file stays locked, so nothing was changed")
+                SaveOutcome.Refused("The credentials file stays locked, so nothing was changed")
             } catch (refused: IllegalArgumentException) {
-                Outcome.Refused(refused.message.orEmpty())
+                SaveOutcome.Refused(refused.message.orEmpty())
             }
         }
 }

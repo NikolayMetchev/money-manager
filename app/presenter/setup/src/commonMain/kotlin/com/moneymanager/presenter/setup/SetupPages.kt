@@ -6,7 +6,6 @@ import com.moneymanager.database.repository.repositories
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.importer.addLocalFolder
 import com.moneymanager.importer.folderName
-import com.moneymanager.presenter.accounts.counted
 import com.moneymanager.presenter.core.APPEARANCE
 import com.moneymanager.presenter.core.Appearance
 import com.moneymanager.presenter.core.DEVICE_NAME
@@ -14,6 +13,7 @@ import com.moneymanager.presenter.core.DeviceMemory
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.core.TEXT_SIZE
 import com.moneymanager.presenter.core.TextSize
+import com.moneymanager.presenter.parts.counted
 import com.moneymanager.query.SetupQueries
 import com.moneymanager.strategycatalog.StoredStrategy
 import com.moneymanager.strategycatalog.StrategyFiles

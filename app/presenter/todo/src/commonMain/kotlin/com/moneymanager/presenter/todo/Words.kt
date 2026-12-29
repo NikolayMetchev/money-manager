@@ -4,18 +4,16 @@ import com.moneymanager.importengineapi.SameAccountReason
 import com.moneymanager.observationmatcher.SuggestionKind
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.Signs
-import com.moneymanager.presenter.parts.dateText
+import com.moneymanager.presenter.parts.counted
+import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.presenter.parts.figure
 import com.moneymanager.query.Question
 import com.moneymanager.query.QuestionLine
 import com.moneymanager.query.QuestionRecord
 import com.moneymanager.query.QuestionSubject
-import kotlinx.datetime.LocalDate
 
 /** How many decimal places each asset is written with. */
 internal typealias Decimals = Map<Long, Int>
-
-internal fun day(date: String): String = if (date.isEmpty()) "" else dateText(LocalDate.parse(date))
 
 internal fun QuestionLine.figure(
     decimals: Decimals,
@@ -27,11 +25,6 @@ internal val QuestionLine.accountWords: String get() = accountName ?: written
 /** The amounts of a record: its own, else all that it says. */
 internal fun QuestionRecord.amounts(decimals: Decimals): List<Figure> =
     lines.filter { it.own }.ifEmpty { lines }.map { it.figure(decimals) }
-
-internal fun counted(
-    count: Int,
-    thing: String,
-): String = if (count == 1) "1 $thing" else "$count ${thing}s"
 
 /** The question in a sentence, as short as a line of the list. */
 internal fun title(
@@ -69,7 +62,7 @@ internal fun title(
 
         is QuestionSubject.Lost -> {
             val was = subject.content.record
-            "Which payment was meant to be changed, of ${day(was.date)}?"
+            "Which payment was meant to be changed, of ${dayText(was.date)}?"
         }
 
         is QuestionSubject.Whose -> {
@@ -118,7 +111,7 @@ internal fun about(
 ): String {
     val first = question.records.firstNotNullOfOrNull(records::get)
     val where = first?.lines?.firstOrNull { it.own }?.accountWords ?: first?.sourceName.orEmpty()
-    val many = if (question.settles > 1) counted(question.settles, "payment") else day(question.date)
+    val many = if (question.settles > 1) counted(question.settles, "payment") else dayText(question.date)
     return when (val subject = question.subject) {
         is QuestionSubject.Gap -> {
             "${subject.account}, ${counted(subject.gaps.size, "payment")}"
@@ -145,7 +138,7 @@ internal fun about(
         }
 
         is QuestionSubject.NotListedPayment -> {
-            listOf(first?.description.orEmpty(), day(question.date))
+            listOf(first?.description.orEmpty(), dayText(question.date))
                 .filter { it.isNotEmpty() }
                 .joinToString(", ")
         }

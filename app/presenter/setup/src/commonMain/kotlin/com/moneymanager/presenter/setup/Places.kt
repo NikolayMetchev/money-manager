@@ -1,6 +1,6 @@
 package com.moneymanager.presenter.setup
 
-import com.moneymanager.presenter.accounts.counted
+import com.moneymanager.presenter.parts.counted
 import com.moneymanager.query.LocationEntry
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate

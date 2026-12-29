@@ -9,15 +9,16 @@ import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.importdirectory.previewOnCopy
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestDecision
-import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importengineapi.TypedRecord
 import com.moneymanager.importengineapi.typedRecordId
 import com.moneymanager.importer.feeRecord
 import com.moneymanager.presenter.parts.Figure
-import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.parts.Signs
+import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.presenter.parts.figure
+import com.moneymanager.presenter.parts.saveOutcome
 import com.moneymanager.presenter.why.called
 import com.moneymanager.presenter.why.consequences
 import com.moneymanager.query.DetailQueries
@@ -152,14 +153,14 @@ class Joining(
         return JoinSide(
             own.detail.id,
             own.record.source.called(),
-            day(own.date),
+            dayText(own.date),
             figure(own.amount, own.asset),
             own.account,
             others.joinToString(", ").ifEmpty { "nothing said" },
             own.record.description.ifBlank { own.detail.description },
             own.detail.records
                 .filter { it.id != own.record.id }
-                .map { "${it.source.called()}, ${day(it.date)}: ${it.description}" },
+                .map { "${it.source.called()}, ${dayText(it.date)}: ${it.description}" },
         )
     }
 
@@ -311,29 +312,16 @@ class Joining(
         first: Long,
         second: Long,
         answer: Difference?,
-    ): Outcome =
+    ): SaveOutcome<Preview> =
         withContext(dispatcher) {
-            val comparison = compare(first, second) ?: return@withContext Outcome.Refused("This payment is gone")
-            if (!comparison.ready(answer)) return@withContext Outcome.Refused(comparison.cannot ?: "Say what the difference was")
+            val comparison = compare(first, second) ?: return@withContext SaveOutcome.Refused("This payment is gone")
+            if (!comparison.ready(answer)) return@withContext SaveOutcome.Refused(comparison.cannot ?: "Say what the difference was")
             val a = requireNotNull(own(first))
             val b = requireNotNull(own(second))
             val preview = ledger.previewOnCopy(request(a, b, answer))
-            val report = preview.report
-            if (report.status != RequestStatus.READY) {
-                return@withContext Outcome.Refused(report.problems.joinToString(" ").ifEmpty { "It could not be done" })
-            }
-            val lines = listOf("These will be one payment.") + comparison.remarks + consequences(report)
-            Outcome.Ask(
-                Preview("They are one", lines) {
-                    withContext(dispatcher) {
-                        val saved = preview.confirm()
-                        if (saved.status == RequestStatus.SAVED) {
-                            null
-                        } else {
-                            saved.problems.firstOrNull() ?: "Something was saved meanwhile. Try again"
-                        }
-                    }
-                },
+            preview.saveOutcome(
+                dispatcher,
+                preview = { Preview("They are one", listOf("These will be one payment.") + comparison.remarks + consequences(it)) },
             )
         }
 

@@ -5,8 +5,9 @@ import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.credentialvault.CredentialVault
 import com.moneymanager.credentialvault.CredentialVaultLockedException
 import com.moneymanager.credentialvault.VaultState
-import com.moneymanager.presenter.accounts.counted
-import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
+import com.moneymanager.presenter.parts.counted
 import com.moneymanager.remotestorage.RemoteStorageException
 import com.moneymanager.remotestorage.sync.BackupState
 import com.moneymanager.remotestorage.sync.CloudAccount
@@ -40,14 +41,14 @@ class CredentialsPages(
 
     val canTurnOnBackup: Boolean get() = account != null
 
-    suspend fun turnOnBackup(): Outcome = attempt { checkNotNull(backup).turnOn(requireNotNull(account)) }
+    suspend fun turnOnBackup(): SaveOutcome<Preview> = attempt { checkNotNull(backup).turnOn(requireNotNull(account)) }
 
-    suspend fun turnOffBackup(): Outcome = attempt { checkNotNull(backup).turnOff() }
+    suspend fun turnOffBackup(): SaveOutcome<Preview> = attempt { checkNotNull(backup).turnOff() }
 
     /** [theirPassword] is the backup's, where it has another one. */
-    suspend fun backUpNow(theirPassword: String? = null): Outcome = attempt { checkNotNull(backup).sync(theirPassword) }
+    suspend fun backUpNow(theirPassword: String? = null): SaveOutcome<Preview> = attempt { checkNotNull(backup).sync(theirPassword) }
 
-    suspend fun signInToBackup(): Outcome = attempt { checkNotNull(backup).signInAgain() }
+    suspend fun signInToBackup(): SaveOutcome<Preview> = attempt { checkNotNull(backup).signInAgain() }
 
     fun card(state: VaultState): CredentialsCard =
         when (state) {
@@ -80,7 +81,7 @@ class CredentialsPages(
         }
 
     /** Asks for the password, or makes a file. A person who thinks better of it is told nothing. */
-    suspend fun unlock(): Outcome =
+    suspend fun unlock(): SaveOutcome<Preview> =
         attempt {
             try {
                 val _ = vault.requireUnlocked("Unlock the credentials file")
@@ -89,31 +90,31 @@ class CredentialsPages(
             }
         }
 
-    suspend fun lock(): Outcome = attempt { vault.lock() }
+    suspend fun lock(): SaveOutcome<Preview> = attempt { vault.lock() }
 
-    suspend fun move(to: String): Outcome = attempt { vault.moveTo(to) }
+    suspend fun move(to: String): SaveOutcome<Preview> = attempt { vault.moveTo(to) }
 
     /** Takes the file at [path] for this database, once [password] opens it. */
     suspend fun useAnother(
         path: String,
         password: String,
-    ): Outcome = attempt { vault.unlock(password, path) }
+    ): SaveOutcome<Preview> = attempt { vault.unlock(password, path) }
 
-    suspend fun changePassword(password: String): Outcome = attempt { vault.changePassword(password) }
+    suspend fun changePassword(password: String): SaveOutcome<Preview> = attempt { vault.changePassword(password) }
 
-    private suspend fun attempt(work: suspend () -> Unit): Outcome =
+    private suspend fun attempt(work: suspend () -> Unit): SaveOutcome<Preview> =
         withContext(ioDispatcher) {
             try {
                 work()
-                Outcome.Saved
+                SaveOutcome.Saved()
             } catch (_: CredentialVaultLockedException) {
-                Outcome.Refused("The credentials file stays locked, so nothing was changed")
+                SaveOutcome.Refused("The credentials file stays locked, so nothing was changed")
             } catch (_: ArchiveDecryptionException) {
-                Outcome.Refused("That password doesn't open it")
+                SaveOutcome.Refused("That password doesn't open it")
             } catch (failed: RemoteStorageException) {
-                Outcome.Refused(failed.message.orEmpty())
+                SaveOutcome.Refused(failed.message.orEmpty())
             } catch (refused: IllegalArgumentException) {
-                Outcome.Refused(refused.message.orEmpty())
+                SaveOutcome.Refused(refused.message.orEmpty())
             }
         }
 }

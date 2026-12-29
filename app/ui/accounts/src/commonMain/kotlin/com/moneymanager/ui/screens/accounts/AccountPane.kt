@@ -27,13 +27,13 @@ import com.moneymanager.presenter.accounts.PaymentFilter
 import com.moneymanager.presenter.accounts.PaymentWindow
 import com.moneymanager.presenter.accounts.Remedy
 import com.moneymanager.presenter.accounts.Said
-import com.moneymanager.presenter.accounts.dayText
 import com.moneymanager.presenter.accounts.removeTyped
 import com.moneymanager.presenter.core.AccountQuestionsRef
 import com.moneymanager.presenter.core.BalanceCheckRef
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.parts.VerdictLine
+import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.presenter.parts.typedDate
 import com.moneymanager.presenter.transactions.AddPaymentRef
 import com.moneymanager.ui.components.Answer

@@ -20,6 +20,7 @@ import com.moneymanager.presenter.accounts.AccountRef
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.Standing
 import com.moneymanager.presenter.parts.VerdictLine
+import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.presenter.parts.figure
 import com.moneymanager.presenter.setup.AssetPageRef
 import com.moneymanager.presenter.setup.CategoryRef
@@ -204,12 +205,12 @@ class ChangePages(
             }
 
             else -> {
-                "${payments(changed.toLong())} changed. ${counted(facts.made)} new, and ${counted(gone)} gone."
+                "${payments(changed.toLong())} changed. ${countAndVerb(facts.made)} new, and ${countAndVerb(gone)} gone."
             }
         }
     }
 
-    private fun counted(count: Long): String =
+    private fun countAndVerb(count: Long): String =
         when (count) {
             0L -> "none are"
             1L -> "1 is"

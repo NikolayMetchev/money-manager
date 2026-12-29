@@ -12,7 +12,8 @@ import com.moneymanager.importengineapi.SourceChange
 import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.importer.accountWithIdentifier
 import com.moneymanager.presenter.parts.Figure
-import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.figure
 import com.moneymanager.query.MAX_PAGE_ROWS
@@ -98,7 +99,7 @@ suspend fun AccountsPages.move(
     from: Long,
     to: Long,
     fact: TypedFact,
-): Outcome {
+): SaveOutcome<Preview> {
     // A name that a person adds is the one shown from then on, which moving it doesn't ask for.
     val shown = (fact as? TypedFact.Name)?.let { accounts.account(to)?.account?.name }
     val edits =
@@ -133,7 +134,7 @@ suspend fun AccountsPages.examples(
 }
 
 /** Removes what a person added for before the first file. */
-suspend fun AccountsPages.removeTyped(source: SourceKey): Outcome =
+suspend fun AccountsPages.removeTyped(source: SourceKey): SaveOutcome<Preview> =
     preview("Remove what you added", ImportRequest(time = stamp(), sourceChanges = mapOf(source to SourceChange.REMOVE)))
 
 /** What a person typed between [account] and before its first file. */

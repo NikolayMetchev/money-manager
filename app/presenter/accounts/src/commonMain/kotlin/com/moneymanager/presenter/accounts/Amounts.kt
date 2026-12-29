@@ -5,7 +5,6 @@ import com.moneymanager.domain.model.accounts.Amount
 import com.moneymanager.domain.model.accounts.AssetName
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.Signs
-import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.presenter.parts.figure
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -39,21 +38,3 @@ internal fun List<Amount>.ordered(defaultCurrency: String?): List<Amount> {
 }
 
 internal fun dayOf(instant: Instant): LocalDate = instant.toLocalDateTime(TimeZone.UTC).date
-
-fun dayText(date: String): String = dateText(LocalDate.parse(date))
-
-fun counted(
-    number: Long,
-    what: String,
-): String = "${figure(BigDecimal(number.toString()), what, signs = Signs.NONE)}${if (number == 1L) "" else "s"}"
-
-private const val SHORT_MONTH = 3
-
-/** A day as a row shows it, under the heading of its month: `30 Nov`. */
-fun dayOfMonth(date: String): String {
-    val [day, month] = dayText(date).split(' ')
-    return "$day ${month.take(SHORT_MONTH)}"
-}
-
-/** `November 2026`. */
-internal fun monthText(date: String): String = dayText(date).substringAfter(' ')

@@ -8,7 +8,10 @@ import com.moneymanager.presenter.core.BalanceCheckRef
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.Standing
+import com.moneymanager.presenter.parts.counted
+import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.presenter.parts.figure
+import com.moneymanager.presenter.parts.shortDay
 import com.moneymanager.presenter.transactions.PaymentForm
 import com.moneymanager.query.CheckLeg
 

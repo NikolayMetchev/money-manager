@@ -6,7 +6,10 @@ import com.moneymanager.importer.NotComparedReason
 import com.moneymanager.presenter.core.ComparedEventRef
 import com.moneymanager.presenter.core.TransactionRef
 import com.moneymanager.presenter.parts.Signs
+import com.moneymanager.presenter.parts.counted
+import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.presenter.parts.figure
+import com.moneymanager.presenter.parts.monthText
 import com.moneymanager.presenter.transactions.FormAccount
 import com.moneymanager.presenter.transactions.FormFee
 import com.moneymanager.presenter.transactions.PaymentForm

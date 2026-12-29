@@ -8,6 +8,7 @@ import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.importengineapi.BalanceCheck
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.Standing
+import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.presenter.transactions.FormAccount
 import com.moneymanager.presenter.transactions.PaymentForm
 import kotlinx.datetime.DatePeriod

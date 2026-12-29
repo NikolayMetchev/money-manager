@@ -40,6 +40,7 @@ import com.moneymanager.importengineapi.SourceChange
 import com.moneymanager.importer.requireSaved
 import com.moneymanager.importer.undoRequest
 import com.moneymanager.presenter.parts.PageAction
+import com.moneymanager.presenter.parts.SAVE_STALE
 import com.moneymanager.query.HistoryQueries
 import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.SourceQueries
@@ -436,7 +437,7 @@ class Runs(
                         shown(again, current)
                     } else {
                         reset()
-                        mutableState.value = RunState.Message("Something was saved meanwhile. Try again", failed = true)
+                        mutableState.value = RunState.Message(SAVE_STALE, failed = true)
                     }
                 }
 

@@ -3,11 +3,13 @@ package com.moneymanager.presenter.checks
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.importengineapi.AnswerAccount
 import com.moneymanager.presenter.core.ComparedEventRef
-import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.parts.figure
 import com.moneymanager.query.CheckQueries
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -27,8 +29,15 @@ class ComparisonPagesTest {
 
     private suspend fun ChecksPages.rows(bucket: ComparisonBucket): List<EventRow> = rows(KOINLY, emptySet(), BucketKey(bucket), 100)
 
-    private suspend fun confirm(outcome: Outcome) {
-        if (outcome is Outcome.Ask) assertNull(outcome.preview.confirm()) else assertEquals(Outcome.Saved, outcome)
+    private suspend fun confirm(outcome: SaveOutcome<Preview>) {
+        if (outcome is SaveOutcome.Asks) {
+            assertIs<SaveOutcome.Saved<Preview>>(outcome.confirm())
+        } else {
+            assertEquals(
+                SaveOutcome.Saved<Preview>(),
+                outcome,
+            )
+        }
     }
 
     private suspend fun ChecksPages.onlyTheirs(): ComparedEventRef = rows(ComparisonBucket.ONLY_THEIRS).single().ref as ComparedEventRef
@@ -62,9 +71,9 @@ class ComparisonPagesTest {
         pages(BANK, OTHER) { pages, database ->
             val event = pages.onlyTheirs()
             val outcome = pages.count(listOf(event.record), emptyMap())
-            assertTrue(outcome is Outcome.Ask)
+            assertTrue(outcome is SaveOutcome.Asks)
             assertEquals(1, pages.page().count(ComparisonBucket.ONLY_THEIRS))
-            assertNull(outcome.preview.confirm())
+            assertIs<SaveOutcome.Saved<Preview>>(outcome.confirm())
             assertEquals(1, pages.page().count(ComparisonBucket.COUNTED))
             assertEquals(0, pages.page().count(ComparisonBucket.ONLY_THEIRS))
             assertTrue(CheckQueries(database).comparison(KOINLY).adopted.isNotEmpty())

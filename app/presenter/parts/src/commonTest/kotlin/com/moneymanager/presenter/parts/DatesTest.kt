@@ -16,6 +16,23 @@ class DatesTest {
     }
 
     @Test
+    fun a_stored_day_or_timestamp_uses_the_written_day() {
+        assertEquals("14 March 2026", dayText("2026-03-14"))
+        assertEquals("14 March 2026", dayText("2026-03-14T23:59:00Z"))
+        assertEquals("14 Mar", shortDay("2026-03-14T23:59:00Z"))
+        assertEquals("March 2026", monthText("2026-03-14"))
+    }
+
+    @Test
+    fun an_invalid_stored_day_is_shown_as_written() {
+        for (text in listOf("", "unknown", "2026-02-30")) {
+            assertEquals(text, dayText(text))
+            assertEquals(text, shortDay(text))
+            assertEquals(text, monthText(text))
+        }
+    }
+
+    @Test
     fun a_date_is_read_however_it_is_usually_typed() {
         for (text in listOf("14 March 2026", "14 mar 2026", "14 Mar. 2026", "14/3/2026", "14.03.2026", "2026-03-14", "14 March")) {
             assertEquals(LocalDate(2026, 3, 14), typedDate(text, TODAY), text)

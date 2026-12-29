@@ -17,15 +17,15 @@ import com.moneymanager.importdirectory.typedPages
 import com.moneymanager.importengineapi.ImportReport
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestDecision
-import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importengineapi.typedRecordId
 import com.moneymanager.importer.MissingPayslip
 import com.moneymanager.presenter.core.PageRef
-import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.presenter.parts.figure
+import com.moneymanager.presenter.parts.saveOutcome
 import com.moneymanager.query.CheckQueries
 import com.moneymanager.query.DetailQueries
 import com.moneymanager.query.NetPay
@@ -465,12 +465,12 @@ class PayPages(
         )
     }
 
-    suspend fun save(form: PayForm): Outcome = save(listOf(form))
+    suspend fun save(form: PayForm): SaveOutcome<Preview> = save(listOf(form))
 
     /** Saves the forms as one change, or says what it would do first. Several are those of one page. */
-    suspend fun save(forms: List<PayForm>): Outcome {
+    suspend fun save(forms: List<PayForm>): SaveOutcome<Preview> {
         val day = today()
-        forms.firstNotNullOfOrNull { it.problem(day).ifEmpty { null } }?.let { return Outcome.Refused(it) }
+        forms.firstNotNullOfOrNull { it.problem(day).ifEmpty { null } }?.let { return SaveOutcome.Refused(it) }
         val first = forms.first()
         return when (val mode = first.mode) {
             is FormMode.Correct -> {
@@ -496,8 +496,8 @@ class PayPages(
     }
 
     /** Reads the file of a payslip again, without what was typed of its pages. */
-    suspend fun readAsPdfSays(transaction: Long): Outcome {
-        val detail = pay.payslip(transaction, today()) ?: return Outcome.Refused("It isn't a payslip any more")
+    suspend fun readAsPdfSays(transaction: Long): SaveOutcome<Preview> {
+        val detail = pay.payslip(transaction, today()) ?: return SaveOutcome.Refused("It isn't a payslip any more")
         return readAsSaid(detail.source.sourceId, detail.source.pages)
     }
 
@@ -505,15 +505,15 @@ class PayPages(
     suspend fun readYearAsPdfSays(
         subject: String,
         start: LocalDate,
-    ): Outcome {
-        val found = pay.document(subject, start) ?: return Outcome.Refused("There is no document any more")
+    ): SaveOutcome<Preview> {
+        val found = pay.document(subject, start) ?: return SaveOutcome.Refused("There is no document any more")
         return readAsSaid(found.sourceId, found.pages)
     }
 
     private suspend fun readAsSaid(
         sourceId: Long,
         pages: List<Int>,
-    ): Outcome =
+    ): SaveOutcome<Preview> =
         readPage(sourceId, "Go back to what the PDF says") { typed ->
             // The pages after it that were blanked were part of it.
             val blanked = generateSequence(pages.last() + 1) { it + 1 }.takeWhile { typed[it]?.isEmpty() == true }
@@ -524,9 +524,9 @@ class PayPages(
         sourceId: Long,
         title: String,
         change: (Map<Int, List<String>>) -> Map<Int, List<String>>,
-    ): Outcome =
+    ): SaveOutcome<Preview> =
         withContext(ioDispatcher) {
-            val file = pay.file(sourceId) ?: return@withContext Outcome.Refused("There is no file to read again")
+            val file = pay.file(sourceId) ?: return@withContext SaveOutcome.Refused("There is no file to read again")
             val now = stamp()
             val typed = change(database.typedPages(sourceId))
             when (val reading = readFile(SourceFile(file.name, file.bytes, typed = typed), now.time)) {
@@ -535,21 +535,21 @@ class PayPages(
                 }
 
                 is FileReading.CannotRead -> {
-                    Outcome.Refused(reading.reason)
+                    SaveOutcome.Refused(reading.reason)
                 }
 
                 is FileReading.NotRecognised -> {
-                    Outcome.Refused("Nothing can read ${file.name} without what was typed. Remove the file to take it out.")
+                    SaveOutcome.Refused("Nothing can read ${file.name} without what was typed. Remove the file to take it out.")
                 }
 
                 is FileReading.Several -> {
-                    Outcome.Refused("More than one strategy fits ${file.name}")
+                    SaveOutcome.Refused("More than one strategy fits ${file.name}")
                 }
             }
         }
 
     /** There was no payslip for the period of [missing], as after unpaid leave. */
-    suspend fun noPayslip(missing: MissingPayslip): Outcome =
+    suspend fun noPayslip(missing: MissingPayslip): SaveOutcome<Preview> =
         preview(
             "There was none",
             ImportRequest(
@@ -563,7 +563,7 @@ class PayPages(
         payslip: Long,
         payment: Long,
         same: Boolean,
-    ): Outcome =
+    ): SaveOutcome<Preview> =
         preview(
             if (same) "This is the net pay" else "It isn't the net pay",
             ImportRequest(decisions = listOf(RequestDecision.SameEvent(payslip, payment, same)), time = stamp()),
@@ -573,35 +573,16 @@ class PayPages(
     private suspend fun preview(
         title: String,
         request: ImportRequest,
-    ): Outcome =
+    ): SaveOutcome<Preview> =
         withContext(ioDispatcher) {
             val preview: Change =
                 try {
                     ledger.previewOnCopy(request)
                 } catch (refused: IllegalArgumentException) {
-                    return@withContext Outcome.Refused(refused.message.orEmpty())
+                    return@withContext SaveOutcome.Refused(refused.message.orEmpty())
                 }
-            when (preview.report.status) {
-                RequestStatus.SAVED -> {
-                    Outcome.Saved
-                }
-
-                RequestStatus.READY -> {
-                    Outcome.Ask(
-                        Preview(title, consequences(preview.report)) {
-                            val report = withContext(ioDispatcher) { preview.confirm() }
-                            if (report.status == RequestStatus.SAVED) null else refusal(report)
-                        },
-                    )
-                }
-
-                else -> {
-                    Outcome.Refused(refusal(preview.report))
-                }
-            }
+            preview.saveOutcome(ioDispatcher, preview = { Preview(title, consequences(it)) })
         }
-
-    private fun refusal(report: ImportReport): String = report.problems.firstOrNull() ?: "Something was saved meanwhile. Try again."
 
     private fun consequences(report: ImportReport): List<String> {
         fun payments(

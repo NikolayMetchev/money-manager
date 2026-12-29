@@ -10,6 +10,9 @@ import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.Standing
 import com.moneymanager.presenter.parts.dateText
+import com.moneymanager.presenter.parts.dayText
+import com.moneymanager.presenter.parts.monthText
+import com.moneymanager.presenter.parts.shortDay
 import com.moneymanager.query.PageAnchor
 import com.moneymanager.query.TransactionFilter
 import com.moneymanager.query.TransactionQueries
@@ -190,7 +193,7 @@ private fun payment(
     return Payment(
         row.id,
         row.date,
-        dayOfMonth(row.date),
+        shortDay(row.date),
         monthText(row.date),
         name,
         row.voidReason?.let { "Didn't happen: $it" } ?: row.description.takeIf { it != name }.orEmpty(),

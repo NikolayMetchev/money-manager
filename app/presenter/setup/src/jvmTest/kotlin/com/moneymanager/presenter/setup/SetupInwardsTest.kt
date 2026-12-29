@@ -21,7 +21,8 @@ import com.moneymanager.domain.model.catalogueJson
 import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.localsettings.LocalSettings
 import com.moneymanager.presenter.core.DeviceMemory
-import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.remotestorage.sync.CloudAccount
 import com.moneymanager.remotestorage.testing.InMemoryCloud
 import com.moneymanager.sampledata.SampleSize
@@ -142,8 +143,8 @@ class SetupInwardsTest {
             val provider = connections.providers().first { it.secrets.isNotEmpty() && !it.signs }
             val secrets = provider.secrets.associateWith { "test-$it" }
 
-            assertIs<Outcome.Saved>(connections.add("Mine", provider.strategy, secrets))
-            assertIs<Outcome.Refused>(connections.add("mine", provider.strategy, secrets))
+            assertIs<SaveOutcome.Saved<Preview>>(connections.add("Mine", provider.strategy, secrets))
+            assertIs<SaveOutcome.Refused>(connections.add("mine", provider.strategy, secrets))
             val row = connections.list().single()
             assertEquals("Mine", row.name)
             assertEquals("Not downloaded yet", row.says)
@@ -151,17 +152,17 @@ class SetupInwardsTest {
             assertEquals(provider.strategy, page.provider.strategy)
             assertEquals(emptyList(), page.downloads)
 
-            assertIs<Outcome.Saved>(connections.rename(row.id, "Ours"))
-            assertIs<Outcome.Saved>(connections.setUnasked(row.id, true))
+            assertIs<SaveOutcome.Saved<Preview>>(connections.rename(row.id, "Ours"))
+            assertIs<SaveOutcome.Saved<Preview>>(connections.setUnasked(row.id, true))
             assertTrue(assertNotNull(connections.page(row.id)).unasked)
-            assertIs<Outcome.Saved>(connections.setUnasked(row.id, false))
+            assertIs<SaveOutcome.Saved<Preview>>(connections.setUnasked(row.id, false))
             assertFalse(assertNotNull(connections.page(row.id)).unasked)
-            assertIs<Outcome.Saved>(connections.setUnasked(row.id, true))
+            assertIs<SaveOutcome.Saved<Preview>>(connections.setUnasked(row.id, true))
             // The strategy that came with the app is now this database's own, and is used.
             val used = pages(ledger, vault).strategies.list().single { it.name == provider.strategy }
             assertTrue(used.inUse)
 
-            assertIs<Outcome.Saved>(connections.remove(row.id))
+            assertIs<SaveOutcome.Saved<Preview>>(connections.remove(row.id))
             assertEquals(emptyList(), connections.list())
         }
 
@@ -170,7 +171,7 @@ class SetupInwardsTest {
         inwards(seed = false) { ledger, vault ->
             val connections = assertNotNull(pages(ledger, vault).connections)
             val provider = connections.providers().first { it.secrets.isNotEmpty() && !it.signs }
-            assertIs<Outcome.Refused>(connections.add("Mine", provider.strategy, provider.secrets.associateWith { "" }))
+            assertIs<SaveOutcome.Refused>(connections.add("Mine", provider.strategy, provider.secrets.associateWith { "" }))
         }
 
     @Test
@@ -336,7 +337,7 @@ class SetupInwardsTest {
             assertEquals("GBP", currency.name)
             assertEquals("Pound Sterling", currency.about)
             assertNull(setup.assets.named("BTC"))
-            assertIs<Outcome.Saved>(setup.places.defaultCurrency(currency.id))
+            assertIs<SaveOutcome.Saved<Preview>>(setup.places.defaultCurrency(currency.id))
             assertEquals(currency, setup.places.defaults().currency)
             assertTrue(catalogue.page().addable.isEmpty())
         }

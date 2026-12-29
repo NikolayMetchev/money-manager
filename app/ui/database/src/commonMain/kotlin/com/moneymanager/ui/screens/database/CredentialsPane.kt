@@ -11,8 +11,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import com.moneymanager.presenter.database.CredentialsPages
-import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.parts.PageAction
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.remotestorage.sync.BackupState
 import com.moneymanager.ui.components.AppDialog
 import com.moneymanager.ui.components.CredentialsPrompt
@@ -41,11 +42,11 @@ internal fun PaneScope.CredentialsPane(
     val scope = rememberCoroutineScope()
     val card = pages.card(state)
 
-    fun work(run: suspend () -> Outcome) {
+    fun work(run: suspend () -> SaveOutcome<Preview>) {
         failed = null
         scope.launch {
             val done = run()
-            if (done is Outcome.Refused) failed = done.why
+            if (done is SaveOutcome.Refused) failed = done.reason
         }
     }
 
@@ -107,7 +108,7 @@ internal fun PaneScope.CredentialsPane(
 @Composable
 private fun BackupSection(
     pages: CredentialsPages,
-    work: (suspend () -> Outcome) -> Unit,
+    work: (suspend () -> SaveOutcome<Preview>) -> Unit,
 ) {
     val state = pages.backupState?.collectAsState()?.value ?: return
     if (state == BackupState.Off && !pages.canTurnOnBackup) return

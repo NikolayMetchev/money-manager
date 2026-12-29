@@ -53,6 +53,18 @@ fun figure(
 /** "1,204" */
 fun counted(number: Int): String = digits(BigDecimal(number.toString()), 0)
 
+/** A count and its noun, such as `3 payments`. */
+fun counted(
+    number: Int,
+    what: String,
+): String = counted(number.toLong(), what)
+
+fun counted(
+    number: Long,
+    what: String,
+    singularNumber: String = "1",
+): String = if (number == 1L) "$singularNumber $what" else "${digits(BigDecimal(number.toString()), 0)} ${what}s"
+
 /** The digits of a value that isn't below zero: thousands are apart, and it has at least [decimals] places. */
 private fun digits(
     value: BigDecimal,

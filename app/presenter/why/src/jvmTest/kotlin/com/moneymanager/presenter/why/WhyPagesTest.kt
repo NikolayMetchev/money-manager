@@ -4,7 +4,8 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.integrityProblems
 import com.moneymanager.domain.model.ChangeStamp
-import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
 import com.moneymanager.test.database.onTestDevice
@@ -77,7 +78,7 @@ class WhyPagesTest {
                 }
             val before = assertNotNull(pages.transaction(id))
 
-            assertIs<Outcome.Saved>(pages.ask(id, offered))
+            assertIs<SaveOutcome.Saved<Preview>>(pages.ask(id, offered))
 
             val chosen = assertNotNull(pages.transaction(id))
             assertTrue(chosen.descriptionFact.rests.endsWith("chosen by you"), chosen.descriptionFact.rests)
@@ -87,7 +88,7 @@ class WhyPagesTest {
                     .useThis,
             )
 
-            assertIs<Outcome.Saved>(pages.ask(id, assertNotNull(chosen.descriptionFact.withdraw)))
+            assertIs<SaveOutcome.Saved<Preview>>(pages.ask(id, assertNotNull(chosen.descriptionFact.withdraw)))
 
             assertEquals(before.descriptionFact.value, assertNotNull(pages.transaction(id)).descriptionFact.value)
         }
@@ -104,11 +105,11 @@ class WhyPagesTest {
                 }
             val count = database.transactions().size
 
-            val asked = assertIs<Outcome.Ask>(pages.ask(id, apart))
+            val asked = assertIs<SaveOutcome.Asks<Preview>>(pages.ask(id, apart))
 
             assertEquals(count, database.transactions().size)
             assertTrue(asked.preview.lines.any { "payment" in it }, asked.preview.lines.toString())
-            assertNull(asked.preview.confirm())
+            assertIs<SaveOutcome.Saved<Preview>>(asked.confirm())
             assertTrue(database.transactions().size > count)
         }
 
@@ -122,13 +123,13 @@ class WhyPagesTest {
                         ?.let { why.id to it }
                 }
             val before = assertNotNull(pages.transaction(id)).descriptionFact.value
-            assertIs<Outcome.Saved>(pages.ask(id, offered))
+            assertIs<SaveOutcome.Saved<Preview>>(pages.ask(id, offered))
             val latest = pages.history(id).lines.first()
             assertEquals("You changed it", latest.title)
             assertTrue(latest.differences.single().startsWith("Description  "), latest.differences.toString())
 
-            val asked = assertIs<Outcome.Ask>(pages.ask(id, assertNotNull(latest.undo)))
-            assertNull(asked.preview.confirm())
+            val asked = assertIs<SaveOutcome.Asks<Preview>>(pages.ask(id, assertNotNull(latest.undo)))
+            assertIs<SaveOutcome.Saved<Preview>>(asked.confirm())
 
             assertEquals(before, assertNotNull(pages.transaction(id)).descriptionFact.value)
         }

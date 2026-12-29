@@ -20,9 +20,12 @@ kmp_library(
     ],
     deps = [
         "//app/csvimporter",
+        "//app/importdirectory",
+        "//app/importengineapi",
         "//utils/archive",
         "//utils/bigdecimal",
         "//utils/credentialvault",
+        "//utils/dates",
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_datetime",
     ],

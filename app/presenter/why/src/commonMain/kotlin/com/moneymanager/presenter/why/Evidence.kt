@@ -2,6 +2,7 @@ package com.moneymanager.presenter.why
 
 import com.moneymanager.domain.model.accounts.Said
 import com.moneymanager.presenter.core.PageRef
+import com.moneymanager.presenter.parts.dayText
 
 /** How many sources are named where one line says who says something. */
 private const val SOURCES_NAMED = 2
@@ -36,12 +37,12 @@ fun sourcesOf(said: Said): List<FactSource> =
         .map { giver ->
             when {
                 giver.typed -> {
-                    FactSource("Typed by you", day(giver.at), null)
+                    FactSource("Typed by you", dayText(giver.at), null)
                 }
 
                 else -> {
                     val name = giver.name.ifEmpty { "A source that has been erased" }
-                    val says = day(giver.at) + if (giver.placed) "" else ", from the source as a whole"
+                    val says = dayText(giver.at) + if (giver.placed) "" else ", from the source as a whole"
                     FactSource(name, says, FactPlaceRef(giver.fact).takeIf { giver.placed })
                 }
             }

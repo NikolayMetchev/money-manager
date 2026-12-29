@@ -14,9 +14,9 @@ import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.core.StrategyRef
 import com.moneymanager.presenter.core.TransactionRef
+import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.presenter.setup.AssetPageRef
 import com.moneymanager.presenter.setup.PersonRef
-import com.moneymanager.presenter.why.day
 import com.moneymanager.query.Fate
 import com.moneymanager.query.FateEntity
 import com.moneymanager.query.FateWaiting
@@ -57,7 +57,7 @@ internal fun Became(
                     ?.let { "Also said by ${it.joinToString()}" }
                     .orEmpty()
             LinkRow(
-                "${day(payment.date)}, ${payment.description.ifBlank { "A payment" }}",
+                "${dayText(payment.date)}, ${payment.description.ifBlank { "A payment" }}",
                 { leads.open(TransactionRef(payment.transaction)) },
                 says = also,
             )
@@ -113,7 +113,7 @@ internal fun Waiting(
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Words("It isn't counted yet: ${waiting.reason}")
         for (record in waiting.records) {
-            val says = listOf(record.source, day(record.date), record.amounts.joinToString(), record.description)
+            val says = listOf(record.source, dayText(record.date), record.amounts.joinToString(), record.description)
             Words(says.filter { it.isNotBlank() }.joinToString(" · "), style = Theme.type.small, color = Theme.colours.quiet)
         }
         LinkRow("Answer it in To do", toDo)

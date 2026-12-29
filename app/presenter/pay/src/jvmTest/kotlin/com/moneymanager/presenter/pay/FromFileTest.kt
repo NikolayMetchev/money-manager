@@ -6,7 +6,8 @@ import com.moneymanager.csvimporter.keptFile
 import com.moneymanager.importer.keep
 import com.moneymanager.pdf.testing.PdfText
 import com.moneymanager.pdf.testing.minimalPdf
-import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.query.PayLineKind
 import com.moneymanager.query.SourceQueries
 import com.moneymanager.query.SourceState
@@ -179,8 +180,8 @@ class FromFileTest {
             val source = kept(SCAN)
             val form = assertNotNull(pages.fromFile(source))
             val gone = form.copy(mode = FormMode.Correct(source + 100, listOf(0)))
-            assertIs<Outcome.Refused>(pages.save(gone))
-            assertIs<Outcome.Ask>(pages.save(form))
+            assertIs<SaveOutcome.Refused>(pages.save(gone))
+            assertIs<SaveOutcome.Asks<Preview>>(pages.save(form))
             assertEquals(SourceState.NOT_ADDED, state(source))
         }
 

@@ -28,7 +28,9 @@ import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.imports.SourceRef
 import com.moneymanager.presenter.imports.SourceRowRef
 import com.moneymanager.presenter.parts.Signs
+import com.moneymanager.presenter.parts.counted
 import com.moneymanager.presenter.parts.dateText
+import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.presenter.parts.figure
 import com.moneymanager.presenter.pay.MissingPayRef
 import com.moneymanager.presenter.pay.PaidWithoutRef
@@ -119,7 +121,7 @@ internal class PageContext(
         val line = lines.firstOrNull { it.id in asked } ?: lines.firstOrNull { it.own } ?: lines.firstOrNull()
         val leg = line?.leg
         val opens = if (line != null && leg != null) SourcePlaceRef(leg, line.id) else SourceRef(source)
-        return Said(sourceName, day(date), description, figures, transaction, opens)
+        return Said(sourceName, dayText(date), description, figures, transaction, opens)
     }
 
     private suspend fun gap(
@@ -138,7 +140,7 @@ internal class PageContext(
                 val offered = suggested.firstOrNull { it.gap.record == record.id && it.gap.name == subject.name }
                 GapLine(
                     record.id,
-                    day(record.date),
+                    dayText(record.date),
                     line.figure(decimals),
                     record.transaction,
                     offered?.let { suggestion(it, subject.name) },
@@ -291,7 +293,7 @@ internal class PageContext(
                 val received = both.firstOrNull { it.id != paid.id } ?: return@mapNotNull null
                 PairLine(
                     listOf(paid.id, received.id),
-                    day(paid.date),
+                    dayText(paid.date),
                     "${paid.description}, received as ${received.description}",
                     paid.lines.first { it.own }.figure(decimals),
                     paid.transaction,
@@ -347,7 +349,7 @@ internal class PageContext(
             } else {
                 suggestions.flatMap { suggestion ->
                     val other = suggestion.records.drop(1).mapNotNull(byId::get)
-                    val words = other.joinToString(" and ") { "${it.sourceName}, ${day(it.date)}, ${it.description}" }
+                    val words = other.joinToString(" and ") { "${it.sourceName}, ${dayText(it.date)}, ${it.description}" }
                     yes(suggestion, words)
                 } + Answer("None of them", decisions = apart)
             }
@@ -450,7 +452,7 @@ internal class PageContext(
         val answers =
             candidates.map { record ->
                 Answer(
-                    "${day(record.date)}, ${record.description}",
+                    "${dayText(record.date)}, ${record.description}",
                     record.amounts(decimals).joinToString(),
                     decisions = listOf(RequestDecision.Reapply(subject.decision, record.id)),
                     showFirst = true,
@@ -463,7 +465,7 @@ internal class PageContext(
                 listOf(
                     Said(
                         "It was",
-                        day(was.date),
+                        dayText(was.date),
                         was.description,
                         emptyList(),
                         null,
@@ -624,7 +626,7 @@ internal class PageContext(
         val joins =
             candidates.map { record ->
                 Answer(
-                    "It is this one: ${day(record.date)}, ${record.description}",
+                    "It is this one: ${dayText(record.date)}, ${record.description}",
                     record.amounts(decimals).joinToString(),
                     decisions = listOf(RequestDecision.SameEvent(record.id, typed.id, true)),
                 )

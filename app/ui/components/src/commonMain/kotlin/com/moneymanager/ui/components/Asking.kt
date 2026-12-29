@@ -6,9 +6,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -21,28 +21,35 @@ class Asking internal constructor(
 ) {
     var busy by mutableStateOf(false)
         private set
-    internal var preview by mutableStateOf<Preview?>(null)
-        private set
+    private var pending by mutableStateOf<SaveOutcome.Asks<Preview>?>(null)
+    internal val preview: Preview? get() = pending?.preview
     internal var refused by mutableStateOf<String?>(null)
         private set
 
     /** [onSaved] is called once the request is saved, at once or after the yes. */
     fun ask(
         onSaved: () -> Unit = {},
-        request: suspend () -> Outcome,
+        request: suspend () -> SaveOutcome<Preview>,
     ) = work {
-        when (val outcome = request()) {
-            Outcome.Saved -> {
+        settle(request(), onSaved)
+    }
+
+    private fun settle(
+        outcome: SaveOutcome<Preview>,
+        onSaved: () -> Unit,
+    ) {
+        when (outcome) {
+            is SaveOutcome.Saved -> {
                 onSaved()
             }
 
-            is Outcome.Ask -> {
+            is SaveOutcome.Asks -> {
                 saved = onSaved
-                preview = outcome.preview
+                pending = outcome
             }
 
-            is Outcome.Refused -> {
-                refused = outcome.why
+            is SaveOutcome.Refused -> {
+                refused = outcome.reason
             }
         }
     }
@@ -50,16 +57,13 @@ class Asking internal constructor(
     private var saved: () -> Unit = {}
 
     internal fun confirm() {
-        val confirmed = preview ?: return
-        preview = null
-        work {
-            refused = confirmed.confirm()
-            if (refused == null) saved()
-        }
+        val confirmed = pending ?: return
+        pending = null
+        work { settle(confirmed.confirm(), saved) }
     }
 
     internal fun close() {
-        preview = null
+        pending = null
         refused = null
     }
 

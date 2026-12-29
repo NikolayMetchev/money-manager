@@ -9,6 +9,7 @@ import com.moneymanager.presenter.imports.ReportView
 import com.moneymanager.presenter.imports.reportContext
 import com.moneymanager.presenter.imports.reportView
 import com.moneymanager.presenter.parts.PageAction
+import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.query.ChangeFacts
 import com.moneymanager.query.ChangedSourceKind
 import com.moneymanager.query.SourceAct

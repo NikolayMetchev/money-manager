@@ -3,6 +3,7 @@ package com.moneymanager.presenter.transactions
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.domain.model.accounts.AssetKey
+import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.presenter.parts.timeText
 import com.moneymanager.presenter.why.called
 import com.moneymanager.query.Corrections
@@ -240,7 +241,11 @@ private fun correctionsOf(
     if (redated.isNotEmpty()) {
         val source = redated.first()
         found +=
-            Correction(FieldAt.Date(), "${who(source)} says ${day(source.date)}", redated.flatMap { held.dates[it.id].orEmpty() }.toSet()) {
+            Correction(
+                FieldAt.Date(),
+                "${who(source)} says ${dayText(source.date)}",
+                redated.flatMap { held.dates[it.id].orEmpty() }.toSet(),
+            ) {
                 it.copy(date = source.date.take(ISO_DATE_LENGTH), time = "")
             }
     }
@@ -294,7 +299,7 @@ private fun correctionsOf(
             ?.takeIf { it.date.take(ISO_DATE_LENGTH) != leg.leg.date.take(ISO_DATE_LENGTH) }
             ?.let { record ->
                 found +=
-                    Correction(FieldAt.Date(id), "${who(record)} says ${day(record.date)}", emptySet()) { form ->
+                    Correction(FieldAt.Date(id), "${who(record)} says ${dayText(record.date)}", emptySet()) { form ->
                         form.changingLine(id) { it.copy(date = record.date.take(ISO_DATE_LENGTH), time = "") }
                     }
             }

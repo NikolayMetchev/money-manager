@@ -24,7 +24,8 @@ import com.moneymanager.importengineapi.FileBatch
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.requireSaved
-import com.moneymanager.presenter.parts.Outcome
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.pay.MissingPayRef
 import com.moneymanager.presenter.pay.PaidWithoutRef
 import com.moneymanager.sampledata.SampleSize
@@ -35,8 +36,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -73,9 +74,16 @@ abstract class ToDoWorld {
                     .orEmpty()
                     .map { it.transaction }
         when (val outcome = answer(answer, shown)) {
-            Outcome.Saved -> Unit
-            is Outcome.Ask -> assertNull(outcome.preview.confirm())
-            is Outcome.Refused -> error(outcome.why)
+            is SaveOutcome.Saved -> {
+            }
+
+            is SaveOutcome.Asks -> {
+                assertIs<SaveOutcome.Saved<Preview>>(outcome.confirm())
+            }
+
+            is SaveOutcome.Refused -> {
+                error(outcome.reason)
+            }
         }
     }
 

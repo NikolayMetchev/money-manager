@@ -1,6 +1,7 @@
 package com.moneymanager.presenter.transactions
 
 import com.moneymanager.presenter.parts.counted
+import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.query.NotCounted
 import com.moneymanager.query.PageAnchor
 import com.moneymanager.query.TransactionFilter
@@ -88,7 +89,7 @@ class TransactionList(
                 waiting.mergedWith(rows.map { it to rowModel(it, filter.account) }),
                 older = more,
                 newer = top?.let { earlier(filter, rows, it, window.size) },
-                lookedTo = stopped?.let(::day),
+                lookedTo = stopped?.let(::dayText),
                 further = stopped?.let { ListWindow(top?.encode(), window.size, window.further + 1) },
             )
         }

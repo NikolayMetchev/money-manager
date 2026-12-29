@@ -6,7 +6,9 @@ import com.moneymanager.importer.Join
 import com.moneymanager.importer.JoinedBy
 import com.moneymanager.importer.Rests
 import com.moneymanager.presenter.parts.Signs
+import com.moneymanager.presenter.parts.counted
 import com.moneymanager.presenter.parts.dateText
+import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.presenter.parts.figure
 import com.moneymanager.presenter.parts.priceSentence
 import com.moneymanager.query.Exchanged
@@ -14,16 +16,12 @@ import com.moneymanager.query.SourceKind
 import com.moneymanager.query.SourceSummary
 import com.moneymanager.query.TransactionDetail
 import com.moneymanager.query.exchangeSides
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
 internal const val ISO_DATE_LENGTH = 10
-
-/** "8 May 2026", or what was given if it isn't a date. */
-fun day(text: String): String = runCatching { dateText(LocalDate.parse(text.take(ISO_DATE_LENGTH))) }.getOrDefault(text)
 
 /** "8 May 2026, 09:14". */
 internal fun moment(
@@ -58,7 +56,7 @@ internal fun restsSentence(
     older: Boolean,
 ): String {
     val named = used?.who().orEmpty()
-    val dated = used?.let { ", ${day(it.producedAt)}" }.orEmpty()
+    val dated = used?.let { ", ${dayText(it.producedAt)}" }.orEmpty()
     return when (reason.rests) {
         Rests.AGREED -> {
             when {
@@ -115,8 +113,8 @@ private fun apart(join: Join): String {
         when {
             days == 0L -> "the same day"
             working != days && working == 0L -> "with no working day between"
-            working != days -> "${counted(working, "working day")} apart"
-            else -> "${counted(days, "day")} apart"
+            working != days -> "${counted(working, "working day", singularNumber = "one")} apart"
+            else -> "${counted(days, "day", singularNumber = "one")} apart"
         }
     val holidays = join.holidays.map { dateText(it) }
     return when (holidays.size) {
@@ -125,11 +123,6 @@ private fun apart(join: Join): String {
         else -> "$apart, ${holidays.dropLast(1).joinToString()} and ${holidays.last()} being holidays"
     }
 }
-
-private fun counted(
-    count: Long,
-    what: String,
-): String = if (count == 1L) "one $what" else "$count ${what}s"
 
 /** "Gave 100.00 GBP for 115.00 EUR", and the price where one thing was given for one other. */
 internal fun exchangeSentences(detail: TransactionDetail): Pair<String, String> {

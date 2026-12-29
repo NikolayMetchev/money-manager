@@ -17,8 +17,9 @@ import com.moneymanager.presenter.accounts.PatternExamples
 import com.moneymanager.presenter.accounts.examples
 import com.moneymanager.presenter.accounts.holder
 import com.moneymanager.presenter.accounts.move
-import com.moneymanager.presenter.parts.Outcome
 import com.moneymanager.presenter.parts.PageAction
+import com.moneymanager.presenter.parts.Preview
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.parts.TypedAmount
 import com.moneymanager.presenter.parts.typedAmount
 import com.moneymanager.presenter.parts.typedDate
@@ -74,7 +75,7 @@ internal fun PaneScope.AccountDialog(
     val result by read(pages, dialog) { pages.choices() }
     val choices = (result as? PageRead.Ready)?.value ?: return
 
-    fun submit(request: suspend () -> Outcome) {
+    fun submit(request: suspend () -> SaveOutcome<Preview>) {
         onClose()
         asking.ask(request = request)
     }
@@ -134,7 +135,7 @@ private fun WorthDialog(
     page: AccountPage,
     choices: Choices,
     onClose: () -> Unit,
-    submit: (suspend () -> Outcome) -> Unit,
+    submit: (suspend () -> SaveOutcome<Preview>) -> Unit,
 ) {
     val today = remember { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) }
     var asset by remember { mutableStateOf(choices.assets.firstOrNull { it.name == page.assets.firstOrNull()?.symbol }) }
@@ -163,7 +164,7 @@ private fun PaneScope.AddFactDialog(
     page: AccountPage,
     choices: Choices,
     onClose: () -> Unit,
-    submit: (suspend () -> Outcome) -> Unit,
+    submit: (suspend () -> SaveOutcome<Preview>) -> Unit,
 ) {
     var kind by remember { mutableStateOf(FactKind.NAME) }
     var fields by remember(kind) { mutableStateOf(List(kind.fields.size) { "" }) }
