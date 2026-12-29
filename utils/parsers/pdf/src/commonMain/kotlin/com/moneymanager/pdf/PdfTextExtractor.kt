@@ -46,6 +46,7 @@ interface PdfTextExtractor {
         bytes: ByteArray,
         matches: ((List<PdfLine>) -> Boolean)?,
         plausible: (List<PdfLine>) -> Boolean,
+        onStep: suspend (PdfReadStep) -> Unit = {},
     ): List<PdfPage> = extract(bytes)
 }
 
@@ -83,7 +84,8 @@ suspend fun PdfTextExtractor.extractPages(
     bytes: ByteArray,
     plausible: (List<PdfLine>) -> Boolean,
     matches: ((List<PdfLine>) -> Boolean)? = null,
-): List<PdfPage> = extract(bytes, matches, plausible)
+    onStep: suspend (PdfReadStep) -> Unit = {},
+): List<PdfPage> = extract(bytes, matches, plausible, onStep)
 
 /** Why pdfium couldn't open a document, from `FPDF_GetLastError`'s code (fpdfview.h's `FPDF_ERR_*`). */
 internal fun pdfiumOpenError(code: Long): PdfParseException {

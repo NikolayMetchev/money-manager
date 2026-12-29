@@ -12,31 +12,18 @@ internal class ScanTextExtractor(
     private val renderer: PdfRenderer,
     private val ocr: Ocr? = createOcr(),
 ) : PdfTextExtractor {
-    override suspend fun extract(bytes: ByteArray): List<PdfPage> = extract(bytes, null) { true }
+    override suspend fun extract(bytes: ByteArray): List<PdfPage> = extract(bytes, null, { true }, {})
 
     override suspend fun extract(
         bytes: ByteArray,
         matches: ((List<PdfLine>) -> Boolean)?,
         plausible: (List<PdfLine>) -> Boolean,
+        onStep: suspend (PdfReadStep) -> Unit,
     ): List<PdfPage> {
         val pages = textExtractor.extract(bytes)
         if (ocr == null || pages.all { it.hasVisibleText }) return pages
 
         val sizes = renderer.pageSizes(bytes)
-
-        suspend fun recognizePages(
-            layout: OcrLayout,
-            dpi: Double = OCR_DPI,
-        ): List<PdfPage> =
-            pages.map { page ->
-                if (!page.hasVisibleText) recognize(bytes, page, sizes[page.number - 1], ocr, layout, dpi) else page
-            }
-
-        val first = recognizePages(OcrLayout.SPARSE)
-        if (matches == null) return first
-        matchingRows(first, matches)?.let { return it }
-        // Every retry reads every scanned page again, which a file nothing could make sense of isn't worth.
-        if (readings(first).none { plausible(PdfLineBuilder.build(it)) }) return first
 
         // Ruled and faint scans sometimes read better as a single column or at another resolution.
         val retries =
@@ -48,10 +35,35 @@ internal class ScanTextExtractor(
                 OcrLayout.SINGLE_BLOCK to LOW_OCR_DPI,
                 OcrLayout.AUTOMATIC to LOW_OCR_DPI,
             )
-        for ([layout, dpi] in retries) {
+        val scanned = pages.count { !it.hasVisibleText }
+
+        suspend fun recognizePages(
+            attempt: Int,
+            layout: OcrLayout,
+            dpi: Double = OCR_DPI,
+        ): List<PdfPage> {
+            var page = 0
+            return pages.map {
+                if (it.hasVisibleText) {
+                    it
+                } else {
+                    onStep(PdfReadStep.Scanning(++page, scanned, attempt, retries.size + 1))
+                    recognize(bytes, it, sizes[it.number - 1], ocr, layout, dpi)
+                }
+            }
+        }
+
+        val first = recognizePages(1, OcrLayout.SPARSE)
+        if (matches == null) return first
+        matchingRows(first, matches)?.let { return it }
+        // Every retry reads every scanned page again, which a file nothing could make sense of isn't worth.
+        if (readings(first).none { plausible(PdfLineBuilder.build(it)) }) return first
+
+        for ([index, way] in retries.withIndex()) {
+            val [layout, dpi] = way
             val retry =
                 try {
-                    recognizePages(layout, dpi)
+                    recognizePages(index + 2, layout, dpi)
                 } catch (_: PdfParseException) {
                     continue
                 }

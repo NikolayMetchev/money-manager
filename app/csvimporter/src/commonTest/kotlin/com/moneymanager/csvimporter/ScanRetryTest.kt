@@ -6,6 +6,7 @@ import com.moneymanager.pdf.PdfLineBuilder
 import com.moneymanager.pdf.PdfPage
 import com.moneymanager.pdf.PdfPageImage
 import com.moneymanager.pdf.PdfPageSize
+import com.moneymanager.pdf.PdfReadStep
 import com.moneymanager.pdf.PdfRenderer
 import com.moneymanager.pdf.PdfTextExtractor
 import kotlinx.coroutines.test.runTest
@@ -44,6 +45,7 @@ class ScanRetryTest {
                     bytes: ByteArray,
                     matches: ((List<PdfLine>) -> Boolean)?,
                     plausible: (List<PdfLine>) -> Boolean,
+                    onStep: suspend (PdfReadStep) -> Unit,
                 ): List<PdfPage> {
                     val read = PdfLineBuilder.build(listOf(page))
                     verdict = (matches?.invoke(read) == true) to plausible(read)
