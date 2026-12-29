@@ -14,6 +14,7 @@ import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.importer.keep
+import com.moneymanager.pdf.PdfReadStep
 import com.moneymanager.tasks.TaskScope
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -30,7 +31,9 @@ suspend fun ImportRun.prepareFiles(
     val strategies = fileStrategies()
     var adding = nothing()
     for ([index, file] in files.withIndex()) {
-        scope.report("File ${index + 1} of ${files.size}", index.toFloat() / files.size)
+        val counted = "File ${index + 1} of ${files.size}"
+        scope.report(counted, index.toFloat() / files.size)
+        val onStep = scope.reportingSteps(counted, file.name, index, files.size)
         runCatchingCancellable {
             val time = clock()
             val download =
@@ -39,7 +42,7 @@ suspend fun ImportRun.prepareFiles(
                 }
             if (download == null) {
                 database.keep(listOf(keptFile(file, time)))
-                adding += adding(file, strategies, time)
+                adding += adding(file, strategies, time, onStep)
             } else {
                 adding += addingDownload(download, time)
             }
@@ -110,9 +113,10 @@ private suspend fun ImportRun.adding(
     file: SourceFile,
     strategies: List<Strategy>,
     time: Instant,
+    onStep: suspend (PdfReadStep) -> Unit,
 ): Adding {
     val stamp = ChangeStamp(time, device)
-    return when (val reading = readFile(file, time, strategies).askingForAccount(file.account)) {
+    return when (val reading = readFile(file, time, strategies, onStep = onStep).askingForAccount(file.account)) {
         is FileReading.Read -> {
             Adding(
                 FolderScan.of(database, stamp, files = listOf(reading.file)),

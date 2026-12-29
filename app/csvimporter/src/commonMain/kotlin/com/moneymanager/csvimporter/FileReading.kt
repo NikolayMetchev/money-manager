@@ -19,6 +19,7 @@ import com.moneymanager.importengineapi.PdfPageContent
 import com.moneymanager.importengineapi.PdfTextLine
 import com.moneymanager.importengineapi.SheetContent
 import com.moneymanager.importer.KeptFile
+import com.moneymanager.pdf.PdfReadStep
 import dev.whyoleg.cryptography.CryptographyProvider
 import dev.whyoleg.cryptography.algorithms.SHA256
 import kotlin.coroutines.cancellation.CancellationException
@@ -64,9 +65,11 @@ suspend fun readFile(
     strategies: List<Strategy> = builtInStrategies,
     pdf: PdfReader = PdfReader(),
     sqlite: SqliteFiles? = platformSqliteFiles(),
+    /** Told what reading a PDF is doing. */
+    onStep: suspend (PdfReadStep) -> Unit = {},
 ): FileReading {
     val kind = fileKindOf(file.name) ?: return FileReading.CannotRead("""The app doesn't read files called "${file.name}"""")
-    if (kind == FileKind.PDF) return readPdf(file, producedAt, strategies, pdf)
+    if (kind == FileKind.PDF) return readPdf(file, producedAt, strategies, pdf, onStep)
     if (kind == FileKind.SQLITE) return readSqlite(file, producedAt, strategies, sqlite)
     val sheets =
         try {
@@ -104,6 +107,7 @@ private suspend fun readPdf(
     producedAt: Instant,
     strategies: List<Strategy>,
     reader: PdfReader,
+    onStep: suspend (PdfReadStep) -> Unit,
 ): FileReading {
     val candidates = strategies.filter { it.recognise?.kind == FileKind.PDF }
     val pages =
@@ -125,6 +129,7 @@ private suspend fun readPdf(
                     val text = text(lines)
                     candidates.any { it.couldFit(it.pdfSheet(text, file.name)) }
                 },
+                onStep = onStep,
             )
         } catch (refusal: IllegalArgumentException) {
             return FileReading.CannotRead(refusal.message ?: "${file.name} can't be read as a PDF")

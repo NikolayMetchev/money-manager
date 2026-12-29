@@ -3,6 +3,7 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_export //app/model/rules
+# gazelle:kmp_export //utils/parsers/pdf
 # gazelle:kmp_export //app/importer
 # gazelle:kmp_keep_dep //utils/sqlite3/web webMain
 # gazelle:kmp_keep_dep @maven_kmp//:androidx_test_runner androidDeviceTest
@@ -36,6 +37,7 @@ kmp_library(
     exports = [
         "//app/importer",
         "//app/model/rules",
+        "//utils/parsers/pdf",
     ],
     deps = [
         "//app/db/core",
@@ -52,7 +54,6 @@ kmp_library(
         "//utils/coroutines",
         "//utils/parsers/csv",
         "//utils/parsers/ofx",
-        "//utils/parsers/pdf",
         "//utils/parsers/qif",
         "//utils/parsers/xlsx",
         "//utils/regex",

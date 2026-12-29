@@ -32,6 +32,16 @@ class ScanTextExtractorTest {
         }
 
     @Test
+    fun `each scanned page is told of before it is read and again for each other way`() =
+        runTest {
+            val embedded = PdfiumSession { JvmPdfium(PdfiumLibrary.load()) }
+            val extractor = ScanTextExtractor(embedded, embedded) { listOf(OcrWord("Unreadable", 10, 10, 110, 30)) }
+            val steps = mutableListOf<PdfReadStep>()
+            extractor.extractPages(minimalPdf(), plausible = { true }, matches = { false }, onStep = { steps += it })
+            assertEquals<List<PdfReadStep>>((1..7).map { PdfReadStep.Scanning(1, 1, it, 7) }, steps)
+        }
+
+    @Test
     fun `a scan can retry its resolution when the standard layouts fail`() =
         runTest {
             val embedded = PdfiumSession { JvmPdfium(PdfiumLibrary.load()) }

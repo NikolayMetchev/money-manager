@@ -20,6 +20,7 @@ import com.moneymanager.domain.model.Fact
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.importengineapi.FileBatch
+import com.moneymanager.pdf.PdfReadStep
 import com.moneymanager.query.FolderEntry
 import com.moneymanager.query.PdfQueries
 import com.moneymanager.tasks.TaskScope
@@ -72,9 +73,11 @@ suspend fun ImportRun.prepareReadAgain(
     val read = mutableListOf<FileBatch>()
     val left = mutableListOf<Adding>()
     for ([index, file] in stored.withIndex()) {
-        scope.report("File ${index + 1} of ${stored.size}", index.toFloat() / stored.size)
+        val counted = "File ${index + 1} of ${stored.size}"
+        scope.report(counted, index.toFloat() / stored.size)
+        val onStep = scope.reportingSteps(counted, file.name, index, stored.size)
         runCatchingCancellable {
-            when (val reading = reread(file, used[file.checksum], strategies, readAs, typed)) {
+            when (val reading = reread(file, used[file.checksum], strategies, readAs, typed, onStep)) {
                 is Reread.Read -> read += reading.file
                 is Reread.Left -> left += reading.why
             }
@@ -120,6 +123,7 @@ private suspend fun ImportRun.reread(
     strategies: List<Strategy>,
     readAs: String?,
     typed: Map<Int, List<String>>?,
+    onStep: suspend (PdfReadStep) -> Unit,
 ): Reread {
     val strategyName = readAs ?: stored
     // A person may have chosen it among several, so its own strategy isn't asked whether it still fits best.
@@ -146,7 +150,7 @@ private suspend fun ImportRun.reread(
             .originalFile(file.source)
             .awaitAsOne()
     val source = SourceFile(file.name, bytes, account, typed ?: database.typedPages(file.source))
-    var reading = readFile(source, file.producedAt, candidates)
+    var reading = readFile(source, file.producedAt, candidates, onStep = onStep)
     // One that was never read, or that a person says how to read, is asked about, as when it arrived.
     if (stored == null || readAs != null) {
         reading = reading.askingForAccount(account)

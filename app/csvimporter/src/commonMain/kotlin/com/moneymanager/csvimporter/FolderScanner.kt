@@ -29,6 +29,7 @@ import com.moneymanager.importer.rememberNotAdded
 import com.moneymanager.importfilesource.ImportFileEntry
 import com.moneymanager.importfilesource.ImportFileSource
 import com.moneymanager.importfilesource.localfolder.LocalFolderImportFileSource
+import com.moneymanager.pdf.PdfReadStep
 import com.moneymanager.remotestorage.googledrive.DriveImportFileSource
 import com.moneymanager.remotestorage.googledrive.GoogleAccessTokenSource
 import com.moneymanager.tasks.Progress
@@ -363,7 +364,7 @@ class FolderScanner(
         private val lock = Mutex()
         private var listed = 0
         private var fetched = 0
-        private val reading = mutableListOf<String>()
+        private val inFlight = mutableListOf<InFlight>()
 
         /**
          * Lists every folder, then fetches and reads every file, many at once. What each file brings is applied in the order
@@ -424,12 +425,21 @@ class FolderScanner(
         ): Apply {
             val key = if (localFolder) file.path else file.entry.ref
             // Named while it is read, as one scan can take minutes and the count stands still meanwhile.
+            val current = InFlight(file.entry.name)
             lock.withLock {
-                reading += file.entry.name
+                inFlight += current
                 say(total)
             }
+            val now: suspend (Phase, String, Float) -> Unit = { phase, what, done ->
+                lock.withLock {
+                    current.phase = phase
+                    current.what = what
+                    current.done = done
+                    say(total)
+                }
+            }
             val apply =
-                runCatchingCancellable { read(file.source, file.entry, file.path, key) }.getOrElse { why ->
+                runCatchingCancellable { read(file.source, file.entry, file.path, key, now) }.getOrElse { why ->
                     val failed = failure(file.path, why)
                     val marked: Apply = {
                         seen += key
@@ -439,18 +449,35 @@ class FolderScanner(
                 }
             lock.withLock {
                 fetched++
-                reading -= file.entry.name
+                inFlight -= current
                 say(total)
             }
             return apply
         }
 
+        /**
+         * Names the file that is furthest on, which is the one being worked on where they wait for a turn, and counts
+         * what the others are doing. A file in hand counts for as much of a file as is done of it.
+         */
         private fun say(total: Int) {
-            val names =
-                reading.firstOrNull()?.let { first ->
-                    ": reading $first" + if (reading.size > 1) " and ${reading.size - 1} more" else ""
+            val furthest = inFlight.maxByOrNull { it.done }
+            val others =
+                inFlight
+                    .filter { it !== furthest }
+                    .groupingBy { it.phase }
+                    .eachCount()
+                    .entries
+                    .sortedBy { it.key }
+                    .joinToString { [phase, count] -> "$count ${phase.says}" }
+            val detail =
+                buildString {
+                    append("$fetched of $total files")
+                    furthest?.let { append(" · ${it.name}: ${it.what}") }
+                    if (others.isNotEmpty()) append(" · also $others")
                 }
-            progress(Progress.counted("$fetched of $total files${names.orEmpty()}", fetched, total))
+            val done = fetched + inFlight.sumOf { it.done.toDouble() }.toFloat()
+            val fraction = if (total > 0) (done / total).coerceIn(0f, 1f) else null
+            progress(Progress(detail, fraction, fetched, total))
         }
 
         private fun failure(
@@ -490,6 +517,7 @@ class FolderScanner(
             entry: ImportFileEntry,
             path: String,
             key: String,
+            now: suspend (Phase, String, Float) -> Unit,
         ): Apply {
             val folders = database.read.importFoldersQueries
             val old = folders.folderFile(folder, key).awaitAsOneOrNull()
@@ -527,6 +555,8 @@ class FolderScanner(
             val erased = old != null && previous == null
             if (erased && remoteVersion == old.version) return { seen += key }
             val downloadStarted = TimeSource.Monotonic.markNow()
+            val fetching = if (localFolder) Phase.OPENING else Phase.DOWNLOADING
+            now(fetching, fetching.says, 0f)
             val bytes = source.download(entry.ref)
             logger.i { "Fetched $path: ${bytes.size} bytes in ${downloadStarted.elapsedNow()}" }
             val checksum = fileChecksum(bytes)
@@ -544,7 +574,17 @@ class FolderScanner(
             val chosen = account?.let { AccountRecord(listOf(Fact(it)), emptyList()) }
             val sourceFile = SourceFile(entry.name, bytes, chosen)
             val readStarted = TimeSource.Monotonic.markNow()
-            val reading = if (unread) readFile(sourceFile, time, strategies).askingForAccount(chosen) else null
+            val reading =
+                if (unread) {
+                    now(Phase.PARSING, Phase.PARSING.says, FETCHED)
+                    val onStep: suspend (PdfReadStep) -> Unit = { step ->
+                        val phase = if (step is PdfReadStep.Scanning) Phase.SCANNING else Phase.PARSING
+                        now(phase, step.says(), FETCHED + (1 - FETCHED) * step.done)
+                    }
+                    readFile(sourceFile, time, strategies, onStep = onStep).askingForAccount(chosen)
+                } else {
+                    null
+                }
             if (reading != null) {
                 val outcome = if (reading is FileReading.Read) "read" else reading.whyNot()
                 // The time includes waiting for a turn: files are read side by side.
@@ -593,6 +633,29 @@ class FolderScanner(
                     .awaitAsOne()
     }
 }
+
+/** What is being done with a file, in the order that it is done in. */
+private enum class Phase(
+    val says: String,
+) {
+    CHECKING("checking"),
+    OPENING("opening"),
+    DOWNLOADING("downloading"),
+    PARSING("parsing"),
+    SCANNING("OCR scanning"),
+}
+
+/** A file that is being looked at: what is being done with it, and how much of it is done, from 0 to 1. */
+private class InFlight(
+    val name: String,
+) {
+    var phase = Phase.CHECKING
+    var what = phase.says
+    var done = 0f
+}
+
+/** The share of a file that fetching it is shown as. */
+private const val FETCHED = 0.2f
 
 /** Changes a scan by what one file or folder brought. */
 private typealias Apply = suspend () -> Unit

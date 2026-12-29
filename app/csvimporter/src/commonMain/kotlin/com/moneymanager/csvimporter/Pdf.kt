@@ -12,6 +12,7 @@ import com.moneymanager.importengineapi.PdfPageContent
 import com.moneymanager.importengineapi.PdfTextLine
 import com.moneymanager.pdf.PdfLineBuilder
 import com.moneymanager.pdf.PdfParseException
+import com.moneymanager.pdf.PdfReadStep
 import com.moneymanager.pdf.PdfRenderer
 import com.moneymanager.pdf.PdfTextExtractor
 import com.moneymanager.pdf.PdfUnsupportedPlatformException
@@ -30,6 +31,8 @@ class PdfReader(
      * so a page nothing could read, or read wrongly, can still be imported; if every page is typed, the PDF needn't be readable
      * at all. A scan is read again with another layout when its lines don't satisfy [matches] but are [plausible].
      *
+     * [onStep] is told what is being done, as it goes.
+     *
      * @throws PdfParseException if the PDF can't be read and nothing was typed.
      */
     suspend fun read(
@@ -37,13 +40,16 @@ class PdfReader(
         typed: Map<Int, List<String>> = emptyMap(),
         plausible: (List<String>) -> Boolean = { true },
         matches: (List<String>) -> Boolean = { true },
+        onStep: suspend (PdfReadStep) -> Unit = {},
     ): List<PdfPageContent> {
+        onStep(PdfReadStep.Parsing)
         val pages =
             try {
                 text.extractPages(
                     bytes,
                     matches = { lines -> matches(lines.map { it.text }) },
                     plausible = { lines -> plausible(lines.map { it.text }) },
+                    onStep = onStep,
                 )
             } catch (failure: PdfParseException) {
                 if (typed.isEmpty()) throw failure
