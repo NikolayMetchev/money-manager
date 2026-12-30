@@ -555,8 +555,9 @@ ORDER BY import_folder.name, import_folder_file.path;
 
 waitingFolderFiles:
 SELECT import_folder.id AS folder_id, import_folder.name AS folder, import_folder_not_added.path,
-    import_folder_not_added.reason
+    import_folder_not_added.reason, import_folder_not_added.file_key, import_folder_drive.drive_id
 FROM import_folder_not_added JOIN import_folder ON import_folder.id = import_folder_not_added.folder_id
+LEFT JOIN import_folder_drive ON import_folder_drive.folder_id = import_folder.id
 ORDER BY import_folder.name, import_folder_not_added.path;
 
 -- The accounts that a source is a statement of, as the ledger names them.

@@ -27,7 +27,10 @@ kmp_library(
         "//app/presenter/parts",
         "//utils/localsettings",
     ],
-    deps = ["@maven_kmp//:kotlinx_serialization_core"],
+    deps = [
+        "//app/importengineapi",
+        "@maven_kmp//:kotlinx_serialization_core",
+    ],
 )
 
 kmp_test(

@@ -21,6 +21,7 @@ import com.moneymanager.presenter.imports.ReportRef
 import com.moneymanager.presenter.imports.Runs
 import com.moneymanager.presenter.imports.SourcePages
 import com.moneymanager.presenter.imports.SourceRef
+import com.moneymanager.presenter.imports.TypeFolderPayRef
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.parts.Standing
 import com.moneymanager.presenter.parts.matchesQuery
@@ -105,6 +106,11 @@ private fun PaneScope.NotAdded(
                         runs.lookForNew(setOf(folder.id), setOf(line.path))
                         open(ReportRef)
                     },
+                )
+            }
+            if (line.drivePdf && pages.folders.drive) {
+                TextAction(
+                    PageAction("Type it as a payslip or P60", writes = true) { open(TypeFolderPayRef(folder.id, line.fileKey)) },
                 )
             }
             TextAction(PageAction("Leave it out", writes = true) { scope.launch { pages.folders.leaveOut(folder.id, line.path) } })
