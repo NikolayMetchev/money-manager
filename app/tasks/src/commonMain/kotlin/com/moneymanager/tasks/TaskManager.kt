@@ -155,7 +155,7 @@ class TaskManager(
             jobs.update { it - task.id }
             // A job cancelled before its body ran (its scope was already cancelled) never reaches execute,
             // so it would stay RUNNING and block its key. finish() leaves an already-finished task alone.
-            if (cause is CancellationException) {
+            if (cause != null) {
                 onCancelled()
                 finish(task, TaskStatus.CANCELLED, "Cancelled.")
             }
