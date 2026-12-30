@@ -31,6 +31,7 @@ import com.moneymanager.presenter.accounts.removeTyped
 import com.moneymanager.presenter.core.AccountQuestionsRef
 import com.moneymanager.presenter.core.BalanceCheckRef
 import com.moneymanager.presenter.core.Place
+import com.moneymanager.presenter.imports.Runs
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.parts.VerdictLine
 import com.moneymanager.presenter.parts.dayText
@@ -82,6 +83,7 @@ internal fun PaneScope.AccountPane(
     evidence: EntityEvidence,
     ref: AccountRef,
     extras: AccountExtras?,
+    runs: Runs,
 ) {
     val result by read(pages, ref) { pages.account(ref.account) }
     val more = extras?.run { actionsOf(ref.account) }.orEmpty()
@@ -94,7 +96,7 @@ internal fun PaneScope.AccountPane(
         } else {
             AccountDetail(pages, evidence, ref, page, asking, more, { moving = it }) { dialog = it }
             moving?.let { line -> MoveDialog(pages, page, line, asking) { moving = null } }
-            dialog?.let { AccountDialog(pages, page, it, asking) { dialog = null } }
+            dialog?.let { AccountDialog(pages, page, it, asking, runs) { dialog = null } }
         }
     }
 }

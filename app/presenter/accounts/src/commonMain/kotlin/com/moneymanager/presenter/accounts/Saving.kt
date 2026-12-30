@@ -32,6 +32,9 @@ class Saving(
             ledger.applyUnlessMoreOnCopy(request, emptySet())
         }
 
+    /** Prepares a change for a report that can be applied later. */
+    suspend fun review(request: ImportRequest): Change = withContext(ioDispatcher) { ledger.previewOnCopy(request) }
+
     /** Shows what [request] would do, and saves it after a yes. [note] is said under what changes. */
     suspend fun preview(
         title: String,

@@ -69,6 +69,7 @@ enum class ReportKind(
     val confirm: String,
 ) {
     ADDING("What this will do", "What this did", "Add"),
+    EDITING("Review changes", "Changes applied", "Apply"),
     REMOVING("What removing it will do", "What removing it did", "Remove"),
     RESTORING("What restoring it will do", "What restoring it did", "Restore"),
     REMOVING_SEVERAL("What removing them will do", "What removing them did", "Remove"),
@@ -122,6 +123,14 @@ fun reportView(
         when (problems) {
             0 if report == null -> {
                 "Nothing changes."
+            }
+
+            0 if kind == ReportKind.EDITING -> {
+                report
+                    ?.problems
+                    .orEmpty()
+                    .joinToString(" ")
+                    .ifEmpty { if (saved) "The changes were applied." else "Ready to apply." }
             }
 
             0 if balances.any { it.says.isNotEmpty() } -> {

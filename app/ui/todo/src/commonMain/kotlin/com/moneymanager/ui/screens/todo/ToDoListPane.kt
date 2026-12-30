@@ -12,6 +12,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.moneymanager.presenter.imports.ReportRef
+import com.moneymanager.presenter.imports.RunState
+import com.moneymanager.presenter.imports.Runs
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.todo.QuestionPageRef
 import com.moneymanager.presenter.todo.ToDoLine
@@ -40,10 +43,12 @@ internal fun PaneScope.ToDoListPane(
     pages: ToDoPages,
     saves: ToDoSaves,
     account: Long?,
+    runs: Runs? = null,
 ) {
     var more by remember { mutableStateOf(emptyMap<ToDoPart, Int>()) }
     val result by read(pages, people, account, more) { pages.list(people, account, more) }
     val state by saves.queue.state.collectAsState()
+    val report = (runs?.state?.collectAsState()?.value as? RunState.Shown)?.view?.takeIf { it.confirm != null }
     SaveAsking(saves)
     var putOffOpen by rememberSaveable { mutableStateOf(false) }
     ReadContent(result) { list ->
@@ -54,7 +59,12 @@ internal fun PaneScope.ToDoListPane(
                 PageHeading(title, facts = facts, back = back)
             }
             item("saves") { Saving(saves) { open(it) } }
-            if (list.isEmpty) item("nothing") { Empty("Everything has been understood") }
+            if (report != null) {
+                item("report") {
+                    ListRow(report.title, about = report.subtitle, chosen = chosen == ReportRef, onClick = { open(ReportRef) })
+                }
+            }
+            if (list.isEmpty && report == null) item("nothing") { Empty("Everything has been understood") }
             for (group in list.groups) {
                 item("part ${group.part}") { Section(group.part.title, Modifier.padding(top = 14.dp), "${group.total}") {} }
                 // What is being saved is answered, as far as the person is concerned.

@@ -9,6 +9,7 @@ import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.domain.model.accounts.AssetKey
 import com.moneymanager.domain.model.accounts.PeriodLength
 import com.moneymanager.domain.model.setup.AssetEntry
+import com.moneymanager.importdirectory.Change
 import com.moneymanager.importengineapi.Edit
 import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importengineapi.ImportRequest
@@ -69,7 +70,7 @@ class AccountsPages(
     internal val transactions = TransactionQueries(database)
     private val orderQueries = OrderQueries(database)
     internal val setup = SetupQueries(database)
-    private val saving = Saving(ledger)
+    internal val saving = Saving(ledger)
     internal val toDo = ToDoPages(ledger, today, stamp)
 
     suspend fun list(people: Set<Long>): AccountList {
@@ -321,3 +322,9 @@ class AccountsPages(
         note: String = "",
     ): SaveOutcome<Preview> = saving.preview(title, request, note)
 }
+
+/** Prepares an ownership change for the report without saving it. */
+suspend fun AccountsPages.reviewOwner(
+    account: Long,
+    fact: TypedFact,
+): Change = saving.review(ImportRequest(time = stamp(), edits = listOf(Edit.AddFacts(account, listOf(fact)))))

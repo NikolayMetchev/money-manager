@@ -32,7 +32,6 @@ import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
-import com.moneymanager.tasks.TaskManager
 import com.moneymanager.test.di.withTestGraph
 import com.moneymanager.ui.components.LocalWriteLock
 import com.moneymanager.ui.components.PageColumn
@@ -40,14 +39,13 @@ import com.moneymanager.ui.components.TextAction
 import com.moneymanager.ui.foundation.AppFrame
 import com.moneymanager.ui.foundation.PaneContent
 import com.moneymanager.ui.foundation.Screens
+import com.moneymanager.ui.screens.importdirectory.SourceScreens
+import com.moneymanager.ui.screens.todo.ToDoScreens
 import com.moneymanager.ui.screens.why.EntityEvidence
 import com.moneymanager.ui.screens.why.WhyScreens
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.time.Instant
 
@@ -74,19 +72,23 @@ class AccountsScreensTest {
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
                 val pages = accounts
                 val evidence = EntityEvidence(why)
-                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-                val tasks = TaskManager(scope)
                 runComposeUiTest {
                     setContent {
                         CompositionLocalProvider(LocalWriteLock provides lock) {
                             val why = WhyScreens(why)
-                            AppFrame(listOf(AccountsScreens(pages, evidence), why), Place.ACCOUNTS, tasks = tasks)
+                            val screens =
+                                listOf(
+                                    AccountsScreens(pages, evidence, runs),
+                                    why,
+                                    ToDoScreens(toDo, toDoSaves, runs),
+                                    SourceScreens(sources, runs, vault),
+                                )
+                            AppFrame(screens, Place.ACCOUNTS, tasks = params.tasks)
                         }
                     }
                     waitForText("Add an account")
                     test(pages)
                 }
-                scope.cancel()
             }
         }
     }
@@ -141,6 +143,34 @@ class AccountsScreensTest {
             onNodeWithText("+ Add a name, number, owner or detail").performClick()
             waitForText("Add to Monzo")
             onNodeWithText("Cancel").performClick()
+        }
+
+    @Test
+    fun `an account owner report can be applied from To do`() =
+        app { pages ->
+            val account = assertNotNull(runBlocking { pages.named("Monzo") })
+            openMonzoAbout()
+            onNodeWithText("+ Add a name, number, owner or detail").performClick()
+            waitForText("Add to Monzo")
+            onNode(hasSetTextAction() and hasContentDescription("What")).performTextInput("Owner")
+            press(hasText("Owner") and hasSetTextAction().not())
+            onNode(hasSetTextAction() and hasContentDescription("Name of a new person")).performTextInput("Morgan")
+            onNodeWithText("Prepare report").performClick()
+            onNodeWithText("To do").performClick()
+            waitForText("Review changes")
+
+            fun ownsAccount(): Boolean =
+                runBlocking {
+                    val sections = pages.about(account)?.sections.orEmpty()
+                    sections.any { section -> section.title == "Owner" && section.lines.any { it.value == "Morgan" } }
+                }
+
+            assertFalse(ownsAccount())
+            press(hasText("Review changes"))
+            waitForText("Add Morgan as an owner of Monzo")
+            onNodeWithText("Apply").performClick()
+            waitForText("Changes applied")
+            waitUntil(timeoutMillis = 30_000) { ownsAccount() }
         }
 
     @Test
@@ -210,7 +240,7 @@ class AccountsScreensTest {
                 val evidence = EntityEvidence(why)
                 val leads = LeadsTo(AccountRef(account, at = old.transaction))
                 runComposeUiTest {
-                    setContent { AppFrame(listOf(leads, AccountsScreens(pages, evidence))) }
+                    setContent { AppFrame(listOf(leads, AccountsScreens(pages, evidence, runs))) }
                     onNodeWithText("Open it").performClick()
 
                     val marked = isSelected() and hasText(old.day) and hasText(old.after)

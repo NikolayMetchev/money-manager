@@ -219,7 +219,7 @@ class Session internal constructor(
             transactions,
             WhyScreens(pages.why, pay.extras(toDo.extras(transactions))),
             SearchScreens(pages.search),
-            AccountsScreens(pages.accounts, evidence, pay),
+            AccountsScreens(pages.accounts, evidence, pages.runs, pay),
             ChecksScreens(pages.checks, pages.ownCheck),
             pay,
             StrategyScreens(
@@ -250,6 +250,7 @@ class Session internal constructor(
                     diskFolders = app.platform.diskFolders,
                 ),
                 app.vault.state,
+                pages.runs,
             ),
             DatabaseScreens(pages.databasePages, pages.databases, pages.credentials, files),
         )
