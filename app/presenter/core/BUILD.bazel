@@ -1,6 +1,9 @@
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
+# gazelle:kmp_export //utils/localsettings
+# gazelle:kmp_export //app/db/core
+# gazelle:kmp_export //app/presenter/parts
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 
 kmp_library(
@@ -19,11 +22,12 @@ kmp_library(
         "wasmJs",
         "js",
     ],
-    deps = [
+    exports = [
+        "//app/db/core",
         "//app/presenter/parts",
         "//utils/localsettings",
-        "@maven_kmp//:kotlinx_serialization_core",
     ],
+    deps = ["@maven_kmp//:kotlinx_serialization_core"],
 )
 
 kmp_test(

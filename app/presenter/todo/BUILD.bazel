@@ -1,7 +1,7 @@
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
-# gazelle:kmp_keep_dep //app/db/read/ledger jvmTest
+# gazelle:kmp_export //app/presenter/parts
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_export //app/db/core
 # gazelle:kmp_export //app/importer
@@ -26,6 +26,7 @@ kmp_library(
     exports = [
         "//app/db/core",
         "//app/importer",
+        "//app/presenter/parts",
         "//app/presenter/transactions",
         "//app/query",
     ],
@@ -37,7 +38,6 @@ kmp_library(
         "//app/observationmatcher",
         "//app/presenter/core",
         "//app/presenter/imports",
-        "//app/presenter/parts",
         "//app/presenter/pay",
         "//app/presenter/why",
         "//utils/bigdecimal",
@@ -73,8 +73,6 @@ kmp_test(
         "//app/apiimporter",
         "//app/importengineapi",
         "//app/db/writer:writer_for_tests",
-        "//app/db/read/ledger",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
-    keep_deps = ["//app/db/read/ledger"],
 )

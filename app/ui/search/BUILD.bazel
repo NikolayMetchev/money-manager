@@ -2,10 +2,8 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android web
-# gazelle:kmp_keep_dep //app/presenter/search jvmTest
 # gazelle:kmp_web_tests false
 # gazelle:kmp_android_host_tests false
-# gazelle:kmp_keep_dep //bazel/kmp/deps:compose_desktop_current_os jvmTest
 # gazelle:kmp_test_jvm_flags -Djava.awt.headless=true -Dskiko.test.harness=true
 
 kmp_library(
@@ -47,16 +45,12 @@ kmp_test(
         "@maven_kmp//:compose_ui_test_desktop",
         "@maven_kmp//:kotlinx_coroutines_core",
         "//test/app/di",
-        "//app/presenter/search",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",
         "-Dskiko.test.harness=true",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
-    keep_deps = [
-        "//bazel/kmp/deps:compose_desktop_current_os",
-        "//app/presenter/search",
-    ],
+    keep_deps = ["//bazel/kmp/deps:compose_desktop_current_os"],
     plugins = ["compose"],
 )

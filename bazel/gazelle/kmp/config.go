@@ -39,6 +39,9 @@ const (
 	// runtime-only library), added to the source set's deps (default commonMain; commonTest for the tests).
 	// Repeatable; `kmp_export` still makes it an export.
 	keepDepDirective = "kmp_keep_dep"
+	// kmp_companion package label [sourceSet]: every module of the directory and below that imports the package
+	// (or one in it) also keeps the label, in the source set (default commonMain). Repeatable.
+	companionDirective = "kmp_companion"
 	// kmp_generated_srcs label …: generated sources (a kotlin_constants target) that join commonMain, as
 	// Gradle's `kotlin.srcDir(task)` does.
 	generatedSrcsDirective = "kmp_generated_srcs"
@@ -106,6 +109,7 @@ type kmpConfig struct {
 	sqldelightPackage string
 	sqldelightDeps    []string
 	keepDeps          []keepDep
+	companions        []companion // inherited
 	generatedSrcs     []string
 	cinterops         []string
 	testData          []string
@@ -132,6 +136,7 @@ func (c *kmpConfig) clone() *kmpConfig {
 	out.targets = append([]string(nil), c.targets...)
 	out.web = append([]string(nil), c.web...)
 	out.plugins = append([]string(nil), c.plugins...)
+	out.companions = append([]companion(nil), c.companions...)
 	// Per-module settings don't carry into subdirectories.
 	out.exports = nil
 	out.sqldelightPackage = ""
@@ -168,7 +173,7 @@ func (*kmpLang) RegisterFlags(fs *flag.FlagSet, cmd string, c *config.Config) {
 func (*kmpLang) CheckFlags(fs *flag.FlagSet, c *config.Config) error { return nil }
 
 func (*kmpLang) KnownDirectives() []string {
-	return []string{generateDirective, targetsDirective, pluginsDirective, exportDirective, sqldelightPackageDirective, sqldelightDepDirective, lockFileDirective, keepDepDirective, generatedSrcsDirective, cinteropsDirective, testDataDirective, testSizeDirective, testJvmFlagsDirective, testFlakyDirective, testShardCountDirective, androidHostTestsDirective, webTestsDirective, mainPlatformDirective, visibilityDirective, forbidDepsDirective, forbidReferenceDirective, allowReferenceDirective, deviceTestSrcsDirective, deviceTestResourcesDirective}
+	return []string{generateDirective, targetsDirective, pluginsDirective, exportDirective, sqldelightPackageDirective, sqldelightDepDirective, lockFileDirective, keepDepDirective, companionDirective, generatedSrcsDirective, cinteropsDirective, testDataDirective, testSizeDirective, testJvmFlagsDirective, testFlakyDirective, testShardCountDirective, androidHostTestsDirective, webTestsDirective, mainPlatformDirective, visibilityDirective, forbidDepsDirective, forbidReferenceDirective, allowReferenceDirective, deviceTestSrcsDirective, deviceTestResourcesDirective}
 }
 
 func (*kmpLang) Configure(c *config.Config, rel string, f *rule.File) {
@@ -261,6 +266,12 @@ func (*kmpLang) Configure(c *config.Config, rel string, f *rule.File) {
 				kc.deviceResources = append(kc.deviceResources, strings.Fields(d.Value)...)
 			case lockFileDirective:
 				kc.lockFile = d.Value
+			case companionDirective:
+				if companion, err := parseCompanion(d.Value); err != nil {
+					log.Printf("%s: %v", rel, err)
+				} else {
+					kc.companions = append(kc.companions, companion)
+				}
 			case keepDepDirective:
 				if dep, err := parseKeepDep(d.Key, d.Value); err != nil {
 					log.Printf("%s: %v", rel, err)

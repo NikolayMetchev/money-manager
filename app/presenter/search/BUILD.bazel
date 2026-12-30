@@ -1,6 +1,7 @@
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
+# gazelle:kmp_export @maven_kmp//:kotlinx_coroutines_core
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_export //app/db/core
 # gazelle:kmp_export //app/presenter/accounts
@@ -27,6 +28,7 @@ kmp_library(
         "//app/presenter/accounts",
         "//app/presenter/parts",
         "//app/presenter/transactions",
+        "@maven_kmp//:kotlinx_coroutines_core",
     ],
     deps = [
         "//app/db/repository",
@@ -37,7 +39,6 @@ kmp_library(
         "//app/presenter/setup",
         "//app/query",
         "//utils/coroutines",
-        "@maven_kmp//:kotlinx_coroutines_core",
     ],
 )
 

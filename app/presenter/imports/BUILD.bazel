@@ -1,11 +1,12 @@
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
-# gazelle:kmp_keep_dep //app/db/read/sources jvmTest
+# gazelle:kmp_export //app/tasks
+# gazelle:kmp_export //app/importfilesource/core
+# gazelle:kmp_export //app/apiimporter
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_android_host_tests false
 # gazelle:kmp_device_test_srcs src/commonTest/kotlin
-# gazelle:kmp_keep_dep @maven_kmp//:androidx_test_runner androidDeviceTest
 
 kmp_library(
     name = "imports",
@@ -23,16 +24,19 @@ kmp_library(
         "wasmJs",
         "js",
     ],
+    exports = [
+        "//app/apiimporter",
+        "//app/importfilesource/core",
+        "//app/tasks",
+    ],
     deps = [
         "//app/apiimport",
-        "//app/apiimporter",
         "//app/csvimporter",
         "//app/db/core",
         "//app/db/repository",
         "//app/importdirectory",
         "//app/importengineapi",
         "//app/importer",
-        "//app/importfilesource/core",
         "//app/model/accounts",
         "//app/model/core",
         "//app/model/rules",
@@ -43,7 +47,6 @@ kmp_library(
         "//app/session",
         "//app/strategies",
         "//app/strategycatalog",
-        "//app/tasks",
         "//utils/bigdecimal",
         "//utils/coroutines",
         "//utils/credentialvault",
@@ -89,13 +92,9 @@ kmp_test(
     jvm_deps = [
         "@maven_kmp//:poi_ooxml",
         "@maven_kmp//:sqldelight_async_extensions",
-        "//app/db/read/sources",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
-    keep_deps = [
-        "@maven_kmp//:androidx_test_runner",
-        "//app/db/read/sources",
-    ],
+    keep_deps = ["@maven_kmp//:androidx_test_runner"],
     native_targets = [
         "linuxArm64",
         "linuxX64",

@@ -8,7 +8,6 @@
 # gazelle:kmp_cinterops :pdfium_interop
 # The host has none of the APK's native libraries, so the tests run on a device (#1190) instead.
 # gazelle:kmp_device_test_srcs src/commonTest/kotlin
-# gazelle:kmp_keep_dep @maven_kmp//:androidx_test_runner androidDeviceTest
 
 load("@rules_java//java:java_import.bzl", "java_import")
 load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_import")

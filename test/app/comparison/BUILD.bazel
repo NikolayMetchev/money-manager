@@ -3,8 +3,6 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # The files that v2 reads the same way as `main` does (docs/v2/plan, G4): the scenarios, and `main`'s balances for them.
 # gazelle:kmp_generate true
-# gazelle:kmp_keep_dep //app/db/read/ledger jvmTest
-# gazelle:kmp_keep_dep //app/db/read/sources jvmTest
 # Every scenario imports its files into a fresh database.
 # gazelle:kmp_test_size medium
 # The old database is read over JDBC, which names no class of the driver.
@@ -53,14 +51,8 @@ kmp_test(
         "//test/app/db",
         "@maven_kmp//:sqldelight_async_extensions",
         "//app/importengineapi",
-        "//app/db/read/ledger",
-        "//app/db/read/sources",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
-    keep_deps = [
-        "//app/db/read/ledger",
-        "//app/db/read/sources",
-    ],
     plugins = ["serialization"],
     deps = [
         "//bazel/kmp/deps:kotlin_test",

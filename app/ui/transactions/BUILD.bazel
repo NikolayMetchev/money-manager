@@ -1,21 +1,15 @@
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
-# gazelle:kmp_keep_dep //app/db/read/ledger jvmTest
 # gazelle:kmp_targets android web
-# gazelle:kmp_keep_dep //app/presenter/todo jvmTest
-# gazelle:kmp_keep_dep //app/presenter/why jvmTest
 # gazelle:kmp_web_tests false
 # gazelle:kmp_android_host_tests false
-# gazelle:kmp_keep_dep @maven_kmp//:compose_foundation
-# gazelle:kmp_keep_dep //bazel/kmp/deps:compose_desktop_current_os jvmTest
 # gazelle:kmp_test_jvm_flags -Djava.awt.headless=true -Dskiko.test.harness=true
 
 kmp_library(
     name = "transactions",
     android = True,
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
-    keep_deps = ["@maven_kmp//:compose_foundation"],
     plugins = ["compose"],
     visibility = ["//visibility:public"],
     web_targets = [
@@ -33,8 +27,10 @@ kmp_library(
         "//app/ui/components",
         "//app/ui/foundation",
         "//app/ui/why",
+        "@maven_kmp//:androidx_compose_runtime",
         "@maven_kmp//:androidx_compose_runtime_runtime_saveable",
         "@maven_kmp//:compose_foundation",
+        "@maven_kmp//:compose_ui",
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:org_jetbrains_compose_foundation_foundation_layout",
@@ -65,20 +61,12 @@ kmp_test(
         "//app/presenter/parts",
         "//app/importengineapi",
         "//test/app/di",
-        "//app/presenter/todo",
-        "//app/presenter/why",
-        "//app/db/read/ledger",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",
         "-Dskiko.test.harness=true",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
-    keep_deps = [
-        "//bazel/kmp/deps:compose_desktop_current_os",
-        "//app/presenter/todo",
-        "//app/presenter/why",
-        "//app/db/read/ledger",
-    ],
+    keep_deps = ["//bazel/kmp/deps:compose_desktop_current_os"],
     plugins = ["compose"],
 )

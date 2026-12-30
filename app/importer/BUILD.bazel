@@ -1,19 +1,7 @@
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
-# gazelle:kmp_keep_dep //app/db/read/decisions jvmTest
-# gazelle:kmp_keep_dep //app/db/read/entities jvmTest
-# gazelle:kmp_keep_dep //app/db/read/ledger jvmTest
-# gazelle:kmp_keep_dep //app/db/read/sources jvmTest
-# gazelle:kmp_keep_dep //app/db/read/decisions
-# gazelle:kmp_keep_dep //app/db/read/entities
-# gazelle:kmp_keep_dep //app/db/read/ledger
-# gazelle:kmp_keep_dep //app/db/read/sources
 # gazelle:kmp_plugins serialization
-# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_jdk jvmMain
-# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_jdk androidMain
-# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_openssl3_prebuilt nativeMain
-# gazelle:kmp_keep_dep @maven_kmp//:cryptography_provider_webcrypto webMain
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_export //app/db/core
 # gazelle:kmp_export //app/importengineapi
@@ -33,10 +21,6 @@ kmp_library(
         "@maven_kmp//:cryptography_provider_jdk",
         "@maven_kmp//:cryptography_provider_openssl3_prebuilt",
         "@maven_kmp//:cryptography_provider_webcrypto",
-        "//app/db/read/decisions",
-        "//app/db/read/entities",
-        "//app/db/read/ledger",
-        "//app/db/read/sources",
     ],
     native_deps = ["@maven_kmp//:cryptography_provider_openssl3_prebuilt"],
     native_targets = [
@@ -61,9 +45,7 @@ kmp_library(
     ],
     deps = [
         "//app/db/read/decisions",
-        "//app/db/read/entities",
         "//app/db/read/ledger",
-        "//app/db/read/sources",
         "//app/db/schema/records",
         "//app/db/write/entities",
         "//app/db/writer",
@@ -90,19 +72,9 @@ kmp_test(
         "//app/observationmatcher",
         "//app/db/schema",
         "//app/db/writer:writer_for_tests",
-        "//app/db/read/decisions",
-        "//app/db/read/entities",
-        "//app/db/read/ledger",
-        "//app/db/read/sources",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
-    keep_deps = [
-        "@maven_kmp//:sqldelight_sqlite_driver",
-        "//app/db/read/decisions",
-        "//app/db/read/entities",
-        "//app/db/read/ledger",
-        "//app/db/read/sources",
-    ],
+    keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],
     native_targets = [
         "linuxArm64",
         "linuxX64",

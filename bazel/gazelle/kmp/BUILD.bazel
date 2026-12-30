@@ -6,9 +6,11 @@ load("@rules_go//go:def.bzl", "go_library", "go_test")
 go_library(
     name = "kmp",
     srcs = [
+        "companion.go",
         "config.go",
         "generate.go",
         "lang.go",
+        "metro.go",
         "packages.go",
         "resolve.go",
     ],

@@ -1,0 +1,2 @@
+gazelle: //graph: can't resolve import dev.zacsweers.metro.DependencyGraph
+gazelle: //pages/di: can't resolve import dev.zacsweers.metro.ContributesTo

@@ -1,8 +1,6 @@
 load("//bazel/kmp:defs.bzl", "kmp_library")
 
 # gazelle:kmp_generate true
-# gazelle:kmp_keep_dep //app/db/read/ledger
-# gazelle:kmp_keep_dep //app/db/read/sources
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_keep_dep //utils/sqlite3/worker webMain
 
@@ -22,11 +20,7 @@ kmp_library(
         "@maven_kmp//:sqldelight_sqlite_driver",
     ],
     jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
-    keep_deps = [
-        "//utils/sqlite3/worker",
-        "//app/db/read/ledger",
-        "//app/db/read/sources",
-    ],
+    keep_deps = ["//utils/sqlite3/worker"],
     native_deps = [
         "//utils/files",
         "//utils/sqlite3/driver",
@@ -55,8 +49,6 @@ kmp_library(
     ],
     deps = [
         "//app/db/core",
-        "//app/db/read/ledger",
-        "//app/db/read/sources",
         "//app/db/writer",
         "//app/importengineapi",
         "//app/model/core",

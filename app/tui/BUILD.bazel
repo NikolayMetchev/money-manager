@@ -3,9 +3,7 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 # gazelle:kmp_generate true
 # gazelle:kmp_targets linuxArm64 linuxX64 macosArm64 mingwX64
 # gazelle:kmp_export //app/di/params
-# gazelle:kmp_keep_dep //app/model/repository/read
 # gazelle:kmp_export //app/session
-# gazelle:kmp_keep_dep //app/presenter/ledger
 # gazelle:kmp_plugins compose
 # The native tests open a database each and take 7 minutes on Linux and more than 15 on a macOS runner.
 # gazelle:kmp_test_size enormous
@@ -15,10 +13,6 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 kmp_library(
     name = "tui",
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
-    keep_deps = [
-        "//app/model/repository/read",
-        "//app/presenter/ledger",
-    ],
     native_targets = [
         "linuxArm64",
         "linuxX64",
@@ -38,14 +32,12 @@ kmp_library(
         "//app/importengineapi",
         "//app/model/accounts",
         "//app/model/core",
-        "//app/model/repository/read",
         "//app/presenter/accounts",
         "//app/presenter/checks",
         "//app/presenter/core",
         "//app/presenter/database",
         "//app/presenter/history",
         "//app/presenter/imports",
-        "//app/presenter/ledger",
         "//app/presenter/overview",
         "//app/presenter/parts",
         "//app/presenter/pay",
