@@ -43,7 +43,7 @@ class MergedOwnerTest {
             withInMemoryLedger { database ->
                 database.import(statement("Saver", "Saver" to null, "-200", "Holder" to null))
                 database.import(statement("Current", "Current" to "Jo Bloggs", "200", "MR J BLOGGS" to "Joanna Bloggs"))
-                database.merge("joanna bloggs", "jo bloggs")
+                database.mergeHolders()
                 assertEquals(2, database.transactionCount())
 
                 val claim =
@@ -67,11 +67,9 @@ class MergedOwnerTest {
         name: String,
     ) = testReads.entityReadsQueries.findEntityNames(kind, name).awaitAsOne()
 
-    private suspend fun LedgerDatabase.merge(
-        person: String,
-        into: String,
-    ) {
-        assertIs<MergeOutcome.Merged>(mergeEntity(entity("PERSON", person), entity("PERSON", into), TIME))
+    private suspend fun LedgerDatabase.mergeHolders() {
+        val [other, holder] = listOf("joanna bloggs", "jo bloggs").map { entity("PERSON", it) }
+        assertIs<MergeOutcome.Merged>(mergeEntity(other, holder, TIME))
     }
 
     private suspend fun LedgerDatabase.transactionCount() =
