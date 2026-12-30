@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.presenter.core.NotCountedRef
 import com.moneymanager.presenter.imports.ReportRef
+import com.moneymanager.presenter.imports.RunState
 import com.moneymanager.presenter.imports.Runs
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.todo.Answer
@@ -115,13 +116,23 @@ private fun PaneScope.Question(
     var name by rememberSaveable(page.ref.toString()) { mutableStateOf("") }
     val small = Theme.smallScreen
     val shown = page.said.map { it.transaction }
+    val reviewing = runs?.state?.collectAsState()?.value is RunState.Working
     // What needs no preview is saved while the next question is already there.
     val save = { answer: Answer, transactions: List<Long?> ->
-        if (answer.showFirst) {
-            asking.ask(onSaved = next) { pages.answer(answer, transactions) }
-        } else {
-            saves.save(page.ref, answer, transactions)
-            next()
+        when {
+            answer.showFirst && runs != null -> {
+                runs.review("${page.title} ${answer.label}") { pages.review(answer) }
+                open(ReportRef)
+            }
+
+            answer.showFirst -> {
+                asking.ask(onSaved = next) { pages.answer(answer, transactions) }
+            }
+
+            else -> {
+                saves.save(page.ref, answer, transactions)
+                next()
+            }
         }
     }
     var chosen by rememberSaveable(page.ref.toString()) { mutableStateOf(-1) }
@@ -158,7 +169,11 @@ private fun PaneScope.Question(
             item("save") {
                 val answer = page.answers.getOrNull(chosen)
                 PrimaryButton(
-                    PageAction(if (answer?.showFirst == true) "Continue" else "Save", answer != null && !asking.busy, writes = true) {
+                    PageAction(
+                        if (answer?.showFirst == true) "Continue" else "Save",
+                        answer != null && !asking.busy && !(answer.showFirst && reviewing),
+                        writes = true,
+                    ) {
                         val picked = answer ?: return@PageAction
                         save(picked, shown)
                     },
@@ -166,7 +181,13 @@ private fun PaneScope.Question(
                 )
             }
         }
-        if (page.pairs.isNotEmpty()) item("pairs") { Pairs(pages, page, page.pairs) { save(it, page.pairs.map(PairLine::transaction)) } }
+        if (page.pairs.isNotEmpty()) {
+            item("pairs") {
+                Pairs(pages, page, page.pairs, enabled = !reviewing && !asking.busy) {
+                    save(it, page.pairs.map(PairLine::transaction))
+                }
+            }
+        }
         val files = page.files
         if (files != null && runs != null) item("files") { this@Question.FilesChoice(runs, files) }
         page.retry?.let { strategy ->
@@ -188,7 +209,11 @@ private fun PaneScope.Question(
                 Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(12.dp), Alignment.Bottom) {
                     TextInput(name, { name = it }, new.label, Modifier.weight(1f))
                     val made = pages.newAnswer(new, name)
-                    TextAction(PageAction("Add it", made != null && !asking.busy, writes = true) { made?.let { save(it, shown) } })
+                    TextAction(
+                        PageAction("Add it", made != null && !asking.busy && !reviewing, writes = true) {
+                            made?.let { save(it, shown) }
+                        },
+                    )
                 }
             }
         }

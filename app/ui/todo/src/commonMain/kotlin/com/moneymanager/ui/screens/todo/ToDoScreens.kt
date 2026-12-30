@@ -22,7 +22,7 @@ import com.moneymanager.ui.screens.why.TransactionExtras
 class ToDoScreens(
     private val pages: ToDoPages,
     private val saves: ToDoSaves,
-    /** Reads and downloads what a question asks about. Without it those are answered in Sources. */
+    /** Prepares reports for answers and reads or downloads what a question asks about. */
     private val runs: Runs? = null,
 ) : Screens {
     override fun list(place: Place): PaneContent? =
@@ -30,7 +30,7 @@ class ToDoScreens(
 
     override fun page(ref: PageRef): PaneContent? =
         when (ref) {
-            is AccountQuestionsRef -> ({ ToDoListPane(pages, saves, ref.account) })
+            is AccountQuestionsRef -> ({ ToDoListPane(pages, saves, ref.account, runs) })
             is QuestionPageRef -> ({ QuestionPane(pages, saves, ref, runs) })
             is NotCountedRef -> ({ NotCountedPane(pages, saves, ref, runs) })
             else -> null

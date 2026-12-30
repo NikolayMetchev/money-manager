@@ -5,6 +5,7 @@ import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.Ledger
 import com.moneymanager.database.repository.repositories
 import com.moneymanager.domain.model.ChangeStamp
+import com.moneymanager.importdirectory.Change
 import com.moneymanager.importdirectory.applyUnlessMoreOnCopy
 import com.moneymanager.importdirectory.previewOnCopy
 import com.moneymanager.importengineapi.AnswerAccount
@@ -154,6 +155,9 @@ class ToDoPages(
             .copy(more = records.size - payments, next = next?.let { QuestionPageRef(it.ref) })
     }
 
+    /** Works out what an answer changes for a report that is applied separately. */
+    suspend fun review(answer: Answer): Change = withContext(ioDispatcher) { ledger.previewOnCopy(request(answer)) }
+
     /** Saves [answer]. What it changes beyond the payments of [shown], which are on the page, is shown first. */
     suspend fun answer(
         answer: Answer,
@@ -167,7 +171,7 @@ class ToDoPages(
             val preview =
                 try {
                     if (answer.showFirst) {
-                        ledger.previewOnCopy(request(answer))
+                        review(answer)
                     } else {
                         ledger.applyUnlessMoreOnCopy(request(answer), shown.filterNotNullTo(mutableSetOf()))
                     }
