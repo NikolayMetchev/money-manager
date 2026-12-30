@@ -5,6 +5,16 @@ load("//bazel/kmp:module_info.bzl", "kmp_modules")
 
 # gazelle:exclude bazel/gazelle/kmp/testdata
 
+# What importing a package brings with it, which no import names.
+# Compose's desktop runtime for UI tests on the JVM, and the runner of the tests on a device.
+# gazelle:kmp_companion androidx.compose.ui.test //bazel/kmp/deps:compose_desktop_current_os jvmTest
+# gazelle:kmp_companion kotlin.test @maven_kmp//:androidx_test_runner androidDeviceTest
+# cryptography-kotlin looks its provider up at run time, one per platform.
+# gazelle:kmp_companion dev.whyoleg.cryptography @maven_kmp//:cryptography_provider_jdk jvmMain
+# gazelle:kmp_companion dev.whyoleg.cryptography @maven_kmp//:cryptography_provider_jdk androidMain
+# gazelle:kmp_companion dev.whyoleg.cryptography @maven_kmp//:cryptography_provider_openssl3_prebuilt nativeMain
+# gazelle:kmp_companion dev.whyoleg.cryptography @maven_kmp//:cryptography_provider_webcrypto webMain
+
 # The app version, which the programs are built with.
 exports_files([
     "VERSION",

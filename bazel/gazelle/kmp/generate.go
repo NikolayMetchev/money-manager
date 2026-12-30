@@ -67,6 +67,9 @@ type imports struct {
 	test       bool
 	associate  string // the kmp_library under test, for a kmp_test
 	leaves     leaves // the compilations the rule has, for libraries some platforms lack
+
+	graphScopes  []string                   // the scopes of the Metro graphs the module declares
+	graphImports map[string]map[string]bool // platform → names the graph files import, exported
 }
 
 var (
@@ -79,6 +82,17 @@ type scanned struct {
 	packages map[string]bool
 	imports  map[string]map[string]bool // platform → names
 	plugins  map[string]bool
+
+	graphScopes      map[string]bool
+	graphImports     map[string]map[string]bool // platform → names
+	contributeScopes map[string]bool
+}
+
+func newScanned() *scanned {
+	return &scanned{
+		packages: map[string]bool{}, imports: map[string]map[string]bool{}, plugins: map[string]bool{},
+		graphScopes: map[string]bool{}, graphImports: map[string]map[string]bool{}, contributeScopes: map[string]bool{},
+	}
 }
 
 // pluginSignals infer a compiler plugin from what the sources use, so modules need no directive for it.
@@ -93,7 +107,7 @@ var pluginSignals = []struct {
 }
 
 func scan(dir string, sets []sourceSet) (*scanned, []sourceSet) {
-	s := &scanned{packages: map[string]bool{}, imports: map[string]map[string]bool{}, plugins: map[string]bool{}}
+	s := newScanned()
 	var present []sourceSet
 	for _, set := range sets {
 		root := filepath.Join(dir, "src", set.dir, "kotlin")
@@ -122,6 +136,19 @@ func scanFile(file, platform string, s *scanned) {
 	if s.imports[platform] == nil {
 		s.imports[platform] = map[string]bool{}
 	}
+	// This file's, as only a graph file's are exported.
+	graph, fileImports := false, []string{}
+	defer func() {
+		if !graph {
+			return
+		}
+		if s.graphImports[platform] == nil {
+			s.graphImports[platform] = map[string]bool{}
+		}
+		for _, name := range fileImports {
+			s.graphImports[platform][name] = true
+		}
+	}()
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 1024*1024), 1024*1024)
 	for sc.Scan() {
@@ -131,6 +158,13 @@ func scanFile(file, platform string, s *scanned) {
 				s.plugins[sig.plugin] = true
 			}
 		}
+		if m := graphLine.FindStringSubmatch(line); m != nil {
+			graph = true
+			s.graphScopes[m[1]] = true
+		}
+		if m := contributesLine.FindStringSubmatch(line); m != nil {
+			s.contributeScopes[m[1]] = true
+		}
 		if m := packageLine.FindStringSubmatch(line); m != nil {
 			s.packages[strings.ReplaceAll(m[1], "`", "")] = true
 		} else if m := importLine.FindStringSubmatch(line); m != nil {
@@ -139,6 +173,7 @@ func scanFile(file, platform string, s *scanned) {
 				name += ".*"
 			}
 			s.imports[platform][name] = true
+			fileImports = append(fileImports, name)
 		}
 	}
 }
@@ -182,6 +217,20 @@ func (*kmpLang) GenerateRules(args language.GenerateArgs) language.GenerateResul
 
 	plugins := union(main.plugins, kc.plugins)
 
+	has := func(platform string) bool {
+		switch platform {
+		case "android", "androidDevice":
+			return kc.android
+		case "native":
+			return len(kc.targets) > 0
+		case "web", "wasmJs", "js":
+			return len(kc.web) > 0
+		case "jvm":
+			return kc.mainPlatform == ""
+		}
+		return true
+	}
+	libConfig := kc.withCompanions(main.imports, false, has)
 	lib := rule.NewRule("kmp_library", name)
 	for _, set := range mainSetsPresent {
 		lib.SetAttr(set.srcsAttr, glob(set.dir))
@@ -216,7 +265,7 @@ func (*kmpLang) GenerateRules(args language.GenerateArgs) language.GenerateResul
 	if len(kc.forbidDeps) > 0 {
 		lib.SetAttr("forbidden_deps", kc.forbidDeps)
 	}
-	if kept := kc.keptLabels(false); len(kept) > 0 {
+	if kept := libConfig.keptLabels(false); len(kept) > 0 {
 		lib.SetAttr("keep_deps", kept)
 	}
 	if res, ok := resourceGlob(args.Dir, "Main"); ok {
@@ -252,9 +301,11 @@ func (*kmpLang) GenerateRules(args language.GenerateArgs) language.GenerateResul
 		res.Imports = append(res.Imports, imports{})
 	}
 	lib.SetPrivateAttr(packagesKey, ownPackages)
+	lib.SetPrivateAttr(contributesKey, sortedKeys(main.contributeScopes))
 	recordModuleInfo(args.Rel, name)
 	res.Gen = append(res.Gen, lib)
-	res.Imports = append(res.Imports, imports{byPlatform: keys(main.imports), keep: kc.kept(false), packages: ownPackages, leaves: leaves{android: kc.android, native: kc.targets, web: kc.web}})
+	res.Imports = append(res.Imports, imports{byPlatform: keys(main.imports), keep: libConfig.kept(false), packages: ownPackages, leaves: leaves{android: kc.android, native: kc.targets, web: kc.web},
+		graphScopes: sortedKeys(main.graphScopes), graphImports: main.graphImports})
 
 	tSets := testSets
 	if !kc.android {
@@ -331,7 +382,13 @@ func (*kmpLang) GenerateRules(args language.GenerateArgs) language.GenerateResul
 		if len(kc.forbidDeps) > 0 {
 			t.SetAttr("forbidden_deps", kc.forbidDeps)
 		}
-		if kept := kc.keptLabels(true); len(kept) > 0 {
+		testConfig := kc.withCompanions(tests.imports, true, func(platform string) bool {
+			if platform == deviceSet.platform {
+				return len(deviceDirs) > 0
+			}
+			return has(platform)
+		})
+		if kept := testConfig.keptLabels(true); len(kept) > 0 {
 			t.SetAttr("keep_deps", kept)
 		}
 		res.Gen = append(res.Gen, t)
@@ -343,7 +400,7 @@ func (*kmpLang) GenerateRules(args language.GenerateArgs) language.GenerateResul
 		if webTests {
 			testLeaves.web = kc.web
 		}
-		res.Imports = append(res.Imports, imports{byPlatform: keys(tests.imports), keep: kc.kept(true), test: true, associate: name, leaves: testLeaves})
+		res.Imports = append(res.Imports, imports{byPlatform: keys(tests.imports), keep: testConfig.kept(true), test: true, associate: name, leaves: testLeaves})
 	}
 	return res
 }

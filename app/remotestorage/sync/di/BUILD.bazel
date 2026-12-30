@@ -2,13 +2,11 @@ load("//bazel/kmp:defs.bzl", "kmp_library")
 
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
-# gazelle:kmp_keep_dep //app/db/core
 
 kmp_library(
     name = "di",
     android = True,
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
-    keep_deps = ["//app/db/core"],
     native_targets = [
         "linuxArm64",
         "linuxX64",
@@ -22,7 +20,6 @@ kmp_library(
         "js",
     ],
     deps = [
-        "//app/db/core",
         "//app/di/params",
         "//app/di/scope",
         "//app/presenter/core",

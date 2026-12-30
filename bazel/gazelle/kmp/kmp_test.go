@@ -31,7 +31,7 @@ func TestScanFile(t *testing.T) {
 	if err := os.WriteFile(file, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s := &scanned{packages: map[string]bool{}, imports: map[string]map[string]bool{}, plugins: map[string]bool{}}
+	s := newScanned()
 	scanFile(file, "", s)
 	if !s.packages["com.example.data"] {
 		t.Errorf("packages = %v", s.packages)
@@ -115,5 +115,27 @@ func TestDomIsBuiltinOnlyOnTheJvmAndAndroid(t *testing.T) {
 	}
 	if !isBuiltin("kotlin.collections.List", []string{"js"}) {
 		t.Errorf("kotlin.* isn't builtin in the browser")
+	}
+}
+
+func TestCompanionsFollowImports(t *testing.T) {
+	c := &kmpConfig{}
+	for _, value := range []string{"a.b g:jvm jvmMain", "a.b g:native nativeMain", "a.b g:test jvmTest", "z g:other"} {
+		companion, err := parseCompanion(value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.companions = append(c.companions, companion)
+	}
+	imports := map[string]map[string]bool{"": {"a.b.C": true, "zz.Y": true}}
+	noNative := func(platform string) bool { return platform != "native" }
+	if got := c.withCompanions(imports, false, noNative).keptLabels(false); !reflect.DeepEqual(got, []string{"g:jvm"}) {
+		t.Errorf("main companions = %v, want g:jvm", got)
+	}
+	if got := c.withCompanions(imports, true, noNative).keptLabels(true); !reflect.DeepEqual(got, []string{"g:test"}) {
+		t.Errorf("test companions = %v, want g:test", got)
+	}
+	if len(c.keepDeps) != 0 {
+		t.Errorf("the module's own keep deps changed: %v", c.keepDeps)
 	}
 }

@@ -20,6 +20,8 @@ import (
 const (
 	languageName = "kmp"
 	packagesKey  = "_kmp_packages"
+	// The scopes a kmp_library contributes to.
+	contributesKey = "_kmp_contributes"
 )
 
 type kmpLang struct{}
@@ -48,6 +50,8 @@ var resolvedAttrs = map[string]bool{
 	"wasm_js_deps":        true,
 	"js_deps":             true,
 	"metadata_deps":       true,
+	// Resolved too: a graph module keeps its contributors.
+	"keep_deps": true,
 }
 
 // The `*_srcs` globs aren't mergeable: each is fixed for its source set and Gazelle can't merge every glob

@@ -5,13 +5,11 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 # gazelle:kmp_export //app/db/core
 # gazelle:kmp_export //app/query
 # gazelle:kmp_export //app/tasks
-# gazelle:kmp_keep_dep //app/presenter/parts
 
 kmp_library(
     name = "wizard",
     android = True,
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
-    keep_deps = ["//app/presenter/parts"],
     native_targets = [
         "linuxArm64",
         "linuxX64",
@@ -31,7 +29,6 @@ kmp_library(
     deps = [
         "//app/importer",
         "//app/presenter/core",
-        "//app/presenter/parts",
         "//app/presenter/setup",
         "//app/presenter/status",
         "//app/remotestorage/sync",

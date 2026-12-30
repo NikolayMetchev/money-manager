@@ -1,24 +1,17 @@
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
-# gazelle:kmp_keep_dep //app/db/read/decisions jvmTest
-# gazelle:kmp_keep_dep //app/db/read/entities commonTest
-# gazelle:kmp_keep_dep //app/db/read/ledger commonTest
-# gazelle:kmp_keep_dep //app/db/read/sources jvmTest
-# gazelle:kmp_keep_dep //app/db/read/decisions
-# gazelle:kmp_keep_dep //app/db/read/entities
-# gazelle:kmp_keep_dep //app/db/read/ledger
-# gazelle:kmp_keep_dep //app/db/read/sources
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_keep_dep @maven_kmp//:sqldelight_sqlite_driver jvmTest
 # gazelle:kmp_keep_dep @maven_kmp//:sqldelight_sqlite_driver jvmMain
 # gazelle:kmp_export @maven_kmp//:kotlinx_io_core
 # gazelle:kmp_export //app/db/schema
+# gazelle:kmp_export //app/db/read/sources
+# gazelle:kmp_export //app/db/read/ledger
+# gazelle:kmp_export //app/db/read/entities
+# gazelle:kmp_export //app/db/read/decisions
 # gazelle:kmp_android_host_tests false
 # gazelle:kmp_device_test_srcs src/commonTest/kotlin
-# gazelle:kmp_keep_dep //app/db/read/entities androidDeviceTest
-# gazelle:kmp_keep_dep //app/db/read/ledger androidDeviceTest
-# gazelle:kmp_keep_dep @maven_kmp//:androidx_test_runner androidDeviceTest
 
 kmp_library(
     name = "core",
@@ -35,13 +28,7 @@ kmp_library(
         "@maven_kmp//:org_xerial_sqlite_jdbc",
     ],
     jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
-    keep_deps = [
-        "@maven_kmp//:sqldelight_sqlite_driver",
-        "//app/db/read/decisions",
-        "//app/db/read/entities",
-        "//app/db/read/ledger",
-        "//app/db/read/sources",
-    ],
+    keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],
     native_deps = [
         "//utils/sqlite3",
         "//utils/sqlite3/driver",
@@ -65,14 +52,14 @@ kmp_library(
         "js",
     ],
     exports = [
-        "//app/db/schema",
-        "@maven_kmp//:kotlinx_io_core",
-    ],
-    deps = [
         "//app/db/read/decisions",
         "//app/db/read/entities",
         "//app/db/read/ledger",
         "//app/db/read/sources",
+        "//app/db/schema",
+        "@maven_kmp//:kotlinx_io_core",
+    ],
+    deps = [
         "//app/db/write/ledger",
         "//app/tasks",
         "//utils/bigdecimal",
@@ -98,8 +85,6 @@ kmp_test(
         "@maven_kmp//:sqldelight_async_extensions",
         "//app/db/writer:writer_for_tests",
         "//app/importer",
-        "//app/db/read/entities",
-        "//app/db/read/ledger",
     ],
     device_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
     jvm_deps = [
@@ -109,17 +94,11 @@ kmp_test(
         "@maven_kmp//:kotlinx_datetime",
         "//app/db/schema",
         "//test/app/db/read",
-        "//app/db/read/decisions",
-        "//app/db/read/sources",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     keep_deps = [
         "@maven_kmp//:sqldelight_sqlite_driver",
         "@maven_kmp//:androidx_test_runner",
-        "//app/db/read/decisions",
-        "//app/db/read/entities",
-        "//app/db/read/ledger",
-        "//app/db/read/sources",
     ],
     native_targets = [
         "linuxArm64",
@@ -133,8 +112,6 @@ kmp_test(
         "js",
     ],
     deps = [
-        "//app/db/read/entities",
-        "//app/db/read/ledger",
         "//app/db/writer:writer_for_tests",
         "//app/importer",
         "//bazel/kmp/deps:kotlin_test",

@@ -1,24 +1,12 @@
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
-# gazelle:kmp_keep_dep //app/db/read/ledger jvmTest
-# gazelle:kmp_keep_dep //app/db/read/sources jvmTest
-# gazelle:kmp_keep_dep //app/db/read/decisions
-# gazelle:kmp_keep_dep //app/db/read/entities
-# gazelle:kmp_keep_dep //app/db/read/ledger
-# gazelle:kmp_keep_dep //app/db/read/sources
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 
 kmp_library(
     name = "importdirectory",
     android = True,
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
-    keep_deps = [
-        "//app/db/read/decisions",
-        "//app/db/read/entities",
-        "//app/db/read/ledger",
-        "//app/db/read/sources",
-    ],
     native_targets = [
         "linuxArm64",
         "linuxX64",
@@ -34,10 +22,6 @@ kmp_library(
         "//app/apiimporter",
         "//app/csvimporter",
         "//app/db/core",
-        "//app/db/read/decisions",
-        "//app/db/read/entities",
-        "//app/db/read/ledger",
-        "//app/db/read/sources",
         "//app/importengineapi",
         "//app/importer",
         "//app/model/core",
@@ -73,12 +57,6 @@ kmp_test(
         "//app/apiimporter",
         "//app/apiimport",
         "//app/importengineapi",
-        "//app/db/read/ledger",
-        "//app/db/read/sources",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
-    keep_deps = [
-        "//app/db/read/ledger",
-        "//app/db/read/sources",
-    ],
 )

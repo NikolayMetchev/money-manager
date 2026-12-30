@@ -195,10 +195,11 @@ reads and services of one open database. A front end says what only it knows in 
 (`app/di/params`) and takes everything else from a graph: don't construct by hand what a graph can provide.
 
 Application code doesn't depend on Metro. A module that is wired in has a sister `di` module beside it
-(`app/presenter/pay/di`), holding `@BindingContainer` objects contributed to `AppScope` or `DatabaseScope`; `app/di/core`
-keeps a `# gazelle:kmp_keep_dep` on each, as Metro merges what is on its compile classpath. A new binding goes in the sister
-module of what it provides. Generated code can need a type that nothing imports, which strict deps reports: add it with
-`kmp_keep_dep` in the `di` module.
+(`app/presenter/pay/di`), holding `@BindingContainer` objects contributed to `AppScope` or `DatabaseScope`. Metro merges
+what is on the graph's compile classpath, so Gazelle adds every contributor to the graph module and exports what the graph
+files import: neither needs a directive. A new binding goes in the sister module of what it provides. Generated code can
+need a type that nothing imports, which strict deps reports: `kmp_export` it from the
+module whose API has that type, such as the page module the `di` module provides.
 
 Tests take their graphs from `test/app/di`: `withTestGraph` for a new database wired as the app wires it, and
 `testAppParams` for a whole app over memory. A test says only what it is about.

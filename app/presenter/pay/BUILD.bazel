@@ -1,12 +1,10 @@
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
-# gazelle:kmp_keep_dep //app/db/read/ledger jvmTest
-# gazelle:kmp_keep_dep //app/db/read/sources jvmTest
+# gazelle:kmp_export //app/presenter/core
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_export //app/db/core
 # gazelle:kmp_export //app/query
-# gazelle:kmp_keep_dep //app/presenter/core jvmTest
 
 kmp_library(
     name = "pay",
@@ -25,6 +23,7 @@ kmp_library(
     ],
     exports = [
         "//app/db/core",
+        "//app/presenter/core",
         "//app/query",
     ],
     deps = [
@@ -35,7 +34,6 @@ kmp_library(
         "//app/model/accounts",
         "//app/model/core",
         "//app/model/rules",
-        "//app/presenter/core",
         "//app/presenter/parts",
         "//utils/bigdecimal",
         "//utils/coroutines",
@@ -59,18 +57,10 @@ kmp_test(
         "//utils/bigdecimal",
         "@maven_kmp//:kotlinx_coroutines_test",
         "@maven_kmp//:kotlinx_datetime",
-        "//app/presenter/core",
         "//test/utils/parsers/pdf",
         "@maven_kmp//:sqldelight_async_extensions",
         "//app/model/rules",
         "//app/importengineapi",
-        "//app/db/read/ledger",
-        "//app/db/read/sources",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
-    keep_deps = [
-        "//app/presenter/core",
-        "//app/db/read/ledger",
-        "//app/db/read/sources",
-    ],
 )

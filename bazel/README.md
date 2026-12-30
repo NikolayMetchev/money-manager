@@ -82,8 +82,10 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
   modules declare themselves). Metro runs before Compose and serialization (`-Xcompiler-plugin-order`). Plugin options
   may use `{temp}`, a directory of the compile's own (Mappie keeps state there).
 - **Metro across modules**: contribution hints (`metro/hints`) reach the graph's compile through ordinary `deps`, in
-  jars and klibs alike. A dep that exists only so Metro sees it (app/di/core's feature DI modules) is a plain dep
-  marked `# keep`, or named with `# gazelle:kmp_keep_dep`, which also exempts it from the unused-deps check.
+  jars and klibs alike. Nothing imports a contributor, so Gazelle reads the scopes: a module with a
+  `@DependencyGraph(Scope::class)` or `@GraphExtension(Scope::class)` gets every module with a `@Contributes…(Scope::class)`
+  in its main sources as a kept dep, and exports the modules its graph files import, since its callers use the types
+  of the graph's accessors without naming them. Write the scope on the annotation's line.
 - **SQLDelight** (`kmp/sqldelight`): `sqldelight_library` runs the SQLDelight compiler (`SqlDelightEnvironment`, with
   its defaults, but `generateAsync`, since the browser's worker driver can't block) over a module's `.sq` files, upstream databases' folders as dependencies, and
   `kmp_library(sqldelight = …)` compiles the result as `commonMain` (plus the runtime as an export). konanc gets the
@@ -117,9 +119,10 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
   Material 3 import is `compose_material3_desktop` on the JVM and `androidx_compose_material3` on Android),
   preferring `artifacts` libraries over the modules they bring. Split that way, `deps` has none of them, so
   `metadata_deps` gives `:<name>_metadata` the one the common metadata resolves (`compose_material3`). `android.*` is the SDK.
-- Directives, for what sources can't say, are per module and not inherited: `kmp_generate true`, `kmp_targets`,
+- Directives, for what sources can't say, are per module and not inherited (bar `kmp_companion`): `kmp_generate true`, `kmp_targets`,
   `kmp_export <label> [sourceSet]` (an API dep: always a dep, and exported), `kmp_keep_dep <label> [sourceSet]` (a dep
-  no import explains: runtime-only libraries), `kmp_plugins`, `kmp_sqldelight_package`,
+  no import explains: runtime-only libraries, and types used but never named), `kmp_companion <package> <label> [sourceSet]` (inherited: whatever imports the package
+  keeps the label too, such as a runtime provider or a test runner; the root `BUILD.bazel` has them), `kmp_plugins`, `kmp_sqldelight_package`,
   `kmp_sqldelight_dep`, `kmp_cinterops`, `kmp_generated_srcs`, `kmp_test_size`, `kmp_test_data`,
   `kmp_test_jvm_flags`, `kmp_test_flaky`, `kmp_test_shard_count`, `kmp_android_host_tests`, `kmp_web_tests`, `kmp_device_test_srcs`,
   `kmp_device_test_resources`, `kmp_main_platform`, and the checks below. `# keep` on a dep keeps it too.

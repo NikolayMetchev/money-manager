@@ -5,11 +5,7 @@ load("//bazel/kmp:tar.bzl", "kmp_tar")
 load("//bazel/kmp/constants:constants.bzl", "kotlin_constants")
 
 # gazelle:kmp_generate true
-# gazelle:kmp_keep_dep //app/db/read/entities commonTest
-# gazelle:kmp_keep_dep //app/db/read/ledger commonTest
-# gazelle:kmp_keep_dep //app/db/read/sources commonTest
 # gazelle:kmp_targets linuxArm64 linuxX64 macosArm64 mingwX64
-# gazelle:kmp_keep_dep //app/model/repository/read
 # gazelle:kmp_plugins serialization
 # gazelle:kmp_generated_srcs :generated_version
 # gazelle:kmp_keep_dep @maven_kmp//:mosaic_terminal jvmMain
@@ -31,10 +27,7 @@ kmp_library(
     generated_srcs = [":generated_version"],
     jvm_deps = ["@maven_kmp//:mosaic_terminal"],
     jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
-    keep_deps = [
-        "@maven_kmp//:mosaic_terminal",
-        "//app/model/repository/read",
-    ],
+    keep_deps = ["@maven_kmp//:mosaic_terminal"],
     native_srcs = glob(["src/nativeMain/kotlin/**/*.kt"]),
     native_targets = [
         "linuxArm64",
@@ -56,7 +49,6 @@ kmp_library(
         "//app/importfilesource/localfolder",
         "//app/model/accounts",
         "//app/model/core",
-        "//app/model/repository/read",
         "//app/model/rules",
         "//app/presenter/checks",
         "//app/presenter/core",
@@ -151,11 +143,6 @@ kmp_test(
     name = "test",
     associate = ":cli",
     common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
-    keep_deps = [
-        "//app/db/read/entities",
-        "//app/db/read/ledger",
-        "//app/db/read/sources",
-    ],
     native_targets = [
         "linuxArm64",
         "linuxX64",
@@ -167,9 +154,6 @@ kmp_test(
         "//app/apiimporter",
         "//app/csvimporter",
         "//app/db/core",
-        "//app/db/read/entities",
-        "//app/db/read/ledger",
-        "//app/db/read/sources",
         "//app/db/repository",
         "//app/db/writer:writer_for_tests",
         "//app/importengineapi",

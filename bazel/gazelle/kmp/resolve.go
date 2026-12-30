@@ -23,6 +23,10 @@ func (*kmpLang) Imports(c *config.Config, r *rule.Rule, f *rule.File) []resolve.
 	for _, p := range pkgs {
 		specs = append(specs, resolve.ImportSpec{Lang: languageName, Imp: p})
 	}
+	scopes, _ := r.PrivateAttr(contributesKey).([]string)
+	for _, s := range scopes {
+		specs = append(specs, resolve.ImportSpec{Lang: languageName, Imp: metroImport(s)})
+	}
 	return specs
 }
 
@@ -99,10 +103,15 @@ func (*kmpLang) Resolve(c *config.Config, ix *resolve.RuleIndex, rc *repo.Remote
 	for platform, names := range imp.byPlatform {
 		named := imp.named(platform)
 		below := imp.leaves.below(platform)
+		graphNames := imp.graphImports[platform]
 		for _, name := range names {
 			// The library every compilation the source set is part of has, as Gradle's metadata resolves one.
 			dep, found := resolveImport(c, ix, kc, name, from, named, lockPlatforms(below))
 			if found {
+				// A graph's accessors are its API; modules only, as libraries say their own.
+				if graphNames[name] && isModule(dep) {
+					exported[dep] = true
+				}
 				add(platform, dep)
 				continue
 			}
@@ -132,6 +141,23 @@ func (*kmpLang) Resolve(c *config.Config, ix *resolve.RuleIndex, rc *repo.Remote
 		for _, dep := range labels {
 			deps[platform][dep] = true
 		}
+	}
+	// Every module contributing to a scope one of this module's graphs has.
+	contributors := map[string]bool{}
+	for _, scope := range imp.graphScopes {
+		spec := resolve.ImportSpec{Lang: languageName, Imp: metroImport(scope)}
+		for _, match := range ix.FindRulesByImportWithConfig(c, spec, languageName) {
+			if dep := moduleLabel(match.Label, from); !self[dep] {
+				contributors[dep] = true
+				deps[commonPlatform.name][dep] = true
+			}
+		}
+	}
+	if len(contributors) > 0 {
+		for _, dep := range r.AttrStrings("keep_deps") {
+			contributors[dep] = true
+		}
+		r.SetAttr("keep_deps", sortedKeys(contributors))
 	}
 	// A dependency a source set's parent needs already reaches it.
 	for _, platform := range platforms {
@@ -332,6 +358,9 @@ func resolveImport(c *config.Config, ix *resolve.RuleIndex, kc *kmpConfig, name 
 	}
 	return "", false
 }
+
+// isModule says whether a label is one of the build's own modules.
+func isModule(dep string) bool { return strings.HasPrefix(dep, "//") || strings.HasPrefix(dep, ":") }
 
 // moduleLabel writes a module's label the way BUILD files name modules: `//utils/files` for
 // //utils/files:files, `:name` within the same package.

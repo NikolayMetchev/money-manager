@@ -1,0 +1,11 @@
+load("//bazel/kmp:defs.bzl", "kmp_library")
+
+kmp_library(
+    name = "graph",
+    common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    keep_deps = ["//pages/di"],
+    plugins = ["metro"],
+    visibility = ["//visibility:public"],
+    exports = ["//pages"],
+    deps = ["//pages/di"],
+)

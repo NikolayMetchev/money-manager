@@ -1,8 +1,6 @@
 load("//bazel/kmp:defs.bzl", "kmp_library")
 
 # gazelle:kmp_generate true
-# gazelle:kmp_keep_dep //app/db/read/entities
-# gazelle:kmp_keep_dep //app/db/read/sources
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_export //app/model/rules
 
@@ -10,10 +8,6 @@ kmp_library(
     name = "strategycatalog",
     android = True,
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
-    keep_deps = [
-        "//app/db/read/entities",
-        "//app/db/read/sources",
-    ],
     native_targets = [
         "linuxArm64",
         "linuxX64",
@@ -31,8 +25,6 @@ kmp_library(
         "//app/apiimporter",
         "//app/csvimporter",
         "//app/db/core",
-        "//app/db/read/entities",
-        "//app/db/read/sources",
         "//app/importengineapi",
         "//app/importer",
         "//app/model/core",

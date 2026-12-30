@@ -1,19 +1,15 @@
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
-# gazelle:kmp_keep_dep //app/db/read/entities commonTest
-# gazelle:kmp_keep_dep //app/db/read/ledger
+# gazelle:kmp_export //app/db/core
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_android_host_tests false
 # gazelle:kmp_device_test_srcs src/commonTest/kotlin
-# gazelle:kmp_keep_dep //app/db/read/entities androidDeviceTest
-# gazelle:kmp_keep_dep @maven_kmp//:androidx_test_runner androidDeviceTest
 
 kmp_library(
     name = "sync",
     android = True,
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
-    keep_deps = ["//app/db/read/ledger"],
     native_targets = [
         "linuxArm64",
         "linuxX64",
@@ -26,9 +22,8 @@ kmp_library(
         "wasmJs",
         "js",
     ],
+    exports = ["//app/db/core"],
     deps = [
-        "//app/db/core",
-        "//app/db/read/ledger",
         "//app/remotestorage/core",
         "//app/session",
         "//app/tasks",
@@ -64,13 +59,9 @@ kmp_test(
         "//app/remotestorage/core",
         "//app/query",
         "//utils/credentialvault",
-        "//app/db/read/entities",
     ],
     device_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
-    keep_deps = [
-        "@maven_kmp//:androidx_test_runner",
-        "//app/db/read/entities",
-    ],
+    keep_deps = ["@maven_kmp//:androidx_test_runner"],
     native_targets = [
         "linuxArm64",
         "linuxX64",
@@ -84,7 +75,6 @@ kmp_test(
     ],
     deps = [
         "//app/db/core",
-        "//app/db/read/entities",
         "//app/importer",
         "//app/query",
         "//app/remotestorage/core",

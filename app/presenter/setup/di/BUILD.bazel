@@ -2,17 +2,11 @@ load("//bazel/kmp:defs.bzl", "kmp_library")
 
 # gazelle:kmp_generate true
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
-# gazelle:kmp_keep_dep //app/remotestorage/sync
-# gazelle:kmp_keep_dep //app/strategycatalog
 
 kmp_library(
     name = "di",
     android = True,
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
-    keep_deps = [
-        "//app/remotestorage/sync",
-        "//app/strategycatalog",
-    ],
     native_targets = [
         "linuxArm64",
         "linuxX64",
@@ -34,8 +28,6 @@ kmp_library(
         "//app/presenter/database",
         "//app/presenter/setup",
         "//app/remotestorage/core",
-        "//app/remotestorage/sync",
-        "//app/strategycatalog",
         "//utils/credentialvault",
         "@maven_kmp//:metro_runtime",
     ],

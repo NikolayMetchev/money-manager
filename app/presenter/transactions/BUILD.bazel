@@ -1,7 +1,8 @@
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
-# gazelle:kmp_keep_dep //app/db/read/ledger jvmTest
+# gazelle:kmp_export //app/presenter/parts
+# gazelle:kmp_export @maven_kmp//:kotlinx_coroutines_core
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_export //app/db/core
 # gazelle:kmp_export //app/importer
@@ -25,7 +26,9 @@ kmp_library(
     exports = [
         "//app/db/core",
         "//app/importer",
+        "//app/presenter/parts",
         "//app/query",
+        "@maven_kmp//:kotlinx_coroutines_core",
     ],
     deps = [
         "//app/db/repository",
@@ -35,11 +38,9 @@ kmp_library(
         "//app/model/core",
         "//app/model/setup",
         "//app/presenter/core",
-        "//app/presenter/parts",
         "//app/presenter/why",
         "//utils/bigdecimal",
         "//utils/coroutines",
-        "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_datetime",
     ],
 )
@@ -64,8 +65,6 @@ kmp_test(
         "//app/model/accounts",
         "//app/db/repository",
         "//test/app/db/read",
-        "//app/db/read/ledger",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
-    keep_deps = ["//app/db/read/ledger"],
 )
