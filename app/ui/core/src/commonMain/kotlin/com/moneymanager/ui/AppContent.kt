@@ -49,18 +49,20 @@ import com.moneymanager.ui.screens.wizard.WizardScreen
  *
  * [outside] is what the front end adds to the places of an open database, such as taking files that are dropped on it.
  * It is told how to show a page. [onReady] runs once when the chooser or open database is ready to show.
+ * [onStartupStatus] reports the steps between opening a ledger and showing its first screen.
  */
 @Composable
 fun AppContent(
     app: App,
     start: StartPages,
     onReady: (() -> Unit)? = null,
+    onStartupStatus: ((String) -> Unit)? = null,
     outside: @Composable (Session, show: (PageRef) -> Unit) -> Modifier = { _, _ -> Modifier },
 ) {
     // The person's own size of text, on top of the device's.
     val density = LocalDensity.current
     val sized = Density(density.density, density.fontScale * app.textSize.factor)
-    CompositionLocalProvider(LocalDensity provides sized) { Content(app, start, onReady, outside) }
+    CompositionLocalProvider(LocalDensity provides sized) { Content(app, start, onReady, onStartupStatus, outside) }
 }
 
 @Composable
@@ -68,10 +70,20 @@ private fun Content(
     app: App,
     start: StartPages,
     onReady: (() -> Unit)?,
+    onStartupStatus: ((String) -> Unit)?,
     outside: @Composable (Session, show: (PageRef) -> Unit) -> Modifier,
 ) {
     val ledger by app.databases.current.collectAsState()
-    val session by produceState<Session?>(null, ledger) { value = ledger?.let { session(app, it) } }
+    val reportStatus by rememberUpdatedState(onStartupStatus)
+    val session by produceState<Session?>(null, ledger) {
+        value =
+            ledger?.let {
+                reportStatus?.invoke("Preparing the database session…")
+                val open = session(app, it)
+                reportStatus?.invoke("Displaying the first screen…")
+                open
+            }
+    }
     var everOpened by remember { mutableStateOf(ledger != null) }
     if (ledger != null) everOpened = true
     val files = app.platform.files()

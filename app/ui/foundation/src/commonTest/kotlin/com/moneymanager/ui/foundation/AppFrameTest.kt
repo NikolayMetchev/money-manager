@@ -24,6 +24,7 @@ import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.ui.components.PageColumn
 import com.moneymanager.ui.components.TextAction
 import com.moneymanager.ui.components.Words
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -71,6 +72,23 @@ private class Items(
 
 class AppFrameTest {
     private val people = listOf(PersonChoice(1, "Jo", favourite = true), PersonChoice(2, "Sam", favourite = false))
+
+    @Test
+    fun to_do_shows_progress_until_the_badge_count_is_ready() =
+        runComposeUiTest {
+            val count = CompletableDeferred<Int>()
+            val screens =
+                object : Screens {
+                    override suspend fun counts(people: Set<Long>): Map<Place, Int> = mapOf(Place.TO_DO to count.await())
+                }
+            setContent { AppFrame(listOf(screens)) }
+
+            onNodeWithContentDescription("Counting To do items").assertIsDisplayed()
+            count.complete(7)
+            waitForIdle()
+            onNodeWithContentDescription("Counting To do items").assertDoesNotExist()
+            onNodeWithText("7").assertIsDisplayed()
+        }
 
     @Test
     fun every_place_can_be_opened() =

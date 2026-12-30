@@ -147,8 +147,9 @@ private suspend fun run(
         }
         // The installer's smoke test waits for this line.
         logger.i { "Money Manager started" }
-        splash?.showStatus("Starting the main window…")
+        splash?.showStatus("Reading display settings…")
         val scale = displayScale()
+        splash?.showStatus("Starting the main window…")
         application(exitProcessOnExit = false) {
             val current by app.databases.current.collectAsState()
             key(current) { MainWindow(app, start, current, scale, splash, switching) }
@@ -223,6 +224,10 @@ private fun ApplicationScope.MainWindow(
                         onReady = {
                             splash?.close()
                             switching.ready(ledger)
+                        },
+                        onStartupStatus = { message ->
+                            splash?.showStatus(message)
+                            switching.showStatus(message)
                         },
                     ) { session, show ->
                         fileDrops { files ->

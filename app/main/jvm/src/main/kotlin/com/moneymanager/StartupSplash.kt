@@ -23,7 +23,13 @@ internal class StartupSplash private constructor(
     private val status: JLabel,
 ) : AutoCloseable {
     fun showStatus(message: String) {
-        EventQueue.invokeLater { status.text = message }
+        if (EventQueue.isDispatchThread()) {
+            status.text = message
+            // Compose starts on this thread too. Paint the update before its next startup step can block Swing.
+            status.paintImmediately(status.visibleRect)
+        } else {
+            EventQueue.invokeLater { status.text = message }
+        }
     }
 
     override fun close() {
@@ -112,6 +118,10 @@ internal class DatabaseSwitchSplash {
     fun ready(ledger: Ledger?) {
         ready = ledger
         if (!opening) close()
+    }
+
+    fun showStatus(message: String) {
+        splash?.showStatus(message)
     }
 
     private fun close() {
