@@ -165,6 +165,11 @@ one change:
 
 - **An account is suggested if its own statement has the same amounts on the same days,** and it says so. It is never taken
   without asking.
+- **A payment that is already [met](../import-engine/matching.md) by another account's statement isn't asked about.** The match says
+  where the money went.
+- **Some payments of a name can be given to an account on their own,** by ticking them, and the others stay in the question.
+  Payments with something in common are ticked together: those paid from one account, or whose amounts another account has on
+  the same day. It is open at first where the name is a person's, who often has more than one account.
 - **"One that isn't in the app"** asks for a name, and makes an account that has the card.
 - **For one payment only,** the account or the asset is changed in its [form](transactions.md). That is no answer to this
   question, which stays for the others.
@@ -306,6 +311,7 @@ Each is one [`ImportRequest`](../import-engine/README.md#ways-in), so one change
 | Says that nothing is missing | `RequestDecision.NothingMissing` | The same |
 | Says whose card it is | `Edit.AddFacts` with the identifier | The same, or on the account's page |
 | Says which account or asset a name means | `Edit.InstitutionName`. If the source has no institution, `Edit.Pattern` | The same |
+| Says that some payments of a name are one account's | `RequestDecision.CorrectAccount` for each of their lines | The same |
 | Says which asset a provider's code means | `Edit.AddFacts` with the provider's identifier | The same |
 | Says that payments are one | `RequestDecision.SameEvent`, between the first and each of the others | The same |
 | Says that they aren't | `SameEvent` with `same = false`, for each pair that was offered | The same |

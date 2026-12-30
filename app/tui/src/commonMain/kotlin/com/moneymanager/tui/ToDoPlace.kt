@@ -16,6 +16,7 @@ import com.moneymanager.presenter.todo.Pick
 import com.moneymanager.presenter.todo.PutOff
 import com.moneymanager.presenter.todo.QuestionPage
 import com.moneymanager.presenter.todo.QuestionPageRef
+import com.moneymanager.presenter.todo.SplitForm
 import com.moneymanager.presenter.todo.ToDoList
 import com.moneymanager.presenter.todo.ToDoPart
 import com.moneymanager.presenter.todo.scope
@@ -28,6 +29,7 @@ internal val QUESTION_KEYS = listOf(KeyBinding("Enter", "Choose an answer, or do
 private const val MORE = 50
 private const val PAYMENTS = 3
 private const val PAYMENTS_MORE = 50
+private const val SPLIT = 50
 
 /** What was typed into one question, which stays while the person is elsewhere. */
 internal class QuestionState {
@@ -40,6 +42,11 @@ internal class QuestionState {
     var unticked by mutableStateOf(emptySet<List<Long>>())
     var files by mutableStateOf<Pick?>(null)
     var name by mutableStateOf("")
+    var splitOpen by mutableStateOf<Boolean?>(null)
+    var splitTicked by mutableStateOf(emptySet<Long>())
+    var splitShown by mutableStateOf(SPLIT)
+    var splitAccount by mutableStateOf<Pick?>(null)
+    var splitName by mutableStateOf("")
 }
 
 internal class ToDoState {
@@ -191,6 +198,7 @@ private fun PlaceScope.questionLines(
         }
 
         fun answer(answer: Answer) = act { settle(pages.toDo.answer(answer, page.said.map { it.transaction })) { next() } }
+        page.split?.let { splitLines(this@questionLines, it, state) }
         val gap = page.gap
         if (gap != null) {
             gapLines(this@questionLines, gap, state, ::answer)
@@ -287,6 +295,52 @@ private fun MutableList<Line>.fileLines(
     val these = if (choice.files.size == 1) "Use it for this file only" else "Use it for these ${choice.files.size} files only"
     offer(scope, these) { read(null) }
     if (folder != null) offer(scope, "Use it for everything in ${choice.where}, also later files") { read(choice.directory) }
+}
+
+private fun MutableList<Line>.splitLines(
+    scope: PlaceScope,
+    split: SplitForm,
+    state: QuestionState,
+) {
+    if (!(state.splitOpen ?: split.open)) {
+        offer(scope, "Only some of these are one account …") { state.splitOpen = true }
+        return
+    }
+    add(heading("Give some of them to an account"))
+    split.groups.forEach { group ->
+        add(
+            tick(
+                "${group.label} (${group.lines.size})",
+                state.splitTicked.containsAll(group.lines),
+                key = "group ${group.label}",
+                indent = "  ",
+            ) { on -> state.splitTicked = if (on) state.splitTicked + group.lines else state.splitTicked - group.lines },
+        )
+    }
+    split.lines.take(state.splitShown).forEach { line ->
+        add(
+            tick(
+                "${line.date} · ${line.amount} · ${line.words}",
+                line.line in state.splitTicked,
+                key = "split ${line.line}",
+                indent = "    ",
+            ) { on -> state.splitTicked = if (on) state.splitTicked + line.line else state.splitTicked - line.line },
+        )
+    }
+    if (split.lines.size > state.splitShown) {
+        offer(scope, "Show more of ${split.lines.size - state.splitShown}", writes = false) { state.splitShown += SPLIT }
+    }
+    val accounts = listOf<Pair<Pick?, String>>(null to "a new account") + split.accounts.map { it to it.name }
+    add(
+        scope.choiceField("Those ticked are", state.splitAccount?.name ?: "choose", accounts, state.splitAccount) {
+            state.splitAccount = it
+        },
+    )
+    if (state.splitAccount == null) add(scope.field("Or the name of a new account", state.splitName) { state.splitName = it })
+    val given = scope.pages.toDo.splitAnswer(split, state.splitTicked, state.splitAccount, state.splitName) ?: return
+    val shown = split.lines.filter { it.line in state.splitTicked }.map { it.transaction }
+    // Unlike other answers, this one leaves the question open for the payments that are left.
+    offer(scope, given.label) { scope.act { scope.settle(scope.pages.toDo.answer(given, shown)) } }
 }
 
 private fun MutableList<Line>.gapLines(

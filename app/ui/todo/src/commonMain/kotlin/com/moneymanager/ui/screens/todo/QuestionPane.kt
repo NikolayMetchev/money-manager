@@ -136,6 +136,14 @@ private fun PaneScope.Question(
         if (page.meanwhile.isNotEmpty()) item("meanwhile") { Remark(page.meanwhile, Modifier.padding(vertical = 6.dp)) }
         page.comparison?.let { comparisonTable(it, small, everything) { everything = true } }
         saidPart(this@Question, page, morePayments)
+        // What is given stays on the page, whose other payments are still asked about.
+        page.split?.let { split ->
+            item("split") {
+                SplitPayments(pages, page, split, asking.busy) { answer, transactions ->
+                    asking.ask(onSaved = {}) { pages.answer(answer, transactions) }
+                }
+            }
+        }
         val ignore = page.answers.singleOrNull()?.takeIf { it.ignoreFile != null }
         if (ignore != null) {
             item("ignore") {

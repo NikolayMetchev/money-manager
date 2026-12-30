@@ -26,6 +26,7 @@ import com.moneymanager.importer.undoRequest
 import com.moneymanager.presenter.parts.Preview
 import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.parts.TypedAmount
+import com.moneymanager.presenter.parts.counted
 import com.moneymanager.presenter.parts.saveOutcome
 import com.moneymanager.presenter.parts.saveResult
 import com.moneymanager.presenter.parts.typedAmount
@@ -251,6 +252,29 @@ class ToDoPages(
                 RequestDecision.AnswerGap(record, form.name, listOf(AnswerLine(into, of, value)))
             }
         return if (decisions.isEmpty()) null else Answer("Save", decisions = decisions)
+    }
+
+    /**
+     * That the [ticked] payments of [form] are of [account], or of one that [newName] makes. Null while nothing is ticked or
+     * no account is chosen. The others stay in the question.
+     */
+    fun splitAnswer(
+        form: SplitForm,
+        ticked: Set<Long>,
+        account: Pick?,
+        newName: String = "",
+    ): Answer? {
+        val name = newName.trim()
+        val into =
+            account?.let { AnswerAccount.Known(it.id) }
+                ?: name.takeIf { it.isNotEmpty() }?.let { AnswerAccount.New(it) }
+                ?: return null
+        val chosen = form.lines.filter { it.line in ticked }
+        if (chosen.isEmpty()) return null
+        return Answer(
+            "Give ${counted(chosen.size, "payment")} to ${account?.name ?: name}",
+            decisions = chosen.map { RequestDecision.CorrectAccount(it.line, into) },
+        )
     }
 
     /** That nothing is missing from any line of [form]. */

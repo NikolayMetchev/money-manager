@@ -477,7 +477,13 @@ internal class PageContext(
     ): QuestionPage {
         val card = subject.card
         val institution = subject.institution
-        val same = sameAmounts(subject.lines)
+        val asked = sameAmounts(subject.lines)
+        // For each account, how many of the amounts its own statement has on the same day.
+        val same =
+            asked.values
+                .flatten()
+                .groupingBy { it }
+                .eachCount()
         val answers =
             accounts.sortedByDescending { same[it.id] ?: 0 }.map { account ->
                 val edit =
@@ -510,15 +516,23 @@ internal class PageContext(
             )
         }
         val where = institution?.let { " in the files of $it" }.orEmpty()
+        val person = queries.isPersonName(subject.name)
+        val mayBeMore =
+            if (person) {
+                " It is a person's name, so these may be of more than one account: then choose some of them, and say which those are."
+            } else {
+                ""
+            }
         return page.copy(
-            intro = "Several accounts could be ${subject.name}$where. The answer holds for every payment with that name.",
+            intro = "Several accounts could be ${subject.name}$where. The answer holds for every payment with that name.$mayBeMore",
             meanwhile = "Those amounts are on no account.",
             answers = answers,
+            split = splitForm(records, decimals, accounts, subject.lines, asked, open = person),
         )
     }
 
-    /** For each account, how many of the amounts of [lines] its own statement has on the same day. */
-    private suspend fun sameAmounts(lines: List<Long>): Map<Long, Int> {
+    /** For each line of [lines], the accounts whose own statement has its amount on the same day. */
+    private suspend fun sameAmounts(lines: List<Long>): Map<Long, Set<Long>> {
         val asking = records.filter { record -> record.lines.any { it.id in lines } }
         val asked = asking.flatMap { record -> record.lines.filter { it.id in lines && it.asset != null }.map { record.date to it } }
         if (asked.isEmpty()) return emptyMap()
@@ -534,9 +548,9 @@ internal class PageContext(
                 .filter { it.account !in theirs }
                 .groupBy { Triple(it.date, it.asset, BigDecimal(it.amount).toString()) }
         return asked
-            .flatMap { [date, line] -> own[Triple(date, line.asset, line.amount.toString())].orEmpty().map { it.account }.distinct() }
-            .groupingBy { it }
-            .eachCount()
+            .associate { [date, line] ->
+                line.id to own[Triple(date, line.asset, line.amount.toString())].orEmpty().mapTo(mutableSetOf()) { it.account }
+            }
     }
 
     private suspend fun whichAsset(

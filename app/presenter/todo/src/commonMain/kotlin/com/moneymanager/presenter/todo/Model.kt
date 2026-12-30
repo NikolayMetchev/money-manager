@@ -142,6 +142,30 @@ data class GapLine(
     val suggestion: Answer?,
 )
 
+/** One payment of a name, which can be given to an account on its own. */
+data class SplitLine(
+    val line: Long,
+    val date: String,
+    val words: String,
+    val amount: Figure,
+    val transaction: Long?,
+)
+
+/** Payments that have something in common, which one choice ticks together. */
+data class SplitGroup(
+    val label: String,
+    val lines: Set<Long>,
+)
+
+/** The payments of one name, to give some of them to one account and leave the rest. */
+data class SplitForm(
+    val lines: List<SplitLine>,
+    val groups: List<SplitGroup>,
+    val accounts: List<Pick>,
+    /** It is open at first where the name is a person's, who often has more than one account. */
+    val open: Boolean,
+)
+
 /** The form of gaps of one name on one account, which are saved together. */
 data class GapForm(
     val name: String,
@@ -179,6 +203,8 @@ data class QuestionPage(
     /** Pairs with a tick each, which [ToDoPages.pairsAnswer] answers. */
     val pairs: List<PairLine> = emptyList(),
     val files: FileChoice? = null,
+    /** Payments that can be given to accounts some at a time, which [ToDoPages.splitAnswer] answers. */
+    val split: SplitForm? = null,
     /** The strategy of a connection that can be downloaded again. */
     val retry: String? = null,
     /** "Something else …": the form that adds what none of the sources says. */
