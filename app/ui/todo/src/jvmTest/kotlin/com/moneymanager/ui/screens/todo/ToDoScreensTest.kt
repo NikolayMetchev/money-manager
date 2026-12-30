@@ -44,12 +44,15 @@ import com.moneymanager.importer.requireSaved
 import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.imports.RunState
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.todo.ToDoPages
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.di.unlockedVault
 import com.moneymanager.test.di.withTestGraph
 import com.moneymanager.ui.foundation.AppFrame
+import com.moneymanager.ui.screens.importdirectory.SourceScreens
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -172,6 +175,28 @@ class ToDoScreensTest {
                 assertTrue(report.balances.any { it.account == "Joint" }, report.toString())
                 // The choice was for these files, so the folder has no account of its own.
                 assertNull(database.folderAccountForPath(folder, "2026/statement1.csv"))
+            }
+        }
+    }
+
+    @Test
+    fun `a review that failed is listed and can be discarded`() {
+        runBlocking {
+            withTestGraph(NOW) {
+                val pages = toDo
+                val sourceScreens = SourceScreens(sources, runs, unlockedVault())
+                runs.reviews.prepareEdit("Change the owner", { SaveOutcome.Refused("It is locked") }, {})
+                runComposeUiTest {
+                    setContent { AppFrame(listOf(ToDoScreens(pages, toDoSaves, runs), sourceScreens), Place.TO_DO) }
+                    waitForText("It is locked")
+                    onAllNodesWithText("Change the owner").onFirst().performClick()
+                    waitForText("Prepare again")
+                    onNodeWithText("Discard").performClick()
+                    waitUntil(timeoutMillis = 30_000) {
+                        runs.reviews.entries.value
+                            .isEmpty()
+                    }
+                }
             }
         }
     }
