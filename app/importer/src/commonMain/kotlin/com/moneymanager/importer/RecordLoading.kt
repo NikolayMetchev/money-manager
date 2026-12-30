@@ -144,11 +144,7 @@ private suspend fun LedgerDatabase.evidence(): Evidence {
             .linesNamingOwner()
             .awaitAsList()
             .toSet(),
-        read.entitiesQueries
-            .allAccountOwners()
-            .awaitAsList()
-            .groupBy({ it.account_id }, { it.person_id })
-            .mapValues { it.value.toSet() },
+        ownersAfterMerges(),
         read.ledgerQueries
             .sourceInstitutions()
             .awaitAsList()
@@ -190,6 +186,19 @@ private suspend fun LedgerDatabase.evidence(): Evidence {
             .associate { it.record_line_id to it.charged_line_id },
         feeAccounts(),
     )
+}
+
+/**
+ * Ownership is kept as sources said it, of the account and the person they were about then. Both may have been merged since,
+ * and two accounts of one person have to be seen to share an owner.
+ */
+private suspend fun LedgerDatabase.ownersAfterMerges(): Map<Long, Set<Long>> {
+    val merges = activeMerges()
+    return read.entitiesQueries
+        .allAccountOwners()
+        .awaitAsList()
+        .groupBy({ followEntityMerge(it.account_id, merges) }, { followEntityMerge(it.person_id, merges) })
+        .mapValues { it.value.toSet() }
 }
 
 /** The lines with the account and the asset they are recognised as now. A record whose lines are as they were keeps them. */
