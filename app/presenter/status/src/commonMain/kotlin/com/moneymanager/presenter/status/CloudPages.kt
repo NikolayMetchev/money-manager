@@ -1,5 +1,6 @@
 package com.moneymanager.presenter.status
 
+import com.moneymanager.archive.ArchiveCodec
 import com.moneymanager.archive.ArchiveDecryptionException
 import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.database.Ledger
@@ -80,6 +81,14 @@ class CloudPages(
 ) {
     /** How the open database and its copy stand, again whenever that changes. Null when it has no copy. */
     fun status(): Flow<CloudState?> = cloud.status(databases)
+
+    val compressionLevels: IntRange = ArchiveCodec.MIN_COMPRESSION_LEVEL..ArchiveCodec.MAX_COMPRESSION_LEVEL
+
+    var compressionLevel: Int
+        get() = cloud.compressionLevel
+        set(value) {
+            cloud.compressionLevel = value
+        }
 
     private val ledger: Ledger? get() = databases.current.value
 

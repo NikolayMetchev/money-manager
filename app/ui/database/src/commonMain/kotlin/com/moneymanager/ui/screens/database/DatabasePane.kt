@@ -20,6 +20,7 @@ import com.moneymanager.presenter.status.cloudLines
 import com.moneymanager.remotestorage.sync.CloudAccount
 import com.moneymanager.ui.components.AppDialog
 import com.moneymanager.ui.components.AskDialog
+import com.moneymanager.ui.components.Choices
 import com.moneymanager.ui.components.CredentialsPrompt
 import com.moneymanager.ui.components.Folded
 import com.moneymanager.ui.components.Form
@@ -118,6 +119,7 @@ private fun CloudSection(
     val acting = rememberCloudActing(pages.cloud, vault)
     var keeping by remember { mutableStateOf(false) }
     var stopping by remember { mutableStateOf(false) }
+    var compression by remember(pages.cloud) { mutableStateOf(pages.cloud.compressionLevel) }
     Section("Copy in the cloud") {
         val lines = state?.let(::cloudLines)
         if (lines == null) {
@@ -138,6 +140,17 @@ private fun CloudSection(
             TextAction(PageAction("Check", idle) { acting.start(CloudOffer.LOOK) })
             TextAction(PageAction("Stop", idle) { stopping = true })
         }
+        Words("Upload compression")
+        Remark("Applies to uploads from this device. 1 is fastest and 9 makes the smallest copy.")
+        Choices(
+            pages.cloud.compressionLevels.toList(),
+            compression,
+            onChoose = {
+                pages.cloud.compressionLevel = it
+                compression = it
+            },
+            label = { it.toString() },
+        )
     }
     acting.Questions()
     if (keeping) {

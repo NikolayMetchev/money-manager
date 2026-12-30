@@ -72,6 +72,9 @@ kmp_test(
         "//test/utils/credentialvault",
         "//test/app/remotestorage",
         "//app/tasks",
+        "//app/ui/components",
+        "//utils/compose/filePicker",
+        "@maven_kmp//:androidx_compose_runtime",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

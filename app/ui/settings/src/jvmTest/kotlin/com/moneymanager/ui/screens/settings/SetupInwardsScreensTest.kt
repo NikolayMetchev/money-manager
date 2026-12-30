@@ -1,5 +1,6 @@
 package com.moneymanager.ui.screens.settings
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
+import com.moneymanager.compose.filepicker.FilePickerResult
 import com.moneymanager.credentialvault.testing.unlockedCredentialVault
 import com.moneymanager.localsettings.LocalSettings
 import com.moneymanager.presenter.core.DeviceMemory
@@ -24,10 +26,12 @@ import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
 import com.moneymanager.test.database.onTestDevice
 import com.moneymanager.test.database.withTestLedger
+import com.moneymanager.ui.components.MoneyTheme
 import com.moneymanager.ui.foundation.AppFrame
 import com.moneymanager.ui.screens.why.EntityEvidence
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.time.Instant
 
 private val AT = Instant.parse("2026-12-20T00:00:00Z")
@@ -143,12 +147,38 @@ class SetupInwardsScreensTest {
             // The list behind may have a connection of the same name, and the dialog is on top of it.
             onAllNodes(hasText(provider.strategy) and hasClickAction()).onLast().performClick()
             shows("Name of the connection")
+            shows("From a file…")
             onAllNodes(hasSetTextAction()).onLast().performTextInput("test-token")
             onAllNodes(hasText("Add") and hasClickAction()).onLast().performClick()
             shows("Not downloaded yet")
             choose("Not downloaded yet")
             shows("Replace the secrets")
             shows("Nothing has been downloaded yet")
+            choose("Replace the secrets")
+            shows("From a file…")
+        }
+
+    @Test
+    fun `a picked key file fills the secret field and names the file`() =
+        runComposeUiTest {
+            val secret = mutableStateOf("previous value")
+            val contents = "test-key\nsecond line\n"
+            var picked: FilePickerResult? = null
+            setContent {
+                MoneyTheme {
+                    SecretField("Private key", secret.value, rememberPicker = { onPicked -> { onPicked(picked) } }) {
+                        secret.value = it
+                    }
+                }
+            }
+            choose("From a file…")
+            runOnIdle {
+                assertEquals("previous value", secret.value)
+                picked = FilePickerResult("key.pem", contents)
+            }
+            choose("From a file…")
+            shows("Loaded from key.pem")
+            runOnIdle { assertEquals(contents, secret.value) }
         }
 
     @Test
