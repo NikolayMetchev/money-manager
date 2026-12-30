@@ -394,18 +394,25 @@ class ToDoPagesTest : ToDoWorld() {
             database.import(
                 statement(
                     "Current",
-                    listOf("-10", "-20", "-30").map { own("Current", it) + claimed("Jo Bloggs", it.removePrefix("-")) },
-                    days = listOf(1, 2, 3),
+                    listOf("-10", "-20", "-20", "-30").map { own("Current", it) + claimed("Jo Bloggs", it.removePrefix("-")) },
+                    days = listOf(1, 2, 2, 3),
                 ),
             )
-            // The first of them arrives in an account whose own statement is read, which says whose it was.
-            database.import(statement("Saver", listOf(own("Saver", "10") + claimed("Current", "-10")), days = listOf(1)))
+            // Two of them arrive in an account whose own statement is read, which says whose they were. Its one amount of the
+            // second day still ticks the other payment of that amount.
+            database.import(
+                statement(
+                    "Saver",
+                    listOf(own("Saver", "10") + claimed("Current", "-10"), own("Saver", "20") + claimed("Current", "-20")),
+                    days = listOf(1, 2),
+                ),
+            )
             val page = pages.only()
             assertEquals("Which account is Jo Bloggs?", page.title)
             val split = assertNotNull(page.split)
             assertTrue(split.open)
             assertEquals(listOf("-20", "-30"), split.lines.map { it.amount.number.replace('−', '-') })
-            assertEquals(setOf("Paid from Current"), split.groups.map { it.label }.toSet())
+            assertEquals(setOf("Also in Saver the same day", "Paid from Current"), split.groups.map { it.label }.toSet())
 
             assertNull(pages.splitAnswer(split, emptySet(), split.accounts.first()))
             val given = assertNotNull(pages.splitAnswer(split, setOf(split.lines.first().line), null, "Joint"))
