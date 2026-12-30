@@ -48,7 +48,6 @@ internal fun Pairs(
     pages: ToDoPages,
     page: QuestionPage,
     pairs: List<PairLine>,
-    enabled: Boolean,
     save: (Answer) -> Unit,
 ) {
     var off by remember(page.ref) { mutableStateOf(emptySet<List<Long>>()) }
@@ -66,8 +65,8 @@ internal fun Pairs(
         val ticked = pairs.indices.filterTo(mutableSetOf()) { pairs[it].records !in off }
         val yes = pages.pairsAnswer(pairs, ticked)
         Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(16.dp)) {
-            PrimaryButton(PageAction(yes?.label ?: "Yes", yes != null && enabled, writes = true) { yes?.let(save) })
-            TextAction(PageAction("No, none of them is", enabled, writes = true) { save(pages.noPairs(pairs)) })
+            PrimaryButton(PageAction(yes?.label ?: "Yes", yes != null, writes = true) { yes?.let(save) })
+            TextAction(PageAction("No, none of them is", writes = true) { save(pages.noPairs(pairs)) })
         }
     }
 }
