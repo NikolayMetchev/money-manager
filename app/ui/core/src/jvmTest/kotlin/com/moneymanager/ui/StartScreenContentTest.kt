@@ -51,6 +51,8 @@ class StartScreenContentTest {
             val review = assertNotNull(app.databases.rulesReview.value)
             var readyCalls = 0
             var reviewAtHandoff: RulesReview? = null
+            var statusAtHandoff = emptyList<String>()
+            val startupStatuses = mutableListOf<String>()
             runComposeUiTest {
                 fun see(text: String) = waitUntil(timeoutMillis = SLOW) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
@@ -61,13 +63,19 @@ class StartScreenContentTest {
                         onReady = {
                             readyCalls++
                             reviewAtHandoff = app.databases.rulesReview.value
+                            statusAtHandoff = startupStatuses.toList()
                         },
+                        onStartupStatus = { startupStatuses.add(it) },
                     )
                 }
                 see("Money Manager has improved")
                 runOnIdle {
                     assertEquals(1, readyCalls)
                     assertEquals(review, reviewAtHandoff)
+                    assertEquals(
+                        listOf("Preparing the database session…", "Displaying the first screen…"),
+                        statusAtHandoff,
+                    )
                 }
                 onNodeWithText("To do").assertIsSelected()
                 onNodeWithText("Accounts").assertIsNotEnabled()

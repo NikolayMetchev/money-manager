@@ -101,7 +101,9 @@ class ToDoPages(
 
     /** The number on the icon. */
     suspend fun number(people: Set<Long>): Int =
-        shownTo(queries.questions(today()), people).count { it.putOffUntil == null && it.part != ToDoPart.WORTH_A_LOOK }
+        withContext(ioDispatcher) {
+            shownTo(queries.questions(today()), people).count { it.putOffUntil == null && it.part != ToDoPart.WORTH_A_LOOK }
+        }
 
     /** The first question about one of the records of a transaction, if there is one. */
     suspend fun aboutTransaction(transaction: Long): QuestionPageRef? =
