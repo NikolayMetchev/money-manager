@@ -110,5 +110,7 @@ class FilePickerResultTest {
         assertEquals(here, same)
         assertEquals(here.hashCode(), same.hashCode())
         assertNotEquals(here, elsewhere)
+        assertEquals("/statements/may.csv", here.location)
+        assertEquals("may.csv", BinaryFilePickerResult("may.csv", byteArrayOf(1)).location)
     }
 }

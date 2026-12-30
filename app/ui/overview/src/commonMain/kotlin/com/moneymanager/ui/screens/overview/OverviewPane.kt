@@ -61,7 +61,7 @@ internal fun PaneScope.OverviewPane(
     val files =
         rememberMultipleBinaryFilePicker(listOf("*/*")) { picked ->
             if (picked.isNotEmpty()) {
-                runs.addFiles(picked.map { SourceFile(it.path ?: it.fileName, it.bytes) })
+                runs.addFiles(picked.map { SourceFile(it.location, it.bytes) })
                 open(ReportRef)
             }
         }

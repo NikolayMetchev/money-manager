@@ -42,7 +42,7 @@ class Reviews internal constructor(
         enqueue(title) { ref, entry -> showEdit(ref, entry, request(), request, onSaved) }
     }
 
-    private suspend fun showEdit(
+    private fun showEdit(
         ref: ReviewRef,
         entry: ReviewEntry,
         outcome: SaveOutcome<Preview>,

@@ -29,6 +29,9 @@ data class BinaryFilePickerResult(
     val lastModified: Instant? = null,
     val path: String? = null,
 ) {
+    /** Where the file is, if the platform says: else only its name. */
+    val location: String get() = path ?: fileName
+
     override fun equals(other: Any?): Boolean =
         this === other ||
             (

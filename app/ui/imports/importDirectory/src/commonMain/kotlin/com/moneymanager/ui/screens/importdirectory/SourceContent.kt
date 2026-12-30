@@ -128,7 +128,7 @@ internal fun PaneScope.requestsContent(
                     named = true,
                 ) {}
             }
-            if (open) requestDetails(request, index.toString())
+            if (open) requestDetails(request, index.toString())()
         }
     }
 }
@@ -144,18 +144,19 @@ internal fun PaneScope.RequestPage(
             DetailPage("This request is gone", back = back)
         } else {
             DetailPage(request.title, facts = listOfNotNull(ref.path?.let { "Response item $it" }), back = back) {
-                requestDetails(request, "saved")
+                requestDetails(request, "saved")()
             }
         }
     }
 }
 
-private fun LazyListScope.requestDetails(
+private fun requestDetails(
     request: RequestLine,
     key: String,
-) {
-    item("about $key") { Words(request.about, style = Theme.type.small, color = Theme.colours.quiet) }
-    items(request.headers.size) { Words(request.headers[it], style = Theme.type.small, color = Theme.colours.quiet) }
-    if (request.answer.isEmpty()) item("not kept $key") { Words("The answer isn't kept") }
-    items(request.answer.size) { Words(request.answer[it], style = Theme.type.small) }
-}
+): LazyListScope.() -> Unit =
+    {
+        item("about $key") { Words(request.about, style = Theme.type.small, color = Theme.colours.quiet) }
+        items(request.headers.size) { Words(request.headers[it], style = Theme.type.small, color = Theme.colours.quiet) }
+        if (request.answer.isEmpty()) item("not kept $key") { Words("The answer isn't kept") }
+        items(request.answer.size) { Words(request.answer[it], style = Theme.type.small) }
+    }

@@ -63,10 +63,10 @@ internal fun PaneScope.ReportPage(
                 .collectAsState()
                 .value[review]
         }
-    val state = if (review == null) runs.state.collectAsState().value else entry?.state ?: RunState.Idle
+    val run = if (review == null) runs.state.collectAsState().value else entry?.state ?: RunState.Idle
     CredentialsPrompt(vault)
     PageColumn {
-        when (val run = state) {
+        when (run) {
             RunState.Idle -> {
                 PageHeading("What this will do", back = back)
                 Empty(if (review == null) "Nothing is being added" else "This review is no longer waiting")
