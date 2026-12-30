@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +24,7 @@ import com.moneymanager.presenter.todo.FileChoice
 import com.moneymanager.presenter.todo.PairLine
 import com.moneymanager.presenter.todo.PutOff
 import com.moneymanager.presenter.todo.QuestionPage
+import com.moneymanager.presenter.todo.SplitForm
 import com.moneymanager.presenter.todo.ToDoPages
 import com.moneymanager.presenter.todo.scope
 import com.moneymanager.ui.components.DateInput
@@ -66,6 +68,68 @@ internal fun Pairs(
             PrimaryButton(PageAction(yes?.label ?: "Yes", yes != null, writes = true) { yes?.let(save) })
             TextAction(PageAction("No, none of them is", writes = true) { save(pages.noPairs(pairs)) })
         }
+    }
+}
+
+/** How many payments of a split are listed at first, and how many more each time. */
+private const val SPLIT = 50
+
+/** Some of the payments of one name, which are given to an account while the others stay in the question. */
+@Composable
+internal fun SplitPayments(
+    pages: ToDoPages,
+    page: QuestionPage,
+    split: SplitForm,
+    busy: Boolean,
+    save: (Answer, List<Long?>) -> Unit,
+) {
+    var open by rememberSaveable(page.ref.toString()) { mutableStateOf(split.open) }
+    if (!open) {
+        TextAction(PageAction("Only some of these are one account …", writes = true) { open = true })
+        return
+    }
+    var ticked by remember(page.ref) { mutableStateOf(emptySet<Long>()) }
+    var shown by remember(page.ref) { mutableStateOf(SPLIT) }
+    // One with no id isn't in the app yet, and is made.
+    var account by remember(page.ref) { mutableStateOf<Pair<Long?, String>?>(null) }
+    Column(Modifier.padding(top = 14.dp), Arrangement.spacedBy(2.dp)) {
+        Words("Give some of them to an account. The others stay here.")
+        for (group in split.groups) {
+            TickBox(
+                "${group.label} (${group.lines.size})",
+                ticked.containsAll(group.lines),
+                { on -> ticked = if (on) ticked + group.lines else ticked - group.lines },
+                writes = true,
+            )
+        }
+        for (line in split.lines.take(shown)) {
+            TickBox(
+                "${line.date}  ·  ${line.amount.number} ${line.amount.asset}  ·  ${line.words}",
+                line.line in ticked,
+                { on -> ticked = if (on) ticked + line.line else ticked - line.line },
+                writes = true,
+            )
+        }
+        if (split.lines.size > shown) TextAction(PageAction("Show more of ${split.lines.size - shown}") { shown += SPLIT })
+        Picker("Those ticked are", account?.second.orEmpty(), { query ->
+            val typed = query.trim()
+            val new = typed.isNotEmpty() && split.accounts.none { it.name.equals(typed, ignoreCase = true) }
+            PickerRows(
+                split.accounts.filter { it.name.contains(typed, ignoreCase = true) }.map { pick ->
+                    PickerRow(pick.name) { account = pick.id to pick.name }
+                },
+                if (new) listOf(PickerRow("+ New account: $typed") { account = null to typed }) else emptyList(),
+            )
+        }, placeholder = "Type to search, or the name of a new account")
+        val chosen = account
+        val pick = split.accounts.firstOrNull { it.id == chosen?.first }
+        val answer = pages.splitAnswer(split, ticked, pick, chosen?.second.orEmpty())
+        PrimaryButton(
+            PageAction(answer?.label ?: "Give them to this account", answer != null && !busy, writes = true) {
+                answer?.let { save(it, split.lines.filter { line -> line.line in ticked }.map { line -> line.transaction }) }
+            },
+            Modifier.padding(top = 8.dp),
+        )
     }
 }
 

@@ -381,6 +381,51 @@ class ToDoPagesTest : ToDoWorld() {
         }
 
     @Test
+    fun `some payments of a name go to one account and the rest are still asked about`() =
+        ledger { database, pages ->
+            database
+                .applyRequest(
+                    ImportRequest(
+                        time = time(),
+                        edits =
+                            listOf(EntityKind.PERSON, EntityKind.ACCOUNT, EntityKind.ACCOUNT).map { Edit.Create(it, "Jo Bloggs") },
+                    ),
+                ).requireSaved()
+            database.import(
+                statement(
+                    "Current",
+                    listOf("-10", "-20", "-20", "-30").map { own("Current", it) + claimed("Jo Bloggs", it.removePrefix("-")) },
+                    days = listOf(1, 2, 2, 3),
+                ),
+            )
+            // Two of them arrive in an account whose own statement is read, which says whose they were. Its one amount of the
+            // second day still ticks the other payment of that amount.
+            database.import(
+                statement(
+                    "Saver",
+                    listOf(own("Saver", "10") + claimed("Current", "-10"), own("Saver", "20") + claimed("Current", "-20")),
+                    days = listOf(1, 2),
+                ),
+            )
+            val page = pages.only()
+            assertEquals("Which account is Jo Bloggs?", page.title)
+            val split = assertNotNull(page.split)
+            assertTrue(split.open)
+            assertEquals(listOf("-20", "-30"), split.lines.map { it.amount.number.replace('−', '-') })
+            assertEquals(setOf("Also in Saver the same day", "Paid from Current"), split.groups.map { it.label }.toSet())
+
+            assertNull(pages.splitAnswer(split, emptySet(), split.accounts.first()))
+            val given = assertNotNull(pages.splitAnswer(split, setOf(split.lines.first().line), null, "Joint"))
+            assertEquals("Give 1 payment to Joint", given.label)
+            pages.save(given, page)
+
+            val rest = pages.only()
+            assertEquals("Which account is Jo Bloggs?", rest.title)
+            assertEquals(1, rest.said.size)
+            assertNull(rest.split)
+        }
+
+    @Test
     fun `an account that isn't in the app is made with the card`() =
         ledger { database, pages ->
             generateSampleData(database, SampleSize(0), seed = 1, now = NOW)

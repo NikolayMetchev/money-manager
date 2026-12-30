@@ -27,6 +27,7 @@ import com.moneymanager.importer.suggestions
 import com.moneymanager.importer.unexplainedPay
 import com.moneymanager.importer.unreadableQuestion
 import com.moneymanager.observationmatcher.SuggestionKind
+import com.moneymanager.observationmatcher.nameKey
 import kotlinx.datetime.LocalDate
 import tech.mappie.api.ObjectMappie
 
@@ -250,6 +251,20 @@ class ToDoQueries(
             .awaitAsList()
             .filter { it.value_.equals(code, ignoreCase = true) }
             .mapTo(mutableSetOf()) { it.entity_id }
+
+    /** Whether [name] is one that a person goes by. Such a name often stands for more than one of their accounts. */
+    suspend fun isPersonName(name: String): Boolean {
+        val people =
+            database.read.queriesQueries
+                .everyPerson()
+                .awaitAsList()
+                .mapTo(mutableSetOf()) { it.id }
+        val key = nameKey(name)
+        return database.read.queriesQueries
+            .everyName()
+            .awaitAsList()
+            .any { it.entity_id in people && nameKey(it.name) == key }
+    }
 
     suspend fun assetLabels(): Map<Long, String> =
         database.read.queriesQueries

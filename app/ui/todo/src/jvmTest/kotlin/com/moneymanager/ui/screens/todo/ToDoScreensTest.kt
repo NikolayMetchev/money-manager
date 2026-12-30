@@ -1,5 +1,6 @@
 package com.moneymanager.ui.screens.todo
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -12,21 +13,45 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.folderAccountForPath
 import com.moneymanager.database.writer.write
 import com.moneymanager.domain.model.ACCOUNT_NOT_CHOSEN
+import com.moneymanager.domain.model.AccountRecord
+import com.moneymanager.domain.model.AssetIdentifier
+import com.moneymanager.domain.model.AssetRecord
+import com.moneymanager.domain.model.EventTime
+import com.moneymanager.domain.model.Fact
+import com.moneymanager.domain.model.ImportBatch
+import com.moneymanager.domain.model.ImportLine
+import com.moneymanager.domain.model.ImportRecord
+import com.moneymanager.domain.model.LineAccount
+import com.moneymanager.domain.model.Reading
+import com.moneymanager.domain.model.SourceKey
+import com.moneymanager.domain.model.SourceRow
+import com.moneymanager.domain.model.Standing
+import com.moneymanager.importengineapi.EntityKind
+import com.moneymanager.importengineapi.FileBatch
+import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importer.applyRequest
+import com.moneymanager.importer.createEntity
+import com.moneymanager.importer.requireSaved
 import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.imports.RunState
+import com.moneymanager.presenter.todo.ToDoPages
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
+import com.moneymanager.test.database.onTestDevice
 import com.moneymanager.test.di.withTestGraph
 import com.moneymanager.ui.foundation.AppFrame
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
 import kotlin.io.path.createDirectory
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.writeText
@@ -34,6 +59,7 @@ import kotlin.test.Test
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import com.moneymanager.domain.model.Place as SourcePlace
 
 private val NOW = Instant.parse("2026-12-20T00:00:00Z")
 
@@ -146,6 +172,89 @@ class ToDoScreensTest {
                 assertNull(database.folderAccountForPath(folder, "2026/statement1.csv"))
             }
         }
+    }
+
+    private fun splitting(
+        person: Boolean,
+        test: ComposeUiTest.(ToDoPages) -> Unit,
+    ) {
+        runBlocking {
+            withTestGraph(NOW) { database ->
+                database.nameOfTwoAccounts(person)
+                val pages = toDo
+                runComposeUiTest {
+                    setContent { AppFrame(listOf(ToDoScreens(pages, toDoSaves)), Place.TO_DO) }
+                    waitForText("Which account is Jo Bloggs?")
+                    onAllNodesWithText("Which account is Jo Bloggs?").onFirst().performClick()
+                    test(pages)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `some payments of a person's name are given to a new account`() =
+        splitting(person = true) { pages ->
+            scrollTo("Paid from statement.csv (55)")
+            onNodeWithText("Paid from statement.csv (55)").performClick()
+            scrollTo("Show more of 5")
+            onNodeWithText("Show more of 5").performClick()
+            scrollTo("Those ticked are")
+            onNode(hasSetTextAction() and hasContentDescription("Those ticked are")).performTextInput("Joint")
+            waitForText("+ New account: Joint")
+            onNodeWithText("+ New account: Joint").performClick()
+            scrollTo("Give 55 payments to Joint")
+            // It ends up at the very edge of the window, where a touch can miss it.
+            onNodeWithText("Give 55 payments to Joint").performSemanticsAction(SemanticsActions.OnClick)
+            // The save is made off the screen's own thread, so what it left is read rather than waited for on screen.
+            waitUntil(timeoutMillis = 30_000) {
+                runBlocking { pages.list(emptySet()).groups.flatMap { it.lines } }.none { it.title == "Which account is Jo Bloggs?" }
+            }
+        }
+
+    @Test
+    fun `a name that is nobody's is split only when asked`() =
+        splitting(person = false) {
+            scrollTo("Only some of these are one account …")
+            onNodeWithText("Only some of these are one account …").performClick()
+            waitForText("Give some of them to an account")
+        }
+
+    /** A name that two accounts have, with 55 payments to it, and a person of that name if [person]. */
+    private suspend fun LedgerDatabase.nameOfTwoAccounts(person: Boolean) {
+        val at = NOW.onTestDevice()
+        if (person) createEntity(EntityKind.PERSON, "Jo Bloggs", at)
+        repeat(2) { createEntity(EntityKind.ACCOUNT, "Jo Bloggs", at) }
+        val rows = (1..55).toList()
+
+        fun line(
+            account: String,
+            amount: Int,
+            row: Int,
+        ) = ImportLine(
+            Standing.Claimed,
+            LineAccount.Reported(AccountRecord(listOf(Fact(account)), emptyList())),
+            AssetRecord(identifiers = listOf(Fact(AssetIdentifier.CurrencyCode("GBP")))),
+            BigDecimal(amount.toString()),
+            setOf(SourceRow(0, row)),
+            listOf(SourcePlace.Cell(0, row, 0)),
+        )
+        val records =
+            rows.map {
+                ImportRecord(
+                    EventTime.DateOnly(LocalDate(2026, 11, 1)),
+                    "Movement $it",
+                    lines = listOf(line("Current", -it, it), line("Jo Bloggs", it, it)),
+                )
+            }
+        val file =
+            FileBatch(
+                "statement.csv",
+                rows.associate { SourceRow(0, it) to listOf("Movement $it") },
+                ImportBatch(SourceKey("statement"), producedAt = NOW, reading = Reading("Bank"), records = records),
+                "statement".encodeToByteArray(),
+            )
+        applyRequest(ImportRequest(listOf(file), at)).requireSaved()
     }
 
     private suspend fun LedgerDatabase.filesWithNoAccount(names: List<String>): Long {

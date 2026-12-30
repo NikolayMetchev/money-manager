@@ -626,7 +626,8 @@ LEFT JOIN record_line_asset ON record_line_asset.record_line_id = record_line.id
 LEFT JOIN asset ON asset.id = record_line_asset.asset_id
 WHERE record_line.record_id IN ? ORDER BY record_line.record_id, record_line.position;
 
--- A line whose source names an account that several could be, or none for certain.
+-- A line whose source names an account that several could be, or none for certain. A claim of a counted record that
+-- supports no leg was met by another statement, which says which account it is, so nobody is asked about it.
 unrecognisedLines:
 SELECT record_line.id, record_line.record_id, record_line.account, source_institution.institution
 FROM record_line_account_record
@@ -634,8 +635,17 @@ JOIN record_line ON record_line.id = record_line_account_record.record_line_id
 LEFT JOIN record_line_account ON record_line_account.record_line_id = record_line.id
 LEFT JOIN source_institution ON source_institution.source_id = record_line.source_id
 WHERE record_line_account.record_line_id IS NULL
+    AND NOT EXISTS (
+        SELECT 1 FROM decision_account
+        JOIN decision_in_force ON decision_in_force.decision_id = decision_account.decision_id
+        WHERE decision_account.record_line_id = record_line.id
+    )
     AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = record_line.source_id)
     AND NOT EXISTS (SELECT 1 FROM source_comparison WHERE source_comparison.source_id = record_line.source_id)
+    AND (
+        NOT EXISTS (SELECT 1 FROM transaction_record_match WHERE transaction_record_match.record_id = record_line.record_id)
+        OR EXISTS (SELECT 1 FROM record_line_match WHERE record_line_match.line_id = record_line.id)
+    )
 ORDER BY record_line.id;
 
 -- The card digits that those lines report.
