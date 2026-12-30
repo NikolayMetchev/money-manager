@@ -2,6 +2,7 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 load("//bazel/kmp/constants:constants.bzl", "kotlin_constants")
 
 # gazelle:kmp_generate true
+# gazelle:kmp_keep_dep //app/db/read/ledger jvmTest
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_export @maven_kmp//:kotlinx_io_core
 # gazelle:kmp_generated_srcs :generated_version
@@ -59,8 +60,10 @@ kmp_test(
         "@maven_kmp//:sqldelight_async_extensions",
         "//test/app/di",
         "@maven_kmp//:kotlinx_coroutines_core",
+        "//app/db/read/ledger",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    keep_deps = ["//app/db/read/ledger"],
     native_targets = [
         "linuxArm64",
         "linuxX64",

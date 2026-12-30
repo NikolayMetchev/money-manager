@@ -1,6 +1,12 @@
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
+# gazelle:kmp_keep_dep //app/db/read/decisions jvmTest
+# gazelle:kmp_keep_dep //app/db/read/ledger jvmTest
+# gazelle:kmp_keep_dep //app/db/read/decisions
+# gazelle:kmp_keep_dep //app/db/read/entities
+# gazelle:kmp_keep_dep //app/db/read/ledger
+# gazelle:kmp_keep_dep //app/db/read/sources
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_export //app/db/core
 # gazelle:kmp_export //app/importer
@@ -15,6 +21,12 @@ kmp_library(
     name = "query",
     android = True,
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
+    keep_deps = [
+        "//app/db/read/decisions",
+        "//app/db/read/entities",
+        "//app/db/read/ledger",
+        "//app/db/read/sources",
+    ],
     native_targets = [
         "linuxArm64",
         "linuxX64",
@@ -35,6 +47,7 @@ kmp_library(
         "//utils/bigdecimal",
     ],
     deps = [
+        "//app/db/read/decisions",
         "//app/db/read/entities",
         "//app/db/read/ledger",
         "//app/db/read/sources",
@@ -70,9 +83,15 @@ kmp_test(
         "//app/db/schema",
         "//app/db/repository",
         "//app/db/writer:writer_for_tests",
+        "//app/db/read/decisions",
+        "//app/db/read/ledger",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
-    keep_deps = ["@maven_kmp//:sqldelight_sqlite_driver"],
+    keep_deps = [
+        "@maven_kmp//:sqldelight_sqlite_driver",
+        "//app/db/read/decisions",
+        "//app/db/read/ledger",
+    ],
     native_targets = [
         "linuxArm64",
         "linuxX64",

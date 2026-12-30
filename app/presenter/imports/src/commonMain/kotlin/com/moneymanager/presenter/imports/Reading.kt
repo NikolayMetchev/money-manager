@@ -1,6 +1,5 @@
 package com.moneymanager.presenter.imports
 
-import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.coroutines.runCatchingCancellable
@@ -19,6 +18,7 @@ import com.moneymanager.importdirectory.pdfText
 import com.moneymanager.query.SourceItem
 import com.moneymanager.query.SourceKind
 import com.moneymanager.query.SourceList
+import com.moneymanager.query.SourceQueries
 import com.moneymanager.query.SourceState
 import com.moneymanager.strategycatalog.StrategyFiles
 import kotlinx.coroutines.withContext
@@ -89,9 +89,8 @@ internal class UnreadFiles(
     }
 
     private suspend fun file(source: SourceItem): SourceFile? =
-        database.read.filesQueries
+        SourceQueries(database)
             .originalFile(source.id)
-            .awaitAsOneOrNull()
             ?.let { SourceFile(source.name, it) }
 
     private suspend fun reading(
@@ -132,7 +131,7 @@ internal suspend fun LedgerDatabase.typingOf(
     source: SourceItem,
     typed: Map<Int, List<String>>,
 ): Typing? {
-    val bytes = read.filesQueries.originalFile(source.id).awaitAsOneOrNull() ?: return null
+    val bytes = SourceQueries(this).originalFile(source.id) ?: return null
     val read = withContext(ioDispatcher) { pdfText(source.id, source.name, bytes) }
     val length = maxOf(read.size, (typed.keys.maxOrNull() ?: -1) + 1, 1)
     return Typing(source.name, List(length) { typed[it] ?: read.getOrNull(it).orEmpty() }, typed.keys)

@@ -1,6 +1,5 @@
 package com.moneymanager.presenter.why
 
-import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.coroutines.runCatchingCancellable
@@ -40,6 +39,7 @@ import com.moneymanager.query.RecordDetail
 import com.moneymanager.query.RowAt
 import com.moneymanager.query.RowPosition
 import com.moneymanager.query.SourceAct
+import com.moneymanager.query.SourceQueries
 import com.moneymanager.query.SourceRowEntry
 import com.moneymanager.query.TransactionDetail
 import com.moneymanager.query.WholeVersion
@@ -166,12 +166,7 @@ class WhyPages(
     ): PdfPlace? = pdfs.place(source, at.sheet, at.row, used)
 
     /** What a kept file is called. */
-    suspend fun pdfName(source: Long): String =
-        database.read.payPagesQueries
-            .paySourceName(source)
-            .awaitAsOneOrNull()
-            ?.name
-            .orEmpty()
+    suspend fun pdfName(source: Long): String = SourceQueries(database).sourceName(source)
 
     /** How many pages were read of a file, and the page at `index`, counted from 0, with its text. */
     suspend fun pdfPages(source: Long): Int = pdfs.pageCount(source)

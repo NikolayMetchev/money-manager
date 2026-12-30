@@ -1,6 +1,5 @@
 package com.moneymanager.presenter.history
 
-import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.repository.repositories
 import com.moneymanager.domain.model.accounts.AccountKey
@@ -8,6 +7,7 @@ import com.moneymanager.presenter.parts.monthText
 import com.moneymanager.query.ChangeFacts
 import com.moneymanager.query.ChangeFilter
 import com.moneymanager.query.ChangeQueries
+import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.SourceQueries
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -71,9 +71,8 @@ class HistoryPages(
                     .filterNot { it.id in goneIds }
                     .sortedBy { it.name.lowercase() },
             categories =
-                database.read.categoriesQueries
+                SetupQueries(database)
                     .activeCategories()
-                    .awaitAsList()
                     .map { Pick(it.id, it.name) },
             gone = gone.sortedBy { it.name.lowercase() },
             goneCategories = queries.removedCategories().map { Pick(it.first, it.second) },

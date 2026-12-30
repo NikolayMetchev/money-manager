@@ -1,6 +1,7 @@
 package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
@@ -50,6 +51,11 @@ data class UncountedRecord(
 class CheckQueries(
     private val database: LedgerDatabase,
 ) {
+    suspend fun mark(): String =
+        database.read.ledgerQueries
+            .mark()
+            .awaitAsOne()
+
     suspend fun statementBalances(): List<BalanceCheck> = database.checkAllBalances()
 
     /** For an account's own page. */

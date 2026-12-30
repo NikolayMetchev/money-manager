@@ -119,6 +119,7 @@ class QuerySpeedTest {
                 driver.statements.clear()
                 pages(database, ledger, driver)
                 everything(database)
+                supportingReads(database, ledger)
             }
         }
 
@@ -303,10 +304,76 @@ class QuerySpeedTest {
         timed("orders", Limits.PART) { OrderQueries(database).orders(account) }
     }
 
+    private suspend fun supportingReads(
+        database: LedgerDatabase,
+        ledger: Filled,
+    ) {
+        val accounts = AccountsQueries(database)
+        timed("account names and aliases", Limits.PART) {
+            accounts.accountNames()
+            accounts.accountAliases()
+        }
+        timed("unexplained and through payments", Limits.EVERYTHING) {
+            accounts.unlinkedLegs(ledger.payee.name)
+            accounts.unlinkedRecords(ledger.payee.name)
+            accounts.throughCount(ledger.account.id)
+            accounts.setAsideCount(ledger.account.id)
+        }
+        val setup = SetupQueries(database)
+        timed("setup choices", Limits.PART) {
+            setup.favouritePeople()
+            setup.mergedPeople()
+            setup.activeCategories()
+            setup.holidayCalendars()
+            setup.calendarId("UK")
+            setup.entityName(ledger.account.id)
+        }
+        val descriptions = TransactionQueries(database)
+        timed("record links and descriptions", Limits.PART) {
+            descriptions.recordTransaction(1)
+            descriptions.recordDescriptions(listOf(1))
+        }
+        val toDo = ToDoQueries(database)
+        timed("answer choices", Limits.PART) {
+            toDo.lastAnswerAccount("A gap", ledger.account.id)
+            toDo.ownLinesOnDays(listOf("2025-01-01"))
+            toDo.entitiesWithIdentifier("GBP")
+            toDo.assetLabels()
+            toDo.listedNear(listOf(ledger.account.id), "2025-01-01", "2025-01-03")
+        }
+        timed("check and undo markers", Limits.PART) {
+            CheckQueries(database).mark()
+            HistoryQueries(database).lastChange()
+        }
+        val strategy = StrategyQueries(database)
+        timed("strategy definitions and examples", Limits.PART) {
+            strategy.definition("Example")
+            strategy.strategyNames()
+            strategy.sourcesReadWithStrategy("Example")
+            strategy.chosenAccount(ledger.source)
+            strategy.ownLineAccounts(ledger.source)
+        }
+        val sources = SourceQueries(database)
+        timed("source and download details", Limits.PART) {
+            sources.name(ledger.source)
+            sources.sourceName(ledger.source)
+            sources.sourceKey(ledger.source)
+            sources.originalFile(ledger.source)
+            sources.comparisonName(ledger.source)
+            sources.outcomes(ledger.source)
+            sources.downloadConnection(ledger.source)
+            sources.downloadsForConnection(1)
+            sources.requestIds(ledger.source)
+            sources.keptDownload(ledger.source)
+            PayQueries(database).typedSource(1)
+        }
+    }
+
     private class Filled(
         val account: Account,
         val payee: Account,
         val pound: Asset,
+        val source: Long,
     )
 
     private suspend fun fill(database: LedgerDatabase): Filled =
@@ -359,7 +426,7 @@ class QuerySpeedTest {
                 if (index % PER_PAYSLIP == 0) payslip(database, record, date)
             }
             comparison(database, listOf(account) + payees, pound)
-            Filled(account, payees.first(), pound)
+            Filled(account, payees.first(), pound, source)
         }
 
     /** A comparison that has the first of our payments, each through its own accounts that it links by name. */

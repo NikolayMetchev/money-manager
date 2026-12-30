@@ -1,6 +1,5 @@
 package com.moneymanager.presenter.setup
 
-import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.database.Ledger
 import com.moneymanager.database.repository.repositories
 import com.moneymanager.domain.model.AssetKind
@@ -44,11 +43,7 @@ class PlacePages internal constructor(
     }
 
     /** The location that has [name], to open what was just added. */
-    suspend fun named(name: String): Long? =
-        database.read.settingsQueries
-            .calendarByName(name.trim())
-            .awaitAsOneOrNull()
-            ?.id
+    suspend fun named(name: String): Long? = queries.calendarId(name.trim())
 
     suspend fun remove(location: Long): SaveOutcome<Preview> = save(Edit.RemoveLocation(location))
 

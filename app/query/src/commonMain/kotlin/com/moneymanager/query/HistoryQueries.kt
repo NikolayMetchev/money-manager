@@ -1,6 +1,7 @@
 package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.database.LedgerDatabase
 
 data class ChangeSummary(
@@ -44,6 +45,11 @@ data class TransactionChange(
 class HistoryQueries(
     private val database: LedgerDatabase,
 ) {
+    suspend fun lastChange(): Long =
+        database.read.ledgerQueries
+            .lastChange()
+            .awaitAsOne()
+
     /**
      * Newest first, up to [limit] changes before the one with id [before]. Only those later than the one with id [after]:
      * what was done here since the copy in the cloud agreed.

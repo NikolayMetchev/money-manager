@@ -1,6 +1,5 @@
 package com.moneymanager.presenter.imports
 
-import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.apiimport.agree
 import com.moneymanager.apiimport.prepareDownloads
 import com.moneymanager.apiimporter.HttpTransport
@@ -167,9 +166,7 @@ class Runs(
             val found = checkNotNull(SourceQueries(database).overview(source)) { "The file is gone" }
             val bytes =
                 checkNotNull(
-                    database.read.filesQueries
-                        .originalFile(source)
-                        .awaitAsOneOrNull(),
+                    SourceQueries(database).originalFile(source),
                 ) { "The file isn't kept" }
             val chosen = AccountRecord(listOf(Fact(account)), emptyList())
             run.prepareFiles(scope, listOf(SourceFile(found.source.name, bytes, chosen)))

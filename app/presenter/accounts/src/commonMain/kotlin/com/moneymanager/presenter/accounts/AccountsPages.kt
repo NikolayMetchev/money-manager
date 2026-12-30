@@ -1,6 +1,5 @@
 package com.moneymanager.presenter.accounts
 
-import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.Ledger
@@ -22,6 +21,7 @@ import com.moneymanager.importer.suggestions
 import com.moneymanager.presenter.parts.Preview
 import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.todo.ToDoPages
+import com.moneymanager.query.AccountsQueries
 import com.moneymanager.query.CheckQueries
 import com.moneymanager.query.DetailQueries
 import com.moneymanager.query.OrderQueries
@@ -63,6 +63,7 @@ class AccountsPages(
 ) {
     val database = ledger.database
     internal val accounts = database.repositories.accounts
+    internal val accountReads = AccountsQueries(database)
     private val checks = CheckQueries(database)
     internal val details = DetailQueries(database)
     internal val transactions = TransactionQueries(database)
@@ -73,11 +74,7 @@ class AccountsPages(
 
     suspend fun list(people: Set<Long>): AccountList {
         val favourites =
-            database.read.queriesQueries
-                .everyPerson()
-                .awaitAsList()
-                .filter { it.favourite }
-                .mapTo(mutableSetOf()) { it.id }
+            setup.favouritePeople()
         return accountList(
             accounts.snapshot(),
             checks.statementBalances(),
@@ -93,9 +90,8 @@ class AccountsPages(
         val entry = accounts.account(id) ?: return null
         val account = (entry.account.key as AccountKey.Linked).id
         val names =
-            database.read.queriesQueries
-                .allAccountNames()
-                .awaitAsList()
+            accountReads
+                .accountNames()
                 .associate { it.id to it.name }
         val same =
             database
@@ -106,12 +102,7 @@ class AccountsPages(
                     names[if (suggestion.first == account) suggestion.second else suggestion.first]?.let { suggestion to it }
                 }
         val setAside =
-            database.read.accountPagesQueries
-                .setAsideOfAccount(account)
-                .awaitAsList()
-                .map { it.record }
-                .distinct()
-                .size
+            accountReads.setAsideCount(account)
         val before = named(BEFORE_FIRST_FILE)
         val read =
             AccountRead(
@@ -185,9 +176,7 @@ class AccountsPages(
     suspend fun choices(): Choices {
         val snapshot = accounts.snapshot()
         val calendars =
-            database.read.settingsQueries
-                .holidayCalendars()
-                .awaitAsList()
+            setup.holidayCalendars()
         return Choices(
             snapshot.people.map { Choice(it.id, it.name) }.sortedBy { it.name.lowercase() },
             snapshot.accounts.mapNotNull { entry ->
@@ -237,9 +226,8 @@ class AccountsPages(
 
     /** The account that has [name], to open what was just added. */
     suspend fun named(name: String): Long? =
-        database.read.queriesQueries
-            .allAccountNames()
-            .awaitAsList()
+        accountReads
+            .accountNames()
             .lastOrNull { it.name == name.trim() }
             ?.id
 

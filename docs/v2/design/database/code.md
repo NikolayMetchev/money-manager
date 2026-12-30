@@ -63,5 +63,12 @@ the engine ran on a copy, and marks the database changed, and opening, copying a
 | `app/db/repository` | Their implementations, over the read modules |
 | `app/db/di` | `Repositories`: the repositories over one database, as `LedgerDatabase.repositories` |
 
-Accounts, people, assets and categories are read this way. The other areas are still read straight from `read`, by
-`app/query` and the engine, and writing has no interfaces: what writes is the engine's own functions.
+Use the repositories for accounts, people, assets and categories when reading the shared domain models. Use
+`app/query` for page and command reads, including projections that combine those entities with ledger records or
+other areas. Query results use model types or types defined in `app/query`. Add a time limit in `QuerySpeedTest`
+for new page and command reads.
+
+`app/db/core` keeps the generated read modules as implementation dependencies. Modules that execute SQLDelight
+reads, such as `app/query`, the repositories and the import engine, declare those dependencies explicitly.
+Presenters and `mm` use the repository and query APIs. Test targets can depend on the read modules to inspect
+their fixtures.

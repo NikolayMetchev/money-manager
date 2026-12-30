@@ -1,10 +1,10 @@
 package com.moneymanager.presenter.imports
 
-import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.apiimporter.DownloadedItem
 import com.moneymanager.apiimporter.downloadedItems
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.query.RowFilter
+import com.moneymanager.query.SourceQueries
 import com.moneymanager.query.SourceSpot
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -26,36 +26,6 @@ data class ItemLine(
     val transaction: Long?,
     val unread: Boolean,
 )
-
-/** What became of one place in one response. */
-private class Outcomes(
-    val payments: Map<Pair<Long, String>, Long>,
-    val waiting: Map<Pair<Long, String>, String>,
-    val unread: Map<Pair<Long, String>, String>,
-    val orders: Set<Pair<Long, String>>,
-    val facts: Set<Pair<Long, String>>,
-)
-
-private suspend fun LedgerDatabase.outcomes(source: Long): Outcomes =
-    transactionWithResult {
-        val records = read.queriesQueries.itemPayments(source).awaitAsList()
-        Outcomes(
-            records.filter { it.transaction_id != 0L }.associate { (it.request_id to it.path) to it.transaction_id },
-            records.filter { it.set_aside.isNotEmpty() }.associate { (it.request_id to it.path) to it.set_aside },
-            read.queriesQueries
-                .itemsUnread(source)
-                .awaitAsList()
-                .associate { (it.request_id to it.path) to it.reason },
-            read.queriesQueries
-                .itemsThatAreOrders(source)
-                .awaitAsList()
-                .mapTo(mutableSetOf()) { it.request_id to it.json_path },
-            read.queriesQueries
-                .itemFacts(source)
-                .awaitAsList()
-                .mapTo(mutableSetOf()) { it.request_id to it.path },
-        )
-    }
 
 /** The places of [this] by the item that holds them: a place in an item is the item's, or a field of it. */
 private fun <T> Map<Pair<Long, String>, T>.byItem(items: Map<Long, Set<String>>): Map<Pair<Long, String>, T> =
@@ -86,9 +56,8 @@ internal suspend fun LedgerDatabase.itemIndex(
 
             is SourceSpot.Row -> {
                 val request =
-                    read.downloadsQueries
+                    SourceQueries(this)
                         .requestIds(source)
-                        .awaitAsList()
                         .getOrNull(spot.position.sheet.toInt())
                 val first = items.indexOfFirst { it.requestId == request }
                 val at = first + spot.position.row.toInt()
@@ -112,7 +81,7 @@ internal suspend fun LedgerDatabase.itemLines(
     val items = downloadedItems(source)
     if (items.isEmpty()) return emptyList()
     val places = items.groupBy({ it.requestId }, { it.path }).mapValues { it.value.toSet() }
-    val outcomes = outcomes(source)
+    val outcomes = SourceQueries(this).outcomes(source)
     val payments = outcomes.payments.byItem(places)
     val waiting = outcomes.waiting.byItem(places)
     val unread = outcomes.unread.byItem(places)

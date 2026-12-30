@@ -1,6 +1,5 @@
 package com.moneymanager.presenter.setup
 
-import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.apiimporter.Connection
 import com.moneymanager.apiimporter.Connections
 import com.moneymanager.apiimporter.connections
@@ -197,9 +196,7 @@ class ConnectionPages(
 
     private suspend fun downloads(id: Long): List<DownloadLine> {
         val sources =
-            database.read.strategiesQueries
-                .downloadsForConnection(id)
-                .awaitAsList()
+            SourceQueries(database).downloadsForConnection(id)
         val reader = SourceQueries(database)
         return sources
             .mapNotNull { source -> reader.overview(source)?.source }

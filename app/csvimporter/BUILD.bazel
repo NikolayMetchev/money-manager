@@ -1,6 +1,12 @@
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
+# gazelle:kmp_keep_dep //app/db/read/entities jvmTest
+# gazelle:kmp_keep_dep //app/db/read/sources jvmTest
+# gazelle:kmp_keep_dep //app/db/read/decisions jvmTest
+# gazelle:kmp_keep_dep //app/db/read/entities
+# gazelle:kmp_keep_dep //app/db/read/ledger jvmTest
+# gazelle:kmp_keep_dep //app/db/read/sources
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_export //app/model/rules
 # gazelle:kmp_export //utils/parsers/pdf
@@ -15,7 +21,11 @@ kmp_library(
     common_srcs = glob(["src/commonMain/kotlin/**/*.kt"]),
     jvm_deps = ["@maven_kmp//:org_xerial_sqlite_jdbc"],
     jvm_srcs = glob(["src/jvmMain/kotlin/**/*.kt"]),
-    keep_deps = ["//utils/sqlite3/web"],
+    keep_deps = [
+        "//utils/sqlite3/web",
+        "//app/db/read/entities",
+        "//app/db/read/sources",
+    ],
     native_deps = ["//utils/sqlite3"],
     native_srcs = glob(["src/nativeMain/kotlin/**/*.kt"]),
     native_targets = [
@@ -41,6 +51,8 @@ kmp_library(
     ],
     deps = [
         "//app/db/core",
+        "//app/db/read/entities",
+        "//app/db/read/sources",
         "//app/db/schema/sources",
         "//app/importengineapi",
         "//app/importfilesource/core",
@@ -94,9 +106,19 @@ kmp_test(
         "//app/db/writer:writer_for_tests",
         "//app/tasks",
         "//test/utils/parsers/pdf",
+        "//app/db/read/decisions",
+        "//app/db/read/ledger",
+        "//app/db/read/entities",
+        "//app/db/read/sources",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
-    keep_deps = ["@maven_kmp//:androidx_test_runner"],
+    keep_deps = [
+        "@maven_kmp//:androidx_test_runner",
+        "//app/db/read/decisions",
+        "//app/db/read/ledger",
+        "//app/db/read/entities",
+        "//app/db/read/sources",
+    ],
     native_srcs = glob(["src/nativeTest/kotlin/**/*.kt"]),
     native_targets = [
         "linuxArm64",

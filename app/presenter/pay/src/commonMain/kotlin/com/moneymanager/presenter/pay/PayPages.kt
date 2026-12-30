@@ -1,6 +1,5 @@
 package com.moneymanager.presenter.pay
 
-import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.csvimporter.FileReading
 import com.moneymanager.csvimporter.SourceFile
@@ -365,9 +364,8 @@ class PayPages(
 
     /** The source of [record], if a person typed it. */
     private suspend fun typedKey(record: Long): SourceKey? =
-        database.read.payPagesQueries
-            .payTypedSource(record)
-            .awaitAsOneOrNull()
+        pay
+            .typedSource(record)
             ?.let(::SourceKey)
 
     private suspend fun pageForms(

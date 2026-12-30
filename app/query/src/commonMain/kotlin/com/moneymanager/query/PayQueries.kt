@@ -33,6 +33,11 @@ private const val DAYS_PER_WEEK = 7
 class PayQueries(
     private val database: LedgerDatabase,
 ) {
+    suspend fun typedSource(record: Long): String? =
+        database.read.payPagesQueries
+            .payTypedSource(record)
+            .awaitAsOneOrNull()
+
     private suspend fun checks(): PayChecks = PayChecks(database.missingPayslips(), database.unexplainedPay(), database.checkAllTotals())
 
     /** Every job with its years, payslips, documents and problems, and the pensions. */

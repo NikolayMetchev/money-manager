@@ -39,7 +39,6 @@ kmp_library(
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:kotlinx_serialization_core",
-        "@maven_kmp//:sqldelight_async_extensions",
     ],
 )
 

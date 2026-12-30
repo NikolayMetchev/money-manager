@@ -1,7 +1,5 @@
 package com.moneymanager.presenter.checks
 
-import app.cash.sqldelight.async.coroutines.awaitAsList
-import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.Ledger
@@ -38,6 +36,7 @@ import com.moneymanager.presenter.transactions.FormLine
 import com.moneymanager.presenter.transactions.PaymentForm
 import com.moneymanager.presenter.why.SourcePlaceRef
 import com.moneymanager.presenter.why.consequences
+import com.moneymanager.query.AccountsQueries
 import com.moneymanager.query.CheckLeg
 import com.moneymanager.query.CheckQueries
 import com.moneymanager.query.PayQueries
@@ -85,9 +84,7 @@ class ChecksPages(
     /** The working out of all balances is kept until something is saved, so that asking for more of a page is quick. */
     private suspend fun statementBalances(): List<BalanceCheck> {
         val mark =
-            database.read.ledgerQueries
-                .mark()
-                .awaitAsOne()
+            queries.mark()
         balanceChecks?.takeIf { mark == balanceMark }?.let { return it }
         return queries.statementBalances().also {
             balanceChecks = it
@@ -97,9 +94,7 @@ class ChecksPages(
 
     private suspend fun report(name: String): ComparisonReport {
         val mark =
-            database.read.ledgerQueries
-                .mark()
-                .awaitAsOne()
+            queries.mark()
         if (mark != reportMark) {
             reports = emptyMap()
             reportMark = mark
@@ -288,9 +283,7 @@ class ChecksPages(
         return ComparisonRead(
             name,
             report,
-            database.read.queriesQueries.allAccountNames().let { query ->
-                query.awaitAsList().associate { it.id to it.name }
-            },
+            AccountsQueries(database).accountNames().associate { it.id to it.name },
             assets.associate { it.id to it.symbol },
             assets.associate { it.id to (it.decimals?.toInt() ?: 0) },
             shownAccounts(people),

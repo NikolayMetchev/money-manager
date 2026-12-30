@@ -1,13 +1,8 @@
 package com.moneymanager.presenter.todo
 
-import app.cash.sqldelight.Query
-import app.cash.sqldelight.async.coroutines.awaitAsList
-import app.cash.sqldelight.async.coroutines.awaitAsOne
-import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.DecisionKind
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.database.sql.read.ledger.AllAccountNames
 import com.moneymanager.domain.model.AccountIdentifier
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.GapKind
@@ -42,10 +37,12 @@ import com.moneymanager.presenter.transactions.Joins
 import com.moneymanager.presenter.transactions.OwnAmount
 import com.moneymanager.presenter.transactions.PaymentForm
 import com.moneymanager.presenter.why.SourcePlaceRef
+import com.moneymanager.query.NamedId
 import com.moneymanager.query.Question
 import com.moneymanager.query.QuestionLine
 import com.moneymanager.query.QuestionRecord
 import com.moneymanager.query.QuestionSubject
+import com.moneymanager.query.SourceQueries
 import com.moneymanager.query.ToDoQueries
 import com.moneymanager.query.periodName
 import com.moneymanager.regex.escapeRegex
@@ -69,8 +66,7 @@ private val QuestionSubject.lines: List<Long>
             else -> emptyList()
         }
 
-internal suspend fun accountPicks(names: Query<AllAccountNames>): List<Pick> =
-    names.awaitAsList().map { Pick(it.id, it.name) }.sortedBy { it.name.lowercase() }
+internal fun accountPicks(names: List<NamedId>): List<Pick> = names.map { Pick(it.id, it.name) }.sortedBy { it.name.lowercase() }
 
 /** What is read for one question, to say it and to offer its answers. */
 internal class PageContext(
@@ -82,6 +78,8 @@ internal class PageContext(
     private val database: LedgerDatabase,
     private val joining: Joining,
 ) {
+    private val queries = ToDoQueries(database)
+
     suspend fun page(
         question: Question,
         shown: List<QuestionRecord>,
@@ -173,9 +171,7 @@ internal class PageContext(
         payer: Long,
     ): Pick? {
         val last =
-            database.read.queriesQueries
-                .lastAnswerAccount(gap, payer)
-                .awaitAsOneOrNull() ?: return null
+            queries.lastAnswerAccount(gap, payer) ?: return null
         return accounts.firstOrNull { it.id == last }
     }
 
@@ -447,7 +443,7 @@ internal class PageContext(
         subject: QuestionSubject.Lost,
     ): QuestionPage {
         val was = subject.content.record
-        val candidates = ToDoQueries(database).records(database.lostDecisionCandidates(subject.decision, CANDIDATES))
+        val candidates = queries.records(database.lostDecisionCandidates(subject.decision, CANDIDATES))
         val decided = subject.content.decided.joinToString(", ") { decided(it.kind, it.value) }
         val answers =
             candidates.map { record ->
@@ -531,16 +527,14 @@ internal class PageContext(
             asking.mapTo(mutableSetOf()) { it.id }
         val dates = asked.map { it.first }.distinct()
         val rows =
-            database.read.queriesQueries
-                .ownLinesOnDays(dates)
-                .awaitAsList()
-        val theirs = rows.filter { it.record_id in askers }.mapTo(mutableSetOf()) { it.account_id }
+            queries.ownLinesOnDays(dates)
+        val theirs = rows.filter { it.record in askers }.mapTo(mutableSetOf()) { it.account }
         val own =
             rows
-                .filter { it.account_id !in theirs }
-                .groupBy { Triple(it.event_date, it.asset_id, BigDecimal(it.amount).toString()) }
+                .filter { it.account !in theirs }
+                .groupBy { Triple(it.date, it.asset, BigDecimal(it.amount).toString()) }
         return asked
-            .flatMap { [date, line] -> own[Triple(date, line.asset, line.amount.toString())].orEmpty().map { it.account_id }.distinct() }
+            .flatMap { [date, line] -> own[Triple(date, line.asset, line.amount.toString())].orEmpty().map { it.account }.distinct() }
             .groupingBy { it }
             .eachCount()
     }
@@ -550,19 +544,10 @@ internal class PageContext(
         subject: QuestionSubject.WhichAsset,
     ): QuestionPage {
         val having =
-            database.read.queriesQueries
-                .everyIdentifier()
-                .awaitAsList()
-                .filter { it.value_.equals(subject.code, ignoreCase = true) }
-                .map { it.entity_id }
-                .toSet()
+            queries.entitiesWithIdentifier(subject.code)
         val provider = subject.providerCode
         // By name as well, as assets that share a code are shown alike.
-        val named =
-            database.read.queriesQueries
-                .everyAsset()
-                .awaitAsList()
-                .associate { it.id to if (it.name == it.symbol) it.symbol else "${it.name} (${it.symbol})" }
+        val named = queries.assetLabels()
         val answers =
             assets.sortedByDescending { it.id in having || it.name.equals(subject.code, ignoreCase = true) }.map { asset ->
                 val institution = subject.institution
@@ -606,14 +591,12 @@ internal class PageContext(
         val missing = subject.missing
         val typed = records.firstOrNull { it.id == missing.record } ?: return page
         val amount = typed.lines.firstOrNull { it.account == missing.account }?.amount ?: BigDecimal.ZERO
-        val queries = ToDoQueries(database)
         val near =
-            database.read.queriesQueries
-                .listedNear(
-                    listOf(missing.account),
-                    missing.date.minus(DatePeriod(days = NEAR_DAYS)).toString(),
-                    missing.date.plus(DatePeriod(days = NEAR_DAYS)).toString(),
-                ).awaitAsList()
+            queries.listedNear(
+                listOf(missing.account),
+                missing.date.minus(DatePeriod(days = NEAR_DAYS)).toString(),
+                missing.date.plus(DatePeriod(days = NEAR_DAYS)).toString(),
+            )
         val candidates =
             queries
                 .records(near)
@@ -633,9 +616,7 @@ internal class PageContext(
             }
         val key =
             SourceKey(
-                database.read.sourceLifecycleQueries
-                    .sourceKey(typed.source)
-                    .awaitAsOne(),
+                SourceQueries(database).sourceKey(typed.source),
             )
         return page.copy(
             intro = "A statement of ${subject.account} for that day was read after you typed it, and doesn't list it.",

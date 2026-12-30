@@ -230,6 +230,42 @@ private object QuestionLineMapper : ObjectMappie<QuestionLines, QuestionLine>() 
 class ToDoQueries(
     private val database: LedgerDatabase,
 ) {
+    suspend fun lastAnswerAccount(
+        gap: String,
+        payer: Long,
+    ): Long? =
+        database.read.queriesQueries
+            .lastAnswerAccount(gap, payer)
+            .awaitAsOneOrNull()
+
+    suspend fun ownLinesOnDays(dates: Collection<String>): List<OwnLine> =
+        database.read.queriesQueries
+            .ownLinesOnDays(dates)
+            .awaitAsList()
+            .map { OwnLine(it.account_id, it.asset_id, it.amount, it.event_date, it.record_id) }
+
+    suspend fun entitiesWithIdentifier(code: String): Set<Long> =
+        database.read.queriesQueries
+            .everyIdentifier()
+            .awaitAsList()
+            .filter { it.value_.equals(code, ignoreCase = true) }
+            .mapTo(mutableSetOf()) { it.entity_id }
+
+    suspend fun assetLabels(): Map<Long, String> =
+        database.read.queriesQueries
+            .everyAsset()
+            .awaitAsList()
+            .associate { it.id to if (it.name == it.symbol) it.symbol else "${it.name} (${it.symbol})" }
+
+    suspend fun listedNear(
+        accounts: Collection<Long>,
+        from: String,
+        to: String,
+    ): List<Long> =
+        database.read.queriesQueries
+            .listedNear(accounts, from, to)
+            .awaitAsList()
+
     private val sources = SourceQueries(database)
 
     /**
@@ -701,3 +737,11 @@ class ToDoQueries(
             }
     }
 }
+
+data class OwnLine(
+    val account: Long,
+    val asset: Long,
+    val amount: String,
+    val date: String,
+    val record: Long,
+)

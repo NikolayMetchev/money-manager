@@ -1,6 +1,7 @@
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
+# gazelle:kmp_keep_dep //app/db/read/ledger jvmTest
 # gazelle:kmp_targets android web
 # gazelle:kmp_keep_dep //app/presenter/todo jvmTest
 # gazelle:kmp_keep_dep //app/presenter/why jvmTest
@@ -66,6 +67,7 @@ kmp_test(
         "//test/app/di",
         "//app/presenter/todo",
         "//app/presenter/why",
+        "//app/db/read/ledger",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",
@@ -76,6 +78,7 @@ kmp_test(
         "//bazel/kmp/deps:compose_desktop_current_os",
         "//app/presenter/todo",
         "//app/presenter/why",
+        "//app/db/read/ledger",
     ],
     plugins = ["compose"],
 )
