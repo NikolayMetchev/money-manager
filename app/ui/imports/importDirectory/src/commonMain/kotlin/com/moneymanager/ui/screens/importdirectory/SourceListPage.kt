@@ -70,7 +70,7 @@ internal fun PaneScope.SourceListPage(
     val files =
         rememberMultipleBinaryFilePicker(listOf("*/*")) { picked ->
             if (picked.isNotEmpty()) {
-                runs.addFiles(picked.map { SourceFile(it.fileName, it.bytes) })
+                runs.addFiles(picked.map { SourceFile(it.path ?: it.fileName, it.bytes) })
                 open(ReportRef)
             }
         }

@@ -165,7 +165,7 @@ class FileChecking internal constructor(
         typed: AccountRecord?,
     ): ImportReport {
         val account = file.account ?: typed
-        val told = SourceFile(file.name, file.bytes, account, file.typed)
+        val told = SourceFile(file.location, file.bytes, account, file.typed)
         val batch =
             when (val reading = readFile(told, Clock.System.now(), listOf(draft)).askingForAccount(account)) {
                 is FileReading.Read -> reading.file

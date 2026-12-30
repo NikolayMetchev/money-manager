@@ -3,6 +3,7 @@ package com.moneymanager.importer
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.sourceFileName
 import com.moneymanager.database.writer.write
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.importengineapi.DownloadBatch
@@ -26,7 +27,11 @@ suspend fun LedgerDatabase.keep(
 ) {
     transaction {
         for (file in files) {
-            if (read.filesQueries.fileByChecksum(file.source.value).awaitAsOneOrNull() != null) continue
+            val known = read.filesQueries.fileByChecksum(file.source.value).awaitAsOneOrNull()
+            if (known != null) {
+                rememberFilePath(known, file.name)
+                continue
+            }
             write.ledgerQueries.insertSource(file.producedAt.toString())
             val source = read.ledgerQueries.lastId().awaitAsOne()
             write.ledgerQueries.insertFile(source, file.name, file.source.value)
@@ -37,4 +42,13 @@ suspend fun LedgerDatabase.keep(
             storeDownloadContent(download)
         }
     }
+}
+
+/** A file already known by its leaf name can gain a path when it is selected again. */
+internal suspend fun LedgerDatabase.rememberFilePath(
+    source: Long,
+    location: String,
+) {
+    val leaf = sourceFileName(location)
+    if (leaf != location) write.ledgerQueries.rememberFilePath(location, source, leaf)
 }

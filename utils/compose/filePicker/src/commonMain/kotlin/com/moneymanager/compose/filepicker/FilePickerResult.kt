@@ -27,6 +27,7 @@ data class BinaryFilePickerResult(
     val fileName: String,
     val bytes: ByteArray,
     val lastModified: Instant? = null,
+    val path: String? = null,
 ) {
     override fun equals(other: Any?): Boolean =
         this === other ||
@@ -34,8 +35,10 @@ data class BinaryFilePickerResult(
                 other is BinaryFilePickerResult &&
                     fileName == other.fileName &&
                     bytes.contentEquals(other.bytes) &&
-                    lastModified == other.lastModified
+                    lastModified == other.lastModified &&
+                    path == other.path
             )
 
-    override fun hashCode(): Int = 31 * (31 * fileName.hashCode() + bytes.contentHashCode()) + lastModified.hashCode()
+    override fun hashCode(): Int =
+        31 * (31 * (31 * fileName.hashCode() + bytes.contentHashCode()) + lastModified.hashCode()) + path.hashCode()
 }

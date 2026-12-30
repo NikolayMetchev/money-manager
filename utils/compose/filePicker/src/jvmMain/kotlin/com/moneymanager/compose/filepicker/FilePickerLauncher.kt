@@ -124,7 +124,7 @@ internal fun readFileAsBinaryResult(file: File): BinaryFilePickerResult? =
     try {
         val bytes = file.readBytes()
         val lastModified = file.lastModified().takeIf { it > 0 }?.let { Instant.fromEpochMilliseconds(it) }
-        BinaryFilePickerResult(fileName = file.name, bytes = bytes, lastModified = lastModified)
+        BinaryFilePickerResult(fileName = file.name, bytes = bytes, lastModified = lastModified, path = file.absolutePath)
     } catch (_: Exception) {
         null
     }

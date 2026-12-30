@@ -152,7 +152,7 @@ class EditorPages(
         )
     }
 
-    private suspend fun choice(source: Long): SampleChoice? = sources.overview(source)?.let { SampleChoice(source, it.source.name) }
+    private suspend fun choice(source: Long): SampleChoice? = sources.overview(source)?.let { SampleChoice(source, it.source.displayName) }
 
     /** Every file and download that was read with the strategy [name], the newest first. */
     suspend fun readWith(name: String): List<SampleChoice> =
@@ -316,7 +316,7 @@ class EditorPages(
                     emptyList(),
                 )
             }
-        return OpenedFile(SourceFile(sample.name, bytes, record, database.typedPages(sample.source)))
+        return OpenedFile(SourceFile(sources.name(sample.source) ?: sample.name, bytes, record, database.typedPages(sample.source)))
     }
 
     /** Every strategy for files that this database offers, to say which others fit a sample. */

@@ -114,7 +114,7 @@ class SourcePages(
                 database.typedPages(id).keys.sorted().takeIf { it.isNotEmpty() }?.let { pages ->
                     "Typed by hand: page${if (pages.size == 1) "" else "s"} ${pages.joinToString { "${it + 1}" }}"
                 },
-            ) + source.places.map { it.fullPath }
+            )
         val answer =
             when {
                 source.state == SourceState.NOT_ADDED -> "Nothing of it is added"
@@ -340,6 +340,8 @@ class SourcePages(
 
     /** What a download asked and was answered. */
     suspend fun requests(source: Long): List<RequestLine> = sources.requests(source).map(::requestLine)
+
+    suspend fun request(ref: SourceRequestRef): RequestLine? = sources.request(ref.source, ref.request)?.let(::requestLine)
 
     /** The ways there are to look at what a file holds, which is told by how it starts. */
     suspend fun views(source: Long): List<ContentView> {

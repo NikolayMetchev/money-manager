@@ -14,6 +14,7 @@ import com.moneymanager.presenter.imports.Runs
 import com.moneymanager.presenter.imports.SourceFilter
 import com.moneymanager.presenter.imports.SourcePages
 import com.moneymanager.presenter.imports.SourceRef
+import com.moneymanager.presenter.imports.SourceRequestRef
 import com.moneymanager.presenter.imports.SourceRowRef
 import com.moneymanager.presenter.imports.TypingRef
 import com.moneymanager.ui.foundation.PaneContent
@@ -43,6 +44,7 @@ class SourceScreens(
     override fun page(ref: PageRef): PaneContent? =
         when (ref) {
             is SourceRef -> ({ SourcePageContent(pages, runs, ref) })
+            is SourceRequestRef -> ({ RequestPage(pages, ref) })
             is SourceRowRef -> ({ SourcePageContent(pages, runs, SourceRef(ref.source), ref.at) })
             is FolderRef -> ({ FolderPageContent(pages, runs, ref) })
             is ComparisonFilesRef -> ({ ComparisonFilesPage(pages, ref) })

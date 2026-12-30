@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.moneymanager.domain.model.SourceRow
 import com.moneymanager.importdirectory.LeftOut
 import com.moneymanager.presenter.core.PageRef
+import com.moneymanager.presenter.imports.SourceRequestRef
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.why.SourcePlace
 import com.moneymanager.presenter.why.WhyPages
@@ -134,9 +135,11 @@ private fun LazyListScope.row(
         val cell = cells[index]
         Named(cell.name.ifEmpty { "Column ${cell.column + 1}" }, cell.value, cell.column in used)
     }
-    item("marked") {
-        val says = if (used.isEmpty()) "Nothing here was used: set by the strategy" else "Marked: was used for $usedFor"
-        Words(says, Modifier.padding(vertical = 8.dp), Theme.type.small, Theme.colours.quiet)
+    if (usedFor.isNotEmpty()) {
+        item("marked") {
+            val says = if (used.isEmpty()) "Nothing here was used: set by the strategy" else "Marked: was used for $usedFor"
+            Words(says, Modifier.padding(vertical = 8.dp), Theme.type.small, Theme.colours.quiet)
+        }
     }
 }
 
@@ -186,7 +189,14 @@ private fun PaneScope.Items(
     DetailPage(place.source, facts = listOf(place.at), back = back) {
         if (place.typed.isNotEmpty()) item("typed") { Words("Typed: ${place.typed}") }
         items.forEachIndexed { number, item ->
-            item("where $number") { Item(item) { path = it } }
+            item("where $number") {
+                Item(item) { path = it }
+                TextAction(
+                    PageAction("Open API request and response") {
+                        open(SourceRequestRef(place.sourceId, item.request, item.path))
+                    },
+                )
+            }
             items(item.fields.size) { index -> item.fields[index].let { Named(it.name, it.value, it.used) } }
             item("became $number") { Became(item.fate, leftOut, leads(place.sourceId, place.strategy)) }
         }
@@ -217,7 +227,7 @@ private fun Item(
                 TextAction(PageAction("Next item", item.next != null) { item.next?.let(goTo) })
             }
         }
-        Words("GET ${item.url}", style = Theme.type.small, color = Theme.colours.quiet)
+        Words(item.url, style = Theme.type.small, color = Theme.colours.quiet)
     }
 }
 

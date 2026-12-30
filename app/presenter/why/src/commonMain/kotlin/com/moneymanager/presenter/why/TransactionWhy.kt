@@ -3,6 +3,7 @@ package com.moneymanager.presenter.why
 import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.observationmatcher.ChosenFact
 import com.moneymanager.presenter.parts.Figure
+import com.moneymanager.query.SourceSpot
 
 /** What a person can ask for on the page. Each becomes one request of the engine. */
 sealed interface WhyAction {
@@ -100,4 +101,11 @@ data class TransactionWhy(
     val price: String = "",
     /** The places in [amounts] that are shown before the rest are asked for. */
     val largest: List<Int> = amounts.indices.toList(),
+    val sources: List<TransactionSource> = emptyList(),
+)
+
+data class TransactionSource(
+    val source: Long,
+    val name: String,
+    val spot: SourceSpot,
 )

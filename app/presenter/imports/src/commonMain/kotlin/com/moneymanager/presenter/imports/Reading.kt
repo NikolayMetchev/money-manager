@@ -65,7 +65,7 @@ internal class UnreadFiles(
                 reading != FileReading.NotRecognised,
                 near,
                 ofKind.map { it.name }.sortedBy { it.lowercase() },
-                newName(source.name),
+                newName(file.name),
             )
         told[source.id] = strategies to unread
         return unread
@@ -134,5 +134,5 @@ internal suspend fun LedgerDatabase.typingOf(
     val bytes = SourceQueries(this).originalFile(source.id) ?: return null
     val read = withContext(ioDispatcher) { pdfText(source.id, source.name, bytes) }
     val length = maxOf(read.size, (typed.keys.maxOrNull() ?: -1) + 1, 1)
-    return Typing(source.name, List(length) { typed[it] ?: read.getOrNull(it).orEmpty() }, typed.keys)
+    return Typing(source.displayName, List(length) { typed[it] ?: read.getOrNull(it).orEmpty() }, typed.keys)
 }

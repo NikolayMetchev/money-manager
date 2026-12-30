@@ -6,6 +6,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.csvimporter.FolderScan
 import com.moneymanager.csvimporter.FolderScanner
+import com.moneymanager.database.sourcePath
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.query.FolderEntry
@@ -113,7 +114,8 @@ private fun scanned(
     scan: FolderScan,
 ): Adding {
     val folder = entry.name
-    val origins = scan.places.associate { [source, path] -> source to Origin(folder, path) }
+    val root = entry.localPath ?: folder
+    val origins = scan.places.associate { [source, path] -> source to Origin(folder, sourcePath(root, path)) }
     val [asked, failed] = scan.problems.partition { it.waiting != null }
     return Adding(
         scan,
@@ -125,7 +127,7 @@ private fun scanned(
             },
         folders = listOf(PreparedFolder(folder)),
         unasked = if (entry.unasked) scan.found else emptySet(),
-        attention = failed.map { Attention(AttentionKind.FILE, "$folder/${it.path}", it.reason) },
+        attention = failed.map { Attention(AttentionKind.FILE, sourcePath(root, it.path), it.reason) },
     )
 }
 

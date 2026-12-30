@@ -16,6 +16,13 @@ data class SourceRowRef(
     val at: SourceSpot,
 ) : PageRef
 
+/** One stored API request and response, optionally opened from an item in it. */
+data class SourceRequestRef(
+    val source: Long,
+    val request: Long,
+    val path: String? = null,
+) : PageRef
+
 /** The report of what is being added, or was. There is one at a time. */
 data object ReportRef : PageRef
 

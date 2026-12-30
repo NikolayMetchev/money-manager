@@ -46,7 +46,7 @@ internal suspend fun LedgerDatabase.sourceCoverageNow(): SourceCoverage {
             CoveringSource(
                 source.id,
                 source.kind,
-                source.name,
+                source.displayName,
                 source.strategy,
                 source.firstDate?.let(LocalDate::parse),
                 source.lastDate?.let(LocalDate::parse),

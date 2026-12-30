@@ -120,6 +120,7 @@ class OrderQueries(
             val queries = database.read.accountPagesQueries
             val head = queries.orderById(id).awaitAsOneOrNull() ?: return@transactionWithResult null
             val states = queries.orderStates(id).awaitAsList()
+            val places = database.sourcePlacings()
             val newest = states.firstOrNull()
             val linked =
                 database.read.queriesQueries
@@ -184,7 +185,7 @@ class OrderQueries(
                 states.map {
                     OrderState(
                         it.source_id,
-                        it.source_name,
+                        places[it.source_id].orEmpty().displayName(it.source_name),
                         it.produced_at,
                         it.account.orEmpty(),
                         terms(

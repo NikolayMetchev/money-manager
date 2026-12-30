@@ -551,6 +551,7 @@ FROM import_folder_file_source
 JOIN import_folder_file ON import_folder_file.id = import_folder_file_source.file_id
 JOIN import_folder ON import_folder.id = import_folder_file.folder_id
 LEFT JOIN import_folder_local ON import_folder_local.folder_id = import_folder.id
+WHERE (:only = 0 OR import_folder_file_source.source_id = :only)
 ORDER BY import_folder.name, import_folder_file.path;
 
 waitingFolderFiles:

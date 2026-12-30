@@ -6,6 +6,7 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.accountLocationsInForce
 import com.moneymanager.database.feeAccountsInForce
+import com.moneymanager.database.sourcePath
 import com.moneymanager.database.sql.read.ledger.AccountActivity
 import com.moneymanager.database.sql.read.ledger.ActivityOfAccount
 import com.moneymanager.database.sql.read.ledger.EveryPerson
@@ -397,14 +398,23 @@ class AccountReadRepositoryImpl(
 
     override suspend fun toldApart(): Map<Long, String> = namesToldApart(database)
 
-    override suspend fun factsSaid(entities: List<Long>): FactsSaid =
-        FactsSaid(
+    override suspend fun factsSaid(entities: List<Long>): FactsSaid {
+        val places =
+            database.read.queriesQueries
+                .sourcePlaces(0)
+                .awaitAsList()
+                .groupBy { it.source_id }
+        return FactsSaid(
             entities
                 .chunked(IN_LIMIT)
                 .flatMap {
                     database.read.accountPagesQueries
                         .factSources(it)
                         .awaitAsList()
-                }.groupBy({ it.fact }, GiverMapper::map),
+                }.groupBy({ it.fact }) { fact ->
+                    val paths = places[fact.source].orEmpty()
+                    GiverMapper.map(fact).copy(name = paths.joinToString { sourcePath(it.root, it.path) }.ifEmpty { fact.name })
+                },
         )
+    }
 }

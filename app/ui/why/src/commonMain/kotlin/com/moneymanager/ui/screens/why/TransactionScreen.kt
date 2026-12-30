@@ -12,16 +12,20 @@ import com.moneymanager.presenter.core.ChangeRef
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.core.TransactionRef
+import com.moneymanager.presenter.imports.SourceRequestRef
 import com.moneymanager.presenter.parts.Standing
 import com.moneymanager.presenter.parts.VerdictLine
 import com.moneymanager.presenter.parts.counted
+import com.moneymanager.presenter.why.FileRowRef
 import com.moneymanager.presenter.why.GoneWhy
 import com.moneymanager.presenter.why.History
 import com.moneymanager.presenter.why.SourcePlaceRef
 import com.moneymanager.presenter.why.TransactionWhy
 import com.moneymanager.presenter.why.WhyPages
+import com.moneymanager.query.SourceSpot
 import com.moneymanager.ui.components.DetailPage
 import com.moneymanager.ui.components.LinkRow
+import com.moneymanager.ui.components.ListRow
 import com.moneymanager.ui.components.LocalWriteLock
 import com.moneymanager.ui.components.Theme
 import com.moneymanager.ui.components.Words
@@ -128,6 +132,29 @@ private fun PaneScope.WhyOf(
             ),
         history = historyPart(history, asking, { open(ChangeRef(it)) }, ref.change) { open(it) },
     ) {
+        if (why.sources.isNotEmpty()) item("sources") { Words("Sources", style = Theme.type.heading) }
+        items(why.sources.size) { index ->
+            val source = why.sources[index]
+            when (val spot = source.spot) {
+                is SourceSpot.Row -> {
+                    ListRow(
+                        source.name,
+                        about =
+                            "Row ${spot.position.row + 1}" +
+                                if (spot.position.sheet > 0) ", sheet ${spot.position.sheet + 1}" else "",
+                        onClick = { open(FileRowRef(source.source, spot.position)) },
+                    )
+                }
+
+                is SourceSpot.Item -> {
+                    ListRow(
+                        source.name,
+                        about = "API request and response · ${spot.path}",
+                        onClick = { open(SourceRequestRef(source.source, spot.request, spot.path)) },
+                    )
+                }
+            }
+        }
         extras.details(this)
         val shown = if (all) why.amounts.indices.toList() else why.largest
         items(shown.size) { index ->

@@ -39,14 +39,14 @@ class Adding(
 
     /** This with more in it. What [other] says of a file, folder or connection takes the place of what this said. */
     operator fun plus(other: Adding): Adding {
-        val seen = other.origins.values.map { it.folder to it.name } + other.questions.map { it.folder to it.path }
+        val seen = other.origins.values.map { it.folder to it.name } + other.questions.map { it.folder to it.file.location }
 
         // Two files brought by hand can share a name, so only the same content replaces the question about one.
         fun Question.isAskedAgain(): Boolean =
             if (folder !=
                 null
             ) {
-                folder to path in seen
+                folder to file.location in seen
             } else {
                 other.questions.any { it.folder == null && it.file.bytes.contentEquals(file.bytes) }
             }

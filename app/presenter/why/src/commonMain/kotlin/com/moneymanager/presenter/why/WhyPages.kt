@@ -87,7 +87,12 @@ class WhyPages(
             detail.records
                 .flatMap { record -> record.lines.mapNotNull { line -> line.leg?.let { (it to record.id) to line.id } } }
                 .toMap()
-        return whyModel(detail, explanation, lines)
+        val names = detail.records.associate { it.source.id to it.source.called() }
+        val sources =
+            queries.transactionSpots(id).mapNotNull { [source, spot] ->
+                names[source]?.let { TransactionSource(source, it, spot) }
+            }
+        return whyModel(detail, explanation, lines).copy(sources = sources)
     }
 
     suspend fun history(transaction: Long): History = History(queries.history(transaction).map(::historyLine))
@@ -136,6 +141,21 @@ class WhyPages(
             "",
             place.source.strategy,
             usedFor = "this",
+        )
+    }
+
+    suspend fun fileRow(ref: FileRowRef): SourcePlace? {
+        val source = queries.row(ref.source, ref.row)?.source ?: return null
+        return SourcePlace(
+            source.called(),
+            moment(source.producedAt),
+            source.id,
+            listOf(ref.row),
+            emptyMap(),
+            emptyList(),
+            "",
+            source.strategy,
+            usedFor = "",
         )
     }
 

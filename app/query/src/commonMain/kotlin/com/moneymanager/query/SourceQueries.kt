@@ -134,12 +134,7 @@ class SourceQueries(
             .sourceKey(source)
             .awaitAsOne()
 
-    suspend fun sourceName(source: Long): String =
-        database.read.payPagesQueries
-            .paySourceName(source)
-            .awaitAsOneOrNull()
-            ?.name
-            .orEmpty()
+    suspend fun sourceName(source: Long): String = database.sourcePlacings(source)[source].orEmpty().displayName(name(source).orEmpty())
 
     suspend fun originalFile(source: Long): ByteArray? =
         database.read.filesQueries
@@ -188,8 +183,13 @@ class SourceQueries(
         before: Long,
         only: Long,
         limit: Long,
-    ): List<SourceSummary> =
-        database.read.queriesQueries.sourceList(before, only, limit).awaitAsList().map {
+    ): List<SourceSummary> {
+        val rows =
+            database.read.queriesQueries
+                .sourceList(before, only, limit)
+                .awaitAsList()
+        val places = if (rows.any { it.is_file }) database.sourcePlacings(only) else emptyMap()
+        return rows.map {
             SourceSummary(
                 it.id,
                 when {
@@ -198,7 +198,7 @@ class SourceQueries(
                     it.is_catalogue -> SourceKind.CATALOGUE
                     else -> SourceKind.TYPED
                 },
-                it.name,
+                places[it.id].orEmpty().displayName(it.name),
                 it.produced_at,
                 it.strategy.ifEmpty { null },
                 it.institution.ifEmpty { null },
@@ -210,6 +210,7 @@ class SourceQueries(
                 it.last_date.ifEmpty { null },
             )
         }
+    }
 
     /** Everything the app has been told, but the catalogue's lists. */
     suspend fun listing(): SourceList = database.transactionWithResult { database.sourceList() }
@@ -256,19 +257,39 @@ class SourceQueries(
     suspend fun requests(source: Long): List<SourceRequest> =
         database.transactionWithResult {
             database.read.downloadsQueries.storedDownloadRequests(source).awaitAsList().map { request ->
-                SourceRequest(
-                    request.method,
-                    request.url,
-                    request.json,
-                    Instant.fromEpochMilliseconds(request.requested_at),
-                    request.responded_at?.let { Instant.fromEpochMilliseconds(it) },
-                    database.read.downloadsQueries
-                        .requestHeaders(request.id)
-                        .awaitAsList()
-                        .map { it.name to it.header_value },
-                )
+                readRequest(request.id, request.method, request.url, request.json, request.requested_at, request.responded_at)
             }
         }
+
+    suspend fun request(
+        source: Long,
+        id: Long,
+    ): SourceRequest? =
+        database.transactionWithResult {
+            database.read.downloadsQueries.storedDownloadRequest(source, id).awaitAsOneOrNull()?.let {
+                readRequest(id, it.method, it.url, it.json, it.requested_at, it.responded_at)
+            }
+        }
+
+    private suspend fun readRequest(
+        id: Long,
+        method: String,
+        url: String,
+        response: String?,
+        requestedAt: Long,
+        respondedAt: Long?,
+    ): SourceRequest =
+        SourceRequest(
+            method,
+            url,
+            response,
+            Instant.fromEpochMilliseconds(requestedAt),
+            respondedAt?.let { Instant.fromEpochMilliseconds(it) },
+            database.read.downloadsQueries
+                .requestHeaders(id)
+                .awaitAsList()
+                .map { it.name to it.header_value },
+        )
 
     /** Why a download went wrong, in words that hold no secret. */
     suspend fun downloadErrors(source: Long): List<String> =

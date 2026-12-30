@@ -11,6 +11,7 @@ import com.jakewharton.mosaic.ui.Box
 import com.jakewharton.mosaic.ui.Color
 import com.jakewharton.mosaic.ui.Column
 import com.moneymanager.csvimporter.SourceFile
+import com.moneymanager.files.absolutePath
 import com.moneymanager.files.expandTilde
 import com.moneymanager.files.freeName
 import com.moneymanager.files.isRegularFile
@@ -195,7 +196,7 @@ private fun SourceList(
             "a" -> {
                 scope.ask("Path of the file to add") { typed ->
                     val path = Path(expandTilde(typed.trim()))
-                    if (typed.isNotBlank()) runs.addFiles(listOf(SourceFile(path.name, readBytes(path))))
+                    if (typed.isNotBlank()) runs.addFiles(listOf(SourceFile(absolutePath(path).toString(), readBytes(path))))
                 }
             }
 
@@ -304,7 +305,7 @@ internal fun SourcePlace(
             *changes.takeUnless { scope.locked }.orEmpty().toTypedArray(),
             "e export".takeIf { page?.overview?.source?.kind in EXPORTED },
         )
-    val header = listOfNotNull(page?.let { heading(it.overview.source.name) }, note(offers.joinToString(" · ")))
+    val header = listOfNotNull(page?.let { heading(it.overview.source.displayName) }, note(offers.joinToString(" · ")))
 
     fun keys(event: KeyEvent): Boolean {
         val current = page ?: return false

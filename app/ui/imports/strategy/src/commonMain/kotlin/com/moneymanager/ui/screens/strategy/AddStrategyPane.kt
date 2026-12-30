@@ -68,7 +68,7 @@ internal fun PaneScope.AddStrategyPane(
 
     val picker =
         rememberMultipleBinaryFilePicker(listOf("*/*")) { picked ->
-            val file = picked.firstOrNull()?.let { SourceFile(it.fileName, it.bytes) } ?: return@rememberMultipleBinaryFilePicker
+            val file = picked.firstOrNull()?.let { SourceFile(it.path ?: it.fileName, it.bytes) } ?: return@rememberMultipleBinaryFilePicker
             said = ""
             scope.launch {
                 if (fileKindOf(file.name) == null) {
