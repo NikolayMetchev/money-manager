@@ -270,7 +270,7 @@ order. [Why, and what changed](evidence.md) is an example:
 | **What can be done** | Each action, what it becomes in the engine, and what undoes it |
 | **Where it leads** | And from where it is reached |
 | **When things aren't normal** | Nothing there yet, too much, still loading, something wrong |
-| **Queries** | Which there are, and how fast they have to be. **What has to be added** lists what is missing, for the item that builds the page |
+| **Queries** | Which there are, and how fast they have to be. |
 | **What smaller front ends leave out** | The phone, the browser, the terminal and the commands |
 | **Alternatives rejected** | If there are any |
 

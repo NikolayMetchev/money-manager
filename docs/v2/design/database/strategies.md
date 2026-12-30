@@ -13,24 +13,13 @@ erDiagram
     api_connection ||--o{ source_api_download : "made"
 ```
 
-```sql
-CREATE TABLE import_strategy (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0),
-    -- The strategy as JSON, without its name.
-    definition TEXT NOT NULL CHECK (length(trim(definition)) > 0)
-);
-
--- A person deleted it, but sources were read with it. It isn't offered any more.
-CREATE TABLE import_strategy_removed (
-    strategy_id INTEGER PRIMARY KEY NOT NULL,
-    FOREIGN KEY (strategy_id) REFERENCES import_strategy(id) ON DELETE CASCADE
-);
-```
-
 - **The JSON is all there is.** Nothing in it is copied to other tables or looked up with SQL. The app reads the few dozen
   strategies at once.
 - **There is one table for files and APIs,** because there is [one format](../import-engine/strategies.md).
+
+Schema definitions are in [entities/Catalogues.sq](../../../../app/db/schema/entities/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/entities/Catalogues.sq),
+[entities/Strategies.sq](../../../../app/db/schema/entities/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/entities/Strategies.sq),
+[sources/Strategies.sq](../../../../app/db/schema/sources/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/sources/Strategies.sq).
 
 ## No history
 
@@ -78,15 +67,6 @@ One person's databases keep the same strategies through a folder on Google Drive
 as its file, named for it. Syncing compares each strategy here with its file there, and with what the two held when they last
 agreed, which each database keeps:
 
-```sql
--- What the library held when this database last agreed with it, by name.
-CREATE TABLE strategy_library_baseline (
-    name TEXT PRIMARY KEY NOT NULL COLLATE NOCASE CHECK (length(trim(name)) > 0),
-    -- The checksum of the strategy's file, written as every file is.
-    checksum TEXT NOT NULL CHECK (length(checksum) > 0)
-);
-```
-
 - **The side that changed wins:** a strategy added, changed or deleted on one side is added, changed or deleted on the other.
   A deleted strategy that sources were read with is [only marked as removed](#deleting-one).
 - **Equal strategies are equal files,** so a file that was written again, or a strategy added on both sides alike, is no
@@ -99,44 +79,14 @@ CREATE TABLE strategy_library_baseline (
 
 ### What was added from the catalogue
 
-```sql
--- What was added from the published catalogue, with the checksum of its file then, so that what changed since can be told
--- apart. An asset list is a source, whose own checksum says the same.
-CREATE TABLE catalogue_added (
-    kind TEXT NOT NULL CHECK (kind IN ('STRATEGY', 'LOCATION')),
-    name TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(name)) > 0),
-    checksum TEXT NOT NULL CHECK (length(checksum) > 0),
-    PRIMARY KEY (kind, name)
-) WITHOUT ROWID;
-```
-
 With the published checksum and the one of what is here now, this says whether something is the same as published, has a newer
 version, was changed here, or both. Something that has no row, such as a strategy added from a file, and differs, counts as
 both.
 
 ## Connections
 
-```sql
--- One login with a provider. What it needs to log in is in the credentials file, never here.
-CREATE TABLE api_connection (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    strategy_id INTEGER NOT NULL,
-    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0),
-    FOREIGN KEY (strategy_id) REFERENCES import_strategy(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_api_connection_strategy ON api_connection(strategy_id);
-
--- A person wants its downloads added without being asked each time.
-CREATE TABLE api_connection_unasked (
-    connection_id INTEGER PRIMARY KEY NOT NULL REFERENCES api_connection(id) ON DELETE CASCADE
-);
-
--- A person removed it, but it has downloads, which still say which connection they came from. It isn't offered any more.
-CREATE TABLE api_connection_removed (
-    connection_id INTEGER PRIMARY KEY NOT NULL REFERENCES api_connection(id) ON DELETE CASCADE
-);
-```
+The latest connection failure is stored in `api_connection_problem`. A download’s link to its connection is stored in
+`download_connection`.
 
 The credentials file knows a connection by its name and its strategy's. If the database is lost, or made again from its files,
 a connection with the same names finds its secrets.

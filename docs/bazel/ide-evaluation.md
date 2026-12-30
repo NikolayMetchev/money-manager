@@ -53,7 +53,7 @@ Read from the plugin's sync aspect (`intellij.libraries.bazel.aspect.sdk`), whic
 | 6 | Put `Regex("x", RegexOption.DOT_MATCHES_ALL)` in a commonMain file: does the IDE flag it? | | |
 | 7 | Run `BigDecimalTest` from the gutter; debug it with a breakpoint | | |
 | 8 | Run a single test method from the gutter (does the filter reach `KmpJUnitRunner`?) | | |
-| 9 | `app/db/read`: `MoneyManagerDatabase` and the generated queries resolve, Go to declaration lands in the srcjar | | |
+| 9 | `app/db/read`: `LedgerDatabase` and the generated queries resolve, Go to declaration lands in the srcjar | | |
 | 10 | Serialization and Compose code highlights without false errors (plugins applied in the IDE) | | |
 
 ## Android Studio (ASwB)

@@ -433,30 +433,9 @@ rows that are on the screen or near it are kept: at most 500, which move with th
 | Filters: account, dates, asset | `TransactionFilter` | 1 second |
 | A transaction, with its records | `DetailQueries.transaction` | 1 second |
 | Categories to choose from | `SpendingQueries.categories` | 1 second |
-| What matching suggests | `ToDoQueries.possibleMatches`, which matches everything for now (U13a) | |
+| What matching suggests | `ToDoQueries.aboutTransaction` reads matching questions for one transaction | |
 | Which accounts are our own | What `SpendingQueries.period` uses | With the list |
 | A preview, or saving | `previewRequest`, `ImportPreview.confirm`, `applyRequest`, and `applyUnlessMore` to save at once when no other transaction would change | Seconds. Nobody waits |
-
-### What has to be added
-
-**The queries, with the page** (U8 to U8c), each with a limit in `QuerySpeedTest`:
-
-- **`TransactionFilter`:** person, amount, text, source, category or none, attribute, and "isn't counted". For what has no
-  index, a part looks through a limited number of transactions, and `TransactionPage` says how far it got. Each part stays
-  within 1 second, whatever is asked for.
-- **`TransactionRow`:** its category, whether it is a refund or an exchange, and what our own accounts gained or lost. Events
-  that aren't counted, at their date, with a key of their own.
-- **`TransactionQueries.totals(filter)`:** how many, and what came in and went out in each asset, with the sum that
-  `SpendingQueries` uses. 10 seconds.
-- **`TransactionQueries.ids(filter)` and `records(transactions)`:** all that fit, and their records, for changing them
-  together. 10 seconds.
-- **`TransactionQueries.notCounted(filter)`:** the events that aren't counted. 1 second.
-- **`DetailQueries.transaction`:** what it refunds and its refunds, its order, its open gaps, which amounts are exchanged,
-  and which records were typed. The same for an event that isn't counted. The decisions in force come [with
-  U6](evidence.md#what-has-to-be-added).
-- **`LikelyQueries.matches` and `purchases`:** as [described](#joining-two), found by date, asset and amount
-  without matching everything. 1 second.
-- **Suggestions while typing:** the category last given for an account, and the names and values of attributes in use.
 
 ## What smaller front ends leave out
 

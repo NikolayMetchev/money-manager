@@ -417,54 +417,15 @@ questions about a file. **A file can be dropped anywhere in the app,** and "Add 
 
 | For | There is | How fast |
 |---|---|---|
-| The list | `SourceQueries.list` | 1 second a part |
+| The list | `SourceQueries.listing` | 1 second a part |
 | Rows, and what became of them | `SourceQueries.rows` | 1 second a part |
 | What is covered | `SourceQueries.coverage`, with `checkBalances` | 10 seconds |
 | Folders and connections | `SetupQueries.folders`, `connections` | 1 second |
 | Looking through folders | `FolderScanner.scanLocal`, `scanDrive`, through `ImportRun.prepareFolders` | As fast as the disk or Drive, showing how far it is |
 | Downloading, reading again | `ImportRun.prepareDownloads`, `prepareReadAgain` | The same |
 | The report | `ImportRun.preview`, `ImportRun.confirm` | On 70,000 records, about [6 seconds](../import-engine/README.md#full-pass-baseline) for a month's file, on a computer. Confirming only writes |
+| Export a download | `LedgerDatabase.downloadFile` and `DownloadFile.write` in `KeptResponses.kt` | |
 | Whether balances agree | `checkBalances` | With the report |
-
-### What has to be added
-
-**There is,** in the engine and `app/importdirectory`:
-
-- **A report** that says what each payment was and is and which sources caused it, counts each source by payment, lists the
-  rows left out and unread, describes the new accounts, has the balances and checks of the accounts with statements, and
-  keeps what was already waiting apart from what the request causes.
-- **One run:** `ImportRun.prepareFiles`, `prepareFolders`, `prepareDownloads` and `prepareReadAgain` give an `Adding`, which
-  `preview` and then `confirm` save as one change. A file that is refused is left out of the report. `answer`, `leavingOut`
-  and `changing` take what a person says, without fetching or reading the rest again.
-
-**What keeps what arrived** is there too:
-
-- **`keep`** stores a file added by hand, and a download before its report. It says nothing until it is added: balances,
-  and how far a connection was downloaded, don't count it. A file that was never read is read again only when it is named,
-  and a download when its report wasn't confirmed likewise.
-- **Why a download went wrong** is stored with it, without secrets.
-- **A download is read again** from its stored responses, with the strategy as it is now. A payment that gave a record before
-  and can't be read now holds the whole download back.
-- **Without asking:** `ImportRun.addUnasked` adds what needn't wait, for folders and connections.
-- **A folder file that can't be read is remembered,** and is only fetched and read again when it or the strategies change, or
-  when a person asks. One that a person leaves out is in `import_folder_skipped`.
-- **How near a file is** to each strategy is `nearness`, beside `recognise`, and `firstStrategy` gives the strategy that the
-  editor starts from (both in `app/csvimporter`, `Nearness.kt`). `prepareReadAgain` reads a file as a chosen strategy, or with
-  pages that a person typed.
-- **A preview is worked out on a copy** of the database, so the pages show what is saved meanwhile. Confirming writes what
-  was previewed, without working it out again. If anything was saved in between, it says so and writes nothing.
-
-**The queries** came with the page: the list of sources (U12, `SourceQueries.listing`) and what the page of one says
-(`SourceQueries.overview`), and what is covered (U12a, `SourceQueries.coverage`: for each account the first and last day of
-each source that is its statement, and up to when each download covers), each with a limit in `QuerySpeedTest`. Holes are
-found from these and `checkBalances`. Adding a folder is `addLocalFolder` or `addDriveFolder`, and its settings are in `FolderSettings.kt`
-(`app/importer`). Its page is `FolderPages` (`app/presenter/imports`). The filters are applied to the list by the page
-(`app/presenter/imports`, `SourceFilter`), a source's rows are filtered by `SourceQueries.rowsShown`, its PDF pages are
-`PdfQueries`, and the tables of a SQLite file are `platformSqliteFiles`. Still to come:
-
-- **The rest of a source's content** (U12e): what [Why](evidence.md#what-has-to-be-added) adds, the rows under the file's
-  columns, and a download's items.
-- **A download as a file** (U12e), written and read back.
 
 ## What smaller front ends leave out
 

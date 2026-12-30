@@ -44,58 +44,13 @@ own record. Two records that disagree about an attribute don't need a person, as
 
 ## Schema
 
-```sql
--- What a detail is called. The same name is the same detail, whichever source gives it.
-CREATE TABLE attribute_name (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0)
-);
-
--- A detail that a source gives about an event.
-CREATE TABLE record_attribute (
-    record_id INTEGER NOT NULL,
-    attribute_name_id INTEGER NOT NULL,
-    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
-    PRIMARY KEY (record_id, attribute_name_id),
-    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE,
-    FOREIGN KEY (attribute_name_id) REFERENCES attribute_name(id) ON DELETE RESTRICT
-) WITHOUT ROWID;
-
-CREATE INDEX idx_record_attribute_value ON record_attribute(attribute_name_id, value);
-
--- A person added this detail, or corrected it.
-CREATE TABLE decision_attribute (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    attribute_name_id INTEGER NOT NULL,
-    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (attribute_name_id) REFERENCES attribute_name(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_decision_attribute_value ON decision_attribute(attribute_name_id, value);
-
--- A person took this detail away.
-CREATE TABLE decision_attribute_removed (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    attribute_name_id INTEGER NOT NULL,
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (attribute_name_id) REFERENCES attribute_name(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_decision_attribute_removed_name ON decision_attribute_removed(attribute_name_id);
-
--- A detail that a person gave an account, a person or an asset.
-CREATE TABLE entity_attribute (
-    entity_id INTEGER NOT NULL,
-    attribute_name_id INTEGER NOT NULL,
-    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
-    PRIMARY KEY (entity_id, attribute_name_id),
-    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE CASCADE,
-    FOREIGN KEY (attribute_name_id) REFERENCES attribute_name(id) ON DELETE RESTRICT
-) WITHOUT ROWID;
-
-CREATE INDEX idx_entity_attribute_name ON entity_attribute(attribute_name_id);
-```
+Schema definitions are in [decisions/Attributes.sq](../../../../app/db/schema/decisions/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/decisions/Attributes.sq),
+[decisions/Decisions.sq](../../../../app/db/schema/decisions/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/decisions/Decisions.sq),
+[decisions/Reconciliation.sq](../../../../app/db/schema/decisions/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/decisions/Reconciliation.sq),
+[entities/Attributes.sq](../../../../app/db/schema/entities/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/entities/Attributes.sq),
+[entities/Entities.sq](../../../../app/db/schema/entities/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/entities/Entities.sq),
+[records/Attributes.sq](../../../../app/db/schema/records/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/records/Attributes.sq),
+[records/Ledger.sq](../../../../app/db/schema/records/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/records/Ledger.sq).
 
 ## Names
 
@@ -160,31 +115,7 @@ value are both kept in its [history](entities.md#history), as two rows of one ch
 
 A payslip prints "Tax paid this year: £4,120". To [check it](reconciliation.md#checking-totals), the app has to find the
 income tax on each payslip, whatever words the employer uses. The app acts on that, so it isn't an attribute. It is a
-**figure**:
-
-```sql
--- The line counts towards this figure of this subject: the income tax of one employment. It can count towards several.
-CREATE TABLE record_line_figure (
-    record_line_id INTEGER NOT NULL,
-    subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
-    figure TEXT NOT NULL CHECK (length(trim(figure)) > 0),
-    PRIMARY KEY (record_line_id, subject, figure),
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_record_line_figure ON record_line_figure(subject, figure);
-
--- The same, for part of a line.
-CREATE TABLE record_sub_line_figure (
-    record_sub_line_id INTEGER NOT NULL,
-    subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
-    figure TEXT NOT NULL CHECK (length(trim(figure)) > 0),
-    PRIMARY KEY (record_sub_line_id, subject, figure),
-    FOREIGN KEY (record_sub_line_id) REFERENCES record_sub_line(id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_record_sub_line_figure ON record_sub_line_figure(subject, figure);
-```
+**figure**.
 
 The subject and the figure are the same words that a [stated total](reconciliation.md#stated-figures) uses. For a payslip of
 the employment `Acme #1234`:
@@ -211,36 +142,12 @@ the employment `Acme #1234`:
 
 A missing payslip is noticed by the hole that it leaves, so the app has to know which days each payslip is for:
 
-```sql
--- The days that the record pays for, both included, and the first day of the year that they are counted in: 6 April for
--- a British tax year. A payslip that doesn't say has its pay day as both.
-CREATE TABLE record_pay_period (
-    record_id INTEGER PRIMARY KEY NOT NULL,
-    first_date TEXT NOT NULL,
-    last_date TEXT NOT NULL,
-    year_start TEXT NOT NULL,
-    CHECK (year_start <= first_date AND first_date <= last_date),
-    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
-);
-```
-
 - **What the payslip calls it is an attribute,** "Month 8". The strategy works out the days from it.
 - **It isn't the period of a stated total.** Two payslips can be for one month, such as pay and a bonus, and each has a gross pay
   of its own. So a payslip's own totals are for its pay day.
 
 A person can say that there was no payslip for a hole, after unpaid leave, say. It is a decision about the payslip before the
-hole, so it stays when that payslip's file is read again:
-
-```sql
--- There was no payslip for the days, after the payslip of the decision's record.
-CREATE TABLE decision_no_payslip (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    first_date TEXT NOT NULL,
-    last_date TEXT NOT NULL,
-    CHECK (first_date <= last_date),
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
-);
-```
+hole, so it stays when that payslip's file is read again.
 
 ## Rules
 

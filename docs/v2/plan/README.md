@@ -512,7 +512,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   reads them. On 100,000 transactions that takes about 0.05 seconds instead of 17.
 - [x] **U13b. What To do needs from the engine.** A "no" ends a question. A decision that lost its target is kept whole with
   both its ends, and can get a new one. Questions can be closed and put off. "I don't know" puts the rest of two amounts on
-  Unidentified, and suggested answers don't match everything again. The list was in [the design](../design/ui/todo.md#what-has-to-be-added).
+  Unidentified, and suggested answers don't match everything again.
 - [x] **U14. Build:** To do, including [corrections that lost their target](../design/database/history.md#when-a-reading-loses-a-target).
   It asks what is missing, whose a card or a name is, which records are one, which source is right, which accounts are one,
   which rows to leave out, and where a lost correction goes, with putting off, the number on the icon, and the way in from
@@ -535,7 +535,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U15. Design:** [Pay](../design/ui/pay.md): all pay, a payslip, a year with its P60, and a pension, also without P60s.
 - [x] **U15a. What pay needs from the engine.** Totals count their own payday, a year that starts half way and a missing payslip
   explain a difference, pay periods are stored, missing payslips and unexplained pay are found, and a person can type a
-  document. The list was in [the design](../design/ui/pay.md#what-has-to-be-added). The old tests of the payslip and P60
+  document. The old tests of the payslip and P60
   planners that are about figures and missing payslips are taken over. Those about how labels are read are U15b's, and those
   about the lists and what a form starts from are U16's.
 - [x] **U15b. What pay needs from the strategies.** Deductions and contributions have figures and their totals so far are
@@ -561,7 +561,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   a comparison starts with what doesn't agree and counts the rest.
 - [x] **U17a. What comparing needs from the engine.** One of their events agrees with several of ours, what only compares
   matches nothing again, a new account can answer whose one of theirs is, and the comparison says how it paired and what it
-  left out. The list was in [the design](../design/ui/checks.md#what-has-to-be-added).
+  left out.
 - [x] **U18. Build:** Checks. The list of what was compared, the page of a balance with what could explain each break, the
   comparison with its parts, the page of one event, and the accounts with nothing to check. The account's page leads to it.
   The queries are timed with a comparison of 60,000 events. What it leaves out is U18a.
@@ -602,9 +602,8 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   removes a category with those inside it moved up, each undone as other changes are. The catalogue says what was added and what
   changed since, on either side. Connections are renamed, removed and given a signing key, a removed built-in strategy stays
   removed, and a location has weekend days, which matching counts with, and can be removed. Details of people and assets came
-  with U9a, and what the cloud copy needs with U27a. See [Set-up](../design/ui/setup.md#what-has-to-be-added) and [what comes
-  in](../design/ui/setup-imports.md#what-has-to-be-added). What [the database
-  page](../design/ui/setup-database.md#what-has-to-be-added) lists is all with the page (U22b).
+  with U9a, and what the cloud copy needs with U27a. See [Set-up](../design/ui/setup.md#queries) and [what comes
+  in](../design/ui/setup-imports.md#queries). The database page was built in U22b.
 - [x] **U22. Build:** Set-up, with people and assets. `app/presenter/setup` and `app/ui/settings`: the list, people and their pages,
   assets and theirs, the tree of categories, locations, defaults and this device. Locations and defaults are now changes of
   the engine (`Edit.SaveLocation` and the like), which matches everything again. What comes in and the database are U22a
@@ -622,8 +621,8 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
 - [x] **U23. Design:** [The strategy editor](../design/ui/strategy-editor.md). One editor for files and APIs, on a real file,
   with the row, the rules and the record in view, and what each change does to the whole file.
 - [x] **U23a. What the strategy editor needs of the readers.** Which rule gave each part, where a problem is, reading a file
-  step by step, a try of a provider's server, secrets that only go to their own servers, and renaming. The list is in [the
-  design](../design/ui/strategy-editor.md#what-has-to-be-added). Done before U24. `app/csvimporter` has `OpenedFile`
+  step by step, a try of a provider's server, secrets that only go to their own servers, and renaming.
+  `app/csvimporter` has `OpenedFile`
   (a file tried with one draft), `Trace`, `Problem`, `tryServer`, `guessStrategy` and `patternFrom`, and a connection's
   secrets only go to the [servers they were given for](../design/import-engine/downloads.md).
 - [x] **U23b. Agreeing to a new server.** A download that names a server the secrets weren't given for is held, and the
@@ -660,7 +659,7 @@ balances are the same, on the files of the tests and on [real ones](#g-groundwor
   without a category given by who was paid, and bars and columns drawn by the app.
 - [x] **U25a. What Spending needs from the engine.** `Categorise` can name a category that is typed, which is made with the
   same change. 5,000 payments are given one in under a second on a build server: what a payment refunds and shows is now
-  read from its own records, not from all of them. The list is in [the design](../design/ui/spending.md#what-has-to-be-added).
+  read from its own records, not from all of them.
 - [x] **U26. Build:** Spending, with charts. A period with its totals, columns, category trees and pay, the page of a category,
   and "No category" by who was paid, with suggestions accepted one or all at once and a new category typed in the picker.
 - [x] **U26a. What U26 left out of [Spending](../design/ui/spending.md).** "No category" says what the bank calls a group,

@@ -18,102 +18,14 @@ flowchart LR
 
 ## Schema
 
-```sql
--- One order, by the number that its exchange gave it: 'Binance order number' 8841.
-CREATE TABLE exchange_order (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    type_id INTEGER NOT NULL,
-    number TEXT NOT NULL CHECK (length(trim(number)) > 0),
-    UNIQUE (type_id, number),
-    FOREIGN KEY (type_id) REFERENCES transaction_identifier_type(id) ON DELETE RESTRICT
-);
-
--- What one source says about an order. against_asset_record_id is what it is paid in.
-CREATE TABLE order_record (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    source_id INTEGER NOT NULL,
-    order_id INTEGER NOT NULL,
-    account_record_id INTEGER NOT NULL,
-    placed_at INTEGER NOT NULL,
-    side TEXT NOT NULL CHECK (side IN ('BUY', 'SELL')),
-    asset_record_id INTEGER NOT NULL,
-    against_asset_record_id INTEGER NOT NULL,
-    state TEXT NOT NULL CHECK (state IN ('OPEN', 'FILLED', 'PARTLY_FILLED', 'CANCELLED', 'REJECTED')),
-    UNIQUE (source_id, order_id),
-    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE,
-    FOREIGN KEY (order_id) REFERENCES exchange_order(id) ON DELETE RESTRICT,
-    FOREIGN KEY (account_record_id) REFERENCES entity_record(id) ON DELETE CASCADE,
-    FOREIGN KEY (asset_record_id) REFERENCES entity_record(id) ON DELETE CASCADE,
-    FOREIGN KEY (against_asset_record_id) REFERENCES entity_record(id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_order_record_order ON order_record(order_id);
-CREATE INDEX idx_order_record_account ON order_record(account_record_id);
-CREATE INDEX idx_order_record_asset ON order_record(asset_record_id);
-CREATE INDEX idx_order_record_against ON order_record(against_asset_record_id);
-
--- How much was asked for, in units of 10^-18: of what is bought or sold (ASSET), or of what it is paid in (AGAINST).
-CREATE TABLE order_record_quantity (
-    order_record_id INTEGER PRIMARY KEY NOT NULL,
-    measured_in TEXT NOT NULL CHECK (measured_in IN ('ASSET', 'AGAINST')),
-    amount TEXT NOT NULL CHECK (amount GLOB '[1-9]*' AND amount NOT GLOB '*[^0-9]*'),
-    FOREIGN KEY (order_record_id) REFERENCES order_record(id) ON DELETE CASCADE
-);
-
--- The worst price that is accepted for one unit, in units of 10^-18. An order at any price has no row.
-CREATE TABLE order_record_limit (
-    order_record_id INTEGER PRIMARY KEY NOT NULL,
-    price TEXT NOT NULL CHECK (price GLOB '[1-9]*' AND price NOT GLOB '*[^0-9]*'),
-    FOREIGN KEY (order_record_id) REFERENCES order_record(id) ON DELETE CASCADE
-);
-
--- Details for people to read, such as "Good until: cancelled". See attributes.md.
-CREATE TABLE order_record_attribute (
-    order_record_id INTEGER NOT NULL,
-    attribute_name_id INTEGER NOT NULL,
-    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
-    PRIMARY KEY (order_record_id, attribute_name_id),
-    FOREIGN KEY (order_record_id) REFERENCES order_record(id) ON DELETE CASCADE,
-    FOREIGN KEY (attribute_name_id) REFERENCES attribute_name(id) ON DELETE RESTRICT
-) WITHOUT ROWID;
-
-CREATE INDEX idx_order_record_attribute_value ON order_record_attribute(attribute_name_id, value);
-
--- Where it was read.
-CREATE TABLE order_record_cell (
-    order_record_id INTEGER NOT NULL,
-    sheet_id INTEGER NOT NULL,
-    row_index INTEGER NOT NULL,
-    column_index INTEGER NOT NULL,
-    PRIMARY KEY (order_record_id, sheet_id, row_index, column_index),
-    FOREIGN KEY (order_record_id) REFERENCES order_record(id) ON DELETE CASCADE,
-    FOREIGN KEY (sheet_id, row_index, column_index)
-        REFERENCES sheet_cell(sheet_id, row_index, column_index) ON DELETE CASCADE
-) WITHOUT ROWID;
-
-CREATE INDEX idx_order_record_cell_cell ON order_record_cell(sheet_id, row_index, column_index);
-
-CREATE TABLE order_record_json_path (
-    order_record_id INTEGER NOT NULL,
-    request_id INTEGER NOT NULL,
-    json_path TEXT NOT NULL,
-    PRIMARY KEY (order_record_id, request_id, json_path),
-    FOREIGN KEY (order_record_id) REFERENCES order_record(id) ON DELETE CASCADE,
-    FOREIGN KEY (request_id) REFERENCES api_response(request_id) ON DELETE CASCADE
-) WITHOUT ROWID;
-
-CREATE INDEX idx_order_record_json_path_item ON order_record_json_path(request_id, json_path);
-
--- The trade that this record reports filled this order, or part of it.
-CREATE TABLE record_order (
-    record_id INTEGER PRIMARY KEY NOT NULL,
-    order_id INTEGER NOT NULL,
-    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE,
-    FOREIGN KEY (order_id) REFERENCES exchange_order(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_record_order_order ON record_order(order_id);
-```
+Schema definitions are in [base/Ledger.sq](../../../../app/db/schema/base/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/base/Ledger.sq),
+[entities/Attributes.sq](../../../../app/db/schema/entities/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/entities/Attributes.sq),
+[entities/Categories.sq](../../../../app/db/schema/entities/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/entities/Categories.sq),
+[files/Ledger.sq](../../../../app/db/schema/files/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/files/Ledger.sq),
+[records/Ledger.sq](../../../../app/db/schema/records/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/records/Ledger.sq),
+[sources/Downloads.sq](../../../../app/db/schema/sources/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/sources/Downloads.sq),
+[sources/Entities.sq](../../../../app/db/schema/sources/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/sources/Entities.sq),
+[sources/Orders.sq](../../../../app/db/schema/sources/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/sources/Orders.sq).
 
 ## How it works
 

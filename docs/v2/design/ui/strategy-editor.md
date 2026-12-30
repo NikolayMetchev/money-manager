@@ -499,41 +499,6 @@ The list of strategies, the published catalogue, adding a strategy's file and th
 | What differs from the stored one | `differences` | At once |
 | What it would add | `previewRequest` | As [the report](sources.md#queries) |
 
-### What has to be added
-
-**The readers, before the page can be built** (U23a):
-
-- **Which rule gave each part.** `runRules` keeps only what was said. It needs, for each row and line: the rules that applied,
-  the rule of each part and of each part of a line, the rule that skipped, and for each rule the parts that an earlier one had
-  said already. Text rules need the same, and the captured spans.
-- **Where a problem is.** `problems()` returns sentences that start with a path. The editor needs the path apart, to mark the
-  field, for the ones `StrategyJson` finds too.
-- **Reading in steps.** `readFile` does everything at once. The editor needs to keep what a change doesn't touch: a file's
-  table, a PDF's pages, a SQLite result. It needs a PDF's lines and rows before it is recognised, to stop a reading, and to
-  read one draft that doesn't fit the file. Why a file doesn't fit is [Sources'
-  addition](sources.md#what-has-to-be-added).
-- **Kept responses as a sample.** `Connections.prepareDownload` turns stored requests into `Exchange`s inline. It needs to be a
-  function, and a download file one more way in.
-- **A try of the server:** one page and one window of each request, for one item of `for`, with secrets from the vault or from
-  memory, giving each request as sent with secrets replaced by their names, the signed text and the answer. `Signer` is
-  internal and keeps nothing to show.
-- **Secrets are bound to their servers.** The credentials file keeps, with each connection, the servers (scheme, host and
-  port) that the secrets were given for. `Downloader` refuses to send them elsewhere until a person agrees.
-- **Renaming** a stored strategy. `saveImportStrategy` goes by name, so another name is another strategy, and its files and the
-  vault's entries stay with the old one.
-- **What a built-in strategy read.** `sourcesReadWithStrategy` goes by the id of a stored strategy. It has to go by name too.
-- **Guessing a first strategy** from a table: the heading, the date and its format, amount, description, name, balance and
-  currency.
-- **Writing a pattern** from the parts of a line that a person marked.
-
-**With the page** (U24):
-
-- A function that compares the records of two readings by their rows, and groups those that differ alike, which [reading
-  again](sources.md#reading-again) uses too.
-- The names that are offered while typing: columns and fields of the sample, attribute and identifier types, institutions,
-  comparison programs.
-- Drafts, kept in the device's settings for each database and strategy.
-
 ## What smaller front ends leave out
 
 | | Leaves out |

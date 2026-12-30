@@ -22,6 +22,11 @@ flowchart LR
 
 ## Schema
 
+Schema definitions are in [base/ImportFolders.sq](../../../../app/db/schema/base/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/base/ImportFolders.sq),
+[base/Ledger.sq](../../../../app/db/schema/base/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/base/Ledger.sq),
+[entities/Entities.sq](../../../../app/db/schema/entities/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/entities/Entities.sq),
+[sources/ImportFolders.sq](../../../../app/db/schema/sources/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/sources/ImportFolders.sq).
+
 ```mermaid
 erDiagram
     device ||--o{ change : "made"
@@ -35,104 +40,6 @@ erDiagram
     import_folder ||--o{ import_folder_file : "holds"
     import_folder_file ||--o| import_folder_file_source : "was added as"
     import_folder_file_source }o--|| source_file : ""
-```
-
-```sql
--- One installation of the app. A change and a local folder point at it.
-CREATE TABLE device (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    -- A random value that the installation made for itself and keeps in its own settings.
-    installation TEXT NOT NULL UNIQUE CHECK (length(installation) >= 32),
-    -- What people see: "Jo's laptop". Two devices can have the same one.
-    name TEXT NOT NULL CHECK (length(trim(name)) > 0)
-);
-
--- Each has a row in one of the next two tables.
-CREATE TABLE import_folder (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL CHECK (length(trim(name)) > 0)
-);
-
--- path is whatever the device opens it by. On Android that isn't a path, but an address that the system gave.
-CREATE TABLE import_folder_local (
-    folder_id INTEGER PRIMARY KEY NOT NULL,
-    device_id INTEGER NOT NULL,
-    path TEXT NOT NULL CHECK (length(path) > 0),
-    UNIQUE (device_id, path),
-    FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE,
-    FOREIGN KEY (device_id) REFERENCES device(id) ON DELETE RESTRICT
-);
-
-CREATE TABLE import_folder_drive (
-    folder_id INTEGER PRIMARY KEY NOT NULL,
-    drive_id TEXT NOT NULL UNIQUE CHECK (length(drive_id) > 0),
-    FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE
-);
-
--- A person wants its files added without being asked each time.
-CREATE TABLE import_folder_unasked (
-    folder_id INTEGER PRIMARY KEY NOT NULL,
-    FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE
-);
-
--- A folder inside it that isn't looked through. path starts at the import folder: '2019/old'.
-CREATE TABLE import_folder_skipped (
-    folder_id INTEGER NOT NULL,
-    path TEXT NOT NULL CHECK (length(path) > 0),
-    PRIMARY KEY (folder_id, path),
-    FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE
-) WITHOUT ROWID;
-
--- A file that was fetched and couldn't be read, so that it isn't fetched and read at every look. It is looked at again
--- when its version, or what reads it, is another. One that a person left out is in import_folder_skipped.
-CREATE TABLE import_folder_not_added (
-    folder_id INTEGER NOT NULL,
-    file_key TEXT NOT NULL CHECK (length(file_key) > 0),
-    path TEXT NOT NULL CHECK (length(path) > 0 AND instr(path, char(92)) = 0),
-    version TEXT NOT NULL CHECK (length(version) > 0),
-    -- A checksum of the strategies and the account that it was read with.
-    readers TEXT NOT NULL CHECK (length(readers) = 64),
-    reason TEXT NOT NULL CHECK (length(reason) > 0),
-    PRIMARY KEY (folder_id, file_key),
-    FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE
-) WITHOUT ROWID;
-
--- The account that files here are for, when they don't say. path is '' for the whole import folder.
-CREATE TABLE import_folder_account (
-    folder_id INTEGER NOT NULL,
-    path TEXT NOT NULL,
-    account_id INTEGER NOT NULL,
-    PRIMARY KEY (folder_id, path),
-    FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE,
-    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
-) WITHOUT ROWID;
-
-CREATE INDEX idx_import_folder_account ON import_folder_account(account_id);
-
--- A file as it was when the app last fetched it.
-CREATE TABLE import_folder_file (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    folder_id INTEGER NOT NULL,
-    -- What stays the same when its content changes: its path in a local folder, or Drive's id for the file.
-    file_key TEXT NOT NULL CHECK (length(file_key) > 0),
-    -- Where it is inside the folder: '2026/bank.csv'.
-    path TEXT NOT NULL CHECK (length(path) > 0),
-    -- What tells whether it changed, without fetching it: its size and time, or Drive's own checksum.
-    version TEXT NOT NULL CHECK (length(version) > 0),
-    UNIQUE (folder_id, file_key),
-    FOREIGN KEY (folder_id) REFERENCES import_folder(id) ON DELETE CASCADE
-);
-
--- The source that it became. A file whose source was erased has none, and isn't fetched again unless it changes. Nor is
--- the same version found under another name added.
-CREATE TABLE import_folder_file_source (
-    file_id INTEGER PRIMARY KEY NOT NULL,
-    source_id INTEGER NOT NULL,
-    FOREIGN KEY (file_id) REFERENCES import_folder_file(id) ON DELETE CASCADE,
-    FOREIGN KEY (source_id) REFERENCES source_file(source_id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_import_folder_file_source ON import_folder_file_source(source_id);
 ```
 
 ## Devices

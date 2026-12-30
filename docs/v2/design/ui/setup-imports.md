@@ -209,33 +209,6 @@ an import that a strategy left rows out of.
 | Connections and folders | `SetupQueries.connections`, `folders` | 10 seconds |
 | Locations and defaults | `SetupQueries.defaults` | 10 seconds |
 
-### What has to be added
-
-**There is,** in the engine and `app/csvimporter`:
-
-- **What was added from the catalogue is remembered,** with its checksum, as the library's baseline is. `CatalogueInstaller.states`
-  says for each entry of the catalogue which of the states above it is in. For assets, the source's checksum does.
-- **A built-in strategy that was removed** (`StrategyFiles.remove`) stays removed until it is added.
-- **A connection is renamed and removed** (`Connections.rename`, `Connections.remove`). A removed one with downloads is
-  marked, not deleted, and adding one of the same name brings it back.
-- **A location has weekend days,** which matching counts with and the catalogue publishes.
-- **A location is removed** by `removeHolidayCalendar`, refused while an account or the default uses it.
-- **A key for signing is made** and its public half read (`Connections.makeSigningKey`, `publicKey`).
-
-**A location's holidays and weekend days, the default location and the default currency are changes of the engine**
-(`Edit.SaveLocation`, `RemoveLocation`, `DefaultLocation`, `DefaultCurrency`), which matches everything again. The
-does a location from the catalogue.
-
-**The queries and functions, with the page** (U22a):
-
-- **`SetupQueries.strategies`:** whose it reads, whether for files or a connection, whether it is in use and where it came from.
-- **`SetupQueries.connections`:** how the last download went, and why it failed, which
-  [U11b](sources.md#what-has-to-be-added) stores.
-- **`SetupQueries.folders`:** also what is left out, and the device that has it. The functions for adding, removing and
-  settings are in `FolderSettings.kt` (`app/importer`), and what is left out is in `FolderEntry` already.
-- **`SetupQueries.locations`:** each with its holidays, weekend days and the accounts there.
-- **Sharing is remembered for each database on this device:** that it is on, and which account.
-
 ## What smaller front ends leave out
 
 | | Leaves out |

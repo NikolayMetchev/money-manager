@@ -3,6 +3,15 @@
 Status: **for review**. Part of the [database design](README.md). What content is read *into* is in
 [sources and records](records.md).
 
+Schema definitions are in [base/Ledger.sq](../../../../app/db/schema/base/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/base/Ledger.sq),
+[entities/Entities.sq](../../../../app/db/schema/entities/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/entities/Entities.sq),
+[files/Files.sq](../../../../app/db/schema/files/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/files/Files.sq),
+[files/Ledger.sq](../../../../app/db/schema/files/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/files/Ledger.sq),
+[records/Ledger.sq](../../../../app/db/schema/records/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/records/Ledger.sq),
+[sources/Downloads.sq](../../../../app/db/schema/sources/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/sources/Downloads.sq),
+[sources/Entities.sq](../../../../app/db/schema/sources/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/sources/Entities.sq),
+[sources/Strategies.sq](../../../../app/db/schema/sources/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/sources/Strategies.sq).
+
 ## The model
 
 Each kind of source keeps its content in the form it naturally has, in tables that are the same for every file:
@@ -34,57 +43,9 @@ from.
 A **sheet** is a grid of rows and columns: a CSV, QIF or OFX file, one worksheet of a workbook, the rows made from a PDF's
 lines, or the result of a query on a [SQLite file](#sqlite-files).
 
-```sql
-CREATE TABLE sheet (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    source_id INTEGER NOT NULL,
-    FOREIGN KEY (source_id) REFERENCES source_file(source_id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_sheet_source ON sheet(source_id);
-
--- Which worksheet of its workbook a sheet is.
-CREATE TABLE workbook_sheet (
-    sheet_id INTEGER PRIMARY KEY NOT NULL,
-    name TEXT NOT NULL,
-    FOREIGN KEY (sheet_id) REFERENCES sheet(id) ON DELETE CASCADE
-);
-
-CREATE TABLE sheet_column (
-    sheet_id INTEGER NOT NULL,
-    column_index INTEGER NOT NULL,
-    name TEXT NOT NULL,
-    PRIMARY KEY (sheet_id, column_index),
-    FOREIGN KEY (sheet_id) REFERENCES sheet(id) ON DELETE CASCADE
-) WITHOUT ROWID;
-
-CREATE TABLE sheet_row (
-    sheet_id INTEGER NOT NULL,
-    row_index INTEGER NOT NULL,
-    PRIMARY KEY (sheet_id, row_index),
-    FOREIGN KEY (sheet_id) REFERENCES sheet(id) ON DELETE CASCADE
-) WITHOUT ROWID;
-
--- An empty cell has no row.
-CREATE TABLE sheet_cell (
-    sheet_id INTEGER NOT NULL,
-    row_index INTEGER NOT NULL,
-    column_index INTEGER NOT NULL,
-    value TEXT NOT NULL,
-    PRIMARY KEY (sheet_id, row_index, column_index),
-    FOREIGN KEY (sheet_id, row_index) REFERENCES sheet_row(sheet_id, row_index) ON DELETE CASCADE,
-    FOREIGN KEY (sheet_id, column_index) REFERENCES sheet_column(sheet_id, column_index) ON DELETE CASCADE
-) WITHOUT ROWID;
-```
-
-A page of a file is one range read on the primary key:
-
-```sql
-SELECT row_index, column_index, value
-FROM sheet_cell
-WHERE sheet_id = ? AND row_index BETWEEN ? AND ?
-ORDER BY row_index, column_index;
-```
+A sheet is keyed by `(source_id, sheet)` and stores its name directly. Rows and columns extend that key with
+`row_number` and `column_number`. Cells, PDF highlights and record evidence use the same coordinates. A page of a file
+is read as a range of row numbers within one sheet.
 
 Kotlin puts the cells of each row together, and fills the gaps with empty text.
 
@@ -145,15 +106,6 @@ Every file's bytes are kept exactly as they arrived, whatever its format. Cells 
 so if the parser was wrong they can be made again without asking for the file. The bytes are also what a person gets back when
 they export the original.
 
-```sql
--- The bytes of a file. Every file has a row, until its content is erased.
-CREATE TABLE file_blob (
-    source_id INTEGER PRIMARY KEY NOT NULL,
-    bytes BLOB NOT NULL,
-    FOREIGN KEY (source_id) REFERENCES source_file(source_id) ON DELETE CASCADE
-);
-```
-
 ## PDF text
 
 A **reading** is one attempt at getting the text out of a PDF. The same PDF can be read more than once: parsed, then again
@@ -176,90 +128,10 @@ erDiagram
     pdf_cell |o--|| sheet_cell : "explains"
 ```
 
-```sql
-CREATE TABLE pdf_reading (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    source_id INTEGER NOT NULL,
-    change_id INTEGER NOT NULL,
-    FOREIGN KEY (source_id) REFERENCES file_blob(source_id) ON DELETE CASCADE,
-    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_pdf_reading_source ON pdf_reading(source_id);
-
--- How a page's text was obtained: PARSED from the text in the PDF, OCR from its picture, or TYPED by a person.
-CREATE TABLE pdf_page (
-    reading_id INTEGER NOT NULL,
-    page INTEGER NOT NULL,
-    method TEXT NOT NULL CHECK (method IN ('PARSED', 'OCR', 'TYPED')),
-    PRIMARY KEY (reading_id, page),
-    FOREIGN KEY (reading_id) REFERENCES pdf_reading(id) ON DELETE CASCADE
-) WITHOUT ROWID;
-
--- The program and version that read the page ("Tesseract 5.5.1"), so pages read by an older one can be found and read
--- again. A typed page has no row.
-CREATE TABLE pdf_page_tool (
-    reading_id INTEGER NOT NULL,
-    page INTEGER NOT NULL,
-    tool TEXT NOT NULL,
-    PRIMARY KEY (reading_id, page),
-    FOREIGN KEY (reading_id, page) REFERENCES pdf_page(reading_id, page) ON DELETE CASCADE
-) WITHOUT ROWID;
-
-CREATE TABLE pdf_line (
-    reading_id INTEGER NOT NULL,
-    page INTEGER NOT NULL,
-    line INTEGER NOT NULL,
-    text TEXT NOT NULL,
-    PRIMARY KEY (reading_id, page, line),
-    FOREIGN KEY (reading_id, page) REFERENCES pdf_page(reading_id, page) ON DELETE CASCADE
-) WITHOUT ROWID;
-
--- Where on its page the line is, in hundredths of a point from the top left corner. A typed line has no row.
-CREATE TABLE pdf_line_box (
-    reading_id INTEGER NOT NULL,
-    page INTEGER NOT NULL,
-    line INTEGER NOT NULL,
-    left_edge INTEGER NOT NULL,
-    top_edge INTEGER NOT NULL,
-    right_edge INTEGER NOT NULL,
-    bottom_edge INTEGER NOT NULL,
-    PRIMARY KEY (reading_id, page, line),
-    CHECK (left_edge < right_edge AND top_edge < bottom_edge),
-    FOREIGN KEY (reading_id, page, line) REFERENCES pdf_line(reading_id, page, line) ON DELETE CASCADE
-) WITHOUT ROWID;
-```
-
 The box is what lets the app [mark the line on the page](../ui/evidence.md#what-the-source-looks-like). Both the parser and
 OCR find the text by its position, so they know it already.
 
 A strategy's line rules then turn the lines into cells. Each cell remembers the line it came from.
-
-```sql
--- The reading a PDF's sheet was made from. A PDF has one sheet at a time, so this is also the reading in use.
-CREATE TABLE pdf_sheet (
-    sheet_id INTEGER PRIMARY KEY NOT NULL,
-    reading_id INTEGER NOT NULL UNIQUE,
-    FOREIGN KEY (sheet_id) REFERENCES sheet(id) ON DELETE CASCADE,
-    FOREIGN KEY (reading_id) REFERENCES pdf_reading(id) ON DELETE CASCADE
-);
-
--- The line a cell's value was found on. A value that a rule supplied, rather than found, has no row.
-CREATE TABLE pdf_cell (
-    sheet_id INTEGER NOT NULL,
-    row_index INTEGER NOT NULL,
-    column_index INTEGER NOT NULL,
-    reading_id INTEGER NOT NULL,
-    page INTEGER NOT NULL,
-    line INTEGER NOT NULL,
-    PRIMARY KEY (sheet_id, row_index, column_index),
-    FOREIGN KEY (sheet_id, row_index, column_index)
-        REFERENCES sheet_cell(sheet_id, row_index, column_index) ON DELETE CASCADE,
-    FOREIGN KEY (reading_id, page, line) REFERENCES pdf_line(reading_id, page, line) ON DELETE CASCADE
-) WITHOUT ROWID;
-
-CREATE INDEX idx_pdf_cell_line ON pdf_cell(reading_id, page, line);
-```
 
 The link is from the cell, not the row, because lines and rows don't match one to one. A payslip prints an earning and a
 deduction on one line, which makes two rows. Its pay date is printed once, and belongs to every row.
@@ -269,63 +141,6 @@ PDF said, and can be compared with it or undone. Only the sheet is replaced, and
 lines.
 
 ## API downloads
-
-```sql
-CREATE TABLE api_request (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    source_id INTEGER NOT NULL,
-    requested_at INTEGER NOT NULL,
-    method TEXT NOT NULL CHECK (length(trim(method)) > 0),
-    url TEXT NOT NULL CHECK (length(trim(url)) > 0),
-    FOREIGN KEY (source_id) REFERENCES source_api_download(source_id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_api_request_source ON api_request(source_id);
-
--- Secrets are left out: a header that carries a token, a key or a signature is never stored.
-CREATE TABLE api_request_header (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    request_id INTEGER NOT NULL,
-    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
-    value TEXT NOT NULL,
-    FOREIGN KEY (request_id) REFERENCES api_request(id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_api_request_header_request ON api_request_header(request_id);
-
--- The response as it arrived. A request that got none has no row.
-CREATE TABLE api_response (
-    request_id INTEGER PRIMARY KEY NOT NULL,
-    responded_at INTEGER NOT NULL,
-    json TEXT NOT NULL CHECK (length(trim(json)) > 0),
-    FOREIGN KEY (request_id) REFERENCES api_request(id) ON DELETE CASCADE
-);
-
--- How far each endpoint was downloaded, so the next download starts there. Written only once a stretch is complete: the
--- requests alone can't say that, as they include the ones that failed.
-CREATE TABLE api_download_coverage (
-    source_id INTEGER NOT NULL,
-    endpoint_key TEXT NOT NULL CHECK (length(trim(endpoint_key)) > 0),
-    covers_until INTEGER NOT NULL,
-    PRIMARY KEY (source_id, endpoint_key),
-    FOREIGN KEY (source_id) REFERENCES source_api_download(source_id) ON DELETE CASCADE
-) WITHOUT ROWID;
-
--- What a download's responses were read as. One that is only kept, and was never read, has no row, and its coverage
--- isn't counted.
-CREATE TABLE api_download_reading (
-    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source_api_download(source_id) ON DELETE CASCADE,
-    content TEXT NOT NULL CHECK (length(content) = 64)
-);
-
--- What went wrong while downloading, in words that hold no secret.
-CREATE TABLE api_download_error (
-    source_id INTEGER NOT NULL REFERENCES source_api_download(source_id) ON DELETE CASCADE,
-    position INTEGER NOT NULL CHECK (position >= 0),
-    message TEXT NOT NULL CHECK (length(trim(message)) > 0),
-    PRIMARY KEY (source_id, position)
-) WITHOUT ROWID;
-```
 
 An imported download has a stable key in `api_download_identity`. The name of the strategy request and the JSON items of
 earlier requests it was asked about are recorded in `api_request_reading`, so the saved response can be read in its original context.
@@ -341,76 +156,12 @@ both amounts. Keep two facts separately. `record_line_row` says which rows produ
 rule supplied a fixed amount. `record_line_cell` says which cells contributed to that amount. A literal
 uses no cells. Why opens its originating row without highlighting an invented input.
 
-```sql
-CREATE TABLE record_line_row (
-    record_line_id INTEGER NOT NULL,
-    sheet_id INTEGER NOT NULL,
-    row_index INTEGER NOT NULL,
-    PRIMARY KEY (record_line_id, sheet_id, row_index),
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
-    FOREIGN KEY (sheet_id, row_index) REFERENCES sheet_row(sheet_id, row_index) ON DELETE CASCADE
-) WITHOUT ROWID;
-
-CREATE INDEX idx_record_line_row_row ON record_line_row(sheet_id, row_index);
-
-CREATE TABLE record_line_cell (
-    record_line_id INTEGER NOT NULL,
-    sheet_id INTEGER NOT NULL,
-    row_index INTEGER NOT NULL,
-    column_index INTEGER NOT NULL,
-    PRIMARY KEY (record_line_id, sheet_id, row_index, column_index),
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
-    FOREIGN KEY (sheet_id, row_index, column_index)
-        REFERENCES sheet_cell(sheet_id, row_index, column_index) ON DELETE CASCADE
-) WITHOUT ROWID;
-
-CREATE INDEX idx_record_line_cell_cell ON record_line_cell(sheet_id, row_index, column_index);
-
--- json_path is the exact place: "$.transactions[3]" for a payment, "$.transactions[3].fee" for the fee inside it.
-CREATE TABLE record_line_json_path (
-    record_line_id INTEGER NOT NULL,
-    request_id INTEGER NOT NULL,
-    json_path TEXT NOT NULL,
-    PRIMARY KEY (record_line_id, request_id, json_path),
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
-    FOREIGN KEY (request_id) REFERENCES api_response(request_id) ON DELETE CASCADE
-) WITHOUT ROWID;
-
-CREATE INDEX idx_record_line_json_path_item ON record_line_json_path(request_id, json_path);
-```
-
 The link is on the line, not the record, because different legs of one transaction come from different places. On a payslip,
 HMRC's leg comes from three rows and the pension's from two others.
 
-For an API, follow the path to the response:
+For an API, follow `record_line_json_path` to the response and the JSON path within it.
 
-```sql
-SELECT api_request.url, record_line_json_path.json_path, api_response.json
-FROM record_line_match
-JOIN record_line_json_path ON record_line_json_path.record_line_id = record_line_match.record_line_id
-JOIN api_request ON api_request.id = record_line_json_path.request_id
-JOIN api_response ON api_response.request_id = api_request.id
-WHERE record_line_match.leg_id = ?;
-```
-
-For a file, open the rows from `record_line_row` via `record_line_match`. Use this query for the highlights,
-including the text of a PDF line where available:
-
-```sql
-SELECT record_line_cell.sheet_id, record_line_cell.row_index, sheet_cell.column_index, sheet_column.name, sheet_cell.value,
-       pdf_line.page, pdf_line.line, pdf_line.text, pdf_page.method
-FROM record_line_match
-JOIN record_line_cell ON record_line_cell.record_line_id = record_line_match.record_line_id
-JOIN sheet_cell USING (sheet_id, row_index, column_index)
-JOIN sheet_column ON sheet_column.sheet_id = sheet_cell.sheet_id AND sheet_column.column_index = sheet_cell.column_index
-LEFT JOIN pdf_cell ON pdf_cell.sheet_id = sheet_cell.sheet_id AND pdf_cell.row_index = sheet_cell.row_index
-    AND pdf_cell.column_index = sheet_cell.column_index
-LEFT JOIN pdf_line ON pdf_line.reading_id = pdf_cell.reading_id AND pdf_line.page = pdf_cell.page
-    AND pdf_line.line = pdf_cell.line
-LEFT JOIN pdf_page ON pdf_page.reading_id = pdf_line.reading_id AND pdf_page.page = pdf_line.page
-WHERE record_line_match.leg_id = ?
-ORDER BY record_line_cell.sheet_id, record_line_cell.row_index, sheet_cell.column_index;
-```
+For a file, open the rows from `record_line_row` via `record_line_match`. Cell evidence gives the highlights and links to the PDF line where available.
 
 What a source says about an [account, a person or an asset](entities.md#what-was-said) is linked too, each name and code to
 its own cell or path.
@@ -421,91 +172,12 @@ A GnuCash file, and another Money Manager database, are SQLite files. Their byte
 result of the [strategy's query](../import-engine/strategies.md#sqlite-files) is a sheet. What is special is one step more:
 each row of the sheet came from rows of the file's own tables.
 
-```sql
--- A row of the original file that this row was made from. key is its key, as JSON: {"guid": "9f2c"}.
-CREATE TABLE sheet_row_database_row (
-    sheet_id INTEGER NOT NULL,
-    row_index INTEGER NOT NULL,
-    table_name TEXT NOT NULL,
-    key TEXT NOT NULL,
-    PRIMARY KEY (sheet_id, row_index, table_name, key),
-    FOREIGN KEY (sheet_id, row_index) REFERENCES sheet_row(sheet_id, row_index) ON DELETE CASCADE
-) WITHOUT ROWID;
-```
-
 The app opens a copy of the stored file to show that row, and the rest of its table. The tables aren't copied into ours, as
 most of them would never be read. If a strategy's query changes, the sheet is made again from the same bytes.
 
 ## What became of each row
 
-```sql
--- The strategy a source was read with, by the change that read it. The latest is the one in use.
-CREATE TABLE source_reading (
-    change_id INTEGER NOT NULL,
-    source_id INTEGER NOT NULL,
-    strategy_id INTEGER NOT NULL,
-    PRIMARY KEY (change_id, source_id),
-    FOREIGN KEY (change_id, source_id) REFERENCES change_source(change_id, source_id) ON DELETE CASCADE,
-    FOREIGN KEY (strategy_id) REFERENCES import_strategy(id) ON DELETE RESTRICT
-) WITHOUT ROWID;
-
--- The account a person said the file is for, when the file doesn't. Reading it again uses the same one.
--- It is kept whatever strategy read the file: a built-in strategy may have no source_reading row.
-CREATE TABLE source_reading_account (
-    change_id INTEGER NOT NULL,
-    source_id INTEGER NOT NULL,
-    account_id INTEGER NOT NULL,
-    PRIMARY KEY (change_id, source_id),
-    FOREIGN KEY (change_id, source_id) REFERENCES change_source(change_id, source_id) ON DELETE CASCADE,
-    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
-) WITHOUT ROWID;
-
--- Whose files the strategy reads: 'Santander'. One for a general format has no row.
-CREATE TABLE source_reading_institution (
-    change_id INTEGER NOT NULL,
-    source_id INTEGER NOT NULL,
-    institution TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(institution)) > 0),
-    PRIMARY KEY (change_id, source_id),
-    FOREIGN KEY (change_id, source_id) REFERENCES source_reading(change_id, source_id) ON DELETE CASCADE
-) WITHOUT ROWID;
-
--- No row means no override. An explicit three days and no override can give different matches.
-CREATE TABLE source_reading_matching_window (
-    change_id INTEGER NOT NULL,
-    source_id INTEGER NOT NULL,
-    business_days INTEGER NOT NULL CHECK (business_days >= 0),
-    PRIMARY KEY (change_id, source_id),
-    FOREIGN KEY (change_id, source_id) REFERENCES source_reading(change_id, source_id) ON DELETE CASCADE
-) WITHOUT ROWID;
-
--- Whose files the latest reading read, and with which strategy, kept by name: a built-in strategy may have no import_strategy
--- row. Matching reads them: two records of one strategy are read the same way in every file.
-CREATE TABLE source_institution (
-    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source(id) ON DELETE CASCADE,
-    institution TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(institution)) > 0)
-);
-
-CREATE TABLE source_strategy (
-    source_id INTEGER PRIMARY KEY NOT NULL REFERENCES source(id) ON DELETE CASCADE,
-    strategy TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(strategy)) > 0)
-);
-
-CREATE TABLE sheet_row_error (
-    sheet_id INTEGER NOT NULL,
-    row_index INTEGER NOT NULL,
-    message TEXT NOT NULL,
-    PRIMARY KEY (sheet_id, row_index),
-    FOREIGN KEY (sheet_id, row_index) REFERENCES sheet_row(sheet_id, row_index) ON DELETE CASCADE
-) WITHOUT ROWID;
-
-CREATE TABLE api_item_error (
-    request_id INTEGER NOT NULL,
-    json_path TEXT NOT NULL,
-    message TEXT NOT NULL,
-    PRIMARY KEY (request_id, json_path),
-    FOREIGN KEY (request_id) REFERENCES api_response(request_id) ON DELETE CASCADE
-) WITHOUT ROWID;
-```
+A file waiting for an account has a `file_waiting_account` entry. Individual rows have their own outcomes.
 
 A row has no status column. What happened to it follows from what exists:
 

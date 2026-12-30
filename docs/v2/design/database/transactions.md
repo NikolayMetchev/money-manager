@@ -37,117 +37,26 @@ The foreign keys protect resolved links. SQLite also allows an unlinked name and
 with a linked entity's current name. Account queries use separate paths for linked and unlinked legs. Asset filters that
 combine the ID and text into one key cannot use an index on either column to look up that key.
 
+Schema definitions are in [decisions/Categories.sq](../../../../app/db/schema/decisions/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/decisions/Categories.sq),
+[decisions/Decisions.sq](../../../../app/db/schema/decisions/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/decisions/Decisions.sq),
+[entities/Assets.sq](../../../../app/db/schema/entities/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/entities/Assets.sq),
+[entities/Categories.sq](../../../../app/db/schema/entities/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/entities/Categories.sq),
+[entities/Entities.sq](../../../../app/db/schema/entities/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/entities/Entities.sq),
+[records/Assets.sq](../../../../app/db/schema/records/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/records/Assets.sq),
+[records/Entities.sq](../../../../app/db/schema/records/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/records/Entities.sq),
+[records/Categories.sq](../../../../app/db/schema/records/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/records/Categories.sq),
+[records/Ledger.sq](../../../../app/db/schema/records/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/records/Ledger.sq).
+
 ```mermaid
 erDiagram
     ledger_transaction ||--|{ leg : "has 2 or more"
     ledger_transaction ||--o| void_transaction : "did not happen"
     leg ||--o{ sub_leg : "is explained by"
-    leg ||--o| leg_account : "has an account link"
-    leg ||--o| leg_asset : "has an asset link"
-    account ||--o{ leg_account : "identifies"
-    asset ||--o{ leg_asset : "identifies"
+    leg ||--o| leg_account : "resolves to an account"
+    leg_account }o--|| account : "points to"
+    leg ||--o| leg_asset : "resolves to an asset"
+    leg_asset }o--|| asset : "points to"
 
-    ledger_transaction {
-        INTEGER id PK
-        TEXT event_date
-        INTEGER timestamp
-        INTEGER date_only
-        TEXT description
-    }
-    leg {
-        INTEGER id PK
-        INTEGER transaction_id FK
-        TEXT account
-        TEXT asset
-        TEXT amount "signed"
-        TEXT event_date
-        INTEGER timestamp
-        INTEGER date_only
-    }
-    leg_account {
-        INTEGER leg_id PK, FK
-        INTEGER account_id FK
-    }
-    leg_asset {
-        INTEGER leg_id PK, FK
-        INTEGER asset_id FK
-    }
-    sub_leg {
-        INTEGER id PK
-        INTEGER leg_id FK
-        INTEGER position
-        TEXT description
-        TEXT amount "signed, in the leg's asset"
-    }
-    void_transaction {
-        INTEGER transaction_id PK
-        TEXT reason
-    }
-```
-
-```sql
--- One event. (TRANSACTION is an SQL keyword, hence the prefix.) Its date is that of its earliest leg.
-CREATE TABLE ledger_transaction (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    event_date TEXT NOT NULL,
-    timestamp INTEGER NOT NULL,
-    date_only INTEGER NOT NULL CHECK (date_only IN (0, 1)),
-    description TEXT NOT NULL
-);
-
-CREATE TABLE leg (
-    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-    transaction_id INTEGER NOT NULL REFERENCES ledger_transaction(id) ON DELETE CASCADE,
-    account TEXT NOT NULL,
-    asset TEXT NOT NULL,
-    amount TEXT NOT NULL,
-    -- What the account's own statement says, else the transaction's.
-    event_date TEXT NOT NULL,
-    timestamp INTEGER NOT NULL,
-    date_only INTEGER NOT NULL CHECK (date_only IN (0, 1))
-);
-CREATE INDEX idx_leg_transaction ON leg(transaction_id);
-CREATE INDEX idx_leg_account ON leg(account, asset);
-
-CREATE TABLE leg_account (
-    leg_id INTEGER PRIMARY KEY NOT NULL REFERENCES leg(id) ON DELETE CASCADE,
-    account_id INTEGER NOT NULL REFERENCES account(id) ON DELETE RESTRICT
-);
-CREATE INDEX idx_leg_account_entity ON leg_account(account_id);
-
-CREATE TABLE leg_asset (
-    leg_id INTEGER PRIMARY KEY NOT NULL REFERENCES leg(id) ON DELETE CASCADE,
-    asset_id INTEGER NOT NULL REFERENCES asset(id) ON DELETE RESTRICT
-);
-CREATE INDEX idx_leg_asset ON leg_asset(asset_id);
-
--- Part of a leg, explained. amount has the leg's asset and the leg's sign convention. There is deliberately no account
--- or asset column: a sub-leg is not a movement.
-CREATE TABLE sub_leg (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    leg_id INTEGER NOT NULL,
-    position INTEGER NOT NULL,
-    description TEXT NOT NULL CHECK (length(trim(description)) > 0),
-    amount TEXT NOT NULL
-        CHECK ((amount GLOB '[0-9]*' OR amount GLOB '-[1-9]*') AND substr(amount, 2) NOT GLOB '*[^0-9]*'),
-    FOREIGN KEY (leg_id) REFERENCES leg(id) ON DELETE CASCADE,
-    UNIQUE (leg_id, position)
-);
-
--- A leg no record supports, such as a fee nobody states, and how it was worked out: "worked out: 1 was sent, and 0.9995
--- arrived".
-CREATE TABLE leg_worked_out (
-    leg_id INTEGER PRIMARY KEY NOT NULL,
-    explanation TEXT NOT NULL CHECK (length(trim(explanation)) > 0),
-    FOREIGN KEY (leg_id) REFERENCES leg(id) ON DELETE CASCADE
-);
-
--- A transaction that is recorded but did not happen (a declined payment). It is shown and never counted.
-CREATE TABLE void_transaction (
-    transaction_id INTEGER PRIMARY KEY NOT NULL,
-    reason TEXT NOT NULL CHECK (length(trim(reason)) > 0),
-    FOREIGN KEY (transaction_id) REFERENCES ledger_transaction(id) ON DELETE CASCADE
-);
 ```
 
 No column is nullable: a fact that only some rows have is its own table.
@@ -225,31 +134,6 @@ A fee needs no marker of its own: it is the leg on a fee account.
 
 A refund is an event of its own, weeks after the purchase. One link says which purchase it is for, so that
 [Spending](../ui/spending.md) can take it off what was spent.
-
-```sql
--- The source says that this event refunds another, which it names by one of that one's identifiers.
-CREATE TABLE record_refund (
-    record_id INTEGER NOT NULL,
-    type_id INTEGER NOT NULL,
-    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
-    PRIMARY KEY (record_id, type_id, value),
-    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE,
-    FOREIGN KEY (type_id) REFERENCES transaction_identifier_type(id) ON DELETE RESTRICT
-) WITHOUT ROWID;
-
-CREATE INDEX idx_record_refund_value ON record_refund(type_id, value);
-
--- The event of the decision's record refunds (1), or doesn't refund (0), the event of this one.
-CREATE TABLE decision_refund (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    purchase_record_id INTEGER NOT NULL,
-    refund INTEGER NOT NULL CHECK (refund IN (0, 1)),
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (purchase_record_id) REFERENCES transaction_record(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_decision_refund_purchase ON decision_refund(purchase_record_id);
-```
 
 - **A source says it, or a person does,** and the person has the last word.
 - **It links records, not transactions,** as every [decision](history.md#decisions) does. Which transactions those are follows
@@ -365,19 +249,7 @@ Solid lines join legs. Dotted lines join sub-legs to the leg they explain.
 
 ## Reading balances
 
-Every leg that counts, for balances and running balances:
-
-```sql
-SELECT leg.id, leg.account, leg.asset, leg_account.account_id, leg_asset.asset_id,
-       leg.amount, leg.event_date, leg.timestamp
-FROM leg
-LEFT JOIN leg_account ON leg_account.leg_id = leg.id
-LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
-WHERE NOT EXISTS (
-    SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id
-)
-ORDER BY leg.event_date, leg.timestamp, leg.transaction_id, leg.id;
-```
+Balances and running balances use the legs of transactions that count.
 
 The amounts are added up in Kotlin, as SQLite cannot add decimal strings exactly.
 

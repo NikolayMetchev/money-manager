@@ -389,20 +389,6 @@ totals that don't agree.
 | What a pension is worth | `CheckQueries.worth`, which is `accountWorth` | 1 second |
 | A preview, and saving | `previewRequest`, `ImportPreview.confirm` | [Seconds](../import-engine/README.md#full-pass-baseline) |
 
-### What has to be added
-
-**The queries, with the page** (U16, done), each with a limit in `QuerySpeedTest`:
-
-- **`PayQueries.overview`:** jobs with their years, payslips, documents that state a year, and problems, instead of loose
-  figures. For each payslip its record, period, gross, net, the owner of the account that was paid, and whether the bank has
-  it. Its limit is 3 seconds, as nobody has more than a few thousand payslips.
-- **`PayQueries.payslip(transaction)`:** every line, also those without a figure, with its kind (earning, deduction, on top,
-  given up, refund, not pay), its account, and the totals so far. 1 second.
-- **`PayQueries.year(job, year)`:** the two tables. 1 second.
-- **`PayQueries.pension(account)`,** and the list of pensions. 1 second.
-- **`PayQueries.possiblePayments(transaction)`:** the payments that could be the net pay. 1 second.
-- **`PayQueries.start(job, day)`:** what the form starts from, and what each total should be. 1 second.
-
 ## What smaller front ends leave out
 
 | | Leaves out |

@@ -26,6 +26,15 @@ So all of them are made of [legs](transactions.md), and one sum gives what each 
 
 ## Schema
 
+Schema definitions are in [base/Ledger.sq](../../../../app/db/schema/base/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/base/Ledger.sq),
+[decisions/Decisions.sq](../../../../app/db/schema/decisions/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/decisions/Decisions.sq),
+[entities/Assets.sq](../../../../app/db/schema/entities/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/entities/Assets.sq),
+[entities/Entities.sq](../../../../app/db/schema/entities/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/entities/Entities.sq),
+[records/Assets.sq](../../../../app/db/schema/records/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/records/Assets.sq),
+[records/Ledger.sq](../../../../app/db/schema/records/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/records/Ledger.sq),
+[sources/Assets.sq](../../../../app/db/schema/sources/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/sources/Assets.sq),
+[sources/Entities.sq](../../../../app/db/schema/sources/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/sources/Entities.sq).
+
 ```mermaid
 erDiagram
     entity ||--o| asset : "is"
@@ -43,112 +52,8 @@ erDiagram
     decision_asset_symbol }o--|| asset : ""
 ```
 
-```sql
--- An entity of kind ASSET. What has an amount, such as a leg, points here.
-CREATE TABLE asset (
-    id INTEGER PRIMARY KEY NOT NULL,
-    -- What is shown after an amount, worked out as described in "Names and symbols". Two assets can have the same one.
-    symbol TEXT NOT NULL CHECK (length(trim(symbol)) > 0),
-    FOREIGN KEY (id) REFERENCES entity(id) ON DELETE CASCADE
-);
-
--- What sort of asset a source says it is.
-CREATE TABLE asset_record_kind (
-    fact_id INTEGER PRIMARY KEY NOT NULL,
-    asset_kind TEXT NOT NULL CHECK (asset_kind IN ('CURRENCY', 'CRYPTO', 'SECURITY', 'PROPERTY')),
-    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE
-);
-
--- How many decimals its amounts are usually written with: 2 for GBP, 0 for JPY.
-CREATE TABLE asset_record_decimals (
-    fact_id INTEGER PRIMARY KEY NOT NULL,
-    decimals INTEGER NOT NULL CHECK (decimals BETWEEN 0 AND 18),
-    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE
-);
-
--- The source lists what exists, and not what anybody has: a catalogue of assets, or names from another database.
--- It makes currencies available for setup and supplies evidence for other entities as they are used.
-CREATE TABLE source_catalog (
-    source_id INTEGER PRIMARY KEY NOT NULL,
-    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE
-);
-
--- The asset we take a line to be in: its asset record's, after any merge, unless a person decided otherwise for this line.
--- This is a conclusion, and is worked out again when assets change. While it is unclear, it has no row.
-CREATE TABLE record_line_asset (
-    record_line_id INTEGER PRIMARY KEY NOT NULL,
-    asset_id INTEGER NOT NULL,
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
-    FOREIGN KEY (asset_id) REFERENCES asset(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_record_line_asset ON record_line_asset(asset_id);
-
--- The line is really in this asset.
-CREATE TABLE decision_asset (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    record_line_id INTEGER NOT NULL,
-    asset_id INTEGER NOT NULL,
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE RESTRICT,
-    FOREIGN KEY (asset_id) REFERENCES asset(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_decision_asset ON decision_asset(asset_id);
-CREATE INDEX idx_decision_asset_line ON decision_asset(record_line_id);
-
--- Of the asset's identifiers, the one to show as its symbol.
-CREATE TABLE decision_asset_symbol (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    asset_id INTEGER NOT NULL,
-    type_id INTEGER NOT NULL,
-    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (asset_id) REFERENCES asset(id) ON DELETE RESTRICT,
-    FOREIGN KEY (type_id) REFERENCES entity_identifier_type(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_decision_asset_symbol ON decision_asset_symbol(asset_id);
-```
-
 An asset has many names, but one kind and one number of decimals. If sources disagree, what a person typed comes first, then
-the newest source:
-
-```sql
-CREATE VIEW asset_kind AS
-SELECT asset_id, asset_kind
-FROM (
-    SELECT entity_record_entity.entity_id AS asset_id, said.asset_kind,
-        ROW_NUMBER() OVER (
-            PARTITION BY entity_record_entity.entity_id
-            ORDER BY typed_entity_record.entity_id IS NULL, source.produced_at DESC, said.asset_kind
-        ) AS position
-    FROM asset_record_kind AS said
-    JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
-    JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
-    JOIN source ON source.id = entity_record.source_id
-    JOIN entity_record_entity ON entity_record_entity.entity_record_id = entity_record.id
-    LEFT JOIN typed_entity_record ON typed_entity_record.entity_record_id = entity_record.id
-)
-WHERE position = 1;
-
-CREATE VIEW asset_decimals AS
-SELECT asset_id, decimals
-FROM (
-    SELECT entity_record_entity.entity_id AS asset_id, said.decimals,
-        ROW_NUMBER() OVER (
-            PARTITION BY entity_record_entity.entity_id
-            ORDER BY typed_entity_record.entity_id IS NULL, source.produced_at DESC, said.decimals
-        ) AS position
-    FROM asset_record_decimals AS said
-    JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
-    JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
-    JOIN source ON source.id = entity_record.source_id
-    JOIN entity_record_entity ON entity_record_entity.entity_record_id = entity_record.id
-    LEFT JOIN typed_entity_record ON typed_entity_record.entity_record_id = entity_record.id
-)
-WHERE position = 1;
-```
+the newest source.
 
 ## The asset of a line
 

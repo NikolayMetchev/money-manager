@@ -26,6 +26,14 @@ Only solid arrows change a balance. Comparing and checking never do.
 **What can be worked out is not stored.** Which events agree with Koinly, and whether a balance is right, are calculated
 when they are looked at. The database keeps what the sources said, and what people decided.
 
+Schema definitions are in [base/Ledger.sq](../../../../app/db/schema/base/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/base/Ledger.sq),
+[decisions/Decisions.sq](../../../../app/db/schema/decisions/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/decisions/Decisions.sq),
+[decisions/Reconciliation.sq](../../../../app/db/schema/decisions/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/decisions/Reconciliation.sq),
+[entities/Entities.sq](../../../../app/db/schema/entities/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/entities/Entities.sq),
+[entities/Settings.sq](../../../../app/db/schema/entities/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/entities/Settings.sq),
+[records/Ledger.sq](../../../../app/db/schema/records/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/records/Ledger.sq),
+[records/Reconciliation.sq](../../../../app/db/schema/records/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/records/Reconciliation.sq).
+
 ## Gaps
 
 A **gap** is something a source says is missing from what it reports. Its strategy knows that, and nobody but a person may
@@ -36,35 +44,6 @@ know the answer.
 | Withdrew 100, fee included | How much of the 100 was the fee | `PART` of this event |
 | Paid £100 for another currency, listed in a file we don't have | Which currency, and how much | `PART` of this event |
 | Charged a fee on the interest we earned | The interest itself | Another `EVENT` |
-
-```sql
--- Something the record's source left out, which a person may know.
-CREATE TABLE record_gap (
-    record_id INTEGER NOT NULL,
-    -- What is missing, as a person is asked for it: 'Withdrawal fee'.
-    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
-    kind TEXT NOT NULL CHECK (kind IN ('PART', 'EVENT')),
-    PRIMARY KEY (record_id, name),
-    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
-) WITHOUT ROWID;
-
--- The person's answer, which is a record of its own. The gap is the one with this name on the decision's record. No foreign
--- key to it, as it goes if the source is read again without it.
-CREATE TABLE decision_gap_answer (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    gap_name TEXT NOT NULL,
-    answer_record_id INTEGER NOT NULL,
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (answer_record_id) REFERENCES transaction_record(id) ON DELETE RESTRICT
-);
-
--- There is nothing to add.
-CREATE TABLE decision_gap_nothing (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    gap_name TEXT NOT NULL,
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
-);
-```
 
 **An answer is an ordinary record, from a person.** Nothing that reads transactions has to know that a gap was ever there. All
 its lines are claims, because a person is not the account's statement.
@@ -140,78 +119,6 @@ erDiagram
     comparison_account ||--o{ decision_comparison_account_none : "is none of ours"
     record_line ||--o| record_line_comparison_account : "is taken to be about"
     record_line_comparison_account }o--|| comparison_account : ""
-```
-
-```sql
--- Another program that our accounts are compared with: 'Koinly'.
-CREATE TABLE comparison (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0)
-);
-
--- The source is a comparison source. Without a row, it is one of our own.
-CREATE TABLE source_comparison (
-    source_id INTEGER PRIMARY KEY NOT NULL,
-    comparison_id INTEGER NOT NULL,
-    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE,
-    FOREIGN KEY (comparison_id) REFERENCES comparison(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_source_comparison_comparison ON source_comparison(comparison_id);
-
--- What the other program calls an account.
-CREATE TABLE comparison_account (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    comparison_id INTEGER NOT NULL,
-    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
-    FOREIGN KEY (comparison_id) REFERENCES comparison(id) ON DELETE CASCADE,
-    UNIQUE (comparison_id, name)
-);
-
--- Their account is this one of ours. It can be several, and several of theirs can be one of ours.
-CREATE TABLE decision_comparison_account (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    comparison_account_id INTEGER NOT NULL,
-    account_id INTEGER NOT NULL,
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (comparison_account_id) REFERENCES comparison_account(id) ON DELETE RESTRICT,
-    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_decision_comparison_account ON decision_comparison_account(comparison_account_id);
-CREATE INDEX idx_decision_comparison_account_account ON decision_comparison_account(account_id);
-
--- It is none of ours.
-CREATE TABLE decision_comparison_account_none (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    comparison_account_id INTEGER NOT NULL,
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (comparison_account_id) REFERENCES comparison_account(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_decision_comparison_account_none ON decision_comparison_account_none(comparison_account_id);
-
--- The links that are in force.
-CREATE VIEW comparison_account_link AS
-SELECT DISTINCT comparison_account_id, account_id
-FROM decision_comparison_account
-JOIN decision_in_force USING (decision_id);
-
--- For a line of a comparison source, this takes the place of record_line_account.
-CREATE TABLE record_line_comparison_account (
-    record_line_id INTEGER PRIMARY KEY NOT NULL,
-    comparison_account_id INTEGER NOT NULL,
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
-    FOREIGN KEY (comparison_account_id) REFERENCES comparison_account(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_record_line_comparison_account ON record_line_comparison_account(comparison_account_id);
-
--- Count this event of a comparison source as ours.
-CREATE TABLE decision_adopt (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
-);
 ```
 
 **An account of theirs with no link and the same name as one of ours is taken to be that one**, unless a person said it is
@@ -330,47 +237,6 @@ They are record lines with a third [standing](records.md#own-lines-and-claims), 
 amount, an asset, usually an account, and a link to [where they were read](content.md). A misread one is corrected like any
 other, with `decision_amount`.
 
-```sql
--- The line is the balance of its account at this time.
-CREATE TABLE stated_balance (
-    record_line_id INTEGER PRIMARY KEY NOT NULL,
-    timestamp INTEGER NOT NULL,
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_stated_balance_timestamp ON stated_balance(timestamp);
-
--- The line is what its account is worth at this time, in the line's asset: a pension's value, a house's. It isn't compared
--- with the balance.
-CREATE TABLE stated_worth (
-    record_line_id INTEGER PRIMARY KEY NOT NULL,
-    timestamp INTEGER NOT NULL,
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_stated_worth_timestamp ON stated_worth(timestamp);
-
--- The balances that this record states are all that its account holds. Any other asset is stated to be zero.
-CREATE TABLE record_all_balances (
-    record_id INTEGER PRIMARY KEY NOT NULL,
-    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
-);
-
--- The line is the total of one figure over a period: an employment's income tax since the start of the tax year.
-CREATE TABLE stated_total (
-    record_line_id INTEGER PRIMARY KEY NOT NULL,
-    subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
-    figure TEXT NOT NULL CHECK (length(trim(figure)) > 0),
-    -- The first and last moments of the period. For a figure that has lines, the amount is signed like them.
-    from_timestamp INTEGER NOT NULL,
-    to_timestamp INTEGER NOT NULL,
-    CHECK (from_timestamp <= to_timestamp),
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_stated_total_subject ON stated_total(subject, figure, to_timestamp);
-```
-
 | Document | Its record |
 |---|---|
 | A statement row with a running balance | An own line, and a stated balance |
@@ -471,26 +337,6 @@ do](../ui/todo.md) is what a person sees of the list.
 
 Questions aren't stored. Each is worked out from what is missing, so it goes by itself when that arrives. Most answers are
 decisions that take away the reason for asking. Two things have to be stored:
-
-```sql
--- "Leave it as it is", for a question that no other decision answers.
-CREATE TABLE decision_question_closed (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    kind TEXT NOT NULL CHECK (kind IN ('UNREADABLE', 'NOT_LISTED')),
-    -- What the question is about, in the words that the engine finds it by.
-    subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
-);
-
--- A setting, not a decision. No foreign key, as there is no table of questions.
-CREATE TABLE question_put_off (
-    kind TEXT NOT NULL CHECK (length(trim(kind)) > 0),
-    subject TEXT NOT NULL CHECK (length(trim(subject)) > 0),
-    -- The first day on which it is asked again.
-    until_date TEXT NOT NULL,
-    PRIMARY KEY (kind, subject)
-) WITHOUT ROWID;
-```
 
 **The subject is what is asked about, not the payments that it holds up:**
 

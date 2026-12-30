@@ -11,7 +11,7 @@ something kept.
 
 - A **change** is one thing that happened to the database: a source was added, removed or read again, a person edited
   something, or a newer version of the app [came to other conclusions](#when-the-app-improves). It says when, and on which
-  [device](folders.md#devices).
+  [device](folders.md#devices). The change stores its time as text in `happened_at`.
 - A **decision** is something a person decided, which overrules what the sources say.
 - An **earlier version** is how a transaction looked before a change altered it.
 
@@ -31,251 +31,15 @@ flowchart TD
 
 ## Schema
 
-```sql
-CREATE TABLE change (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    timestamp INTEGER NOT NULL,
-    device_id INTEGER NOT NULL,
-    FOREIGN KEY (device_id) REFERENCES device(id) ON DELETE RESTRICT
-);
-
--- What a change did to a source: a file, a download, or what a person typed. The latest row says whether the source is in use: it is unless that row is REMOVED.
-CREATE TABLE change_source (
-    change_id INTEGER NOT NULL,
-    source_id INTEGER NOT NULL,
-    action TEXT NOT NULL CHECK (action IN ('ADDED', 'READ_AGAIN', 'REMOVED', 'RESTORED')),
-    PRIMARY KEY (change_id, source_id),
-    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT,
-    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_change_source_source ON change_source(source_id, change_id);
-
--- The change was a newer version of the app working everything out again: '2.3.0'. See "When the app improves".
-CREATE TABLE change_app_version (
-    change_id INTEGER PRIMARY KEY NOT NULL,
-    version TEXT NOT NULL CHECK (length(trim(version)) > 0),
-    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
-);
-
--- The revision of the matching rules that the database was worked out with, from the first change on. The latest row
--- counts: a version with newer rules works everything out again once, and one with older rules only reads.
-CREATE TABLE change_rules (
-    change_id INTEGER PRIMARY KEY NOT NULL,
-    rules INTEGER NOT NULL CHECK (rules >= 0),
-    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
-);
-
--- Something a person decided. Rows are only ever added. What was decided is in one of the tables below, or on the pages
--- about accounts, attributes and reconciliation.
-CREATE TABLE decision (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    change_id INTEGER NOT NULL,
-    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
-);
-
--- The decision was undone. The sources are believed again.
-CREATE TABLE decision_withdrawal (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    change_id INTEGER NOT NULL,
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
-);
-
--- A new reading lost the target. Keep the old decision and its context for review, like a transaction_version.
-CREATE TABLE decision_unpaired (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    change_id INTEGER NOT NULL,
-    content TEXT NOT NULL,
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
-);
-
--- Decisions still applicable. Of two that settle the same fact, the one with the greater age has the last word.
-CREATE VIEW decision_in_force AS
-SELECT decision.id AS decision_id, decision.change_id,
-       coalesce(decision_carried.origin_decision_id, decision.id) AS age
-FROM decision
-LEFT JOIN decision_carried ON decision_carried.decision_id = decision.id
-WHERE NOT EXISTS (SELECT 1 FROM decision_withdrawal WHERE decision_withdrawal.decision_id = decision.id)
-  AND NOT EXISTS (SELECT 1 FROM decision_unpaired WHERE decision_unpaired.decision_id = decision.id);
-
--- The record that a decision is about. One about something else, such as an entity, has no row here.
-CREATE TABLE decision_transaction_record (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    record_id INTEGER NOT NULL,
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_decision_transaction_record_record ON decision_transaction_record(record_id);
-
-CREATE TABLE decision_description (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    description TEXT NOT NULL,
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
-);
-
-CREATE TABLE decision_timestamp (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    timestamp INTEGER NOT NULL,
-    date_only INTEGER NOT NULL CHECK (date_only IN (0, 1)),
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
-);
-
--- The line is really about this account.
-CREATE TABLE decision_account (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    record_line_id INTEGER NOT NULL,
-    account_id INTEGER NOT NULL,
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE RESTRICT,
-    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
-);
-
--- The line's amount is really this.
-CREATE TABLE decision_amount (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    record_line_id INTEGER NOT NULL,
-    amount TEXT NOT NULL
-        CHECK ((amount GLOB '[0-9]*' OR amount GLOB '-[1-9]*') AND substr(amount, 2) NOT GLOB '*[^0-9]*'),
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE RESTRICT
-);
-
--- For this one fact, believe this line, even if a newer record says otherwise. VOID means believe its record about whether
--- the event happened. The line belongs to the decision's record.
-CREATE TABLE decision_use_line (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    record_line_id INTEGER NOT NULL,
-    fact TEXT NOT NULL CHECK (fact IN ('AMOUNT', 'DATE', 'DESCRIPTION', 'VOID')),
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE RESTRICT
-);
-
--- The record and another one are the same event (1), or are not (0). For a comparison source, the same means corresponding.
-CREATE TABLE decision_same_event (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    other_record_id INTEGER NOT NULL,
-    same INTEGER NOT NULL CHECK (same IN (0, 1)),
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (other_record_id) REFERENCES transaction_record(id) ON DELETE RESTRICT
-);
-
--- The event did not happen, or should not count.
-CREATE TABLE decision_void (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    reason TEXT NOT NULL CHECK (length(trim(reason)) > 0),
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
-);
-
--- Nobody knows what the difference between the amounts of the event was. It stays on Unidentified.
-CREATE TABLE decision_difference_unknown (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
-);
-
--- The event did happen, though every record of it says otherwise.
-CREATE TABLE decision_happened (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
-);
-
--- The line is one side of an exchange, as a person says. It takes both sides to be said.
-CREATE TABLE decision_exchanged (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    record_line_id INTEGER NOT NULL,
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE RESTRICT
-);
-
--- The lines that are one side of a trade: as their source says, or as a person did.
-CREATE VIEW exchanged_line AS
-SELECT record_line_id FROM record_line_exchanged
-UNION
-SELECT decision_exchanged.record_line_id FROM decision_exchanged
-JOIN decision_in_force ON decision_in_force.decision_id = decision_exchanged.decision_id;
-
--- What a typed record said after each change of it, as it was asked for, so that a change can be undone.
-CREATE TABLE typed_record_content (
-    source_id INTEGER NOT NULL,
-    change_id INTEGER NOT NULL,
-    content TEXT NOT NULL,
-    PRIMARY KEY (source_id, change_id),
-    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE,
-    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE CASCADE
-);
-
--- The change that made a transaction. No foreign key to the transaction, which may be gone. Ids are never reused.
-CREATE TABLE transaction_made (
-    transaction_id INTEGER PRIMARY KEY NOT NULL,
-    change_id INTEGER NOT NULL,
-    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_transaction_made_change ON transaction_made(change_id);
-
--- The change that a change undid.
-CREATE TABLE change_undo (
-    change_id INTEGER PRIMARY KEY NOT NULL,
-    undone_change_id INTEGER NOT NULL,
-    CHECK (change_id > undone_change_id),
-    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE CASCADE,
-    FOREIGN KEY (undone_change_id) REFERENCES change(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_change_undo_undone ON change_undo(undone_change_id);
-
--- How many of a change's sources have been erased since, by what it did to them. ERASED counts those it erased itself.
-CREATE TABLE change_erased (
-    change_id INTEGER NOT NULL,
-    action TEXT NOT NULL CHECK (action IN ('ADDED', 'READ_AGAIN', 'REMOVED', 'RESTORED', 'ERASED')),
-    sources INTEGER NOT NULL CHECK (sources > 0),
-    PRIMARY KEY (change_id, action),
-    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE CASCADE
-);
-
--- The accounts of the payments that a change altered, before and after it. An account may be gone.
-CREATE TABLE change_account (
-    account_id INTEGER NOT NULL,
-    change_id INTEGER NOT NULL,
-    PRIMARY KEY (account_id, change_id),
-    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE CASCADE
-) WITHOUT ROWID;
-
-CREATE INDEX idx_change_account_change ON change_account(change_id);
-
--- A decision that says again what a withdrawn one said. Writing the row copies all that it said (a trigger).
-CREATE TABLE decision_again (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    of_decision_id INTEGER NOT NULL,
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (of_decision_id) REFERENCES decision(id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_decision_again_of ON decision_again(of_decision_id);
-
--- A decision made again for another record when the source of its own was removed. The origin is the one that was
--- decided, never a copy.
-CREATE TABLE decision_carried (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    origin_decision_id INTEGER NOT NULL,
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (origin_decision_id) REFERENCES decision(id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_decision_carried_origin ON decision_carried(origin_decision_id);
-
--- How a transaction looked before a change altered or deleted it: its legs, sub-legs, attributes, category, refunds and
--- records, as JSON. No foreign key to the transaction, which may be gone. Ids are never reused.
-CREATE TABLE transaction_version (
-    transaction_id INTEGER NOT NULL,
-    change_id INTEGER NOT NULL,
-    content TEXT NOT NULL,
-    PRIMARY KEY (transaction_id, change_id),
-    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
-);
-```
+Schema definitions are in [base/ImportFolders.sq](../../../../app/db/schema/base/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/base/ImportFolders.sq),
+[base/Ledger.sq](../../../../app/db/schema/base/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/base/Ledger.sq),
+[base/SourceLifecycle.sq](../../../../app/db/schema/base/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/base/SourceLifecycle.sq),
+[decisions/Decisions.sq](../../../../app/db/schema/decisions/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/decisions/Decisions.sq),
+[decisions/History.sq](../../../../app/db/schema/decisions/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/decisions/History.sq),
+[entities/Entities.sq](../../../../app/db/schema/entities/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/entities/Entities.sq),
+[records/IntegrityChecks.sq](../../../../app/db/schema/records/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/records/IntegrityChecks.sq),
+[records/Ledger.sq](../../../../app/db/schema/records/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/records/Ledger.sq),
+[SourceMark.sq](../../../../app/db/schema/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/SourceMark.sq).
 
 ## Decisions
 
@@ -364,6 +128,8 @@ values too, where any source added since counts.
 
 ## Earlier versions
 
+`transaction_version_source` records which sources an earlier version depended on.
+
 - **Only a real difference is kept.** Creating a transaction keeps only which change made it. Reading a source again with the
   same result keeps nothing. Versions are compared at the end of a change, so what it altered and put back leaves none.
 - **They are complete.** Each has the date, description, legs with their parts and how a leg was worked out, the attributes,
@@ -423,6 +189,8 @@ Rebuilding keeps a transaction's id wherever it can, so links and open screens s
 
 ## Removing and erasing
 
+`source_removed` marks a source taken out of the current ledger. `decision_source` records a decision’s source references.
+
 **Removing** a source takes its records out of use. Its transactions are rebuilt without them, and history still says that it
 existed and when it went. Explicitly adding the same file restores it.
 A [folder scan](folders.md#looking-through-a-folder) leaves it removed.
@@ -443,25 +211,9 @@ import do?" has one answer for all of it.
 A copy of the database in the cloud has to be compared with the one here. The latest `change` isn't enough for that, as
 [strategies](strategies.md#no-history) and some settings are edited without one.
 
-```sql
--- A random value that the app replaces once per transaction that changes rows. Always one row.
-CREATE TABLE database_mark (
-    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
-    mark TEXT NOT NULL CHECK (length(mark) >= 32)
-);
-```
-
 A second mark changes only with what sources said about records: it is what tells whether [what was read of
 them](../import-engine/README.md#matching-everything-or-only-what-changed) and is still in memory holds. Triggers change it,
 so that no way of writing can forget to, another program's included. Edits and decisions leave it as it is.
-
-```sql
--- A random value that every write of what sources said about records replaces. Always one row.
-CREATE TABLE source_mark (
-    id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
-    mark TEXT NOT NULL CHECK (length(mark) >= 32)
-);
-```
 
 Each device remembers the mark that it last uploaded or downloaded, outside the database:
 
