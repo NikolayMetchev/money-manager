@@ -24,7 +24,7 @@ internal fun PaneScope.ComparisonFilesPage(
             items(files.size, { "file ${files[it].id}" }) { index ->
                 val file = files[index]
                 ListRow(
-                    file.name,
+                    file.displayName,
                     about = coveredDays(file.firstDate, file.lastDate).orEmpty(),
                     chosen = chosen == SourceRef(file.id),
                     onClick = { open(SourceRef(file.id)) },

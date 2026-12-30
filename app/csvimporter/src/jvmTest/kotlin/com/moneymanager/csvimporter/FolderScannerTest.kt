@@ -38,8 +38,8 @@ class FolderScannerTest {
                 fixture.local(folder) { said += it }
 
                 val details = said.map { it.detail }
-                assertTrue("0 of 1 files · scan.pdf: parsing" in details, "$details")
-                assertTrue("0 of 1 files · scan.pdf: OCR scanning page 1 of 1" in details, "$details")
+                assertTrue("0 of 1 files · laptop/scan.pdf: parsing" in details, "$details")
+                assertTrue("0 of 1 files · laptop/scan.pdf: OCR scanning page 1 of 1" in details, "$details")
                 val shares = said.mapNotNull { it.fraction }
                 assertEquals(shares.sorted(), shares)
                 assertEquals(1f, shares.last())

@@ -2,6 +2,7 @@ package com.moneymanager.csvimporter
 
 import com.moneymanager.builtin.TYPED_PAY
 import com.moneymanager.builtin.builtInStrategies
+import com.moneymanager.database.sourceFileName
 import com.moneymanager.domain.model.ACCOUNT_NOT_CHOSEN
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.ImportBatch
@@ -27,12 +28,15 @@ import kotlin.time.Instant
 
 /** A file as it was found, and the account a person chose for it, if any. */
 class SourceFile(
-    val name: String,
+    name: String,
     val bytes: ByteArray,
     val account: AccountRecord? = null,
     /** A PDF's pages as a person typed them, counted from 0: in place of what was read from those pages. */
     val typed: Map<Int, List<String>> = emptyMap(),
-)
+) {
+    val location: String = name
+    val name: String = sourceFileName(name)
+}
 
 /** What came of reading a file. */
 sealed interface FileReading {
@@ -84,7 +88,7 @@ suspend fun readFile(
     val output = strategy.read(read.flatMap { [sheet, heading] -> strategy.tableRows(sheet, heading) }, file.account)
     return FileReading.Read(
         FileBatch(
-            file.name,
+            file.location,
             sheets
                 .flatMap { sheet -> sheet.rows.mapIndexed { index, values -> SourceRow(sheet.sheet, index) to values } }
                 .toMap(),
@@ -167,7 +171,7 @@ private suspend fun readPdf(
         )
     return FileReading.Read(
         FileBatch(
-            file.name,
+            file.location,
             read
                 .flatMapIndexed { number, [_, sheet] ->
                     sheet.cells.mapIndexed { index, values -> SourceRow(number, index) to values }
@@ -216,7 +220,7 @@ private suspend fun readSqlite(
     val output = strategy.read(sheet.rows, file.account)
     return FileReading.Read(
         FileBatch(
-            file.name,
+            file.location,
             sheet.cells.mapIndexed { index, values -> SourceRow(SQLITE_SHEET, index) to values }.toMap(),
             batchOf(strategy, output, file, producedAt),
             original = file.bytes,
@@ -280,7 +284,7 @@ private fun SourceFile.identityBytes(): ByteArray =
 suspend fun keptFile(
     file: SourceFile,
     time: Instant,
-): KeptFile = KeptFile(SourceKey(fileChecksum(file.identityBytes())), file.name, file.bytes, time)
+): KeptFile = KeptFile(SourceKey(fileChecksum(file.identityBytes())), file.location, file.bytes, time)
 
 suspend fun fileChecksum(bytes: ByteArray): String =
     CryptographyProvider.Default

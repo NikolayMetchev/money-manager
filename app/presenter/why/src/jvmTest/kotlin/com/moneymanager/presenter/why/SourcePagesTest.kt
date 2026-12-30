@@ -18,6 +18,8 @@ import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.registerConnection
 import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.query.RowPosition
+import com.moneymanager.query.SourceQueries
+import com.moneymanager.query.SourceSpot
 import com.moneymanager.strategycatalog.StoredStrategy
 import com.moneymanager.strategycatalog.StrategyFiles
 import com.moneymanager.test.database.onTestDevice
@@ -106,12 +108,13 @@ class SourcePagesTest {
                 )
 
             val made = assertNotNull(pages.row(source, RowPosition(0, 1)))
-            assertEquals(
-                "Bread",
-                made.fate.payments
-                    .single()
-                    .description,
-            )
+            val payment = made.fate.payments.single()
+            assertEquals("Bread", payment.description)
+            val transaction = assertNotNull(pages.transaction(payment.transaction))
+            val origin = transaction.sources.single()
+            assertEquals(source, origin.source)
+            assertEquals(SourceSpot.Row(RowPosition(0, 1)), origin.spot)
+            assertEquals(listOf(RowPosition(0, 1)), assertNotNull(pages.fileRow(FileRowRef(source, RowPosition(0, 1)))).rows)
             val left = assertNotNull(pages.row(source, RowPosition(0, 2)))
             assertTrue(left.fate.nothing, left.fate.toString())
             val why = assertNotNull(pages.leftOut(source)).rows.values.single()
@@ -174,7 +177,14 @@ class SourcePagesTest {
                         .awaitAsList()
                         .first()
                         .transaction_id
-                val amount = assertNotNull(pages.transaction(id)).amounts.first()
+                val transaction = assertNotNull(pages.transaction(id))
+                val origin = transaction.sources.single()
+                val spot = assertIs<SourceSpot.Item>(origin.spot)
+                assertEquals("$.transactions[0]", spot.path)
+                val request = assertNotNull(SourceQueries(database).request(origin.source, spot.request))
+                assertEquals("https://api.monzo.com/transactions?account_id=acc_1&limit=100", request.url)
+                assertEquals(TRANSACTIONS, request.response)
+                val amount = transaction.amounts.first()
                 val line =
                     assertNotNull(
                         amount.fact.supports

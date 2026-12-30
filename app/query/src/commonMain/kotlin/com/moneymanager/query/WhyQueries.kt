@@ -182,6 +182,21 @@ class WhyQueries(
 ) {
     private val sources = SourceQueries(database)
 
+    /** The distinct source rows and response items that contributed to a transaction. */
+    suspend fun transactionSpots(transaction: Long): List<Pair<Long, SourceSpot>> =
+        database.transactionWithResult {
+            val reads = database.read.transactionsQueries
+            reads.transactionSourceRows(transaction).awaitAsList().map {
+                it.source_id to SourceSpot.Row(RowPosition(it.sheet, it.row_number))
+            } +
+                reads
+                    .transactionSourcePaths(transaction)
+                    .awaitAsList()
+                    .map {
+                        it.source_id to SourceSpot.Item(it.request_id, itemPath(it.path).ifEmpty { "$" })
+                    }.distinct()
+        }
+
     /** The row at [at] of a file, with the rows before and after it. Null if the source has no such row. */
     suspend fun row(
         source: Long,

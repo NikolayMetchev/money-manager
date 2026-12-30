@@ -1,5 +1,6 @@
 package com.moneymanager.presenter.imports
 
+import com.moneymanager.database.sourcePath
 import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.presenter.parts.matchesQuery
 import com.moneymanager.query.SourceItem
@@ -51,7 +52,8 @@ fun sourceGroups(
     val folders =
         list.folders.sortedWith(compareBy({ it.name.lowercase() }, { it.id })).mapNotNull { folder ->
             val files = there.filter { source -> source.places.any { it.folder == folder.id } }
-            val waiting = unreadFiles.filter { it.folderId == folder.id }.map { it.path to it.reason }
+            val waiting =
+                unreadFiles.filter { it.folderId == folder.id }.map { sourcePath(folder.localPath ?: folder.name, it.path) to it.reason }
             val where =
                 when {
                     folder.driveId != null -> "on Google Drive"

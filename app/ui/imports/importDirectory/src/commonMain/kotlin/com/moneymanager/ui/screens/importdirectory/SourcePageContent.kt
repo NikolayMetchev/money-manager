@@ -63,7 +63,7 @@ internal fun PaneScope.SourcePageContent(
         val source = page.overview.source
         if (erasing) {
             AskDialog(
-                "Erase ${source.name}?",
+                "Erase ${source.displayName}?",
                 listOf("What it said is deleted for good. This can't be undone."),
                 PageAction("Erase", writes = true) {
                     erasing = false
@@ -83,7 +83,7 @@ internal fun PaneScope.SourcePageContent(
                 else -> rowsContent(pages, ref.source, source.unread, run.readKey, (at as? SourceSpot.Row)?.position, list)
             }
         DetailPage(
-            source.name,
+            source.displayName,
             facts = page.facts,
             actions =
                 actions(page, runs) { erasing = true } +

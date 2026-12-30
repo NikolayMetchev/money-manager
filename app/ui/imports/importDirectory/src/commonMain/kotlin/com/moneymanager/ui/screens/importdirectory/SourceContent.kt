@@ -14,9 +14,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.presenter.imports.RequestLine
 import com.moneymanager.presenter.imports.SourcePages
+import com.moneymanager.presenter.imports.SourceRequestRef
 import com.moneymanager.presenter.imports.TableContent
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.query.PdfPlace
+import com.moneymanager.ui.components.DetailPage
 import com.moneymanager.ui.components.Folded
 import com.moneymanager.ui.components.ListRow
 import com.moneymanager.ui.components.PickerButton
@@ -28,6 +30,7 @@ import com.moneymanager.ui.components.Theme
 import com.moneymanager.ui.components.Words
 import com.moneymanager.ui.foundation.PageRead
 import com.moneymanager.ui.foundation.PaneScope
+import com.moneymanager.ui.foundation.ReadContent
 import com.moneymanager.ui.screens.why.drawnPage
 import com.moneymanager.ui.screens.why.pdfPage
 import com.moneymanager.ui.screens.why.pdfPageCount
@@ -125,12 +128,35 @@ internal fun PaneScope.requestsContent(
                     named = true,
                 ) {}
             }
-            if (open) {
-                item("about $index") { Words(request.about, style = Theme.type.small, color = Theme.colours.quiet) }
-                items(request.headers.size) { Words(request.headers[it], style = Theme.type.small, color = Theme.colours.quiet) }
-                if (request.answer.isEmpty()) item("not kept $index") { Words("The answer isn't kept") }
-                items(request.answer.size) { Words(request.answer[it], style = Theme.type.small) }
+            if (open) requestDetails(request, index.toString())()
+        }
+    }
+}
+
+@Composable
+internal fun PaneScope.RequestPage(
+    pages: SourcePages,
+    ref: SourceRequestRef,
+) {
+    val result by read(pages, ref) { pages.request(ref) }
+    ReadContent(result) { request ->
+        if (request == null) {
+            DetailPage("This request is gone", back = back)
+        } else {
+            DetailPage(request.title, facts = listOfNotNull(ref.path?.let { "Response item $it" }), back = back) {
+                requestDetails(request, "saved")()
             }
         }
     }
 }
+
+private fun requestDetails(
+    request: RequestLine,
+    key: String,
+): LazyListScope.() -> Unit =
+    {
+        item("about $key") { Words(request.about, style = Theme.type.small, color = Theme.colours.quiet) }
+        items(request.headers.size) { Words(request.headers[it], style = Theme.type.small, color = Theme.colours.quiet) }
+        if (request.answer.isEmpty()) item("not kept $key") { Words("The answer isn't kept") }
+        items(request.answer.size) { Words(request.answer[it], style = Theme.type.small) }
+    }

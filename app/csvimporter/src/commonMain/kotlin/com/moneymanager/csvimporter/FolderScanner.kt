@@ -9,6 +9,7 @@ import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.folderAccountForPath
 import com.moneymanager.database.isSkippedFolderPath
+import com.moneymanager.database.sourcePath
 import com.moneymanager.database.sql.schema.sources.Import_folder_file
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.ChangeStamp
@@ -294,7 +295,7 @@ class FolderScanner(
                     .awaitAsList()
                     .firstOrNull { it.id == folder },
             )
-        return scan(Walk(folder, true, local, strategies, clock(), again, everything, progress), root.path)
+        return scan(Walk(folder, true, root.path, local, strategies, clock(), again, everything, progress), root.path)
     }
 
     suspend fun scanDrive(
@@ -311,7 +312,7 @@ class FolderScanner(
                     .awaitAsList()
                     .firstOrNull { it.id == folder },
             )
-        return scan(Walk(folder, false, drive, strategies, clock(), again, everything, progress), root.drive_id)
+        return scan(Walk(folder, false, root.name, drive, strategies, clock(), again, everything, progress), root.drive_id)
     }
 
     private suspend fun scan(
@@ -344,6 +345,7 @@ class FolderScanner(
     private inner class Walk(
         val folder: Long,
         val localFolder: Boolean,
+        val location: String,
         val open: suspend (String) -> ImportFileSource,
         val strategies: List<Strategy>,
         val time: Instant,
@@ -425,7 +427,7 @@ class FolderScanner(
         ): Apply {
             val key = if (localFolder) file.path else file.entry.ref
             // Named while it is read, as one scan can take minutes and the count stands still meanwhile.
-            val current = InFlight(file.entry.name)
+            val current = InFlight(sourcePath(location, file.path))
             lock.withLock {
                 inFlight += current
                 say(total)
@@ -572,7 +574,7 @@ class FolderScanner(
             // A file on a disk has no version but its bytes, so it is opened and not read. Unless it was added since.
             if (unread && version == unreadable?.version) return stillUnreadable
             val chosen = account?.let { AccountRecord(listOf(Fact(it)), emptyList()) }
-            val sourceFile = SourceFile(entry.name, bytes, chosen)
+            val sourceFile = SourceFile(sourcePath(location, path), bytes, chosen)
             val readStarted = TimeSource.Monotonic.markNow()
             val reading =
                 if (unread) {

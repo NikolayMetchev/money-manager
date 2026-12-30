@@ -33,7 +33,7 @@ suspend fun ImportRun.prepareFiles(
     for ([index, file] in files.withIndex()) {
         val counted = "File ${index + 1} of ${files.size}"
         scope.report(counted, index.toFloat() / files.size)
-        val onStep = scope.reportingSteps(counted, file.name, index, files.size)
+        val onStep = scope.reportingSteps(counted, file.location, index, files.size)
         runCatchingCancellable {
             val time = clock()
             val download =
@@ -50,8 +50,8 @@ suspend fun ImportRun.prepareFiles(
             adding +=
                 Adding(
                     nothing().found,
-                    files = listOf(FileOutcome(null, file.name, RunStatus.FAILED)),
-                    attention = listOf(Attention(AttentionKind.FILE, file.name, failed.message ?: "It can't be read")),
+                    files = listOf(FileOutcome(null, file.location, RunStatus.FAILED)),
+                    attention = listOf(Attention(AttentionKind.FILE, file.location, failed.message ?: "It can't be read")),
                 )
         }
     }
@@ -72,14 +72,14 @@ suspend fun ImportRun.answer(
     val readAs = strategy ?: question.readAs
     val strategies = fileStrategies().let { all -> readAs?.let { all.chosen(it) } ?: all }
     val chosen = account ?: question.account
-    val file = SourceFile(question.file.name, question.file.bytes, chosen, question.file.typed)
+    val file = SourceFile(question.file.location, question.file.bytes, chosen, question.file.typed)
     val others = adding.questions.filterNot { it === question }
     return when (val reading = readFile(file, clock(), strategies).askingForAccount(chosen)) {
         is FileReading.Read -> {
             val found =
                 question.waiting?.let { adding.found.answered(it, reading.file) }
                     ?: (adding.found + FolderScan.of(database, adding.found.time, files = listOf(reading.file)))
-            val origin = reading.file.batch.source to Origin(question.folder, question.path)
+            val origin = reading.file.batch.source to Origin(question.folder, file.location)
             adding.with(found, adding.origins + origin, others)
         }
 
@@ -120,12 +120,12 @@ private suspend fun ImportRun.adding(
         is FileReading.Read -> {
             Adding(
                 FolderScan.of(database, stamp, files = listOf(reading.file)),
-                mapOf(reading.file.batch.source to Origin(null, file.name)),
+                mapOf(reading.file.batch.source to Origin(null, file.location)),
             )
         }
 
         else -> {
-            val question = Question(null, file.name, file, reading)
+            val question = Question(null, file.location, file, reading)
             database.keepWaitingForAccount(question)
             Adding(FolderScan.of(database, stamp), questions = listOf(question))
         }

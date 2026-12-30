@@ -12,6 +12,7 @@ suspend fun reportContext(database: LedgerDatabase): ReportContext {
             .snapshot()
             .accounts
     val assets = database.repositories.assets.assets()
+    val sources = SourceQueries(database).listing().sources
     return ReportContext(
         decimals =
             assets
@@ -30,10 +31,7 @@ suspend fun reportContext(database: LedgerDatabase): ReportContext {
                 .mapNotNull { entry ->
                     (entry.account.key as? AccountKey.Linked)?.let { it.id to entry.account.name }
                 }.toMap(),
-        sourceIds =
-            SourceQueries(database)
-                .listing()
-                .sources
-                .associate { it.key to it.id },
+        sourceIds = sources.associate { it.key to it.id },
+        sourceNames = sources.associate { it.key to it.displayName },
     )
 }

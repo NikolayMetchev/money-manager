@@ -25,6 +25,7 @@ import com.moneymanager.database.Ledger
 import com.moneymanager.database.LedgerOpenException
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.Fact
+import com.moneymanager.files.absolutePath
 import com.moneymanager.files.lastModifiedEpochMs
 import com.moneymanager.files.readBytes
 import com.moneymanager.importengineapi.ImportRequest
@@ -104,7 +105,7 @@ private suspend fun run(
             .map { name ->
                 val path = Path(name)
                 val account = AccountRecord(listOf(Fact(imports.first())), emptyList())
-                val source = SourceFile(path.name, readBytes(path), account)
+                val source = SourceFile(absolutePath(path).toString(), readBytes(path), account)
                 when (val reading = readFile(source, Instant.fromEpochMilliseconds(lastModifiedEpochMs(path)))) {
                     is FileReading.Read -> reading.file
                     FileReading.NotRecognised -> error("No strategy reads $name")

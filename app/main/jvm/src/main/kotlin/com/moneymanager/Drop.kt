@@ -28,7 +28,7 @@ internal suspend fun droppedFiles(addresses: List<String>): List<SourceFile> =
         addresses.mapNotNull { address ->
             val file = File(URI(address))
             // One that can't be opened never stops the others.
-            runCatchingCancellable { if (file.isFile) SourceFile(file.name, readBytes(Path(file.path))) else null }.getOrNull()
+            runCatchingCancellable { if (file.isFile) SourceFile(file.absolutePath, readBytes(Path(file.path))) else null }.getOrNull()
         }
     }
 

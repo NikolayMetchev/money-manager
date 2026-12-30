@@ -239,7 +239,7 @@ class ImportCommandsTest {
                     .summary()
                     .files
                     .filter { it.status == "held" }
-                    .map { it.file },
+                    .map { it.file.substringAfterLast('/') },
             )
             assertEquals(
                 listOf("unbalanced.csv"),
@@ -247,7 +247,7 @@ class ImportCommandsTest {
                     .summary()
                     .files
                     .filter { it.status == "failed" }
-                    .map { it.file },
+                    .map { it.file.substringAfterLast('/') },
             )
             assertContains(balances(), "\"-5\"")
         }

@@ -7,6 +7,9 @@ INSERT INTO source (produced_at) VALUES (?);
 insertFile:
 INSERT INTO source_file (source_id, name, checksum) VALUES (?, ?, ?);
 
+rememberFilePath:
+UPDATE source_file SET name = :path WHERE source_id = :source AND name = :leaf;
+
 insertRow:
 INSERT INTO sheet_row (source_id, sheet, row_number) VALUES (?, ?, ?);
 

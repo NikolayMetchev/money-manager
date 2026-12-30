@@ -4,6 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.repository.repositories
+import com.moneymanager.database.sourcePath
 import com.moneymanager.database.sql.read.ledger.SourceListing
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.accounts.survivor
@@ -27,7 +28,7 @@ data class SourcePlacing(
     val path: String,
     val root: String,
 ) {
-    val fullPath: String get() = "${root.trimEnd('/', '\\')}/$path"
+    val fullPath: String get() = sourcePath(root, path)
 }
 
 data class SourceItem(
@@ -115,16 +116,16 @@ data class SourceOverview(
     val history: List<SourceEvent>,
 )
 
-internal suspend fun LedgerDatabase.sourcePlacings(): Map<Long, List<SourcePlacing>> =
+internal suspend fun LedgerDatabase.sourcePlacings(only: Long = 0): Map<Long, List<SourcePlacing>> =
     read.queriesQueries
-        .sourcePlaces()
+        .sourcePlaces(only)
         .awaitAsList()
         .groupBy({ it.source_id }, SourcePlacingMapper::map)
 
 internal fun List<SourcePlacing>.displayName(fallback: String): String = joinToString { it.fullPath }.ifEmpty { fallback }
 
 internal suspend fun LedgerDatabase.sourceItems(only: Long): List<SourceItem> {
-    val places = sourcePlacings()
+    val places = sourcePlacings(only)
     val comparisons =
         read.queriesQueries
             .sourceComparisons()

@@ -198,6 +198,7 @@ private suspend fun LedgerDatabase.write(
             records = recognise(file)
         } else {
             source = previousSource
+            rememberFilePath(source, file.fileName)
             // One that was only kept is added now.
             val wasRead = read.filesQueries.readingIdentity(source).awaitAsOneOrNull() != null
             action =

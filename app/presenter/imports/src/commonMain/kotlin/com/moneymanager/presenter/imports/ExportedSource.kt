@@ -3,6 +3,7 @@ package com.moneymanager.presenter.imports
 import com.moneymanager.apiimporter.DownloadFile
 import com.moneymanager.apiimporter.downloadFile
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.sourceFileName
 import com.moneymanager.query.SourceQueries
 
 /** A source as a file: a file's bytes as they came, or a download's requests and responses. */
@@ -21,7 +22,7 @@ internal suspend fun LedgerDatabase.exportedSources(sources: List<Long>): List<E
         if (file != null) {
             val name =
                 SourceQueries(this).name(id) ?: return@mapNotNull null
-            ExportedSource(name.replace(NOT_IN_A_NAME, "-"), file)
+            ExportedSource(sourceFileName(name).replace(NOT_IN_A_NAME, "-"), file)
         } else {
             val download = downloadFile(id) ?: return@mapNotNull null
             val name = "${download.connection} ${download.producedAt.take(DATE_AND_TIME).replace('T', ' ')}.download.json"

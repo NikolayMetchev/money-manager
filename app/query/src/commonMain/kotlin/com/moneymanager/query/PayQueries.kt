@@ -142,7 +142,7 @@ class PayQueries(
                 .awaitAsOneOrNull()
                 ?.name
                 .orEmpty()
-        return PaySource(sourceId, name, pages, typed)
+        return PaySource(sourceId, database.sourcePlacings(sourceId)[sourceId].orEmpty().displayName(name), pages, typed)
     }
 
     /** One year of one job: its figures as each document gives them, and month by month. */

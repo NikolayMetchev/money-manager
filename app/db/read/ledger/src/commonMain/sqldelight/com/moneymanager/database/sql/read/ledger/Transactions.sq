@@ -89,3 +89,19 @@ ORDER BY leg.event_date DESC, leg.timestamp DESC LIMIT 1;
 
 attributeNames:
 SELECT name FROM attribute_name ORDER BY name;
+
+transactionSourceRows:
+SELECT DISTINCT record_line_row.source_id, record_line_row.sheet, record_line_row.row_number
+FROM transaction_record_match
+JOIN record_line ON record_line.record_id = transaction_record_match.record_id
+JOIN record_line_row ON record_line_row.line_id = record_line.id
+WHERE transaction_record_match.transaction_id = ?
+ORDER BY record_line_row.source_id, record_line_row.sheet, record_line_row.row_number;
+
+transactionSourcePaths:
+SELECT DISTINCT record_line_json_path.source_id, record_line_json_path.request_id, record_line_json_path.path
+FROM transaction_record_match
+JOIN record_line ON record_line.record_id = transaction_record_match.record_id
+JOIN record_line_json_path ON record_line_json_path.line_id = record_line.id
+WHERE transaction_record_match.transaction_id = ?
+ORDER BY record_line_json_path.source_id, record_line_json_path.request_id, record_line_json_path.path;

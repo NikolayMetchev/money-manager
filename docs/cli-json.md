@@ -244,7 +244,7 @@ the report before retrying. If a newer version changed the database, update Mone
 | Field | |
 |---|---|
 | `folders` | `[{ folder, status }]` |
-| `files` | `[{ folder, file, status, new, changed, gone, same, unreadRows }]`: `new`, `changed`, `gone` and `same` count records, and `unreadRows` rows; `folder` is `null` for `read-again` |
+| `files` | `[{ folder, file, status, new, changed, gone, same, unreadRows }]`: `new`, `changed`, `gone` and `same` count records, and `unreadRows` rows; `folder` is `null` for `read-again`. `file` is the full path of the file where it is known, else its name |
 | `downloads` | `[{ connection, strategy, status, records }]`: `records` are the new ones |
 | `transactions` | `{ made, changed, removed }` |
 | `suggestions` | `{ matches, accounts }`: questions that wait in the app |

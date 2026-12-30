@@ -19,6 +19,12 @@ FROM api_request JOIN api_request_reading ON api_request_reading.request_id = ap
 LEFT JOIN api_response ON api_response.request_id = api_request.id
 WHERE api_request.source_id = ? ORDER BY api_request.id;
 
+storedDownloadRequest:
+SELECT api_request.method, api_request.url, api_request.requested_at, api_response.responded_at, api_response.json
+FROM api_request JOIN api_request_reading ON api_request_reading.request_id = api_request.id
+LEFT JOIN api_response ON api_response.request_id = api_request.id
+WHERE api_request.source_id = ? AND api_request.id = ?;
+
 -- Only what was added counts, or the next download would skip what wasn't.
 coverageForConnection:
 SELECT endpoint_key, max(covers_until) AS covers_until

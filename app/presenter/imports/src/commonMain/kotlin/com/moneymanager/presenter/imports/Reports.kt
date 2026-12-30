@@ -34,6 +34,7 @@ data class ReportContext(
     val accountNames: Map<Long, String> = emptyMap(),
     /** Where a source has a page. */
     val sourceIds: Map<SourceKey, Long> = emptyMap(),
+    val sourceNames: Map<SourceKey, String> = emptyMap(),
     /** The page of each file that is asked about, where it is kept. */
     val questionSources: Map<Question, Long> = emptyMap(),
 )
@@ -226,7 +227,7 @@ private class Words(
         question: Question,
         answers: ReportAnswers?,
     ): ReportQuestion {
-        val name = question.folder?.let { "$it/${question.path}" } ?: question.path
+        val name = question.file.location
         val reading = question.reading
         val leave = PageAction("Leave this file out", writes = true) { answers?.leaveOut(question) }
         val asked =
@@ -298,7 +299,7 @@ private class Words(
             report?.sources.orEmpty().flatMap { source ->
                 source.unread.map {
                     ReportRow(
-                        "Row ${it.row.row + 1} of ${source.name}",
+                        "Row ${it.row.row + 1} of ${context.sourceNames[source.source] ?: source.name}",
                         about = it.reason,
                         source = context.sourceIds[source.source],
                         at = RowPosition(it.row.sheet.toLong(), it.row.row.toLong()),
@@ -508,7 +509,11 @@ private class Words(
                         "${payments.known} known already".takeIf { payments.known > 0 },
                         "${count(source.leftOut.size, "row")} left out".takeIf { source.leftOut.isNotEmpty() },
                     )
-                ReportRow(source.name, about = says.joinToString(", "), source = context.sourceIds[source.source])
+                ReportRow(
+                    context.sourceNames[source.source] ?: source.name,
+                    about = says.joinToString(", "),
+                    source = context.sourceIds[source.source],
+                )
             } +
                 listOfNotNull(
                     report.paymentsInSeveral.takeIf { it > 0 }?.let {

@@ -100,4 +100,17 @@ class FilePickerResultTest {
         assertEquals(result1, result2)
         assertNotEquals(result1, result3)
     }
+
+    @Test
+    fun `BinaryFilePickerResult equality considers where the file is`() {
+        val here = BinaryFilePickerResult("may.csv", byteArrayOf(1), path = "/statements/may.csv")
+        val same = BinaryFilePickerResult("may.csv", byteArrayOf(1), path = "/statements/may.csv")
+        val elsewhere = BinaryFilePickerResult("may.csv", byteArrayOf(1), path = "/other/may.csv")
+
+        assertEquals(here, same)
+        assertEquals(here.hashCode(), same.hashCode())
+        assertNotEquals(here, elsewhere)
+        assertEquals("/statements/may.csv", here.location)
+        assertEquals("may.csv", BinaryFilePickerResult("may.csv", byteArrayOf(1)).location)
+    }
 }
