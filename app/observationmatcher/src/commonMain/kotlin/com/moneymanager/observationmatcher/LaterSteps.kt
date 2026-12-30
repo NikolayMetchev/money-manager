@@ -334,8 +334,8 @@ fun aloneFits(
     // have their statements.
     val firstClaim = first.claim.decidedVariants.single()
     val secondClaim = second.claim.decidedVariants.single()
-    val firstNames = sameAccountOrName(firstClaim, other)
-    val secondNames = sameAccountOrName(secondClaim, own)
+    val firstNames = sameAccountOrName(firstClaim, second.own.decidedVariants.single())
+    val secondNames = sameAccountOrName(secondClaim, first.own.decidedVariants.single())
     // A side a person answered for is about the account they named, and no other.
     if (first.gainsaid(firstNames) || second.gainsaid(secondNames)) return false
     val named = firstClaim.account != UNIDENTIFIED && secondClaim.account != UNIDENTIFIED

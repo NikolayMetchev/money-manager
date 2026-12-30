@@ -29,6 +29,7 @@ import com.moneymanager.observationmatcher.Record
 import com.moneymanager.observationmatcher.SuggestionKind
 import com.moneymanager.observationmatcher.UNIDENTIFIED
 import com.moneymanager.observationmatcher.Word
+import com.moneymanager.observationmatcher.aloneFits
 import com.moneymanager.observationmatcher.match
 import com.moneymanager.observationmatcher.matchAll
 import com.moneymanager.test.database.read.testReads
@@ -240,6 +241,13 @@ class LaterStepsTest {
     }
 
     @Test
+    fun `a claim answered with the account a person gave the other side meets it`() {
+        val bank = record("bank", 1, own = "Saver" to "-200", claim = "Shop" to "200").claimSaidToBeCurrent()
+        val receipt = record("old", 2, own = "Old" to "200", claim = UNIDENTIFIED to "-200").ownSaidToBeCurrent()
+        assertTrue(aloneFits(bank, receipt) { _, _ -> true })
+    }
+
+    @Test
     fun `an account answer on a later copy matches an existing receipt once`() {
         val bank = record("bank-a", 1, own = "Saver" to "-200", claim = "Holder" to "200")
         val copy = bank.copy(source = SourceKey("bank-b"), id = 2).claimSaidToBeCurrent()
@@ -329,6 +337,14 @@ class LaterStepsTest {
 
     private fun Record.claimingAPerson() =
         copy(lines = lines.map { if (it.standing == Standing.Claimed) it.copy(namesOwner = true) else it })
+
+    private fun Record.ownSaidToBeCurrent() =
+        copy(
+            lines =
+                lines.map {
+                    if (it.standing == Standing.Own) it.copy(accountCorrection = Decided(Named(9, "Current"), Word(1, 1))) else it
+                },
+        )
 
     private fun Record.claimSaidToBeCurrent() =
         copy(
