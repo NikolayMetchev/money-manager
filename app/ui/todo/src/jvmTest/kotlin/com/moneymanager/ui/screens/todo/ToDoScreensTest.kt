@@ -207,6 +207,39 @@ class ToDoScreensTest {
         }
     }
 
+    @Test
+    fun `giving some payments to an account prepares a report before applying`() {
+        runBlocking {
+            withTestGraph(NOW) { database ->
+                database.nameOfTwoAccounts(person = true)
+                val pages = toDo
+                val question = "Which account is Jo Bloggs?"
+                runComposeUiTest {
+                    setContent { AppFrame(listOf(ToDoScreens(pages, toDoSaves, runs)), Place.TO_DO) }
+                    waitForText(question)
+                    onAllNodesWithText(question).onFirst().performClick()
+                    scrollTo("Paid from statement.csv (55)")
+                    onNodeWithText("Paid from statement.csv (55)").performClick()
+                    scrollTo("Those ticked are")
+                    onNode(hasSetTextAction() and hasContentDescription("Those ticked are")).performTextInput("Joint")
+                    waitForText("+ New account: Joint")
+                    onNodeWithText("+ New account: Joint").performClick()
+                    scrollTo("Give 55 payments to Joint")
+                    // It ends up at the very edge of the window, where a touch can miss it.
+                    onNodeWithText("Give 55 payments to Joint").performSemanticsAction(SemanticsActions.OnClick)
+                    waitUntil(timeoutMillis = 30_000) { runs.state.value is RunState.Shown }
+                }
+                val report = assertNotNull(runs.state.value as? RunState.Shown, runs.state.value.toString()).view
+                val before = pages.list(emptySet()).groups.flatMap { it.lines }
+                assertTrue(before.any { it.title == question })
+                assertNotNull(report.confirm).run()
+                runs.state.first { it !is RunState.Working }
+                val after = pages.list(emptySet()).groups.flatMap { it.lines }
+                assertTrue(after.none { it.title == question })
+            }
+        }
+    }
+
     private fun splitting(
         person: Boolean,
         test: ComposeUiTest.(ToDoPages) -> Unit,
