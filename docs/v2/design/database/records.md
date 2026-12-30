@@ -146,30 +146,41 @@ CREATE TABLE void_record (
     FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
 );
 
--- One amount in a record, signed like a leg's. A STATED one is a balance or a total, and moves nothing: see
--- reconciliation.md. asset_record_id is what the source says about the asset, such as its code: see assets.md. It belongs to
--- the same source, and goes with it.
+-- One amount in a record, signed like a leg's. A STATED line reports a balance or total.
+-- account and asset hold the movement names. Source evidence is linked separately.
 CREATE TABLE record_line (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
     record_id INTEGER NOT NULL,
+    source_id INTEGER NOT NULL,
     position INTEGER NOT NULL,
     standing TEXT NOT NULL CHECK (standing IN ('OWN', 'CLAIMED', 'STATED')),
-    asset_record_id INTEGER NOT NULL,
-    amount TEXT NOT NULL
-        CHECK ((amount GLOB '[0-9]*' OR amount GLOB '-[1-9]*') AND substr(amount, 2) NOT GLOB '*[^0-9]*'),
-    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE,
-    FOREIGN KEY (asset_record_id) REFERENCES entity_record(id),
-    UNIQUE (record_id, position)
+    account TEXT NOT NULL,
+    asset TEXT NOT NULL,
+    amount TEXT NOT NULL,
+    FOREIGN KEY (record_id, source_id) REFERENCES transaction_record(id, source_id) ON DELETE CASCADE,
+    UNIQUE (record_id, position),
+    UNIQUE (id, source_id)
 );
 
-CREATE INDEX idx_record_line_asset_record ON record_line(asset_record_id);
+CREATE TABLE record_line_asset (
+    record_line_id INTEGER PRIMARY KEY NOT NULL,
+    asset_id INTEGER NOT NULL,
+    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
+    FOREIGN KEY (asset_id) REFERENCES asset(id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_record_line_asset ON record_line_asset(asset_id);
+
+-- The asset as reported by the source.
+CREATE TABLE record_line_asset_record (
+    record_line_id INTEGER PRIMARY KEY NOT NULL REFERENCES record_line(id) ON DELETE CASCADE,
+    asset_record_id INTEGER NOT NULL REFERENCES entity_record(id) ON DELETE CASCADE
+);
+CREATE INDEX idx_record_line_asset_record ON record_line_asset_record(asset_record_id);
 
 -- What the source says about the line's account: see accounts.md. A claim has no row when its source doesn't say.
 CREATE TABLE record_line_account_record (
-    record_line_id INTEGER PRIMARY KEY NOT NULL,
-    account_record_id INTEGER NOT NULL,
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
-    FOREIGN KEY (account_record_id) REFERENCES entity_record(id) ON DELETE CASCADE
+    record_line_id INTEGER PRIMARY KEY NOT NULL REFERENCES record_line(id) ON DELETE CASCADE,
+    account_record_id INTEGER NOT NULL REFERENCES entity_record(id) ON DELETE CASCADE
 );
 
 CREATE INDEX idx_record_line_account_record ON record_line_account_record(account_record_id);
@@ -200,10 +211,8 @@ CREATE TABLE record_only_itemises (
 -- The account we take the line to be about: its account record's, after any merge, unless a person decided otherwise for this
 -- line. This is a conclusion, and is worked out again when accounts change.
 CREATE TABLE record_line_account (
-    record_line_id INTEGER PRIMARY KEY NOT NULL,
-    account_id INTEGER NOT NULL,
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
-    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
+    record_line_id INTEGER PRIMARY KEY NOT NULL REFERENCES record_line(id) ON DELETE CASCADE,
+    account_id INTEGER NOT NULL REFERENCES account(id) ON DELETE RESTRICT
 );
 
 CREATE INDEX idx_record_line_account ON record_line_account(account_id);
@@ -289,13 +298,17 @@ claims fits what another's own line says. How this is decided, and when a person
 
 ### 2. Work out the legs
 
+A record line stores the account and asset names used by the matcher. Links in `record_line_account` and
+`record_line_asset` identify resolved ledger entities. The separate `record_line_account_record` and
+`record_line_asset_record` links preserve what the source reported, including when resolution changes.
+
 | What | Comes from |
 |---|---|
 | Which legs there are | Every own line, then each [claim that counts](#which-claims-count) and that no own line meets |
 | A leg's amount, date and wording | Its own line. With several, [the newest](#when-records-disagree) |
 | A leg whose own lines [add up to another](../import-engine/matching.md#one-trade-or-several-fills) | The line that they add up to. If that one was rounded, their sum |
 | A leg with only claims | The newest claim's amount, and the date of the transaction |
-| A side that no record names | One account, **Unidentified** (below) |
+| A side that no record names | An unlinked leg named **Unidentified** (below) |
 | The transaction's date | Its earliest own line, or its earliest record if it has none |
 | A fee that [nobody states](#a-fee-that-nobody-states) | What was sent, less what arrived |
 | Sub-legs | What a person typed, else the lines matched to the leg, preferring the record whose document itemises it, then the newest |
@@ -376,11 +389,11 @@ stays. If the newer one says 6 January, its date wins. An empty description neve
 **A person can choose an older record** for any of these facts. That is a
 [decision](history.md#choosing-which-record-to-believe).
 
-**Unidentified.** If the card's statement arrives before the bank's, all we know is "Card +640.00". The other leg goes to one
-built-in account called Unidentified. When the bank's record arrives, the transaction is rebuilt and the bank takes its
-place. A payslip's net pay waits there too, until the bank reports it, and so does an exchange
-of which only one half is known. The account's balance is what is still unexplained,
-and its legs are the list of what to look into.
+**Unidentified.** If the card's statement arrives before the bank's, all we know is "Card +640.00". The matcher names the
+other leg Unidentified and the writer leaves it without a `leg_account` link. When the bank's record arrives, the
+transaction is rebuilt with the bank on that side. A payslip's net pay waits there too, until the bank reports it, and
+so does an exchange of which only one half is known. Queries group the unlinked Unidentified legs by name so their
+balance shows what is still unexplained.
 
 ### 3. Check
 
