@@ -1,15 +1,23 @@
 package com.moneymanager.presenter.imports
 
+import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
+import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.csvimporter.MY_DRIVE
 import com.moneymanager.csvimporter.SHARED_WITH_ME
+import com.moneymanager.csvimporter.SourceFile
+import com.moneymanager.csvimporter.keptFile
 import com.moneymanager.csvimporter.pathsInside
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.Device
 import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.importengineapi.FolderLink
 import com.moneymanager.importer.addDriveFolder
 import com.moneymanager.importer.addLocalFolder
 import com.moneymanager.importer.folderName
 import com.moneymanager.importer.includePath
+import com.moneymanager.importer.keep
 import com.moneymanager.importer.leaveOutPath
 import com.moneymanager.importer.moveDriveFolder
 import com.moneymanager.importer.moveLocalFolder
@@ -18,12 +26,21 @@ import com.moneymanager.importer.removeFolder
 import com.moneymanager.importer.setFolderAccount
 import com.moneymanager.importer.setFolderUnasked
 import com.moneymanager.importfilesource.ImportFileSource
+import com.moneymanager.presenter.core.TypePayRef
 import com.moneymanager.query.FolderEntry
 import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.SourceItem
 import com.moneymanager.query.SourceList
 import com.moneymanager.query.SourceQueries
 import com.moneymanager.query.SourceState
+import com.moneymanager.query.WaitingFolderFile
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 
 /** What opens folders outside the database. [drive] is null where Google Drive can't be reached. */
 class FolderSources(
@@ -57,12 +74,6 @@ data class FolderFileLine(
     val about: String,
 )
 
-/** A file of a folder that couldn't be read. */
-data class NotAddedLine(
-    val path: String,
-    val reason: String,
-)
-
 /** Which account the files of [path] are for when they don't say. The whole folder is the empty path. */
 data class FolderAccountLine(
     val path: String,
@@ -78,7 +89,7 @@ data class FolderPage(
     val name: String,
     val about: String,
     val place: FolderPlace,
-    val notAdded: List<NotAddedLine>,
+    val notAdded: List<WaitingFolderFile>,
     val files: List<FolderFileLine>,
     val leftOut: List<String>,
     val accounts: List<FolderAccountLine>,
@@ -100,6 +111,9 @@ data class Relocation(
     val says: String get() = "$there of $of are here"
 }
 
+private val DRIVE_PDF_TIMEOUT = 2.minutes
+private const val PDF_SIGNATURE = "%PDF"
+
 private const val AS_ABOVE = "as above"
 private const val NAMED = "the account they name"
 
@@ -118,7 +132,7 @@ class FolderPages(
         val entry = list.folders.firstOrNull { it.id == id } ?: return null
         val accounts = reportContext(database).accounts
         val files = list.filesOf(id)
-        val notAdded = list.waiting.filter { it.folderId == id }.map { NotAddedLine(it.path, it.reason) }
+        val notAdded = list.waiting.filter { it.folderId == id }
         val inside = foldersInside(files.map { it.first } + notAdded.map { it.path }, entry)
         val place = placeOf(entry)
         return FolderPage(
@@ -134,6 +148,62 @@ class FolderPages(
             inside = inside,
             unasked = entry.unasked,
         )
+    }
+
+    /** Keeps the original PDF for the form. The reading links it to the folder when it is saved. */
+    suspend fun typePay(ref: TypeFolderPayRef): TypePayRef =
+        withContext(ioDispatcher) {
+            val folders = database.read.importFoldersQueries
+            val waiting =
+                requireNotNull(folders.notAddedFile(ref.folder, ref.fileKey).awaitAsOneOrNull()) {
+                    "The file is no longer waiting to be added"
+                }
+            val name = waiting.path.substringAfterLast('/')
+            require(name.endsWith(".pdf", ignoreCase = true)) { "This file isn't a PDF" }
+            val known =
+                database.read.filesQueries
+                    .fileByChecksum(waiting.checksum)
+                    .awaitAsOneOrNull()
+            val original = known?.let { SourceQueries(database).originalFile(it) }
+            val bytes = original ?: downloadWaitingPdf(ref)
+            require(bytes.decodeToString(endIndex = minOf(bytes.size, PDF_SIGNATURE.length)) == PDF_SIGNATURE) { "This file isn't a PDF" }
+            val file = keptFile(SourceFile(name, bytes), Clock.System.now())
+            require(file.source.value == waiting.checksum) { "The file changed on Google Drive. Try again from the folder." }
+            database.transactionWithResult {
+                require(folders.notAddedFile(ref.folder, ref.fileKey).awaitAsOneOrNull() == waiting) {
+                    "The file changed while it was being downloaded"
+                }
+                val previous = folders.folderFile(ref.folder, ref.fileKey).awaitAsOneOrNull()
+                val previousSource = previous?.let { folders.folderFileSource(it.id).awaitAsOneOrNull() }
+                database.keep(listOf(file))
+                val source =
+                    database.read.filesQueries
+                        .fileByChecksum(file.source.value)
+                        .awaitAsOne()
+                TypePayRef(
+                    source,
+                    FolderLink(ref.folder, ref.fileKey, waiting.path, waiting.version, file.source, previous?.version, previousSource),
+                )
+            }
+        }
+
+    private suspend fun downloadWaitingPdf(ref: TypeFolderPayRef): ByteArray {
+        val driveFolder =
+            database.read.importFoldersQueries
+                .driveFolders()
+                .awaitAsList()
+                .firstOrNull { it.id == ref.folder }
+        val driveId = requireNotNull(driveFolder?.drive_id) { "The folder is no longer on Google Drive" }
+        val open = requireNotNull(sources?.drive) { "Google Drive can't be reached here" }
+        try {
+            return requireNotNull(withTimeoutOrNull(DRIVE_PDF_TIMEOUT) { open(driveId).download(ref.fileKey) }) {
+                "Google Drive took too long to open the PDF. If a sign-in window opened, complete sign-in and try again."
+            }
+        } catch (cancelled: CancellationException) {
+            // A cancelled Drive operation can leave the page itself active, for example when sign-in is dismissed.
+            currentCoroutineContext().ensureActive()
+            throw IllegalArgumentException("Opening the PDF from Google Drive was cancelled. Try again to reopen it.", cancelled)
+        }
     }
 
     /** Adds the folder at [path], which the device's picker calls [called]. */
