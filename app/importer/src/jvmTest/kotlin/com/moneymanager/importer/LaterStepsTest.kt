@@ -29,6 +29,7 @@ import com.moneymanager.observationmatcher.Record
 import com.moneymanager.observationmatcher.SuggestionKind
 import com.moneymanager.observationmatcher.UNIDENTIFIED
 import com.moneymanager.observationmatcher.Word
+import com.moneymanager.observationmatcher.aloneFits
 import com.moneymanager.observationmatcher.match
 import com.moneymanager.observationmatcher.matchAll
 import com.moneymanager.test.database.read.testReads
@@ -229,7 +230,7 @@ class LaterStepsTest {
         val bank = record("bank", 1, own = "Saver" to "-200", claim = UNIDENTIFIED to "200")
         val stranger = record("current", 2, own = "Current" to "200", claim = "Jo Bloggs" to "-200").claimingAPerson()
         val current = stranger.claimingOwnAccount()
-        val answered = bank.claimSaidToBe("Current")
+        val answered = bank.claimSaidToBeCurrent()
         assertEquals(setOf(setOf(1L, 2L)), ids(match(listOf(answered, current))))
         // Before the person said so, nothing tells the two apart from two payments.
         assertEquals(setOf(setOf(1L), setOf(2L)), ids(match(listOf(bank, current))))
@@ -237,6 +238,25 @@ class LaterStepsTest {
         assertEquals(setOf(setOf(1L), setOf(2L)), ids(match(listOf(answered, stranger))))
         val statement = record("other", 3, own = "Jo Bloggs" to "-5", claim = "Shop" to "5")
         assertEquals(setOf(setOf(1L), setOf(2L), setOf(3L)), ids(match(listOf(answered, current, statement))))
+    }
+
+    @Test
+    fun `a claim answered with the account a person gave the other side meets it`() {
+        val bank = record("bank", 1, own = "Saver" to "-200", claim = "Shop" to "200").claimSaidToBeCurrent()
+        val receipt = record("old", 2, own = "Old" to "200", claim = UNIDENTIFIED to "-200").ownSaidToBeCurrent()
+        assertTrue(aloneFits(bank, receipt) { _, _ -> true })
+    }
+
+    @Test
+    fun `an account answer on a later copy matches an existing receipt once`() {
+        val bank = record("bank-a", 1, own = "Saver" to "-200", claim = "Holder" to "200")
+        val copy = bank.copy(source = SourceKey("bank-b"), id = 2).claimSaidToBeCurrent()
+        val receipt =
+            record("current", 3, own = "Current" to "200", claim = "Holder" to "-200")
+                .claimingAPerson()
+                .claimingOwnAccount()
+        val unrelated = record("other", 4, own = "Other" to "200", claim = UNIDENTIFIED to "-200")
+        assertEquals(setOf(setOf(1L, 2L, 3L), setOf(4L)), ids(match(listOf(bank, copy, receipt, unrelated))))
     }
 
     @Test
@@ -318,11 +338,19 @@ class LaterStepsTest {
     private fun Record.claimingAPerson() =
         copy(lines = lines.map { if (it.standing == Standing.Claimed) it.copy(namesOwner = true) else it })
 
-    private fun Record.claimSaidToBe(account: String) =
+    private fun Record.ownSaidToBeCurrent() =
         copy(
             lines =
                 lines.map {
-                    if (it.standing == Standing.Claimed) it.copy(accountCorrection = Decided(Named(9, account), Word(1, 1))) else it
+                    if (it.standing == Standing.Own) it.copy(accountCorrection = Decided(Named(9, "Current"), Word(1, 1))) else it
+                },
+        )
+
+    private fun Record.claimSaidToBeCurrent() =
+        copy(
+            lines =
+                lines.map {
+                    if (it.standing == Standing.Claimed) it.copy(accountCorrection = Decided(Named(9, "Current"), Word(1, 1))) else it
                 },
         )
 

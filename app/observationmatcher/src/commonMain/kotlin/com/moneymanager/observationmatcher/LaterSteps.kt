@@ -313,6 +313,8 @@ fun Record.claimYieldsTo(
     statements: Set<StatementKey>,
 ): Boolean = claim.namesOwnAccount && claim.movement.statementKey() !in statements && other.wasSaidToClaim(own.movement)
 
+private fun Record.gainsaid(namesOtherSide: Boolean): Boolean = claim.accountCorrection != null && !namesOtherSide
+
 private fun Record.wasSaidToClaim(account: Movement): Boolean =
     claim.accountCorrection != null && claim.decidedVariants.any { sameAccountOrName(it, account) }
 
@@ -330,13 +332,19 @@ fun aloneFits(
     if (!opposite && !first.claimSays(other) && !second.claimSays(own)) return false
     // Two records that each name where the money went, and neither the other, are about those accounts, whether or not we
     // have their statements.
-    val named = first.claim.movement.account != UNIDENTIFIED && second.claim.movement.account != UNIDENTIFIED
-    if (named && !sameAccountOrName(first.claim.movement, other) && !sameAccountOrName(second.claim.movement, own)) return false
+    val firstClaim = first.claim.decidedVariants.single()
+    val secondClaim = second.claim.decidedVariants.single()
+    val firstNames = sameAccountOrName(firstClaim, second.own.decidedVariants.single())
+    val secondNames = sameAccountOrName(secondClaim, first.own.decidedVariants.single())
+    // A side a person answered for is about the account they named, and no other.
+    if (first.gainsaid(firstNames) || second.gainsaid(secondNames)) return false
+    val named = firstClaim.account != UNIDENTIFIED && secondClaim.account != UNIDENTIFIED
+    if (named && !firstNames && !secondNames) return false
     val firstOpen = open(first, second)
     val secondOpen = open(second, first)
     return (firstOpen || secondOpen) &&
-        (firstOpen || sameAccountOrName(first.claim.movement, other)) &&
-        (secondOpen || sameAccountOrName(second.claim.movement, own))
+        (firstOpen || firstNames) &&
+        (secondOpen || secondNames)
 }
 
 private fun eitherNames(
