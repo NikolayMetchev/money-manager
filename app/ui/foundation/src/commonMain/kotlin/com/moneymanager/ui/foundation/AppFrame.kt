@@ -14,6 +14,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -89,10 +90,11 @@ fun AppFrame(
     val everyone = (peopleRead as? PageRead.Ready)?.value.orEmpty()
     var chosenPeople by remember { mutableStateOf(rememberedPeople) }
     val filter = filteredPeople(chosenPeople, everyone)
-    val countsRead by readPage(revision, filter) {
-        screens.fold(emptyMap<Place, Int>()) { counts, part -> counts + part.counts(filter) }
+    val counts by key(revision, filter) {
+        readPage {
+            screens.fold(emptyMap<Place, Int>()) { counts, part -> counts + part.counts(filter) }
+        }
     }
-    val counts = (countsRead as? PageRead.Ready)?.value.orEmpty()
     val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
 
