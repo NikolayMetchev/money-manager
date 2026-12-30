@@ -664,9 +664,15 @@ internal class PageContext(
         subject: QuestionSubject.NotAdded,
     ): QuestionPage {
         val more = subject.files.size - CANDIDATES
-        val named = subject.files.take(CANDIDATES).joinToString("; ") + if (more > 0) "; and $more more" else ""
+        val named = subject.files.take(CANDIDATES).joinToString("; ") { "${it.folder}/${it.path}" }
+        val rest = if (more > 0) "; and $more more" else ""
         return page.copy(
-            intro = "${subject.reason}. $named",
+            intro = "${subject.reason}. $named$rest",
+            answers =
+                subject.files.map { file ->
+                    val label = if (subject.files.size == 1) "Ignore file" else "Ignore ${file.folder}/${file.path}"
+                    Answer(label, ignoreFile = file)
+                },
             meanwhile = "Nothing of them is added.",
             leads = listOf(Lead("Open Sources", Place.SOURCES)),
         )

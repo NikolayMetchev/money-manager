@@ -177,7 +177,7 @@ sealed interface QuestionSubject {
     /** Files of a folder that wait for one reason, so are no sources yet. */
     data class NotAdded(
         val reason: String,
-        val files: List<String>,
+        val files: List<WaitingFolderFile>,
     ) : QuestionSubject
 }
 
@@ -700,7 +700,8 @@ class ToDoQueries(
                 Draft(QuestionSubject.FolderAccount(folder, name, directory, files.map { it.path }), emptyList())
             } +
             other
-                .groupBy({ it.reason }, { "${it.folder}/${it.path}" })
+                .map(WaitingFolderFileMapper::map)
+                .groupBy { it.reason }
                 .map { [reason, files] -> Draft(QuestionSubject.NotAdded(reason, files), emptyList()) }
     }
 

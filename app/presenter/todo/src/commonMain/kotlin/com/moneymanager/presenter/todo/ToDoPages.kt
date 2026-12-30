@@ -19,6 +19,7 @@ import com.moneymanager.importengineapi.TypedRecord
 import com.moneymanager.importengineapi.typedRecordId
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.askQuestionAgain
+import com.moneymanager.importer.leaveOutPath
 import com.moneymanager.importer.putOffQuestion
 import com.moneymanager.importer.suggestedAnswers
 import com.moneymanager.importer.undoRequest
@@ -158,6 +159,10 @@ class ToDoPages(
         shown: Collection<Long?>,
     ): SaveOutcome<Preview> =
         withContext(ioDispatcher) {
+            answer.ignoreFile?.let {
+                database.leaveOutPath(it.folderId, it.path)
+                return@withContext SaveOutcome.Saved()
+            }
             val preview =
                 try {
                     if (answer.showFirst) {
@@ -177,6 +182,10 @@ class ToDoPages(
         shown: Collection<Long?>,
     ): SaveOutcome<List<String>> =
         withContext(ioDispatcher) {
+            answer.ignoreFile?.let {
+                database.leaveOutPath(it.folderId, it.path)
+                return@withContext SaveOutcome.Saved()
+            }
             val preview = ledger.applyUnlessMoreOnCopy(request(answer), shown.filterNotNullTo(mutableSetOf()))
             preview.saveOutcome(ioDispatcher, preview = ::consequences, saved = { saved() })
         }

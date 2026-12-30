@@ -12,6 +12,7 @@ import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.transactions.AddPaymentRef
 import com.moneymanager.presenter.transactions.JoinComparison
+import com.moneymanager.query.WaitingFolderFile
 import kotlinx.datetime.LocalDate
 
 /** The page of one question. */
@@ -121,6 +122,7 @@ data class Answer(
     val removes: List<SourceKey> = emptyList(),
     /** It settles more than what is on the page, so what it does is shown before it is saved. */
     val showFirst: Boolean = false,
+    val ignoreFile: WaitingFolderFile? = null,
 )
 
 /** A choice of an account or an asset. */

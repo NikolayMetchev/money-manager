@@ -31,12 +31,14 @@ import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.createEntity
 import com.moneymanager.importer.entities
 import com.moneymanager.importer.openGaps
+import com.moneymanager.importer.rememberNotAdded
 import com.moneymanager.importer.requireSaved
 import com.moneymanager.presenter.imports.SourceRowRef
 import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.pay.MissingPayRef
 import com.moneymanager.presenter.pay.PaidWithoutRef
 import com.moneymanager.query.RowPosition
+import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.SourceSpot
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
@@ -266,7 +268,7 @@ class ToDoPagesTest : ToDoWorld() {
         }
 
     @Test
-    fun `a file that waits in a folder has a line for its reason and leads to sources`() =
+    fun `files waiting in a folder can be ignored individually`() =
         ledger { database, pages ->
             database.addLocalFolder("Statements", "/statements", TEST_DEVICE)
             val folder =
@@ -275,9 +277,10 @@ class ToDoPagesTest : ToDoWorld() {
                     .awaitAsList()
                     .single()
                     .id
-            for (name in listOf("a.csv", "b.csv")) {
+            val reason = "Not a readable PDF (password protected)"
+            for (name in listOf("a.pdf", "b.pdf")) {
                 database.write.importFoldersQueries
-                    .rememberNotAdded(folder, name, name, "1", "c".repeat(64), "r".repeat(64), "Two strategies fit it")
+                    .rememberNotAdded(folder, name, name, "1", "c".repeat(64), "r".repeat(64), reason)
             }
             val group = pages.list(emptySet()).groups.single()
             assertEquals(ToDoPart.NOT_ADDED, group.part)
@@ -285,6 +288,18 @@ class ToDoPagesTest : ToDoWorld() {
             assertEquals(1, pages.number(emptySet()))
             val page = pages.only()
             assertEquals(listOf(FramePlace.SOURCES), page.leads.map { it.place })
+            assertEquals(listOf("Ignore Statements/a.pdf", "Ignore Statements/b.pdf"), page.answers.map { it.label })
+            assertIs<SaveOutcome.Saved<*>>(pages.answer(page.answers.first(), emptyList()))
+            database.rememberNotAdded(folder, "a.pdf", "a.pdf", "1", "c".repeat(64), "r".repeat(64), reason)
+            val remaining = pages.only()
+            assertEquals("1 file not added", remaining.title)
+            assertEquals("Ignore file", remaining.answers.single().label)
+            assertIs<SaveOutcome.Saved<List<String>>>(pages.saveLater(remaining.answers.single(), emptyList()))
+            assertEquals(0, pages.number(emptySet()))
+            assertEquals(
+                listOf("a.pdf", "b.pdf"),
+                SetupQueries(database).folders().single().skipped,
+            )
         }
 
     @Test
