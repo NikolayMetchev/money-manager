@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.v2.runComposeUiTest
+import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.moneymanager.csvimporter.FileReading
 import com.moneymanager.csvimporter.SourceFile
@@ -22,12 +23,16 @@ import com.moneymanager.csvimporter.readFile
 import com.moneymanager.database.Ledger
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.applyRequest
+import com.moneymanager.presenter.core.PageRef
+import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.imports.ContentView
 import com.moneymanager.presenter.imports.ListState
 import com.moneymanager.presenter.imports.RunState
 import com.moneymanager.presenter.imports.Runs
 import com.moneymanager.presenter.imports.SourceFilter
 import com.moneymanager.presenter.imports.SourcePages
+import com.moneymanager.presenter.imports.SourceRequestRef
+import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.query.SourceKind
 import com.moneymanager.query.SourceState
 import com.moneymanager.sampledata.SampleSize
@@ -36,7 +41,11 @@ import com.moneymanager.strategycatalog.StrategyFiles
 import com.moneymanager.test.database.onTestDevice
 import com.moneymanager.test.di.unlockedVault
 import com.moneymanager.test.di.withTestGraph
+import com.moneymanager.ui.components.PageColumn
+import com.moneymanager.ui.components.TextAction
 import com.moneymanager.ui.foundation.AppFrame
+import com.moneymanager.ui.foundation.PaneContent
+import com.moneymanager.ui.foundation.Screens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -117,6 +126,13 @@ private fun ComposeUiTest.waitForText(text: String) =
 
 /** The list of the pane that is opened, which is the last to be scrolled. */
 private fun ComposeUiTest.detail() = onAllNodes(hasScrollToNodeAction()).onLast()
+
+/** A list that leads to one page. */
+private class Leading(
+    private val to: PageRef,
+) : Screens {
+    override fun list(place: Place): PaneContent = { PageColumn { TextAction(PageAction("Open it") { open(to) }) } }
+}
 
 private class Shown(
     val ledger: Ledger,
@@ -257,6 +273,34 @@ class SourceContentScreensTest {
             onAllNodesWithText(request.title).onFirst().performClick()
             waitUntil(timeoutMillis = 30_000) {
                 runCatching { detail().performScrollToNode(hasText(request.answer.first())) }.isSuccess
+            }
+        }
+
+    @Test
+    fun `a request opened on its own shows the item and the answer`(): Unit =
+        runBlocking {
+            withTestGraph(now = NOW, dispatcher = Dispatchers.Default) {
+                generateSampleData(ledger.database, SampleSize(0), seed = 1, now = NOW)
+                val download = sources.list().sources.first { source -> source.kind == SourceKind.DOWNLOAD }
+                val stored =
+                    ledger.database.read.downloadsQueries
+                        .storedDownloadRequests(download.id)
+                        .awaitAsList()
+                        .first()
+                val request = sources.requests(download.id).first()
+                val screens = SourceScreens(sources, runs, unlockedVault())
+                runComposeUiTest {
+                    val kept = SourceRequestRef(download.id, stored.id, "$.items[0]")
+                    setContent { AppFrame(listOf(Leading(kept), screens)) }
+                    onNodeWithText("Open it").performClick()
+                    waitForText("Response item $.items[0]")
+                    detail().performScrollToNode(hasText(request.answer.first()))
+                }
+                runComposeUiTest {
+                    setContent { AppFrame(listOf(Leading(SourceRequestRef(download.id, -1)), screens)) }
+                    onNodeWithText("Open it").performClick()
+                    waitForText("This request is gone")
+                }
             }
         }
 

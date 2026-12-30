@@ -16,8 +16,10 @@ import com.moneymanager.presenter.accounts.AccountRef
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.core.TransactionRef
+import com.moneymanager.presenter.imports.SourceRequestRef
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.why.TransactionWhy
+import com.moneymanager.query.SourceSpot
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
 import com.moneymanager.test.di.withTestGraph
@@ -50,6 +52,12 @@ internal fun opens(label: String) = SemanticsMatcher("does ") { it.config.getOrN
 private class AccountAsked : Screens {
     override fun page(ref: PageRef): PaneContent? =
         if (ref is AccountRef) ({ PageColumn { Words("Account ${ref.account} at ${ref.at}") } }) else null
+}
+
+/** Stands for the page of a stored request, saying which item of it was asked for. */
+private class RequestAsked : Screens {
+    override fun page(ref: PageRef): PaneContent? =
+        if (ref is SourceRequestRef) ({ PageColumn { Words("Request ${ref.request} item ${ref.path}") } }) else null
 }
 
 private fun ComposeUiTest.waitForText(text: String) =
@@ -109,6 +117,80 @@ class WhyScreensTest {
                     }
                     onNodeWithText("Open it").performClick()
                     waitForText("Nothing can be changed: another program is writing")
+                }
+            }
+        }
+
+    @Test
+    fun `the sources of a transaction open its row of a file or its request`(): Unit =
+        runBlocking {
+            withTestGraph(NOW) { database ->
+                generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
+                val pages = why
+                val all = (1L..200L).mapNotNull { pages.transaction(it) }
+                val ofFile = all.first { why -> why.sources.any { it.spot is SourceSpot.Row } }
+                val file = ofFile.sources.first { it.spot is SourceSpot.Row }
+                runComposeUiTest {
+                    setContent { AppFrame(listOf(OneTransaction(ofFile.id), WhyScreens(pages))) }
+                    onNodeWithText("Open it").performClick()
+                    waitForText("Sources")
+
+                    onAllNodesWithText(file.name).onFirst().performClick()
+
+                    waitForText("Rows around it")
+                }
+
+                val ofDownload = all.first { why -> why.sources.any { it.spot is SourceSpot.Item } }
+                val item =
+                    ofDownload.sources
+                        .map { it.spot }
+                        .filterIsInstance<SourceSpot.Item>()
+                        .first()
+                runComposeUiTest {
+                    setContent { AppFrame(listOf(OneTransaction(ofDownload.id), WhyScreens(pages), RequestAsked())) }
+                    onNodeWithText("Open it").performClick()
+                    waitForText("Sources")
+
+                    onAllNodesWithText("API request and response", substring = true).onFirst().performClick()
+
+                    waitForText("Request ${item.request} item ${item.path}")
+                }
+            }
+        }
+
+    @Test
+    fun `an item of a download leads to its request`(): Unit =
+        runBlocking {
+            withTestGraph(NOW) { database ->
+                generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
+                val pages = why
+                // A transaction with an amount that an item of a download says.
+                val found: Pair<TransactionWhy, String> =
+                    (1L..200L).firstNotNullOf { id ->
+                        val why = pages.transaction(id) ?: return@firstNotNullOf null
+                        val amount = why.amounts.first()
+                        val record =
+                            amount.fact.supports
+                                .firstOrNull()
+                                ?.records
+                                ?.singleOrNull() ?: return@firstNotNullOf null
+                        val line = record.line ?: return@firstNotNullOf null
+                        val place = assertNotNull(pages.place(amount.leg, line))
+                        if (place.items.isEmpty()) null else why to record.source
+                    }
+                val [why, source] = found
+                runComposeUiTest {
+                    setContent { AppFrame(listOf(OneTransaction(why.id), WhyScreens(pages), RequestAsked())) }
+                    onNodeWithText("Open it").performClick()
+                    waitForText(why.common)
+                    onAllNodes(opens("Why")).onFirst().performClick()
+                    waitForText("Used")
+                    onNode(hasText(source, substring = true) and hasText("●", substring = true)).performClick()
+                    waitForText("Open API request and response")
+
+                    onAllNodesWithText("Open API request and response").onFirst().performClick()
+
+                    waitForText("Request ")
                 }
             }
         }
