@@ -255,31 +255,6 @@ It is reached as a place, from the category of a [transaction](transactions.md),
 | A payment | `DetailQueries.transaction` | 1 second |
 | Saving | `applyRequest` | Seconds for thousands. Nobody waits |
 
-### What has to be added
-
-**The engine, before the page can be built** (U25a):
-
-- **`Categorise` can name a category that isn't there yet,** by its name and the one it is part of. It is made with the same
-  save, and the change holds both. Two groups of one request with the same new name make one category. A category that is already
-  there under that name, in that place, is the one that is given.
-- **Thousands of payments at once stay quick.** `Categorise` keeps an earlier version and writes a decision for each,
-  one at a time. Giving 5,000 payments a category takes a few seconds at most, with a test.
-
-**The queries, with the page** (U26), each with a limit in `QuerySpeedTest`:
-
-- **`SpendingQueries.periods`:** several periods read in one pass, for the columns and the period before. `period` is one of
-  them. It takes the people to look at, so that `ownAccounts` is theirs. 10 seconds.
-- **Pay in `SpendingLine`:** a payslip without a category of its own is under its job, with gross pay and deductions, and
-  what went into each of our accounts. The job and figures are those of `PayQueries`.
-- **Also asked for:** how much of what went out was refunded (in `SpendingLine`), and `SpendingQueries.gaps`: how many events of the period aren't counted, and the
-  accounts of ours whose payments end before it does, or begin after it starts.
-- **`SpendingQueries.paid(category, period)`:** each account on the other side, with its number of payments and totals. It
-  takes a category with all that is in it. 10 seconds.
-- **`SpendingQueries.uncategorised(period)`:** by account on the other side: how many, the totals, a record of each payment,
-  the suggestion and what the bank's category says. Linked refunds and payslips aren't among them. The payments of one group
-  are read in parts. 10 seconds.
-- **`TransactionFilter`'s category** ([U8](transactions.md#what-has-to-be-added)) means the category and all in it.
-
 ## What smaller front ends leave out
 
 | | Leaves out |

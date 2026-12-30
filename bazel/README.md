@@ -131,7 +131,7 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
 
 - **Module checks** (`kmp/checks`), as Gazelle directives, fail `bazel build`. `kmp_visibility` limits
   `app/model/repository/write` to the modules that may take a write repository, and `kmp_forbid_reference` /
-  `kmp_allow_reference` keep the engine's own module to `ImportEngineImpl.kt` (comment lines may name one).
+  `kmp_allow_reference` control which source files may reference a named symbol. Comment lines may name one.
   `kmp_forbid_deps`: an aspect fails analysis, per platform and for the tests too, when a pure importer reaches
   `app/db/core`, `app/di/core` or `app/ui/core`, naming the path. A module with `kmp_visibility` also gets a
   testonly, public `:<name>_for_tests`, which Gazelle gives every test that imports it: the rule is about main

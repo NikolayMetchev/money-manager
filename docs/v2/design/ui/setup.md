@@ -323,6 +323,9 @@ People, assets and categories are reached from Set-up, from any mention of them,
 
 ## Queries
 
+The ledger stores its default currency and location in
+[the settings schema](../../../../app/db/schema/entities/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/entities/Settings.sq).
+
 | For | There is | How fast |
 |---|---|---|
 | The place, and the rows' counts | `StatusQueries.status`, `SetupQueries.defaults` | 10 seconds |
@@ -333,28 +336,6 @@ People, assets and categories are reached from Set-up, from any mention of them,
 | Categories | `SetupQueries.categories` | 10 seconds |
 | Locations | `SetupQueries.locations` | 10 seconds |
 | Why and History | `WhyQueries.factPlace` and `WhyQueries.entityHistory` | 1 second |
-
-### What has to be added
-
-**There is,** in the engine:
-
-- **A favourite** is set and cleared by `Edit.Set` with `Setting.Favourite`, is in the person's history, and `undoRequest` takes
-  it back.
-- **An asset's kind and decimals** are typed facts, as a source's are (`TypedFact.Kind`, `TypedFact.Decimals`), and the one
-  typed last holds. **Its symbol** is a decision, made by `Edit.ShowAs` from one of its codes.
-- **Details of a person and an asset** are written by `Edit.Set`, with `Setting.Detail`, as an account's are.
-- **A category is removed with those inside it moved up, as one change** (`Edit.RemoveCategory`), and `undoRequest` brings it
-  back and moves them into it again. It is refused if one of them would meet a category of the same name, the removed one's
-  included.
-
-**The queries are there,** each with a limit in `QuerySpeedTest`:
-
-- **`SetupQueries.peopleToArrange`:** only those not merged, with the number of their accounts.
-- **`SetupQueries.person`:** the names with where each came from, accounts with their balances, and the payments between
-  theirs and ours.
-- **`SetupQueries.assetsHeld`:** only those not merged, and what our accounts hold of each. `SetupQueries.asset`: the
-  accounts holding it, and each name and code with its source.
-- **`SetupQueries.categories`:** the tree with the number of payments of each, counting those inside.
 
 ## What smaller front ends leave out
 

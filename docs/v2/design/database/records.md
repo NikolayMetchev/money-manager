@@ -55,6 +55,24 @@ another record supplies it.
 
 ## Schema
 
+A record always has an event date. An exact time, when supplied, is stored in
+[`record_instant`](../../../../app/db/schema/records/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/records/MatchingEvidence.sq).
+A source has a production time. Its associated file, download or typed content identifies its kind.
+
+Schema definitions are in [base/Ledger.sq](../../../../app/db/schema/base/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/base/Ledger.sq),
+[entities/Categories.sq](../../../../app/db/schema/entities/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/entities/Categories.sq),
+[entities/Entities.sq](../../../../app/db/schema/entities/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/entities/Entities.sq),
+[records/Attributes.sq](../../../../app/db/schema/records/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/records/Attributes.sq),
+[records/Categories.sq](../../../../app/db/schema/records/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/records/Categories.sq),
+[records/Entities.sq](../../../../app/db/schema/records/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/records/Entities.sq),
+[records/IntegrityChecks.sq](../../../../app/db/schema/records/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/records/IntegrityChecks.sq),
+[records/Ledger.sq](../../../../app/db/schema/records/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/records/Ledger.sq),
+[records/Assets.sq](../../../../app/db/schema/records/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/records/Assets.sq),
+[sources/Assets.sq](../../../../app/db/schema/sources/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/sources/Assets.sq),
+[sources/Downloads.sq](../../../../app/db/schema/sources/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/sources/Downloads.sq),
+[sources/Entities.sq](../../../../app/db/schema/sources/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/sources/Entities.sq),
+[sources/Strategies.sq](../../../../app/db/schema/sources/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/sources/Strategies.sq).
+
 ```mermaid
 erDiagram
     source ||--o| source_file : "is a file"
@@ -63,182 +81,19 @@ erDiagram
     transaction_record ||--|{ record_line : "has"
     transaction_record ||--o{ transaction_record_identifier : "identifies its transaction"
     transaction_record_identifier }o--|| transaction_identifier_type : "is a"
-    transaction_record ||--o| record_date_only : "gives no time"
+    transaction_record ||--o| record_instant : "also gives an exact time"
+    transaction_record ||--o| record_set_aside : "needs attention"
     transaction_record ||--o| void_record : "did not happen"
     record_line ||--o| record_line_account_record : "has for its account"
     record_line_account_record }o--|| entity_record : ""
-    record_line }o--|| entity_record : "has for its asset"
+    record_line ||--o| record_line_asset_record : "has for its asset"
+    record_line_asset_record }o--|| entity_record : ""
     record_line ||--o| record_line_asset : "is taken to be in"
     record_line ||--o| record_line_fee : "is a fee"
     record_line ||--o| record_line_account : "is taken to be about"
     record_line ||--o{ record_sub_line : "is explained by"
     record_line ||--o| record_line_match : "is evidence for"
     record_line_match }o--|| leg : ""
-```
-
-```sql
--- Something we received. A person adding a transaction by hand is a source too. When it arrived is in change_source.
-CREATE TABLE source (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    kind TEXT NOT NULL CHECK (kind IN ('FILE', 'API', 'PERSON')),
-    -- How up to date it is: when it was produced, not when it was added. See "When records disagree".
-    produced_at INTEGER NOT NULL
-);
-
--- The checksum stops the same file being added twice.
-CREATE TABLE source_file (
-    source_id INTEGER PRIMARY KEY NOT NULL,
-    name TEXT NOT NULL,
-    format TEXT NOT NULL,
-    checksum TEXT NOT NULL UNIQUE,
-    last_modified INTEGER NOT NULL,
-    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE
-);
-
-CREATE TABLE source_api_download (
-    source_id INTEGER PRIMARY KEY NOT NULL,
-    connection_id INTEGER NOT NULL,
-    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE,
-    FOREIGN KEY (connection_id) REFERENCES api_connection(id) ON DELETE RESTRICT
-);
-
--- One event as its source reports it. Where in the source it was read from is kept for each of its lines.
-CREATE TABLE transaction_record (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    source_id INTEGER NOT NULL,
-    timestamp INTEGER NOT NULL,
-    description TEXT NOT NULL,
-    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_transaction_record_source ON transaction_record(source_id);
-
--- What a transaction's identifier is: 'Wise transaction id', 'Binance trade id'. The number of an order has a type here too,
--- but identifies an order: see orders.md.
-CREATE TABLE transaction_identifier_type (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0)
-);
-
--- An id the source itself gives the transaction, such as a bank's own id for it or the id shared by the rows of one trade.
--- A record made from several rows can have several of one type.
-CREATE TABLE transaction_record_identifier (
-    record_id INTEGER NOT NULL,
-    type_id INTEGER NOT NULL,
-    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
-    PRIMARY KEY (record_id, type_id, value),
-    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE,
-    FOREIGN KEY (type_id) REFERENCES transaction_identifier_type(id) ON DELETE RESTRICT
-) WITHOUT ROWID;
-
-CREATE INDEX idx_transaction_record_identifier_value ON transaction_record_identifier(type_id, value);
-
--- The source gave a date with no time of day.
-CREATE TABLE record_date_only (
-    record_id INTEGER PRIMARY KEY NOT NULL,
-    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
-);
-
--- The source says the event did not happen (a declined payment).
-CREATE TABLE void_record (
-    record_id INTEGER PRIMARY KEY NOT NULL,
-    reason TEXT NOT NULL CHECK (length(trim(reason)) > 0),
-    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
-);
-
--- One amount in a record, signed like a leg's. A STATED line reports a balance or total.
--- account and asset hold the movement names. Source evidence is linked separately.
-CREATE TABLE record_line (
-    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-    record_id INTEGER NOT NULL,
-    source_id INTEGER NOT NULL,
-    position INTEGER NOT NULL,
-    standing TEXT NOT NULL CHECK (standing IN ('OWN', 'CLAIMED', 'STATED')),
-    account TEXT NOT NULL,
-    asset TEXT NOT NULL,
-    amount TEXT NOT NULL,
-    FOREIGN KEY (record_id, source_id) REFERENCES transaction_record(id, source_id) ON DELETE CASCADE,
-    UNIQUE (record_id, position),
-    UNIQUE (id, source_id)
-);
-
-CREATE TABLE record_line_asset (
-    record_line_id INTEGER PRIMARY KEY NOT NULL,
-    asset_id INTEGER NOT NULL,
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
-    FOREIGN KEY (asset_id) REFERENCES asset(id) ON DELETE RESTRICT
-);
-CREATE INDEX idx_record_line_asset ON record_line_asset(asset_id);
-
--- The asset as reported by the source.
-CREATE TABLE record_line_asset_record (
-    record_line_id INTEGER PRIMARY KEY NOT NULL REFERENCES record_line(id) ON DELETE CASCADE,
-    asset_record_id INTEGER NOT NULL REFERENCES entity_record(id) ON DELETE CASCADE
-);
-CREATE INDEX idx_record_line_asset_record ON record_line_asset_record(asset_record_id);
-
--- What the source says about the line's account: see accounts.md. A claim has no row when its source doesn't say.
-CREATE TABLE record_line_account_record (
-    record_line_id INTEGER PRIMARY KEY NOT NULL REFERENCES record_line(id) ON DELETE CASCADE,
-    account_record_id INTEGER NOT NULL REFERENCES entity_record(id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_record_line_account_record ON record_line_account_record(account_record_id);
-
--- The line is a fee, and goes to the fee account of whichever account the other line is about.
-CREATE TABLE record_line_fee (
-    record_line_id INTEGER PRIMARY KEY NOT NULL,
-    charged_line_id INTEGER NOT NULL,
-    CHECK (record_line_id <> charged_line_id),
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
-    FOREIGN KEY (charged_line_id) REFERENCES record_line(id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_record_line_fee_charged ON record_line_fee(charged_line_id);
-
--- The line is one side of a trade. In each asset that isn't exchanged, the lines of an event have to add up to zero.
-CREATE TABLE record_line_exchanged (
-    record_line_id INTEGER PRIMARY KEY NOT NULL,
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE
-);
-
--- A person typed the record only to say what an amount was made of: see "Work out the legs".
-CREATE TABLE record_only_itemises (
-    record_id INTEGER PRIMARY KEY NOT NULL,
-    FOREIGN KEY (record_id) REFERENCES transaction_record(id) ON DELETE CASCADE
-);
-
--- The account we take the line to be about: its account record's, after any merge, unless a person decided otherwise for this
--- line. This is a conclusion, and is worked out again when accounts change.
-CREATE TABLE record_line_account (
-    record_line_id INTEGER PRIMARY KEY NOT NULL REFERENCES record_line(id) ON DELETE CASCADE,
-    account_id INTEGER NOT NULL REFERENCES account(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_record_line_account ON record_line_account(account_id);
-
--- Part of a line, explained: a payslip's overtime, an item on a receipt. It becomes a sub-leg.
-CREATE TABLE record_sub_line (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    record_line_id INTEGER NOT NULL,
-    position INTEGER NOT NULL,
-    description TEXT NOT NULL CHECK (length(trim(description)) > 0),
-    amount TEXT NOT NULL
-        CHECK ((amount GLOB '[0-9]*' OR amount GLOB '-[1-9]*') AND substr(amount, 2) NOT GLOB '*[^0-9]*'),
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
-    UNIQUE (record_line_id, position)
-);
-
--- The leg a line is evidence for. A line supports at most one leg; a leg can have any number of lines. This is a
--- conclusion, and is rebuilt with the legs.
-CREATE TABLE record_line_match (
-    record_line_id INTEGER PRIMARY KEY NOT NULL,
-    leg_id INTEGER NOT NULL,
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
-    FOREIGN KEY (leg_id) REFERENCES leg(id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_record_line_match_leg ON record_line_match(leg_id);
 ```
 
 How a name or an identifier becomes an account is in [recognising accounts](../import-engine/accounts.md). What a source

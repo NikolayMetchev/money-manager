@@ -37,6 +37,15 @@ which file came first. What a person typed says outright which entity it is for,
 
 ## Schema
 
+Schema definitions are in [base/Ledger.sq](../../../../app/db/schema/base/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/base/Ledger.sq),
+[decisions/Decisions.sq](../../../../app/db/schema/decisions/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/decisions/Decisions.sq),
+[decisions/Entities.sq](../../../../app/db/schema/decisions/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/decisions/Entities.sq),
+[entities/Entities.sq](../../../../app/db/schema/entities/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/entities/Entities.sq),
+[files/Files.sq](../../../../app/db/schema/files/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/files/Files.sq),
+[files/Ledger.sq](../../../../app/db/schema/files/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/files/Ledger.sq),
+[sources/Downloads.sq](../../../../app/db/schema/sources/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/sources/Downloads.sq),
+[sources/Entities.sq](../../../../app/db/schema/sources/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/sources/Entities.sq).
+
 ### What was said
 
 ```mermaid
@@ -53,85 +62,7 @@ erDiagram
     entity_record_fact ||--o| asset_record_decimals : "is a number of decimals"
 ```
 
-The last three are on the pages of [accounts](accounts.md#owners-in-the-database) and [assets](assets.md#schema).
-
-```sql
--- What a source says about one account, person or asset. If it says the same thing many times, it is here once.
-CREATE TABLE entity_record (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    source_id INTEGER NOT NULL,
-    kind TEXT NOT NULL CHECK (kind IN ('ACCOUNT', 'PERSON', 'ASSET')),
-    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_entity_record_source ON entity_record(source_id);
-
--- One thing the record says. What it is, is in exactly one of the tables keyed by fact_id.
-CREATE TABLE entity_record_fact (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    entity_record_id INTEGER NOT NULL,
-    FOREIGN KEY (entity_record_id) REFERENCES entity_record(id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_entity_record_fact_record ON entity_record_fact(entity_record_id);
-
--- The cells it was read from. Two, if a sort code and an account number are in two columns.
-CREATE TABLE entity_record_fact_cell (
-    fact_id INTEGER NOT NULL,
-    sheet_id INTEGER NOT NULL,
-    row_index INTEGER NOT NULL,
-    column_index INTEGER NOT NULL,
-    PRIMARY KEY (fact_id, sheet_id, row_index, column_index),
-    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE,
-    FOREIGN KEY (sheet_id, row_index, column_index)
-        REFERENCES sheet_cell(sheet_id, row_index, column_index) ON DELETE CASCADE
-) WITHOUT ROWID;
-
-CREATE INDEX idx_entity_record_fact_cell_cell ON entity_record_fact_cell(sheet_id, row_index, column_index);
-
--- The same for a response: "$.transactions[3].counterparty.name".
-CREATE TABLE entity_record_fact_json_path (
-    fact_id INTEGER NOT NULL,
-    request_id INTEGER NOT NULL,
-    json_path TEXT NOT NULL,
-    PRIMARY KEY (fact_id, request_id, json_path),
-    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE,
-    FOREIGN KEY (request_id) REFERENCES api_response(request_id) ON DELETE CASCADE
-) WITHOUT ROWID;
-
-CREATE INDEX idx_entity_record_fact_json_path_item ON entity_record_fact_json_path(request_id, json_path);
-
--- What it calls the entity, in its own words. name_key is the name without differences of case and spacing.
-CREATE TABLE entity_record_name (
-    fact_id INTEGER PRIMARY KEY NOT NULL,
-    name_key TEXT NOT NULL CHECK (length(trim(name_key)) > 0),
-    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
-    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_entity_record_name_key ON entity_record_name(name_key);
-
--- What an identifier is: an account's 'IBAN', a person's 'Monzo user id', an asset's 'ISIN'.
-CREATE TABLE entity_identifier_type (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    kind TEXT NOT NULL CHECK (kind IN ('ACCOUNT', 'PERSON', 'ASSET')),
-    name TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(name)) > 0),
-    -- Whether two entities can have the same one (1), as with a card's last four digits or a ticker, or not (0).
-    shareable INTEGER NOT NULL CHECK (shareable IN (0, 1)),
-    UNIQUE (kind, name)
-);
-
--- What identifies the entity, in the one form of its type.
-CREATE TABLE entity_record_identifier (
-    fact_id INTEGER PRIMARY KEY NOT NULL,
-    type_id INTEGER NOT NULL,
-    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
-    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE,
-    FOREIGN KEY (type_id) REFERENCES entity_identifier_type(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_entity_record_identifier_value ON entity_record_identifier(type_id, value);
-```
+The last three are on the pages of [accounts](accounts.md#schema) and [assets](assets.md#schema).
 
 ### The entities
 
@@ -160,35 +91,6 @@ erDiagram
     decision_entity_not_same }o--|| entity : ""
 ```
 
-```sql
-CREATE TABLE entity (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    kind TEXT NOT NULL CHECK (kind IN ('ACCOUNT', 'PERSON', 'ASSET')),
-    -- The name it is shown by, worked out as described in "Names". Two entities can have the same one.
-    name TEXT NOT NULL CHECK (length(trim(name)) > 0)
-);
-
--- The entity we take a record to be about. This is a conclusion. Until a person settles an unclear one, it has no row.
-CREATE TABLE entity_record_entity (
-    entity_record_id INTEGER PRIMARY KEY NOT NULL,
-    entity_id INTEGER NOT NULL,
-    FOREIGN KEY (entity_record_id) REFERENCES entity_record(id) ON DELETE CASCADE,
-    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_entity_record_entity ON entity_record_entity(entity_id);
-
--- A person typed the record, for this entity. Nothing has to be worked out.
-CREATE TABLE typed_entity_record (
-    entity_record_id INTEGER PRIMARY KEY NOT NULL,
-    entity_id INTEGER NOT NULL,
-    FOREIGN KEY (entity_record_id) REFERENCES entity_record(id) ON DELETE CASCADE,
-    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_typed_entity_record ON typed_entity_record(entity_id);
-```
-
 Each kind then has a table of its own, `account`, `person` and `asset`, with the same id. A leg points at an `account` and an
 `asset`, so the database itself refuses a leg on a person.
 
@@ -197,160 +99,14 @@ Each kind then has a table of its own, `account`, `person` and `asset`, with the
 Anything that overrules how the app reads the sources is a [decision](history.md#decisions), as it is for a transaction. So it
 says when it was decided and on which device, it is undone by withdrawing it, and the latest wins.
 
-```sql
--- Of the entity's names, the one to show.
-CREATE TABLE decision_entity_name (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    entity_id INTEGER NOT NULL,
-    name_key TEXT NOT NULL CHECK (length(trim(name_key)) > 0),
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_decision_entity_name ON decision_entity_name(entity_id);
-
--- A source says this about the entity, and it is wrong.
-CREATE TABLE decision_entity_not_name (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    entity_id INTEGER NOT NULL,
-    name_key TEXT NOT NULL CHECK (length(trim(name_key)) > 0),
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_decision_entity_not_name ON decision_entity_not_name(entity_id, name_key);
-
-CREATE TABLE decision_entity_not_identifier (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    entity_id INTEGER NOT NULL,
-    type_id INTEGER NOT NULL,
-    value TEXT NOT NULL CHECK (length(trim(value)) > 0),
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE RESTRICT,
-    FOREIGN KEY (type_id) REFERENCES entity_identifier_type(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_decision_entity_not_identifier ON decision_entity_not_identifier(entity_id, type_id, value);
-
--- Any name like this means this entity: 'AMZN MKTP .*'.
-CREATE TABLE decision_entity_pattern (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    entity_id INTEGER NOT NULL,
-    pattern TEXT NOT NULL CHECK (length(trim(pattern)) > 0),
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_decision_entity_pattern ON decision_entity_pattern(pattern);
-CREATE INDEX idx_decision_entity_pattern_entity ON decision_entity_pattern(entity_id);
-
--- In the files of this institution, this name means this entity.
-CREATE TABLE decision_entity_institution_name (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    entity_id INTEGER NOT NULL,
-    institution TEXT NOT NULL COLLATE NOCASE CHECK (length(trim(institution)) > 0),
-    name_key TEXT NOT NULL CHECK (length(trim(name_key)) > 0),
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_decision_entity_institution_name ON decision_entity_institution_name(institution, name_key);
-CREATE INDEX idx_decision_entity_institution_name_entity ON decision_entity_institution_name(entity_id);
-
--- This entity is really the other one, which has the same kind.
-CREATE TABLE decision_entity_merge (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    entity_id INTEGER NOT NULL,
-    into_entity_id INTEGER NOT NULL,
-    CHECK (entity_id <> into_entity_id),
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE RESTRICT,
-    FOREIGN KEY (into_entity_id) REFERENCES entity(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_decision_entity_merge ON decision_entity_merge(entity_id);
-CREATE INDEX idx_decision_entity_merge_into ON decision_entity_merge(into_entity_id);
-
--- A person answered "no" to the suggestion that the two could be one. The lower id comes first, so a pair is stored one way.
-CREATE TABLE decision_entity_not_same (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    entity_id INTEGER NOT NULL,
-    other_entity_id INTEGER NOT NULL,
-    CHECK (entity_id < other_entity_id),
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (entity_id) REFERENCES entity(id) ON DELETE RESTRICT,
-    FOREIGN KEY (other_entity_id) REFERENCES entity(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_decision_entity_not_same ON decision_entity_not_same(entity_id, other_entity_id);
-CREATE INDEX idx_decision_entity_not_same_other ON decision_entity_not_same(other_entity_id);
-```
-
-A merge, or a pattern, that is in force is then:
-
-```sql
--- SQLite takes the other columns from the row with the highest decision_id, which is the latest.
-CREATE VIEW entity_merge AS
-SELECT entity_id, into_entity_id, MAX(decision_id) AS decision_id
-FROM decision_entity_merge
-JOIN decision_in_force USING (decision_id)
-GROUP BY entity_id;
-
--- The same pattern can be used once for each kind.
-CREATE VIEW entity_name_pattern AS
-SELECT entity.kind, decision_entity_pattern.pattern, decision_entity_pattern.entity_id, MAX(decision_id) AS decision_id
-FROM decision_entity_pattern
-JOIN decision_in_force USING (decision_id)
-JOIN entity ON entity.id = decision_entity_pattern.entity_id
-GROUP BY entity.kind, decision_entity_pattern.pattern;
-```
+Active merges and patterns are exposed as views over the decisions and withdrawals.
 
 ### Names and identifiers
 
 These are views of what was said, without what a person refused. So there is no second copy to keep in step. Each row says
 which fact it comes from, so the same identifier from three sources is three rows.
 
-```sql
-CREATE VIEW entity_name AS
-SELECT entity_record_entity.entity_id, said.name_key, said.name, said.fact_id
-FROM entity_record_name AS said
-JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
-JOIN entity_record_entity USING (entity_record_id)
-WHERE NOT EXISTS (
-    SELECT 1 FROM decision_entity_not_name AS refused
-    JOIN decision_in_force USING (decision_id)
-    WHERE refused.entity_id = entity_record_entity.entity_id AND refused.name_key = said.name_key
-);
-
-CREATE VIEW entity_identifier AS
-SELECT entity_record_entity.entity_id, said.type_id, said.value, said.fact_id
-FROM entity_record_identifier AS said
-JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
-JOIN entity_record_entity USING (entity_record_id)
-WHERE NOT EXISTS (
-    SELECT 1 FROM decision_entity_not_identifier AS refused
-    JOIN decision_in_force USING (decision_id)
-    WHERE refused.entity_id = entity_record_entity.entity_id
-        AND refused.type_id = said.type_id AND refused.value = said.value
-);
-```
-
 So this is where each of an entity's identifiers comes from:
-
-```sql
-SELECT entity_identifier_type.name, entity_identifier.value, source.kind, source_file.name,
-       cell.row_index, sheet_column.name, path.json_path
-FROM entity_identifier
-JOIN entity_identifier_type ON entity_identifier_type.id = entity_identifier.type_id
-JOIN entity_record_fact ON entity_record_fact.id = entity_identifier.fact_id
-JOIN entity_record ON entity_record.id = entity_record_fact.entity_record_id
-JOIN source ON source.id = entity_record.source_id
-LEFT JOIN source_file ON source_file.source_id = source.id
-LEFT JOIN entity_record_fact_cell AS cell USING (fact_id)
-LEFT JOIN sheet_column ON sheet_column.sheet_id = cell.sheet_id AND sheet_column.column_index = cell.column_index
-LEFT JOIN entity_record_fact_json_path AS path USING (fact_id)
-WHERE entity_identifier.entity_id = ?;
-```
 
 | Entity | Identifier | Source | Place |
 |---|---|---|---|
@@ -439,44 +195,6 @@ Records of it are still recognised as it. Their lines then follow the merge to t
 
 **Every fact that is added or removed is a row**, whatever caused it. Editing is removing one value and adding another, in the
 same [change](history.md#the-model).
-
-```sql
--- One fact about an entity, added or removed. No foreign key to the entity, which may be gone. Ids are never reused.
-CREATE TABLE entity_history (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    change_id INTEGER NOT NULL,
-    entity_id INTEGER NOT NULL,
-    action TEXT NOT NULL CHECK (action IN ('ADDED', 'REMOVED')),
-    -- What kind of fact. The ones starting with NOT_ are a person's refusals. The first line is for every entity, and the
-    -- others are for accounts, people and assets.
-    fact TEXT NOT NULL CHECK (fact IN (
-        'SHOWN_NAME', 'NAME', 'NOT_NAME', 'PATTERN', 'INSTITUTION_NAME', 'IDENTIFIER', 'NOT_IDENTIFIER',
-        'ATTRIBUTE', 'MERGED_INTO',
-        'OWNER', 'NOT_OWNER', 'THROUGH', 'NOT_THROUGH', 'FEE_ACCOUNT', 'LOCATION',
-        'FAVOURITE',
-        'SHOWN_SYMBOL', 'ASSET_KIND', 'DECIMALS'
-    )),
-    -- What it is called on the screen: 'Name', 'IBAN', or the attribute's own name.
-    label TEXT NOT NULL,
-    -- As text. For another entity or a location, its id.
-    value TEXT NOT NULL,
-    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_entity_history_entity ON entity_history(entity_id, id);
-CREATE INDEX idx_entity_history_value ON entity_history(fact, value);
-
--- The sources that said it, at that moment. What a person decided or set has none.
-CREATE TABLE entity_history_source (
-    entity_history_id INTEGER NOT NULL,
-    source_id INTEGER NOT NULL,
-    PRIMARY KEY (entity_history_id, source_id),
-    FOREIGN KEY (entity_history_id) REFERENCES entity_history(id) ON DELETE CASCADE,
-    FOREIGN KEY (source_id) REFERENCES source(id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_entity_history_source ON entity_history_source(source_id);
-```
 
 ### An example
 

@@ -363,20 +363,14 @@ a page that was reached from the overview goes back to it.
 |---|---|---|
 | Whether it is set up | `StatusQueries.status` | 10 seconds. It comes before anything else |
 | The defaults, strategies, folders and connections of the wizard | `SetupQueries` | 1 second |
-| What you have | `AccountQueries.snapshot`, its own accounts added up for each asset | 10 seconds |
+| What you have | `AccountReadRepository.snapshot`, its own accounts added up for each asset | 10 seconds |
 | What the money went on | `SpendingQueries.period` for each of two months, and `categories` to add up the smaller ones | 10 seconds |
 | The newest payment | `TransactionQueries.page`, of one row | 1 second |
-| To do | The counts of `ToDoQueries.questions`, which [U14 adds](todo.md#what-has-to-be-added) | 10 seconds |
+| To do | Counts from `ToDoQueries.questions` | 10 seconds |
 | What doesn't agree | What [Checks](checks.md) counts, from `CheckQueries.statementBalances` | 10 seconds |
 | What changed here since the copies agreed | `HistoryQueries.changes`, after the change that the state says they agreed at | 1 second |
 | How it stands with the cloud | `CloudDatabases.status`, which is watched and asks nothing | At once |
 | Looking at the cloud | `CloudDatabases.look`, which asks nobody anything, and `check`, which signs in if need be | As fast as the cloud |
-
-### What has to be added
-
-**Around the database** is there: `status` gives a `CloudState` with the word, the lock and why a look told nothing, `look`
-asks nothing, a `CloudCopy` says when and by which device, and `download` and `upload` say where they set a copy aside.
-Pages say it from the `CloudState`, not from the lock's message.
 
 ## What smaller front ends leave out
 

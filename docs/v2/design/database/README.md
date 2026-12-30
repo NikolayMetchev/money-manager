@@ -41,6 +41,12 @@ flowchart LR
 4. **Every change says when, where and why.**
 5. **No nullable columns.** A fact that only some rows have is its own table.
 
+## Schema reference
+
+The [SQLDelight schema](../../../../app/db/schema) defines the database. The
+[generated schema reference](https://nikolaymetchev.github.io/money-manager/database/) lists every table, view, column and
+relationship. The design pages explain how those pieces work together.
+
 ## Pages
 
 | Page | Covers |

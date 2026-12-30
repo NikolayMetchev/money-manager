@@ -376,38 +376,12 @@ from an account. Going back from any of them returns to the question, with what 
 
 | For | There is | How fast |
 |---|---|---|
-| Gaps, events set aside, rows and items that can't be read | `ToDoQueries.open`: the first of each, without counts or groups | 10 seconds |
-| "Are these one?", for payments | `ToDoQueries.possibleMatches`, which matches everything again. U13a keeps the answer | 90 seconds, and much less after U13a |
-| "Are these one account?" | `accountSuggestions`, in the engine, from the same matching | The same |
+| Gaps, events set aside, rows and items that can't be read | `ToDoQueries.questions` | 10 seconds |
+| "Are these one?", for payments | `ToDoQueries.questions` reads stored suggestions | 10 seconds |
+| "Are these one account?" | `ToDoQueries.questions` reads stored account suggestions | 10 seconds |
 | Suggested answers to gaps | `suggestedAnswers`, in the engine, from the stored transactions and the comparisons. It matches nothing again | |
 | Decisions that lost their target | `unpairedDecisions`, with `lostDecisionCandidates`, in `app/db/core` and the engine | |
 | A preview, or saving | `previewRequest`, `ImportPreview.confirm`, `applyRequest` | Seconds, in the background |
-
-### What has to be added
-
-**The engine is ready for a "yes" that says what the difference was:** the fee as a typed record in the same request, two
-currencies with both amounts marked as exchanged, and `DifferenceUnknown` for "I don't know", which puts the rest on
-Unidentified.
-
-From earlier items: a new account and its card in one request, by `Edit.Create` with facts (U9a), and which records of an
-event that isn't counted belong together (U7a).
-
-**The queries, with the page** (U14, the rest U14a), each with a limit in `QuerySpeedTest`:
-
-- **`ToDoQueries.questions`,** in place of `open`: one entry for each question, with its kind, what it is about, how many
-  payments it settles, the accounts for the filter by person, and whether it is put off. In parts, with the counts of all.
-  **The number** is the same query's counts, asked when a database is opened and after each save.
-- **`ToDoQueries.question`:** all that one question shows. For a gap, the payment, account and asset, and the account of the
-  last answer to that name. For an event set aside, all of its records together, with what each says and what joined
-  them. Now each record is a row of its own.
-- **Whose, and which one:** lines whose account or asset isn't recognised, by identifier, or by institution and name, with
-  the accounts that fit. For a card, also those whose statements have the same amounts on the same days.
-- **What was typed and isn't listed:** a function of the engine beside `openGaps`, as it needs the days that each source covers.
-- **Decisions that lost their target,** read from the stored text, with the candidates.
-- **The questions about one account and about one transaction.** The second is part of every transaction's page, so it has 1
-  second.
-
-**Sources** keeps what a file or a connection waits for, as `ImportOutcome.attention` is gone when the app is closed.
 
 ## What smaller front ends leave out
 

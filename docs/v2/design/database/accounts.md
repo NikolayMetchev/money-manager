@@ -13,6 +13,14 @@ create, and the few that matter must be easy to find.
 
 ## Schema
 
+Schema definitions are in [decisions/Decisions.sq](../../../../app/db/schema/decisions/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/decisions/Decisions.sq),
+[decisions/Entities.sq](../../../../app/db/schema/decisions/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/decisions/Entities.sq),
+[entities/Entities.sq](../../../../app/db/schema/entities/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/entities/Entities.sq),
+[entities/Settings.sq](../../../../app/db/schema/entities/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/entities/Settings.sq),
+[records/Entities.sq](../../../../app/db/schema/records/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/records/Entities.sq),
+[records/Ledger.sq](../../../../app/db/schema/records/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/records/Ledger.sq),
+[sources/Entities.sq](../../../../app/db/schema/sources/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/sources/Entities.sq).
+
 ```mermaid
 erDiagram
     entity ||--o| account : "is"
@@ -30,152 +38,6 @@ erDiagram
     decision_account_not_owner }o--|| person : ""
     decision ||--o| decision_account_not_through : "refuses a way through"
     decision_account_not_through }o--|| account : ""
-```
-
-```sql
--- An entity of kind ACCOUNT. What has accounts, such as a leg, points here, so it can't be given a person.
-CREATE TABLE account (
-    id INTEGER PRIMARY KEY NOT NULL,
-    FOREIGN KEY (id) REFERENCES entity(id) ON DELETE CASCADE
-);
-
--- Where the fees charged to this account go.
-CREATE TABLE account_fee_account (
-    account_id INTEGER PRIMARY KEY NOT NULL,
-    fee_account_id INTEGER NOT NULL,
-    CHECK (account_id <> fee_account_id),
-    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE CASCADE,
-    FOREIGN KEY (fee_account_id) REFERENCES account(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_account_fee_account ON account_fee_account(fee_account_id);
-
--- A location: a place with the days on which it rests.
-CREATE TABLE holiday_calendar (
-    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-    name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(trim(name)) > 0),
-    time_zone TEXT NOT NULL CHECK (length(trim(time_zone)) > 0)
-);
-
-CREATE TABLE holiday (
-    calendar_id INTEGER NOT NULL REFERENCES holiday_calendar(id) ON DELETE CASCADE,
-    date TEXT NOT NULL,
-    PRIMARY KEY (calendar_id, date)
-);
-
-CREATE TABLE holiday_calendar_weekend (
-    calendar_id INTEGER NOT NULL REFERENCES holiday_calendar(id) ON DELETE CASCADE,
-    -- The ISO number of a day of the week on which the place rests: 1 is Monday.
-    day INTEGER NOT NULL CHECK (day BETWEEN 1 AND 7),
-    PRIMARY KEY (calendar_id, day)
-) WITHOUT ROWID;
-
--- Where it is, for its business days. Without a row, it is at the database's default location.
-CREATE TABLE account_location (
-    account_id INTEGER PRIMARY KEY NOT NULL,
-    holiday_calendar_id INTEGER NOT NULL,
-    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE CASCADE,
-    FOREIGN KEY (holiday_calendar_id) REFERENCES holiday_calendar(id) ON DELETE RESTRICT
-);
-
--- An entity of kind PERSON.
-CREATE TABLE person (
-    id INTEGER PRIMARY KEY NOT NULL,
-    FOREIGN KEY (id) REFERENCES entity(id) ON DELETE CASCADE
-);
-
--- Their accounts are what screens start with.
-CREATE TABLE person_favourite (
-    person_id INTEGER PRIMARY KEY NOT NULL,
-    FOREIGN KEY (person_id) REFERENCES person(id) ON DELETE CASCADE
-);
-```
-
-### Owners in the database
-
-```sql
--- The fact's account belongs to this person: the holder of a statement, or the friend who was paid. Its place is usually
--- where their name is.
-CREATE TABLE account_record_owner (
-    fact_id INTEGER PRIMARY KEY NOT NULL,
-    person_record_id INTEGER NOT NULL,
-    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE,
-    FOREIGN KEY (person_record_id) REFERENCES entity_record(id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_account_record_owner_person ON account_record_owner(person_record_id);
-
--- A source says that they own it, and it is wrong.
-CREATE TABLE decision_account_not_owner (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    account_id INTEGER NOT NULL,
-    person_id INTEGER NOT NULL,
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT,
-    FOREIGN KEY (person_id) REFERENCES person(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_decision_account_not_owner ON decision_account_not_owner(account_id, person_id);
-CREATE INDEX idx_decision_account_not_owner_person ON decision_account_not_owner(person_id);
-
-CREATE VIEW account_owner AS
-SELECT owned.entity_id AS account_id, owner.entity_id AS person_id, said.fact_id
-FROM account_record_owner AS said
-JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
-JOIN entity_record_entity AS owned ON owned.entity_record_id = entity_record_fact.entity_record_id
-JOIN entity_record_entity AS owner ON owner.entity_record_id = said.person_record_id
-WHERE NOT EXISTS (
-    SELECT 1 FROM decision_account_not_owner AS refused
-    JOIN decision_in_force USING (decision_id)
-    WHERE refused.account_id = owned.entity_id AND refused.person_id = owner.entity_id
-);
-```
-
-### Accounts on the way in the database
-
-```sql
--- How others write that money goes through the fact's account to somebody else, whom the pattern's first group names:
--- 'PAYPAL \*(.+)'.
-CREATE TABLE account_record_through (
-    fact_id INTEGER PRIMARY KEY NOT NULL,
-    pattern TEXT NOT NULL CHECK (length(trim(pattern)) > 0),
-    FOREIGN KEY (fact_id) REFERENCES entity_record_fact(id) ON DELETE CASCADE
-);
-
--- A source says that money is written going through the account like this, and it is wrong.
-CREATE TABLE decision_account_not_through (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    account_id INTEGER NOT NULL,
-    pattern TEXT NOT NULL CHECK (length(trim(pattern)) > 0),
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_decision_account_not_through ON decision_account_not_through(account_id, pattern);
-
-CREATE VIEW account_through AS
-SELECT entity_record_entity.entity_id AS account_id, said.pattern, said.fact_id
-FROM account_record_through AS said
-JOIN entity_record_fact ON entity_record_fact.id = said.fact_id
-JOIN entity_record_entity USING (entity_record_id)
-WHERE NOT EXISTS (
-    SELECT 1 FROM decision_account_not_through AS refused
-    JOIN decision_in_force USING (decision_id)
-    WHERE refused.account_id = entity_record_entity.entity_id AND refused.pattern = said.pattern
-);
-
--- The accounts that a line's money passes through, in order, before the one in record_line_account. This is a conclusion,
--- and is worked out again when accounts change.
-CREATE TABLE record_line_through (
-    record_line_id INTEGER NOT NULL,
-    position INTEGER NOT NULL,
-    account_id INTEGER NOT NULL,
-    PRIMARY KEY (record_line_id, position),
-    FOREIGN KEY (record_line_id) REFERENCES record_line(id) ON DELETE CASCADE,
-    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT
-) WITHOUT ROWID;
-
-CREATE INDEX idx_record_line_through_account ON record_line_through(account_id);
 ```
 
 ## Owners

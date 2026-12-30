@@ -320,14 +320,8 @@ the amount in question unfolded.
 | A transaction that is gone, and what took its place | `WhyQueries.gone` | 1 second |
 | "A newer one says" | `newerEvidence`, in the engine | With the transaction |
 | The history of a transaction, as differences | `WhyQueries.history` | 1 second |
-| One change | `HistoryQueries.change`, which lists all of it for now | 1 second a part |
+| One change | `ChangeQueries.changes`, `.made` and `.altered` give the summary and affected transactions | 1 second a part |
 | A preview, or saving | `previewRequest`, `ImportPreview.confirm`. Each matches everything, so on 70,000 records it takes [seconds](../import-engine/README.md#full-pass-baseline). The page stays usable, and says that it is working it out | |
-
-### What has to be added
-
-**The queries that are still missing,** each with a limit in `QuerySpeedTest`:
-
-- **For one change** (U20): what it made, changed and removed, counted, and listed in parts.
 
 ## What smaller front ends leave out
 

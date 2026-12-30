@@ -467,38 +467,15 @@ names its order. It is what the [wizard](setup.md#the-wizard) ends in.
 
 | For | There is | How fast |
 |---|---|---|
-| All accounts, and their balances | `AccountQueries.snapshot`, and `AccountSnapshot.filter` as the filters change | 10 seconds. The filters don't read again |
+| All accounts, and their balances | `AccountReadRepository.snapshot`, and `AccountSnapshot.filter` as the filters change | 10 seconds. The filters don't read again |
 | Its transactions, with the balance after each | `TransactionQueries.page`, with `TransactionFilter.account`, and `PageAnchor.At` to open at one | 3 seconds a part |
 | Whether it agrees | `CheckQueries.statementBalances`, for all or for one, by the account's id | 10 seconds for all, 3 for one. It comes after the balances |
 | What it is worth | `CheckQueries.worth` | 1 second |
 | About, with who says each thing | `DetailQueries.entity`, and `WhyQueries.factPlace` for the place a source is opened at | 1 second |
-| Could it be another? | `accountSuggestions` in the engine. It matches everything, so it has to be kept, as [the other suggestions](../../plan/README.md#u-pages) are by U13a | 1 second, once kept |
+| Could it be another? | `ToDoQueries.questions` includes stored account suggestions | |
 | Orders | `SetupQueries.orders`, of all accounts at once for now | 1 second a part |
 | History | `WhyQueries.entityHistory` | 1 second |
 | A preview, or saving | `previewRequest`, `ImportPreview.confirm` | As for [Why](evidence.md#queries) |
-
-### What has to be added
-
-**The queries, with the page** (U10), each with a limit in `QuerySpeedTest`:
-
-- **`AccountEntry`:** `own` by the [rule above](#which-accounts-are-ours). Now any owner is enough, so a friend who was paid by
-  name is ours, and the payment isn't in Spending. `SpendingQueries` shares the function. Also the dates of the first and last
-  payment, how many there are, and whether it can be deleted.
-- **`AccountName`:** what [tells it apart](#accounts-with-the-same-name), if another has the same name. It is worked out in one
-  place, so that rows, pickers and commands say the same.
-- **`AssetName`:** its kind and its decimals, for the order of assets and for how an amount is written.
-- **`AccountQueries.account`:** one account, with its balances, without reading all the others. 3 seconds.
-- **`AccountQueries.periods`:** for one account, and one asset if wanted, by day, month or year: what came in, what went out,
-  and how many payments. The chart adds them up, and a shop's page shows them as they are. 3 seconds.
-- **`TransactionQueries.page`:** the fee and the parts of each amount, which now only `DetailQueries.transaction` has. For an
-  account that money goes through, a filter for the payments that did.
-- **`DetailQueries.entity`,** for an account: also its patterns, names at an institution and merges, each with the decision
-  that `Withdraw` needs, how money goes through it, its fee account and location, and the accounts of comparisons that are
-  linked to it.
-- **`OrderQueries`,** in place of `SetupQueries.orders`: the orders of one account, by id, in parts and by state. One order,
-  with its records and their places, its attributes, and its trades with their amounts and fees. Orders that only their trades
-  mention, which `orderList` leaves out.
-- **Unidentified:** what is on it, by what is missing. It is the same query as [To do](todo.md) has.
 
 ## What smaller front ends leave out
 

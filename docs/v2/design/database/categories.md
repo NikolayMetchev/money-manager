@@ -28,55 +28,10 @@ flowchart LR
 
 ## Schema
 
-```sql
-CREATE TABLE category (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL CHECK (length(trim(name)) > 0)
-);
-
--- The category it is part of. One at the top has no row.
-CREATE TABLE category_parent (
-    category_id INTEGER PRIMARY KEY NOT NULL,
-    parent_id INTEGER NOT NULL,
-    CHECK (category_id <> parent_id),
-    FOREIGN KEY (category_id) REFERENCES category(id) ON DELETE CASCADE,
-    FOREIGN KEY (parent_id) REFERENCES category(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_category_parent_parent ON category_parent(parent_id);
-
--- It is no longer in use. It stays, because older decisions and history mention it.
-CREATE TABLE category_removed (
-    category_id INTEGER PRIMARY KEY NOT NULL,
-    FOREIGN KEY (category_id) REFERENCES category(id) ON DELETE CASCADE
-);
-
--- The payment that the decision's record is about has this category.
-CREATE TABLE decision_category (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    category_id INTEGER NOT NULL,
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE,
-    FOREIGN KEY (category_id) REFERENCES category(id) ON DELETE RESTRICT
-);
-
-CREATE INDEX idx_decision_category_category ON decision_category(category_id);
-
--- It has none.
-CREATE TABLE decision_category_none (
-    decision_id INTEGER PRIMARY KEY NOT NULL,
-    FOREIGN KEY (decision_id) REFERENCES decision(id) ON DELETE CASCADE
-);
-
--- What a change did to a category: what it was before and after it, as JSON.
-CREATE TABLE category_version (
-    category_id INTEGER NOT NULL,
-    change_id INTEGER NOT NULL,
-    content TEXT NOT NULL,
-    PRIMARY KEY (category_id, change_id),
-    FOREIGN KEY (category_id) REFERENCES category(id) ON DELETE RESTRICT,
-    FOREIGN KEY (change_id) REFERENCES change(id) ON DELETE RESTRICT
-);
-```
+Schema definitions are in [base/Ledger.sq](../../../../app/db/schema/base/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/base/Ledger.sq),
+[decisions/Categories.sq](../../../../app/db/schema/decisions/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/decisions/Categories.sq),
+[decisions/Decisions.sq](../../../../app/db/schema/decisions/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/decisions/Decisions.sq),
+[entities/Categories.sq](../../../../app/db/schema/entities/src/commonMain/sqldelight/com/moneymanager/database/sql/schema/entities/Categories.sq).
 
 ## Giving thousands of them
 

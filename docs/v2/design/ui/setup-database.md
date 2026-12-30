@@ -182,16 +182,6 @@ It is reached from Set-up, from the message that the database is locked, and fro
 | Databases | `Databases.known` | At once |
 | Credentials | `CredentialVault.state` | At once |
 
-### What has to be added
-
-**With the page** (U22b):
-
-- **`Databases` can forget and delete one,** and say where each is in the cloud.
-- **The check can be run by hand,** as `integrityProblems` and `foreignKeyProblems` on the open database, and the time of the
-  last one is remembered on this device.
-- **What takes up space,** by the parts above, and compacting the open database in place.
-- **The vault's state says what is in it,** by name: connections and Google accounts.
-
 ## What smaller front ends leave out
 
 | | Leaves out |

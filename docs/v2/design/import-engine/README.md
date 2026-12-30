@@ -58,23 +58,13 @@ be.
 
 ## Ways in
 
-```kotlin
-// Each is a function on the database.
-suspend fun MoneyManagerDatabase.keep(files: List<KeptFile>, downloads: List<DownloadBatch>)
-suspend fun MoneyManagerDatabase.previewRequest(request: ImportRequest): ImportPreview // .report, and .confirm()
-suspend fun MoneyManagerDatabase.applyRequest(request: ImportRequest): ImportReport
-// Saves, unless a transaction that isn't in `known` would be made, changed or removed. Then it is a preview.
-suspend fun MoneyManagerDatabase.applyUnlessMore(request: ImportRequest, known: Set<Long>): ImportPreview
+[`ImportRequest`](../../../../app/importengineapi/src/commonMain/kotlin/com/moneymanager/importengineapi/ImportRequest.kt)
+groups the inputs, edits and decisions that belong to one change. The engine exposes these operations on `LedgerDatabase`.
 
-data class ImportRequest(
-    val files: List<FileBatch> = emptyList(),               // each reads one source
-    val time: ChangeStamp,                                  // when, and on which device
-    val sourceChanges: Map<SourceKey, SourceChange> = emptyMap(), // REMOVE, RESTORE or ERASE
-    val edits: List<Edit> = emptyList(),                    // accounts, people and assets: create, rename, merge, …
-    val decisions: List<RequestDecision> = emptyList(),     // corrections, choosing a record, joining, voiding, …
-    val typed: List<TypedRecord> = emptyList(),             // what a person typed: adds a record, or changes one
-)
-```
+- [`keep`](../../../../app/importer/src/commonMain/kotlin/com/moneymanager/importer/KeptFile.kt) stores original files and downloads.
+- [`previewRequest`](../../../../app/importer/src/commonMain/kotlin/com/moneymanager/importer/Requests.kt) returns an `ImportPreview` with a report and a confirmation action.
+- `applyRequest` saves the request and returns the report.
+- `applyUnlessMore` saves if the request affects only known transactions. If additional transactions would be made, changed or removed, it returns a preview.
 
 Decisions are withdrawn first. Then files are read and removed ones restored, sources are removed, and edits, typed records
 and new decisions follow. So one form can edit an account and decide about the records it was just given.

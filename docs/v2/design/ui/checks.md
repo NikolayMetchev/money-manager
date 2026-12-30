@@ -302,36 +302,6 @@ they have this". A link to one event opens the parts that it is in, and marks it
 numbers, until the database's [mark](../database/history.md#knowing-that-something-changed) changes. Names and descriptions
 are read for the rows in view.
 
-### What has to be added
-
-**The engine has what the page needs** (U17a):
-
-- **One pair from several decisions.** Decisions about one event of theirs, or about one transaction of ours, make one pair,
-  whatever it adds up to and whichever side has several. Those of an [older
-  copy](../database/reconciliation.md#the-newest-source-wins) count too, and the latest about a transaction holds.
-- **What only compares matches nothing again:** ignoring, pairing and linking, and undoing them, unless something of the
-  comparison was counted. All the decisions of a request are one change, worked out once.
-- **`LinkComparisonAccount` takes an `AnswerAccount`,** so "a new one with that name" is one request. `undoRequest` takes
-  the link back and the account out of every list.
-- **`ComparisonReport` says what it did:** how each pair was found (`PairedBy`) and whether it was counted from theirs;
-  links, with no decision for one made by name; "none of ours", "not the same", ignored and adopted, each with its
-  decisions; what wasn't compared and why; the files, and from when to when their events go.
-
-**The page reads** (U18) `CheckQueries`: the balances, the amounts of a break in the order in which the check counted them,
-what isn't counted yet, the accounts with no stated balance, the comparisons and all totals. The findings are worked out
-by the page from these. A comparison is worked out once and kept until the database changes, and the parts read their rows
-when they are opened.
-
-**The page also reads** (U18a) the amount that a line of a source is evidence for, to open an event of theirs at its row,
-the days that `SourceQueries.coverage` says are covered, and when each decision was made. A file that states a balance
-covers the day of that balance, as far as a break is concerned. The app's own check gives each problem as a kind and what
-it is about, and "Show them" lists them, each leading to that.
-
-**A long page is read in parts** (U18b), as a file can state a balance in every row. Every amount of a break is added up,
-but only those shown are written out: the first and last ten, those that could be what explains it, and a hundred more each
-time the rest is asked for. The statement balances that agree are shown fifty at a time, the newest first. The working out
-of all balances is kept until something is saved.
-
 ## What smaller front ends leave out
 
 | | Leaves out |

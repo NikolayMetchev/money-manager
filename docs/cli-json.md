@@ -283,22 +283,3 @@ a path with no file makes a new database. `o` opens another, `?` lists the keys 
 
 It needs a terminal, so it can't be used with `--vault-password-stdin`. It exits `3` if the copy in the cloud couldn't be
 uploaded on the way out.
-
-## What differs from version 1
-
-- `schemaVersion` is 2. Logs are in `mm2.log`, and the database opened last is v2's own.
-- A database that isn't there is never created, and the one opened last being gone is a usage error.
-- `status` has `sizeBytes`, `setUp`, `counts` and `credentials` in place of `vault`. `cloud` says `name`, `provider`, `changed`, `newerInCloud` and `standing`.
-- Accounts have no `openingDate` or `categoryId`. `shadow` and `--include-shadow` are now `comparison` and
-  `--include-comparison`. Balances have `assetId` and no `kind`.
-- `transactions` no longer needs `--account`, has `--asset`, and `--from`/`--to` are dates only. A row has all its
-  `legs` in place of one amount with a counterparty; `timestamp`, `kind`, `runningBalance`, `excluded` and `reconciled`
-  are now `date`, `balanceAfter` and `voidReason`. A comparison's account has no transactions.
-- `transaction ID` is new.
-- People have one `name`. Strategies have integer ids, `file` in place of `csv`, `institution`, and no `updatedAt`.
-- `import-dirs` lists each folder once, without a row for every folder inside it, and without the last import's time.
-- `pdf-lines` has `method`.
-- `import reimport` is `import read-again`, without `--force`. `import dirs` has no `--download-only` or `--redownload`, and
-  `import apis` no `--download-only`: nothing is staged. `import` prints other fields.
-- Connections are downloaded one after the other.
-- `download`, `upload` and `unlock` are new.
