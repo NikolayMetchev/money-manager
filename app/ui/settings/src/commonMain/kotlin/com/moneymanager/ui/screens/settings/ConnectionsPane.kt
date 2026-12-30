@@ -10,6 +10,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
+import com.moneymanager.compose.filepicker.FilePickerResult
 import com.moneymanager.compose.filepicker.rememberFilePicker
 import com.moneymanager.credentialvault.VaultState
 import com.moneymanager.presenter.parts.PageAction
@@ -146,14 +147,15 @@ private fun SecretFields(
 }
 
 @Composable
-private fun SecretField(
+internal fun SecretField(
     name: String,
     value: String,
+    rememberPicker: @Composable ((FilePickerResult?) -> Unit) -> (() -> Unit) = { rememberSecretPicker(it) },
     onChange: (String) -> Unit,
 ) {
     var loadedFrom by remember { mutableStateOf<String?>(null) }
-    val picker =
-        rememberFilePicker(listOf("application/x-pem-file", "application/json", "text/plain", "*/*")) { picked ->
+    val pickFile =
+        rememberPicker { picked ->
             if (picked != null) {
                 onChange(picked.content)
                 loadedFrom = picked.fileName
@@ -168,8 +170,12 @@ private fun SecretField(
         name,
         hint = loadedFrom?.let { "Loaded from $it" }.orEmpty(),
     )
-    TextAction(PageAction("From a file…", writes = true) { picker.launch() })
+    TextAction(PageAction("From a file…", writes = true, run = pickFile))
 }
+
+@Composable
+private fun rememberSecretPicker(onPicked: (FilePickerResult?) -> Unit): () -> Unit =
+    rememberFilePicker(listOf("application/x-pem-file", "application/json", "text/plain", "*/*"), onPicked)::launch
 
 /** Types the secrets of a connection again. */
 @Composable
