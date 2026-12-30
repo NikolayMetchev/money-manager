@@ -367,7 +367,11 @@ private fun withLaterSteps(
                 val fill = group.all { it.trade && it.fillOf != null && it.fillOf == group.first().fillOf }
                 group.size > 1 && (half || fill || repeats(group))
             }.groupBy { group ->
-                group.firstOrNull { it.speaks && it.claim.movement.account != UNIDENTIFIED } ?: group.first { it.speaks }
+                val speaking = group.filter { it.speaks }
+                // An answer to a To do item can be attached to any copy of the payment.
+                speaking.filter { it.claim.accountCorrection != null }.maxByOrNull { checkNotNull(it.claim.accountCorrection).word }
+                    ?: speaking.firstOrNull { it.claim.movement.account != UNIDENTIFIED }
+                    ?: speaking.first()
             }.filterValues { it.size == 1 }
             .mapValues { it.value.single() }
     val unmatched = existing.filter { it.size == 1 }.flatten() + repeatable.keys

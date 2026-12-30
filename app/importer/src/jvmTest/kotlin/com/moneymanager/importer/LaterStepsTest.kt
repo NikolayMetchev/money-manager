@@ -240,6 +240,18 @@ class LaterStepsTest {
     }
 
     @Test
+    fun `an account answer on a later copy matches an existing receipt once`() {
+        val bank = record("bank-a", 1, own = "Saver" to "-200", claim = "Holder" to "200")
+        val copy = bank.copy(source = SourceKey("bank-b"), id = 2).claimSaidToBe("Current")
+        val receipt =
+            record("current", 3, own = "Current" to "200", claim = "Holder" to "-200")
+                .claimingAPerson()
+                .claimingOwnAccount()
+        val unrelated = record("other", 4, own = "Other" to "200", claim = UNIDENTIFIED to "-200")
+        assertEquals(setOf(setOf(1L, 2L, 3L), setOf(4L)), ids(match(listOf(bank, copy, receipt, unrelated))))
+    }
+
+    @Test
     fun `two halves of an exchange in two files are joined`() {
         val pounds = half("gbp", 1, "GBP", "-10", "2026-12-07T10:00:00Z")
         val euros = half("eur", 2, "EUR", "11.50", "2026-12-07T10:00:02Z")

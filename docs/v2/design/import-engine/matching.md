@@ -85,7 +85,8 @@ Two more conditions apply:
   one. They are one payment: banks give the holder's own name, or one account under two numbers, so that name doesn't say it
   was somewhere else. Without this the current account would receive the money twice.
 - **Steps 5 to 7, overlapping files.** What step 2 joined is one record of the payment for the later steps, so a payment that
-  two statements list can be met like one that is listed once.
+  two statements list can be met like one that is listed once. When a person has answered which account it went to or came
+  from, the copy with the latest answer represents the payment.
 
 ### Corrected values
 
