@@ -119,7 +119,9 @@ internal fun PaneScope.TypeFilePane(
     ref: TypePayRef,
 ) {
     var choice by remember(ref) { mutableStateOf(FileChoice()) }
-    FormPane(pages, why, ref, choice, { choice = it }) { listOfNotNull(pages.fromFile(ref.source, choice)) }
+    FormPane(pages, why, ref, choice, { choice = it }) {
+        listOfNotNull(pages.fromFile(ref.source, choice, ref.folderLink))
+    }
 }
 
 /** The page of the PDF beside [form], or above it on a small screen, where it can be folded away. */

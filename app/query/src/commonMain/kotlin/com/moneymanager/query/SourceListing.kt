@@ -62,7 +62,11 @@ data class WaitingFolderFile(
     val folder: String,
     val path: String,
     val reason: String,
-)
+    val fileKey: String,
+    val driveId: String?,
+) {
+    val drivePdf: Boolean get() = driveId != null && path.endsWith(".pdf", ignoreCase = true)
+}
 
 /** An account that the list of sources can be narrowed to. */
 data class ListedAccount(

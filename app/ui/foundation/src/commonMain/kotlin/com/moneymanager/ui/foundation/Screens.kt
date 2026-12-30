@@ -24,6 +24,10 @@ interface Screens {
     /** How many things wait in a place, for the number on its icon. */
     suspend fun counts(people: Set<Long>): Map<Place, Int> = emptyMap()
 
+    /** Work awaiting review that can change without a ledger write. */
+    @Composable
+    fun pendingCount(place: Place): Int = 0
+
     /** What stands over whichever page is shown, such as a question about a save that goes on. */
     fun overlay(): (@Composable () -> Unit)? = null
 }

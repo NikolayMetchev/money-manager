@@ -39,7 +39,18 @@ data class TypingRef(
     val source: Long,
 ) : WholeWidth
 
+/** Opens a waiting folder PDF in the pay form. */
+data class TypeFolderPayRef(
+    val folder: Long,
+    val fileKey: String,
+) : WholeWidth
+
 /** The page of a folder that is looked through. */
 data class FolderRef(
     val folder: Long,
+) : PageRef
+
+/** A background edit's own report in To do. */
+data class ReviewRef(
+    val id: Long,
 ) : PageRef

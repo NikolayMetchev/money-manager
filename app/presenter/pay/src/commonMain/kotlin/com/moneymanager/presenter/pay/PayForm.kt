@@ -4,6 +4,7 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.accounts.AccountName
 import com.moneymanager.domain.model.accounts.AssetName
+import com.moneymanager.importengineapi.FolderLink
 import com.moneymanager.presenter.parts.TypedAmount
 import com.moneymanager.presenter.parts.dateProblem
 import com.moneymanager.presenter.parts.typedAmount
@@ -52,6 +53,7 @@ sealed interface FormMode {
     data class Correct(
         val sourceId: Long,
         val pages: List<Int>,
+        val folderLink: FolderLink? = null,
     ) : FormMode
 }
 

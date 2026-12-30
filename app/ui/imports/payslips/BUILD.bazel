@@ -52,6 +52,9 @@ kmp_test(
         "//app/ui/imports/importDirectory",
         "//test/utils/parsers/pdf",
         "//test/app/di",
+        "//app/importfilesource/core",
+        "//app/presenter/imports",
+        "//app/ui/todo",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

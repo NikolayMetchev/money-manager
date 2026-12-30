@@ -114,13 +114,15 @@ class TaskManager(
     /**
      * Starts [block] as a top-level task, or returns null (running nothing) while a task with [key] is
      * still running. The string [block] returns becomes the finished task's detail.
+     * [onCancelled] also runs if cancellation prevents [block] from starting.
      */
     fun start(
         key: String,
         title: String,
         initialDetail: String,
+        onCancelled: () -> Unit = {},
         block: suspend TaskScope.() -> String,
-    ): Long? = launchTask(scope, parentId = null, key, title, initialDetail, block)
+    ): Long? = launchTask(scope, parentId = null, key, title, initialDetail, block, onCancelled)
 
     /** Cancels task [id] and its children. */
     fun cancel(id: Long) {
@@ -134,6 +136,7 @@ class TaskManager(
         title: String,
         initialDetail: String,
         block: suspend TaskScope.() -> String,
+        onCancelled: () -> Unit = {},
     ): Long? {
         val task = register(key, title, initialDetail, parentId, dedupe = true) ?: return null
         val job =
@@ -152,7 +155,10 @@ class TaskManager(
             jobs.update { it - task.id }
             // A job cancelled before its body ran (its scope was already cancelled) never reaches execute,
             // so it would stay RUNNING and block its key. finish() leaves an already-finished task alone.
-            if (cause != null) finish(task, TaskStatus.CANCELLED, "Cancelled.")
+            if (cause != null) {
+                onCancelled()
+                finish(task, TaskStatus.CANCELLED, "Cancelled.")
+            }
         }
         job.start()
         return task.id

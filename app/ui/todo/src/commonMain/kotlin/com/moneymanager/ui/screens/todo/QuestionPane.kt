@@ -20,6 +20,7 @@ import com.moneymanager.presenter.core.NotCountedRef
 import com.moneymanager.presenter.imports.ReportRef
 import com.moneymanager.presenter.imports.RunState
 import com.moneymanager.presenter.imports.Runs
+import com.moneymanager.presenter.imports.TypeFolderPayRef
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.todo.Answer
 import com.moneymanager.presenter.todo.PairLine
@@ -116,11 +117,10 @@ private fun PaneScope.Question(
     var name by rememberSaveable(page.ref.toString()) { mutableStateOf("") }
     val small = Theme.smallScreen
     val shown = page.said.map { it.transaction }
-    val reviewing = runs?.state?.collectAsState()?.value is RunState.Working
     // What goes further than the page is worked out in the background, and saved from its report.
     val review = { answer: Answer, to: Runs ->
-        to.review("${page.title} ${answer.label}") { pages.review(answer) }
-        open(ReportRef)
+        val report = to.review("${page.title} ${answer.label}") { pages.review(answer) }
+        open(report)
     }
     // What needs no preview is saved while the next question is already there.
     val save = { answer: Answer, transactions: List<Long?> ->
@@ -146,13 +146,36 @@ private fun PaneScope.Question(
         // What is given stays on the page, whose other payments are still asked about.
         page.split?.let { split ->
             item("split") {
-                SplitPayments(pages, page, split, asking.busy || reviewing) { answer, transactions ->
+                SplitPayments(pages, page, split, asking.busy) { answer, transactions ->
                     if (runs != null) review(answer, runs) else asking.ask(onSaved = {}) { pages.answer(answer, transactions) }
                 }
             }
         }
         val ignore = page.answers.singleOrNull()?.takeIf { it.ignoreFile != null }
-        if (ignore != null) {
+        if (runs != null && page.answers.any { it.ignoreFile?.drivePdf == true }) {
+            for (answer in page.answers) {
+                val file = answer.ignoreFile ?: continue
+                item("waiting file ${file.folderId} ${file.fileKey}") {
+                    Words("${file.folder}/${file.path}")
+                    if (file.drivePdf) {
+                        // Looking for new files takes the one run there is, unlike a review.
+                        val run by runs.state.collectAsState()
+                        TextAction(
+                            PageAction("Try again", run !is RunState.Working, writes = true) {
+                                runs.lookForNew(setOf(file.folderId), setOf(file.path))
+                                open(ReportRef)
+                            },
+                        )
+                        TextAction(
+                            PageAction("Type it as a payslip or P60", writes = true) {
+                                open(TypeFolderPayRef(file.folderId, file.fileKey))
+                            },
+                        )
+                    }
+                    TextAction(PageAction("Leave it out", !asking.busy, writes = true) { save(answer, shown) })
+                }
+            }
+        } else if (ignore != null) {
             item("ignore") {
                 PrimaryButton(PageAction(ignore.label, !asking.busy, writes = true) { save(ignore, shown) })
             }
@@ -168,7 +191,7 @@ private fun PaneScope.Question(
                 PrimaryButton(
                     PageAction(
                         if (needsReview) "Continue" else "Save",
-                        answer != null && !asking.busy && !(needsReview && reviewing),
+                        answer != null && !asking.busy,
                         writes = true,
                     ) {
                         val picked = answer ?: return@PageAction
