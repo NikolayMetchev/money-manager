@@ -2,6 +2,7 @@ package com.moneymanager.ui.screens.database
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -142,6 +143,9 @@ class DatabaseScreensTest {
     @Test
     fun `a copy in the cloud is set up with a password typed twice`() =
         app(SetupPage.DATABASE) {
+            waitForText("Upload compression")
+            val level = onAllNodes(hasText("9") and hasClickAction()).onFirst()
+            level.performClick().assertIsSelected()
             click("Keep a copy in the cloud")
             waitForText("A forgotten password")
             onAllNodes(hasText("Keep a copy") and hasClickAction()).onLast().assertIsNotEnabled()

@@ -143,12 +143,15 @@ class SetupInwardsScreensTest {
             // The list behind may have a connection of the same name, and the dialog is on top of it.
             onAllNodes(hasText(provider.strategy) and hasClickAction()).onLast().performClick()
             shows("Name of the connection")
+            shows("From a file…")
             onAllNodes(hasSetTextAction()).onLast().performTextInput("test-token")
             onAllNodes(hasText("Add") and hasClickAction()).onLast().performClick()
             shows("Not downloaded yet")
             choose("Not downloaded yet")
             shows("Replace the secrets")
             shows("Nothing has been downloaded yet")
+            choose("Replace the secrets")
+            shows("From a file…")
         }
 
     @Test
