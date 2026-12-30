@@ -49,13 +49,22 @@ internal fun PaneScope.ToDoListPane(
     val result by read(pages, people, account, more) { pages.list(people, account, more) }
     val state by saves.queue.state.collectAsState()
     val report = (runs?.state?.collectAsState()?.value as? RunState.Shown)?.view?.takeIf { it.confirm != null }
+    val reviews =
+        runs
+            ?.reviews
+            ?.entries
+            ?.collectAsState()
+            ?.value
+            .orEmpty()
+            .filterValues { !it.applied }
     SaveAsking(saves)
     var putOffOpen by rememberSaveable { mutableStateOf(false) }
     ReadContent(result) { list ->
         LazyColumn(Modifier.padding(horizontal = if (Theme.smallScreen) 20.dp else 24.dp)) {
             item("heading") {
                 val title = if (account == null) "To do" else "Questions about this account"
-                val facts = if (list.number > 0) listOf("${list.number} waiting") else emptyList()
+                val waiting = list.number + reviews.size + if (report == null) 0 else 1
+                val facts = if (waiting > 0) listOf("$waiting waiting") else emptyList()
                 PageHeading(title, facts = facts, back = back)
             }
             item("saves") { Saving(saves) { open(it) } }
@@ -64,7 +73,20 @@ internal fun PaneScope.ToDoListPane(
                     ListRow(report.title, about = report.subtitle, chosen = chosen == ReportRef, onClick = { open(ReportRef) })
                 }
             }
-            if (list.isEmpty && report == null) item("nothing") { Empty("Everything has been understood") }
+            for ([ref, entry] in reviews) {
+                item(ref.toString()) {
+                    val shown = entry.state as? RunState.Shown
+                    val label = shown?.view?.title ?: entry.title
+                    val about =
+                        when (val review = entry.state) {
+                            is RunState.Working -> review.what
+                            is RunState.Message -> review.says
+                            else -> shown?.view?.subtitle.orEmpty()
+                        }
+                    ListRow(label, about = about, chosen = chosen == ref, onClick = { open(ref) })
+                }
+            }
+            if (list.isEmpty && report == null && reviews.isEmpty()) item("nothing") { Empty("Everything has been understood") }
             for (group in list.groups) {
                 item("part ${group.part}") { Section(group.part.title, Modifier.padding(top = 14.dp), "${group.total}") {} }
                 // What is being saved is answered, as far as the person is concerned.

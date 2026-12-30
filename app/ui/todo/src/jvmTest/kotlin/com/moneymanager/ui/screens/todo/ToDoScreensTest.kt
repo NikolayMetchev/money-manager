@@ -192,15 +192,24 @@ class ToDoScreensTest {
                     onNodeWithText("Revolut").performClick()
                     scrollTo("Continue")
                     onNodeWithText("Continue").performClick()
-                    waitUntil(timeoutMillis = 30_000) { runs.state.value !is RunState.Working }
+                    waitUntil(timeoutMillis = 30_000) {
+                        runs.reviews.entries.value.values
+                            .singleOrNull()
+                            ?.state is RunState.Shown
+                    }
                 }
-                val report = assertNotNull(runs.state.value as? RunState.Shown, runs.state.value.toString()).view
+                val report =
+                    (
+                        runs.reviews.entries.value.values
+                            .single()
+                            .state as RunState.Shown
+                    ).view
                 val payments = report.sections.filter { it.key in setOf("added", "changed") }.flatMap { it.rows }
                 assertTrue(payments.any { "Revolut" in it.about }, report.toString())
                 val before = pages.list(emptySet()).groups.flatMap { it.lines }
                 assertTrue(before.any { it.title == question })
                 assertNotNull(report.confirm).run()
-                runs.state.first { it !is RunState.Working }
+                runs.reviews.entries.first { it.values.single().applied }
                 val after = pages.list(emptySet()).groups.flatMap { it.lines }
                 assertTrue(after.none { it.title == question })
             }
@@ -227,13 +236,22 @@ class ToDoScreensTest {
                     scrollTo("Give 55 payments to Joint")
                     // It ends up at the very edge of the window, where a touch can miss it.
                     onNodeWithText("Give 55 payments to Joint").performSemanticsAction(SemanticsActions.OnClick)
-                    waitUntil(timeoutMillis = 30_000) { runs.state.value is RunState.Shown }
+                    waitUntil(timeoutMillis = 30_000) {
+                        runs.reviews.entries.value.values
+                            .singleOrNull()
+                            ?.state is RunState.Shown
+                    }
                 }
-                val report = assertNotNull(runs.state.value as? RunState.Shown, runs.state.value.toString()).view
+                val report =
+                    (
+                        runs.reviews.entries.value.values
+                            .single()
+                            .state as RunState.Shown
+                    ).view
                 val before = pages.list(emptySet()).groups.flatMap { it.lines }
                 assertTrue(before.any { it.title == question })
                 assertNotNull(report.confirm).run()
-                runs.state.first { it !is RunState.Working }
+                runs.reviews.entries.first { it.values.single().applied }
                 val after = pages.list(emptySet()).groups.flatMap { it.lines }
                 assertTrue(after.none { it.title == question })
             }

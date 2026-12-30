@@ -115,7 +115,7 @@ class Runs(
     private var previewed: Previewed? = null
     private var change: Change? = null
     private var kind = ReportKind.ADDING
-    private var reviewTitle: String? = null
+    val reviews = Reviews(ledger, tasks)
 
     private var onlyWhatDiffers = false
 
@@ -207,22 +207,21 @@ class Runs(
     }
 
     /** A report of what [make] would do, which is saved on confirming: such as adding a list of names. */
-    fun review(make: suspend () -> Change) = review(null, make)
-
-    /** Prepares an edit for review under [title]. */
-    fun review(
-        title: String?,
-        make: suspend () -> Change,
-    ) {
-        work(title ?: "Working out what it does") {
+    fun review(make: suspend () -> Change) {
+        work("Working out what it does") {
             val preview = make()
             reset()
             change = preview
-            reviewTitle = title
-            kind = if (title == null) ReportKind.ADDING else ReportKind.EDITING
+            kind = ReportKind.ADDING
             mutableState.value = RunState.Shown(changeView(preview.report, saved = false))
         }
     }
+
+    /** Prepares an edit for review under [title]. */
+    fun review(
+        title: String,
+        make: suspend () -> Change,
+    ) = reviews.prepare(title, make)
 
     fun readAgain(sources: Set<SourceKey>) {
         gather("Reading again") { run, scope -> run.prepareReadAgain(scope, sources = sources) }
@@ -580,14 +579,13 @@ class Runs(
                 },
             dismiss = PageAction(if (saved) "Close" else "Not now") { dismiss() },
             undo = change?.takeIf { saved }?.let { id -> PageAction("Undo", writes = true) { undo(id) } },
-        ).let { view -> reviewTitle?.let { title -> view.copy(subtitle = title) } ?: view }
+        )
 
     private fun reset() {
         run = null
         adding = null
         previewed = null
         change = null
-        reviewTitle = null
         keepBoth = true
         unasked = null
     }

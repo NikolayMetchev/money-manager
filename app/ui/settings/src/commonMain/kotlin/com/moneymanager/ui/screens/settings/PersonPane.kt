@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.core.TransactionRef
-import com.moneymanager.presenter.imports.RunState
 import com.moneymanager.presenter.imports.Runs
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.parts.Standing
@@ -57,7 +55,6 @@ internal fun PaneScope.PersonPane(
     val result by read(pages, ref) { pages.people.page(ref.person) }
     val asking = rememberAsking(ref)
     val background = LocalBackgroundAsking.current ?: asking
-    val run = runs?.state?.collectAsState()?.value
     var dialog by remember(ref) { mutableStateOf<PersonDialog?>(null) }
     ReadContent(result) { page ->
         if (page == null) {
@@ -103,7 +100,7 @@ internal fun PaneScope.PersonPane(
                     }
                     if (runs != null) {
                         TextAction(
-                            PageAction("Add one of theirs", run !is RunState.Working, writes = true) { dialog = PersonDialog.ACCOUNT },
+                            PageAction("Add one of theirs", writes = true) { dialog = PersonDialog.ACCOUNT },
                         )
                     }
                 }

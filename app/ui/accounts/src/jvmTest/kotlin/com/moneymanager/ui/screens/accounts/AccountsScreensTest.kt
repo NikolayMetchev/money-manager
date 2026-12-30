@@ -83,7 +83,7 @@ class AccountsScreensTest {
                                     ToDoScreens(toDo, toDoSaves, runs),
                                     SourceScreens(sources, runs, vault),
                                 )
-                            AppFrame(screens, Place.ACCOUNTS, tasks = params.tasks)
+                            AppFrame(screens, Place.ACCOUNTS, tasks = params.tasks, queueEdit = runs.reviews::prepareEdit)
                         }
                     }
                     waitForText("Add an account")
@@ -123,7 +123,7 @@ class AccountsScreensTest {
         }
 
     @Test
-    fun `two accounts are merged by a task and the one that stays is opened`() =
+    fun `a background merge waits in To do until it is applied`() =
         app {
             find("Barclaycard")
             press(hasText("Barclaycard", substring = true) and hasSetTextAction().not())
@@ -131,10 +131,12 @@ class AccountsScreensTest {
             press(hasText("Marcus") and hasSetTextAction().not())
             waitForText("These two become one account")
             press(hasText("Merge"))
+            onNodeWithText("To do").performClick()
+            waitForText("Review changes")
+            press(hasText("Review changes"))
             waitForText("1 payment will change")
-            press(hasText("Merge"))
-            waitForText("Merge Barclaycard into Marcus: Saved")
-            waitUntil(timeoutMillis = 30_000) { onAllNodesWithText("These two become one account").fetchSemanticsNodes().isEmpty() }
+            onNodeWithText("Apply").performClick()
+            waitForText("Changes applied")
         }
 
     @Test

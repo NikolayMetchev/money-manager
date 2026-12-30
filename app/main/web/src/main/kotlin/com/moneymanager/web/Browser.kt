@@ -69,7 +69,8 @@ internal fun WarnOnLeaving(
     val status by remember(app) { app.status() }.collectAsState(null)
     val tasks by session.tasks.tasks.collectAsState()
     val saves by remember(session) { session.saves.changes() }.collectAsState(session.saves.now())
-    val unsaved = status?.changed == true || tasks.any { it.isRunning } || saves.busy
+    val reviews by remember(session) { session.pendingReviews() }.collectAsState(false)
+    val unsaved = status?.changed == true || tasks.any { it.isRunning } || saves.busy || reviews
     DisposableEffect(unsaved) {
         val stop = if (unsaved) askBeforeLeaving() else null
         onDispose { stop?.stop() }

@@ -12,6 +12,9 @@ import com.moneymanager.presenter.parts.SaveOutcome
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
+/** Submits an edit to the background review list. */
+typealias QueueEdit = (String, suspend () -> SaveOutcome<Preview>, () -> Unit) -> Unit
+
 /**
  * What a page asks the engine for. A request that changes only what the page shows is saved, and any other says what it
  * would do and waits for a yes. One thing is worked out at a time: [busy] says so, as it can take seconds.
@@ -19,6 +22,7 @@ import kotlinx.coroutines.launch
  * [start] runs each piece of that work, under the title it was asked with, and is told how it ended.
  */
 class Asking internal constructor(
+    private val queue: QueueEdit?,
     private val start: (title: String, doing: String, work: suspend () -> String) -> Unit,
 ) {
     var busy by mutableStateOf(false)
@@ -33,9 +37,15 @@ class Asking internal constructor(
         onSaved: () -> Unit = {},
         title: String = "",
         request: suspend () -> SaveOutcome<Preview>,
-    ) = work(title, "Working out what changes") {
-        asked = title
-        settle(request(), onSaved)
+    ) {
+        if (queue != null) {
+            queue.invoke(title, request, onSaved)
+        } else {
+            work(title, "Working out what changes") {
+                asked = title
+                settle(request(), onSaved)
+            }
+        }
     }
 
     private fun settle(
@@ -112,9 +122,10 @@ fun rememberAsking(thing: Any?): Asking {
 @Composable
 fun rememberAsking(
     thing: Any?,
+    queue: QueueEdit? = null,
     start: (title: String, doing: String, work: suspend () -> String) -> Unit,
 ): Asking {
-    val asking = remember(thing) { Asking(start) }
+    val asking = remember(thing, queue) { Asking(queue, start) }
     asking.preview?.let { preview ->
         AskDialog(
             preview.title,
