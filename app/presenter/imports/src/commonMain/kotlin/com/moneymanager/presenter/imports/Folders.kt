@@ -112,6 +112,7 @@ data class Relocation(
 }
 
 private val DRIVE_PDF_TIMEOUT = 2.minutes
+private const val PDF_SIGNATURE = "%PDF"
 
 private const val AS_ABOVE = "as above"
 private const val NAMED = "the account they name"
@@ -165,7 +166,7 @@ class FolderPages(
                     .awaitAsOneOrNull()
             val original = known?.let { SourceQueries(database).originalFile(it) }
             val bytes = original ?: downloadWaitingPdf(ref)
-            require(bytes.take(4).toByteArray().decodeToString() == "%PDF") { "This file isn't a PDF" }
+            require(bytes.decodeToString(endIndex = minOf(bytes.size, PDF_SIGNATURE.length)) == PDF_SIGNATURE) { "This file isn't a PDF" }
             val file = keptFile(SourceFile(name, bytes), Clock.System.now())
             require(file.source.value == waiting.checksum) { "The file changed on Google Drive. Try again from the folder." }
             database.transactionWithResult {
