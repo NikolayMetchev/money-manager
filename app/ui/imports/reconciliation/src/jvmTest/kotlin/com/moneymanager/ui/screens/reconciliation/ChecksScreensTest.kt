@@ -2,11 +2,14 @@ package com.moneymanager.ui.screens.reconciliation
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.sampledata.SampleSize
@@ -42,6 +45,22 @@ class ChecksScreensTest {
             }
         }
     }
+
+    @Test
+    fun `a comparison can combine a date filter with an amount filter`() =
+        app {
+            open("Koinly")
+            open("Date")
+            open("From")
+            onNode(hasText(" 15,", substring = true) and hasClickAction()).performClick()
+            open("Apply")
+            waitForText("From 15 ")
+
+            open("Amount")
+            onNode(hasContentDescription("Amount") and hasSetTextAction()).performTextInput("100")
+            open("At least +100")
+            waitForText("At least +100")
+        }
 
     @Test
     fun `an account that does not agree leads to what it could be`() =
