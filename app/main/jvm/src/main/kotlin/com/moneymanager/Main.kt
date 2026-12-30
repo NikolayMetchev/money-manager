@@ -53,7 +53,7 @@ import kotlinx.io.files.Path
 import java.awt.GraphicsEnvironment
 import kotlin.time.Instant
 
-private const val TITLE = "Money Manager 2"
+internal const val TITLE = "Money Manager 2"
 
 private val logger = Logger.withTag("Main")
 

@@ -27,43 +27,48 @@ internal class StartupSplash private constructor(
     }
 
     companion object {
-        fun show(title: String): StartupSplash? {
+        fun show(
+            title: String,
+            message: String = "Preparing startup…",
+        ): StartupSplash? {
             if (GraphicsEnvironment.isHeadless()) return null
             lateinit var splash: StartupSplash
-            EventQueue.invokeAndWait {
-                val heading =
-                    JLabel(title, SwingConstants.CENTER).apply {
-                        font = font.deriveFont(Font.BOLD, 22f)
-                    }
-                val progress =
-                    JProgressBar().apply {
-                        preferredSize = Dimension(400, 8)
-                        isIndeterminate = true
-                        accessibleContext.accessibleName = "Starting Money Manager"
-                    }
-                val status = JLabel("Preparing startup…", SwingConstants.CENTER)
-                val window =
-                    JWindow().apply {
-                        focusableWindowState = false
-                        isAlwaysOnTop = true
-                        contentPane =
-                            JPanel(BorderLayout(0, 24)).apply {
-                                border = BorderFactory.createEmptyBorder(32, 40, 32, 40)
-                                add(heading, BorderLayout.CENTER)
-                                add(
-                                    JPanel(BorderLayout(0, 10)).apply {
-                                        add(status, BorderLayout.CENTER)
-                                        add(progress, BorderLayout.SOUTH)
-                                    },
-                                    BorderLayout.SOUTH,
-                                )
-                            }
-                        pack()
-                        setLocationRelativeTo(null)
-                        isVisible = true
-                    }
-                splash = StartupSplash(window, status)
-            }
+            val show =
+                Runnable {
+                    val heading =
+                        JLabel(title, SwingConstants.CENTER).apply {
+                            font = font.deriveFont(Font.BOLD, 22f)
+                        }
+                    val progress =
+                        JProgressBar().apply {
+                            preferredSize = Dimension(400, 8)
+                            isIndeterminate = true
+                            accessibleContext.accessibleName = "Starting Money Manager"
+                        }
+                    val status = JLabel(message, SwingConstants.CENTER)
+                    val window =
+                        JWindow().apply {
+                            focusableWindowState = false
+                            isAlwaysOnTop = true
+                            contentPane =
+                                JPanel(BorderLayout(0, 24)).apply {
+                                    border = BorderFactory.createEmptyBorder(32, 40, 32, 40)
+                                    add(heading, BorderLayout.CENTER)
+                                    add(
+                                        JPanel(BorderLayout(0, 10)).apply {
+                                            add(status, BorderLayout.CENTER)
+                                            add(progress, BorderLayout.SOUTH)
+                                        },
+                                        BorderLayout.SOUTH,
+                                    )
+                                }
+                            pack()
+                            setLocationRelativeTo(null)
+                            isVisible = true
+                        }
+                    splash = StartupSplash(window, status)
+                }
+            if (EventQueue.isDispatchThread()) show.run() else EventQueue.invokeAndWait(show)
             return splash
         }
     }

@@ -121,7 +121,7 @@ private fun line(source: SourceItem): SourceLine {
         )
     return SourceLine(
         source.id,
-        source.name,
+        source.displayName,
         says.joinToString("  ·  "),
         wrong = source.state == SourceState.NOT_ADDED || source.unread > 0,
     )

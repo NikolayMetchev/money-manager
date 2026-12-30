@@ -110,6 +110,7 @@ class Session internal constructor(
                 app.scope,
                 leaveProblem = ::leaveProblem,
                 beforeReplacing = app.settle,
+                openingSplash = app.platform.openingSplash,
                 onTextSize = { app.textSize = it },
                 onAppearance = { app.appearance = it },
             ),

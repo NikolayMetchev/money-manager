@@ -25,7 +25,10 @@ data class SourcePlacing(
     val folder: Long,
     val folderName: String,
     val path: String,
-)
+    val root: String,
+) {
+    val fullPath: String get() = "${root.trimEnd('/', '\\')}/$path"
+}
 
 data class SourceItem(
     val id: Long,
@@ -48,7 +51,9 @@ data class SourceItem(
     val accounts: Set<Long> = emptySet(),
     /** The comparison that it is a file of, if it is one. */
     val comparison: String? = null,
-)
+) {
+    val displayName: String get() = places.displayName(name)
+}
 
 /** A file of a folder that couldn't be read, so isn't a source yet. */
 data class WaitingFolderFile(
@@ -106,12 +111,16 @@ data class SourceOverview(
     val history: List<SourceEvent>,
 )
 
+internal suspend fun LedgerDatabase.sourcePlacings(): Map<Long, List<SourcePlacing>> =
+    read.queriesQueries
+        .sourcePlaces()
+        .awaitAsList()
+        .groupBy({ it.source_id }, SourcePlacingMapper::map)
+
+internal fun List<SourcePlacing>.displayName(fallback: String): String = joinToString { it.fullPath }.ifEmpty { fallback }
+
 internal suspend fun LedgerDatabase.sourceItems(only: Long): List<SourceItem> {
-    val places =
-        read.queriesQueries
-            .sourcePlaces()
-            .awaitAsList()
-            .groupBy({ it.source_id }, SourcePlacingMapper::map)
+    val places = sourcePlacings()
     val comparisons =
         read.queriesQueries
             .sourceComparisons()

@@ -256,7 +256,7 @@ abstract class EveryPageTest(
             see("Went out")
             choose("Say what these", shows = "Most often")
             more("Sources")
-            choose("marcus.csv", shows = "Every row")
+            choose("/sample/Statements/Savings/marcus.csv", shows = "Every row")
             goBack()
             choose("What is covered")
             goBack()
