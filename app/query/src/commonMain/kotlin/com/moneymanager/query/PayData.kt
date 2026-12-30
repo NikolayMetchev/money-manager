@@ -3,6 +3,7 @@ package com.moneymanager.query
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.repository.repositories
 import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.domain.model.accounts.AccountName
 import com.moneymanager.domain.model.accounts.AssetKey
@@ -231,12 +232,7 @@ internal suspend fun LedgerDatabase.loadPay(): PayData {
         }
     }
     netPayOf(payslips, ::account)
-    val owners =
-        read.queriesQueries
-            .everyOwner()
-            .awaitAsList()
-            .groupBy({ it.account_id }, { it.person_id })
-            .mapValues { it.value.toSet() }
+    val owners = repositories.accounts.owners()
     return PayData(payslips.sortedWith(compareBy({ it.subject }, { it.date }, { it.record })), documents, unusable, owners, names, symbols)
 }
 

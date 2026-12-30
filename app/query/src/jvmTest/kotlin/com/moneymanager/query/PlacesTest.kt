@@ -32,12 +32,14 @@ import com.moneymanager.importengineapi.FileBatch
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.SourceChange
 import com.moneymanager.importengineapi.TypedFact
+import com.moneymanager.importer.MergeOutcome
 import com.moneymanager.importer.addEntityFacts
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.categorise
 import com.moneymanager.importer.createCategory
 import com.moneymanager.importer.createEntity
 import com.moneymanager.importer.entities
+import com.moneymanager.importer.mergeEntity
 import com.moneymanager.importer.renameEntity
 import com.moneymanager.importer.requireSaved
 import com.moneymanager.test.database.onTestDevice
@@ -45,6 +47,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -161,6 +164,36 @@ class PlacesTest {
             val spending = SpendingQueries(database)
             assertEquals(spending.periods(march), spending.periods(march, setOf(jo)))
             assertEquals(emptyList(), queries.page(TransactionFilter(asset = AssetKey.Named("XYZ")), limit = 10).rows)
+        }
+
+    @Test
+    fun `owners are followed through merges of accounts and people`(): Unit =
+        imported { database ->
+            suspend fun id(name: String) = (database.account(name).account.key as AccountKey.Linked).id
+            val current = id("Current")
+            val shop = id("Shop")
+            val employer = id("Employer")
+            val jo = database.createEntity(EntityKind.PERSON, "Jo Bloggs", AT.onTestDevice())
+            val joanna = database.createEntity(EntityKind.PERSON, "Joanna Bloggs", AT.onTestDevice())
+            val old = database.createEntity(EntityKind.ACCOUNT, "Old shop", AT.onTestDevice())
+            database.addEntityFacts(current, listOf(TypedFact.Owner(joanna)), AT.onTestDevice())
+            database.addEntityFacts(old, listOf(TypedFact.Owner(joanna)), AT.onTestDevice())
+            assertIs<MergeOutcome.Merged>(database.mergeEntity(joanna, jo, AT.onTestDevice()))
+            assertIs<MergeOutcome.Merged>(database.mergeEntity(old, shop, AT.onTestDevice()))
+            database.renameEntity(employer, "Shop", AT.onTestDevice())
+
+            val accounts = database.repositories.accounts
+            assertEquals(mapOf(current to setOf(jo), shop to setOf(jo), old to setOf(jo)), accounts.owners())
+            assertEquals(setOf(current, shop), accounts.accountsOwnedBy(setOf(jo)))
+            assertEquals("Jo Bloggs", accounts.toldApart()[shop])
+            assertEquals(
+                setOf(jo),
+                SourceQueries(database)
+                    .coverage()
+                    .accounts
+                    .single { it.id == current }
+                    .owners,
+            )
         }
 
     @Test

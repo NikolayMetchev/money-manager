@@ -147,7 +147,10 @@ class ToDoPages(
         val records = queries.records(question.records)
         val assets = database.repositories.assets.assets()
         val decimals = assets.associate { it.id to (it.decimals?.toInt() ?: 0) }
-        val owned = queries.owners().keys
+        val owned =
+            database.repositories.accounts
+                .owners()
+                .keys
         val suggested = if (question.subject is QuestionSubject.Gap) database.suggestedAnswers() else emptyList()
         // The accounts that are ours are the likely answers, so they come first.
         val accounts = accountPicks(AccountsQueries(database).accountNames()).sortedBy { it.id !in owned }
@@ -358,7 +361,7 @@ class ToDoPages(
         people: Set<Long>,
     ): List<Question> {
         if (people.isEmpty()) return questions
-        val owners = queries.owners()
+        val owners = database.repositories.accounts.owners()
         return questions.filter { question ->
             question.accounts.isEmpty() || question.accounts.any { owners[it].orEmpty().any { person -> person in people } }
         }

@@ -32,6 +32,13 @@ interface AccountReadRepository {
     /** [ownAccounts] of these accounts only, without reading every statement. */
     suspend fun ownAccountsAmong(accounts: Set<Long>): Set<Long>
 
+    /**
+     * Who owns each account. Ownership is kept of the account and the person that sources spoke of, and either may have been
+     * merged since, so ask here. An account is found by its own id and by those merged into it, as a line can still name one
+     * of them. The people are as they are after merges.
+     */
+    suspend fun owners(): Map<Long, Set<Long>>
+
     /** The accounts that any of these people own. */
     suspend fun accountsOwnedBy(people: Set<Long>): Set<Long>
 

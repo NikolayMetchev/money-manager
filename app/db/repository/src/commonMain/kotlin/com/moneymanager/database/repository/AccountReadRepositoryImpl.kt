@@ -190,7 +190,7 @@ class AccountReadRepositoryImpl(
         val names: Map<Long, List<String>>,
         val identifiers: Map<Long, List<Identifier>>,
         val people: List<PersonName>,
-        val owners: Map<Long, List<Long>>,
+        val owners: Map<Long, Set<Long>>,
         val own: Set<Long>,
         val fees: Map<Long, Long>,
         val idle: Set<Long>,
@@ -217,7 +217,6 @@ class AccountReadRepositoryImpl(
                 id
                     ?.let { owners[it] }
                     .orEmpty()
-                    .distinct()
                     .mapNotNull(peopleById::get)
             return AccountEntry(
                 account,
@@ -265,8 +264,6 @@ class AccountReadRepositoryImpl(
                 .awaitAsList()
                 .filter { it.id !in merges }
                 .map(PersonNameMapper::map)
-        val owners =
-            queries.everyOwner().awaitAsList().groupBy({ survivor(it.account_id) }, { survivor(it.person_id) })
         val calendars =
             database.read.settingsQueries
                 .holidayCalendars()
@@ -278,7 +275,7 @@ class AccountReadRepositoryImpl(
             names,
             identifiers,
             people,
-            owners,
+            ownersAfterMerges(merges),
             ownAccounts(),
             database.feeAccountsInForce(),
             database.read.entitiesQueries
@@ -351,15 +348,15 @@ class AccountReadRepositoryImpl(
                 .accountsOwnedByTypedFact()
                 .awaitAsList()
                 .mapTo(mutableSetOf()) { survivor(it, merges) }
-        val owners = queries.everyOwner().awaitAsList().map { survivor(it.account_id, merges) to survivor(it.person_id, merges) }
+        val owners = ownersAfterMerges(merges)
         val mine =
             queries
                 .everyPerson()
                 .awaitAsList()
                 .filter { it.favourite }
                 .mapTo(mutableSetOf()) { survivor(it.id, merges) }
-        owners.filter { it.first in stated }.forEach { mine += it.second }
-        return stated + said + owners.filter { it.second in mine }.map { it.first }
+        owners.filterKeys { it in stated }.values.forEach { mine += it }
+        return stated + said + owners.filterValues { theirs -> theirs.any { it in mine } }.keys
     }
 
     override suspend fun ownAccountsAmong(accounts: Set<Long>): Set<Long> {
@@ -380,15 +377,25 @@ class AccountReadRepositoryImpl(
             .intersect(accounts)
     }
 
+    override suspend fun owners(): Map<Long, Set<Long>> {
+        val merges = merges()
+        val owners = ownersAfterMerges(merges)
+        return owners + merges.keys.mapNotNull { merged -> owners[survivor(merged, merges)]?.let { merged to it } }
+    }
+
     override suspend fun accountsOwnedBy(people: Set<Long>): Set<Long> {
         val merges = merges()
-        val owners = people + merges.keys.filter { survivor(it, merges) in people }
-        return database.read.queriesQueries
+        val asked = people.mapTo(mutableSetOf()) { survivor(it, merges) }
+        return ownersAfterMerges(merges).filterValues { theirs -> theirs.any { it in asked } }.keys
+    }
+
+    /** Owners by the account and the person that each is now. */
+    private suspend fun ownersAfterMerges(merges: Map<Long, Long>): Map<Long, Set<Long>> =
+        database.read.queriesQueries
             .everyOwner()
             .awaitAsList()
-            .filter { it.person_id in owners }
-            .mapTo(mutableSetOf()) { survivor(it.account_id, merges) }
-    }
+            .groupBy({ survivor(it.account_id, merges) }, { survivor(it.person_id, merges) })
+            .mapValues { it.value.toSet() }
 
     override suspend fun merges(): Map<Long, Long> =
         database.read.entitiesQueries
@@ -396,7 +403,7 @@ class AccountReadRepositoryImpl(
             .awaitAsList()
             .associate { it.entity_id to it.into_entity_id }
 
-    override suspend fun toldApart(): Map<Long, String> = namesToldApart(database)
+    override suspend fun toldApart(): Map<Long, String> = namesToldApart(database, owners())
 
     override suspend fun factsSaid(entities: List<Long>): FactsSaid {
         val places =

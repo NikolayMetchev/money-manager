@@ -397,14 +397,6 @@ class ToDoQueries(
                 }.sortedWith(compareBy<QuestionRecord> { it.date }.thenBy { it.id })
         }
 
-    /** Who owns which account, for the filter by person. */
-    suspend fun owners(): Map<Long, Set<Long>> =
-        database.read.queriesQueries
-            .allAccountOwners()
-            .awaitAsList()
-            .groupBy({ it.account_id }, { it.person_id })
-            .mapValues { it.value.toSet() }
-
     private class Draft(
         val subject: QuestionSubject,
         val records: List<Long>,

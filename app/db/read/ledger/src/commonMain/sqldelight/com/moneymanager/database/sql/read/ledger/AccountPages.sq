@@ -73,10 +73,6 @@ FROM entity_identifier JOIN entity_identifier_type ON entity_identifier_type.id 
 WHERE entity_identifier.entity_id IN ?
 ORDER BY entity_identifier.entity_id, entity_identifier_type.name, entity_identifier.value;
 
-ownersOfAccounts:
-SELECT account_owner.account_id, entity.name FROM account_owner JOIN entity ON entity.id = account_owner.person_id
-WHERE account_owner.account_id IN ? ORDER BY account_owner.account_id, entity.name;
-
 institutionsOfAccounts:
 SELECT DISTINCT record_line_account.account_id, source_institution.institution FROM record_line_account
 JOIN record_line ON record_line.id = record_line_account.record_line_id

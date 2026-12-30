@@ -105,7 +105,10 @@ class ChecksPages(
     /** What [people] have: everything of an account that isn't known, and what is on an account of theirs. */
     private suspend fun shownAccounts(people: Set<Long>): Set<Long> {
         if (people.isEmpty()) return emptySet()
-        return words.owners().filterValues { owners -> owners.any { it in people } }.keys
+        return database.repositories.accounts
+            .owners()
+            .filterValues { owners -> owners.any { it in people } }
+            .keys
     }
 
     private suspend fun checks(people: Set<Long>): List<BalanceCheck> {

@@ -60,11 +60,7 @@ internal suspend fun LedgerDatabase.sourceCoverageNow(): SourceCoverage {
             .allAccountNames()
             .awaitAsList()
             .associate { it.id to it.name }
-    val owners =
-        read.queriesQueries
-            .everyOwner()
-            .awaitAsList()
-            .groupBy({ survivor(it.account_id, merges) }, { survivor(it.person_id, merges) })
+    val owners = repositories.accounts.owners()
     val statements =
         read.queriesQueries
             .coverageStatements()
@@ -78,7 +74,7 @@ internal suspend fun LedgerDatabase.sourceCoverageNow(): SourceCoverage {
                     statements[id].orEmpty().groupBy { it.source }.map { [source, both] ->
                         StatementDays(source, both.minOf { it.first }, both.maxOf { it.last })
                     }
-                CoveredAccount(id, name, owners[id].orEmpty().toSet(), days)
+                CoveredAccount(id, name, owners[id].orEmpty(), days)
             }
         }
     return SourceCoverage(sources, accounts.sortedWith(compareBy({ it.name.lowercase() }, { it.id })))

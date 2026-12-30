@@ -659,8 +659,6 @@ JOIN entity_record_identifier ON entity_record_identifier.fact_id = entity_recor
 JOIN entity_identifier_type ON entity_identifier_type.id = entity_record_identifier.type_id
 WHERE entity_identifier_type.name = 'Card last four';
 
-allAccountOwners:
-SELECT account_id, person_id FROM account_owner;
 
 -- Checks. Legs of ours, as the rows of a break or a comparison show them.
 checkLegs:

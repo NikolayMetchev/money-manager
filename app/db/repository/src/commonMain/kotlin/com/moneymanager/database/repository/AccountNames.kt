@@ -30,7 +30,10 @@ private fun told(
 
 private fun spoken(date: String): String = LocalDate.parse(date).let { "${it.day} ${monthName(it.month)} ${it.year}" }
 
-internal suspend fun namesToldApart(database: LedgerDatabase): Map<Long, String> {
+internal suspend fun namesToldApart(
+    database: LedgerDatabase,
+    owners: Map<Long, Set<Long>>,
+): Map<Long, String> {
     val queries = database.read.accountPagesQueries
     val names = queries.sharedAccountNames().awaitAsList()
     if (names.isEmpty()) return emptyMap()
@@ -54,7 +57,11 @@ internal suspend fun namesToldApart(database: LedgerDatabase): Map<Long, String>
             .flatMap { queries.identifiersOfAccounts(it).awaitAsList() }
             .filter { it.shareable == 0L }
             .groupBy({ it.entity_id }, { "··" + it.identifier_value.filterNot(Char::isWhitespace).takeLast(NUMBER_END) })
-    val owners = parts.flatMap { queries.ownersOfAccounts(it).awaitAsList() }.groupBy({ it.account_id }, { it.name })
+    val people =
+        database.read.queriesQueries
+            .everyPerson()
+            .awaitAsList()
+            .associate { it.id to it.name }
     val institutions =
         parts.flatMap { queries.institutionsOfAccounts(it).awaitAsList() }.groupBy({ it.account_id }, { it.institution })
     val since =
@@ -69,7 +76,11 @@ internal suspend fun namesToldApart(database: LedgerDatabase): Map<Long, String>
         ids.associateWith { id ->
             Traits(
                 numbers[id].orEmpty().firstOrNull().orEmpty(),
-                owners[id].orEmpty().distinct().joinToString(" and "),
+                owners[id]
+                    .orEmpty()
+                    .mapNotNull(people::get)
+                    .sorted()
+                    .joinToString(" and "),
                 institutions[id]
                     .orEmpty()
                     .firstOrNull()

@@ -208,16 +208,12 @@ internal suspend fun LedgerDatabase.sourceList(): SourceList {
             .allAccountNames()
             .awaitAsList()
             .associate { it.id to it.name }
-    val owners =
-        read.queriesQueries
-            .everyOwner()
-            .awaitAsList()
-            .groupBy({ survivor(it.account_id, merges) }, { survivor(it.person_id, merges) })
+    val owners = repositories.accounts.owners()
     // An account that a source is a statement of is one of ours.
     val accounts =
         items
             .flatMapTo(mutableSetOf()) { it.accounts }
-            .mapNotNull { id -> named[id]?.let { ListedAccount(id, it, owners[id].orEmpty().toSet()) } }
+            .mapNotNull { id -> named[id]?.let { ListedAccount(id, it, owners[id].orEmpty()) } }
             .sortedWith(compareBy({ it.name.lowercase() }, { it.id }))
     val owning = accounts.flatMapTo(mutableSetOf()) { it.owners }
     return SourceList(
