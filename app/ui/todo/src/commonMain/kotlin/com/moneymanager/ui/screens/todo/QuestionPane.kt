@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.moneymanager.presenter.core.NotCountedRef
 import com.moneymanager.presenter.imports.ReportRef
 import com.moneymanager.presenter.imports.Runs
+import com.moneymanager.presenter.imports.TypeFolderPayRef
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.todo.Answer
 import com.moneymanager.presenter.todo.PairLine
@@ -150,7 +151,28 @@ private fun PaneScope.Question(
             }
         }
         val ignore = page.answers.singleOrNull()?.takeIf { it.ignoreFile != null }
-        if (ignore != null) {
+        if (runs != null && page.answers.any { it.ignoreFile?.drivePdf == true }) {
+            for (answer in page.answers) {
+                val file = answer.ignoreFile ?: continue
+                item("waiting file ${file.folderId} ${file.fileKey}") {
+                    Words("${file.folder}/${file.path}")
+                    if (file.drivePdf) {
+                        TextAction(
+                            PageAction("Try again", !reviewing, writes = true) {
+                                runs.lookForNew(setOf(file.folderId), setOf(file.path))
+                                open(ReportRef)
+                            },
+                        )
+                        TextAction(
+                            PageAction("Type it as a payslip or P60", writes = true) {
+                                open(TypeFolderPayRef(file.folderId, file.fileKey))
+                            },
+                        )
+                    }
+                    TextAction(PageAction("Leave it out", !asking.busy, writes = true) { save(answer, shown) })
+                }
+            }
+        } else if (ignore != null) {
             item("ignore") {
                 PrimaryButton(PageAction(ignore.label, !asking.busy, writes = true) { save(ignore, shown) })
             }

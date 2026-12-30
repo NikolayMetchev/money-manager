@@ -1,5 +1,6 @@
 package com.moneymanager.presenter.core
 
+import com.moneymanager.importengineapi.FolderLink
 import kotlinx.serialization.Serializable
 
 /**
@@ -99,4 +100,5 @@ data class ComparedEventRef(
 /** Pay's form for the file [source] that nothing read, to type it as a payslip or P60. */
 data class TypePayRef(
     val source: Long,
+    val folderLink: FolderLink? = null,
 ) : WholeWidth

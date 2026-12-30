@@ -13,6 +13,7 @@ import com.moneymanager.importdirectory.Change
 import com.moneymanager.importdirectory.pdfText
 import com.moneymanager.importdirectory.previewOnCopy
 import com.moneymanager.importdirectory.typedPages
+import com.moneymanager.importengineapi.FolderLink
 import com.moneymanager.importengineapi.ImportReport
 import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importengineapi.RequestDecision
@@ -257,6 +258,7 @@ class PayPages(
     suspend fun fromFile(
         sourceId: Long,
         choice: FileChoice = FileChoice(),
+        folderLink: FolderLink? = null,
     ): PayForm? {
         val file =
             pay.file(sourceId)?.takeIf { it.bytes.isNotEmpty() && it.name.endsWith(".pdf", ignoreCase = true) } ?: return null
@@ -272,7 +274,7 @@ class PayPages(
             }
         val page = text.indexOfFirst { documentKind(it) != null }.coerceAtLeast(0)
         return form.copy(
-            mode = FormMode.Correct(sourceId, listOf(page)),
+            mode = FormMode.Correct(sourceId, listOf(page), folderLink),
             title = if (form.document) "Type this ${form.title}" else "Type this payslip",
             takeReceived = false,
             fromFile = FromFile(file.name, jobs.map { JobName(it.subject, jobName(it.employer, it.employee)) }),
@@ -478,7 +480,7 @@ class PayPages(
                         // What ran over more pages is all on the first now.
                         for (page in mode.pages.drop(1)) put(page, emptyList())
                     }
-                readPage(mode.sourceId, first.title) { it + typed }
+                readPage(mode.sourceId, first.title, mode.folderLink) { it + typed }
             }
 
             FormMode.Fill, is FormMode.Change -> {
@@ -521,6 +523,7 @@ class PayPages(
     private suspend fun readPage(
         sourceId: Long,
         title: String,
+        folderLink: FolderLink? = null,
         change: (Map<Int, List<String>>) -> Map<Int, List<String>>,
     ): SaveOutcome<Preview> =
         withContext(ioDispatcher) {
@@ -529,7 +532,14 @@ class PayPages(
             val typed = change(database.typedPages(sourceId))
             when (val reading = readFile(SourceFile(file.name, file.bytes, typed = typed), now.time)) {
                 is FileReading.Read -> {
-                    preview(title, ImportRequest(files = listOf(reading.file), time = now))
+                    preview(
+                        title,
+                        ImportRequest(
+                            files = listOf(reading.file),
+                            time = now,
+                            folderLinks = listOfNotNull(folderLink?.copy(source = reading.file.batch.source)),
+                        ),
+                    )
                 }
 
                 is FileReading.CannotRead -> {
