@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.presenter.core.NotCountedRef
 import com.moneymanager.presenter.imports.ReportRef
+import com.moneymanager.presenter.imports.RunState
 import com.moneymanager.presenter.imports.Runs
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.todo.Answer
@@ -115,6 +116,7 @@ private fun PaneScope.Question(
     var name by rememberSaveable(page.ref.toString()) { mutableStateOf("") }
     val small = Theme.smallScreen
     val shown = page.said.map { it.transaction }
+    val reviewing = runs?.state?.collectAsState()?.value is RunState.Working
     // What needs no preview is saved while the next question is already there.
     val save = { answer: Answer, transactions: List<Long?> ->
         if (answer.showFirst) {
@@ -157,9 +159,19 @@ private fun PaneScope.Question(
             }
             item("save") {
                 val answer = page.answers.getOrNull(chosen)
+                val needsReview = answer?.showFirst == true
                 PrimaryButton(
-                    PageAction(if (answer?.showFirst == true) "Continue" else "Save", answer != null && !asking.busy, writes = true) {
+                    PageAction(
+                        if (needsReview) "Continue" else "Save",
+                        answer != null && !asking.busy && !(needsReview && reviewing),
+                        writes = true,
+                    ) {
                         val picked = answer ?: return@PageAction
+                        if (needsReview && runs != null) {
+                            runs.review("${page.title} ${picked.label}") { pages.review(picked) }
+                            open(ReportRef)
+                            return@PageAction
+                        }
                         save(picked, shown)
                     },
                     Modifier.padding(top = 10.dp),

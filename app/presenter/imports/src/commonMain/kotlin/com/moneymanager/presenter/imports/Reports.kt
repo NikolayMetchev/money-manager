@@ -466,8 +466,12 @@ private class Words(
                 val new = checkNotNull(difference.after)
                 val was = main(old.amounts)
                 val now = main(new.amounts)
+                val oldAccounts = old.amounts.mapTo(mutableSetOf()) { it.account }
+                val newAccounts = new.amounts.mapTo(mutableSetOf()) { it.account }
                 val says =
                     listOfNotNull(
+                        "${oldAccounts.joinToString(" · ")} → ${newAccounts.joinToString(" · ")}"
+                            .takeIf { oldAccounts != newAccounts },
                         "${money(was?.amount ?: BigDecimal.ZERO, was?.asset.orEmpty()).number} to"
                             .takeIf { was?.amount != now?.amount && was != null },
                         "${dateText(day(old.date), withYear = false)} to ${dateText(day(new.date), withYear = false)}"

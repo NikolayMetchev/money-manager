@@ -50,12 +50,14 @@ import com.moneymanager.sampledata.generateSampleData
 import com.moneymanager.test.database.onTestDevice
 import com.moneymanager.test.di.withTestGraph
 import com.moneymanager.ui.foundation.AppFrame
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlin.io.path.createDirectory
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.writeText
 import kotlin.test.Test
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
@@ -170,6 +172,37 @@ class ToDoScreensTest {
                 assertTrue(report.balances.any { it.account == "Joint" }, report.toString())
                 // The choice was for these files, so the folder has no account of its own.
                 assertNull(database.folderAccountForPath(folder, "2026/statement1.csv"))
+            }
+        }
+    }
+
+    @Test
+    fun `choosing an account prepares a report before applying the answer`() {
+        runBlocking {
+            withTestGraph(NOW) { database ->
+                database.nameOfTwoAccounts(person = true)
+                database.createEntity(EntityKind.ACCOUNT, "Revolut", NOW.onTestDevice())
+                val pages = toDo
+                val question = "Which account is Jo Bloggs?"
+                runComposeUiTest {
+                    setContent { AppFrame(listOf(ToDoScreens(pages, toDoSaves, runs)), Place.TO_DO) }
+                    waitForText(question)
+                    onAllNodesWithText(question).onFirst().performClick()
+                    scrollTo("Revolut")
+                    onNodeWithText("Revolut").performClick()
+                    scrollTo("Continue")
+                    onNodeWithText("Continue").performClick()
+                    waitUntil(timeoutMillis = 30_000) { runs.state.value !is RunState.Working }
+                }
+                val report = assertNotNull(runs.state.value as? RunState.Shown, runs.state.value.toString()).view
+                val payments = report.sections.filter { it.key in setOf("added", "changed") }.flatMap { it.rows }
+                assertTrue(payments.any { "Revolut" in it.about }, report.toString())
+                val before = pages.list(emptySet()).groups.flatMap { it.lines }
+                assertTrue(before.any { it.title == question })
+                assertNotNull(report.confirm).run()
+                runs.state.first { it !is RunState.Working }
+                val after = pages.list(emptySet()).groups.flatMap { it.lines }
+                assertTrue(after.none { it.title == question })
             }
         }
     }
