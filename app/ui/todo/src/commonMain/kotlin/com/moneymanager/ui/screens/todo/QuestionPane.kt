@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.presenter.core.NotCountedRef
 import com.moneymanager.presenter.imports.ReportRef
+import com.moneymanager.presenter.imports.RunState
 import com.moneymanager.presenter.imports.Runs
 import com.moneymanager.presenter.imports.TypeFolderPayRef
 import com.moneymanager.presenter.parts.PageAction
@@ -157,8 +158,10 @@ private fun PaneScope.Question(
                 item("waiting file ${file.folderId} ${file.fileKey}") {
                     Words("${file.folder}/${file.path}")
                     if (file.drivePdf) {
+                        // Looking for new files takes the one run there is, unlike a review.
+                        val run by runs.state.collectAsState()
                         TextAction(
-                            PageAction("Try again", !reviewing, writes = true) {
+                            PageAction("Try again", run !is RunState.Working, writes = true) {
                                 runs.lookForNew(setOf(file.folderId), setOf(file.path))
                                 open(ReportRef)
                             },
