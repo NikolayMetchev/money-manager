@@ -458,6 +458,7 @@ class WhyQueries(
     ): ChangeCause {
         val queries = database.read.queriesQueries
         val header = queries.changeHeader(change).awaitAsOneOrNull()
+        val places = database.sourcePlacings()
         return ChangeCause(
             change,
             header?.happened_at.orEmpty(),
@@ -469,7 +470,7 @@ class WhyQueries(
                 .map { source ->
                     TouchedSource(
                         SourceAct.entries.firstOrNull { it.name == source.action } ?: SourceAct.OTHER,
-                        source.name,
+                        places[source.source_id].orEmpty().displayName(source.name),
                         source.source_id in ours,
                     )
                 }.sortedByDescending { it.ofThis },

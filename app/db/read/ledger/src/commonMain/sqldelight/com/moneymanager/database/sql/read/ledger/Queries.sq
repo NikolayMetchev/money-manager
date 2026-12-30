@@ -262,7 +262,7 @@ FROM change JOIN device ON device.id = change.device_id
 WHERE change.id < :before AND change.id > :after ORDER BY change.id DESC LIMIT :size;
 
 changeSourceNames:
-SELECT change_source.change_id, coalesce(source_file.name, api_connection.name, '') AS name
+SELECT change_source.change_id, change_source.source_id, coalesce(source_file.name, api_connection.name, '') AS name
 FROM change_source
 LEFT JOIN source_file ON source_file.source_id = change_source.source_id
 LEFT JOIN download_connection ON download_connection.source_id = change_source.source_id
@@ -546,10 +546,11 @@ WHERE NOT EXISTS (SELECT 1 FROM source_catalog WHERE source_catalog.source_id = 
 
 sourcePlaces:
 SELECT import_folder_file_source.source_id, import_folder.id AS folder, import_folder.name AS folder_name,
-    import_folder_file.path
+    import_folder_file.path, coalesce(import_folder_local.path, import_folder.name) AS root
 FROM import_folder_file_source
 JOIN import_folder_file ON import_folder_file.id = import_folder_file_source.file_id
 JOIN import_folder ON import_folder.id = import_folder_file.folder_id
+LEFT JOIN import_folder_local ON import_folder_local.folder_id = import_folder.id
 ORDER BY import_folder.name, import_folder_file.path;
 
 waitingFolderFiles:

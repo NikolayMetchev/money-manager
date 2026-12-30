@@ -291,6 +291,7 @@ class ChangeQueries(
     private suspend fun facts(headers: List<Header>): List<ChangeFacts> {
         val queries = database.read.historyQueries
         val ids = headers.map { it.id }
+        val places = database.sourcePlacings()
         val sources =
             ids
                 .chunked(IN_LIMIT)
@@ -299,7 +300,7 @@ class ChangeQueries(
                     ChangedSource(
                         row.source_id,
                         SourceAct.entries.firstOrNull { it.name == row.action } ?: SourceAct.OTHER,
-                        row.name,
+                        places[row.source_id].orEmpty().displayName(row.name),
                         when {
                             row.is_file -> ChangedSourceKind.FILE
                             row.is_download -> ChangedSourceKind.DOWNLOAD

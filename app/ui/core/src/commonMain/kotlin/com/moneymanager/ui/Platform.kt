@@ -16,4 +16,6 @@ class Platform(
     val diskFolders: Boolean = true,
     /** Whether the wizard asks for connections. Not where most providers refuse to be asked. */
     val wizardConnections: Boolean = true,
+    /** Shows the platform startup screen while another ledger opens. */
+    val openingSplash: () -> AutoCloseable? = { null },
 )

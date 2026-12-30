@@ -51,6 +51,7 @@ private class Computer(
     val databases = Databases(store, settings, cloud)
     val vault = inMemoryCredentialVault()
     var problem: String? = null
+    val splashEvents = mutableListOf<Pair<String, String?>>()
 
     private val places =
         object : Places {
@@ -69,6 +70,10 @@ private class Computer(
             places,
             scope,
             beforeLeaving = { problem },
+            openingSplash = {
+                splashEvents += "shown" to databases.current.value?.location
+                AutoCloseable { splashEvents += "closed" to databases.current.value?.location }
+            },
         )
 
     fun path(name: String) = folder.resolve("$name.db").toString()
@@ -95,6 +100,18 @@ class DatabasePagesTest {
                 computer.databases.close()
                 computer.folder.deleteRecursively()
             }
+        }
+
+    @Test
+    fun `switching shows the splash until the other database opens`() =
+        computer { computer ->
+            val destination = computer.path("other")
+            val current = computer.path("money")
+            computer.databases.create(destination)
+            computer.databases.create(current)
+
+            assertEquals(Opened.Done, computer.list.switchTo(destination))
+            assertEquals(listOf("shown" to current, "closed" to destination), computer.splashEvents)
         }
 
     @Test

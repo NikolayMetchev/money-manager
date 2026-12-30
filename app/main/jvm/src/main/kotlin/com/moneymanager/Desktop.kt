@@ -63,6 +63,7 @@ private fun desktopFolders(vault: CredentialVault): FolderSources {
 private val desktopPlatform =
     Platform(
         currency = runCatching { Currency.getInstance(Locale.getDefault()).currencyCode }.getOrNull(),
+        openingSplash = { StartupSplash.show(TITLE, "Opening database…") },
         files = {
             DatabaseOutside(
                 chooseFile = { chooseDatabase(save = false) },

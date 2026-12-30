@@ -42,7 +42,16 @@ object DatabaseModule {
         databases: Databases,
         cloud: CloudDatabases,
         start: StartPages,
-    ): DatabasesPages = DatabasesPages(databases, cloud, start, app.places, params.scope, beforeLeaving = params.leaveProblem)
+    ): DatabasesPages =
+        DatabasesPages(
+            databases,
+            cloud,
+            start,
+            app.places,
+            params.scope,
+            beforeLeaving = params.leaveProblem,
+            openingSplash = params.openingSplash,
+        )
 
     @Provides
     @SingleIn(DatabaseScope::class)

@@ -117,7 +117,7 @@ class SourcePages(
                 database.typedPages(id).keys.sorted().takeIf { it.isNotEmpty() }?.let { pages ->
                     "Typed by hand: page${if (pages.size == 1) "" else "s"} ${pages.joinToString { "${it + 1}" }}"
                 },
-            ) + source.places.map { "${it.folderName}/${it.path}" }
+            ) + source.places.map { it.fullPath }
         val answer =
             when {
                 source.state == SourceState.NOT_ADDED -> "Nothing of it is added"

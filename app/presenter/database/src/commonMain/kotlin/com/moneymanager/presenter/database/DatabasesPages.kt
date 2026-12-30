@@ -64,6 +64,7 @@ class DatabasesPages(
     /** Why the open database can't be left now, or null when it can. It waits for what is being saved. */
     private val beforeLeaving: suspend () -> String? = { null },
     private val now: () -> Instant = { Clock.System.now() },
+    private val openingSplash: () -> AutoCloseable? = { null },
 ) {
     val hasCloud: Boolean get() = start.hasCloud
 
@@ -139,7 +140,12 @@ class DatabasesPages(
         onProgress: (Progress) -> Unit = {},
     ): Opened = leaving { start.openFromCloud(database, password, copy, onProgress) }
 
-    private suspend fun leaving(open: suspend () -> Opened): Opened = scope.async { beforeLeaving()?.let(Opened::Failed) ?: open() }.await()
+    private suspend fun leaving(open: suspend () -> Opened): Opened =
+        scope
+            .async {
+                beforeLeaving()?.let { return@async Opened.Failed(it) }
+                openingSplash().use { open() }
+            }.await()
 
     /** Takes one off the list, and leaves its file. */
     suspend fun forget(row: DatabaseRow): SaveOutcome<Preview> = attempt { databases.forget(row.location) }

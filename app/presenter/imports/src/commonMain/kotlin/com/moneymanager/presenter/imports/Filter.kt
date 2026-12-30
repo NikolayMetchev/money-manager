@@ -88,7 +88,7 @@ internal fun SourceList.shows(
     query: String,
     filter: SourceFilter,
 ): Boolean =
-    matchesQuery(query, source.name, *source.places.map { it.path }.toTypedArray()) &&
+    matchesQuery(query, source.name, *source.places.map { it.fullPath }.toTypedArray()) &&
         (filter.types.isEmpty() || sourceType(source) in filter.types) &&
         (filter.strategies.isEmpty() || source.strategy.orEmpty() in filter.strategies) &&
         (filter.account == null || filter.account in source.accounts) &&

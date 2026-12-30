@@ -27,4 +27,5 @@ class DatabaseParams(
     val onAppearance: (Appearance) -> Unit = {},
     /** Hears how many problems the app's own check found, each time that it ran. */
     val onOwnCheck: (found: Int) -> Unit = {},
+    val openingSplash: () -> AutoCloseable? = { null },
 )

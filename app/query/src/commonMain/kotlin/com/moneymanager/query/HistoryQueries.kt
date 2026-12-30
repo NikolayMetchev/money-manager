@@ -57,12 +57,13 @@ class HistoryQueries(
         return database.transactionWithResult {
             val queries = database.read.queriesQueries
             val changes = queries.changeList(before, after, limit.toLong()).awaitAsList()
+            val places = database.sourcePlacings()
             val names =
                 queries
                     .changeSourceNames(changes.map { it.id })
                     .awaitAsList()
                     .filter { it.name.isNotEmpty() }
-                    .groupBy({ it.change_id }, { it.name })
+                    .groupBy({ it.change_id }, { places[it.source_id].orEmpty().displayName(it.name) })
             changes.map {
                 ChangeSummary(it.id, it.happened_at, it.device, it.decisions, it.sources, names[it.id].orEmpty())
             }
