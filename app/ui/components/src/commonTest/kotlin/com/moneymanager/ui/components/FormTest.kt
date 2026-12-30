@@ -26,6 +26,33 @@ private val TODAY = LocalDate(2026, 5, 20)
 
 class FormTest {
     @Test
+    fun a_range_can_be_reopened_as_an_open_ended_filter() =
+        runComposeUiTest {
+            var from by mutableStateOf<LocalDate?>(TODAY)
+            var to by mutableStateOf<LocalDate?>(LocalDate(2026, 5, 25))
+            setContent {
+                MoneyTheme {
+                    DateRangeButton("Dates", from, to) { first, last ->
+                        from = first
+                        to = last
+                    }
+                }
+            }
+
+            onNodeWithText("Dates").performClick()
+            onNodeWithText("Through").performClick()
+            onNodeWithText("Apply").performClick()
+            waitForIdle()
+            assertEquals(null, from)
+            assertEquals(LocalDate(2026, 5, 25), to)
+
+            onNodeWithText("Dates").performClick()
+            onNodeWithText("Clear").performClick()
+            waitForIdle()
+            assertEquals(null, to)
+        }
+
+    @Test
     fun an_empty_date_shows_nothing_and_its_clear_is_disabled() =
         runComposeUiTest {
             setContent { MoneyTheme { DateInput("", {}, TODAY, onClear = {}) } }

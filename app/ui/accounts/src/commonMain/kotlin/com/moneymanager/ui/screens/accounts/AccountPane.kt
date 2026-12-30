@@ -40,11 +40,10 @@ import com.moneymanager.presenter.transactions.AddPaymentRef
 import com.moneymanager.ui.components.Answer
 import com.moneymanager.ui.components.Asking
 import com.moneymanager.ui.components.Choices
-import com.moneymanager.ui.components.DateInput
+import com.moneymanager.ui.components.DateRangeButton
 import com.moneymanager.ui.components.DateWhileScrolling
 import com.moneymanager.ui.components.DetailPage
 import com.moneymanager.ui.components.Empty
-import com.moneymanager.ui.components.Folded
 import com.moneymanager.ui.components.ListRow
 import com.moneymanager.ui.components.PickerButton
 import com.moneymanager.ui.components.PickerRow
@@ -118,7 +117,6 @@ private fun PaneScope.AccountDetail(
     var hideVoided by rememberSaveable(ref.account) { mutableStateOf(false) }
     var from by rememberSaveable(ref.account) { mutableStateOf("") }
     var to by rememberSaveable(ref.account) { mutableStateOf("") }
-    var datesOpen by rememberSaveable(ref.account) { mutableStateOf(false) }
     val today = remember { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) }
     val chosenAsset = page.assets.firstOrNull { it.symbol == asset }
     val filter = PaymentFilter(chosenAsset?.key, typedDate(from, today), typedDate(to, today), words, hideVoided)
@@ -198,14 +196,16 @@ private fun PaneScope.AccountDetail(
                                     },
                                 )
                             }
-                            Folded(
-                                "Dates",
-                                datesOpen,
-                                { datesOpen = it },
-                                says = listOf(from, to).filter { it.isNotEmpty() }.joinToString(" to "),
-                            ) {
-                                DateInput(from, { from = it }, today, label = "From", onClear = { from = "" })
-                                DateInput(to, { to = it }, today, label = "To", onClear = { to = "" })
+                            val dates =
+                                when {
+                                    from.isNotEmpty() && to.isNotEmpty() -> "$from to $to"
+                                    from.isNotEmpty() -> "From $from"
+                                    to.isNotEmpty() -> "Through $to"
+                                    else -> "Dates"
+                                }
+                            DateRangeButton(dates, filter.from, filter.to) { first, last ->
+                                from = first?.toString().orEmpty()
+                                to = last?.toString().orEmpty()
                             }
                             if (hideVoided || listed?.lines?.any { it is Payment && it.struck } == true) {
                                 val says = if (hideVoided) "Show what didn't happen" else "Hide what didn't happen"

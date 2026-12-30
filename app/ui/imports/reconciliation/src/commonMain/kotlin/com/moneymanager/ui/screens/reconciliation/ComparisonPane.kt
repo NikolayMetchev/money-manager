@@ -33,6 +33,7 @@ import com.moneymanager.presenter.imports.ComparisonFilesRef
 import com.moneymanager.presenter.imports.SourceRef
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.ui.components.Asking
+import com.moneymanager.ui.components.DateRangeButton
 import com.moneymanager.ui.components.DetailPage
 import com.moneymanager.ui.components.FilterBar
 import com.moneymanager.ui.components.Folded
@@ -142,7 +143,8 @@ private fun PaneScope.Comparison(
             ) {
                 PickerButton("Account", { query -> picks(query, page.accounts) { onFilter(filter.copy(account = it)) } })
                 PickerButton("Asset", { query -> picks(query, page.assets) { onFilter(filter.copy(asset = it)) } })
-                PickerButton("Date or amount", { typed -> boundRows(filter, typed, onFilter) })
+                DateRangeButton("Date", filter.from, filter.to) { from, to -> onFilter(filter.copy(from = from, to = to)) }
+                PickerButton("Amount", { typed -> amountRows(filter, typed, onFilter) })
             }
         }
         if (choosing.ticked.isNotEmpty()) {
