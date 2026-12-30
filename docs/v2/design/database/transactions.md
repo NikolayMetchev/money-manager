@@ -28,13 +28,24 @@ Three sentences carry the whole design:
 
 ## Schema
 
+The matcher can produce a movement from an account or asset name before it has a ledger ID for that name. A leg stores
+the movement's text so it can be rebuilt and queried without creating a ledger entity merely to satisfy a foreign key.
+When the matcher supplies IDs, the writer stores them in `leg_account` and `leg_asset`. Reads use those links to identify
+resolved movements and fall back to the stored text for unresolved ones, including Unidentified.
+
+The foreign keys protect resolved links. SQLite also allows an unlinked name and does not check that stored text agrees
+with a linked entity's current name. Account queries use separate paths for linked and unlinked legs. Asset filters that
+combine the ID and text into one key cannot use an index on either column to look up that key.
+
 ```mermaid
 erDiagram
     ledger_transaction ||--|{ leg : "has 2 or more"
     ledger_transaction ||--o| void_transaction : "did not happen"
     leg ||--o{ sub_leg : "is explained by"
-    account ||--o{ leg : "changes by"
-    asset ||--o{ leg : "is measured in"
+    leg ||--o| leg_account : "has an account link"
+    leg ||--o| leg_asset : "has an asset link"
+    account ||--o{ leg_account : "identifies"
+    asset ||--o{ leg_asset : "identifies"
 
     ledger_transaction {
         INTEGER id PK
@@ -46,14 +57,20 @@ erDiagram
     leg {
         INTEGER id PK
         INTEGER transaction_id FK
-        INTEGER position
-        INTEGER account_id FK
-        INTEGER asset_id FK
+        TEXT account
+        TEXT asset
         TEXT amount "signed"
         TEXT event_date
         INTEGER timestamp
         INTEGER date_only
-        TEXT description
+    }
+    leg_account {
+        INTEGER leg_id PK, FK
+        INTEGER account_id FK
+    }
+    leg_asset {
+        INTEGER leg_id PK, FK
+        INTEGER asset_id FK
     }
     sub_leg {
         INTEGER id PK
@@ -78,32 +95,31 @@ CREATE TABLE ledger_transaction (
     description TEXT NOT NULL
 );
 
--- One account's balance changing in one asset. amount is a signed decimal string in units of 10^-18 of the asset:
--- positive into the account, negative out of it. position orders the legs for display. The date and description are what
--- the account's own statement says, else what the others that name the amount say, else the transaction's.
---
--- event_date is the date that the source wrote, in its own time zone, so it can't be worked out from timestamp. timestamp
--- orders a day, and is the start of the day in UTC when date_only says that nobody gave a time.
 CREATE TABLE leg (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    transaction_id INTEGER NOT NULL,
-    position INTEGER NOT NULL,
-    account_id INTEGER NOT NULL,
-    asset_id INTEGER NOT NULL,
-    amount TEXT NOT NULL
-        CHECK ((amount GLOB '[0-9]*' OR amount GLOB '-[1-9]*') AND substr(amount, 2) NOT GLOB '*[^0-9]*'),
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    transaction_id INTEGER NOT NULL REFERENCES ledger_transaction(id) ON DELETE CASCADE,
+    account TEXT NOT NULL,
+    asset TEXT NOT NULL,
+    amount TEXT NOT NULL,
+    -- What the account's own statement says, else the transaction's.
     event_date TEXT NOT NULL,
     timestamp INTEGER NOT NULL,
-    date_only INTEGER NOT NULL CHECK (date_only IN (0, 1)),
-    description TEXT NOT NULL,
-    FOREIGN KEY (transaction_id) REFERENCES ledger_transaction(id) ON DELETE CASCADE,
-    -- RESTRICT: deleting an account must never remove one side of a transaction.
-    FOREIGN KEY (account_id) REFERENCES account(id) ON DELETE RESTRICT,
-    FOREIGN KEY (asset_id) REFERENCES asset(id) ON DELETE RESTRICT,
-    UNIQUE (transaction_id, position)
+    date_only INTEGER NOT NULL CHECK (date_only IN (0, 1))
 );
+CREATE INDEX idx_leg_transaction ON leg(transaction_id);
+CREATE INDEX idx_leg_account ON leg(account, asset);
 
-CREATE INDEX idx_leg_account ON leg(account_id, asset_id, event_date, timestamp);
+CREATE TABLE leg_account (
+    leg_id INTEGER PRIMARY KEY NOT NULL REFERENCES leg(id) ON DELETE CASCADE,
+    account_id INTEGER NOT NULL REFERENCES account(id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_leg_account_entity ON leg_account(account_id);
+
+CREATE TABLE leg_asset (
+    leg_id INTEGER PRIMARY KEY NOT NULL REFERENCES leg(id) ON DELETE CASCADE,
+    asset_id INTEGER NOT NULL REFERENCES asset(id) ON DELETE RESTRICT
+);
+CREATE INDEX idx_leg_asset ON leg_asset(asset_id);
 
 -- Part of a leg, explained. amount has the leg's asset and the leg's sign convention. There is deliberately no account
 -- or asset column: a sub-leg is not a movement.
@@ -352,12 +368,15 @@ Solid lines join legs. Dotted lines join sub-legs to the leg they explain.
 Every leg that counts, for balances and running balances:
 
 ```sql
-SELECT leg.id, leg.account_id, leg.asset_id, leg.amount, leg.event_date, leg.timestamp
+SELECT leg.id, leg.account, leg.asset, leg_account.account_id, leg_asset.asset_id,
+       leg.amount, leg.event_date, leg.timestamp
 FROM leg
+LEFT JOIN leg_account ON leg_account.leg_id = leg.id
+LEFT JOIN leg_asset ON leg_asset.leg_id = leg.id
 WHERE NOT EXISTS (
     SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = leg.transaction_id
 )
-ORDER BY leg.event_date, leg.timestamp, leg.transaction_id, leg.position;
+ORDER BY leg.event_date, leg.timestamp, leg.transaction_id, leg.id;
 ```
 
 The amounts are added up in Kotlin, as SQLite cannot add decimal strings exactly.
