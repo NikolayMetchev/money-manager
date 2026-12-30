@@ -25,7 +25,8 @@ class ToDoScreens(
     /** Reads and downloads what a question asks about. Without it those are answered in Sources. */
     private val runs: Runs? = null,
 ) : Screens {
-    override fun list(place: Place): PaneContent? = if (place == Place.TO_DO) ({ ToDoListPane(pages, saves, account = null) }) else null
+    override fun list(place: Place): PaneContent? =
+        if (place == Place.TO_DO) ({ ToDoListPane(pages, saves, account = null, runs = runs) }) else null
 
     override fun page(ref: PageRef): PaneContent? =
         when (ref) {

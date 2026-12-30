@@ -4,6 +4,7 @@ import com.moneymanager.database.Ledger
 import com.moneymanager.database.repository.repositories
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.importdirectory.Change
 import com.moneymanager.importengineapi.Edit
 import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importengineapi.Setting
@@ -73,6 +74,11 @@ class PeoplePages internal constructor(
         person: Long,
         account: Long,
     ): SaveOutcome<Preview> = save(Edit.AddFacts(account, listOf(TypedFact.Owner(person))))
+
+    suspend fun reviewOwnership(
+        person: Long,
+        account: Long,
+    ): Change = saving.review(request(Edit.AddFacts(account, listOf(TypedFact.Owner(person)))))
 
     /** Those that [person] can be merged with. */
     suspend fun others(person: Long): List<Option> =

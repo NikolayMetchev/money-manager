@@ -2,6 +2,7 @@ package com.moneymanager.ui.screens.settings
 
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.core.Place
+import com.moneymanager.presenter.imports.Runs
 import com.moneymanager.presenter.setup.AssetPageRef
 import com.moneymanager.presenter.setup.CategoryRef
 import com.moneymanager.presenter.setup.ConnectionRef
@@ -26,13 +27,14 @@ class SetupScreens(
     private val outside: SetupOutside? = null,
     /** Tells when what the list says of the device may have changed without anything being saved. */
     private val deviceChanges: Flow<Any> = emptyFlow(),
+    private val runs: Runs? = null,
 ) : Screens {
     override fun list(place: Place): PaneContent? = if (place == Place.SET_UP) ({ HomePane(pages, onWizard, deviceChanges) }) else null
 
     override fun page(ref: PageRef): PaneContent? =
         when (ref) {
             is SetupRef -> setupPage(ref.page)
-            is PersonRef -> ({ PersonPane(pages, evidence, ref) })
+            is PersonRef -> ({ PersonPane(pages, evidence, ref, runs) })
             is AssetPageRef -> ({ AssetPane(pages, evidence, ref) })
             is CategoryRef -> ({ CategoryPane(pages, ref) })
             is LocationRef -> ({ LocationPane(pages, ref) })

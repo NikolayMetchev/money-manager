@@ -1,6 +1,7 @@
 package com.moneymanager.ui.screens.accounts
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,6 +18,9 @@ import com.moneymanager.presenter.accounts.PatternExamples
 import com.moneymanager.presenter.accounts.examples
 import com.moneymanager.presenter.accounts.holder
 import com.moneymanager.presenter.accounts.move
+import com.moneymanager.presenter.accounts.reviewOwner
+import com.moneymanager.presenter.imports.RunState
+import com.moneymanager.presenter.imports.Runs
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.parts.Preview
 import com.moneymanager.presenter.parts.SaveOutcome
@@ -70,10 +74,21 @@ internal fun PaneScope.AccountDialog(
     page: AccountPage,
     dialog: Dialog,
     asking: Asking,
+    runs: Runs,
     onClose: () -> Unit,
 ) {
     val result by read(pages, dialog) { pages.choices() }
     val choices = (result as? PageRead.Ready)?.value ?: return
+    val run by runs.state.collectAsState()
+    val canReview = run !is RunState.Working
+
+    fun prepareOwnerReport(
+        name: String,
+        fact: TypedFact,
+    ) {
+        onClose()
+        runs.review("Add $name as an owner of ${page.title}") { pages.reviewOwner(page.account, fact) }
+    }
 
     fun submit(request: suspend () -> SaveOutcome<Preview>) {
         onClose()
@@ -85,7 +100,7 @@ internal fun PaneScope.AccountDialog(
         }
 
         Dialog.OWNER -> {
-            OwnerDialog(choices, onClose) { fact -> submit { pages.addFact(page.account, fact) } }
+            OwnerDialog(choices, canReview, onClose, ::prepareOwnerReport)
         }
 
         Dialog.WORTH -> {
@@ -93,7 +108,7 @@ internal fun PaneScope.AccountDialog(
         }
 
         Dialog.ADD_FACT -> {
-            AddFactDialog(pages, page, choices, onClose, ::submit)
+            AddFactDialog(pages, page, choices, canReview, ::prepareOwnerReport, onClose, ::submit)
         }
     }
 }
@@ -115,14 +130,20 @@ private fun RenameDialog(
 @Composable
 private fun OwnerDialog(
     choices: Choices,
+    ready: Boolean,
     onClose: () -> Unit,
-    onOwner: (TypedFact) -> Unit,
+    onOwner: (String, TypedFact) -> Unit,
 ) {
     var person by remember { mutableStateOf<Choice?>(null) }
     var newName by remember { mutableStateOf("") }
     val fact = person?.let { TypedFact.Owner(it.id) } ?: newName.trim().takeIf { it.isNotEmpty() }?.let(TypedFact::NewOwner)
     AppDialog("Whose is it?", onDismiss = onClose) {
-        Form(PageAction("Save", fact != null, writes = true) { fact?.let(onOwner) }, onClose) {
+        Form(
+            PageAction("Prepare report", ready && fact != null, writes = true) {
+                fact?.let { onOwner(person?.name ?: newName.trim(), it) }
+            },
+            onClose,
+        ) {
             ChoicePicker("Person", choices.people, person, { person = it }, none = "Somebody new")
             if (person == null) TextInput(newName, { newName = it }, "Name of a new person")
         }
@@ -163,6 +184,8 @@ private fun PaneScope.AddFactDialog(
     pages: AccountsPages,
     page: AccountPage,
     choices: Choices,
+    canReview: Boolean,
+    reviewOwner: (String, TypedFact) -> Unit,
     onClose: () -> Unit,
     submit: (suspend () -> SaveOutcome<Preview>) -> Unit,
 ) {
@@ -175,12 +198,24 @@ private fun PaneScope.AddFactDialog(
     val shown = (examples as? PageRead.Ready)?.value?.takeIf { typed.isNotEmpty() } ?: PatternExamples()
     val account = page.account
     val request = kind.request(pages, account, fields, choice)
+    val owner = kind == FactKind.OWNER
     AppDialog("Add to ${page.title}", onDismiss = onClose) {
         val number = request?.number.takeIf { kind == FactKind.BANK || kind == FactKind.IBAN }
         val held by read(pages, number) { number?.let { pages.holder(account, it) } }
         val holder = (held as? PageRead.Ready)?.value?.takeIf { number != null }
         val ready = request != null && holder == null && shown.problem == null
-        Form(PageAction("Add", ready, writes = true) { request?.save?.let(submit) }, onClose) {
+        Form(
+            PageAction(if (owner) "Prepare report" else "Add", ready && (!owner || canReview), writes = true) {
+                if (owner) {
+                    val name = choice?.name ?: fields.first().trim()
+                    val fact = choice?.let { TypedFact.Owner(it.id) } ?: TypedFact.NewOwner(name)
+                    reviewOwner(name, fact)
+                } else {
+                    request?.save?.let(submit)
+                }
+            },
+            onClose,
+        ) {
             Picker(
                 "What",
                 kind.label,
