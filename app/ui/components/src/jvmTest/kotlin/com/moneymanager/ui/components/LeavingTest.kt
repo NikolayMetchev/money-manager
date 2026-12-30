@@ -126,4 +126,17 @@ class LeavingTest {
             click("Go on without it")
             assertTrue(answerOf(settled))
         }
+
+    @Test
+    fun `changes that await review are kept by staying and dropped by leaving`() =
+        scene {
+            leaving.hasPendingReviews = { true }
+            val stayed = settling()
+            click("Stay")
+            assertFalse(answerOf(stayed))
+
+            val left = settling()
+            click("Leave and discard")
+            assertTrue(answerOf(left))
+        }
 }

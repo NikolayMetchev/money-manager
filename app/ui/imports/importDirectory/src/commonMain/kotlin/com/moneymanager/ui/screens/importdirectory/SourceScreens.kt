@@ -12,6 +12,7 @@ import com.moneymanager.presenter.imports.ComparisonFilesRef
 import com.moneymanager.presenter.imports.CoverageRef
 import com.moneymanager.presenter.imports.FolderRef
 import com.moneymanager.presenter.imports.ReportRef
+import com.moneymanager.presenter.imports.ReviewRef
 import com.moneymanager.presenter.imports.Runs
 import com.moneymanager.presenter.imports.SourceFilter
 import com.moneymanager.presenter.imports.SourcePages
@@ -59,6 +60,7 @@ class SourceScreens(
             is FolderRef -> ({ FolderPageContent(pages, runs, ref) })
             is ComparisonFilesRef -> ({ ComparisonFilesPage(pages, ref) })
             is ReportRef -> ({ ReportPage(runs, vault) })
+            is ReviewRef -> ({ ReportPage(runs, vault, ref) })
             is CoverageRef -> ({ CoveragePage(pages, runs, vault) })
             is TypeFolderPayRef -> ({ FolderPayPage(ref) })
             is TypingRef -> ({ TypingPage(pages, runs, ref) })

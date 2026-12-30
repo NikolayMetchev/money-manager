@@ -19,6 +19,7 @@ import com.moneymanager.presenter.imports.MERGE_LABEL
 import com.moneymanager.presenter.imports.ReportRow
 import com.moneymanager.presenter.imports.ReportSection
 import com.moneymanager.presenter.imports.ReportView
+import com.moneymanager.presenter.imports.ReviewRef
 import com.moneymanager.presenter.imports.RunState
 import com.moneymanager.presenter.imports.Runs
 import com.moneymanager.presenter.imports.SourceRef
@@ -52,25 +53,47 @@ private const val MOST_ROWS = 100
 internal fun PaneScope.ReportPage(
     runs: Runs,
     vault: CredentialVault,
+    review: ReviewRef? = null,
 ) {
-    val state by runs.state.collectAsState()
+    val entry =
+        if (review == null) {
+            null
+        } else {
+            runs.reviews.entries
+                .collectAsState()
+                .value[review]
+        }
+    val state = if (review == null) runs.state.collectAsState().value else entry?.state ?: RunState.Idle
     CredentialsPrompt(vault)
     PageColumn {
         when (val run = state) {
             RunState.Idle -> {
                 PageHeading("What this will do", back = back)
-                Empty("Nothing is being added")
+                Empty(if (review == null) "Nothing is being added" else "This review is no longer waiting")
             }
 
             is RunState.Working -> {
                 PageHeading("What this will do", back = back)
                 val detail = run.detail.takeUnless { it.isEmpty() || it == run.what }
-                WorkingOut(what = listOfNotNull(run.what, detail).joinToString(": "), done = run.done, stop = run.stop)
+                WorkingOut(
+                    what = listOfNotNull(run.what, detail).joinToString(": "),
+                    done = run.done,
+                    stop = run.stop,
+                )
             }
 
             is RunState.Message -> {
-                PageHeading("Sources", back = back)
+                PageHeading(entry?.title ?: "Sources", back = back)
                 Verdict(if (run.failed) Standing.DIFFERS else Standing.AGREES, run.says)
+                if (review != null) {
+                    if (run.failed) entry?.retry?.let { TextAction(it) }
+                    TextAction(
+                        PageAction("Discard") {
+                            runs.reviews.discard(review)
+                            close()
+                        },
+                    )
+                }
             }
 
             is RunState.Shown -> {

@@ -44,12 +44,15 @@ import com.moneymanager.importer.requireSaved
 import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.imports.RunState
+import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.todo.ToDoPages
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
 import com.moneymanager.test.database.onTestDevice
+import com.moneymanager.test.di.unlockedVault
 import com.moneymanager.test.di.withTestGraph
 import com.moneymanager.ui.foundation.AppFrame
+import com.moneymanager.ui.screens.importdirectory.SourceScreens
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -177,6 +180,28 @@ class ToDoScreensTest {
     }
 
     @Test
+    fun `a review that failed is listed and can be discarded`() {
+        runBlocking {
+            withTestGraph(NOW) {
+                val pages = toDo
+                val sourceScreens = SourceScreens(sources, runs, unlockedVault())
+                runs.reviews.prepareEdit("Change the owner", { SaveOutcome.Refused("It is locked") }, {})
+                runComposeUiTest {
+                    setContent { AppFrame(listOf(ToDoScreens(pages, toDoSaves, runs), sourceScreens), Place.TO_DO) }
+                    waitForText("It is locked")
+                    onAllNodesWithText("Change the owner").onFirst().performClick()
+                    waitForText("Prepare again")
+                    onNodeWithText("Discard").performClick()
+                    waitUntil(timeoutMillis = 30_000) {
+                        runs.reviews.entries.value
+                            .isEmpty()
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun `choosing an account prepares a report before applying the answer`() {
         runBlocking {
             withTestGraph(NOW) { database ->
@@ -192,15 +217,24 @@ class ToDoScreensTest {
                     onNodeWithText("Revolut").performClick()
                     scrollTo("Continue")
                     onNodeWithText("Continue").performClick()
-                    waitUntil(timeoutMillis = 30_000) { runs.state.value !is RunState.Working }
+                    waitUntil(timeoutMillis = 30_000) {
+                        runs.reviews.entries.value.values
+                            .singleOrNull()
+                            ?.state is RunState.Shown
+                    }
                 }
-                val report = assertNotNull(runs.state.value as? RunState.Shown, runs.state.value.toString()).view
+                val report =
+                    (
+                        runs.reviews.entries.value.values
+                            .single()
+                            .state as RunState.Shown
+                    ).view
                 val payments = report.sections.filter { it.key in setOf("added", "changed") }.flatMap { it.rows }
                 assertTrue(payments.any { "Revolut" in it.about }, report.toString())
                 val before = pages.list(emptySet()).groups.flatMap { it.lines }
                 assertTrue(before.any { it.title == question })
                 assertNotNull(report.confirm).run()
-                runs.state.first { it !is RunState.Working }
+                runs.reviews.entries.first { it.values.single().applied }
                 val after = pages.list(emptySet()).groups.flatMap { it.lines }
                 assertTrue(after.none { it.title == question })
             }
@@ -227,13 +261,22 @@ class ToDoScreensTest {
                     scrollTo("Give 55 payments to Joint")
                     // It ends up at the very edge of the window, where a touch can miss it.
                     onNodeWithText("Give 55 payments to Joint").performSemanticsAction(SemanticsActions.OnClick)
-                    waitUntil(timeoutMillis = 30_000) { runs.state.value is RunState.Shown }
+                    waitUntil(timeoutMillis = 30_000) {
+                        runs.reviews.entries.value.values
+                            .singleOrNull()
+                            ?.state is RunState.Shown
+                    }
                 }
-                val report = assertNotNull(runs.state.value as? RunState.Shown, runs.state.value.toString()).view
+                val report =
+                    (
+                        runs.reviews.entries.value.values
+                            .single()
+                            .state as RunState.Shown
+                    ).view
                 val before = pages.list(emptySet()).groups.flatMap { it.lines }
                 assertTrue(before.any { it.title == question })
                 assertNotNull(report.confirm).run()
-                runs.state.first { it !is RunState.Working }
+                runs.reviews.entries.first { it.values.single().applied }
                 val after = pages.list(emptySet()).groups.flatMap { it.lines }
                 assertTrue(after.none { it.title == question })
             }

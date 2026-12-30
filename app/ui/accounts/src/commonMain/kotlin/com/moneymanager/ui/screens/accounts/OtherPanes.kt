@@ -163,8 +163,9 @@ internal fun PaneScope.MergePane(
                 Form(
                     PageAction("Merge", !background.busy, writes = true) {
                         val title = "Merge ${merging.other.name} into ${merging.survivor.name}"
+                        val name = shown
                         background.ask(onSaved = { mergedInto = merging.survivor.id }, title = title) {
-                            pages.merge(merging.survivor, merging.other, shown)
+                            pages.merge(merging.survivor, merging.other, name)
                         }
                     },
                     onCancel = ::close,

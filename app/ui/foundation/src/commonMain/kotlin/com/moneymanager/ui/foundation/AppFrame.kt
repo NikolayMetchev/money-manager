@@ -48,6 +48,7 @@ import com.moneymanager.tasks.TaskManager
 import com.moneymanager.ui.components.MoneyTheme
 import com.moneymanager.ui.components.PageColumn
 import com.moneymanager.ui.components.PageHeading
+import com.moneymanager.ui.components.QueueEdit
 import com.moneymanager.ui.components.Rule
 import com.moneymanager.ui.components.SystemBack
 import com.moneymanager.ui.components.Theme
@@ -81,6 +82,7 @@ fun AppFrame(
     onOpen: (Place) -> Unit = {},
     drops: @Composable (show: (PageRef) -> Unit) -> Modifier = { Modifier },
     required: RequiredPlace? = null,
+    queueEdit: QueueEdit? = null,
 ) {
     var navigation by remember(opensWith) { mutableStateOf(Navigation(Location(opensWith))) }
     var more by remember { mutableStateOf(false) }
@@ -90,11 +92,24 @@ fun AppFrame(
     val everyone = (peopleRead as? PageRead.Ready)?.value.orEmpty()
     var chosenPeople by remember { mutableStateOf(rememberedPeople) }
     val filter = filteredPeople(chosenPeople, everyone)
-    val counts by key(revision, filter) {
+    val ledgerCounts by key(revision, filter) {
         readPage {
             screens.fold(emptyMap<Place, Int>()) { counts, part -> counts + part.counts(filter) }
         }
     }
+    val pendingCounts = mutableMapOf<Place, Int>()
+    for (place in Place.entries) {
+        for (screen in screens) {
+            pendingCounts[place] = (pendingCounts[place] ?: 0) + screen.pendingCount(place)
+        }
+    }
+    val readCounts = ledgerCounts
+    val counts =
+        if (readCounts is PageRead.Ready) {
+            PageRead.Ready(pendingCounts.mapValues { [place, pending] -> (readCounts.value[place] ?: 0) + pending })
+        } else {
+            readCounts
+        }
     val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
 
@@ -193,7 +208,7 @@ fun AppFrame(
         }
         // What is dropped is shown beside the list of the place where one is, and going back returns there.
         val dropped = if (required == null) drops { ref -> moveTo(navigation.open(navigation.current.opened(0, ref))) } else Modifier
-        val asking = tasks?.takeIf { required == null }?.let { rememberBackgroundAsking(it) }
+        val asking = tasks?.takeIf { required == null }?.let { rememberBackgroundAsking(it, queueEdit) }
         CompositionLocalProvider(LocalBackgroundAsking provides asking) {
             Surface(
                 Modifier

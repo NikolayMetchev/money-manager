@@ -20,6 +20,8 @@ class Leaving {
     /** Those of the database that is open. */
     var queues: SaveQueues? = null
 
+    var hasPendingReviews: () -> Boolean = { false }
+
     private class Waiting(
         val queues: SaveQueues,
     ) {
@@ -29,11 +31,24 @@ class Leaving {
     }
 
     private var waiting by mutableStateOf<Waiting?>(null)
+    private var leavingReviews by mutableStateOf<CompletableDeferred<Boolean>?>(null)
 
     /** Whether to go on: at once when nothing is being saved. False too while this is already being asked. */
     suspend fun settle(): Boolean {
+        if (waiting != null || leavingReviews != null) return false
+        if (!settleSaves()) return false
+        if (!hasPendingReviews()) return true
+        val reply = CompletableDeferred<Boolean>()
+        leavingReviews = reply
+        return try {
+            reply.await()
+        } finally {
+            leavingReviews = null
+        }
+    }
+
+    private suspend fun settleSaves(): Boolean {
         val queues = queues?.takeIf { it.now().busy } ?: return true
-        if (waiting != null) return false
         val asked = Waiting(queues)
         waiting = asked
         return try {
@@ -46,6 +61,14 @@ class Leaving {
     /** What is shown while [settle] waits. */
     @Composable
     fun Question() {
+        leavingReviews?.let { reply ->
+            AskDialog(
+                "Changes await review",
+                listOf("Leaving now discards the changes waiting in To do."),
+                PageAction("Leave and discard") { reply.complete(true) },
+                PageAction("Stay") { reply.complete(false) },
+            )
+        }
         val asked = waiting ?: return
         val pending by remember(asked) { asked.queues.changes() }.collectAsState(asked.queues.now())
         var accepted by remember(asked) { mutableStateOf(emptySet<Refusal>()) }

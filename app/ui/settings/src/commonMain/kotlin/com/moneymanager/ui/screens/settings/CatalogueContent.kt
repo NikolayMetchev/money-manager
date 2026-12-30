@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.moneymanager.coroutines.runCatchingCancellable
 import com.moneymanager.domain.model.CatalogueKind
-import com.moneymanager.presenter.imports.ReportRef
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.setup.CatalogueLine
 import com.moneymanager.presenter.setup.CataloguePage
@@ -133,8 +132,7 @@ internal fun PaneScope.CataloguePane(
             pages,
             outside?.let { out ->
                 { line ->
-                    out.review { pages.review(line) }
-                    open(ReportRef)
+                    open(out.review("Add ${line.name} from the catalogue") { pages.review(line) })
                 }
             },
         )

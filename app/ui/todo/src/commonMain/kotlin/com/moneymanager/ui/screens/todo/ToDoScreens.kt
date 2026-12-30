@@ -1,11 +1,13 @@
 package com.moneymanager.ui.screens.todo
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.moneymanager.presenter.core.AccountQuestionsRef
 import com.moneymanager.presenter.core.NotCountedRef
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.core.Place
+import com.moneymanager.presenter.imports.RunState
 import com.moneymanager.presenter.imports.Runs
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.todo.QuestionPageRef
@@ -37,6 +39,15 @@ class ToDoScreens(
         }
 
     override suspend fun counts(people: Set<Long>): Map<Place, Int> = mapOf(Place.TO_DO to pages.number(people))
+
+    @Composable
+    override fun pendingCount(place: Place): Int {
+        if (place != Place.TO_DO || runs == null) return 0
+        val reviews by runs.reviews.entries.collectAsState()
+        val latest by runs.state.collectAsState()
+        val sourceReport = (latest as? RunState.Shown)?.view?.confirm
+        return reviews.count { !it.value.applied } + if (sourceReport == null) 0 else 1
+    }
 
     /** [other] with the question of a transaction added to its page, as it is shown where it belongs. */
     fun extras(other: TransactionExtras): TransactionExtras =

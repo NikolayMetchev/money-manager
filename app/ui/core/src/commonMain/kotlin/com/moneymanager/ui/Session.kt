@@ -45,6 +45,7 @@ import com.moneymanager.ui.screens.wizard.WizardContent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZoneContext
@@ -163,6 +164,7 @@ class Session internal constructor(
     private suspend fun leaveProblem(): String? =
         when {
             tasks.tasks.value.any { it.isRunning } -> "Wait for what is running to finish, or stop it"
+            hasPendingReviews() -> "Review pending changes in To do before switching databases"
             !app.settle() -> "Something is still being saved"
             else -> null
         }
@@ -172,6 +174,16 @@ class Session internal constructor(
 
     internal val changes: Flow<String> = ledger.marks()
     internal val rememberedPeople get() = remembered[OWNER_FILTER]
+
+    internal val queueEdit = pages.runs.reviews::prepareEdit
+
+    internal fun hasPendingReviews(): Boolean =
+        pages.runs.reviews.entries.value
+            .any { !it.value.applied }
+
+    fun pendingReviews(): Flow<Boolean> =
+        pages.runs.reviews.entries
+            .map { all -> all.any { !it.value.applied } }
 
     internal fun changeOf(task: Long): Long? = pages.runs.changeOf(task)
 

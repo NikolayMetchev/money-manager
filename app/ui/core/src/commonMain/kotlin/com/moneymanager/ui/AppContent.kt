@@ -89,6 +89,7 @@ private fun Content(
     val files = app.platform.files()
     val open = session?.takeIf { it.ledger === ledger }
     app.leaving.queues = session?.saves
+    app.leaving.hasPendingReviews = { open?.hasPendingReviews() == true }
     CompositionLocalProvider(LocalVaultChooser provides files.chooseVault) {
         when {
             !everOpened -> {
@@ -188,6 +189,7 @@ private fun OpenDatabase(
                 onOpen = session::opened,
                 drops = { show -> outside(session, show) },
                 required = required,
+                queueEdit = session.queueEdit,
             )
         }
     }

@@ -9,7 +9,6 @@ import androidx.compose.runtime.setValue
 import com.moneymanager.compose.filepicker.rememberFilePicker
 import com.moneymanager.compose.filepicker.rememberFileSaver
 import com.moneymanager.importer.NamesExport
-import com.moneymanager.presenter.imports.ReportRef
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.setup.NAMES_FILE
 import com.moneymanager.presenter.setup.SetupPages
@@ -30,8 +29,7 @@ internal fun PaneScope.NamesActions(
     val picker =
         rememberFilePicker(listOf("application/json", "*/*")) { picked ->
             if (picked != null && outside != null) {
-                outside.review { pages.names.add(picked.content) }
-                open(ReportRef)
+                open(outside.review("Add names") { pages.names.add(picked.content) })
             }
         }
     TextAction(PageAction("Take names to another database") { scope.launch { export = pages.names.export() } })

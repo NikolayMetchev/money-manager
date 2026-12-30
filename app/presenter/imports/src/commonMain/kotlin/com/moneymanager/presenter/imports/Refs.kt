@@ -42,3 +42,8 @@ data class TypeFolderPayRef(
 data class FolderRef(
     val folder: Long,
 ) : PageRef
+
+/** A background edit's own report in To do. */
+data class ReviewRef(
+    val id: Long,
+) : PageRef
