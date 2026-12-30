@@ -21,11 +21,14 @@ import com.moneymanager.domain.model.Standing
 import com.moneymanager.domain.model.TransactionIdentifier
 import com.moneymanager.importengineapi.FileBatch
 import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.observationmatcher.Decided
 import com.moneymanager.observationmatcher.Line
 import com.moneymanager.observationmatcher.Movement
+import com.moneymanager.observationmatcher.Named
 import com.moneymanager.observationmatcher.Record
 import com.moneymanager.observationmatcher.SuggestionKind
 import com.moneymanager.observationmatcher.UNIDENTIFIED
+import com.moneymanager.observationmatcher.Word
 import com.moneymanager.observationmatcher.match
 import com.moneymanager.observationmatcher.matchAll
 import com.moneymanager.test.database.read.testReads
@@ -222,6 +225,21 @@ class LaterStepsTest {
     }
 
     @Test
+    fun `a person saying where the money went outweighs a payer by the holder's own name`() {
+        val bank = record("bank", 1, own = "Saver" to "-200", claim = UNIDENTIFIED to "200")
+        val stranger = record("current", 2, own = "Current" to "200", claim = "Jo Bloggs" to "-200").claimingAPerson()
+        val current = stranger.claimingOwnAccount()
+        val answered = bank.claimSaidToBe("Current")
+        assertEquals(setOf(setOf(1L, 2L)), ids(match(listOf(answered, current))))
+        // Before the person said so, nothing tells the two apart from two payments.
+        assertEquals(setOf(setOf(1L), setOf(2L)), ids(match(listOf(bank, current))))
+        // Nor does it hold for a payer that isn't the holder's, or whose statement we have.
+        assertEquals(setOf(setOf(1L), setOf(2L)), ids(match(listOf(answered, stranger))))
+        val statement = record("other", 3, own = "Jo Bloggs" to "-5", claim = "Shop" to "5")
+        assertEquals(setOf(setOf(1L), setOf(2L), setOf(3L)), ids(match(listOf(answered, current, statement))))
+    }
+
+    @Test
     fun `two halves of an exchange in two files are joined`() {
         val pounds = half("gbp", 1, "GBP", "-10", "2026-12-07T10:00:00Z")
         val euros = half("eur", 2, "EUR", "11.50", "2026-12-07T10:00:02Z")
@@ -296,6 +314,17 @@ class LaterStepsTest {
 
     private fun Record.claimingOwnAccount() =
         copy(lines = lines.map { if (it.standing == Standing.Claimed) it.copy(namesOwnAccount = true) else it })
+
+    private fun Record.claimingAPerson() =
+        copy(lines = lines.map { if (it.standing == Standing.Claimed) it.copy(namesOwner = true) else it })
+
+    private fun Record.claimSaidToBe(account: String) =
+        copy(
+            lines =
+                lines.map {
+                    if (it.standing == Standing.Claimed) it.copy(accountCorrection = Decided(Named(9, account), Word(1, 1))) else it
+                },
+        )
 
     private fun ids(groups: List<List<Record>>) = groups.map { group -> group.map { it.id }.toSet() }.toSet()
 

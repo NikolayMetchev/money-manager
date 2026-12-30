@@ -80,6 +80,10 @@ Two more conditions apply:
   statement never lists. If a bank pays 200 pounds to a wallet whose export lists only coins, and the wallet's cash account
   received 200 pounds from nobody it names, they are one payment. That holds too if the bank calls the wallet's company a
   person, as the wallet is ours.
+- **Step 6, a person says where the money went.** A person says that a bank's payment went to the current account. The
+  current account's statement says the money came from one of its holder's own accounts, and we have no statement of that
+  one. They are one payment: banks give the holder's own name, or one account under two numbers, so that name doesn't say it
+  was somewhere else. Without this the current account would receive the money twice.
 - **Steps 5 to 7, overlapping files.** What step 2 joined is one record of the payment for the later steps, so a payment that
   two statements list can be met like one that is listed once.
 
