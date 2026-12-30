@@ -169,7 +169,8 @@ one change:
   where the money went.
 - **Some payments of a name can be given to an account on their own,** by ticking them, and the others stay in the question.
   Payments with something in common are ticked together: those paid from one account, or whose amounts another account has on
-  the same day. It is open at first where the name is a person's, who often has more than one account.
+  the same day. It is open at first where the name is a person's, who often has more than one account. Giving them is worked
+  out in the background and shown as a [report](sources.md), which saves it.
 - **"One that isn't in the app"** asks for a name, and makes an account that has the card.
 - **For one payment only,** the account or the asset is changed in its [form](transactions.md). That is no answer to this
   question, which stays for the others.

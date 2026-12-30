@@ -117,6 +117,11 @@ private fun PaneScope.Question(
     val small = Theme.smallScreen
     val shown = page.said.map { it.transaction }
     val reviewing = runs?.state?.collectAsState()?.value is RunState.Working
+    // What goes further than the page is worked out in the background, and saved from its report.
+    val review = { answer: Answer, to: Runs ->
+        to.review("${page.title} ${answer.label}") { pages.review(answer) }
+        open(ReportRef)
+    }
     // What needs no preview is saved while the next question is already there.
     val save = { answer: Answer, transactions: List<Long?> ->
         if (answer.showFirst) {
@@ -141,8 +146,8 @@ private fun PaneScope.Question(
         // What is given stays on the page, whose other payments are still asked about.
         page.split?.let { split ->
             item("split") {
-                SplitPayments(pages, page, split, asking.busy) { answer, transactions ->
-                    asking.ask(onSaved = {}) { pages.answer(answer, transactions) }
+                SplitPayments(pages, page, split, asking.busy || reviewing) { answer, transactions ->
+                    if (runs != null) review(answer, runs) else asking.ask(onSaved = {}) { pages.answer(answer, transactions) }
                 }
             }
         }
@@ -168,8 +173,7 @@ private fun PaneScope.Question(
                     ) {
                         val picked = answer ?: return@PageAction
                         if (needsReview && runs != null) {
-                            runs.review("${page.title} ${picked.label}") { pages.review(picked) }
-                            open(ReportRef)
+                            review(picked, runs)
                             return@PageAction
                         }
                         save(picked, shown)
