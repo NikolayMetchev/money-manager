@@ -2,9 +2,11 @@ package com.moneymanager
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -19,6 +21,7 @@ import co.touchlab.kermit.Logger
 import com.moneymanager.csvimporter.FileReading
 import com.moneymanager.csvimporter.SourceFile
 import com.moneymanager.csvimporter.readFile
+import com.moneymanager.database.Ledger
 import com.moneymanager.database.LedgerOpenException
 import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.Fact
@@ -109,7 +112,8 @@ private suspend fun run(
                     is FileReading.Several -> error("$name fits ${reading.strategies.joinToString()}")
                 }
             }.distinctBy { it.batch.source }
-    val app = desktopApp(scope)
+    val switching = DatabaseSwitchSplash()
+    val app = desktopApp(scope, switching)
     // Open what we can while the splash is visible. Anything else is chosen in the main window.
     splash?.showStatus("Opening database…")
     val steps = Steps { splash?.showStatus(it.detail) }
@@ -145,7 +149,10 @@ private suspend fun run(
         logger.i { "Money Manager started" }
         splash?.showStatus("Starting the main window…")
         val scale = displayScale()
-        application(exitProcessOnExit = false) { MainWindow(app, start, scale, splash) }
+        application(exitProcessOnExit = false) {
+            val current by app.databases.current.collectAsState()
+            key(current) { MainWindow(app, start, current, scale, splash, switching) }
+        }
         // Every save was waited for before the window closed, and what is left is atomic.
         endProcessIfStuck()
     } finally {
@@ -162,16 +169,18 @@ private suspend fun run(
 private fun ApplicationScope.MainWindow(
     app: App,
     start: StartPages,
+    ledger: Ledger?,
     scale: Float,
     splash: StartupSplash?,
+    switching: DatabaseSwitchSplash,
 ) {
-    val ledger by app.databases.current.collectAsState()
     var closing by remember { mutableStateOf<CloseQuestion?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     var closed by remember { mutableStateOf(false) }
     val probe = remember { DesktopStartupProbe.fromEnvironment(onDone = ::exitApplication) }
     val scope = rememberCoroutineScope()
     Window(
+        visible = !switching.opening,
         onCloseRequest = {
             scope.launch {
                 // First, as a save that is waited for is one more change that the cloud hasn't.
@@ -183,6 +192,10 @@ private fun ApplicationScope.MainWindow(
         title = ledger?.let { "$TITLE: ${Path(it.location).name}" } ?: TITLE,
         state = rememberWindowState(width = 1000.dp * scale, height = 700.dp * scale),
     ) {
+        DisposableEffect(window) {
+            switching.window = window
+            onDispose { if (switching.window === window) switching.window = null }
+        }
         Scaled(scale) {
             if (probe != null) {
                 LaunchedEffect(probe) {
@@ -207,7 +220,10 @@ private fun ApplicationScope.MainWindow(
                     AppContent(
                         app,
                         start,
-                        onReady = splash?.let { it::close },
+                        onReady = {
+                            splash?.close()
+                            switching.ready(ledger)
+                        },
                     ) { session, show ->
                         fileDrops { files ->
                             session.add(files)

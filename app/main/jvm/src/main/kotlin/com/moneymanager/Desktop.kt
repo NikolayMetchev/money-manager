@@ -27,9 +27,13 @@ import java.util.Currency
 import java.util.Locale
 
 /** The app on a computer, with what it opens for itself. */
-internal fun desktopApp(scope: CoroutineScope): App {
-    val app =
-        App(desktopPlatform) { beforeReplacing ->
+internal fun desktopApp(
+    scope: CoroutineScope,
+    switching: DatabaseSwitchSplash,
+): App {
+    lateinit var app: App
+    app =
+        App(desktopPlatform { switching.show { app.databases.current.value } }) { beforeReplacing ->
             AppParams(
                 desktopLocalSettings,
                 FileLedgerStore(),
@@ -60,10 +64,10 @@ private fun desktopFolders(vault: CredentialVault): FolderSources {
     )
 }
 
-private val desktopPlatform =
+private fun desktopPlatform(openingSplash: () -> AutoCloseable?) =
     Platform(
         currency = runCatching { Currency.getInstance(Locale.getDefault()).currencyCode }.getOrNull(),
-        openingSplash = { StartupSplash.show(TITLE, "Opening database…") },
+        openingSplash = openingSplash,
         files = {
             DatabaseOutside(
                 chooseFile = { chooseDatabase(save = false) },

@@ -1,10 +1,15 @@
 package com.moneymanager
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.moneymanager.database.Ledger
 import java.awt.BorderLayout
 import java.awt.Dimension
 import java.awt.EventQueue
 import java.awt.Font
 import java.awt.GraphicsEnvironment
+import java.awt.Window
 import javax.swing.BorderFactory
 import javax.swing.JLabel
 import javax.swing.JPanel
@@ -71,5 +76,50 @@ internal class StartupSplash private constructor(
             if (EventQueue.isDispatchThread()) show.run() else EventQueue.invokeAndWait(show)
             return splash
         }
+    }
+}
+
+/** Hands the splash off to the new window, or back to the old one when opening fails. */
+internal class DatabaseSwitchSplash {
+    var window: Window? = null
+
+    var opening by mutableStateOf(false)
+        private set
+
+    private var splash: StartupSplash? = null
+    private var ready: Ledger? = null
+
+    fun show(current: () -> Ledger?): AutoCloseable? {
+        if (GraphicsEnvironment.isHeadless()) return null
+        val previous = current()
+        var previousWindow: Window? = null
+        onEventThread {
+            previousWindow = window
+            previousWindow?.isVisible = false
+            splash = StartupSplash.show(TITLE, "Opening database…")
+            opening = true
+        }
+        return AutoCloseable {
+            onEventThread {
+                opening = false
+                val ledger = current()
+                if (ledger === previous) previousWindow?.isVisible = true
+                if (ledger === previous || ledger === ready) close()
+            }
+        }
+    }
+
+    fun ready(ledger: Ledger?) {
+        ready = ledger
+        if (!opening) close()
+    }
+
+    private fun close() {
+        splash?.close()
+        splash = null
+    }
+
+    private fun onEventThread(action: () -> Unit) {
+        if (EventQueue.isDispatchThread()) action() else EventQueue.invokeAndWait(action)
     }
 }
