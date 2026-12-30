@@ -13,6 +13,7 @@ import com.moneymanager.observationmatcher.accountKeys
 import com.moneymanager.observationmatcher.aloneFits
 import com.moneymanager.observationmatcher.assetKeys
 import com.moneymanager.observationmatcher.claimIsOpen
+import com.moneymanager.observationmatcher.claimYieldsTo
 import com.moneymanager.observationmatcher.claimedBy
 import com.moneymanager.observationmatcher.claimedKeys
 import com.moneymanager.observationmatcher.differenceBetween
@@ -273,7 +274,9 @@ internal class Relations(
         return listOf(was, now).any {
             matchStep(first, second, it.coverage) != null || matchStep(second, first, it.coverage) != null
         } ||
-            aloneFits(first, second) { side -> side.claimIsOpen(was.statements) || side.claimIsOpen(now.statements) }
+            aloneFits(first, second) { side, other ->
+                listOf(was, now).any { side.claimIsOpen(it.statements) || side.claimYieldsTo(other, it.statements) }
+            }
     }
 
     /** Step 5: from a record to what it could be part of, and from that to its parts. */

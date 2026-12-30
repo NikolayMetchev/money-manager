@@ -303,10 +303,23 @@ fun Movement.statementKey() = StatementKey(accountId, if (accountId == null) acc
 /** What the claim says arrived is what [own] says: a fee may have come off on the way. */
 private fun Record.claimSays(own: Movement): Boolean = claim.movement.let { sameAsset(it, own) && it.amount.compareTo(own.amount) == 0 }
 
+/**
+ * A person said that [other]'s money went to, or came from, the account this record is about, and this record calls the
+ * other side by one of its holder's own accounts, of which we have no statement. Banks give the holder's own name, or one
+ * account under two numbers, so that name doesn't gainsay the person.
+ */
+fun Record.claimYieldsTo(
+    other: Record,
+    statements: Set<StatementKey>,
+): Boolean = claim.namesOwnAccount && claim.movement.statementKey() !in statements && other.wasSaidToClaim(own.movement)
+
+private fun Record.wasSaidToClaim(account: Movement): Boolean =
+    claim.accountCorrection != null && claim.decidedVariants.any { sameAccountOrName(it, account) }
+
 fun aloneFits(
     first: Record,
     second: Record,
-    open: (Record) -> Boolean,
+    open: (side: Record, other: Record) -> Boolean,
 ): Boolean {
     if (first.trade || second.trade) return false
     if (first.source == second.source || !recordsFitWindow(first, second)) return false
@@ -319,8 +332,8 @@ fun aloneFits(
     // have their statements.
     val named = first.claim.movement.account != UNIDENTIFIED && second.claim.movement.account != UNIDENTIFIED
     if (named && !sameAccountOrName(first.claim.movement, other) && !sameAccountOrName(second.claim.movement, own)) return false
-    val firstOpen = open(first)
-    val secondOpen = open(second)
+    val firstOpen = open(first, second)
+    val secondOpen = open(second, first)
     return (firstOpen || secondOpen) &&
         (firstOpen || sameAccountOrName(first.claim.movement, other)) &&
         (secondOpen || sameAccountOrName(second.claim.movement, own))
@@ -331,7 +344,9 @@ private fun eitherNames(
     second: Record,
 ): Boolean =
     sameAccountOrName(first.claim.movement, second.own.movement) ||
-        sameAccountOrName(second.claim.movement, first.own.movement)
+        sameAccountOrName(second.claim.movement, first.own.movement) ||
+        first.wasSaidToClaim(second.own.movement) ||
+        second.wasSaidToClaim(first.own.movement)
 
 /**
  * Nearer in time first. At the same time, a pair in which one names the other's account is preferred: a bank may list two
@@ -365,7 +380,10 @@ private fun amountAndTimeAlone(
                 neighbours
                     .of(record, sizes(record))
                     .map(records::get)
-                    .filter { aloneFits(record, it) { side -> side.claimIsOpen(statements) } && !refused.between(record, it) }
+                    .filter { other ->
+                        aloneFits(record, other) { side, its -> side.claimIsOpen(statements) || side.claimYieldsTo(its, statements) } &&
+                            !refused.between(record, other)
+                    }
             val claim = record.claim
             val openToItsOwn = claim.movement.account == UNIDENTIFIED || claim.namesOwnAccount
             if (openToItsOwn) fitting.filter { eitherNames(record, it) }.ifEmpty { fitting } else fitting
