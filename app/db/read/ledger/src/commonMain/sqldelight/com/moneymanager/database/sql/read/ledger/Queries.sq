@@ -792,12 +792,27 @@ ORDER BY entity_record_fact.id;
 
 ownLinesOnDays:
 SELECT record_line_account.account_id, record_line_asset.asset_id, record_line.amount, transaction_record.event_date,
-    transaction_record.id AS record_id
+    transaction_record.id AS record_id,
+    EXISTS (
+        SELECT 1 FROM transaction_record_match AS other
+        WHERE other.transaction_id = transaction_record_match.transaction_id
+            AND other.record_id <> transaction_record.id
+    ) AS matched,
+    EXISTS (
+        SELECT 1 FROM record_set_aside AS other
+        WHERE other.event_record_id = record_set_aside.event_record_id
+            AND other.record_id <> transaction_record.id
+    ) AS grouped
 FROM transaction_record
 JOIN record_line ON record_line.record_id = transaction_record.id
 JOIN record_line_account ON record_line_account.record_line_id = record_line.id
 JOIN record_line_asset ON record_line_asset.record_line_id = record_line.id
-WHERE record_line.standing = 'OWN' AND transaction_record.event_date IN ?;
+LEFT JOIN transaction_record_match ON transaction_record_match.record_id = transaction_record.id
+LEFT JOIN record_set_aside ON record_set_aside.record_id = transaction_record.id
+WHERE record_line.standing = 'OWN' AND transaction_record.event_date IN ?
+    AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = transaction_record.source_id)
+    AND NOT EXISTS (SELECT 1 FROM source_comparison WHERE source_comparison.source_id = transaction_record.source_id)
+    AND NOT EXISTS (SELECT 1 FROM void_transaction WHERE void_transaction.transaction_id = transaction_record_match.transaction_id);
 
 -- What a person typed and nothing else says. A payslip and the answer to a gap aren't payments that a statement lists.
 typedAlone:

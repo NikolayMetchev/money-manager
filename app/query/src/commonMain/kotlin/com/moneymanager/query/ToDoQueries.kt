@@ -243,7 +243,7 @@ class ToDoQueries(
         database.read.queriesQueries
             .ownLinesOnDays(dates)
             .awaitAsList()
-            .map { OwnLine(it.account_id, it.asset_id, it.amount, it.event_date, it.record_id) }
+            .map { OwnLine(it.account_id, it.asset_id, it.amount, it.event_date, it.record_id, it.matched || it.grouped) }
 
     suspend fun entitiesWithIdentifier(code: String): Set<Long> =
         database.read.queriesQueries
@@ -760,4 +760,5 @@ data class OwnLine(
     val amount: String,
     val date: String,
     val record: Long,
+    val alreadyPaired: Boolean,
 )

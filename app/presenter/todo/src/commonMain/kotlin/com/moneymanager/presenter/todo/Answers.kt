@@ -531,7 +531,7 @@ internal class PageContext(
         )
     }
 
-    /** For each line of [lines], the accounts whose own statement has its amount on the same day. */
+    /** For each line of [lines], the accounts with an available statement line of its amount on the same day. */
     private suspend fun sameAmounts(lines: List<Long>): Map<Long, Set<Long>> {
         val asking = records.filter { record -> record.lines.any { it.id in lines } }
         val asked = asking.flatMap { record -> record.lines.filter { it.id in lines && it.asset != null }.map { record.date to it } }
@@ -545,11 +545,21 @@ internal class PageContext(
         val theirs = rows.filter { it.record in askers }.mapTo(mutableSetOf()) { it.account }
         val own =
             rows
-                .filter { it.account !in theirs }
+                .filter { it.account !in theirs && !it.alreadyPaired }
                 .groupBy { Triple(it.date, it.asset, BigDecimal(it.amount).toString()) }
+                .mapValues {
+                    it.value
+                        .groupingBy { row -> row.account }
+                        .eachCount()
+                        .toMutableMap()
+                }
         return asked
+            .sortedBy { it.second.id }
             .associate { [date, line] ->
-                line.id to own[Triple(date, line.asset, line.amount.toString())].orEmpty().mapTo(mutableSetOf()) { it.account }
+                val available = own[Triple(date, line.asset, line.amount.toString())] ?: return@associate line.id to emptySet()
+                val accounts = available.filterValues { it > 0 }.keys
+                accounts.forEach { account -> available[account] = available.getValue(account) - 1 }
+                line.id to accounts
             }
     }
 
