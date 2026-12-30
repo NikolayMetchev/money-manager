@@ -136,7 +136,12 @@ private fun PaneScope.Question(
         if (page.meanwhile.isNotEmpty()) item("meanwhile") { Remark(page.meanwhile, Modifier.padding(vertical = 6.dp)) }
         page.comparison?.let { comparisonTable(it, small, everything) { everything = true } }
         saidPart(this@Question, page, morePayments)
-        if (gap != null) {
+        val ignore = page.answers.singleOrNull()?.takeIf { it.ignoreFile != null }
+        if (ignore != null) {
+            item("ignore") {
+                PrimaryButton(PageAction(ignore.label, !asking.busy, writes = true) { save(ignore, shown) })
+            }
+        } else if (gap != null) {
             item("gap") { gap.Content(this@Question, pages, save) }
         } else if (page.answers.isNotEmpty()) {
             item("answers") {

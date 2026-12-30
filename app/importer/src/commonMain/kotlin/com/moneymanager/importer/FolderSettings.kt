@@ -4,6 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.isSkippedFolderPath
 import com.moneymanager.database.writer.write
 import com.moneymanager.domain.model.Device
 
@@ -169,6 +170,8 @@ suspend fun LedgerDatabase.rememberNotAdded(
     reason: String,
 ): Unit =
     transaction {
+        // A scan may have listed the file before it was left out.
+        if (isSkippedFolderPath(folder, path)) return@transaction
         val old = read.importFoldersQueries.notAddedFile(folder, key).awaitAsOneOrNull()
         val now = listOf(path, version, checksum, readers, reason)
         if (old?.let { listOf(it.path, it.version, it.checksum, it.readers, it.reason) } != now) {
