@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -21,10 +20,9 @@ import com.moneymanager.presenter.history.Pick
 import com.moneymanager.presenter.history.appliedFilters
 import com.moneymanager.presenter.history.causeName
 import com.moneymanager.presenter.parts.PageAction
-import com.moneymanager.presenter.parts.typedDate
 import com.moneymanager.query.CauseFilter
 import com.moneymanager.ui.components.AppliedFilter
-import com.moneymanager.ui.components.DateInput
+import com.moneymanager.ui.components.DateRangeDialog
 import com.moneymanager.ui.components.Empty
 import com.moneymanager.ui.components.FilterBar
 import com.moneymanager.ui.components.ListPart
@@ -40,9 +38,7 @@ import com.moneymanager.ui.components.Words
 import com.moneymanager.ui.foundation.PageRead
 import com.moneymanager.ui.foundation.PaneScope
 import com.moneymanager.ui.foundation.ReadContent
-import kotlinx.datetime.TimeZoneContext
-import kotlinx.datetime.todayIn
-import kotlin.time.Clock
+import kotlinx.datetime.LocalDate
 
 /** How many changes are read at first, and each time more are wanted. */
 private const val PART = 100
@@ -85,8 +81,17 @@ internal fun PaneScope.HistoryListPane(screens: HistoryScreens) {
     ) {
         PageHeading("History", back = back)
         val known = (choices as? PageRead.Ready)?.value
-        Filters(settings, known, ::filter, dates = { dates = !dates }, goTo = ::goTo)
-        if (dates) Dates(settings, ::filter)
+        Filters(settings, known, ::filter, dates = { dates = true }, goTo = ::goTo)
+        if (dates) {
+            DateRangeDialog(
+                settings.from.takeIf(String::isNotEmpty)?.let(LocalDate::parse),
+                settings.to.takeIf(String::isNotEmpty)?.let(LocalDate::parse),
+                onDismiss = { dates = false },
+                onChange = { from, to ->
+                    filter(settings.copy(from = from?.toString().orEmpty(), to = to?.toString().orEmpty()))
+                },
+            )
+        }
         ReadContent(result) { list ->
             if (list.leftOut.isNotEmpty()) Words(list.leftOut, style = Theme.type.small, color = Theme.colours.quiet)
             Changes(
@@ -172,26 +177,6 @@ private fun moreRows(
         (causes + devices + sources).filter { it.text.contains(query, ignoreCase = true) },
         listOf(PickerRow("Dates") { dates() }),
     )
-}
-
-@Composable
-private fun Dates(
-    settings: HistorySettings,
-    filter: (HistorySettings) -> Unit,
-) {
-    val today = remember { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) }
-    var from by rememberSaveable(settings.from) { mutableStateOf(settings.from) }
-    var to by rememberSaveable(settings.to) { mutableStateOf(settings.to) }
-    DateInput(from, {
-        from = it
-        val date = typedDate(it, today)
-        if (date != null || it.isEmpty()) filter(settings.copy(from = date?.toString().orEmpty()))
-    }, today, label = "From")
-    DateInput(to, {
-        to = it
-        val date = typedDate(it, today)
-        if (date != null || it.isEmpty()) filter(settings.copy(to = date?.toString().orEmpty()))
-    }, today, label = "To")
 }
 
 @Composable

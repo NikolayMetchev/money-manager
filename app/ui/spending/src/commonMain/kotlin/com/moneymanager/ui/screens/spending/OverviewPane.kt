@@ -23,7 +23,6 @@ import com.moneymanager.presenter.accounts.AccountRef
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.parts.Figure
 import com.moneymanager.presenter.parts.PageAction
-import com.moneymanager.presenter.parts.typedDate
 import com.moneymanager.presenter.pay.PayslipRef
 import com.moneymanager.presenter.spending.CategoryRow
 import com.moneymanager.presenter.spending.CurrencyChoice
@@ -35,7 +34,7 @@ import com.moneymanager.presenter.spending.SpendingPages
 import com.moneymanager.presenter.spending.UncategorisedRef
 import com.moneymanager.ui.components.AmountText
 import com.moneymanager.ui.components.Choices
-import com.moneymanager.ui.components.DateInput
+import com.moneymanager.ui.components.DateRangeButton
 import com.moneymanager.ui.components.Empty
 import com.moneymanager.ui.components.Folded
 import com.moneymanager.ui.components.Icon
@@ -50,7 +49,6 @@ import com.moneymanager.ui.components.Remark
 import com.moneymanager.ui.components.Rule
 import com.moneymanager.ui.components.Section
 import com.moneymanager.ui.components.Symbol
-import com.moneymanager.ui.components.TextAction
 import com.moneymanager.ui.components.Theme
 import com.moneymanager.ui.components.Words
 import com.moneymanager.ui.components.forType
@@ -115,19 +113,8 @@ private fun PeriodChoice(
         }, { it.label })
     }
     if (period.kind == PeriodKind.DATES) {
-        var from by rememberSaveable(period) { mutableStateOf(period.from) }
-        var to by rememberSaveable(period) { mutableStateOf(period.to) }
-        val today = pages.today()
-        val first = typedDate(from, today)
-        val last = typedDate(to, today)
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
-            DateInput(from, { from = it }, today, Modifier.width(140.dp.forType()), label = "From")
-            DateInput(to, { to = it }, today, Modifier.width(140.dp.forType()), label = "To")
-            TextAction(
-                PageAction("Show", first != null && last != null) {
-                    if (first != null && last != null) state.period = Period.dates(first, last)
-                },
-            )
+        DateRangeButton("Change dates", period.span.from, period.span.to, openEnded = false) { from, to ->
+            if (from != null && to != null) state.period = Period.dates(from, to)
         }
     }
 }

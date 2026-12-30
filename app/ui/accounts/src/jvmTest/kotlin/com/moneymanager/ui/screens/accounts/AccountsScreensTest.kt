@@ -99,6 +99,18 @@ class AccountsScreensTest {
     }
 
     @Test
+    fun `account payments can be filtered from a selected day`() =
+        app {
+            find("Monzo")
+            press(hasText("Monzo", substring = true) and hasSetTextAction().not())
+            press(hasText("Dates"))
+            press(hasText("From"))
+            press(hasText(" 15,", substring = true))
+            press(hasText("Apply"))
+            waitForText("From ")
+        }
+
+    @Test
     fun `a locked database can be read and nothing in it changed`() =
         app(lock = "A newer copy is in the cloud") {
             onNodeWithText("Add an account").assertIsNotEnabled()

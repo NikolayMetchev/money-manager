@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
@@ -73,6 +74,17 @@ class SpendingScreensTest {
             }
         }
     }
+
+    @Test
+    fun `a custom spending period can be changed on the calendar`() =
+        app {
+            click("Dates")
+            click("Change dates")
+            onNode(hasText("December 10, 2026", substring = true) and hasClickAction()).performClick()
+            onNode(hasText("December 12, 2026", substring = true) and hasClickAction()).performClick()
+            click("Apply")
+            waitForText("10 December 2026 to 12 December 2026")
+        }
 
     @Test
     fun `a period shows its totals and its categories and can be listed as a table`() =

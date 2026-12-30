@@ -6,17 +6,13 @@ import com.moneymanager.presenter.imports.SourceFilter
 import com.moneymanager.presenter.imports.SourceType
 import com.moneymanager.presenter.imports.sourceType
 import com.moneymanager.presenter.parts.dateText
-import com.moneymanager.presenter.parts.typedDate
 import com.moneymanager.query.SourceList
 import com.moneymanager.ui.components.AppliedFilter
+import com.moneymanager.ui.components.DateRangeButton
 import com.moneymanager.ui.components.FilterBar
 import com.moneymanager.ui.components.PickerButton
 import com.moneymanager.ui.components.PickerRow
 import com.moneymanager.ui.components.PickerRows
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZoneContext
-import kotlinx.datetime.todayIn
-import kotlin.time.Clock
 
 /** The search box of the list of sources, the filters in force and those that can be added. */
 @Composable
@@ -78,7 +74,7 @@ internal fun SourceFilterBar(
                 )
             })
         }
-        PickerButton("Days", { query -> dayRows(query, filter, onFilter) })
+        DateRangeButton("Days", filter.from, filter.to) { from, to -> onFilter(filter.copy(from = from, to = to)) }
         PickerButton("State", { query ->
             PickerRows(
                 ListState.entries
@@ -92,23 +88,6 @@ internal fun SourceFilterBar(
 private fun String.matches(query: String) = contains(query.trim(), ignoreCase = true)
 
 private fun <T> Set<T>.turned(value: T): Set<T> = if (value in this) this - value else this + value
-
-/** A date is typed into the menu, and then says whether it is the first or the last day wanted. */
-private fun dayRows(
-    query: String,
-    filter: SourceFilter,
-    onFilter: (SourceFilter) -> Unit,
-): PickerRows {
-    val today: LocalDate = Clock.System.todayIn(TimeZoneContext.System.currentTimeZone())
-    val date = typedDate(query, today) ?: return PickerRows(emptyList(), listOf(PickerRow("Type a date", closesMenu = false) {}))
-    return PickerRows(
-        listOf(
-            PickerRow("From ${dateText(date)}") { onFilter(filter.copy(from = date)) },
-            PickerRow("To ${dateText(date)}") { onFilter(filter.copy(to = date)) },
-            PickerRow("On ${dateText(date)}") { onFilter(filter.copy(from = date, to = date)) },
-        ),
-    )
-}
 
 private fun applied(
     list: SourceList,

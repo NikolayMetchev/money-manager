@@ -20,9 +20,7 @@ import com.moneymanager.presenter.core.TransactionRef
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.parts.Standing
 import com.moneymanager.presenter.parts.TypedAmount
-import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.presenter.parts.typedAmount
-import com.moneymanager.presenter.parts.typedDate
 import com.moneymanager.presenter.transactions.ADDING
 import com.moneymanager.presenter.transactions.Choices
 import com.moneymanager.presenter.transactions.ListModel
@@ -36,6 +34,7 @@ import com.moneymanager.query.CategoryFilter
 import com.moneymanager.query.TransactionFilter
 import com.moneymanager.ui.components.AboveList
 import com.moneymanager.ui.components.AppliedFilter
+import com.moneymanager.ui.components.DateRangeButton
 import com.moneymanager.ui.components.Empty
 import com.moneymanager.ui.components.FilterBar
 import com.moneymanager.ui.components.ListRow
@@ -50,10 +49,6 @@ import com.moneymanager.ui.components.Words
 import com.moneymanager.ui.foundation.PageRead
 import com.moneymanager.ui.foundation.PaneScope
 import com.moneymanager.ui.foundation.ReadContent
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZoneContext
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Clock
 
 @Composable
 internal fun PaneScope.TransactionsList(
@@ -237,11 +232,6 @@ private fun FilterChoices(
     choices: Choices,
     onFilter: (TransactionFilter) -> Unit,
 ) {
-    val today =
-        Clock.System
-            .now()
-            .toLocalDateTime(TimeZoneContext.System.currentTimeZone())
-            .date
     PickerButton("Account", { query ->
         PickerRows(
             choices.accounts.matching(query) { it.name }.map { account ->
@@ -271,7 +261,7 @@ private fun FilterChoices(
             },
         )
     })
-    PickerButton("Date", { query -> dateRows(query, today, filter, onFilter) })
+    DateRangeButton("Date", filter.from, filter.to) { from, to -> onFilter(filter.copy(from = from, to = to)) }
     PickerButton("Amount", { query -> amountRows(query, filter, onFilter) })
     PickerButton("Counted", {
         PickerRows(listOf(PickerRow("Isn't counted") { onFilter(filter.copy(notCounted = true)) }))
@@ -285,23 +275,6 @@ private fun FilterChoices(
             )
         })
     }
-}
-
-/** A date is typed into the menu, and then says whether it is where the list starts or ends. */
-private fun dateRows(
-    query: String,
-    today: LocalDate,
-    filter: TransactionFilter,
-    onFilter: (TransactionFilter) -> Unit,
-): PickerRows {
-    val date = typedDate(query, today) ?: return PickerRows(emptyList(), listOf(PickerRow("Type a date", closesMenu = false) {}))
-    return PickerRows(
-        listOf(
-            PickerRow("From ${dateText(date)}") { onFilter(filter.copy(from = date)) },
-            PickerRow("To ${dateText(date)}") { onFilter(filter.copy(to = date)) },
-            PickerRow("On ${dateText(date)}") { onFilter(filter.copy(from = date, to = date)) },
-        ),
-    )
 }
 
 private fun amountRows(

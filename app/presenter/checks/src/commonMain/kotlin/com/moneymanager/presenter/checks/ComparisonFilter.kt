@@ -49,10 +49,18 @@ fun filterOffers(
     today: LocalDate,
 ): List<FilterOffer> {
     val day = typedDate(text, today)
-    val amount = (typedAmount(text) as? TypedAmount.Amount)?.value
     return listOfNotNull(
         day?.let { FilterOffer("From ${dateText(it)}", filter.copy(from = it)) },
         day?.let { FilterOffer("Up to ${dateText(it)}", filter.copy(to = it)) },
+    ) + amountOffers(filter, text)
+}
+
+fun amountOffers(
+    filter: ComparisonFilter,
+    text: String,
+): List<FilterOffer> {
+    val amount = (typedAmount(text) as? TypedAmount.Amount)?.value
+    return listOfNotNull(
         amount?.let { FilterOffer("At least ${figure(it, "").number}", filter.copy(atLeast = it)) },
         amount?.let { FilterOffer("At most ${figure(it, "").number}", filter.copy(atMost = it)) },
     )

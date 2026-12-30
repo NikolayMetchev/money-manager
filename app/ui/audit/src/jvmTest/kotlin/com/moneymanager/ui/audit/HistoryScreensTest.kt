@@ -2,6 +2,7 @@ package com.moneymanager.ui.audit
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -57,6 +58,22 @@ class HistoryScreensTest {
             }
         }
     }
+
+    @Test
+    fun `history can apply and clear an open ended date filter`() =
+        app {
+            open("More")
+            open("Dates")
+            open("Through")
+            onNode(hasText(" 15,", substring = true) and hasClickAction()).performClick()
+            open("Apply")
+            waitForText("To 15 ")
+
+            open("More")
+            open("Dates")
+            open("Clear")
+            onAllNodesWithText("To 15 ", substring = true).assertCountEquals(0)
+        }
 
     @Test
     fun `a change leads to its page and undoing shows what will happen first`() =

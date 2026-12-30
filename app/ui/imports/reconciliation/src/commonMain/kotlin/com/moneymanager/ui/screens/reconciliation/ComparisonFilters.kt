@@ -6,15 +6,12 @@ import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.presenter.checks.AccountPick
 import com.moneymanager.presenter.checks.ComparisonFilter
 import com.moneymanager.presenter.checks.ComparisonPage
-import com.moneymanager.presenter.checks.filterOffers
+import com.moneymanager.presenter.checks.amountOffers
 import com.moneymanager.presenter.checks.filterSays
 import com.moneymanager.ui.components.AppliedFilter
 import com.moneymanager.ui.components.PickerRow
 import com.moneymanager.ui.components.PickerRows
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZoneContext
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Clock
 
 internal val FilterSaver: Saver<ComparisonFilter, Any> =
     listSaver(
@@ -46,15 +43,8 @@ internal fun picks(
     pick: (Long) -> Unit,
 ): PickerRows = PickerRows(of.filter { it.name.contains(query.trim(), ignoreCase = true) }.map { PickerRow(it.name) { pick(it.id) } })
 
-internal fun boundRows(
+internal fun amountRows(
     filter: ComparisonFilter,
     typed: String,
     onFilter: (ComparisonFilter) -> Unit,
-): PickerRows {
-    val today =
-        Clock.System
-            .now()
-            .toLocalDateTime(TimeZoneContext.System.currentTimeZone())
-            .date
-    return PickerRows(filterOffers(filter, typed, today).map { offer -> PickerRow(offer.label) { onFilter(offer.filter) } })
-}
+): PickerRows = PickerRows(amountOffers(filter, typed).map { offer -> PickerRow(offer.label) { onFilter(offer.filter) } })
