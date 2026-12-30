@@ -1,6 +1,5 @@
 package com.moneymanager.presenter.todo
 
-import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.Ledger
@@ -32,6 +31,7 @@ import com.moneymanager.presenter.parts.typedAmount
 import com.moneymanager.presenter.parts.typedDate
 import com.moneymanager.presenter.transactions.Joining
 import com.moneymanager.presenter.why.consequences
+import com.moneymanager.query.AccountsQueries
 import com.moneymanager.query.HistoryQueries
 import com.moneymanager.query.Question
 import com.moneymanager.query.QuestionRecord
@@ -145,7 +145,7 @@ class ToDoPages(
         val owned = queries.owners().keys
         val suggested = if (question.subject is QuestionSubject.Gap) database.suggestedAnswers() else emptyList()
         // The accounts that are ours are the likely answers, so they come first.
-        val accounts = accountPicks(database.read.queriesQueries.allAccountNames()).sortedBy { it.id !in owned }
+        val accounts = accountPicks(AccountsQueries(database).accountNames()).sortedBy { it.id !in owned }
         val context = PageContext(records, decimals, assets.map { Pick(it.id, it.symbol) }, accounts, suggested, database, joining)
         return context
             .page(question, records.take(payments))
@@ -202,9 +202,7 @@ class ToDoPages(
     /** With the undo of the change that was just saved. */
     private suspend fun saved(): SaveOutcome<List<String>> {
         val change =
-            database.read.ledgerQueries
-                .lastChange()
-                .awaitAsOne()
+            HistoryQueries(database).lastChange()
         return SaveOutcome.Saved(
             undo = {
                 withContext(ioDispatcher) {
@@ -302,10 +300,7 @@ class ToDoPages(
         )
 
     /** The last change, to say later what has answered a question since. */
-    suspend fun latestChange(): Long =
-        database.read.ledgerQueries
-            .lastChange()
-            .awaitAsOne()
+    suspend fun latestChange(): Long = HistoryQueries(database).lastChange()
 
     /** What answered a question, if anything was saved after [since]. */
     suspend fun answeredBy(since: Long): String? {

@@ -57,6 +57,42 @@ data class Defaults(
 class SetupQueries(
     private val database: LedgerDatabase,
 ) {
+    suspend fun favouritePeople(): Set<Long> =
+        database.read.queriesQueries
+            .everyPerson()
+            .awaitAsList()
+            .filter { it.favourite }
+            .mapTo(mutableSetOf()) { it.id }
+
+    suspend fun holidayCalendars(): List<NamedId> =
+        database.read.settingsQueries
+            .holidayCalendars()
+            .awaitAsList()
+            .map { NamedId(it.id, it.name) }
+
+    suspend fun calendarId(name: String): Long? =
+        database.read.settingsQueries
+            .calendarByName(name)
+            .awaitAsOneOrNull()
+            ?.id
+
+    suspend fun mergedPeople(): Set<Long> =
+        database.read.entitiesQueries
+            .activeMerges()
+            .awaitAsList()
+            .mapTo(mutableSetOf()) { it.entity_id }
+
+    suspend fun entityName(id: Long): String? =
+        database.read.entitiesQueries
+            .entityName(id)
+            .awaitAsOneOrNull()
+
+    suspend fun activeCategories(): List<NamedId> =
+        database.read.categoriesQueries
+            .activeCategories()
+            .awaitAsList()
+            .map { NamedId(it.id, it.name) }
+
     suspend fun locations(): List<LocationEntry> =
         database.transactionWithResult {
             val queries = database.read.settingsQueries

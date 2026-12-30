@@ -1,6 +1,5 @@
 package com.moneymanager.cli
 
-import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.github.ajalt.clikt.command.SuspendingCliktCommand
 import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.UsageError
@@ -11,6 +10,7 @@ import com.moneymanager.di.DatabaseGraph
 import com.moneymanager.domain.model.accounts.AccountKey
 import com.moneymanager.presenter.checks.headline
 import com.moneymanager.presenter.core.BalanceCheckRef
+import com.moneymanager.query.AccountsQueries
 import com.moneymanager.reconciliation.ComparedLeg
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -189,9 +189,8 @@ internal class ChecksCommand : SuspendingCliktCommand(name = "checks") {
         val database = graph.ledger.database
         val compared = queries.comparison(name).compared
         val accounts =
-            database.read.queriesQueries
-                .allAccountNames()
-                .awaitAsList()
+            AccountsQueries(database)
+                .accountNames()
                 .associate { it.id to it.name }
         val assets =
             graph.assets

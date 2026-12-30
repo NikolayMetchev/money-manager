@@ -29,6 +29,5 @@ kmp_library(
         "//app/model/accounts",
         "//app/presenter/core",
         "//app/query",
-        "@maven_kmp//:sqldelight_async_extensions",
     ],
 )

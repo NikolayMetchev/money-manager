@@ -1,7 +1,5 @@
 package com.moneymanager.presenter.strategy
 
-import app.cash.sqldelight.async.coroutines.awaitAsList
-import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.apiimporter.Download
 import com.moneymanager.apiimporter.DownloadFile
 import com.moneymanager.apiimporter.connections
@@ -26,6 +24,8 @@ import com.moneymanager.importengineapi.ImportRequest
 import com.moneymanager.importer.keep
 import com.moneymanager.importer.previewRequest
 import com.moneymanager.importer.registerConnection
+import com.moneymanager.query.SourceQueries
+import com.moneymanager.query.StrategyQueries
 import com.moneymanager.strategycatalog.StrategyFiles
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -183,20 +183,17 @@ class FileChecking internal constructor(
         val database = pages.ledger.database
         val kept =
             requireNotNull(
-                database.read.downloadsQueries
-                    .downloadsToReadAgain()
-                    .awaitAsList()
-                    .firstOrNull { it.source_id == source },
+                SourceQueries(database).keptDownload(source),
             ) {
                 "The download is gone"
             }
-        val connection = database.connections(removed = true).single { it.id == kept.connection_id }
+        val connection = database.connections(removed = true).single { it.id == kept.connection }
         val batch =
             database.readStoredDownload(
                 connection.copy(strategy = draft),
                 source,
-                kept.download_key,
-                Instant.parse(kept.produced_at),
+                kept.key,
+                Instant.parse(kept.producedAt),
             )
         return pages.ledger.previewOnCopy(ImportRequest(downloads = listOf(batch), time = pages.stamp())).report
     }
@@ -211,16 +208,12 @@ class FileChecking internal constructor(
                 StrategyFiles(copy).add(StrategyJson.write(draft))
                 copy.registerConnection(
                     file.connection,
-                    copy.read.strategiesQueries
-                        .strategyByName(draft.name)
-                        .awaitAsOne()
-                        .id,
+                    StrategyQueries(copy).requireId(draft.name),
                 )
                 val connection = copy.connections().single { it.name.equals(file.connection.trim(), ignoreCase = true) }
                 val earlier =
-                    copy.read.strategiesQueries
+                    SourceQueries(copy)
                         .downloadsForConnection(connection.id)
-                        .awaitAsList()
                         .flatMap { copy.keptResponses(it) }
                 val batch =
                     connection.copy(strategy = draft).read(

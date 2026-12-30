@@ -1,6 +1,5 @@
 package com.moneymanager.presenter.accounts
 
-import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.repository.repositories
@@ -26,14 +25,9 @@ import kotlinx.coroutines.withContext
 suspend fun AccountsPages.unexplained(name: String): Unexplained =
     withContext(ioDispatcher) {
         val legs =
-            database.read.accountPagesQueries
-                .unlinkedCountedLegs(name)
-                .awaitAsList()
+            accountReads.unlinkedLegs(name)
         val records =
-            database.read.accountPagesQueries
-                .recordsOnUnlinkedAccount(name)
-                .awaitAsList()
-                .groupBy({ it.transaction_id }, { it.record_id })
+            accountReads.unlinkedRecords(name)
         val assets =
             database.repositories.assets
                 .assets()
@@ -44,7 +38,7 @@ suspend fun AccountsPages.unexplained(name: String): Unexplained =
             legs
                 .map { it to BigDecimal(it.amount) }
                 .filter { [_, amount] -> (amount > BigDecimal.ZERO) == went }
-                .groupBy({ [leg, _] -> leg.asset_id to leg.asset }, { it.second.abs() })
+                .groupBy({ [leg, _] -> leg.assetId to leg.asset }, { it.second.abs() })
                 .map { [key, amounts] ->
                     val asset = key.first?.let(assets::get)
                     figure(
@@ -54,7 +48,7 @@ suspend fun AccountsPages.unexplained(name: String): Unexplained =
                         Signs.NONE,
                     )
                 }
-        val payments = legs.mapTo(mutableSetOf()) { it.transaction_id }
+        val payments = legs.mapTo(mutableSetOf()) { it.transaction }
         val questions = toDo.linesAbout(payments.flatMapTo(mutableSetOf()) { records[it].orEmpty() })
         val left = payments.toMutableSet()
         val groups =
@@ -77,11 +71,7 @@ suspend fun AccountsPages.through(account: Long): ThroughPage? {
     )
 }
 
-internal suspend fun AccountsPages.throughCount(account: Long): Int =
-    database.read.accountPagesQueries
-        .transactionsThroughAccount(account)
-        .awaitAsList()
-        .size
+internal suspend fun AccountsPages.throughCount(account: Long): Int = accountReads.throughCount(account)
 
 /** The account, other than [account], that has the number of [fact], if only one account can have it. */
 suspend fun AccountsPages.holder(
@@ -118,17 +108,15 @@ suspend fun AccountsPages.examples(
     through: Boolean,
 ): PatternExamples {
     val linked =
-        database.read.queriesQueries
-            .allAccountNames()
-            .awaitAsList()
+        accountReads
+            .accountNames()
             .associate { it.id to it.name }
     val names =
-        database.read.accountPagesQueries
-            .everyAccountName()
-            .awaitAsList()
+        accountReads
+            .accountAliases()
             // Money goes through this account only for what its own payments say.
-            .filter { !through || it.entity_id == account }
-            .mapNotNull { row -> linked[row.entity_id]?.let { row.name to it } }
+            .filter { !through || it.id == account }
+            .mapNotNull { row -> linked[row.id]?.let { row.name to it } }
             .distinct()
     return patternExamples(pattern, names, through)
 }

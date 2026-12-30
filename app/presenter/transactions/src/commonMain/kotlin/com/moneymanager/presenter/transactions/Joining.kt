@@ -1,6 +1,5 @@
 package com.moneymanager.presenter.transactions
 
-import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.Ledger
 import com.moneymanager.domain.model.ChangeStamp
@@ -29,6 +28,7 @@ import com.moneymanager.query.Likeness
 import com.moneymanager.query.RecordDetail
 import com.moneymanager.query.RecordLineDetail
 import com.moneymanager.query.TransactionDetail
+import com.moneymanager.query.TransactionQueries
 import com.moneymanager.query.UNIDENTIFIED_ACCOUNT
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -331,9 +331,7 @@ class Joining(
     /** Where [record] ended up. */
     suspend fun transactionOf(record: Long): Long? =
         withContext(dispatcher) {
-            database.read.ledgerQueries
-                .recordTransaction(record)
-                .awaitAsOneOrNull()
+            TransactionQueries(database).recordTransaction(record)
         }
 
     private suspend fun request(

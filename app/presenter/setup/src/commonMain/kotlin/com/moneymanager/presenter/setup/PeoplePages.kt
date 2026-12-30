@@ -1,6 +1,5 @@
 package com.moneymanager.presenter.setup
 
-import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.database.Ledger
 import com.moneymanager.database.repository.repositories
 import com.moneymanager.domain.model.ChangeStamp
@@ -53,10 +52,7 @@ class PeoplePages internal constructor(
     /** The accounts that can be said to be theirs. */
     suspend fun accountsToOwn(person: Long): List<Option> {
         val merged =
-            database.read.entitiesQueries
-                .activeMerges()
-                .awaitAsList()
-                .mapTo(mutableSetOf()) { it.entity_id }
+            queries.mergedPeople()
         val theirs =
             database.repositories.people
                 .person(person)

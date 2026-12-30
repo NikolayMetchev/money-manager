@@ -5,6 +5,9 @@ load("//bazel/kmp:tar.bzl", "kmp_tar")
 load("//bazel/kmp/constants:constants.bzl", "kotlin_constants")
 
 # gazelle:kmp_generate true
+# gazelle:kmp_keep_dep //app/db/read/entities commonTest
+# gazelle:kmp_keep_dep //app/db/read/ledger commonTest
+# gazelle:kmp_keep_dep //app/db/read/sources commonTest
 # gazelle:kmp_targets linuxArm64 linuxX64 macosArm64 mingwX64
 # gazelle:kmp_keep_dep //app/model/repository/read
 # gazelle:kmp_plugins serialization
@@ -87,7 +90,6 @@ kmp_library(
         "@maven_kmp//:kotlinx_serialization_core",
         "@maven_kmp//:kotlinx_serialization_json",
         "@maven_kmp//:mordant_core",
-        "@maven_kmp//:sqldelight_async_extensions",
     ],
 )
 
@@ -149,6 +151,11 @@ kmp_test(
     name = "test",
     associate = ":cli",
     common_srcs = glob(["src/commonTest/kotlin/**/*.kt"]),
+    keep_deps = [
+        "//app/db/read/entities",
+        "//app/db/read/ledger",
+        "//app/db/read/sources",
+    ],
     native_targets = [
         "linuxArm64",
         "linuxX64",
@@ -160,6 +167,9 @@ kmp_test(
         "//app/apiimporter",
         "//app/csvimporter",
         "//app/db/core",
+        "//app/db/read/entities",
+        "//app/db/read/ledger",
+        "//app/db/read/sources",
         "//app/db/repository",
         "//app/db/writer:writer_for_tests",
         "//app/importengineapi",

@@ -2,6 +2,8 @@ load("@rules_java//java:java_binary.bzl", "java_binary")
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
+# gazelle:kmp_keep_dep //app/db/read/entities jvmTest
+# gazelle:kmp_keep_dep //app/db/read/ledger jvmTest
 
 java_binary(
     name = "tool",
@@ -53,6 +55,12 @@ kmp_test(
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_io_core",
         "@maven_kmp//:sqldelight_async_extensions",
+        "//app/db/read/entities",
+        "//app/db/read/ledger",
     ],
     jvm_srcs = glob(["src/test/kotlin/**/*.kt"]),
+    keep_deps = [
+        "//app/db/read/entities",
+        "//app/db/read/ledger",
+    ],
 )

@@ -1,6 +1,7 @@
 load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 
 # gazelle:kmp_generate true
+# gazelle:kmp_keep_dep //app/db/read/entities jvmTest
 # gazelle:kmp_targets android linuxArm64 linuxX64 macosArm64 mingwX64 web
 # gazelle:kmp_export //app/db/core
 # gazelle:kmp_export //app/query
@@ -54,6 +55,8 @@ kmp_test(
         "//utils/localsettings",
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:sqldelight_async_extensions",
+        "//app/db/read/entities",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
+    keep_deps = ["//app/db/read/entities"],
 )

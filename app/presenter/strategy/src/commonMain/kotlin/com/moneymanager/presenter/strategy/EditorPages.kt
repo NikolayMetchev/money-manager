@@ -1,7 +1,5 @@
 package com.moneymanager.presenter.strategy
 
-import app.cash.sqldelight.async.coroutines.awaitAsList
-import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.apiimporter.Connections
 import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.apiimporter.OpenedDownload
@@ -29,6 +27,7 @@ import com.moneymanager.importdirectory.typedPages
 import com.moneymanager.presenter.core.Memory
 import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.SourceQueries
+import com.moneymanager.query.StrategyQueries
 import com.moneymanager.strategycatalog.StoredStrategy
 import com.moneymanager.strategycatalog.StrategyFiles
 
@@ -86,6 +85,8 @@ class EditorPages(
     private val transport: () -> HttpTransport = { PlatformTransport() },
 ) {
     private val database = ledger.database
+    private val sources = SourceQueries(database)
+    private val strategies = StrategyQueries(database)
     internal val drafts = Drafts(drafts)
     internal val files = StrategyFiles(database)
     private val offers = mutableMapOf<String, Offered>()
@@ -126,10 +127,8 @@ class EditorPages(
         val columns = allowed?.let { newColumns(checkNotNull(sampled), it) }.orEmpty()
         val text =
             readable?.let { StrategyJson.write(it) }
-                ?: database.read.strategiesQueries
-                    .strategyByName(name)
-                    .awaitAsOneOrNull()
-                    ?.definition
+                ?: strategies
+                    .definition(name)
                     .orEmpty()
         val read = readWith(stored?.name ?: checkNotNull(builtIn).name)
         val offeredFirst = source?.let { id -> choice(id) }
@@ -153,20 +152,17 @@ class EditorPages(
         )
     }
 
-    private suspend fun choice(source: Long): SampleChoice? =
-        SourceQueries(database).overview(source)?.let { SampleChoice(source, it.source.name) }
+    private suspend fun choice(source: Long): SampleChoice? = sources.overview(source)?.let { SampleChoice(source, it.source.name) }
 
     /** Every file and download that was read with the strategy [name], the newest first. */
     suspend fun readWith(name: String): List<SampleChoice> =
-        database.read.strategiesQueries
+        strategies
             .sourcesReadWithStrategy(name)
-            .awaitAsList()
             .asReversed()
             .mapNotNull { choice(it) }
 
     /** What the sources in [samples] are known by, to read them again. */
-    suspend fun keys(samples: List<SampleChoice>): Set<SourceKey> =
-        samples.mapNotNull { SourceQueries(database).overview(it.source)?.source?.key }.toSet()
+    suspend fun keys(samples: List<SampleChoice>): Set<SourceKey> = samples.mapNotNull { sources.overview(it.source)?.source?.key }.toSet()
 
     /** Goes back to the strategy [name] as it came with the app. */
     suspend fun backToBuiltIn(name: String) {
@@ -174,11 +170,9 @@ class EditorPages(
     }
 
     private suspend fun sourceFile(source: Long): SourceFile? {
-        val file = SourceQueries(database).overview(source)?.source?.name ?: return null
+        val file = sources.overview(source)?.source?.name ?: return null
         val bytes =
-            database.read.filesQueries
-                .originalFile(source)
-                .awaitAsOneOrNull() ?: return null
+            sources.originalFile(source) ?: return null
         return SourceFile(file, bytes)
     }
 
@@ -250,14 +244,10 @@ class EditorPages(
     /** The responses of [sample], if it is a download. */
     suspend fun download(sample: SampleChoice): OpenedDownload? {
         val connection =
-            database.read.downloadsQueries
-                .downloadOfSource(sample.source)
-                .awaitAsOneOrNull()
-                ?.connection_id ?: return null
+            sources.downloadConnection(sample.source) ?: return null
         val before =
-            database.read.strategiesQueries
+            sources
                 .downloadsForConnection(connection)
-                .awaitAsList()
                 .filter { it < sample.source }
                 .flatMap { database.keptResponses(it) }
         return OpenedDownload(database.keptResponses(sample.source), before)
@@ -307,25 +297,19 @@ class EditorPages(
     /** The file of [sample] as it was added, with the account that was chosen for it, or that all its own lines are on. */
     suspend fun file(sample: SampleChoice): OpenedFile? {
         val bytes =
-            database.read.filesQueries
-                .originalFile(sample.source)
-                .awaitAsOneOrNull() ?: return null
+            sources.originalFile(sample.source) ?: return null
         val account =
-            database.read.strategiesQueries
-                .chosenAccount(sample.source)
-                .awaitAsOneOrNull()
-                ?: database.read.strategiesQueries
+            strategies.chosenAccount(sample.source)
+                ?: strategies
                     .ownLineAccounts(sample.source)
-                    .awaitAsList()
                     .singleOrNull()
         val record =
             account?.let {
                 AccountRecord(
                     listOf(
                         Fact(
-                            database.read.entitiesQueries
+                            SetupQueries(database)
                                 .entityName(it)
-                                .awaitAsOneOrNull()
                                 .orEmpty(),
                         ),
                     ),
@@ -340,11 +324,7 @@ class EditorPages(
         val stored = files.stored()
         val own = stored.filterIsInstance<StoredStrategy.Readable>().map { it.strategy }
         val names =
-            database.read.queriesQueries
-                .strategyList()
-                .awaitAsList()
-                .map { it.name.lowercase() }
-                .toSet()
+            strategies.strategyNames()
         return (own + builtInStrategies.filter { it.name.lowercase() !in names })
             .filter { it.recognise != null && !it.name.equals(name, ignoreCase = true) }
     }

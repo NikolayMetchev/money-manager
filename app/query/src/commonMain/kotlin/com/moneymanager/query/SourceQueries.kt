@@ -2,6 +2,7 @@ package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.database.LedgerDatabase
 import kotlin.time.Instant
 
@@ -98,6 +99,83 @@ sealed interface SourceSpot {
 class SourceQueries(
     private val database: LedgerDatabase,
 ) {
+    suspend fun outcomes(source: Long): ItemOutcomes =
+        database.transactionWithResult {
+            val records =
+                database.read.queriesQueries
+                    .itemPayments(source)
+                    .awaitAsList()
+            ItemOutcomes(
+                records.filter { it.transaction_id != 0L }.associate { (it.request_id to it.path) to it.transaction_id },
+                records.filter { it.set_aside.isNotEmpty() }.associate { (it.request_id to it.path) to it.set_aside },
+                database.read.queriesQueries
+                    .itemsUnread(source)
+                    .awaitAsList()
+                    .associate { (it.request_id to it.path) to it.reason },
+                database.read.queriesQueries
+                    .itemsThatAreOrders(source)
+                    .awaitAsList()
+                    .mapTo(mutableSetOf()) { it.request_id to it.json_path },
+                database.read.queriesQueries
+                    .itemFacts(source)
+                    .awaitAsList()
+                    .mapTo(mutableSetOf()) { it.request_id to it.path },
+            )
+        }
+
+    suspend fun name(source: Long): String? =
+        database.read.queriesQueries
+            .sourceList(Long.MAX_VALUE, source, 1)
+            .awaitAsOneOrNull()
+            ?.name
+
+    suspend fun sourceKey(source: Long): String =
+        database.read.sourceLifecycleQueries
+            .sourceKey(source)
+            .awaitAsOne()
+
+    suspend fun sourceName(source: Long): String =
+        database.read.payPagesQueries
+            .paySourceName(source)
+            .awaitAsOneOrNull()
+            ?.name
+            .orEmpty()
+
+    suspend fun originalFile(source: Long): ByteArray? =
+        database.read.filesQueries
+            .originalFile(source)
+            .awaitAsOneOrNull()
+
+    suspend fun comparisonName(source: Long): String? =
+        database.read.queriesQueries
+            .sourceComparisons()
+            .awaitAsList()
+            .firstOrNull { it.source_id == source }
+            ?.name
+
+    suspend fun downloadConnection(source: Long): Long? =
+        database.read.downloadsQueries
+            .downloadOfSource(source)
+            .awaitAsOneOrNull()
+            ?.connection_id
+
+    suspend fun downloadsForConnection(connection: Long): List<Long> =
+        database.read.strategiesQueries
+            .downloadsForConnection(connection)
+            .awaitAsList()
+
+    suspend fun requestIds(source: Long): List<Long> =
+        database.read.downloadsQueries
+            .requestIds(source)
+            .awaitAsList()
+
+    suspend fun keptDownload(source: Long): KeptDownload? =
+        database.read.downloadsQueries
+            .downloadsToReadAgain()
+            .awaitAsList()
+            .firstOrNull { it.source_id == source }
+            ?.let { KeptDownload(it.connection_id, it.download_key, it.produced_at) }
+
     /** Newest first, up to [limit] sources added before the one with id [before]. */
     suspend fun list(
         limit: Int,
@@ -264,3 +342,18 @@ class SourceQueries(
         )
     }
 }
+
+data class KeptDownload(
+    val connection: Long,
+    val key: String,
+    val producedAt: String,
+)
+
+/** What became of one place in one response. */
+class ItemOutcomes(
+    val payments: Map<Pair<Long, String>, Long>,
+    val waiting: Map<Pair<Long, String>, String>,
+    val unread: Map<Pair<Long, String>, String>,
+    val orders: Set<Pair<Long, String>>,
+    val facts: Set<Pair<Long, String>>,
+)

@@ -1,6 +1,5 @@
 package com.moneymanager.presenter.ledger
 
-import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.repository.repositories
@@ -86,10 +85,8 @@ class LedgerPages(
                 .map { it.id }
                 .chunked(PAGE)
                 .flatMap {
-                    database.read.queriesQueries
-                        .recordDescriptions(it)
-                        .awaitAsList()
-                }.groupBy({ it.transaction_id }, { it.description })
+                    transactionQueries.recordDescriptions(it)
+                }.groupBy({ it.transaction }, { it.description })
         // Two accounts can share a name, so their lists are put together again.
         return rows
             .distinctBy { it.id }

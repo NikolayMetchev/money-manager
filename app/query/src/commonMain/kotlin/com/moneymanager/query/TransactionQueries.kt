@@ -1,6 +1,7 @@
 package com.moneymanager.query
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.repository.repositories
@@ -146,6 +147,17 @@ data class TransactionPage(
 class TransactionQueries(
     val database: LedgerDatabase,
 ) {
+    suspend fun recordTransaction(record: Long): Long? =
+        database.read.ledgerQueries
+            .recordTransaction(record)
+            .awaitAsOneOrNull()
+
+    suspend fun recordDescriptions(ids: Collection<Long>): List<RecordDescription> =
+        database.read.queriesQueries
+            .recordDescriptions(ids)
+            .awaitAsList()
+            .map { RecordDescription(it.transaction_id, it.description) }
+
     /**
      * Up to [limit] rows that fit [filter].
      *
@@ -537,3 +549,8 @@ internal suspend fun legLines(
             )
         }
 }
+
+data class RecordDescription(
+    val transaction: Long,
+    val description: String,
+)
