@@ -45,8 +45,10 @@ fun DateRangeButton(
     if (open) DateRangeDialog(from, to, { open = false }, onChange, openEnded)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+// DatePickerDialog is experimental on Web and stable on the JVM.
 @Composable
+@Suppress("UnnecessaryOptInAnnotation")
+@OptIn(ExperimentalMaterial3Api::class)
 fun DateRangeDialog(
     from: LocalDate?,
     to: LocalDate?,
