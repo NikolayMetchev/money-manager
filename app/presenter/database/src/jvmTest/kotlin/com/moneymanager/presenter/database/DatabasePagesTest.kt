@@ -111,7 +111,8 @@ class DatabasePagesTest {
             computer.databases.create(current)
 
             assertEquals(Opened.Done, computer.list.switchTo(destination))
-            assertEquals(listOf("shown" to current, "closed" to destination), computer.splashEvents)
+            val expected: List<Pair<String, String?>> = listOf("shown" to current, "closed" to destination)
+            assertEquals(expected, computer.splashEvents)
         }
 
     @Test
