@@ -77,7 +77,7 @@ class DatabaseScreensTest {
     ) {
         val folder = Files.createTempDirectory("databases")
         val settings = InMemoryLocalSettings()
-        val store = FileLedgerStore()
+        val store = FileLedgerStore(Dispatchers.Unconfined)
         val cloud = CloudDatabases(store, settings, InMemoryCloud(), { "a computer" })
         val databases = Databases(store, settings, cloud)
         val vault = inMemoryCredentialVault()

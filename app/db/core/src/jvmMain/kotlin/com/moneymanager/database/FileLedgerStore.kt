@@ -3,6 +3,8 @@ package com.moneymanager.database
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import com.moneymanager.coroutines.ioDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import java.io.File
@@ -10,8 +12,9 @@ import java.util.Properties
 
 /** Databases in files, on the desktop.  `onCreate` fills a new one. */
 class FileLedgerStore(
+    dispatcher: CoroutineDispatcher = ioDispatcher,
     onCreate: suspend (LedgerDatabase) -> Unit = {},
-) : FileBackedLedgerStore(onCreate) {
+) : FileBackedLedgerStore(dispatcher, onCreate) {
     override fun connect(path: Path): SqlDriver = LedgerDriver("jdbc:sqlite:$path", ledgerProperties())
 
     override fun detectFormat(path: Path): LedgerFormat = detectLedgerFormat(path)

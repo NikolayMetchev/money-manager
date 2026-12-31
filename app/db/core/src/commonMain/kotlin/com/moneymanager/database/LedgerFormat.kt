@@ -2,6 +2,7 @@ package com.moneymanager.database
 
 import app.cash.sqldelight.db.SqlDriver
 import com.moneymanager.database.sql.schema.MoneyManagerDatabase
+import kotlinx.coroutines.CoroutineDispatcher
 
 internal enum class LedgerFormat { V2, LEGACY, UNKNOWN }
 
@@ -21,31 +22,31 @@ internal const val TABLE_NAMES = "SELECT name FROM sqlite_master WHERE type = 't
 internal const val BUSY_TIMEOUT_MILLIS = 5_000
 
 /**
- * What every platform does to open a database. [format] is asked only of one that [exists], and must not change it.
- * [onCreate] fills a new database. A creation that fails is undone by [delete]: what it left would be taken for a database at the next start.
+ * What every platform does to open a database. [format] is what is at [location], or null when nothing is; finding it
+ * out must not change it. [onCreate] fills a new database. A creation that fails is undone by [delete]: what it left would
+ * be taken for a database at the next start. The statements of the database run on [dispatcher].
  */
 internal suspend fun openLedger(
     store: LedgerStore,
     location: String,
-    exists: Boolean,
-    format: suspend () -> LedgerFormat,
+    format: LedgerFormat?,
     connect: suspend () -> SqlDriver,
     delete: suspend () -> Unit,
     onCreate: suspend (LedgerDatabase) -> Unit,
     image: suspend (SqlDriver) -> ByteArray,
+    dispatcher: CoroutineDispatcher,
 ): Ledger {
-    if (exists) {
-        when (format()) {
-            LedgerFormat.LEGACY -> throw LedgerOpenException(VERSION_1)
-            LedgerFormat.UNKNOWN -> throw LedgerOpenException("This file is not a Money Manager database.")
-            LedgerFormat.V2 -> Unit
-        }
+    when (format) {
+        LedgerFormat.LEGACY -> throw LedgerOpenException(VERSION_1)
+        LedgerFormat.UNKNOWN -> throw LedgerOpenException("This file is not a Money Manager database.")
+        LedgerFormat.V2, null -> Unit
     }
+    val exists = format != null
     var driver: SqlDriver? = null
     var opened = false
     try {
         val connected = connect().also { driver = it }
-        val database = LedgerDatabase(connected)
+        val database = LedgerDatabase(connected, dispatcher)
         if (!exists) {
             // One transaction for the whole creation. On its own each of the schema's few hundred statements would wait for the
             // disk, which took over ten seconds on Windows.
@@ -55,7 +56,7 @@ internal suspend fun openLedger(
             }
         }
         opened = true
-        return Ledger(location, connected, store) { image(connected) }
+        return Ledger(location, connected, store, dispatcher) { image(connected) }
     } finally {
         if (!opened) {
             driver?.close()

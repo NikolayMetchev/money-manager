@@ -36,6 +36,7 @@ import com.moneymanager.ui.components.PageColumn
 import com.moneymanager.ui.components.Words
 import com.moneymanager.ui.components.rememberCopy
 import com.moneymanager.ui.foundation.AppFrame
+import com.moneymanager.ui.foundation.LocalReadDispatcher
 import com.moneymanager.ui.foundation.ReadContent
 import com.moneymanager.ui.foundation.RequiredPlace
 import com.moneymanager.ui.foundation.readPage
@@ -108,7 +109,9 @@ private fun Content(
             }
 
             else -> {
-                OpenDatabase(open, outside)
+                CompositionLocalProvider(LocalReadDispatcher provides open.ledger.dispatcher) {
+                    OpenDatabase(open, outside)
+                }
             }
         }
     }

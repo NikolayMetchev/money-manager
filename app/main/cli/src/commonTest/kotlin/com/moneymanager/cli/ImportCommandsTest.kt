@@ -100,6 +100,9 @@ private suspend fun LedgerDatabase.addFolder(
     }
 }
 
+/** A file is reported with the separators of the platform it is on. */
+private fun nameOf(path: String): String = path.substringAfterLast('/').substringAfterLast('\\')
+
 class ImportCommandsTest {
     private var serverStatus = 200
 
@@ -239,7 +242,7 @@ class ImportCommandsTest {
                     .summary()
                     .files
                     .filter { it.status == "held" }
-                    .map { it.file.substringAfterLast('/') },
+                    .map { nameOf(it.file) },
             )
             assertEquals(
                 listOf("unbalanced.csv"),
@@ -247,7 +250,7 @@ class ImportCommandsTest {
                     .summary()
                     .files
                     .filter { it.status == "failed" }
-                    .map { it.file.substringAfterLast('/') },
+                    .map { nameOf(it.file) },
             )
             assertContains(balances(), "\"-5\"")
         }

@@ -7,14 +7,17 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import app.cash.sqldelight.async.coroutines.synchronous
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
+import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.database.sql.schema.MoneyManagerDatabase
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.io.files.Path
 
 /** Databases in files, on Android. A location is a name among the app's databases, or a full path. */
 class AndroidLedgerStore(
     private val context: Context,
+    dispatcher: CoroutineDispatcher = ioDispatcher,
     onCreate: suspend (LedgerDatabase) -> Unit = {},
-) : FileBackedLedgerStore(onCreate) {
+) : FileBackedLedgerStore(dispatcher, onCreate) {
     override fun canonical(location: String): String = context.getDatabasePath(location).absolutePath
 
     override fun connect(path: Path): SqlDriver =

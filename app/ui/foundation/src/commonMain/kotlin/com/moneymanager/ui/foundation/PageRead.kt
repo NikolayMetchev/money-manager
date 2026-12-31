@@ -7,12 +7,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import co.touchlab.kermit.Logger
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.parts.Standing
 import com.moneymanager.ui.components.Loading
 import com.moneymanager.ui.components.Verdict
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
 
 private val logger = Logger.withTag("PageRead")
 
@@ -33,17 +36,25 @@ sealed interface PageRead<out T> {
     ) : PageRead<Nothing>
 }
 
+/**
+ * Where a page is read: the open database's own dispatcher. The whole read goes there at once, as each statement would
+ * otherwise go and come back by itself, which made a page of many statements several times as slow. Without one it is read
+ * on the thread that draws, as in tests.
+ */
+val LocalReadDispatcher = staticCompositionLocalOf<CoroutineDispatcher?> { null }
+
 @Composable
 fun <T> readPage(
     vararg keys: Any?,
     read: suspend () -> T,
 ): State<PageRead<T>> {
     var attempts by remember { mutableIntStateOf(0) }
+    val dispatcher = LocalReadDispatcher.current
     return produceState<PageRead<T>>(PageRead.Waiting, *keys, attempts) {
         if (value is PageRead.Failed) value = PageRead.Waiting
         value =
             try {
-                PageRead.Ready(read())
+                PageRead.Ready(if (dispatcher == null) read() else withContext(dispatcher) { read() })
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (expected: Exception) {
