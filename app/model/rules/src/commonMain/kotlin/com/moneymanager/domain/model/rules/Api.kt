@@ -219,14 +219,14 @@ data class Pace(
     /** In milliseconds. */
     val every: Long = 0,
     val tooMany: List<Int> = listOf(TOO_MANY_REQUESTS),
-    /** In seconds, unless the server says how long with `Retry-After`. */
+    /** Initial retry delay in seconds, doubled after each rate-limit response. */
     val wait: Long = DEFAULT_WAIT,
     val tries: Int = DEFAULT_TRIES,
 )
 
 private const val TOO_MANY_REQUESTS = 429
-private const val DEFAULT_WAIT = 60L
-private const val DEFAULT_TRIES = 5
+private const val DEFAULT_WAIT = 1L
+private const val DEFAULT_TRIES = 7
 
 /** One kind of request to the server. An item of its responses is a row for [rules]. */
 @Serializable
