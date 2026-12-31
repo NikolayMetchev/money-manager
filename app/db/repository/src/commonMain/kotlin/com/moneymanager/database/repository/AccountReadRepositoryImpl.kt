@@ -4,6 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.LedgerReadKey
 import com.moneymanager.database.accountLocationsInForce
 import com.moneymanager.database.feeAccountsInForce
 import com.moneymanager.database.sourcePath
@@ -36,16 +37,12 @@ class AccountReadRepositoryImpl(
     private val database: LedgerDatabase,
 ) : AccountReadRepository {
     override suspend fun snapshot(): AccountSnapshot =
-        database.transactionWithResult {
+        database.cachedRead(snapshotKey) {
             val context = context()
             val balances = balances(context.assets)
             val queries = database.read.queriesQueries
             val withLegs = queries.legAccounts().awaitAsList().mapTo(mutableSetOf()) { accountKey(it.account_id, it.account) }
-            val activity =
-                database.read.accountPagesQueries
-                    .accountActivity()
-                    .awaitAsList()
-                    .associate { it.account_id to AccountActivityMapper.map(it) }
+            val activity = activity()
             val unused =
                 database.read.accountPagesQueries
                     .unusedAccounts()
@@ -73,6 +70,14 @@ class AccountReadRepositoryImpl(
                     AccountEntry(AccountName(AccountKey.Comparison(it.id), it.name), comparison = it.comparison)
                 }
             AccountSnapshot((ours + unlinked).sortedBy { it.account.name.lowercase() } + comparisons, context.people)
+        }
+
+    private suspend fun activity(): Map<Long, Activity> =
+        database.cachedRead(activityKey) {
+            database.read.accountPagesQueries
+                .accountActivity()
+                .awaitAsList()
+                .associate { it.account_id to AccountActivityMapper.map(it) }
         }
 
     override suspend fun account(id: Long): AccountEntry? =
@@ -342,7 +347,7 @@ class AccountReadRepositoryImpl(
     override suspend fun ownAccounts(): Set<Long> {
         val merges = merges()
         val queries = database.read.queriesQueries
-        val stated = queries.accountsWithStatements().awaitAsList().mapTo(mutableSetOf()) { survivor(it, merges) }
+        val stated = statementAccounts().mapTo(mutableSetOf()) { survivor(it, merges) }
         val said =
             database.read.accountPagesQueries
                 .accountsOwnedByTypedFact()
@@ -403,7 +408,18 @@ class AccountReadRepositoryImpl(
             .awaitAsList()
             .associate { it.entity_id to it.into_entity_id }
 
-    override suspend fun toldApart(): Map<Long, String> = namesToldApart(database, owners())
+    override suspend fun statementAccounts(): Set<Long> =
+        database.cachedRead(statementAccountsKey) {
+            database.read.queriesQueries
+                .accountsWithStatements()
+                .awaitAsList()
+                .toSet()
+        }
+
+    override suspend fun toldApart(): Map<Long, String> =
+        database.cachedRead(toldApartKey) {
+            namesToldApart(database, owners()) { activity().mapValues { it.value.first } }
+        }
 
     override suspend fun factsSaid(entities: List<Long>): FactsSaid {
         val places =
@@ -423,5 +439,12 @@ class AccountReadRepositoryImpl(
                     GiverMapper.map(fact).copy(name = paths.joinToString { sourcePath(it.root, it.path) }.ifEmpty { fact.name })
                 },
         )
+    }
+
+    private companion object {
+        val snapshotKey = LedgerReadKey<AccountSnapshot>()
+        val activityKey = LedgerReadKey<Map<Long, Activity>>()
+        val statementAccountsKey = LedgerReadKey<Set<Long>>()
+        val toldApartKey = LedgerReadKey<Map<Long, String>>()
     }
 }

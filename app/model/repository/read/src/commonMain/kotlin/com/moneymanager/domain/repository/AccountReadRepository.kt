@@ -45,6 +45,9 @@ interface AccountReadRepository {
     /** What each entity that was merged into another is now part of. */
     suspend fun merges(): Map<Long, Long>
 
+    /** IDs as named by their own statements, before following account merges. */
+    suspend fun statementAccounts(): Set<Long>
+
     /**
      * What tells each account that shares its name with another from those others. An account that has the name alone isn't
      * in the answer. It is worked out in one place, so that rows, pickers and commands say the same.
