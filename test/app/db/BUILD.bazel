@@ -53,6 +53,7 @@ kmp_library(
         "//app/importengineapi",
         "//app/model/core",
         "//utils/bigdecimal",
+        "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:sqldelight_async_extensions",
     ],

@@ -162,7 +162,7 @@ private suspend fun replayFiles(
             },
         )
     }
-    return if (output == null) withInMemoryLedger(replay) else withFileLedger(output, replay)
+    return if (output == null) withInMemoryLedger(block = replay) else withFileLedger(output, replay)
 }
 
 /** The person's list of assets as v2's own catalogue gives one: a coin's code is a ticker, and so is any other code it has. */

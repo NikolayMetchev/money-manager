@@ -5,10 +5,12 @@ package com.moneymanager.database
 import app.cash.sqldelight.SuspendingTransacter
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.use
+import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.sqlite3.driver.SqliteChannel
 import com.moneymanager.sqlite3.driver.SqliteException
 import com.moneymanager.sqlite3.driver.WebSqliteDriver
 import com.moneymanager.sqlite3.driver.sqliteRequest
+import kotlinx.coroutines.CoroutineDispatcher
 import org.khronos.webgl.toByteArray
 import org.khronos.webgl.toInt8Array
 import kotlin.js.ExperimentalWasmJsInterop
@@ -16,6 +18,7 @@ import kotlin.js.ExperimentalWasmJsInterop
 /** Databases in the browser's SQLite worker, by name.  `onCreate` fills a new one. */
 class WebLedgerStore(
     private val channel: SqliteChannel,
+    private val dispatcher: CoroutineDispatcher = ioDispatcher,
     private val onCreate: suspend (LedgerDatabase) -> Unit = {},
 ) : LedgerStore {
     override suspend fun exists(location: String): Boolean = channel.send(sqliteRequest("exists", location)).exists == true
@@ -24,13 +27,13 @@ class WebLedgerStore(
         openLedger(
             store = this,
             location = location,
-            exists = exists(location),
-            format = { detectLedgerFormat(location) },
+            format = if (exists(location)) detectLedgerFormat(location) else null,
             connect = { connect(location) },
             delete = {
                 val _ = channel.send(sqliteRequest("delete", location))
             },
             onCreate = onCreate,
+            dispatcher = dispatcher,
             // Takes a turn as a write does: the worker has one connection, so a snapshot taken during a transaction
             // would hold what may yet be rolled back.
             image = { driver ->

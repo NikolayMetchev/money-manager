@@ -2,9 +2,15 @@ package com.moneymanager.database
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.moneymanager.database.sql.schema.MoneyManagerDatabase
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 
-suspend fun <T> withInMemoryLedger(block: suspend (LedgerDatabase) -> T): T =
+/** For tests, which read and save on the thread that asks: a database in memory has one connection to share. */
+suspend fun <T> withInMemoryLedger(
+    dispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
+    block: suspend (LedgerDatabase) -> T,
+): T =
     LedgerDriver(JdbcSqliteDriver.IN_MEMORY, ledgerProperties()).use { driver ->
         MoneyManagerDatabase.Schema.create(driver).await()
-        block(LedgerDatabase(driver))
+        block(LedgerDatabase(driver, dispatcher))
     }

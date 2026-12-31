@@ -85,9 +85,12 @@ class EditorSession(
             val opened = pages.open(name, firstSample, allowColumns)
             val strategy = opened?.draft ?: opened?.strategy
             val kept = pages.drafts.of(name)?.takeIf { opened?.strategy != null && it != strategy }
+            // With the strategy, so that no try of the server can be started before they are there.
+            val connections = if (strategy?.api != null) pages.connections(name) else null
             mutable.update {
                 it.copy(
                     loaded = true,
+                    connections = connections ?: it.connections,
                     draft = strategy,
                     list = if (strategy?.api != null) RuleList.Request(0) else RuleList.Records,
                     saved = opened?.strategy.takeUnless { opened?.new == true },
@@ -102,10 +105,6 @@ class EditorSession(
                     ownCopy = opened?.ownCopy == true,
                     changedBuiltIn = opened?.changedBuiltIn == true,
                 )
-            }
-            if (strategy?.api != null) {
-                val connections = pages.connections(name)
-                mutable.update { it.copy(connections = connections) }
             }
             val offered = opened?.offered
             if (offered != null) {

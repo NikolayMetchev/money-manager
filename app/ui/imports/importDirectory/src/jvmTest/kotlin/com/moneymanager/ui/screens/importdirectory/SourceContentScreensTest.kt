@@ -314,7 +314,10 @@ class SourceContentScreensTest {
             waitForText("Corner Shop")
             onNodeWithText("description").performClick()
             waitForText("Show the rows where description is")
-            onNode(hasText("Corner Shop") and isToggleable()).performClick()
+            // The column's values are read after the dialog is up.
+            val value = hasText("Corner Shop") and isToggleable()
+            waitUntil(timeoutMillis = 30_000) { onAllNodes(value).fetchSemanticsNodes().isNotEmpty() }
+            onNode(value).performClick()
             waitForText("description: Corner Shop")
             onNodeWithText("Done").performClick()
             onNodeWithText("description: Corner Shop").performClick()

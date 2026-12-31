@@ -4,6 +4,7 @@ import app.cash.sqldelight.db.SqlDriver
 import com.moneymanager.files.absolutePath
 import com.moneymanager.files.isRegularFile
 import com.moneymanager.files.readBytes
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -84,6 +85,7 @@ internal fun besideFile(
 
 /** Databases in files. A platform says how one is connected to and what kind of file it is. */
 abstract class FileBackedLedgerStore internal constructor(
+    private val dispatcher: CoroutineDispatcher,
     private val onCreate: suspend (LedgerDatabase) -> Unit,
 ) : LedgerStore {
     override fun canonical(location: String): String = absoluteLocation(location)
@@ -99,8 +101,7 @@ abstract class FileBackedLedgerStore internal constructor(
         return openLedger(
             store = this,
             location = path.toString(),
-            exists = ledgerFileExists(path),
-            format = { detectFormat(path) },
+            format = if (ledgerFileExists(path)) detectFormat(path) else null,
             connect = {
                 createParentDirectories(path)
                 connect(path)
@@ -108,6 +109,7 @@ abstract class FileBackedLedgerStore internal constructor(
             delete = { deleteLedgerFiles(path) },
             onCreate = onCreate,
             image = { fileImage(it, path) },
+            dispatcher = dispatcher,
         )
     }
 

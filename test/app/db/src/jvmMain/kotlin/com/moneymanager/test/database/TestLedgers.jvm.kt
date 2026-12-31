@@ -4,14 +4,18 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.moneymanager.database.FileLedgerStore
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.files.readBytes
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
 import kotlinx.io.files.SystemTemporaryDirectory
 import kotlin.random.Random
 
-actual fun testLedgers(onCreate: suspend (LedgerDatabase) -> Unit): TestLedgers {
+actual fun testLedgers(
+    dispatcher: CoroutineDispatcher,
+    onCreate: suspend (LedgerDatabase) -> Unit,
+): TestLedgers {
     val path = Path(SystemTemporaryDirectory, "mm-ledger-${Random.nextLong().toULong()}.db")
-    return TestLedgers(FileLedgerStore(onCreate), path.toString()) { SystemFileSystem.delete(path, mustExist = false) }
+    return TestLedgers(FileLedgerStore(dispatcher, onCreate), path.toString()) { SystemFileSystem.delete(path, mustExist = false) }
 }
 
 actual suspend fun TestLedgers.writeOtherDatabase(versionOne: Boolean) {

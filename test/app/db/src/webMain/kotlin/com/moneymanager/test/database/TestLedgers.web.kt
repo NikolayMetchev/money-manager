@@ -8,13 +8,17 @@ import com.moneymanager.database.WebLedgerStore
 import com.moneymanager.sqlite3.driver.WebSqliteDriver
 import com.moneymanager.sqlite3.driver.sqliteRequest
 import com.moneymanager.test.sqlite3.MemorySqliteChannel
+import kotlinx.coroutines.CoroutineDispatcher
 import org.khronos.webgl.toByteArray
 import kotlin.js.ExperimentalWasmJsInterop
 import kotlin.random.Random
 
-actual fun testLedgers(onCreate: suspend (LedgerDatabase) -> Unit): TestLedgers {
+actual fun testLedgers(
+    dispatcher: CoroutineDispatcher,
+    onCreate: suspend (LedgerDatabase) -> Unit,
+): TestLedgers {
     val name = "/mm-ledger-${Random.nextLong().toULong()}.db"
-    return TestLedgers(WebLedgerStore(MemorySqliteChannel, onCreate), name) {
+    return TestLedgers(WebLedgerStore(MemorySqliteChannel, dispatcher, onCreate), name) {
         val _ = MemorySqliteChannel.send(sqliteRequest("delete", name))
     }
 }

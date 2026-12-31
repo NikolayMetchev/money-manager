@@ -3,6 +3,8 @@ package com.moneymanager.database
 import app.cash.sqldelight.Query
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.db.SqlDriver
+import com.moneymanager.coroutines.ioDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,9 +21,11 @@ class Ledger(
     internal val driver: SqlDriver,
     /** Where it is kept, which [onCopy] puts the copy beside. */
     internal val store: LedgerStore,
+    /** Where its statements run. Whoever makes many of them does better to go there once. */
+    val dispatcher: CoroutineDispatcher = ioDispatcher,
     private val takeImage: suspend () -> ByteArray,
 ) : AutoCloseable {
-    internal val gate = WriteGate(driver)
+    internal val gate = WriteGate(driver, dispatcher)
 
     /** Every read and write of the app goes through this, so [lockWrites] holds for all of them. */
     val database: LedgerDatabase = LedgerDatabase(gate)

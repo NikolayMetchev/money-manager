@@ -2,9 +2,11 @@ package com.moneymanager.database
 
 import app.cash.sqldelight.SuspendingTransacter
 import app.cash.sqldelight.db.QueryResult
+import app.cash.sqldelight.db.SqlCursor
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlPreparedStatement
 import com.moneymanager.database.sql.write.ledger.LedgerQueries
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.FlowCollector
@@ -34,9 +36,13 @@ class LedgerLockedException(
 /**
  * Stands between the queries and the database, so that no write gets round a lock. Every write is a statement that is
  * executed, and every read one that is queried: no statement of the schema writes by returning rows.
+ *
+ * It also takes every statement off the caller's thread, which may be the one that draws the screen: a suspend function
+ * alone doesn't, as the drivers block whichever thread calls them.
  */
 internal class WriteGate(
     private val real: SqlDriver,
+    private val dispatcher: CoroutineDispatcher,
 ) {
     private data class Locks(
         val external: String? = null,
@@ -87,7 +93,7 @@ internal class WriteGate(
     suspend fun compact() {
         locked?.let { throw LedgerLockedException(it) }
         // VACUUM cannot run in a transaction and only changes the file's layout.
-        compactLedger(real)
+        withContext(dispatcher) { compactLedger(real) }
         written.update { it + 1 }
     }
 
@@ -100,11 +106,26 @@ internal class WriteGate(
         override suspend fun <R> dispatch(transaction: suspend () -> R): R {
             if (currentCoroutineContext()[markKey] != null) return transaction()
 
-            // Enter the scope before beginning the transaction so thread-bound drivers stay on the same thread.
-            val run = suspend { withContext(Mark(markKey)) { transaction() } }
-            val dispatcher = real as? SuspendingTransacter.TransactionDispatcher
-            return if (dispatcher == null) run() else dispatcher.dispatch(run)
+            // Change threads only here, before the transaction begins: the drivers keep an open one per thread.
+            return withContext(dispatcher) {
+                val run = suspend { withContext(Mark(markKey)) { transaction() } }
+                val turns = real as? SuspendingTransacter.TransactionDispatcher
+                if (turns == null) run() else turns.dispatch(run)
+            }
         }
+
+        override fun <R> executeQuery(
+            identifier: Int?,
+            sql: String,
+            mapper: (SqlCursor) -> QueryResult<R>,
+            parameters: Int,
+            binders: (SqlPreparedStatement.() -> Unit)?,
+        ): QueryResult<R> =
+            QueryResult.AsyncValue {
+                val query = suspend { real.executeQuery(identifier, sql, mapper, parameters, binders).await() }
+                // Inside a transaction this is its thread already, and it must stay there.
+                if (currentCoroutineContext()[markKey] != null) query() else withContext(dispatcher) { query() }
+            }
 
         override fun execute(
             identifier: Int?,

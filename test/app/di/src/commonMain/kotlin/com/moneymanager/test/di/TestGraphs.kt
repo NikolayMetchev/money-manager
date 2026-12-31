@@ -25,7 +25,7 @@ suspend fun <T> withTestGraph(
     folders: FolderSources = noDriveFolders(),
     block: suspend DatabaseGraph.(LedgerDatabase) -> T,
 ): T {
-    val ledgers = testLedgers()
+    val ledgers = testLedgers(dispatcher)
     val scope = CoroutineScope(SupervisorJob() + dispatcher)
     return try {
         ledgers.store.open(ledgers.location).use { ledger ->
