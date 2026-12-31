@@ -1,5 +1,8 @@
 package com.moneymanager.cli
 
+import com.moneymanager.files.readText
+import kotlinx.coroutines.test.runTest
+import kotlinx.io.files.SystemFileSystem
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
@@ -16,6 +19,27 @@ class SqlCommandTest {
 
     private suspend fun Fixture.entityCount(): Long =
         (sql("SELECT COUNT(*) AS n FROM entity").rows.single().single() as JsonPrimitive).content.toLong()
+
+    @Test
+    fun sqlTimingsGoToASiblingLogFile() =
+        runTest {
+            val folder = TestFolder()
+            try {
+                val log = folder.file("mm2.log")
+                val location = folder.file("test.db").toString()
+                fileLedgerStore().open(location).close()
+
+                val run = TestCli(logFile = log).run("--db", location, "sql", "SELECT 'private text' AS value")
+                assertEquals(ExitCodes.OK, run.exitCode, run.stderr)
+                val sqlLog = readText(folder.file("mm2-sql.log"))
+                assertContains(sqlLog, "[LedgerSql]")
+                assertContains(sqlLog, "CREATE TEMP VIEW mm_read_only_sql AS <user SQL>")
+                assertFalse("private text" in sqlLog)
+                if (SystemFileSystem.exists(log)) assertFalse("[LedgerSql]" in readText(log))
+            } finally {
+                folder.delete()
+            }
+        }
 
     @Test
     fun sqlGolden() =

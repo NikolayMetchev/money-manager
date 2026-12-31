@@ -227,6 +227,7 @@ The design is [`docs/v2/design/database`](docs/v2/design/database/README.md), an
   `app/db/write`, then use the existing ledger query objects so the driver times them automatically. If a read-only
   format probe needs a platform API, use the shared `timeSql` helper. The `LedgerSql` tag logs each statement's
   elapsed time and outcome at Info, including cursor consumption. Keep data in bound parameters and out of log messages.
+  Desktop writes SQL timings to `~/.moneymanager/logs/ledger-sql.log` and `mm` writes them to `~/.moneymanager/logs/mm2-sql.log`.
 - **Every query has a caller in the app.** A read only tests make lives in `test/app/db/read` (`database.testReads`);
   `bazel test //bazel/checks:query_callers_test` fails on a query no main source calls.
 - **No versioning or migrations yet** (BETA): don't write backward-compatible changes.

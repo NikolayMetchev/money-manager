@@ -34,9 +34,21 @@
                 </Delete>
             </DefaultRolloverStrategy>
         </RollingFile>
+        <RollingFile name="LedgerSqlFile"
+                     fileName="${LOG_DIR}/ledger-sql.log"
+                     filePattern="${LOG_DIR}/ledger-sql-%i.log.gz">
+            <PatternLayout pattern="${LOG_PATTERN}"/>
+            <Policies>
+                <SizeBasedTriggeringPolicy size="10 MB"/>
+            </Policies>
+            <DefaultRolloverStrategy max="5"/>
+        </RollingFile>
     </Appenders>
 
     <Loggers>
+        <Logger name="LedgerSql" level="info" additivity="false">
+            <AppenderRef ref="LedgerSqlFile"/>
+        </Logger>
         <!-- Root logger -->
         <Root level="info">
             <AppenderRef ref="Console"/>

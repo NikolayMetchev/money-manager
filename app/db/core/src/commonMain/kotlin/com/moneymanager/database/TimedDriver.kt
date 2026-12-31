@@ -79,7 +79,10 @@ internal inline fun <R> timeSql(
     }
 }
 
-private val sqlLogger = Logger.withTag("LedgerSql")
+/** The tag front ends use to route statement timings. */
+const val LEDGER_SQL_LOG_TAG = "LedgerSql"
+
+private val sqlLogger = Logger.withTag(LEDGER_SQL_LOG_TAG)
 
 internal fun Logger.logSql(
     operation: String,
