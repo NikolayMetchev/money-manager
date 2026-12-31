@@ -76,7 +76,10 @@ private fun String.readsAllOf(table: String): Boolean = this == "SCAN $table" ||
 private class Recording(
     private val driver: SqlDriver,
 ) : SqlDriver by driver {
-    val statements = mutableSetOf<Pair<String, Int>>()
+    val statements = mutableMapOf<Pair<String, Int>, Int>()
+
+    fun countQueries(fragment: String): Int =
+        statements.entries.sumOf { [statement, count] -> if (fragment in statement.first) count else 0 }
 
     override fun <R> executeQuery(
         identifier: Int?,
@@ -85,7 +88,8 @@ private class Recording(
         parameters: Int,
         binders: (SqlPreparedStatement.() -> Unit)?,
     ): QueryResult<R> {
-        statements += sql to parameters
+        val statement = sql to parameters
+        statements[statement] = statements.getOrElse(statement) { 0 } + 1
         return driver.executeQuery(identifier, sql, mapper, parameters, binders)
     }
 
@@ -108,6 +112,53 @@ private class Recording(
 }
 
 class QuerySpeedTest {
+    @Test
+    fun `to do batches record matches on first and repeat visits`() =
+        runTest {
+            JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { jdbc ->
+                MoneyManagerDatabase.Schema.create(jdbc).await()
+                val driver = Recording(jdbc)
+                val database = LedgerDatabase(driver)
+                val fixture = LedgerFixture(database)
+                val date = "2026-01-01"
+                val unidentified = Entry(Account(0, UNIDENTIFIED_ACCOUNT), fixture.asset("GBP"), "1")
+                val unresolved = fixture.transaction(date, unidentified)
+                val linked = fixture.account(UNIDENTIFIED_ACCOUNT)
+                val resolved = fixture.transaction(date, unidentified.copy(account = linked))
+                val writes = database.write.ledgerQueries
+                val reads = database.read.ledgerQueries
+                writes.insertSource("${date}T00:00:00Z")
+                val source = reads.lastId().awaitAsOne()
+                writes.insertFile(source, "gaps.csv", "gaps")
+                val records =
+                    (0..1001).map { index ->
+                        writes.insertRecord(source, date, "Payment $index")
+                        val record = reads.lastId().awaitAsOne()
+                        when (index) {
+                            0 -> Unit
+                            1 -> writes.matchRecord(record, resolved)
+                            else -> writes.matchRecord(record, unresolved)
+                        }
+                        database.write.reconciliationQueries.insertGap(record, "Fee", "PART")
+                        if (index == 2) database.write.reconciliationQueries.insertGap(record, "Tax", "PART")
+                        record
+                    }
+                val toDo = ToDoQueries(database)
+                val today = LocalDate.parse(date)
+                repeat(2) { visit ->
+                    driver.statements.clear()
+                    val questions = toDo.questions(today)
+                    assertEquals(records - records[1], questions.flatMap { it.records }.distinct().sorted())
+                    assertEquals(listOf(records[2]), questions.single { (it.subject as QuestionSubject.Gap).name == "Tax" }.records)
+                    assertEquals(6, driver.countQueries("SELECT transaction_record.id, transaction_record.source_id"))
+                    assertEquals(if (visit == 0) 3 else 0, driver.countQueries("SELECT transaction_record_match.record_id"))
+                    assertEquals(0, driver.countQueries("SELECT transaction_id FROM transaction_record_match WHERE record_id ="))
+                    assertEquals(0, driver.countQueries("SELECT leg.id, leg.account, leg.asset, leg.amount, leg.event_date"))
+                }
+                assertEquals(listOf(null, resolved, unresolved), toDo.records(records.take(3)).map { it.transaction })
+            }
+        }
+
     @Test
     fun `every page answers in time on a large ledger`() =
         runTest(timeout = 10.minutes) {
@@ -224,7 +275,7 @@ class QuerySpeedTest {
         }
 
         val scans =
-            driver.statements.flatMap { [sql, parameters] ->
+            driver.statements.keys.flatMap { [sql, parameters] ->
                 driver
                     .plan(sql, parameters)
                     .filter { step -> LARGE.any(step::readsAllOf) }

@@ -165,6 +165,15 @@ SELECT record_line.id, record_line.record_id, record_line.source_id, record_line
 FROM record_line_match JOIN record_line ON record_line.id = record_line_match.line_id
 WHERE record_line_match.leg_id = ? ORDER BY record_line.id;
 
+recordsInResolvedTransactions:
+SELECT transaction_record_match.record_id FROM transaction_record_match
+WHERE transaction_record_match.record_id IN :records
+    AND NOT EXISTS (
+        SELECT 1 FROM leg LEFT JOIN leg_account ON leg_account.leg_id = leg.id
+        WHERE leg.transaction_id = transaction_record_match.transaction_id
+            AND leg.account = :unidentified AND leg_account.account_id IS NULL
+    );
+
 recordTransaction:
 SELECT transaction_id FROM transaction_record_match WHERE record_id = ?;
 

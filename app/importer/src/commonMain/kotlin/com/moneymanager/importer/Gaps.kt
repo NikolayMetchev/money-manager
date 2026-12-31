@@ -2,7 +2,6 @@ package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
-import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.writer.write
@@ -19,6 +18,8 @@ import com.moneymanager.observationmatcher.UNIDENTIFIED
 import com.moneymanager.observationmatcher.requireFitsLedger
 import com.moneymanager.observationmatcher.sameAccountAs
 import kotlinx.datetime.LocalDate
+
+private const val CHUNK = 500
 
 /** Something a record's source left out, which nobody has answered and nothing has worked out yet. */
 data class OpenGap(
@@ -46,9 +47,18 @@ suspend fun LedgerDatabase.openGaps(): List<OpenGap> {
             .openGaps()
             .awaitAsList()
             .map { OpenGap(it.record_id, it.name, GapKind.valueOf(it.kind)) }
-    if (unanswered.none { it.kind == GapKind.EVENT }) {
-        return unanswered.filterNot { this.addsUpWithoutUnidentified(it.record) }
-    }
+    val resolved =
+        unanswered
+            .filter { it.kind == GapKind.PART }
+            .map { it.record }
+            .distinct()
+            .chunked(CHUNK)
+            .flatMap {
+                this.read.ledgerQueries
+                    .recordsInResolvedTransactions(it, UNIDENTIFIED)
+                    .awaitAsList()
+            }.toSet()
+    if (unanswered.none { it.kind == GapKind.EVENT }) return unanswered.filterNot { it.record in resolved }
     val records = this.recordsForMatching().filter { it.speaks }.associateBy { it.id }
     val gapNames =
         this.read.reconciliationQueries
@@ -59,7 +69,7 @@ suspend fun LedgerDatabase.openGaps(): List<OpenGap> {
     return unanswered.filterNot { gap ->
         when (gap.kind) {
             GapKind.PART -> {
-                this.addsUpWithoutUnidentified(gap.record)
+                gap.record in resolved
             }
 
             GapKind.EVENT -> {
@@ -73,17 +83,6 @@ suspend fun LedgerDatabase.openGaps(): List<OpenGap> {
             }
         }
     }
-}
-
-private suspend fun LedgerDatabase.addsUpWithoutUnidentified(record: Long): Boolean {
-    val transaction =
-        this.read.ledgerQueries
-            .recordTransaction(record)
-            .awaitAsOneOrNull() ?: return false
-    return this.read.ledgerQueries
-        .transactionLegsWithAccounts(transaction)
-        .awaitAsList()
-        .none { it.account_id == null && it.account == UNIDENTIFIED }
 }
 
 private data class GapCoverage(

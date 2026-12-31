@@ -614,7 +614,11 @@ ORDER BY change.id DESC;
 
 -- To do.
 questionRecords:
-SELECT id, source_id, event_date, description FROM transaction_record WHERE id IN ? ORDER BY id;
+SELECT transaction_record.id, transaction_record.source_id, transaction_record.event_date, transaction_record.description,
+    transaction_record_match.transaction_id
+FROM transaction_record
+LEFT JOIN transaction_record_match ON transaction_record_match.record_id = transaction_record.id
+WHERE transaction_record.id IN ? ORDER BY transaction_record.id;
 
 questionLines:
 SELECT record_line.id, record_line.record_id, record_line.standing, record_line.account, record_line.asset, record_line.amount,
