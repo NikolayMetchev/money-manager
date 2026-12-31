@@ -56,12 +56,17 @@ internal fun laterSteps(
     all: List<Record>,
     unmatched: List<Record>,
     checkCancellation: () -> Unit,
+    onPhase: (String) -> Unit,
     refused: Refused,
 ): LaterSteps {
     val suggestions = mutableListOf<Suggestion>()
+    onPhase("Matching amounts that add up")
     val [summed, afterSums] = sums(unmatched, suggestions, refused, checkCancellation)
+    onPhase("Matching by amount and time")
     val [alone, afterAlone] = amountAndTimeAlone(all, afterSums, suggestions, refused, checkCancellation)
+    onPhase("Matching exchange halves")
     val [exchanges, left] = exchangeHalves(afterAlone, suggestions, refused, checkCancellation)
+    onPhase("Finding matches with different amounts or assets")
     suggestions += namedButDifferent(left, refused, checkCancellation)
     return LaterSteps(summed + alone + exchanges, left, suggestions)
 }
@@ -397,29 +402,29 @@ private fun amountAndTimeAlone(
             if (openToItsOwn) fitting.filter { eitherNames(record, it) }.ifEmpty { fitting } else fitting
         }
     val clear =
-        records.filter { record ->
+        records.filterTo(mutableSetOf()) { record ->
             candidates
                 .getValue(record)
                 .map { it.own.movement.statementKey() }
                 .distinct()
                 .size == 1
         }
+    val positions = records.indices.groupBy { records[it] }
     records
         .filter { it !in clear }
-        .flatMap { record -> candidates.getValue(record).map { other -> listOf(record, other).sortedBy(records::indexOf) } }
-        .distinct()
+        .flatMap { record ->
+            candidates.getValue(record).map { other -> listOf(record, other).sortedBy { positions.getValue(it).first() } }
+        }.distinct()
         .forEach { suggestions += Suggestion(SuggestionKind.ONE_EVENT, it) }
-    val clearSet = clear.toSet()
-    val positions = records.indices.groupBy { records[it] }
     val edges =
-        records.indices.filter { records[it] in clearSet }.flatMap { first ->
+        records.indices.filter { records[it] in clear }.flatMap { first ->
             candidates
                 .getValue(records[first])
                 .asSequence()
                 .flatMap { positions.getValue(it) }
                 // Both have to prefer each other: a record that names somebody takes nobody else.
                 .filter { second ->
-                    second > first && records[second] in clearSet && records[first] in candidates.getValue(records[second])
+                    second > first && records[second] in clear && records[first] in candidates.getValue(records[second])
                 }.distinct()
                 .sorted()
                 .map { second -> CandidatePair(first, second, aloneDistance(records[first], records[second])) }

@@ -74,19 +74,23 @@ internal fun matchReached(
     /** The most records worth matching apart. */
     most: Int = records.size / 2,
     index: RecordIndex? = before.kept?.index,
+    onPhase: (String) -> Unit = {},
     checkCancellation: () -> Unit = {},
 ): Matched? {
+    onPhase("Finding records affected by changes")
     val reached = reach(before, records, most, index)
     if (NarrowWork.comparedWithWhole) {
         check(reached == reach(before, records, most, index = null)) { "What is kept reaches something else" }
     }
     if (reached == null) return null
+    onPhase("Collecting existing matches")
     val byId = records.associateBy { it.id }
     val kept =
         before.groups
             .filter { group -> group.none { it in reached } }
             .map { group -> group.map { byId[it] ?: return null }.sortedWith(MATCHING_ORDER) }
-    val matched = matchAll(records.filter { it.id in reached }, records, checkCancellation)
+    val matched = matchAll(records.filter { it.id in reached }, records, onPhase, checkCancellation)
+    onPhase("Combining new and existing matches")
     val suggestions =
         before.suggestions
             .filter { suggestion -> suggestion.records.none { it in reached } }
