@@ -43,6 +43,7 @@ kmp_library(
         "//app/importengineapi",
         "//app/model/core",
         "//app/observationmatcher",
+        "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_datetime",
         "@maven_kmp//:kotlinx_serialization_json",
         "@maven_kmp//:mappie_api",

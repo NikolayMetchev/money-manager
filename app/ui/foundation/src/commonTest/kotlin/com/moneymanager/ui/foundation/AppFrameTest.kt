@@ -76,14 +76,22 @@ class AppFrameTest {
     @Test
     fun to_do_shows_progress_until_the_badge_count_is_ready() =
         runComposeUiTest {
+            val peopleRead = CompletableDeferred<List<PersonChoice>>()
             val count = CompletableDeferred<Int>()
+            val filters = mutableListOf<Set<Long>>()
             val screens =
                 object : Screens {
-                    override suspend fun counts(people: Set<Long>): Map<Place, Int> = mapOf(Place.TO_DO to count.await())
+                    override suspend fun counts(people: Set<Long>): Map<Place, Int> {
+                        filters += people
+                        return mapOf(Place.TO_DO to count.await())
+                    }
                 }
-            setContent { AppFrame(listOf(screens)) }
+            setContent { AppFrame(listOf(screens), people = { peopleRead.await() }) }
 
             onNodeWithContentDescription("Counting To do items").assertIsDisplayed()
+            runOnIdle { assertEquals(emptyList(), filters) }
+            peopleRead.complete(people)
+            runOnIdle { assertEquals(listOf(setOf(1L)), filters) }
             count.complete(7)
             waitForIdle()
             onNodeWithContentDescription("Counting To do items").assertDoesNotExist()

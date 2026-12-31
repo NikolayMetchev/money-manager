@@ -28,6 +28,8 @@ import com.moneymanager.importer.unexplainedPay
 import com.moneymanager.importer.unreadableQuestion
 import com.moneymanager.observationmatcher.SuggestionKind
 import com.moneymanager.observationmatcher.nameKey
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDate
 import tech.mappie.api.ObjectMappie
 
@@ -282,6 +284,26 @@ class ToDoQueries(
             .awaitAsList()
 
     private val sources = SourceQueries(database)
+    private val gapsLock = Mutex()
+    private var gapsAtMark: Pair<String, List<OpenGap>>? = null
+
+    /** The badge and the page ask for the same gaps, even when their other questions differ. */
+    private suspend fun gaps(): List<OpenGap> =
+        gapsLock.withLock {
+            val mark =
+                database.read.ledgerQueries
+                    .mark()
+                    .awaitAsOne()
+            gapsAtMark?.takeIf { it.first == mark }?.let { return@withLock it.second }
+            val gaps = database.openGaps()
+            if (database.read.ledgerQueries
+                    .mark()
+                    .awaitAsOne() == mark
+            ) {
+                gapsAtMark = mark to gaps
+            }
+            gaps
+        }
 
     /**
      * Every question, the ones that a person put off included. [today] says which of those are due again. With [pay],
@@ -293,7 +315,7 @@ class ToDoQueries(
     ): List<Question> {
         val holes = if (pay) database.missingPayslips() else emptyList()
         val paid = if (pay) database.unexplainedPay() else emptyList()
-        val gaps = database.openGaps()
+        val gaps = gaps()
         val suggestions = database.suggestions()
         val lost = database.unpairedDecisions()
         val unlisted = database.notListed()

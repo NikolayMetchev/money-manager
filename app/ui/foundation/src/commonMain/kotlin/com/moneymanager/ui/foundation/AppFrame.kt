@@ -92,11 +92,18 @@ fun AppFrame(
     val everyone = (peopleRead as? PageRead.Ready)?.value.orEmpty()
     var chosenPeople by remember { mutableStateOf(rememberedPeople) }
     val filter = filteredPeople(chosenPeople, everyone)
-    val ledgerCounts by key(revision, filter) {
-        readPage {
-            screens.fold(emptyMap<Place, Int>()) { counts, part -> counts + part.counts(filter) }
+    // The default filter depends on the people in the ledger. Wait before starting an expensive count.
+    val ledgerCounts =
+        if (peopleRead == PageRead.Waiting) {
+            PageRead.Waiting
+        } else {
+            key(revision, filter) {
+                val result by readPage {
+                    screens.fold(emptyMap<Place, Int>()) { counts, part -> counts + part.counts(filter) }
+                }
+                result
+            }
         }
-    }
     val pendingCounts = mutableMapOf<Place, Int>()
     for (place in Place.entries) {
         for (screen in screens) {
