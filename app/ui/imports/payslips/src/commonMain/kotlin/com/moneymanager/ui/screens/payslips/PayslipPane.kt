@@ -56,7 +56,7 @@ internal fun PaneScope.PayslipPane(
     why: WhyPages,
     ref: PayslipRef,
 ) {
-    val result by read(pages, ref) {
+    val result by readCached("pay.details", pages, why, ref) {
         pages.payslip(ref.transaction)?.let { Read(it, why.transaction(ref.transaction), why.history(ref.transaction)) }
     }
     val asking = rememberAsking(ref)

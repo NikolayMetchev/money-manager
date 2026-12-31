@@ -40,7 +40,7 @@ private class Items(
     override fun list(place: Place): PaneContent? =
         if (place == Place.ACCOUNTS) {
             {
-                val result by read { saved() }
+                val result by readCached("items.list") { saved() }
                 ReadContent(result) {
                     PageColumn {
                         Words("The list $it")
@@ -221,6 +221,26 @@ class AppFrameTest {
             changes.value = "2"
 
             onNodeWithText("The list after").assertIsDisplayed()
+        }
+
+    @Test
+    fun returning_to_a_page_reuses_its_read_until_the_ledger_changes() =
+        runComposeUiTest {
+            var reads = 0
+            val changes = MutableStateFlow("1")
+            val screens = listOf(Items { (++reads).toString() })
+            setContent { AppFrame(screens, Place.ACCOUNTS, changes = changes) }
+            onNodeWithText("The list 1").assertIsDisplayed()
+
+            onNodeWithText(Place.CHECKS.title).performClick()
+            onNodeWithText(Place.ACCOUNTS.title).performClick()
+            onNodeWithText("The list 1").assertIsDisplayed()
+            runOnIdle { assertEquals(1, reads) }
+
+            onNodeWithText(Place.CHECKS.title).performClick()
+            changes.value = "2"
+            onNodeWithText(Place.ACCOUNTS.title).performClick()
+            onNodeWithText("The list 2").assertIsDisplayed()
         }
 
     @Test

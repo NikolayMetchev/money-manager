@@ -55,7 +55,7 @@ class ToDoScreens(
             @Composable
             override fun PaneScope.extrasOf(transaction: Long): PageExtras {
                 val extras = other.run { extrasOf(transaction) }
-                val result by read(pages, transaction) { pages.aboutTransaction(transaction) }
+                val result by readCached("todo.aboutTransaction", pages, transaction) { pages.aboutTransaction(transaction) }
                 val question = (result as? PageRead.Ready)?.value ?: return extras
                 return PageExtras(extras.actions + PageAction("See in To do") { open(question) }, extras.details)
             }

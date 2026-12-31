@@ -99,7 +99,7 @@ private fun PaneScope.Likely(
     onSearch: () -> Unit,
     onChoose: (Long) -> Unit,
 ) {
-    val result by read(pages, transaction) { pages.joining.choices(transaction) }
+    val result by readCached("transactions.joining.choices", pages, transaction) { pages.joining.choices(transaction) }
     ReadContent(result) { choices ->
         DetailPage("Join with another payment", actions = listOf(cancel), back = back) {
             item { Words(if (choices.isEmpty()) "No payment near this one is like it" else "Likely", style = Theme.type.heading) }
@@ -162,7 +162,7 @@ private fun PaneScope.Compared(
     onOther: () -> Unit,
     onJoined: (record: Long) -> Unit,
 ) {
-    val result by read(pages, first, second) {
+    val result by readCached("transactions.joinPreview", pages, first, second) {
         val record = pages.joining.recordOf(first)
         pages.joining.compare(first, second) to record
     }

@@ -59,7 +59,7 @@ internal fun PaneScope.AssetPane(
     evidence: EntityEvidence,
     ref: AssetPageRef,
 ) {
-    val result by read(pages, ref) { pages.assets.page(ref.asset) }
+    val result by readCached("settings.assets.page", pages, ref) { pages.assets.page(ref.asset) }
     val asking = rememberAsking(ref)
     // Merging takes long enough that nobody should have to stay on the page for it.
     val merging = LocalBackgroundAsking.current ?: asking
@@ -198,7 +198,9 @@ private fun PaneScope.AssetDialogs(
     merging: Asking,
     onClose: () -> Unit,
 ) {
-    val result by read(pages, dialog) { if (dialog == AssetDialog.MERGE) pages.assets.others(page.id) else emptyList() }
+    val result by readCached("settings.assets.mergeOptions", pages, page.id, dialog) {
+        if (dialog == AssetDialog.MERGE) pages.assets.others(page.id) else emptyList()
+    }
     val options: List<Option> = (result as? PageRead.Ready)?.value ?: return
     when (dialog) {
         AssetDialog.RENAME -> {

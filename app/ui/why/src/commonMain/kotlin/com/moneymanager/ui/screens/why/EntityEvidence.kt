@@ -39,7 +39,7 @@ class EntityEvidence(
     /** The History of an account, a person or an asset, to hand to its page. Null until it has been read. */
     @Composable
     fun PaneScope.historyOf(entity: Long): FoldedPart? {
-        val result by read(pages, entity) { pages.entityHistory(entity) }
+        val result by readCached("why.entityHistory", pages, entity) { pages.entityHistory(entity) }
         val asking = rememberWhyAsking(pages, null)
         val history = (result as? PageRead.Ready)?.value ?: return null
         return historyPart(history, asking, { open(ChangeRef(it)) }).takeIf { history.lines.isNotEmpty() }

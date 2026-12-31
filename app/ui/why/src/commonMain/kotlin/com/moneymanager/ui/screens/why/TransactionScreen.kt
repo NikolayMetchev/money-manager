@@ -39,7 +39,7 @@ internal fun PaneScope.TransactionPage(
     ref: TransactionRef,
     extras: TransactionExtras?,
 ) {
-    val result by read(pages, ref.transaction) {
+    val result by readCached("why.transactionDetails", pages, ref.transaction) {
         val why = pages.transaction(ref.transaction)
         Triple(why, if (why == null) pages.gone(ref.transaction) else null, pages.history(ref.transaction))
     }

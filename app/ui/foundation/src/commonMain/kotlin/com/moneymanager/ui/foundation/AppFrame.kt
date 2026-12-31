@@ -55,6 +55,7 @@ import com.moneymanager.ui.components.Theme
 import com.moneymanager.ui.components.UprightRule
 import com.moneymanager.ui.components.Words
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 
 /**
@@ -65,6 +66,7 @@ import kotlinx.coroutines.flow.emptyFlow
  * [people] reads who can be filtered by, [rememberedPeople] is what was chosen last time, and [onPeople] hears what is
  * chosen now. [changes] gives a new value after every save, and pages are then read again. [header] is drawn above every
  * page, such as the line that says why nothing can be changed. [leadsTo] says where the end of a task of [tasks] leads.
+ * [readDay] is sampled when the frame changes so date-sensitive reads are refreshed on a new day.
  */
 @Composable
 fun AppFrame(
@@ -83,12 +85,14 @@ fun AppFrame(
     drops: @Composable (show: (PageRef) -> Unit) -> Modifier = { Modifier },
     required: RequiredPlace? = null,
     queueEdit: QueueEdit? = null,
+    readDay: () -> String = { "" },
 ) {
     var navigation by remember(opensWith) { mutableStateOf(Navigation(Location(opensWith))) }
     var more by remember { mutableStateOf(false) }
     val states = rememberSaveableStateHolder()
-    val revision by changes.collectAsState("")
-    val peopleRead by readPage(revision) { people() }
+    val revision by changes.collectAsState((changes as? StateFlow<String>)?.value.orEmpty())
+    val reads = remember(changes, revision, readDay()) { PageReads() }
+    val peopleRead by loadPage(reads, listOf("frame.people")) { people() }
     val everyone = (peopleRead as? PageRead.Ready)?.value.orEmpty()
     var chosenPeople by remember { mutableStateOf(rememberedPeople) }
     val filter = filteredPeople(chosenPeople, everyone)
@@ -98,7 +102,7 @@ fun AppFrame(
             PageRead.Waiting
         } else {
             key(revision, filter) {
-                val result by readPage {
+                val result by loadPage(reads, listOf("frame.counts", screens, filter)) {
                     screens.fold(emptyMap<Place, Int>()) { counts, part -> counts + part.counts(filter) }
                 }
                 result
@@ -188,6 +192,7 @@ fun AppFrame(
                                     null
                                 },
                             revision = revision,
+                            reads = reads,
                             opens = { moveTo(navigation.open(location.opened(depth, it))) },
                             replaces = { moveTo(navigation.open(location.opened(maxOf(depth - 1, 0), it))) },
                             replacesOpener = { moveTo(navigation.open(location.opened(maxOf(depth - 2, 0), it))) },

@@ -71,7 +71,9 @@ internal fun PaneScope.PaymentFormPage(
     var opened by remember(transaction) { mutableStateOf(kept?.open) }
     val typed = remember(transaction) { mutableStateOf(kept?.form ?: PaymentForm()) }
     var says by remember(transaction) { mutableStateOf(emptyList<String>()) }
-    val result by read(pages, transaction) { pages.openForm(transaction, today) to pages.choices() }
+    val result by readCached("transactions.openPaymentForm", pages, transaction, today) {
+        pages.openForm(transaction, today) to pages.choices()
+    }
     ReadContent(result) { [open, choices] ->
         LaunchedEffect(open) {
             val before = opened

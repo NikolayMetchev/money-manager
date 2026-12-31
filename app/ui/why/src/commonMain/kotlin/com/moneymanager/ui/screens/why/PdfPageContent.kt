@@ -75,7 +75,7 @@ internal fun PaneScope.pdfPicture(
     at: RowPosition,
     used: Set<Long>,
 ): PdfPicture? {
-    val result by read(pages, source, at, used) { pages.pdf(source, at, used) }
+    val result by readCached("why.pdf", pages, source, at, used) { pages.pdf(source, at, used) }
     val place = (result as? PageRead.Ready)?.value
     return drawnPage(source, place) { pages.pdfBytes(source) }
 }

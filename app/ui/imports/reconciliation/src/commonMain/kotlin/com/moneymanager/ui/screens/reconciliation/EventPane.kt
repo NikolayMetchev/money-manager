@@ -47,7 +47,7 @@ internal fun PaneScope.EventPane(
 ) {
     var days by rememberSaveable(ref.toString()) { mutableStateOf(NEAR_DAYS) }
     var allAssets by rememberSaveable(ref.toString()) { mutableStateOf(false) }
-    val result by read(pages, ref, people, days, allAssets) {
+    val result by readCached("checks.event", pages, ref, people, days, allAssets) {
         pages.event(ref.comparison, ref.record, people, days, allAssets)
     }
     val asking = rememberAsking(ref)

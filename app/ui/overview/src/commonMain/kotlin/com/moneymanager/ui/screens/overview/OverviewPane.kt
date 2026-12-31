@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.moneymanager.compose.filepicker.rememberMultipleBinaryFilePicker
 import com.moneymanager.csvimporter.SourceFile
@@ -54,10 +55,10 @@ internal fun PaneScope.OverviewPane(
     runs: Runs,
     folders: Boolean,
 ) {
-    val waiting by read(pages, people) { pages.waiting(people) }
-    val have by read(pages, people) { pages.have(people) }
-    val newest by read(pages) { pages.newestPayment() }
-    val spent by read(pages, people) { pages.spent(people) }
+    val waiting by readCached("overview.waiting", pages, people) { pages.waiting(people) }
+    val have by readCached("overview.have", pages, people) { pages.have(people) }
+    val newest by readCached("overview.newestPayment", pages) { pages.newestPayment() }
+    val spent by readCached("overview.spent", pages, people) { pages.spent(people) }
     val files =
         rememberMultipleBinaryFilePicker(listOf("*/*")) { picked ->
             if (picked.isNotEmpty()) {
@@ -169,37 +170,41 @@ private fun PaneScope.CurrencyPart(
     val before = months.before.title.substringBefore(' ')
     // A phone has no room for both months, so it has the month alone.
     val both = !Theme.smallScreen
-    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(2.dp)) {
-        SpentRow(currency.symbol) {
-            Words(month, Modifier.width(AMOUNT_COLUMN.forType()), Theme.type.small, Theme.colours.quiet)
-            if (both) Words(before, Modifier.width(AMOUNT_COLUMN.forType()), Theme.type.small, Theme.colours.quiet)
-        }
-        SpentRow("Came in") {
-            AmountText(currency.cameIn, Modifier.width(AMOUNT_COLUMN.forType()))
-            if (both) AmountText(currency.cameInBefore, Modifier.width(AMOUNT_COLUMN.forType()))
-        }
-        SpentRow("Went out") {
-            AmountText(currency.wentOut, Modifier.width(AMOUNT_COLUMN.forType()))
-            if (both) AmountText(currency.wentOutBefore, Modifier.width(AMOUNT_COLUMN.forType()))
-        }
-        currency.lines.forEach { line ->
-            SpentRow("   " + line.name, bar = line.bar) {
-                AmountText(line.now, Modifier.width(AMOUNT_COLUMN.forType()))
-                if (both) AmountText(line.before, Modifier.width(AMOUNT_COLUMN.forType()))
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val nameWidth = minOf(NAME_COLUMN.forType(), maxWidth / 2)
+        Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(2.dp)) {
+            SpentRow(currency.symbol, nameWidth) {
+                Words(month, Modifier.width(AMOUNT_COLUMN.forType()), Theme.type.small, Theme.colours.quiet)
+                if (both) Words(before, Modifier.width(AMOUNT_COLUMN.forType()), Theme.type.small, Theme.colours.quiet)
             }
+            SpentRow("Came in", nameWidth) {
+                AmountText(currency.cameIn, Modifier.width(AMOUNT_COLUMN.forType()))
+                if (both) AmountText(currency.cameInBefore, Modifier.width(AMOUNT_COLUMN.forType()))
+            }
+            SpentRow("Went out", nameWidth) {
+                AmountText(currency.wentOut, Modifier.width(AMOUNT_COLUMN.forType()))
+                if (both) AmountText(currency.wentOutBefore, Modifier.width(AMOUNT_COLUMN.forType()))
+            }
+            currency.lines.forEach { line ->
+                SpentRow("   " + line.name, nameWidth, bar = line.bar) {
+                    AmountText(line.now, Modifier.width(AMOUNT_COLUMN.forType()))
+                    if (both) AmountText(line.before, Modifier.width(AMOUNT_COLUMN.forType()))
+                }
+            }
+            LinkRow("All of it in Spending", onClick = { goTo(Place.SPENDING) })
         }
-        LinkRow("All of it in Spending", onClick = { goTo(Place.SPENDING) })
     }
 }
 
 @Composable
 private fun SpentRow(
     name: String,
+    nameWidth: Dp,
     bar: Float? = null,
     amounts: @Composable () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        Words(name, Modifier.width(NAME_COLUMN.forType()), maxLines = 1)
+        Words(name, Modifier.width(nameWidth), maxLines = 1)
         amounts()
         Box(Modifier.weight(1f)) {
             if (bar != null) {

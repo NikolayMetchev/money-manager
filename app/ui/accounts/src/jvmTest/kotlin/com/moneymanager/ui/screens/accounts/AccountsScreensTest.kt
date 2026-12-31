@@ -99,6 +99,14 @@ class AccountsScreensTest {
     }
 
     @Test
+    fun `unidentified payments show what still needs explaining`() =
+        app {
+            find("Unidentified")
+            press(hasText("Unidentified") and hasClickAction())
+            waitForText("payments to explain")
+        }
+
+    @Test
     fun `account payments can be filtered from a selected day`() =
         app {
             find("Monzo")

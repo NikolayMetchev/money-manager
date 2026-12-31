@@ -58,8 +58,8 @@ internal fun PaneScope.HistoryListPane(screens: HistoryScreens) {
     var month by rememberSaveable { mutableStateOf("") }
     var open by rememberSaveable { mutableStateOf(emptyList<Long>()) }
     var dates by rememberSaveable { mutableStateOf(false) }
-    val choices by read(screens) { screens.pages.choices() }
-    val result by read(screens, settings, older, newer, month, open) {
+    val choices by readCached("audit.pages.choices", screens) { screens.pages.choices() }
+    val result by readCached("audit.historyList", screens, settings, older, newer, month, open) {
         screens.pages.list(settings, older, month.ifEmpty { null }, newer, open.toSet())
     }
 

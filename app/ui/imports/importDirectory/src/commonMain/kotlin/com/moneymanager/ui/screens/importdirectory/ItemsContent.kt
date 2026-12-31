@@ -40,11 +40,11 @@ internal fun PaneScope.itemsContent(
     var shown by rememberSaveable(source, at) { mutableIntStateOf(ROWS) }
     // How many items are left out before those listed. It isn't known until the one opened at is found.
     var skipped by rememberSaveable(source, at) { mutableStateOf(if (at == null) 0 else null) }
-    val found by read(pages, source, version, at) { at?.let { pages.itemIndex(source, it) } }
+    val found by readCached("sources.itemIndex", pages, source, version, at) { at?.let { pages.itemIndex(source, it) } }
     val index = (found as? PageRead.Ready)?.value
     val skip = skipped ?: (found as? PageRead.Ready)?.let { maxOf((index ?: 0) - AROUND, 0) }
     val filter = picked ?: if (unread > 0) RowFilter.UNREAD else RowFilter.ALL
-    val result by read(pages, source, version, shown, filter, words, skip) {
+    val result by readCached("sources.items", pages, source, version, shown, filter, words, skip) {
         skip?.let { pages.items(source, shown + 1, filter, words, it) }
     }
     val items: List<ItemLine>? = (result as? PageRead.Ready)?.value

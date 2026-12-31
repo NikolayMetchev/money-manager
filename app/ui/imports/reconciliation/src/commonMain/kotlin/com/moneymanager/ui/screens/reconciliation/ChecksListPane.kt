@@ -41,9 +41,9 @@ internal fun PaneScope.ChecksListPane(
     ownCheck: OwnCheck?,
 ) {
     val own = ownCheck?.found?.collectAsState()?.value
-    val balances by read(pages, people) { pages.balances(people) }
-    val comparisons by read(pages, people) { pages.comparisons(people) }
-    val totals by read(pages) { pages.totals() }
+    val balances by readCached("imports.reconciliation.balances", pages, people) { pages.balances(people) }
+    val comparisons by readCached("imports.reconciliation.comparisons", pages, people) { pages.comparisons(people) }
+    val totals by readCached("imports.reconciliation.totals", pages) { pages.totals() }
     var balancesOpen by rememberSaveable { mutableStateOf(false) }
     var comparisonsOpen by rememberSaveable { mutableStateOf(false) }
     var payOpen by rememberSaveable { mutableStateOf(false) }

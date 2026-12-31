@@ -164,11 +164,11 @@ internal fun PaneScope.rowsContent(
     }
 
     val filter = picked ?: if (unread > 0) RowFilter.UNREAD else RowFilter.ALL
-    val result by read(pages, source, version, shown, filter, words, sheet, kept, after) {
+    val result by readCached("sources.rows", pages, source, version, shown, filter, words, sheet, kept, after) {
         pages.fileRows(source, shown, filter, words, sheet, values, after)
     }
     val rows: FileRows? = (result as? PageRead.Ready)?.value
-    val offered by read(pages, source, version, rows?.sheet, narrowing, find) {
+    val offered by readCached("sources.rowFilters", pages, source, version, rows?.sheet, narrowing, find) {
         val column = narrowing
         val shownSheet = rows?.sheet
         if (column == null || shownSheet == null) emptyList() else pages.columnValues(source, shownSheet, column, find, VALUES)

@@ -70,7 +70,7 @@ internal fun PaneScope.ChangePane(
         }
         return
     }
-    val result by read(screens, ref.change) { screens.changes.change(ref.change) }
+    val result by readCached("audit.changes.change", screens, ref.change) { screens.changes.change(ref.change) }
     ReadContent(result) { page ->
         if (page == null) {
             DetailPage("This change is gone", back = back)
@@ -90,7 +90,7 @@ private fun PaneScope.Change(
     var open by rememberSaveable(page.change) { mutableStateOf(emptyList<String>()) }
     var shown by rememberSaveable(page.change) { mutableStateOf(PART) }
     val madeOpen = page.made == 1L || "made" in open
-    val made by read(screens, page.change, madeOpen, shown, search, account) {
+    val made by readCached("audit.changedRows", screens, page.change, madeOpen, shown, search, account) {
         if (madeOpen) screens.changes.made(page.change, shown, search, account) else emptyList()
     }
 

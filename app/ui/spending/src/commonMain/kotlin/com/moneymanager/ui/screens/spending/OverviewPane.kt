@@ -68,14 +68,14 @@ internal fun PaneScope.OverviewPane(
     pages: SpendingPages,
     state: SpendingState,
 ) {
-    val started by read(pages) { pages.start() }
+    val started by readCached("spending.start", pages) { pages.start() }
     val start = (started as? PageRead.Ready)?.value
     val period = state.period ?: start
     if (period == null) {
         ReadContent(started) {}
         return
     }
-    val result by read(pages, period, state.currency, people) { pages.overview(period, state.currency, people) }
+    val result by readCached("spending.overview", pages, period, state.currency, people) { pages.overview(period, state.currency, people) }
     PageColumn(Modifier.fillMaxWidth()) {
         PageHeading("Spending", back = back)
         PeriodChoice(pages, state, period)

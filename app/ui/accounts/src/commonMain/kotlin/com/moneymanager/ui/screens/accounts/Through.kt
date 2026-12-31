@@ -19,7 +19,7 @@ internal fun PaneScope.ThroughPane(
     pages: AccountsPages,
     ref: ThroughRef,
 ) {
-    val result by read(pages, ref) { pages.through(ref.account) }
+    val result by readCached("accounts.through", pages, ref) { pages.through(ref.account) }
     ReadContent(result) { through ->
         if (through == null) {
             DetailPage("This account is gone", back = back)

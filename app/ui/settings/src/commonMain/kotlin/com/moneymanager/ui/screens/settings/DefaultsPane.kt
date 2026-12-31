@@ -16,7 +16,7 @@ import com.moneymanager.ui.foundation.ReadContent
 
 @Composable
 internal fun PaneScope.DefaultsPane(pages: SetupPages) {
-    val result by read(pages) { pages.places.defaults() }
+    val result by readCached("settings.places.defaults", pages) { pages.places.defaults() }
     val asking = rememberAsking("defaults")
     ReadContent(result) { page ->
         PageColumn {

@@ -46,7 +46,7 @@ internal fun PaneScope.ToDoListPane(
     runs: Runs? = null,
 ) {
     var more by remember { mutableStateOf(emptyMap<ToDoPart, Int>()) }
-    val result by read(pages, people, account, more) { pages.list(people, account, more) }
+    val result by readCached("todo.list", pages, people, account, more) { pages.list(people, account, more) }
     val state by saves.queue.state.collectAsState()
     val report = (runs?.state?.collectAsState()?.value as? RunState.Shown)?.view?.takeIf { it.confirm != null }
     val reviews =

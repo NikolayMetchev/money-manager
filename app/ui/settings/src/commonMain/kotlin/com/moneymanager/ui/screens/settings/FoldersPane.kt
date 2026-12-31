@@ -27,7 +27,7 @@ internal fun PaneScope.FoldersPane(
     diskFolders: Boolean = true,
 ) {
     var changed by rememberSaveable { mutableStateOf(0) }
-    val result by read(pages, changed) { pages.folders() }
+    val result by readCached("settings.folders", pages, changed) { pages.folders() }
     val scope = rememberCoroutineScope()
     val folder =
         rememberFolderPicker { picked ->

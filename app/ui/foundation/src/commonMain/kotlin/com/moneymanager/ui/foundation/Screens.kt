@@ -41,6 +41,7 @@ class PaneScope internal constructor(
     /** Goes back. Null when there is nothing to go back to, or it is in sight beside this. */
     val back: PageAction?,
     private val revision: String,
+    private val reads: PageReads,
     private val opens: (PageRef) -> Unit,
     private val replaces: (PageRef) -> Unit,
     private val replacesOpener: (PageRef) -> Unit,
@@ -73,9 +74,22 @@ class PaneScope internal constructor(
     fun <T> read(
         vararg keys: Any?,
         load: suspend () -> T,
-    ): State<PageRead<T>> {
+    ): State<PageRead<T>> = trackRead(readPage(revision, *keys, read = load))
+
+    /**
+     * Retains a ledger-backed result across navigation. An operation name identifies one loader and result type,
+     * and [keys] must include all of its inputs other than the ledger revision.
+     */
+    @Composable
+    fun <T> readCached(
+        operation: String,
+        vararg keys: Any?,
+        load: suspend () -> T,
+    ): State<PageRead<T>> = trackRead(loadPage(reads, listOf(operation, *keys), load))
+
+    @Composable
+    private fun <T> trackRead(result: State<PageRead<T>>): State<PageRead<T>> {
         val tour = LocalStartupTour.current
-        val result = readPage(revision, *keys, read = load)
         if (tour != null) {
             val value = result.value
             LaunchedEffect(value) { if (value is PageRead.Ready) tour.read() }

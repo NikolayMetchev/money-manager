@@ -18,7 +18,7 @@ internal fun PaneScope.ComparisonFilesPage(
     pages: SourcePages,
     ref: ComparisonFilesRef,
 ) {
-    val result by read(pages, ref) { pages.list().sources.filter { it.comparison == ref.comparison } }
+    val result by readCached("sources.comparisonFiles", pages, ref) { pages.list().sources.filter { it.comparison == ref.comparison } }
     ReadContent(result) { files ->
         DetailPage("Files of ${ref.comparison}", back = back) {
             items(files.size, { "file ${files[it].id}" }) { index ->

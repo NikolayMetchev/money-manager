@@ -84,7 +84,7 @@ internal fun PaneScope.AccountPane(
     extras: AccountExtras?,
     runs: Runs,
 ) {
-    val result by read(pages, ref) { pages.account(ref.account) }
+    val result by readCached("accounts.account", pages, ref) { pages.account(ref.account) }
     val more = extras?.run { actionsOf(ref.account) }.orEmpty()
     val asking = rememberAsking(ref)
     var dialog by remember(ref) { mutableStateOf<Dialog?>(null) }
@@ -125,7 +125,7 @@ private fun PaneScope.AccountDetail(
     var newer by rememberSaveable(ref, filter.toString()) { mutableStateOf(0) }
     val window = PaymentWindow(older, newer, ref.at.takeIf { filter == PaymentFilter() })
     val charted = chosenAsset ?: page.assets.singleOrNull()
-    val payments = read(pages, ref, filter, window) { pages.payments(ref.account, filter, window) }
+    val payments = readCached("accounts.payments", pages, ref, filter, window) { pages.payments(ref.account, filter, window) }
     val listed = (payments.value as? PageRead.Ready)?.value
     val scrolling = rememberLazyListState()
     val dates = remember(listed) { listed?.lines.orEmpty().associate { it.key to dayText(it.date.take(DAY_LENGTH)) } }
@@ -133,10 +133,10 @@ private fun PaneScope.AccountDetail(
         OlderAsScrolled(scrolling, listed) { older++ }
         ScrolledTo(scrolling, listed, window.at)
     }
-    val chart = read(pages, ref, charted?.key) { charted?.key?.let { pages.chart(ref.account, it) } }
-    val about = read(pages, ref) { pages.about(ref.account) }
+    val chart = readCached("accounts.chart", pages, ref, charted?.key) { charted?.key?.let { pages.chart(ref.account, it) } }
+    val about = readCached("accounts.about", pages, ref) { pages.about(ref.account) }
     var choice by rememberSaveable(ref.account) { mutableStateOf(OrderChoice.ALL) }
-    val orders = read(pages, ref, choice) { pages.orders(ref.account, choice, ORDERS_SHOWN) }
+    val orders = readCached("accounts.orders", pages, ref, choice) { pages.orders(ref.account, choice, ORDERS_SHOWN) }
     val actions =
         listOfNotNull(
             PageAction("Rename", writes = true) { show(Dialog.RENAME) },

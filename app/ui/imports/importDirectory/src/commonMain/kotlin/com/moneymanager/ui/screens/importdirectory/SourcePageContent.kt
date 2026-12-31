@@ -46,7 +46,7 @@ internal fun PaneScope.SourcePageContent(
     val run by runs.state.collectAsState()
     var picked by rememberSaveable(ref.source, at) { mutableStateOf(ContentView.ROWS) }
     val list = rememberLazyListState()
-    val result by read(pages, ref.source, run.readKey) {
+    val result by readCached("sources.details", pages, ref.source, run.readKey) {
         val page = pages.source(ref.source)
         val kind = page?.overview?.source?.kind
         val views = if (kind == SourceKind.FILE || kind == SourceKind.DOWNLOAD) pages.views(ref.source) else emptyList()

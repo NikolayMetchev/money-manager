@@ -1,16 +1,23 @@
 package com.moneymanager.ui.screens.reconciliation
 
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
+import com.moneymanager.presenter.checks.ChecksPages
+import com.moneymanager.presenter.checks.ComparisonBucket
+import com.moneymanager.presenter.core.ComparedEventRef
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
@@ -30,8 +37,13 @@ private fun ComposeUiTest.open(text: String) {
     onAllNodes(hasText(text, substring = true) and hasClickAction()).onFirst().performClick()
 }
 
+private fun ComposeUiTest.openInList(matcher: SemanticsMatcher) {
+    onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(matcher)
+    onAllNodes(matcher).onFirst().performClick()
+}
+
 class ChecksScreensTest {
-    private fun app(test: ComposeUiTest.() -> Unit) {
+    private fun app(test: ComposeUiTest.(ChecksPages) -> Unit) {
         runBlocking {
             withTestGraph(NOW) { database ->
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
@@ -40,7 +52,7 @@ class ChecksScreensTest {
                     setContent { AppFrame(listOf(ChecksScreens(pages)), Place.CHECKS) }
                     waitForText("Statement balances")
                     waitForText("Comparisons")
-                    test()
+                    test(pages)
                 }
             }
         }
@@ -72,9 +84,26 @@ class ChecksScreensTest {
 
     @Test
     fun `a comparison shows what only they have and leads to the event`() =
-        app {
+        app { pages ->
+            val [group, month, event] =
+                runBlocking {
+                    val comparison = checkNotNull(pages.comparison("Koinly", emptySet()))
+                    val theirs = comparison.buckets.first { it.key.bucket == ComparisonBucket.ONLY_THEIRS }
+                    val group = theirs.groups.first()
+                    val month = group.months.first()
+                    val event = pages.rows("Koinly", emptySet(), month.key, 20).first { it.ref is ComparedEventRef }
+                    Triple(group.title, month.title, event.title)
+                }
             open("Koinly")
             waitForText("Only they have")
+            openInList(hasText(group) and hasClickAction())
+            openInList(hasText(month) and hasClickAction())
+            openInList(hasContentDescription("Choose $event"))
+            openInList(hasText("Count 1 chosen") and hasClickAction())
+            waitForText("Count what only they have")
+            open("Cancel")
+            openInList(hasText(event, substring = true) and hasClickAction())
+            waitForText("Count it")
         }
 
     @Test

@@ -46,8 +46,8 @@ internal fun PaneScope.pagesContent(
     version: Any?,
 ): LazyListScope.() -> Unit {
     var index by rememberSaveable(source) { mutableIntStateOf(0) }
-    val count by read(pages, source, version) { pages.pageCount(source) }
-    val result by read(pages, source, version, index) { pages.page(source, index) }
+    val count by readCached("sources.pageCount", pages, source, version) { pages.pageCount(source) }
+    val result by readCached("sources.page", pages, source, version, index) { pages.page(source, index) }
     val read = (count as? PageRead.Ready)?.value
     // A file that nothing recognised has pages, though no text of it is kept.
     val unread = if (read == 0) pdfPageCount(source) { pages.fileBytes(source) } else 0
@@ -77,7 +77,7 @@ internal fun PaneScope.tablesContent(
 ): LazyListScope.() -> Unit {
     var name by rememberSaveable(source) { mutableStateOf("") }
     var shown by rememberSaveable(source, name) { mutableIntStateOf(ROWS) }
-    val result by read(pages, source, name, shown) { pages.table(source, name, shown) }
+    val result by readCached("sources.table", pages, source, name, shown) { pages.table(source, name, shown) }
     val read = result as? PageRead.Ready
     val failed = (result as? PageRead.Failed)?.reason
     val table: TableContent? = read?.value
@@ -114,7 +114,7 @@ internal fun PaneScope.requestsContent(
     version: Any?,
 ): LazyListScope.() -> Unit {
     var opened by rememberSaveable(source) { mutableStateOf(emptyList<Int>()) }
-    val result by read(pages, source, version) { pages.requests(source) }
+    val result by readCached("sources.requests", pages, source, version) { pages.requests(source) }
     val requests: List<RequestLine> = (result as? PageRead.Ready)?.value.orEmpty()
     return {
         requests.forEachIndexed { index, request ->
@@ -138,7 +138,7 @@ internal fun PaneScope.RequestPage(
     pages: SourcePages,
     ref: SourceRequestRef,
 ) {
-    val result by read(pages, ref) { pages.request(ref) }
+    val result by readCached("sources.request", pages, ref) { pages.request(ref) }
     ReadContent(result) { request ->
         if (request == null) {
             DetailPage("This request is gone", back = back)

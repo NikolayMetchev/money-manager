@@ -44,11 +44,12 @@ kmp_test(
     jvm_deps = [
         "//bazel/kmp/deps:compose_desktop_current_os",
         "//bazel/kmp/deps:kotlin_test",
-        "//app/sampledata",
-        "//app/presenter/core",
-        "//app/ui/foundation",
         "@maven_kmp//:compose_ui_test_desktop",
         "@maven_kmp//:kotlinx_coroutines_core",
+        "//app/presenter/checks",
+        "//app/presenter/core",
+        "//app/sampledata",
+        "//app/ui/foundation",
         "//test/app/di",
     ],
     jvm_flags = [

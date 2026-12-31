@@ -52,7 +52,7 @@ internal fun PaneScope.PersonPane(
     ref: PersonRef,
     runs: Runs?,
 ) {
-    val result by read(pages, ref) { pages.people.page(ref.person) }
+    val result by readCached("settings.people.page", pages, ref) { pages.people.page(ref.person) }
     val asking = rememberAsking(ref)
     val background = LocalBackgroundAsking.current ?: asking
     var dialog by remember(ref) { mutableStateOf<PersonDialog?>(null) }
@@ -184,7 +184,7 @@ private fun PaneScope.PersonDialogs(
     runs: Runs?,
     onClose: () -> Unit,
 ) {
-    val result by read(pages, dialog) {
+    val result by readCached("settings.people.dialogOptions", pages, page.id, dialog) {
         when (dialog) {
             PersonDialog.ACCOUNT -> pages.people.accountsToOwn(page.id)
             PersonDialog.MERGE -> pages.people.others(page.id)

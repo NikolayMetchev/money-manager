@@ -82,7 +82,7 @@ internal fun PaneScope.FormPane(
     onChoice: (FileChoice) -> Unit = {},
     load: suspend () -> List<PayForm>,
 ) {
-    val result by read(pages, ref, variant) { variant to load() }
+    val result by readCached("pay.form", pages, ref, variant) { variant to load() }
     var forms by remember(ref, variant) { mutableStateOf<List<PayForm>?>(null) }
     val asking = rememberAsking(ref)
     ReadContent(result) { [of, loaded] ->
@@ -140,9 +140,9 @@ private fun PaneScope.BesidePage(
         onTurn(to)
     }
     var folded by rememberSaveable { mutableStateOf(false) }
-    val count by read(why, mode.sourceId) { why.pdfPages(mode.sourceId) }
-    val name by read(why, mode.sourceId, "name") { why.pdfName(mode.sourceId) }
-    val place by read(why, mode.sourceId, index) { why.pdfPageAt(mode.sourceId, index) }
+    val count by readCached("why.pdfPages", why, mode.sourceId) { why.pdfPages(mode.sourceId) }
+    val name by readCached("why.pdfName", why, mode.sourceId) { why.pdfName(mode.sourceId) }
+    val place by readCached("why.pdfPageAt", why, mode.sourceId, index) { why.pdfPageAt(mode.sourceId, index) }
     val kept = (count as? PageRead.Ready)?.value
     // A file that nothing read has pages, though no text of them is kept.
     val unread = if (kept == 0) pdfPageCount(mode.sourceId) { why.pdfBytes(mode.sourceId) } else 0

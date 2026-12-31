@@ -47,7 +47,7 @@ internal fun PaneScope.MissingPane(
     load: suspend () -> MissingPage?,
     pages: PayPages,
 ) {
-    val result by read(ref) { load() }
+    val result by readCached("pay.summary", ref) { load() }
     val asking = rememberAsking(ref)
     ReadContent(result) { page ->
         if (page == null) {
@@ -83,7 +83,7 @@ internal fun PaneScope.YearPane(
     pages: PayPages,
     ref: PayYearRef,
 ) {
-    val result by read(pages, ref) { pages.year(ref.subject, ref.start) }
+    val result by readCached("imports.payslips.year", pages, ref) { pages.year(ref.subject, ref.start) }
     val asking = rememberAsking(ref)
     ReadContent(result) { page ->
         if (page == null) {
@@ -201,7 +201,7 @@ internal fun PaneScope.PensionPane(
     pages: PayPages,
     ref: PensionRef,
 ) {
-    val result by read(pages, ref) { pages.pension(ref.account) }
+    val result by readCached("imports.payslips.pension", pages, ref) { pages.pension(ref.account) }
     ReadContent(result) { page ->
         if (page == null) {
             DetailPage("Nothing is paid into it", back = back)

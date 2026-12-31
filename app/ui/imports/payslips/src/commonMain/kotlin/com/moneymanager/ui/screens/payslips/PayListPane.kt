@@ -38,7 +38,7 @@ private enum class PayChoice(
 
 @Composable
 internal fun PaneScope.PayListPane(pages: PayPages) {
-    val result by read(pages, people) { pages.list(people) }
+    val result by readCached("imports.payslips.list", pages, people) { pages.list(people) }
     ReadContent(result) { list -> PayContent(list) }
 }
 

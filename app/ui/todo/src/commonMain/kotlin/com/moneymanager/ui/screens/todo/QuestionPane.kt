@@ -63,7 +63,7 @@ internal fun PaneScope.NotCountedPane(
     ref: NotCountedRef,
     runs: Runs?,
 ) {
-    val result by read(pages, ref) { pages.aboutEvent(ref.record) }
+    val result by readCached("todo.aboutEvent", pages, ref) { pages.aboutEvent(ref.record) }
     // The question stays while its answer is being saved, after which the event is counted and no longer found.
     var found by remember(ref) { mutableStateOf<QuestionPageRef?>(null) }
     ReadContent(result) { question ->
@@ -84,7 +84,7 @@ internal fun PaneScope.QuestionPane(
     var payments by rememberSaveable(ref.toString()) { mutableStateOf(PAYMENTS) }
     val saving by saves.queue.state.collectAsState()
     val skip = saving.saving.toSet()
-    val result by read(pages, ref, payments, skip) { pages.question(ref.question, payments, skip) }
+    val result by readCached("todo.question", pages, ref, payments, skip) { pages.question(ref.question, payments, skip) }
     val asking = rememberAsking(ref)
     // What has been saved since the question was opened says what answered it, should it be gone.
     var since by remember(ref) { mutableStateOf<Long?>(null) }
@@ -290,7 +290,7 @@ private fun PaneScope.Answered(
     since: Long?,
     following: QuestionPageRef?,
 ) {
-    val result by read(pages, since) { since?.let { pages.answeredBy(it) } }
+    val result by readCached("todo.answeredBy", pages, since) { since?.let { pages.answeredBy(it) } }
     DetailPage("This has been answered", back = back) {
         item("by") { ReadContent(result) { by -> if (by != null) Words("By $by.") } }
         following?.let { next -> item("next") { TextAction(PageAction("Next question") { replace(next) }) } }

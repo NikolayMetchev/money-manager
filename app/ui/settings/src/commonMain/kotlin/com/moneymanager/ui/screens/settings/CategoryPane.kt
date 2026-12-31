@@ -31,7 +31,7 @@ internal fun PaneScope.CategoryPane(
     pages: SetupPages,
     ref: CategoryRef,
 ) {
-    val result by read(pages, ref) { pages.categories.tree() }
+    val result by readCached("settings.categories.tree", pages, ref) { pages.categories.tree() }
     val asking = rememberAsking(ref)
     var dialog by remember(ref) { mutableStateOf<CategoryDialog?>(null) }
     ReadContent(result) { tree ->

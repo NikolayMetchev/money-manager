@@ -76,7 +76,7 @@ private class Drag {
 
 @Composable
 internal fun PaneScope.CategoriesPane(pages: SetupPages) {
-    val result by read(pages) { pages.categories.tree() }
+    val result by readCached("settings.categories.tree", pages) { pages.categories.tree() }
     var adding by remember { mutableStateOf(false) }
     var closed by rememberSaveable { mutableStateOf(emptyList<Long>()) }
     val asking = rememberAsking("categories")
