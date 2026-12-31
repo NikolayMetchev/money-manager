@@ -334,7 +334,10 @@ class TransactionQueries(
             }
 
             else -> {
-                positions(queries.pageOlder(from, start.date, start.time, start.id, asset, size).awaitAsList())
+                queries
+                    .pageOlder(from, start.date, start.time, start.id, asset, size)
+                    .awaitAsList()
+                    .map { TransactionPosition(it.event_date, it.timestamp, it.id) }
             }
         }
     }
@@ -367,7 +370,10 @@ class TransactionQueries(
             }
 
             else -> {
-                positions(queries.pageNewer(to, start.date, start.time, start.id, asset, size).awaitAsList())
+                queries
+                    .pageNewer(to, start.date, start.time, start.id, asset, size)
+                    .awaitAsList()
+                    .map { TransactionPosition(it.event_date, it.timestamp, it.id) }
             }
         }
     }

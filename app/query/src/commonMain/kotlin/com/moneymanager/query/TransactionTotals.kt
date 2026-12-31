@@ -68,14 +68,16 @@ suspend fun TransactionQueries.totals(filter: TransactionFilter = TransactionFil
         val assets = mutableMapOf<AssetKey, AssetName>()
         val cameIn = mutableMapOf<AssetKey, BigDecimal>()
         val wentOut = mutableMapOf<AssetKey, BigDecimal>()
+        var resolvedRefunds: Set<Long>? = null
         var count = 0
         everyFitting(filter, matching) { ids ->
             count += ids.size
             val refunds =
-                database.read.transactionsQueries
-                    .refundsAmong(ids)
+                resolvedRefunds ?: database.read.queriesQueries
+                    .everyRefund()
                     .awaitAsList()
                     .toSet()
+                    .also { resolvedRefunds = it }
             val voids =
                 database.read.queriesQueries
                     .transactionsByIds(ids)
