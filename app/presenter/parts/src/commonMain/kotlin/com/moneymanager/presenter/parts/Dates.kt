@@ -28,8 +28,8 @@ fun dateText(
 /** Render a stored ISO day or timestamp. If its day is invalid, show the original text. */
 fun dayText(text: String): String = storedDay(text)?.let { dateText(it) } ?: text
 
-/** A stored day under a heading that already gives the year, such as `30 Nov`. */
-fun shortDay(text: String): String = storedDay(text)?.let { "${it.day} ${monthName(it.month).take(SHORT_MONTH)}" } ?: text
+/** A stored day with an abbreviated month, such as `30 Nov 2026`. */
+fun shortDay(text: String): String = storedDay(text)?.let { "${it.day} ${monthName(it.month).take(SHORT_MONTH)} ${it.year}" } ?: text
 
 /** Such as `March 2026`. */
 fun monthText(date: LocalDate): String = "${monthName(date.month)} ${date.year}"

@@ -27,6 +27,7 @@ import com.moneymanager.presenter.parts.counted
 import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.presenter.parts.figure
+import com.moneymanager.presenter.parts.shortDay
 import com.moneymanager.presenter.pay.MissingPayRef
 import com.moneymanager.presenter.pay.PaidWithoutRef
 import com.moneymanager.presenter.transactions.AddPaymentRef
@@ -119,7 +120,7 @@ internal class PageContext(
         val line = lines.firstOrNull { it.id in asked } ?: lines.firstOrNull { it.own } ?: lines.firstOrNull()
         val leg = line?.leg
         val opens = if (line != null && leg != null) SourcePlaceRef(leg, line.id) else SourceRef(source)
-        return Said(sourceName, dayText(date), description, figures, transaction, opens)
+        return Said(sourceName, shortDay(date), description, figures, transaction, opens)
     }
 
     private suspend fun gap(

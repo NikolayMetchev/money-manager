@@ -250,7 +250,8 @@ private fun LazyListScope.saidPart(
         val opens = said.opens
         ListRow(
             said.source,
-            about = listOf(said.date, said.words).filter(String::isNotEmpty).joinToString(", "),
+            about = said.words,
+            date = said.date,
             amounts = said.amounts,
             onClick = opens?.let { { scope.open(it) } },
         )

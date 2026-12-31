@@ -113,7 +113,7 @@ private fun payItem(
     row: PayRow,
 ): PayItem {
     val problem = row.problems.joinToString { problemWords(it) }
-    val day = dateText(row.date, withYear = false)
+    val day = dateText(row.date)
     return when (row) {
         is PayRow.Payslip -> {
             val slip = row.payslip
