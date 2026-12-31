@@ -77,7 +77,12 @@ suspend fun <T> step(
 
 /** Shows [what] is being done, for a caller that logs it itself. */
 suspend fun saying(what: String) {
-    currentCoroutineContext()[Steps]?.started(what)
+    currentCoroutineContext().saying(what)
+}
+
+/** Reports progress from synchronous work running with this coroutine context. */
+fun CoroutineContext.saying(what: String) {
+    this[Steps]?.started(what)
 }
 
 /** Says that item [index] (from 0) of [total] of [what] is being worked on. */

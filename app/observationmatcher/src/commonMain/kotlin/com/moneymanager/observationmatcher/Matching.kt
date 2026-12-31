@@ -19,6 +19,9 @@ internal const val EVERY_DAY = 0x7f
 
 /** How many ways a pair at one distance in time can be preferred to another: its other sides agree, a person said so. */
 private const val PAIR_PREFERENCES = 4
+private const val REPEATED_RECORDS_STEP = 2
+private const val RECIPROCAL_CLAIMS_STEP = 3
+private const val ONE_SIDED_CLAIM_STEP = 4
 
 fun matchingWindow(
     first: Int?,
@@ -124,45 +127,85 @@ class Matched(
  * own line is what it claims joins too.
  *
  * [records] matched, as part of [everything]: what a statement covers and which accounts we have statements of are those of
- * all the records. [checkCancellation] lets coroutine callers stop the CPU-bound search.
+ * all the records. [onPhase] reports each phase before its work starts.
+ * [checkCancellation] lets coroutine callers stop the CPU-bound search.
  */
 fun matchAll(
     records: List<Record>,
     everything: List<Record> = records,
+    onPhase: (String) -> Unit = {},
     checkCancellation: () -> Unit = {},
 ): Matched {
     checkCancellation()
+    onPhase("Preparing records")
     val [speaking, typed] = records.partition { it.speaks }
     val halves = speaking.flatMap { it.halves() }
     val all = if (everything === records) halves else everything.filter { it.speaks }.flatMap { it.halves() }
-    val matched = matchSpeaking(halves, all, checkCancellation).joiningHalves(speaking.filter { it.passesThrough })
+    val speakingMatches = matchSpeaking(halves, all, checkCancellation, onPhase)
+    onPhase("Joining split records")
+    val matched = speakingMatches.joiningHalves(speaking.filter { it.passesThrough })
     if (typed.isEmpty()) return matched
+    onPhase("Attaching manually entered records")
     val groups = matched.groups.map { it.toMutableList() }.toMutableList()
     val statements = all.map { it.own.movement.statementKey() }.toSet()
+    // A claim can only match an own line of the same size, including amounts changed by a decision.
+    val byAmount =
+        matched.groups
+            .flatten()
+            .filter { it.speaks }
+            .flatMap { record ->
+                record.own.variants
+                    .map { it.amount.sizeKey() }
+                    .distinct()
+                    .map { it to record }
+            }.groupBy({ it.first }, { it.second })
+    val decidedIds = records.flatMapTo(mutableSetOf()) { it.decided.sameEvent.keys }
     val named = { _: Record -> false }
     val open = { record: Record -> record.payerHasNoStatement(statements) }
     for (answer in typed.sortedBy { it.id }) {
         checkCancellation()
-        val group =
-            groups.firstOrNull { group -> group.none { sameEvent(answer, it) == false } && group.any { sameEvent(answer, it) == true } }
-                ?: groups.firstOrNull { group ->
-                    group.none { sameEvent(answer, it) == false } &&
-                        group.any { !it.speaks && answer.identifiers.intersect(it.identifiers).isNotEmpty() }
+        val possibleClaims by lazy {
+            answer.lines
+                .flatMap { it.variants.map { movement -> movement.amount.sizeKey() } }
+                .distinct()
+                .flatMap { byAmount[it].orEmpty() }
+                .toSet()
+        }
+        val namedClaims by lazy { possibleClaims.filterTo(mutableSetOf()) { claimedBy(answer, it, named) } }
+        val decidedGroup =
+            if (answer.decided.sameEvent.isNotEmpty() || answer.id in decidedIds) {
+                groups.firstOrNull { group ->
+                    group.any { sameEvent(answer, it) == true } && group.none { sameEvent(answer, it) == false }
                 }
-                // What only says what an amount was made of joins what a person says it is part of, and nothing else.
-                ?: groups.takeUnless { answer.onlyItemises }?.let { claimedGroup(answer, it, named, open) }
+            } else {
+                null
+            }
+        val identifierGroup =
+            if (decidedGroup == null && answer.identifiers.isNotEmpty()) {
+                groups.firstOrNull { group ->
+                    group.any { !it.speaks && answer.identifiers.intersect(it.identifiers).isNotEmpty() } &&
+                        group.none { sameEvent(answer, it) == false }
+                }
+            } else {
+                null
+            }
+        // What only says what an amount was made of joins what a person says it is part of, and nothing else.
+        val group =
+            decidedGroup ?: identifierGroup ?: groups.takeUnless { answer.onlyItemises }?.let {
+                claimedGroup(answer, it, namedClaims) { possibleClaims.filterTo(mutableSetOf()) { claimedBy(answer, it, open) } }
+            }
         if (group == null) {
             groups += mutableListOf(answer)
             continue
         }
         group += answer
-        val alone =
-            groups.filter {
-                !answer.onlyItemises && it.size == 1 && it !== group && claimedBy(answer, it.single(), named) && !refusedBetween(it, group)
-            }
-        alone.firstOrNull()?.let { other ->
-            group += other
-            groups.remove(other)
+        if (!answer.onlyItemises && namedClaims.isNotEmpty()) {
+            groups
+                .firstOrNull { it.size == 1 && it !== group && it.single() in namedClaims && !refusedBetween(it, group) }
+                ?.let { other ->
+                    group += other
+                    groups.remove(other)
+                }
         }
     }
     return Matched(groups, matched.suggestions)
@@ -175,14 +218,16 @@ fun matchAll(
 private fun claimedGroup(
     answer: Record,
     groups: List<MutableList<Record>>,
-    named: (Record) -> Boolean,
-    open: (Record) -> Boolean,
+    named: Set<Record>,
+    open: () -> Set<Record>,
 ): MutableList<Record>? {
-    fun claimed(payerIsOpen: (Record) -> Boolean) =
-        groups.filter { group ->
-            group.none { sameEvent(answer, it) == false } && group.any { claimedBy(answer, it, payerIsOpen) }
+    fun claimed(records: Set<Record>) =
+        if (records.isEmpty()) {
+            emptyList()
+        } else {
+            groups.filter { group -> group.any { it in records } && group.none { sameEvent(answer, it) == false } }
         }
-    return claimed(named).ifEmpty { claimed(open) }.singleOrNull()
+    return claimed(named).ifEmpty { claimed(open()) }.singleOrNull()
 }
 
 /**
@@ -234,6 +279,7 @@ private fun matchSpeaking(
     records: List<Record>,
     everything: List<Record>,
     checkCancellation: () -> Unit,
+    onPhase: (String) -> Unit,
 ): Matched {
     val ordered = records.sortedWith(MATCHING_ORDER)
     val groups = ordered.indices.associateWith { listOf(it) }.toMutableMap()
@@ -258,6 +304,7 @@ private fun matchSpeaking(
             join(minOf(first, second), maxOf(first, second))
         }
     }
+    onPhase("Applying match decisions and identifiers")
     for ([index, other] in decidedPairs(ordered)) {
         if (sameEvent(ordered[index], ordered[other]) == true) joinUnlessRefused(index, other)
     }
@@ -266,6 +313,7 @@ private fun matchSpeaking(
     for (identified in byIdentifier.values) {
         for (index in identified.drop(1)) joinUnlessRefused(identified.first(), index)
     }
+    onPhase("Indexing amounts and statement coverage")
     val byOwn = ordered.indices.flatMap { index -> ordered[index].own.variants.map { it to index } }.groupBy({ it.first }, { it.second })
     // A partial sweep may omit the largest debit, which is the trade's normal own line.
     val byTradeDebit =
@@ -278,19 +326,27 @@ private fun matchSpeaking(
     val coverage = coverage(everything)
     // Step 2 first joins the records of one strategy: it reads an event the same way in every file, so they are the surest
     // pairs, and three overlapping statements can't then pair them crosswise through another source's copy.
-    for ([step, oneStrategyOnly] in listOf(2 to true) + (2..4).map { it to false }) {
+    val passes =
+        listOf(
+            Triple(REPEATED_RECORDS_STEP, true, "Matching repeated records from the same strategy"),
+            Triple(REPEATED_RECORDS_STEP, false, "Matching remaining repeated records"),
+            Triple(RECIPROCAL_CLAIMS_STEP, false, "Matching records that name each other"),
+            Triple(ONE_SIDED_CLAIM_STEP, false, "Matching records with an unnamed side"),
+        )
+    for ([step, oneStrategyOnly, phase] in passes) {
+        onPhase(phase)
         val possible =
             ordered.indices.flatMap { index ->
                 checkCancellation()
                 val record = ordered[index]
                 val pool =
                     when (step) {
-                        2 -> {
+                        REPEATED_RECORDS_STEP -> {
                             record.own.variants.flatMap { byOwn[it].orEmpty() } +
                                 record.tradeDebits().flatMap { line -> line.variants.flatMap { byTradeDebit[it].orEmpty() } }
                         }
 
-                        3 -> {
+                        RECIPROCAL_CLAIMS_STEP -> {
                             record.claim.landingVariants.flatMap { byOwn[it].orEmpty() }
                         }
 
@@ -349,7 +405,8 @@ private fun matchSpeaking(
             for (edge in selected) join(edge.first, edge.second)
         }
     }
-    return withLaterSteps(everything, groups.values.map { indices -> indices.map(ordered::get) }, checkCancellation)
+    onPhase("Preparing remaining records")
+    return withLaterSteps(everything, groups.values.map { indices -> indices.map(ordered::get) }, checkCancellation, onPhase)
 }
 
 /** Steps 6 and 7 for what steps 1 to 5 left alone. */
@@ -357,6 +414,7 @@ private fun withLaterSteps(
     everything: List<Record>,
     existing: List<List<Record>>,
     checkCancellation: () -> Unit,
+    onPhase: (String) -> Unit,
 ): Matched {
     // Overlapping exports repeat a payment or a half of an exchange, and a person may have typed its other half: the repeats
     // are one record of it, which the later steps can still pair.
@@ -376,10 +434,15 @@ private fun withLaterSteps(
             .mapValues { it.value.single() }
     val unmatched = existing.filter { it.size == 1 }.flatten() + repeatable.keys
     val whole = { record: Record -> repeatable[record] ?: listOf(record) }
-    val later = laterSteps(everything, unmatched, checkCancellation) { first, second -> refusedBetween(whole(first), whole(second)) }
+    val later =
+        laterSteps(everything, unmatched, checkCancellation, onPhase) { first, second ->
+            refusedBetween(whole(first), whole(second))
+        }
+    onPhase("Assembling match results")
     val [kept, refused] = later.groups.partition { !refusedBetween(it, it) }
+    val repeatableGroups = repeatable.values.toSet()
     return Matched(
-        existing.filter { group -> group.size > 1 && group !in repeatable.values } + kept.map { group -> group.flatMap(whole) } +
+        existing.filter { group -> group.size > 1 && group !in repeatableGroups } + kept.map { group -> group.flatMap(whole) } +
             (later.left + refused.flatten()).map(whole),
         later.suggestions,
     )

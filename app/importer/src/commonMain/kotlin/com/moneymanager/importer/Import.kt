@@ -26,6 +26,7 @@ import com.moneymanager.observationmatcher.Record
 import com.moneymanager.observationmatcher.displayNameOrNull
 import com.moneymanager.observationmatcher.matchAll
 import com.moneymanager.observationmatcher.toLedgerUnits
+import com.moneymanager.tasks.saying
 import com.moneymanager.tasks.step
 import com.moneymanager.tasks.stepOf
 import kotlinx.coroutines.currentCoroutineContext
@@ -115,10 +116,12 @@ internal suspend fun LedgerDatabase.workOut(
     val loaded = step("Reading the records") { loadRecords(baseline?.loaded?.takeIf { narrow }) }
     val records = loaded.records
     val context = currentCoroutineContext()
+    val matching = "Matching ${records.size} records"
     val matched =
-        step("Matching ${records.size} records") {
-            baseline?.let { matchReached(it, records, checkCancellation = context::ensureActive) }
-                ?: matchAll(records, checkCancellation = context::ensureActive)
+        step(matching) {
+            val onPhase = { phase: String -> context.saying("$matching · $phase") }
+            baseline?.let { matchReached(it, records, onPhase = onPhase, checkCancellation = context::ensureActive) }
+                ?: matchAll(records, onPhase = onPhase, checkCancellation = context::ensureActive)
         }
     val feeAccounts = loaded.evidence.feeAccounts
     val untouched =
