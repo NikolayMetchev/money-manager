@@ -46,13 +46,13 @@ internal fun PaneScope.CategoryPane(
             moved = true
         }
     }
-    val started by read(pages) { pages.start() }
+    val started by readCached("spending.start", pages) { pages.start() }
     val period = state.period ?: (started as? PageRead.Ready)?.value
     if (period == null) {
         ReadContent(started) {}
         return
     }
-    val result by read(pages, category, period, state.currency, people) {
+    val result by readCached("spending.category", pages, category, period, state.currency, people) {
         pages.category(category, period, state.currency, people)
     }
     ReadContent(result) { model ->

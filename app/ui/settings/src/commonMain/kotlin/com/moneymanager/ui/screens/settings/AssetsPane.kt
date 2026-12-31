@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun PaneScope.AssetsPane(pages: SetupPages) {
-    val result by read(pages) { pages.assets.list() }
+    val result by readCached("settings.assets.list", pages) { pages.assets.list() }
     var find by rememberSaveable { mutableStateOf("") }
     var adding by remember { mutableStateOf(false) }
     val asking = rememberAsking("assets")

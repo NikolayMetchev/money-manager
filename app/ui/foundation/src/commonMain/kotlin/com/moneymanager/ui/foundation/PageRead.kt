@@ -15,6 +15,7 @@ import com.moneymanager.ui.components.Loading
 import com.moneymanager.ui.components.Verdict
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 private val logger = Logger.withTag("PageRead")
@@ -43,18 +44,51 @@ sealed interface PageRead<out T> {
  */
 val LocalReadDispatcher = staticCompositionLocalOf<CoroutineDispatcher?> { null }
 
+/** Successful reads for one ledger revision. Accessed only by the composition and its effects. */
+internal class PageReads {
+    private val values = mutableMapOf<List<Any?>, PageRead.Ready<*>>()
+
+    @Suppress("UNCHECKED_CAST")
+    fun <T> get(key: List<Any?>): PageRead.Ready<T>? = values[key] as PageRead.Ready<T>?
+
+    fun put(
+        key: List<Any?>,
+        value: PageRead.Ready<*>,
+    ) {
+        values[key] = value
+    }
+}
+
 @Composable
 fun <T> readPage(
     vararg keys: Any?,
     read: suspend () -> T,
+): State<PageRead<T>> = loadPage(null, keys.toList(), read)
+
+@Composable
+internal fun <T> loadPage(
+    cache: PageReads?,
+    keys: List<Any?>,
+    read: suspend () -> T,
 ): State<PageRead<T>> {
     var attempts by remember { mutableIntStateOf(0) }
     val dispatcher = LocalReadDispatcher.current
-    return produceState<PageRead<T>>(PageRead.Waiting, *keys, attempts) {
+    val cached = cache?.get<T>(keys)
+    return produceState<PageRead<T>>(cached ?: PageRead.Waiting, cache, keys, attempts) {
+        val kept = cache?.get<T>(keys)
+        if (kept != null) {
+            value = kept
+            return@produceState
+        }
         if (value is PageRead.Failed) value = PageRead.Waiting
         value =
             try {
-                PageRead.Ready(if (dispatcher == null) read() else withContext(dispatcher) { read() })
+                PageRead
+                    .Ready(if (dispatcher == null) read() else withContext(dispatcher) { read() })
+                    .also {
+                        coroutineContext.ensureActive()
+                        cache?.put(keys, it)
+                    }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (expected: Exception) {

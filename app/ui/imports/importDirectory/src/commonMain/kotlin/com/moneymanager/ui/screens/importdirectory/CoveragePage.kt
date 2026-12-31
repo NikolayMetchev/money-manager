@@ -107,7 +107,7 @@ internal fun PaneScope.CoveragePage(
     today: LocalDate = remember { Clock.System.todayIn(TimeZoneContext.System.currentTimeZone()) },
 ) {
     val run by runs.state.collectAsState()
-    val result by read(pages, run.readKey) { pages.coverage() }
+    val result by readCached("sources.coverage", pages, run.readKey) { pages.coverage() }
     CredentialsPrompt(vault)
     PageColumn {
         PageHeading("What is covered", back = back)

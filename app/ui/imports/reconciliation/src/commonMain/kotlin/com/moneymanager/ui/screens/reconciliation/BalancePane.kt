@@ -50,7 +50,7 @@ internal fun PaneScope.BalancePane(
     ref: BalanceCheckRef,
 ) {
     var shown by remember(ref) { mutableStateOf(BalanceShown()) }
-    val result by read(pages, ref, shown) { pages.balance(ref, shown) }
+    val result by readCached("imports.reconciliation.balance", pages, ref, shown) { pages.balance(ref, shown) }
     val asking = rememberAsking(ref)
     ReadContent(result) { page ->
         if (page == null) {

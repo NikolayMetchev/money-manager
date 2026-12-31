@@ -55,9 +55,11 @@ internal fun PaneScope.UnidentifiedPane(
 ) {
     var older by rememberSaveable(ref.name) { mutableStateOf(0) }
     val window = PaymentWindow(older)
-    val result by read(pages, ref, window) { pages.unidentified(ref.name, window) }
+    val result by readCached("accounts.unidentified", pages, ref, window) { pages.unidentified(ref.name, window) }
     // Only what is on no account at all is something to explain. A name that no account has yet is not.
-    val missing by read(pages, ref) { ref.name.takeIf { it == UNIDENTIFIED_ACCOUNT }?.let { pages.unexplained(it) } }
+    val missing by readCached("accounts.unexplained", pages, ref) {
+        ref.name.takeIf { it == UNIDENTIFIED_ACCOUNT }?.let { pages.unexplained(it) }
+    }
     val scrolling = rememberLazyListState()
     OlderAsScrolled(scrolling, (result as? PageRead.Ready)?.value) { older++ }
     ReadContent(result) { payments ->
@@ -98,7 +100,7 @@ internal fun PaneScope.OrderPane(
     pages: AccountsPages,
     ref: OrderRef,
 ) {
-    val result by read(pages, ref) { pages.order(ref.order) }
+    val result by readCached("accounts.order", pages, ref) { pages.order(ref.order) }
     ReadContent(result) { order ->
         if (order == null) {
             DetailPage("This order is gone", back = back)
@@ -138,7 +140,7 @@ internal fun PaneScope.MergePane(
         ChooseOther(pages, ref) { other = it }
         return
     }
-    val result by read(pages, ref, with) { pages.merging(ref.account, with) }
+    val result by readCached("accounts.merging", pages, ref, with) { pages.merging(ref.account, with) }
     val asking = rememberAsking(ref)
     // Merging takes long enough that nobody should have to stay on the page for it.
     val background = LocalBackgroundAsking.current ?: asking
@@ -184,7 +186,7 @@ private fun PaneScope.ChooseOther(
     onChosen: (Long) -> Unit,
 ) {
     var find by rememberSaveable { mutableStateOf("") }
-    val result by read(pages, ref) { pages.others(ref.account) }
+    val result by readCached("accounts.others", pages, ref) { pages.others(ref.account) }
     ReadContent(result) { others ->
         val shown = others.filter { it.name.contains(find.trim(), ignoreCase = true) }.take(PAGE)
         DetailPage("Merge", facts = listOf("Which is the same account?"), back = back) {
@@ -199,7 +201,7 @@ private fun PaneScope.ChooseOther(
 
 @Composable
 internal fun PaneScope.AddAccountPane(pages: AccountsPages) {
-    val result by read(pages) { pages.choices() }
+    val result by readCached("accounts.choices", pages) { pages.choices() }
     val asking = rememberAsking("add account")
     val scope = rememberCoroutineScope()
     var name by rememberSaveable { mutableStateOf("") }

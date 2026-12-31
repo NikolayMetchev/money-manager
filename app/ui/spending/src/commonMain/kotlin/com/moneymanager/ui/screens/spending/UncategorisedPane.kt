@@ -66,7 +66,7 @@ internal fun PaneScope.UncategorisedPane(
     state: SpendingState,
     startsAllTime: Boolean,
 ) {
-    val started by read(pages) { pages.start() }
+    val started by readCached("spending.start", pages) { pages.start() }
     val period = state.period ?: (started as? PageRead.Ready)?.value
     var allTime by rememberSaveable { mutableStateOf(startsAllTime) }
     if (period == null) {
@@ -75,8 +75,8 @@ internal fun PaneScope.UncategorisedPane(
     }
     val span = period.takeUnless { allTime }
     // With the period it was read for, as the figures of the period before stay up while another is read.
-    val result by read(pages, span, people) { span to pages.uncategorised(span, people) }
-    val categories by read(pages) { pages.categories() }
+    val result by readCached("spending.uncategorisedWithSpan", pages, span, people) { span to pages.uncategorised(span, people) }
+    val categories by readCached("spending.categories", pages) { pages.categories() }
     var wentOut by rememberSaveable { mutableStateOf(true) }
     var order by rememberSaveable { mutableStateOf(GroupOrder.MOST) }
     var shownGroups by rememberSaveable { mutableIntStateOf(GROUPS) }
@@ -187,15 +187,15 @@ internal fun PaneScope.UncategorisedGroupPane(
     state: SpendingState,
     ref: UncategorisedGroupRef,
 ) {
-    val started by read(pages) { pages.start() }
+    val started by readCached("spending.start", pages) { pages.start() }
     val period = state.period ?: (started as? PageRead.Ready)?.value
     if (period == null) {
         ReadContent(started) {}
         return
     }
     val span = period.takeUnless { ref.allTime }
-    val result by read(pages, span, people) { pages.uncategorised(span, people) }
-    val categories by read(pages) { pages.categories() }
+    val result by readCached("spending.uncategorised", pages, span, people) { pages.uncategorised(span, people) }
+    val categories by readCached("spending.categories", pages) { pages.categories() }
     var shownPayments by rememberSaveable { mutableIntStateOf(PAYMENTS) }
     var unticked by rememberSaveable { mutableStateOf(emptySet<Long>()) }
     val known = (categories as? PageRead.Ready)?.value.orEmpty()

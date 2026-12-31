@@ -75,7 +75,7 @@ internal fun PaneScope.AccountDialog(
     runs: Runs,
     onClose: () -> Unit,
 ) {
-    val result by read(pages, dialog) { pages.choices() }
+    val result by readCached("accounts.choices", pages, dialog) { pages.choices() }
     val choices = (result as? PageRead.Ready)?.value ?: return
 
     fun prepareOwnerReport(
@@ -188,14 +188,14 @@ private fun PaneScope.AddFactDialog(
     var choice by remember(kind) { mutableStateOf<Choice?>(null) }
     val through = kind == FactKind.THROUGH
     val typed = if (kind == FactKind.PATTERN || through) fields.first().trim() else ""
-    val examples by read(pages, typed, through) { pages.examples(page.account, typed, through) }
+    val examples by readCached("accounts.examples", pages, page.account, typed, through) { pages.examples(page.account, typed, through) }
     val shown = (examples as? PageRead.Ready)?.value?.takeIf { typed.isNotEmpty() } ?: PatternExamples()
     val account = page.account
     val request = kind.request(pages, account, fields, choice)
     val owner = kind == FactKind.OWNER
     AppDialog("Add to ${page.title}", onDismiss = onClose) {
         val number = request?.number.takeIf { kind == FactKind.BANK || kind == FactKind.IBAN }
-        val held by read(pages, number) { number?.let { pages.holder(account, it) } }
+        val held by readCached("accounts.holder", pages, account, number) { number?.let { pages.holder(account, it) } }
         val holder = (held as? PageRead.Ready)?.value?.takeIf { number != null }
         val ready = request != null && holder == null && shown.problem == null
         Form(
@@ -267,7 +267,7 @@ internal fun PaneScope.MoveDialog(
     asking: Asking,
     onClose: () -> Unit,
 ) {
-    val result by read(pages, "move") { pages.choices() }
+    val result by readCached("accounts.choices", pages, "move") { pages.choices() }
     val choices = (result as? PageRead.Ready)?.value ?: return
     var to by remember { mutableStateOf<Choice?>(null) }
     val fact = line.move ?: return

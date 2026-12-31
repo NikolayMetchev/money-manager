@@ -29,7 +29,7 @@ internal fun PaneScope.PeoplePane(
     pages: SetupPages,
     outside: SetupOutside?,
 ) {
-    val result by read(pages) { pages.people.list() }
+    val result by readCached("settings.people.list", pages) { pages.people.list() }
     var find by rememberSaveable { mutableStateOf("") }
     var adding by remember { mutableStateOf(false) }
     val asking = rememberAsking("people")

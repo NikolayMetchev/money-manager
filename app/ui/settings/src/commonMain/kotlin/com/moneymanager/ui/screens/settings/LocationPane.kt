@@ -45,7 +45,7 @@ internal fun PaneScope.LocationPane(
     pages: SetupPages,
     ref: LocationRef,
 ) {
-    val result by read(pages, ref) { pages.places.page(ref.location) }
+    val result by readCached("settings.places.page", pages, ref) { pages.places.page(ref.location) }
     val asking = rememberAsking(ref)
     var dialog by remember(ref) { mutableStateOf<LocationDialog?>(null) }
     ReadContent(result) { page ->

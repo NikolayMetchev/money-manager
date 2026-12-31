@@ -50,7 +50,7 @@ private class Totals(
 
 @Composable
 internal fun PaneScope.AccountListPane(pages: AccountsPages) {
-    val result by read(pages, people) { pages.list(people) }
+    val result by readCached("accounts.list", pages, people) { pages.list(people) }
     var find by rememberSaveable { mutableStateOf("") }
     var emptyOpen by rememberSaveable { mutableStateOf(false) }
     var allTotals by rememberSaveable { mutableStateOf(false) }

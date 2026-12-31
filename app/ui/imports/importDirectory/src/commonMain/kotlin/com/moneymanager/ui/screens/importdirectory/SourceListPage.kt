@@ -51,7 +51,6 @@ import com.moneymanager.ui.components.WorkingOut
 import com.moneymanager.ui.foundation.PageRead
 import com.moneymanager.ui.foundation.PaneScope
 import com.moneymanager.ui.foundation.ReadContent
-import com.moneymanager.ui.foundation.readPage
 import kotlinx.coroutines.launch
 
 @Composable
@@ -66,7 +65,7 @@ internal fun PaneScope.SourceListPage(
     val run by runs.state.collectAsState()
     var changed by rememberSaveable { mutableStateOf(0) }
     // A strategy change can affect readability even when the source list compares equal.
-    val result by read(pages, run.readKey, changed) { pages.list() to Any() }
+    val result by readCached("sources.list", pages, run.readKey, changed) { pages.list() to Any() }
     val scope = rememberCoroutineScope()
     val files =
         rememberMultipleBinaryFilePicker(listOf("*/*")) { picked ->
@@ -125,7 +124,7 @@ internal fun PaneScope.SourceListPage(
         LinkRow("What is covered", { open(CoverageRef) })
         ReadContent(result) { [list, loaded] ->
             key(loaded) {
-                val readable by readPage { pages.nowRead(list) }
+                val readable by readCached("sources.nowRead", pages, loaded) { pages.nowRead(list) }
                 if (readable != PageRead.Waiting) {
                     ReadContent(readable) { suggestions ->
                         for (now in suggestions) {

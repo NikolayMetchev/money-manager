@@ -28,7 +28,7 @@ private val SATURDAY_AND_SUNDAY = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
 
 @Composable
 internal fun PaneScope.LocationsPane(pages: SetupPages) {
-    val result by read(pages) { pages.places.list() }
+    val result by readCached("settings.places.list", pages) { pages.places.list() }
     var adding by remember { mutableStateOf(false) }
     val asking = rememberAsking("locations")
     val scope = rememberCoroutineScope()

@@ -32,7 +32,7 @@ internal fun PaneScope.StrategyPane(
     pages: SetupPages,
     ref: StrategyPageRef,
 ) {
-    val result by read(pages, ref) { pages.strategies.page(ref.name) }
+    val result by readCached("settings.strategies.page", pages, ref) { pages.strategies.page(ref.name) }
     var removing by remember(ref) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val saver = rememberFileSaver("application/json") {}

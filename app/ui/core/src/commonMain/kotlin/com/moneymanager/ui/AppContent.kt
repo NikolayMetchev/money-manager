@@ -44,6 +44,7 @@ import com.moneymanager.ui.screens.cloud.CloudHeader
 import com.moneymanager.ui.screens.importdirectory.ReportDetails
 import com.moneymanager.ui.screens.wizard.StartScreen
 import com.moneymanager.ui.screens.wizard.WizardScreen
+import kotlinx.datetime.todayIn
 
 /**
  * What the app shows: choosing a database, the wizard, or the places, and the question about what is being saved.
@@ -109,8 +110,10 @@ private fun Content(
             }
 
             else -> {
-                CompositionLocalProvider(LocalReadDispatcher provides open.ledger.dispatcher) {
-                    OpenDatabase(open, outside)
+                key(open) {
+                    CompositionLocalProvider(LocalReadDispatcher provides open.ledger.dispatcher) {
+                        OpenDatabase(open, outside)
+                    }
                 }
             }
         }
@@ -193,6 +196,11 @@ private fun OpenDatabase(
                 drops = { show -> outside(session, show) },
                 required = required,
                 queueEdit = session.queueEdit,
+                readDay = {
+                    app.graph.params.clock
+                        .todayIn(app.graph.params.zone)
+                        .toString()
+                },
             )
         }
     }

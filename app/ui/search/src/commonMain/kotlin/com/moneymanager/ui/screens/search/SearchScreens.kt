@@ -91,12 +91,12 @@ private fun PaneScope.Results(
     pages: SearchPages,
     query: String,
 ) {
-    val index by read(pages) { pages.index() }
+    val index by readCached("search.index", pages) { pages.index() }
     // The groups that are shown whole, for these words.
     var whole by remember(query) { mutableStateOf(emptySet<String>()) }
     ReadContent(index) { loaded ->
         // Read after the index so an in-memory database (one connection) never nests transactions.
-        val payments by read(pages, query) {
+        val payments by readCached("search.payments", pages, query) {
             delay(PAUSE_MILLIS.milliseconds)
             query to pages.payments(query)
         }

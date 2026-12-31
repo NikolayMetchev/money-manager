@@ -31,7 +31,7 @@ internal fun PaneScope.transactionActions(
     pages: TransactionPages,
     transaction: Long,
 ): PageExtras {
-    val result by read(pages, transaction) { pages.actions(transaction) }
+    val result by readCached("transactions.actions", pages, transaction) { pages.actions(transaction) }
     val found = (result as? PageRead.Ready)?.value ?: return PageExtras()
     var asked by remember(transaction) { mutableStateOf<Asked?>(null) }
     val saves by pages.saves.state.collectAsState()
@@ -111,7 +111,7 @@ private fun PaneScope.CategoryDialog(
     transaction: Long,
     onDone: () -> Unit,
 ) {
-    val result by read(pages) { pages.choices() }
+    val result by readCached("transactions.choices", pages) { pages.choices() }
     val choices = (result as? PageRead.Ready)?.value ?: return
     AppDialog("Category", onDismiss = onDone, buttons = { TextAction(PageAction("Cancel", run = onDone)) }) {
         CategoryPicker(null, choices) {
@@ -154,7 +154,7 @@ fun PaneScope.PurchaseDialog(
     onChosen: () -> Unit = {},
     onDone: () -> Unit,
 ) {
-    val result by read(pages, transaction) { pages.purchases(transaction) }
+    val result by readCached("transactions.purchases", pages, transaction) { pages.purchases(transaction) }
     val purchases = (result as? PageRead.Ready)?.value ?: return
     AppDialog("What does this refund?", onDismiss = onDone, buttons = { TextAction(PageAction("Cancel", run = onDone)) }) {
         if (purchases.isEmpty()) Words("No earlier payment fits")

@@ -60,7 +60,7 @@ internal fun PaneScope.SourcePage(
     ref: PageRef,
     find: suspend () -> SourcePlace?,
 ) {
-    val result by read(pages, ref) { find() }
+    val result by readCached("why.find", pages, ref) { find() }
     ReadContent(result) { place ->
         when {
             place == null -> DetailPage("This place is gone", back = back)
@@ -79,8 +79,8 @@ private fun PaneScope.Rows(
     var before by remember(at) { mutableIntStateOf(ROWS_AROUND) }
     var after by remember(at) { mutableIntStateOf(ROWS_AROUND) }
     val used = place.used[at].orEmpty()
-    val result by read(pages, place.sourceId, at) { pages.row(place.sourceId, at) }
-    val around by read(pages, place.sourceId, at, before, after) { pages.around(place.sourceId, at, before, after) }
+    val result by readCached("why.row", pages, place.sourceId, at) { pages.row(place.sourceId, at) }
+    val around by readCached("why.around", pages, place.sourceId, at, before, after) { pages.around(place.sourceId, at, before, after) }
     ReadContent(result) { found ->
         // Only a row that nothing was made of needs the source to be read again, which says which rule left it out.
         val leftOut = if (found?.fate?.nothing == true) leftOutOfRow(pages, place.sourceId, at) else null
@@ -103,7 +103,9 @@ private fun PaneScope.leftOutOfRow(
     source: Long,
     at: RowPosition,
 ): LeftOut? {
-    val result by read(pages, source, at) { pages.leftOut(source)?.rows?.get(SourceRow(at.sheet.toInt(), at.row.toInt())) }
+    val result by readCached("why.leftOutRow", pages, source, at) {
+        pages.leftOut(source)?.rows?.get(SourceRow(at.sheet.toInt(), at.row.toInt()))
+    }
     return (result as? PageRead.Ready)?.value
 }
 
@@ -182,7 +184,7 @@ private fun PaneScope.Items(
     // An item is walked through only where the line was read from just one.
     var path by remember(place) { mutableStateOf(own?.path.orEmpty()) }
     val moved = own != null && path != own.path
-    val result by read(pages, place, path) { own?.let { if (moved) pages.item(it.request, path) else it } }
+    val result by readCached("why.item", pages, place, path) { own?.let { if (moved) pages.item(it.request, path) else it } }
     val shown = (result as? PageRead.Ready)?.value
     val items = if (own == null) place.items else listOfNotNull(shown)
     val leftOut = items.singleOrNull()?.takeIf { it.fate.nothing }?.let { leftOutOfItem(pages, place.sourceId, it) }
@@ -209,7 +211,9 @@ private fun PaneScope.leftOutOfItem(
     source: Long,
     item: ItemAt,
 ): LeftOut? {
-    val result by read(pages, source, item.request, item.path) { pages.leftOut(source)?.items?.get(item.request to item.path) }
+    val result by readCached("why.leftOutItem", pages, source, item.request, item.path) {
+        pages.leftOut(source)?.items?.get(item.request to item.path)
+    }
     return (result as? PageRead.Ready)?.value
 }
 

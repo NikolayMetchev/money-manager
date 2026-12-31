@@ -76,7 +76,9 @@ internal fun PaneScope.ComparisonPane(
     ref: ComparisonRef,
 ) {
     var filter by rememberSaveable(ref, stateSaver = FilterSaver) { mutableStateOf(ComparisonFilter()) }
-    val result by read(pages, ref, people, filter) { pages.comparison(ref.comparison, people, filter) }
+    val result by readCached("imports.reconciliation.comparison", pages, ref, people, filter) {
+        pages.comparison(ref.comparison, people, filter)
+    }
     val asking = rememberAsking(ref)
     var ticked by rememberSaveable(ref) { mutableStateOf(emptyList<Long>()) }
     var counting by rememberSaveable(ref) { mutableStateOf(emptyList<Long>()) }
@@ -345,7 +347,7 @@ private fun PaneScope.Rows(
     listing: Listing,
 ) {
     var limit by rememberSaveable(page.comparison, key.toString()) { mutableStateOf(ROWS) }
-    val result by read(pages, page.comparison, key, limit, people, listing.filter) {
+    val result by readCached("checks.comparisonRows", pages, page.comparison, key, limit, people, listing.filter) {
         pages.rows(page.comparison, people, key, limit, listing.filter)
     }
     ReadContent(result) { rows ->

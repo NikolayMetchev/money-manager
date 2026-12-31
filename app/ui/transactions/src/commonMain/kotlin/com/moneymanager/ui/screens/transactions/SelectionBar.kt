@@ -37,10 +37,10 @@ internal fun PaneScope.SelectionBar(
     picked: Set<Long>,
     onPick: (Set<Long>?) -> Unit,
 ) {
-    val result by read(pages, filter) { pages.list.all(filter) }
+    val result by readCached("transactions.list.all", pages, filter) { pages.list.all(filter) }
     val fitting = (result as? PageRead.Ready)?.value
     var asked by remember { mutableStateOf<ForAll?>(null) }
-    val suggestion by read(pages, picked) { pages.suggestedFor(picked) }
+    val suggestion by readCached("transactions.suggestedFor", pages, picked) { pages.suggestedFor(picked) }
     val title =
         "${counted(picked.size)} selected" + fitting?.let { ", of ${counted(it.size)} that fit" }.orEmpty()
     PageHeading(

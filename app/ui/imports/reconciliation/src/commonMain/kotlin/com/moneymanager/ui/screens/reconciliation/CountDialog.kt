@@ -33,7 +33,9 @@ internal fun PaneScope.CountDialog(
     onDismiss: () -> Unit,
     onCount: (List<Long>, Map<Long, Long>) -> Unit,
 ) {
-    val result by read(pages, comparison, records) { pages.countPlan(comparison, people, records) }
+    val result by readCached("imports.reconciliation.countPlan", pages, comparison, people, records) {
+        pages.countPlan(comparison, people, records)
+    }
     var chosen by remember(records) { mutableStateOf(emptyMap<String, Long>()) }
     ReadContent(result) { plan ->
         val ready = plan.countable.isNotEmpty() && plan.unlinked.all { it.theirs in chosen }

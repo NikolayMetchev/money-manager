@@ -52,7 +52,7 @@ class PayScreens(
 
     @Composable
     override fun PaneScope.actionsOf(account: Long): List<PageAction> {
-        val result by read(pages, account) { pages.pageOfAccount(account) }
+        val result by readCached("imports.payslips.pageOfAccount", pages, account) { pages.pageOfAccount(account) }
         val found = (result as? PageRead.Ready)?.value ?: return emptyList()
         return listOf(PageAction("Open in Pay") { open(found) })
     }
@@ -63,7 +63,7 @@ class PayScreens(
             @Composable
             override fun PaneScope.extrasOf(transaction: Long): PageExtras {
                 val extras = other.run { extrasOf(transaction) }
-                val result by read(pages, transaction) { pages.pageOf(transaction) }
+                val result by readCached("imports.payslips.pageOf", pages, transaction) { pages.pageOf(transaction) }
                 val found = (result as? PageRead.Ready)?.value ?: return extras
                 val says = if (found is PayslipRef) "This is a payslip" else "This is in Pay"
                 return PageExtras(extras.actions + PageAction(says) { open(found) }, extras.details)

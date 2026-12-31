@@ -70,9 +70,9 @@ internal fun PaneScope.TransactionsList(
         picked = picked?.let { emptySet() }
         onFilter(next)
     }
-    val listed by read(pages, filter, window) { filter to pages.list.read(filter, window) }
-    val totals by read(pages, filter) { pages.list.totals(filter) }
-    val choices by read(pages) { pages.choices() }
+    val listed by readCached("transactions.list.read", pages, filter, window) { filter to pages.list.read(filter, window) }
+    val totals by readCached("transactions.list.totals", pages, filter) { pages.list.totals(filter) }
+    val choices by readCached("transactions.choices", pages) { pages.choices() }
     val known = (choices as? PageRead.Ready)?.value ?: Choices()
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(8.dp)) {
         AboveList {
@@ -167,7 +167,7 @@ private fun PaneScope.Rows(
     }
     if (model.rows.isEmpty() && model.older == null && model.lookedTo == null) {
         if (narrowed) {
-            val without by read(pages, people) { pages.list.unfiltered(people) }
+            val without by readCached("transactions.list.unfiltered", pages, people) { pages.list.unfiltered(people) }
             val count = (without as? PageRead.Ready)?.value
             Empty(
                 listOfNotNull("Nothing fits", count).joinToString(". "),
