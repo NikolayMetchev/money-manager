@@ -6,7 +6,7 @@ private val logger = Logger.withTag("Uncaught")
 
 /**
  * Sends Kermit, and whatever any thread fails to catch, to the console and `~/.moneymanager/logs/money-manager2.log`
- * (`log4j2.xml`). A person who started the app from an icon has only the file to read.
+ * (`log4j2.xml`). Ledger SQL goes to `ledger-sql.log` in the same directory.
  */
 internal fun installLogging() {
     Logger.setLogWriters(Slf4jLogWriter())

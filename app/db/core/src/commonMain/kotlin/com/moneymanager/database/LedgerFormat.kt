@@ -33,7 +33,7 @@ internal suspend fun openLedger(
     connect: suspend () -> SqlDriver,
     delete: suspend () -> Unit,
     onCreate: suspend (LedgerDatabase) -> Unit,
-    image: suspend (SqlDriver) -> ByteArray,
+    image: suspend (TimedDriver) -> ByteArray,
     dispatcher: CoroutineDispatcher,
 ): Ledger {
     when (format) {
@@ -45,7 +45,7 @@ internal suspend fun openLedger(
     var driver: SqlDriver? = null
     var opened = false
     try {
-        val connected = connect().also { driver = it }
+        val connected = connect().withQueryTiming().also { driver = it }
         val database = LedgerDatabase(connected, dispatcher)
         if (!exists) {
             // One transaction for the whole creation. On its own each of the schema's few hundred statements would wait for the

@@ -22,6 +22,6 @@ private fun detectLedgerFormat(path: Path): LedgerFormat {
     if (!hasSqliteHeader(path)) return LedgerFormat.UNKNOWN
     // An immutable file is read without its write-ahead log, which holds what a crash or an open desktop app left there.
     val immutable = !SystemFileSystem.exists(Path("$path-wal"))
-    val tables = sqliteTableNames(path.toString(), immutable) ?: return LedgerFormat.UNKNOWN
+    val tables = timeSql("query", TABLE_NAMES) { sqliteTableNames(path.toString(), immutable) } ?: return LedgerFormat.UNKNOWN
     return ledgerFormat(tables)
 }

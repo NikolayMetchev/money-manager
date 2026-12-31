@@ -23,7 +23,7 @@ class FileLedgerStore(
     override suspend fun copy(
         ledger: Ledger,
         location: String,
-    ) = (ledger.driver as LedgerDriver).backupTo(canonical(location))
+    ) = (ledger.driver.delegate as LedgerDriver).backupTo(canonical(location))
 }
 
 suspend fun <T> withFileLedger(
@@ -46,7 +46,7 @@ private fun detectLedgerFormat(path: Path): LedgerFormat {
     val encodedPath = File(path.toString()).toURI().rawSchemeSpecificPart
     // An immutable file is read without its write-ahead log, which holds what a crash left there.
     val immutable = if (SystemFileSystem.exists(Path("$path-wal"))) "" else "&immutable=1"
-    return JdbcSqliteDriver("jdbc:sqlite:file:$encodedPath?mode=ro$immutable").use { driver ->
+    return JdbcSqliteDriver("jdbc:sqlite:file:$encodedPath?mode=ro$immutable").withQueryTiming().use { driver ->
         ledgerFormat(
             driver
                 .executeQuery(null, TABLE_NAMES, { cursor ->

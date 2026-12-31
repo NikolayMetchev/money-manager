@@ -3,6 +3,7 @@ package com.moneymanager.cli
 import co.touchlab.kermit.LogWriter
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.Severity
+import com.moneymanager.database.LEDGER_SQL_LOG_TAG
 import com.moneymanager.files.appDataDirectory
 import com.moneymanager.files.appendText
 import com.moneymanager.terminal.StderrRegion
@@ -15,7 +16,7 @@ internal fun defaultLogFile(): Path = Path(Path(appDataDirectory(), "logs"), "mm
 
 /**
  * Routes Kermit for a run. Logs never touch stdout, which carries the command's result: errors (or everything with
- * [verbose]) go to stderr, unless [quiet]; Info and above go to [logFile] as well.
+ * [verbose]) go to stderr, unless [quiet]. Info and above go to [logFile] or its SQL companion file.
  */
 internal fun installCliLogging(
     stderr: StderrRegion,
@@ -27,7 +28,11 @@ internal fun installCliLogging(
     val writers =
         buildList {
             if (!quiet) add(StderrLogWriter(stderr, stderrSeverity))
-            logFile?.let { add(FileLogWriter(it)) }
+            logFile?.let {
+                add(FileLogWriter(it, sqlOnly = false))
+                val sqlFile = Path(it.parent ?: Path("."), "${it.name.substringBeforeLast('.')}-sql.log")
+                add(FileLogWriter(sqlFile, sqlOnly = true))
+            }
         }
     Logger.setLogWriters(writers)
     Logger.setMinSeverity(if (logFile != null) minOf(stderrSeverity, Severity.Info) else stderrSeverity)
@@ -57,6 +62,7 @@ private class StderrLogWriter(
 /** Appends to [file], rolling it over to `<name>.1` once it passes [MAX_LOG_BYTES] at startup. */
 private class FileLogWriter(
     private val file: Path,
+    private val sqlOnly: Boolean,
 ) : LogWriter() {
     init {
         val _ =
@@ -69,7 +75,7 @@ private class FileLogWriter(
     override fun isLoggable(
         tag: String,
         severity: Severity,
-    ): Boolean = severity >= Severity.Info
+    ): Boolean = severity >= Severity.Info && (tag == LEDGER_SQL_LOG_TAG) == sqlOnly
 
     override fun log(
         severity: Severity,

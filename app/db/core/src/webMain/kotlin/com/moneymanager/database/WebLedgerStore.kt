@@ -2,7 +2,6 @@
 
 package com.moneymanager.database
 
-import app.cash.sqldelight.SuspendingTransacter
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.use
 import com.moneymanager.coroutines.ioDispatcher
@@ -37,7 +36,7 @@ class WebLedgerStore(
             // Takes a turn as a write does: the worker has one connection, so a snapshot taken during a transaction
             // would hold what may yet be rolled back.
             image = { driver ->
-                (driver as SuspendingTransacter.TransactionDispatcher).dispatch {
+                driver.dispatch {
                     checkNotNull(channel.send(sqliteRequest("snapshot", location)).bytes).toByteArray()
                 }
             },
@@ -58,17 +57,19 @@ class WebLedgerStore(
     // Looked at in memory, as the store has no spare place to put a file while it is checked.
     private suspend fun formatOf(image: ByteArray): LedgerFormat =
         try {
-            val rows =
-                checkNotNull(
-                    channel
-                        .send(
-                            sqliteRequest("inspect", null) {
-                                bytes = image.toInt8Array()
-                                sql = TABLE_NAMES
-                            },
-                        ).rows,
-                )
-            ledgerFormat((0 until rows.length).mapNotNullTo(mutableSetOf()) { checkNotNull(rows[it])[0]?.toString() })
+            timeSql("query", TABLE_NAMES) {
+                val rows =
+                    checkNotNull(
+                        channel
+                            .send(
+                                sqliteRequest("inspect", null) {
+                                    bytes = image.toInt8Array()
+                                    sql = TABLE_NAMES
+                                },
+                            ).rows,
+                    )
+                ledgerFormat((0 until rows.length).mapNotNullTo(mutableSetOf()) { checkNotNull(rows[it])[0]?.toString() })
+            }
         } catch (_: SqliteException) {
             LedgerFormat.UNKNOWN
         }
@@ -79,9 +80,9 @@ class WebLedgerStore(
         return (0 until names.length).mapNotNull { names[it]?.toString() }.filterNot { COPY_MARKER in it }
     }
 
-    private suspend fun connect(name: String): WebSqliteDriver {
+    private suspend fun connect(name: String): TimedDriver {
         val _ = channel.send(sqliteRequest("open", name))
-        val driver = WebSqliteDriver(channel, name)
+        val driver = WebSqliteDriver(channel, name).withQueryTiming()
         driver.execute(null, "PRAGMA foreign_keys = ON", 0).await()
         return driver
     }
@@ -90,7 +91,7 @@ class WebLedgerStore(
     private suspend fun detectLedgerFormat(name: String): LedgerFormat =
         try {
             val _ = channel.send(sqliteRequest("open", name))
-            WebSqliteDriver(channel, name).use { driver ->
+            WebSqliteDriver(channel, name).withQueryTiming().use { driver ->
                 val tables =
                     driver
                         .executeQuery(null, TABLE_NAMES, { cursor ->
