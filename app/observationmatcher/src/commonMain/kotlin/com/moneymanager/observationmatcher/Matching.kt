@@ -191,8 +191,10 @@ fun matchAll(
             }
         // What only says what an amount was made of joins what a person says it is part of, and nothing else.
         val group =
-            decidedGroup ?: identifierGroup ?: groups.takeUnless { answer.onlyItemises }?.let {
-                claimedGroup(answer, it, namedClaims) { possibleClaims.filterTo(mutableSetOf()) { claimedBy(answer, it, open) } }
+            decidedGroup ?: identifierGroup ?: groups.takeUnless { answer.onlyItemises }?.let { eligibleGroups ->
+                claimedGroup(answer, eligibleGroups, namedClaims) {
+                    possibleClaims.filterTo(mutableSetOf()) { claimedBy(answer, it, open) }
+                }
             }
         if (group == null) {
             groups += mutableListOf(answer)
