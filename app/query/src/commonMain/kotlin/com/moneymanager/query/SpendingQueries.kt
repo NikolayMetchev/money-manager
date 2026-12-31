@@ -250,7 +250,7 @@ class SpendingQueries(
             val outside = everyone - own
             val latest = queries.latestPaymentDay(span.to.toString()).awaitAsOne()
             val names = accountNames()
-            val stated = queries.accountsWithStatements().awaitAsList().toSet()
+            val stated = database.repositories.accounts.statementAccounts()
             val accounts =
                 if (latest.isEmpty()) {
                     emptyList()

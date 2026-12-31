@@ -50,6 +50,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -207,7 +208,34 @@ class PlacesTest {
             database.addEntityFacts(employer, listOf(number("00002222")), AT.onTestDevice())
             database.renameEntity(employer, "Shop", AT.onTestDevice())
 
-            assertEquals(mapOf(shop to "··1111", employer to "··2222"), database.repositories.accounts.toldApart())
+            val told = database.repositories.accounts.toldApart()
+            assertEquals(mapOf(shop to "··1111", employer to "··2222"), told)
+            assertSame(told, database.repositories.accounts.toldApart())
+        }
+
+    @Test
+    fun `account reads are shared until a change commits`(): Unit =
+        imported { database ->
+            val employer = (database.account("Employer").account.key as AccountKey.Linked).id
+            val accounts = database.repositories.accounts
+            val snapshot = accounts.snapshot()
+            val statements = accounts.statementAccounts()
+
+            assertSame(snapshot, database.repositories.accounts.snapshot())
+            assertSame(statements, database.repositories.accounts.statementAccounts())
+
+            database.transaction {
+                database.renameEntity(employer, "New Employer", AT.onTestDevice())
+                assertTrue(accounts.snapshot().accounts.any { it.account.name == "New Employer" })
+                rollback()
+            }
+
+            assertSame(snapshot, accounts.snapshot())
+
+            database.renameEntity(employer, "New Employer", AT.onTestDevice())
+            val renamed = accounts.snapshot()
+            assertTrue(renamed.accounts.any { it.account.name == "New Employer" })
+            assertSame(renamed, database.repositories.accounts.snapshot())
         }
 
     @Test

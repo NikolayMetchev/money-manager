@@ -47,7 +47,7 @@ internal class TimedDriver(
             if (bindings != null) {
                 { binders(LoggingStatement(this, bindings)) }
             } else {
-                binders
+                null
             }
         val start = TimeSource.Monotonic.markNow()
         val result =

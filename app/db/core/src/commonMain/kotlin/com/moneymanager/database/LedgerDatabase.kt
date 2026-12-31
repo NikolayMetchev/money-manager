@@ -25,4 +25,14 @@ class LedgerDatabase internal constructor(
 
     @OptIn(LedgerDriverAccess::class)
     val read = ReadQueries(driver)
+    private val readCache = LedgerReadCache(this, gate)
+
+    /**
+     * Reuses a result for the ledger mark visible in the current transaction.
+     * The loader may run ledger queries, and must keep the transaction on its thread.
+     */
+    suspend fun <T : Any> cachedRead(
+        key: LedgerReadKey<T>,
+        load: suspend () -> T,
+    ): T = readCache.get(key, load)
 }

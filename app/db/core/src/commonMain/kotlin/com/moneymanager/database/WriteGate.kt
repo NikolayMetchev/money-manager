@@ -89,6 +89,8 @@ internal class WriteGate(
 
     private val markKey = object : CoroutineContext.Key<Mark> {}
 
+    suspend fun hasUncommittedWrites(): Boolean = currentCoroutineContext()[markKey]?.renewed == true
+
     val driver: SqlDriver = Gated { locked }
     val rulesDriver: SqlDriver = Gated { externalLock }
 

@@ -33,6 +33,7 @@ private fun spoken(date: String): String = LocalDate.parse(date).let { "${it.day
 internal suspend fun namesToldApart(
     database: LedgerDatabase,
     owners: Map<Long, Set<Long>>,
+    firstActivity: suspend () -> Map<Long, String?>,
 ): Map<Long, String> {
     val queries = database.read.accountPagesQueries
     val names = queries.sharedAccountNames().awaitAsList()
@@ -64,14 +65,7 @@ internal suspend fun namesToldApart(
             .associate { it.id to it.name }
     val institutions =
         parts.flatMap { queries.institutionsOfAccounts(it).awaitAsList() }.groupBy({ it.account_id }, { it.institution })
-    val since =
-        ids.associateWith {
-            queries
-                .activityOfAccount(it)
-                .awaitAsList()
-                .singleOrNull()
-                ?.first
-        }
+    val since = firstActivity()
     val traits =
         ids.associateWith { id ->
             Traits(
