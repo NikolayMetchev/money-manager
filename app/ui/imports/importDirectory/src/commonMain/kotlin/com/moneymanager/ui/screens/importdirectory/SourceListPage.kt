@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,8 +48,10 @@ import com.moneymanager.ui.components.TextAction
 import com.moneymanager.ui.components.Theme
 import com.moneymanager.ui.components.Words
 import com.moneymanager.ui.components.WorkingOut
+import com.moneymanager.ui.foundation.PageRead
 import com.moneymanager.ui.foundation.PaneScope
 import com.moneymanager.ui.foundation.ReadContent
+import com.moneymanager.ui.foundation.readPage
 import kotlinx.coroutines.launch
 
 @Composable
@@ -62,10 +65,8 @@ internal fun PaneScope.SourceListPage(
 ) {
     val run by runs.state.collectAsState()
     var changed by rememberSaveable { mutableStateOf(0) }
-    val result by read(pages, run.readKey, changed) {
-        val list = pages.list()
-        list to pages.nowRead(list)
-    }
+    // A strategy change can affect readability even when the source list compares equal.
+    val result by read(pages, run.readKey, changed) { pages.list() to Any() }
     val scope = rememberCoroutineScope()
     val files =
         rememberMultipleBinaryFilePicker(listOf("*/*")) { picked ->
@@ -122,16 +123,23 @@ internal fun PaneScope.SourceListPage(
         DownloadNotice()
         RunLine(run) { open(ReportRef) }
         LinkRow("What is covered", { open(CoverageRef) })
-        ReadContent(result) { [list, readable] ->
-            for (now in readable) {
-                LinkRow(
-                    now.says,
-                    {
-                        runs.readAgain(now.sources)
-                        open(ReportRef)
-                    },
-                    writes = true,
-                )
+        ReadContent(result) { [list, loaded] ->
+            key(loaded) {
+                val readable by readPage { pages.nowRead(list) }
+                if (readable != PageRead.Waiting) {
+                    ReadContent(readable) { suggestions ->
+                        for (now in suggestions) {
+                            LinkRow(
+                                now.says,
+                                {
+                                    runs.readAgain(now.sources)
+                                    open(ReportRef)
+                                },
+                                writes = true,
+                            )
+                        }
+                    }
+                }
             }
             Sources(pages, list, runs, filter.stillIn(list), onFilter)
         }

@@ -86,6 +86,14 @@ JOIN decision_in_force ON decision_in_force.decision_id = decision_adopt.decisio
 JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_adopt.decision_id
 ORDER BY decision_adopt.decision_id;
 
+comparisonsWithAdoptions:
+SELECT DISTINCT source_comparison.comparison_id FROM decision_adopt
+JOIN decision_in_force ON decision_in_force.decision_id = decision_adopt.decision_id
+JOIN decision_transaction_record ON decision_transaction_record.decision_id = decision_adopt.decision_id
+JOIN transaction_record ON transaction_record.id = decision_transaction_record.record_id
+JOIN source_comparison ON source_comparison.source_id = transaction_record.source_id
+ORDER BY source_comparison.comparison_id;
+
 comparedLegs:
 SELECT leg.id, leg.transaction_id, leg_account.account_id, leg_asset.asset_id, leg.amount, ledger_transaction.event_date,
        (SELECT min(record_instant.instant) FROM transaction_record_match

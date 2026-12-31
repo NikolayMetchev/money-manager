@@ -82,22 +82,23 @@ class ToDoPages(
         people: Set<Long>,
         account: Long? = null,
         more: Map<ToDoPart, Int> = emptyMap(),
-    ): ToDoList {
-        val all = queries.questions(today(), pay = true).filter { account == null || account in it.accounts }
-        val shown = shownTo(all, people)
-        val [putOff, open] = shown.partition { it.putOffUntil != null }
-        val groups =
-            ToDoPart.entries.mapNotNull { part ->
-                val of = open.filter { it.part == part }.sortedWith(ORDER).accountsFirst()
-                if (of.isEmpty()) null else ToDoGroup(part, lines(of.take(SHOWN + (more[part] ?: 0))), of.size)
-            }
-        return ToDoList(
-            open.count { it.part != ToDoPart.WORTH_A_LOOK },
-            groups,
-            lines(putOff.sortedWith(ORDER).take(SHOWN)),
-            all.size - shown.size,
-        )
-    }
+    ): ToDoList =
+        withContext(ioDispatcher) {
+            val all = queries.questions(today(), pay = true).filter { account == null || account in it.accounts }
+            val shown = shownTo(all, people)
+            val [putOff, open] = shown.partition { it.putOffUntil != null }
+            val groups =
+                ToDoPart.entries.mapNotNull { part ->
+                    val of = open.filter { it.part == part }.sortedWith(ORDER).accountsFirst()
+                    if (of.isEmpty()) null else ToDoGroup(part, lines(of.take(SHOWN + (more[part] ?: 0))), of.size)
+                }
+            ToDoList(
+                open.count { it.part != ToDoPart.WORTH_A_LOOK },
+                groups,
+                lines(putOff.sortedWith(ORDER).take(SHOWN)),
+                all.size - shown.size,
+            )
+        }
 
     /** The number on the icon. */
     suspend fun number(people: Set<Long>): Int =

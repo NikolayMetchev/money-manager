@@ -310,6 +310,8 @@ internal class Adoptions(
 )
 
 internal suspend fun LedgerDatabase.adoptions(): Adoptions {
+    val comparisons = read.reconciliationQueries.comparisonsWithAdoptions().awaitAsList()
+    if (comparisons.isEmpty()) return Adoptions(emptySet(), emptyMap(), emptyMap())
     val records = mutableSetOf<Long>()
     val accounts = mutableMapOf<Long, Long>()
     val carried = mutableMapOf<Long, List<Long>>()
@@ -323,8 +325,8 @@ internal suspend fun LedgerDatabase.adoptions(): Adoptions {
             .lineAccountsInForce()
             .awaitAsList()
             .associate { it.record_line_id to followEntityMerge(it.account_id, merges) }
-    for (comparison in read.reconciliationQueries.allComparisons().awaitAsList()) {
-        val state = this.comparisonState(comparison.id)
+    for (comparison in comparisons) {
+        val state = this.comparisonState(comparison)
         for (record in state.visible.filter { state.adoptionsOf(it.id).isNotEmpty() }) {
             records += record.id
             carried[record.id] = state.carried[record.id].orEmpty()

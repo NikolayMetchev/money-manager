@@ -9,9 +9,11 @@ import com.moneymanager.database.writer.write
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.domain.model.EventTime
 import com.moneymanager.domain.model.GapKind
+import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.importengineapi.AnswerLine
 import com.moneymanager.importengineapi.TypedLine
 import com.moneymanager.importengineapi.TypedRecord
+import com.moneymanager.observationmatcher.Movement
 import com.moneymanager.observationmatcher.Record
 import com.moneymanager.observationmatcher.UNIDENTIFIED
 import com.moneymanager.observationmatcher.requireFitsLedger
@@ -44,17 +46,31 @@ suspend fun LedgerDatabase.openGaps(): List<OpenGap> {
             .openGaps()
             .awaitAsList()
             .map { OpenGap(it.record_id, it.name, GapKind.valueOf(it.kind)) }
-    if (unanswered.isEmpty()) return emptyList()
-    val records = this.recordsForMatching().associateBy { it.id }
+    if (unanswered.none { it.kind == GapKind.EVENT }) {
+        return unanswered.filterNot { this.addsUpWithoutUnidentified(it.record) }
+    }
+    val records = this.recordsForMatching().filter { it.speaks }.associateBy { it.id }
     val gapNames =
         this.read.reconciliationQueries
             .allGaps()
             .awaitAsList()
             .groupBy({ it.record_id }, { it.name })
+    val coverage = mutableMapOf<Pair<Long?, String>, List<GapCoverage>>()
     return unanswered.filterNot { gap ->
         when (gap.kind) {
-            GapKind.PART -> this.addsUpWithoutUnidentified(gap.record)
-            GapKind.EVENT -> records[gap.record]?.let { listedWithoutGap(it, gap.name, records.values, gapNames) } == true
+            GapKind.PART -> {
+                this.addsUpWithoutUnidentified(gap.record)
+            }
+
+            GapKind.EVENT -> {
+                val record = records[gap.record] ?: return@filterNot false
+                val account = record.own.movement
+                val listed =
+                    coverage.getOrPut(account.accountId to account.account) {
+                        gapCoverage(account, records.values, gapNames)
+                    }
+                listed.any { it.source != record.source && record.date in it.first..it.last && gap.name !in it.gaps }
+            }
         }
     }
 }
@@ -70,24 +86,30 @@ private suspend fun LedgerDatabase.addsUpWithoutUnidentified(record: Long): Bool
         .none { it.account_id == null && it.account == UNIDENTIFIED }
 }
 
-/** Another source speaks for the record's account before and after that day, and none of its records has that gap. */
-private fun listedWithoutGap(
-    record: Record,
-    gap: String,
+private data class GapCoverage(
+    val source: SourceKey,
+    val first: String,
+    val last: String,
+    val gaps: Set<String>,
+)
+
+/** Each source's coverage for this account is the same for every gap we check against it. */
+private fun gapCoverage(
+    account: Movement,
     records: Collection<Record>,
     gapNames: Map<Long, List<String>>,
-): Boolean {
-    if (!record.speaks) return false
-    val account = record.own.movement
-    return records
-        .filter { it.speaks && it.source != record.source && it.own.movement.sameAccountAs(account) }
+): List<GapCoverage> =
+    records
+        .filter { it.own.movement.sameAccountAs(account) }
         .groupBy { it.source }
-        .values
-        .any { listed ->
-            listed.minOf { it.date } <= record.date && record.date <= listed.maxOf { it.date } &&
-                listed.none { gap in gapNames[it.id].orEmpty() }
+        .map { [source, listed] ->
+            GapCoverage(
+                source,
+                listed.minOf { it.date },
+                listed.maxOf { it.date },
+                listed.flatMapTo(mutableSetOf()) { gapNames[it.id].orEmpty() },
+            )
         }
-}
 
 /**
  * Answers a gap with lines a person typed. The answer is a record of its own, from a source of kind PERSON, so nothing that
