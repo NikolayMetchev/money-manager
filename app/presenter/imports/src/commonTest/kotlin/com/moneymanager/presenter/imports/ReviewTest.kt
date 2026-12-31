@@ -10,6 +10,7 @@ import com.moneymanager.presenter.parts.SAVE_STALE
 import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.strategycatalog.CatalogueInstaller
 import com.moneymanager.test.database.TEST_DEVICE
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
@@ -82,14 +83,14 @@ class ReviewTest {
     fun `an edit that went stale is asked again before it is saved`() =
         sources {
             var asked = 0
-            var saved = 0
+            val saved = CompletableDeferred<Unit>()
 
             fun ask(confirm: suspend () -> SaveOutcome<Preview>) = SaveOutcome.Asks(Preview("Owner", listOf("Jo owns it")), confirm)
 
             runs.reviews.prepareEdit(
                 "Change the owner",
                 { if (asked++ == 0) ask { SaveOutcome.Refused(SAVE_STALE) } else ask { SaveOutcome.Saved() } },
-                { saved++ },
+                { assertTrue(saved.complete(Unit)) },
             )
             val ref = runs.reviews.only()
 
@@ -98,11 +99,11 @@ class ReviewTest {
                 .confirm
                 .press()
             val fresh = runs.reviews.shown(ref) { it.verdict.startsWith("The ledger changed") }
-            assertEquals(0, saved)
+            assertFalse(saved.isCompleted)
 
             fresh.confirm.press()
             val done = runs.reviews.shown(ref) { it.confirm == null }
-            assertEquals(1, saved)
+            saved.await()
 
             done.dismiss.press()
             assertTrue(
