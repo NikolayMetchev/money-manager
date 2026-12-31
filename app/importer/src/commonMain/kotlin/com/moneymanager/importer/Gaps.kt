@@ -47,17 +47,20 @@ suspend fun LedgerDatabase.openGaps(): List<OpenGap> {
             .openGaps()
             .awaitAsList()
             .map { OpenGap(it.record_id, it.name, GapKind.valueOf(it.kind)) }
-    val resolved =
+    val partialBatches =
         unanswered
+            .asSequence()
             .filter { it.kind == GapKind.PART }
             .map { it.record }
             .distinct()
             .chunked(CHUNK)
-            .flatMap {
-                this.read.ledgerQueries
-                    .recordsInResolvedTransactions(it, UNIDENTIFIED)
-                    .awaitAsList()
-            }.toSet()
+    val ledger = this.read.ledgerQueries
+    val resolved =
+        buildSet {
+            for (batch in partialBatches) {
+                addAll(ledger.recordsInResolvedTransactions(batch, UNIDENTIFIED).awaitAsList())
+            }
+        }
     if (unanswered.none { it.kind == GapKind.EVENT }) return unanswered.filterNot { it.record in resolved }
     val records = this.recordsForMatching().filter { it.speaks }.associateBy { it.id }
     val gapNames =
