@@ -21,18 +21,45 @@ import kotlin.test.assertTrue
 
 class TimedDriverTest {
     @Test
-    fun `blocking statements log their outcome and keep bound values private`() {
+    fun `blocking statements log their outcome and bindings`() {
         JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { jdbc ->
             val logs = SqlLog()
             val driver = TimedDriver(jdbc, logs.logger)
             assertEquals(0L, driver.execute(null, "CREATE TABLE sample (value TEXT NOT NULL)", 0).value)
-            assertEquals(1L, driver.execute(null, "INSERT INTO sample VALUES (?)", 1) { bindString(0, "private value") }.value)
+            assertEquals(1L, driver.execute(null, "INSERT INTO sample VALUES (?)", 1) { bindString(0, "bound value") }.value)
             assertFailsWith<SQLException> { driver.execute(null, "INSERT INTO missing VALUES (1)", 0) }
 
             assertEquals(3, logs.messages.size)
             assertTrue(logs.messages[1].startsWith("execute ok in "))
-            assertTrue(logs.messages[1].endsWith(" | INSERT INTO sample VALUES (?)"))
+            assertTrue(logs.messages[1].endsWith(""" | INSERT INTO sample VALUES (?) | bindings [1="bound value"]"""))
             assertTrue(logs.messages[2].startsWith("execute failed in "))
+        }
+    }
+
+    @Test
+    fun `queries log bindings in parameter order on one line`() {
+        JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { jdbc ->
+            val logs = SqlLog()
+            val driver = TimedDriver(jdbc, logs.logger)
+            val result =
+                driver.executeQuery(null, "SELECT ?, ?, ?, ?, ?, ?", { cursor ->
+                    check(cursor.next().value)
+                    QueryResult.Value(cursor.getString(0))
+                }, 6) {
+                    bindLong(1, 7)
+                    bindString(0, "a\nb")
+                    bindDouble(2, 1.5)
+                    bindBoolean(3, true)
+                    bindString(4, null)
+                    bindBytes(5, byteArrayOf(1, 2))
+                }
+
+            assertEquals("a\nb", result.value)
+            assertTrue(
+                logs.messages.single().endsWith(
+                    """ | SELECT ?, ?, ?, ?, ?, ? | bindings [1="a\nb", 2=7, 3=1.5, 4=true, 5=null, 6=<blob 2 bytes>]""",
+                ),
+            )
         }
     }
 
@@ -43,13 +70,14 @@ class TimedDriverTest {
                 val logs = SqlLog()
                 val delegate = DeferredDriver(jdbc)
                 val driver = TimedDriver(delegate, logs.logger)
-                val result = driver.execute(null, "INSERT INTO asset VALUES (?)", 1) { bindString(0, "private value") }
+                jdbc.execute(null, "CREATE TABLE sample (value TEXT NOT NULL)", 0)
+                val result = driver.execute(null, "INSERT INTO sample VALUES (?)", 1) { bindString(0, "bound value") }
 
                 assertTrue(logs.messages.isEmpty())
                 assertEquals(1L, result.await())
                 val message = logs.messages.single()
                 assertTrue(message.startsWith("execute ok in "))
-                assertTrue(message.endsWith(" | INSERT INTO asset VALUES (?)"))
+                assertTrue(message.endsWith(""" | INSERT INTO sample VALUES (?) | bindings [1="bound value"]"""))
 
                 val failed = driver.execute(null, "FAIL", 0)
                 assertEquals(1, logs.messages.size)
@@ -78,7 +106,7 @@ private class SqlLog : LogWriter() {
 }
 
 private class DeferredDriver(
-    delegate: SqlDriver,
+    private val delegate: SqlDriver,
 ) : SqlDriver by delegate,
     SuspendingTransacter.TransactionDispatcher {
     val failure = IllegalStateException("Statement failed")
@@ -99,6 +127,6 @@ private class DeferredDriver(
         QueryResult.AsyncValue {
             yield()
             if (sql == "FAIL") throw failure
-            1L
+            delegate.execute(identifier, sql, parameters, binders).await()
         }
 }
