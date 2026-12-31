@@ -8,6 +8,7 @@ import java.awt.BorderLayout
 import java.awt.Dimension
 import java.awt.EventQueue
 import java.awt.Font
+import java.awt.GraphicsConfiguration
 import java.awt.GraphicsEnvironment
 import java.awt.Window
 import javax.swing.BorderFactory
@@ -41,11 +42,14 @@ internal class StartupSplash private constructor(
         fun show(
             title: String,
             message: String = "Preparing startup…",
+            display: GraphicsConfiguration? = null,
         ): StartupSplash? {
             if (GraphicsEnvironment.isHeadless()) return null
             lateinit var splash: StartupSplash
             val show =
                 Runnable {
+                    val configuration =
+                        display ?: GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.defaultConfiguration
                     val heading =
                         JLabel(title, SwingConstants.CENTER).apply {
                             font = font.deriveFont(Font.BOLD, 22f)
@@ -58,7 +62,7 @@ internal class StartupSplash private constructor(
                         }
                     val status = JLabel(message, SwingConstants.CENTER)
                     val window =
-                        JWindow().apply {
+                        JWindow(configuration).apply {
                             focusableWindowState = false
                             isAlwaysOnTop = true
                             contentPane =
@@ -74,7 +78,8 @@ internal class StartupSplash private constructor(
                                     )
                                 }
                             pack()
-                            setLocationRelativeTo(null)
+                            val screen = configuration.bounds
+                            setLocation(screen.x + (screen.width - width) / 2, screen.y + (screen.height - height) / 2)
                             isVisible = true
                         }
                     splash = StartupSplash(window, status)
@@ -101,8 +106,9 @@ internal class DatabaseSwitchSplash {
         var previousWindow: Window? = null
         onEventThread {
             previousWindow = window
+            val display = previousWindow?.graphicsConfiguration
             previousWindow?.isVisible = false
-            splash = StartupSplash.show(TITLE, "Opening database…")
+            splash = StartupSplash.show(TITLE, "Opening database…", display)
             opening = true
         }
         return AutoCloseable {
