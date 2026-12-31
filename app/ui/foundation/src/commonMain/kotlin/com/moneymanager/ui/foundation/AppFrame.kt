@@ -110,12 +110,11 @@ fun AppFrame(
             pendingCounts[place] = (pendingCounts[place] ?: 0) + screen.pendingCount(place)
         }
     }
-    val readCounts = ledgerCounts
     val counts =
-        if (readCounts is PageRead.Ready) {
-            PageRead.Ready(pendingCounts.mapValues { [place, pending] -> (readCounts.value[place] ?: 0) + pending })
+        if (ledgerCounts is PageRead.Ready) {
+            PageRead.Ready(pendingCounts.mapValues { [place, pending] -> (ledgerCounts.value[place] ?: 0) + pending })
         } else {
-            readCounts
+            ledgerCounts
         }
     val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
