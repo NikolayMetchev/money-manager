@@ -217,7 +217,7 @@ private class Words(
         return when {
             from == to -> "for ${dateText(from)}"
             from.year == to.year && from.month == to.month && to.day - from.day >= MONTH_DAYS -> "for ${monthAndYear(from)}"
-            else -> "from ${dateText(from, withYear = from.year != to.year)} to ${dateText(to)}"
+            else -> "from ${dateText(from)} to ${dateText(to)}"
         }
     }
 
@@ -269,7 +269,7 @@ private class Words(
         val other = shown.amounts.firstOrNull { it != amount && it.account != amount?.account }
         return ReportRow(
             shown.description,
-            date = dateText(day(shown.date), withYear = false),
+            date = dateText(day(shown.date)),
             about = listOfNotNull(amount?.account, other?.account).distinct().joinToString(" · "),
             amounts = listOfNotNull(amount?.let { money(it.amount, it.asset) }),
             note = source(difference.causedBy),
@@ -357,7 +357,7 @@ private class Words(
                 val code = balance.asset?.let { context.codes[it] } ?: balance.symbol
                 val check = account.checks.firstOrNull { it.asset == code }
                 val last = check?.points?.lastOrNull()
-                val until = last?.let { dateText(day(it.time.toString()), withYear = false) }
+                val until = last?.let { dateText(day(it.time.toString())) }
                 val newBreak =
                     check != null &&
                         check.breaks.any { broke -> !account.checksBefore.filter { before -> before.asset == code }.holds(broke) }
@@ -475,7 +475,7 @@ private class Words(
                             .takeIf { oldAccounts != newAccounts },
                         "${money(was?.amount ?: BigDecimal.ZERO, was?.asset.orEmpty()).number} to"
                             .takeIf { was?.amount != now?.amount && was != null },
-                        "${dateText(day(old.date), withYear = false)} to ${dateText(day(new.date), withYear = false)}"
+                        "${dateText(day(old.date))} to ${dateText(day(new.date))}"
                             .takeIf { old.date != new.date },
                         "was ${old.description}".takeIf { old.description != new.description },
                         "didn't happen".takeIf { new.voided && !old.voided },

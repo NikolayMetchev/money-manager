@@ -103,6 +103,7 @@ class ToDoPagesTest : ToDoWorld() {
             val page = pages.only()
             assertEquals("The sources don't agree", page.title)
             assertEquals(2, page.said.size)
+            assertTrue(page.said.all { it.date == "1 Dec 2026" })
             val answer = page.answers.single { it.label == "Card.csv is right" }
             pages.save(answer, page)
             assertTrue(pages.lines().isEmpty())

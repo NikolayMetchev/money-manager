@@ -134,7 +134,7 @@ internal fun payslipPage(
         verdicts +=
             PayVerdict(
                 Standing.AGREES,
-                "It adds up, and ${netPay.account.name} received it on ${dateText(netPay.date, withYear = false)}",
+                "It adds up, and ${netPay.account.name} received it on ${dateText(netPay.date)}",
                 PayFix.NOT_NET_PAY,
             )
     }
@@ -194,7 +194,7 @@ internal fun payslipPage(
         } else {
             possible.map {
                 PaymentChoice(
-                    "${dateText(it.date, withYear = false)}, into ${it.account.name}",
+                    "${dateText(it.date)}, into ${it.account.name}",
                     it.amount.figure(),
                     it.record,
                     it.right,

@@ -116,7 +116,7 @@ internal fun ListSheet() {
                 it.name,
                 about = it.about,
                 standing = it.standing,
-                date = it.date,
+                date = "${it.date} 2026",
                 amounts = listOf(pounds(it.amount)),
                 note = it.note,
                 after = it.after,

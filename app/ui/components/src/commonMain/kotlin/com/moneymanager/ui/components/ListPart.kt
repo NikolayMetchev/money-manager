@@ -272,7 +272,7 @@ fun ListRow(
             )
         }
         if (date.isNotEmpty()) {
-            Words(date, Modifier.width(46.sp.asDp()).padding(top = 2.dp), Theme.type.small, Theme.colours.quiet)
+            Words(date, Modifier.width(78.sp.asDp()).padding(top = 2.dp), Theme.type.small, Theme.colours.quiet)
         }
         NameAndAmounts(
             Modifier.weight(1f),

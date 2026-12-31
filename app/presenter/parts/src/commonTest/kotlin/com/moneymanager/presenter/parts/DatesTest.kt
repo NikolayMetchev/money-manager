@@ -19,7 +19,7 @@ class DatesTest {
     fun a_stored_day_or_timestamp_uses_the_written_day() {
         assertEquals("14 March 2026", dayText("2026-03-14"))
         assertEquals("14 March 2026", dayText("2026-03-14T23:59:00Z"))
-        assertEquals("14 Mar", shortDay("2026-03-14T23:59:00Z"))
+        assertEquals("14 Mar 2026", shortDay("2026-03-14T23:59:00Z"))
         assertEquals("March 2026", monthText("2026-03-14"))
     }
 

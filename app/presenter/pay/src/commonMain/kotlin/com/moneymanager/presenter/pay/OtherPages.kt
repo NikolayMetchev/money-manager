@@ -42,7 +42,7 @@ internal fun missingPage(
                 payment?.transaction,
                 payment
                     ?.let {
-                        "${it.account.name} paid ${it.amount.figure()} on ${dateText(it.date, withYear = false)}"
+                        "${it.account.name} paid ${it.amount.figure()} on ${dateText(it.date)}"
                     }.orEmpty(),
                 FillPayslipRef(subject, row.missing.payDay),
                 row.missing,
@@ -173,8 +173,8 @@ internal fun yearPage(
             when (month) {
                 is MonthRow.Payslip -> {
                     MonthLine(
-                        month.label.ifEmpty { dateText(month.date, withYear = false) },
-                        dateText(month.date, withYear = false),
+                        month.label.ifEmpty { dateText(month.date) },
+                        dateText(month.date),
                         monthFigures.map { figure ->
                             val cell = month.cells[figure]
                             MonthCellText(

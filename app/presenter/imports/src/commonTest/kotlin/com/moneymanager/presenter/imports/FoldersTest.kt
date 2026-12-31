@@ -173,6 +173,15 @@ class FoldersTest {
             val view = report { runs.lookForNew() }
 
             assertTrue(view.sections.any { it.title == "2 payments are added" }, view.toString())
+            assertEquals(
+                setOf("1 September 2026", "1 October 2026"),
+                view.sections
+                    .single { it.key == "added" }
+                    .rows
+                    .map { it.date }
+                    .toSet(),
+            )
+            assertTrue("from 1 September 2026 to 1 October 2026" in view.subtitle, view.subtitle)
             val said = view.toString()
             assertTrue("bank/torn.csv can't be read" in said, said)
             assertTrue("bank/locked can't be listed" in said, said)
