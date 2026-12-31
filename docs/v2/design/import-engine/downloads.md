@@ -256,9 +256,10 @@ Several comparisons, separated by commas, must hold on the same earlier item. A 
 compares numbers exactly, while `time~7200000=divTime` accepts a difference of up to that many milliseconds. For example,
 `{@rewards[asset=asset,value~0=amount,time~7200000=divTime].asset}` finds a reward that a distribution reports again.
 
-When a server says there were too many requests, the download waits for as long as its `Retry-After` says, or `pace.wait`
-seconds, and tries again, at most `pace.tries` times. A request that still fails is an error of that download, and the others
-go on.
+When a server rate-limits a request, the downloader starts at `pace.wait` seconds and doubles the delay after each refusal.
+Each request has at most one minute of total backoff time and `pace.tries` attempts. The downloader honors longer
+`Retry-After` values within that budget. If the server asks for more time than remains, the downloader records the error
+and continues with the other requests.
 
 **Secrets are never in a strategy,** or in the database. They are in the password-protected credentials file. `auth` says only
 which ones are needed, so that the app can ask for them.

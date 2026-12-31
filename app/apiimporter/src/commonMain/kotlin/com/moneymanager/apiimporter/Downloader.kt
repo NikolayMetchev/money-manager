@@ -25,6 +25,8 @@ import kotlinx.serialization.json.JsonNull
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /** One request and the server's answer, as kept. Its [headers] are those anybody may see: never what proves who asked. */
@@ -339,6 +341,8 @@ class Downloader(
                     request.signed,
                     api.formParameters,
                 )
+            var remaining = 1.minutes
+            var backoff = maxOf(1L, api.pace.wait).seconds
             repeat(api.pace.tries) { attempt ->
                 pace()
                 val requestedAt = clock()
@@ -358,10 +362,19 @@ class Downloader(
                         errors += "${request.name}: ${e.message}"
                         return null
                     }
-                if (reply.status in api.pace.tooMany && attempt < api.pace.tries - 1) {
-                    failedRequests += failedExchange(request, unsigned, requestedAt)
-                    sleep((reply.headers["retry-after"]?.toLongOrNull() ?: api.pace.wait) * MILLIS)
-                    return@repeat
+                if (reply.status in api.pace.tooMany && attempt < api.pace.tries - 1 && remaining.isPositive()) {
+                    val header = reply.headers["retry-after"]?.trim()?.toLongOrNull() ?: 0L
+                    val retryAfter = maxOf(0L, header).seconds
+                    if (retryAfter <= remaining) {
+                        val wait = maxOf(retryAfter, minOf(backoff, remaining))
+                        failedRequests += failedExchange(request, unsigned, requestedAt)
+                        saying("Rate limited on ${request.name}, retrying in $wait")
+                        downloadLogger.i { "${request.name}: ${reply.status}, retrying in $wait" }
+                        sleep(wait.inWholeMilliseconds)
+                        remaining -= wait
+                        backoff *= 2
+                        return@repeat
+                    }
                 }
                 val answered = clock()
                 downloadLogger.i {
@@ -461,6 +474,5 @@ private val OK = 200..299
 private val REDIRECTS = 300..399
 private const val MAX_PAGES = 10_000
 private const val ERROR_LENGTH = 200
-private const val MILLIS = 1000L
 private const val HEX = 16
 private const val HEX_END = 3

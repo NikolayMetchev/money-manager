@@ -367,4 +367,51 @@ class DownloadTest {
             assertEquals(emptyList(), download.errors)
             assertEquals(listOf(3000L, 100L), waits)
         }
+
+    @Test
+    fun `repeated rate limits back off even when the server says to retry immediately`() =
+        runTest {
+            val strategy =
+                apiStrategy(
+                    """[{ "name": "items", "path": "/items", "items": "items", "rules": $FETCH_ONLY }]""",
+                    """{ "url": "https://api.example", "pace": { "wait": 1 } }""",
+                )
+            val server =
+                FakeServer { _, before ->
+                    when (before) {
+                        0, 1 -> HttpReply(429, "{}", mapOf("retry-after" to "0"))
+                        2 -> HttpReply(429, "{}")
+                        3 -> HttpReply(429, "{}", mapOf("retry-after" to "30"))
+                        else -> ok(items())
+                    }
+                }
+            val waits = mutableListOf<Long>()
+
+            val download = downloader(strategy, server, now, waits = waits).download()
+
+            assertEquals(5, server.calls.size)
+            assertEquals(emptyList(), download.errors)
+            assertEquals(listOf(1000L, 2000L, 4000L, 30000L), waits)
+        }
+
+    @Test
+    fun `each rate limited request waits at most one minute`() =
+        runTest {
+            val strategy =
+                apiStrategy(
+                    """[
+                        { "name": "first", "path": "/first", "items": "items", "rules": $FETCH_ONLY },
+                        { "name": "second", "path": "/second", "items": "items", "rules": $FETCH_ONLY }
+                    ]""",
+                )
+            val server = FakeServer { _, _ -> HttpReply(429, "{}") }
+            val waits = mutableListOf<Long>()
+
+            val download = downloader(strategy, server, now, waits = waits).download()
+
+            val budget = listOf(1000L, 2000L, 4000L, 8000L, 16000L, 29000L)
+            assertEquals(budget + budget, waits)
+            assertEquals(14, server.calls.size)
+            assertEquals(2, download.errors.size)
+        }
 }

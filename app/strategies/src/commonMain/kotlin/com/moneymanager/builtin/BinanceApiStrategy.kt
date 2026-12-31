@@ -8,6 +8,7 @@ import com.moneymanager.domain.model.rules.Condition
 import com.moneymanager.domain.model.rules.Connect
 import com.moneymanager.domain.model.rules.LineIs
 import com.moneymanager.domain.model.rules.LinePart
+import com.moneymanager.domain.model.rules.Pace
 import com.moneymanager.domain.model.rules.Paging
 import com.moneymanager.domain.model.rules.PagingKind
 import com.moneymanager.domain.model.rules.Placed
@@ -33,6 +34,8 @@ private fun binanceAsset(field: String): AssetPart = AssetPart(ids = mapOf("Bina
 
 /** A time Binance gives in milliseconds. */
 private fun binanceTime(field: String): Value = Value.Time(read = text("{$field}"), formats = listOf("milliseconds"))
+
+private const val BINANCE_REQUEST_INTERVAL_MILLIS = 350L
 
 /** What every Binance request whose items are history asks for: the window, page size and offset. */
 private const val BINANCE_CRYPTO_ITEMS = "[*]"
@@ -312,6 +315,7 @@ internal val BINANCE_API: Strategy
             api =
                 Api(
                     url = "https://api.binance.com",
+                    pace = Pace(every = BINANCE_REQUEST_INTERVAL_MILLIS),
                     connect =
                         Connect(
                             page = "https://www.binance.com/en/my/settings/api-management",
