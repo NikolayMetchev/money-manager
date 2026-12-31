@@ -243,11 +243,9 @@ class SpendingQueries(
                 if (people.isEmpty()) {
                     emptySet()
                 } else {
-                    queries
-                        .everyOwner()
-                        .awaitAsList()
-                        .map { it.account_id }
-                        .toSet()
+                    database.repositories.accounts
+                        .owners()
+                        .keys
                 }
             val outside = everyone - own
             val latest = queries.latestPaymentDay(span.to.toString()).awaitAsOne()
