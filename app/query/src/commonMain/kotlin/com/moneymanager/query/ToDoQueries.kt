@@ -412,9 +412,7 @@ class ToDoQueries(
                         record.event_date,
                         record.description,
                         lines[record.id].orEmpty().map(QuestionLineMapper::map),
-                        database.read.ledgerQueries
-                            .recordTransaction(record.id)
-                            .awaitAsOneOrNull(),
+                        record.transaction_id,
                     )
                 }.sortedWith(compareBy<QuestionRecord> { it.date }.thenBy { it.id })
         }
