@@ -9,11 +9,12 @@ import co.touchlab.kermit.Logger
 import kotlin.time.Duration
 import kotlin.time.TimeSource
 
-internal fun SqlDriver.withQueryTiming(): TimedDriver = if (this is TimedDriver) this else TimedDriver(this)
+internal fun SqlDriver.withQueryTiming(): TimedDriver = (this as? TimedDriver) ?: TimedDriver(this)
 
 /** Times execution and cursor consumption for both blocking drivers and the browser's deferred results. */
 internal class TimedDriver(
     internal val delegate: SqlDriver,
+    private val logger: Logger = sqlLogger,
 ) : SqlDriver by delegate,
     SuspendingTransacter.TransactionDispatcher {
     override suspend fun <R> dispatch(transaction: suspend () -> R): R =
@@ -44,18 +45,18 @@ internal class TimedDriver(
             try {
                 execute()
             } catch (expectedFailure: Throwable) {
-                logSql(operation, sql, start.elapsedNow(), succeeded = false)
+                logger.logSql(operation, sql, start.elapsedNow(), succeeded = false)
                 throw expectedFailure
             }
         val elapsed = start.elapsedNow()
         return when (result) {
             is QueryResult.Value -> {
-                logSql(operation, sql, elapsed, succeeded = true)
+                logger.logSql(operation, sql, elapsed, succeeded = true)
                 result
             }
 
             is QueryResult.AsyncValue -> {
-                QueryResult.AsyncValue { timeSql(operation, sql, elapsed) { result.await() } }
+                QueryResult.AsyncValue { timeSql(operation, sql, elapsed, logger) { result.await() } }
             }
         }
     }
@@ -66,6 +67,7 @@ internal inline fun <R> timeSql(
     operation: String,
     sql: String,
     alreadyElapsed: Duration = Duration.ZERO,
+    logger: Logger = sqlLogger,
     execute: () -> R,
 ): R {
     val start = TimeSource.Monotonic.markNow()
@@ -73,19 +75,19 @@ internal inline fun <R> timeSql(
     try {
         return execute().also { succeeded = true }
     } finally {
-        logSql(operation, sql, alreadyElapsed + start.elapsedNow(), succeeded)
+        logger.logSql(operation, sql, alreadyElapsed + start.elapsedNow(), succeeded)
     }
 }
 
 private val sqlLogger = Logger.withTag("LedgerSql")
 
-internal fun logSql(
+internal fun Logger.logSql(
     operation: String,
     sql: String,
     elapsed: Duration,
     succeeded: Boolean,
 ) {
-    sqlLogger.i {
+    i {
         val status = if (succeeded) "ok" else "failed"
         val statement = safeSqlForLog(sql).lineSequence().joinToString(" ") { it.trim() }
         "$operation $status in $elapsed | $statement"

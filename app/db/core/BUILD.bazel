@@ -96,6 +96,7 @@ kmp_test(
         "//app/db/schema",
         "//test/app/db/read",
         "@maven_kmp//:kotlinx_coroutines_core",
+        "@maven_kmp//:kermit",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     keep_deps = [
