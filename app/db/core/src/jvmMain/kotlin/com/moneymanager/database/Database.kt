@@ -1,5 +1,6 @@
 package com.moneymanager.database
 
+import app.cash.sqldelight.db.use
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.moneymanager.database.sql.schema.MoneyManagerDatabase
 import kotlinx.coroutines.CoroutineDispatcher
@@ -10,7 +11,7 @@ suspend fun <T> withInMemoryLedger(
     dispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
     block: suspend (LedgerDatabase) -> T,
 ): T =
-    LedgerDriver(JdbcSqliteDriver.IN_MEMORY, ledgerProperties()).use { driver ->
+    LedgerDriver(JdbcSqliteDriver.IN_MEMORY, ledgerProperties()).withQueryTiming().use { driver ->
         MoneyManagerDatabase.Schema.create(driver).await()
         block(LedgerDatabase(driver, dispatcher))
     }

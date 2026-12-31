@@ -65,6 +65,7 @@ kmp_library(
         "//utils/bigdecimal",
         "//utils/coroutines",
         "//utils/files",
+        "@maven_kmp//:kermit",
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:kotlinx_serialization_core",
         "@maven_kmp//:kotlinx_serialization_json",

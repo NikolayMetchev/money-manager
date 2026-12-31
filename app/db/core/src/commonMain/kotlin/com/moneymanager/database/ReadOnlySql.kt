@@ -87,7 +87,7 @@ private suspend fun SqlDriver.queryThroughView(
     limit: Int?,
 ): SqlResult {
     try {
-        execute(null, "CREATE TEMP VIEW $VIEW AS $statement", 0).await()
+        execute(null, "${READ_ONLY_VIEW_PREFIX}$statement", 0).await()
     } catch (expectedRejection: Exception) {
         if (expectedRejection is CancellationException) throw expectedRejection
         throw InvalidSqlException(
@@ -120,6 +120,14 @@ private suspend fun SqlDriver.queryThroughView(
 }
 
 private const val VIEW = "mm_read_only_sql"
+private const val READ_ONLY_VIEW_PREFIX = "CREATE TEMP VIEW $VIEW AS "
+
+internal fun safeSqlForLog(sql: String): String =
+    when {
+        sql.startsWith(READ_ONLY_VIEW_PREFIX) -> "${READ_ONLY_VIEW_PREFIX}<user SQL>"
+        "FROM temp.$VIEW" in sql -> "SELECT <user columns> FROM temp.$VIEW"
+        else -> sql
+    }
 
 /**
  * [sql] without its trailing `;`, or an [InvalidSqlException] when a `;` is followed by another statement. The drivers

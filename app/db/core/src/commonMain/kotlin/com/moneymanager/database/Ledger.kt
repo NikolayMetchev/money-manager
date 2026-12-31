@@ -17,15 +17,16 @@ import kotlinx.coroutines.flow.map
 /** An open database, which stays open until [close]. */
 class Ledger(
     val location: String,
-    /** Has no lock: only for reading, as [runReadOnlySql] does by rolling back what it writes. */
-    internal val driver: SqlDriver,
+    driver: SqlDriver,
     /** Where it is kept, which [onCopy] puts the copy beside. */
     internal val store: LedgerStore,
     /** Where its statements run. Whoever makes many of them does better to go there once. */
     val dispatcher: CoroutineDispatcher = ioDispatcher,
     private val takeImage: suspend () -> ByteArray,
 ) : AutoCloseable {
-    internal val gate = WriteGate(driver, dispatcher)
+    /** For statements such as read-only SQL and file maintenance that need to bypass the write lock. */
+    internal val driver = driver.withQueryTiming()
+    internal val gate = WriteGate(this.driver, dispatcher)
 
     /** Every read and write of the app goes through this, so [lockWrites] holds for all of them. */
     val database: LedgerDatabase = LedgerDatabase(gate)

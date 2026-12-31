@@ -57,8 +57,10 @@ private fun detectLedgerFormat(path: Path): LedgerFormat {
     return try {
         // The empty error handler keeps the default one from deleting the file.
         SQLiteDatabase.openDatabase(path.toString(), null, SQLiteDatabase.OPEN_READONLY) {}.use { database ->
-            database.rawQuery(TABLE_NAMES, null).use { cursor ->
-                ledgerFormat(buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) })
+            timeSql("query", TABLE_NAMES) {
+                database.rawQuery(TABLE_NAMES, null).use { cursor ->
+                    ledgerFormat(buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) })
+                }
             }
         }
     } catch (_: SQLiteException) {

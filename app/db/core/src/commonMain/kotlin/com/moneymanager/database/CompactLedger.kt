@@ -7,9 +7,10 @@ suspend fun compactLedger(
     driver: SqlDriver,
     destination: String? = null,
 ) {
+    val timed = driver.withQueryTiming()
     if (destination == null) {
-        driver.execute(null, "VACUUM", 0).await()
+        timed.execute(null, "VACUUM", 0).await()
     } else {
-        driver.execute(null, "VACUUM INTO ?", 1) { bindString(0, destination) }.await()
+        timed.execute(null, "VACUUM INTO ?", 1) { bindString(0, destination) }.await()
     }
 }

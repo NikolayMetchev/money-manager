@@ -41,9 +41,11 @@ class LedgerLockedException(
  * alone doesn't, as the drivers block whichever thread calls them.
  */
 internal class WriteGate(
-    private val real: SqlDriver,
+    driver: SqlDriver,
     private val dispatcher: CoroutineDispatcher,
 ) {
+    private val real = driver.withQueryTiming()
+
     private data class Locks(
         val external: String? = null,
         val rules: String? = null,
@@ -109,8 +111,7 @@ internal class WriteGate(
             // Change threads only here, before the transaction begins: the drivers keep an open one per thread.
             return withContext(dispatcher) {
                 val run = suspend { withContext(Mark(markKey)) { transaction() } }
-                val turns = real as? SuspendingTransacter.TransactionDispatcher
-                if (turns == null) run() else turns.dispatch(run)
+                real.dispatch(run)
             }
         }
 
