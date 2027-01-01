@@ -1,11 +1,14 @@
 package com.moneymanager.presenter.transactions
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.Ledger
 import com.moneymanager.database.integrityProblems
 import com.moneymanager.domain.model.accounts.AccountKey
+import com.moneymanager.importengineapi.AnswerAccount
 import com.moneymanager.importengineapi.EntityKind
 import com.moneymanager.importengineapi.ImportRequest
+import com.moneymanager.importengineapi.RequestDecision
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.createCategory
 import com.moneymanager.importer.createEntity
@@ -38,7 +41,7 @@ private class FormWorld(
 ) {
     val database = ledger.database
     private var later = Instant.parse("2026-12-20T00:00:00Z").toEpochMilliseconds()
-    private val stamp = { Instant.fromEpochMilliseconds(++later).onTestDevice() }
+    val stamp = { Instant.fromEpochMilliseconds(++later).onTestDevice() }
     val pages = TransactionPages(ledger, stamp, SaveQueues(scope, TaskManager(scope)), TimeZone.UTC)
     val details = DetailQueries(database)
     var refusals = emptyMap<Long, String>()
@@ -349,6 +352,40 @@ class FormTest {
                 assertNotNull(details.transaction(second.id)).ends(),
             )
         }
+
+    @Test
+    fun `an account is changed although another record of the amount holds an earlier choice`() {
+        for (chosen in 0..2) {
+            world {
+                val sources = listOf("September", "October", "November")
+                sources.forEach {
+                    database.applyRequest(
+                        ImportRequest(listOf(PaidFile("Everyday card", "1000", "RECEIPT", "J SMITH", source = it).batch()), stamp()),
+                    )
+                }
+                val id = transactions().single()
+                val first = assertNotNull(details.transaction(id))
+                val gave =
+                    first.legs
+                        .single { it.leg.amount < BigDecimal.ZERO }
+                        .leg.id
+                val lines = first.supporting.filter { it.leg == gave }.map { it.line }
+                assertEquals(3, lines.size)
+                val jo = known("Jo")
+                database.applyRequest(
+                    ImportRequest(
+                        time = stamp(),
+                        decisions = listOf(RequestDecision.CorrectAccount(lines[chosen], AnswerAccount.Known(jo.id))),
+                    ),
+                )
+                assertEquals(listOf("Everyday card 1000 GBP", "Jo -1000 GBP"), assertNotNull(details.transaction(id)).ends())
+
+                val sam = known("Sam")
+                val changed = save(id) { it.from(sam) }
+                assertEquals(listOf("Everyday card 1000 GBP", "Sam -1000 GBP"), changed.ends(), "choice on line $chosen")
+            }
+        }
+    }
 
     @Test
     fun `changing the account that a statement is for points at the file`() =
