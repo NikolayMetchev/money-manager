@@ -231,6 +231,9 @@ private fun List<Record>.asSaid(): List<Record> {
                                 asset = asset?.name ?: line.movement.asset,
                                 assetId = asset?.id ?: line.movement.assetId,
                             ),
+                        // The winner is in the movement now. A line's own older choice would override it again.
+                        accountCorrection = null,
+                        assetCorrection = null,
                     )
                 },
         )
