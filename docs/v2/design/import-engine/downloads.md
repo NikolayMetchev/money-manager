@@ -274,6 +274,22 @@ the strategy named when its secrets were typed in: scheme, host and port. A stra
 nothing until the person agrees. A server's redirect is never followed, and of a next page given as a link only the query
 is used.
 
+### Requests side by side
+
+**Every request is asked at once,** so a path that waits for its `every` holds up no other path. Two things hold a request
+back: those it is `for`, or reads all the items of (`{@deposits[*].coin}`), have to be done first, and it takes its turn for
+the pacing that all share. `pace.every` is still the least time between any two requests being sent, and requests to one
+path still keep its `every`. Its own items, windows and pages are asked one after another, and how far it got is kept as
+before.
+
+- A refusal for asking too often holds up every request, because a provider may count all requests from one address together.
+- Requests signed with a `{@nonce}` wait for each answer before the next is sent, because a server refuses a nonce lower
+  than one it has had.
+- A try of the server asks one request after another.
+
+The download keeps the responses in the strategy's order, whatever order they arrived in, so that reading it again is the
+same.
+
 ## Connections
 
 A **connection** is one login with a provider. It is what a download [belongs to](../database/records.md#schema), and how far

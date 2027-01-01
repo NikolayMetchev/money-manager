@@ -28,6 +28,7 @@ import com.moneymanager.importer.keep
 import com.moneymanager.importer.setConnectionProblem
 import com.moneymanager.strategycatalog.StoredStrategy
 import com.moneymanager.strategycatalog.StrategyFiles
+import com.moneymanager.tasks.Progress
 import com.moneymanager.tasks.TaskScope
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -82,7 +83,7 @@ suspend fun ImportRun.prepareDownloads(
             )
     }
     for ([index, connection] in wanted.withIndex()) {
-        scope.report("Connection ${index + 1} of ${wanted.size}", index.toFloat() / wanted.size)
+        scope.report(Progress.counted("Connection ${index + 1} of ${wanted.size}", index, wanted.size))
         adding += prepareOne(scope, connections, connection, vault, http, full, locked, clock)
     }
     return adding

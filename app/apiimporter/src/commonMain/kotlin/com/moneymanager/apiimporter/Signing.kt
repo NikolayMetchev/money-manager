@@ -31,6 +31,8 @@ import dev.whyoleg.cryptography.algorithms.RSA
 import dev.whyoleg.cryptography.algorithms.SHA256
 import dev.whyoleg.cryptography.algorithms.SHA512
 import dev.whyoleg.cryptography.random.CryptographyRandom
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -68,6 +70,9 @@ internal class Signer(
 ) {
     private var lastNonce = 0L
 
+    /** Requests are signed one at a time, so that a token or the server's time is only asked for once. */
+    private val signing = Mutex()
+
     /** What was last signed, readably, and every secret value made or used, by the name to show in its place. */
     var signedText: String? = null
         private set
@@ -88,7 +93,9 @@ internal class Signer(
         if (server == null || server !in allowed) throw ServerNotAllowedException(server ?: url.substringBefore('?'))
     }
 
-    suspend fun sign(request: Unsigned): HttpCall {
+    suspend fun sign(request: Unsigned): HttpCall = signing.withLock { signed(request) }
+
+    private suspend fun signed(request: Unsigned): HttpCall {
         val headers = request.headers.toMutableMap()
         val query = if (request.json == null && !request.formParameters) request.query.toMutableList() else mutableListOf()
         val form = (request.form + if (request.formParameters) request.query else emptyList()).toMutableList()

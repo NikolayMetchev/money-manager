@@ -6,6 +6,10 @@ import com.moneymanager.apiimporter.HttpReply
 import com.moneymanager.apiimporter.HttpTransport
 import com.moneymanager.apiimporter.percentDecode
 import com.moneymanager.domain.model.rules.Strategy
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.TestScope
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
 /** An API strategy with [api] and [requests], as JSON. */
@@ -49,3 +53,41 @@ internal fun downloader(
     secrets: Map<String, String> = emptyMap(),
     waits: MutableList<Long> = mutableListOf(),
 ) = Downloader(strategy, secrets, strategy.secretServers(), server, clock = { now }, sleep = { waits += it })
+
+/**
+ * Downloads from [server] in the test's own time, which moves on as the downloader sleeps. Every answer takes [latency], so
+ * that requests are on their way side by side.
+ */
+@OptIn(ExperimentalCoroutinesApi::class) // The test scheduler's time.
+internal class TimedDownloader(
+    scope: TestScope,
+    strategy: Strategy,
+    server: FakeServer,
+    start: Instant,
+    secrets: Map<String, String> = emptyMap(),
+    latency: Long = 10,
+) {
+    /** Each request's path and query with when it was sent, in milliseconds from the start. */
+    val sent = mutableListOf<Pair<String, Long>>()
+
+    /** The most requests that were on their way at once. */
+    var most = 0
+        private set
+    private var now = 0
+
+    val downloader =
+        Downloader(
+            strategy,
+            secrets,
+            strategy.secretServers(),
+            { call ->
+                sent += call.url.substringAfter(".example/") to scope.testScheduler.currentTime
+                most = maxOf(most, ++now)
+                delay(latency.milliseconds)
+                now--
+                server.send(call)
+            },
+            clock = { start + scope.testScheduler.currentTime.milliseconds },
+            sleep = { delay(it.milliseconds) },
+        )
+}

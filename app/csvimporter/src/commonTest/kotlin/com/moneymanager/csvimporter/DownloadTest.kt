@@ -2,7 +2,10 @@ package com.moneymanager.csvimporter
 
 import com.moneymanager.apiimporter.HttpReply
 import com.moneymanager.apiimporter.coverageKey
+import com.moneymanager.tasks.Progress
+import com.moneymanager.tasks.Steps
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -365,7 +368,7 @@ class DownloadTest {
 
             assertEquals(2, server.calls.size)
             assertEquals(emptyList(), download.errors)
-            assertEquals(listOf(3000L, 100L), waits)
+            assertEquals(listOf(3000L), waits)
         }
 
     @Test
@@ -397,26 +400,19 @@ class DownloadTest {
     @Test
     fun `each rate limited request waits at most one minute`() =
         runTest {
-            val strategy =
-                apiStrategy(
-                    """[
-                        { "name": "first", "path": "/first", "items": "items", "rules": $FETCH_ONLY },
-                        { "name": "second", "path": "/second", "items": "items", "rules": $FETCH_ONLY }
-                    ]""",
-                )
+            val strategy = apiStrategy("""[{ "name": "items", "path": "/items", "items": "items", "rules": $FETCH_ONLY }]""")
             val server = FakeServer { _, _ -> HttpReply(429, "{}") }
             val waits = mutableListOf<Long>()
 
             val download = downloader(strategy, server, now, waits = waits).download()
 
-            val budget = listOf(1000L, 2000L, 4000L, 8000L, 16000L, 29000L)
-            assertEquals(budget + budget, waits)
-            assertEquals(14, server.calls.size)
-            assertEquals(2, download.errors.size)
+            assertEquals(listOf(1000L, 2000L, 4000L, 8000L, 16000L, 29000L), waits)
+            assertEquals(7, server.calls.size)
+            assertEquals(1, download.errors.size)
         }
 
     @Test
-    fun `requests to one path keep that paths own interval and others keep only the general one`() =
+    fun `requests are sent side by side and a path that waits holds up no other`() =
         runTest {
             val strategy =
                 apiStrategy(
@@ -425,15 +421,141 @@ class DownloadTest {
                           "rules": $FETCH_ONLY },
                         { "name": "second", "path": "/slow", "every": 5000, "query": { "type": "2" }, "items": "items",
                           "rules": $FETCH_ONLY },
-                        { "name": "other", "path": "/other", "items": "items", "rules": $FETCH_ONLY }
+                        { "name": "other", "path": "/other", "items": "items", "rules": $FETCH_ONLY },
+                        { "name": "more", "path": "/more", "items": "items", "rules": $FETCH_ONLY }
                     ]""",
                     """{ "url": "https://api.example", "pace": { "every": 100 } }""",
                 )
-            val waits = mutableListOf<Long>()
+            val timed = TimedDownloader(this, strategy, FakeServer { _, _ -> ok(items()) }, now, latency = 1000)
 
-            downloader(strategy, FakeServer { _, _ -> ok(items()) }, now, waits = waits).download()
+            val download = timed.downloader.download()
 
-            assertEquals(listOf(5000L, 100L), waits)
+            assertEquals(listOf("slow?type=1" to 0L, "other" to 100L, "more" to 200L, "slow?type=2" to 5000L), timed.sent)
+            assertEquals(3, timed.most)
+            assertEquals(listOf("first", "second", "other", "more"), download.exchanges.map { it.request })
+        }
+
+    @Test
+    fun `a request waits for those it is asked for or reads all of while others go on`() =
+        runTest {
+            val strategy =
+                apiStrategy(
+                    """[
+                        { "name": "accounts", "path": "/accounts", "every": 1000, "items": "items", "rules": $FETCH_ONLY,
+                          "paging": { "kind": "offset", "send": "page", "pages": true, "size": 1 } },
+                        { "name": "payments", "for": "accounts", "path": "/payments", "query": { "id": "{@accounts.id}" },
+                          "items": "items", "rules": $FETCH_ONLY },
+                        { "name": "rates", "path": "/rates", "query": { "id": "{@accounts[*].id}" }, "items": "items",
+                          "rules": $FETCH_ONLY },
+                        { "name": "other", "path": "/other", "items": "items", "rules": $FETCH_ONLY }
+                    ]""",
+                )
+            val server =
+                FakeServer { call, _ ->
+                    val page = call.parameter("page")
+                    ok(if (page == null || page == "3") items() else items("""{ "id": "a$page" }"""))
+                }
+            val timed = TimedDownloader(this, strategy, server, now)
+
+            val download = timed.downloader.download()
+
+            val sent = timed.sent.toMap()
+            assertEquals(0L, sent.getValue("other"))
+            assertTrue(sent.getValue("payments?id=a1") >= 2000L, "$sent")
+            assertTrue(sent.getValue("rates?id=a1%2C%20a2") >= 2000L, "$sent")
+            assertEquals(
+                listOf("accounts", "accounts", "accounts", "payments", "payments", "rates", "other"),
+                download.exchanges.map { it.request },
+            )
+        }
+
+    @Test
+    fun `a refusal for asking too often holds up every path`() =
+        runTest {
+            val strategy =
+                apiStrategy(
+                    """[
+                        { "name": "first", "path": "/first", "items": "items", "rules": $FETCH_ONLY },
+                        { "name": "second", "path": "/second", "items": "items", "rules": $FETCH_ONLY }
+                    ]""",
+                    """{ "url": "https://api.example", "pace": { "every": 100 } }""",
+                )
+            val server =
+                FakeServer { _, before -> if (before == 0) HttpReply(429, "{}", mapOf("retry-after" to "3")) else ok(items()) }
+            val timed = TimedDownloader(this, strategy, server, now)
+
+            val download = timed.downloader.download()
+
+            // The second was waiting its turn when the first was refused, and waits as long.
+            assertEquals(emptyList(), download.errors)
+            assertEquals(listOf("first", "second", "first"), timed.sent.map { it.first })
+            assertTrue(timed.sent.drop(1).all { it.second >= 3000L }, "${timed.sent}")
+        }
+
+    @Test
+    fun `progress counts the endpoints as each one finishes`() =
+        runTest {
+            val strategy =
+                apiStrategy(
+                    """[
+                        { "name": "first", "path": "/first", "items": "items", "rules": $FETCH_ONLY },
+                        { "name": "second", "path": "/second", "every": 1000, "items": "items", "rules": $FETCH_ONLY }
+                    ]""",
+                )
+            val shown = mutableListOf<Progress>()
+
+            withContext(Steps { shown += it }) {
+                TimedDownloader(this@runTest, strategy, FakeServer { _, _ -> ok(items()) }, now).downloader.download()
+            }
+
+            assertEquals(listOf(0, 1, 2), shown.map { it.processed }.distinct())
+            assertTrue(shown.all { it.total == 2 })
+            assertEquals("0 of 2 endpoints still downloading, 2 requests sent", shown.last().detail)
+        }
+
+    @Test
+    fun `requests signed with a nonce don't overtake each other`() =
+        runTest {
+            val strategy =
+                apiStrategy(
+                    """[
+                        { "name": "first", "path": "/first", "method": "POST", "items": "items", "rules": $FETCH_ONLY },
+                        { "name": "second", "path": "/second", "method": "POST", "items": "items", "rules": $FETCH_ONLY }
+                    ]""",
+                    """{ "url": "https://api.example", "auth": { "sign": {
+                           "algorithm": "hmac-sha256", "message": ["{@body}"],
+                           "put": [{ "form": "nonce", "value": "{@nonce}" }], "signature": { "header": "sign" } } } }""",
+                )
+            val server = FakeServer { _, _ -> ok(items()) }
+            val timed = TimedDownloader(this, strategy, server, now, mapOf("api key" to "key", "api secret" to "secret"))
+
+            timed.downloader.download()
+
+            assertEquals(1, timed.most)
+            assertEquals(2, server.calls.size)
+        }
+
+    @Test
+    fun `what was fetched is covered when the server asks to be left alone`() =
+        runTest {
+            val strategy =
+                apiStrategy(
+                    """[
+                        { "name": "slow", "path": "/slow", "every": 1000, "items": "items", "rules": $FETCH_ONLY,
+                          "window": { "from": "start", "days": 10, "goBack": 30 } },
+                        { "name": "fast", "path": "/fast", "items": "items", "rules": $FETCH_ONLY,
+                          "window": { "from": "start", "days": 10, "goBack": 30 } }
+                    ]""",
+                )
+            val server =
+                FakeServer { _, before -> if (before < 3) ok(items()) else HttpReply(429, "{}", mapOf("retry-after" to "120")) }
+
+            val download = TimedDownloader(this, strategy, server, now).downloader.download()
+
+            assertEquals(4, server.calls.size)
+            assertEquals(setOf(coverageKey("GET", "/slow", emptyList()), coverageKey("GET", "/fast", emptyList())), download.coverage.keys)
+            assertTrue(download.coverage.values.all { it < now })
+            assertEquals(2, download.errors.size)
         }
 
     @Test
