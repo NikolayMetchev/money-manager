@@ -209,6 +209,31 @@ class BalancePagesTest {
         }
 
     @Test
+    fun `breaks that cancel are counted and said to agree again`() =
+        pages(
+            file(
+                "bank",
+                listOf(
+                    balance("2026-01-01", "0"),
+                    balance("2026-01-31", "-5"),
+                    balance("2026-02-28", "0"),
+                ),
+            ),
+        ) { pages, _ ->
+            val line =
+                pages
+                    .balances(emptySet())
+                    .part.lines
+                    .single()
+            assertEquals("2 breaks that cancel", line.says)
+            assertEquals("Agrees until 1 January 2026", line.about)
+            assertEquals(
+                listOf("It agrees with its statements until 1 January 2026.", "It agrees again since 28 February 2026."),
+                pages.only().verdict.map { it.says },
+            )
+        }
+
+    @Test
     fun `accounts that no statement states a balance for are counted`() =
         pages(AGREEING, file("other", listOf(record("2026-02-02", "Interest", line("Saver", "1", LineStanding.Own), line("Bank", "-1"))))) {
             pages,

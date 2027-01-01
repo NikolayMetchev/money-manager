@@ -192,14 +192,15 @@ internal fun accountList(
     )
 }
 
-/** How far the first statement of [check] is from the payments, with its currency. Null if the account lists no such asset. */
+/** How far the first statement of [check] is from the payments, with its currency. Null if it isn't away. */
 private fun amountAway(
     check: BalanceCheck,
     balances: List<Amount>,
 ): String? {
     val away = check.unreconciled ?: return null
-    val asset = balances.firstOrNull { it.asset.symbol == check.asset }?.asset ?: return null
-    return written(away.abs(), asset, Signs.NONE).toString()
+    val asset = balances.firstOrNull { it.asset.symbol == check.asset }?.asset
+    // An account that only a statement names holds no asset of its own to write the amount with.
+    return asset?.let { written(away.abs(), it, Signs.NONE).toString() } ?: "${away.abs()} ${check.asset}"
 }
 
 /** What a row says of the statements of an account: what is wrong, else up to when they agree. Null without any. */
