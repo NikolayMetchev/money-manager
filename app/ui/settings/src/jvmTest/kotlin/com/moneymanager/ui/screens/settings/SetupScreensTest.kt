@@ -243,7 +243,7 @@ class SetupScreensTest {
         // The list of tasks scrolls too once something was saved, so the page is not always the last that does.
         waitUntil(timeoutMillis = 30_000) {
             val scrolling = onAllNodes(hasScrollAction())
-            (0 until scrolling.fetchSemanticsNodes().size).any {
+            scrolling.fetchSemanticsNodes().indices.any {
                 runCatching { scrolling[it].performScrollToNode(hasText(name)) }.isSuccess
             }
         }

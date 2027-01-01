@@ -145,6 +145,8 @@ internal fun PaneScope.MergePane(
     // Merging takes long enough that nobody should have to stay on the page for it.
     val background = LocalBackgroundAsking.current ?: asking
     var mergedInto by remember(ref) { mutableStateOf<Long?>(null) }
+    // Nothing is saved until it is applied in To do, so the page looks unchanged: without this it invites a second go.
+    var asked by rememberSaveable(ref.account, with) { mutableStateOf(false) }
     // The account that this was opened from is part of the other now, or has a new name. Done here rather than
     // on saving, so that a person who has left this page stays where they are.
     LaunchedEffect(mergedInto) { mergedInto?.let { replaceOpener(AccountRef(it)) } }
@@ -162,16 +164,21 @@ internal fun PaneScope.MergePane(
                     Words("Which name is shown?")
                     Choices(names, shown, { shown = it }, { it }, upright = true)
                 }
-                Form(
-                    PageAction("Merge", !background.busy, writes = true) {
-                        val title = "Merge ${merging.other.name} into ${merging.survivor.name}"
-                        val name = shown
-                        background.ask(onSaved = { mergedInto = merging.survivor.id }, title = title) {
-                            pages.merge(merging.survivor, merging.other, name)
-                        }
-                    },
-                    onCancel = ::close,
-                ) {}
+                if (asked) {
+                    Remark("The merge is being prepared. Apply it in To do.")
+                } else {
+                    Form(
+                        PageAction("Merge", !background.busy, writes = true) {
+                            asked = true
+                            val title = "Merge ${merging.other.name} into ${merging.survivor.name}"
+                            val name = shown
+                            background.ask(onSaved = { mergedInto = merging.survivor.id }, title = title) {
+                                pages.merge(merging.survivor, merging.other, name)
+                            }
+                        },
+                        onCancel = ::close,
+                    ) {}
+                }
             }
         }
     }
