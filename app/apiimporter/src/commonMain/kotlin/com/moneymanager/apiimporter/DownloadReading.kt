@@ -136,7 +136,7 @@ private fun enclosingRead(request: Request): List<String> =
         .distinct()
         .toList()
 
-private val ENCLOSING_NAME = Regex("""\{(@up\.[^{}]+)\}""")
+private val ENCLOSING_NAME = Regex("""\{(@up\.[^{}]+)""")
 
 /** When the server answered the request an item came in. */
 const val RESPONDED = "@responded"
