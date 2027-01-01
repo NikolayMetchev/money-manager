@@ -96,14 +96,14 @@ class HistoryPages(
             val about =
                 listOfNotNull(
                     wording.under.takeIf { it.isNotEmpty() },
-                    shortDay(at.date),
+                    momentText(at),
                     change.device,
                     "Undone".takeIf { undoneSince },
                 ).joinToString(" · ")
             Worded(
                 HistoryLine(change.id, monthText(at.date), wording.title, about),
                 wording,
-                at.date,
+                at,
                 change.device,
                 undoneSince,
             )

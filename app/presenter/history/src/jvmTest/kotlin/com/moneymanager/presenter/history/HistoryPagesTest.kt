@@ -152,6 +152,7 @@ class HistoryPagesTest {
             assertTrue(abouts[0].startsWith("1 is gone"), abouts[0])
             assertTrue(abouts[1].startsWith("Current → Main account"), abouts[1])
             assertTrue(abouts[2].startsWith("2 new payments"), abouts[2])
+            abouts.forEach { assertTrue(Regex("""\d{4}, \d\d:\d\d""").containsMatchIn(it), it) }
         }
 
     @Test
@@ -165,6 +166,8 @@ class HistoryPagesTest {
             val fold = closed.rows.first() as HistoryRow.Fold
             assertEquals("You made 2 changes", fold.title)
             assertEquals(2, closed.rows.size)
+            // Both ends of the fold say the year and the time, and the day once where they share it.
+            assertTrue(Regex("""\d{4}, \d\d:\d\d""").containsMatchIn(fold.about), fold.about)
             val open = list.list(HistorySettings(), 50, open = fold.changes).rows
             assertEquals(
                 listOf("You changed Coffee", "You changed Groceries"),
