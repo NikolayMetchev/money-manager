@@ -225,6 +225,11 @@ one payment, so the difference was taken on the way. It becomes a leg on the sen
 
 The same goes for a payment that is pending in one download and declined in the next.
 
+**A sweep's stated credit beats one worked out.** A sweep of small balances lists what each coin gave, and one amount
+received. A statement writes that amount down. A download may give the amount before the fee and the fee, each rounded by
+itself, so that what is left can be a last digit or two out. Where another record states the credit with no fee of its
+own, and the two differ by no more than that rounding, the stated one is the leg's, whichever is newer.
+
 **Newest means produced last, not added last.** Someone who finds an old statement and adds it today must not undo what newer
 ones say. A source's `produced_at` is the first of these that it has:
 
