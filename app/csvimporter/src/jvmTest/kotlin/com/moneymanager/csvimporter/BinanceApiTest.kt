@@ -518,7 +518,9 @@ class BinanceApiTest {
                  "commission":"2.00000000","commissionAsset":"USDT","time":1700000005500,"isBuyer":false}]"""
         const val EARN_SUBSCRIPTIONS =
             """{"purchaseId":26055,"asset":"XMR","amount":"5.81000000","time":1700000006000,"status":"SUCCESS"},
-               {"purchaseId":26056,"asset":"XMR","amount":"1.00000000","time":1700000006100,"status":"PURCHASING"}"""
+               {"purchaseId":26056,"asset":"XMR","amount":"1.00000000","time":1700000006100,"status":"PURCHASING"},
+               {"purchaseId":26057,"asset":"XMR","amount":"400.00000000","time":1700000006200,"status":"SUCCESS","type":"TRANSFER",
+                   "sourceAccount":"SPOT"}"""
         const val EARN_REDEMPTION =
             """{"redeemId":40607,"asset":"BUSD","amount":"1373.16000000","time":1700000007000,"projectId":"BUSD001","status":"PAID"}"""
         const val SMALL_BALANCES =

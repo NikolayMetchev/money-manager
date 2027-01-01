@@ -540,6 +540,10 @@ internal val BINANCE_API: Strategy
                                     then = Then(skip = text("Not subscribed")),
                                 ),
                                 Rule(
+                                    conditions = listOf(Condition(value = text("{type}"), isAny = listOf(text("TRANSFER")))),
+                                    then = Then(skip = text("Moved from Locked Savings, not from spot")),
+                                ),
+                                Rule(
                                     then =
                                         Then(
                                             time = binanceTime("time"),
