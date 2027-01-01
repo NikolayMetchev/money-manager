@@ -230,9 +230,10 @@ AND (latest.action <> 'ADDED' OR latest.value <> entity.name)
 ORDER BY entity.id;
 
 exchangeDeclarations:
-SELECT DISTINCT transaction_record_match.transaction_id, record_line.asset
+SELECT DISTINCT transaction_record_match.transaction_id, record_line.asset, record_line_asset.asset_id
 FROM exchanged_line JOIN record_line ON record_line.id = exchanged_line.record_line_id
 JOIN transaction_record_match ON transaction_record_match.record_id = record_line.record_id
+LEFT JOIN record_line_asset ON record_line_asset.record_line_id = record_line.id
 ORDER BY transaction_record_match.transaction_id, record_line.asset;
 
 invalidActiveDecisionDetails:

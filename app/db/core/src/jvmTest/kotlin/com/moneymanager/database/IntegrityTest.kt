@@ -86,6 +86,46 @@ class IntegrityTest {
         }
 
     @Test
+    fun `an exchange of an asset that its record calls by an older name balances`() =
+        runTest {
+            withInMemoryLedger { database ->
+                val entities = database.write.entitiesQueries
+                val ledger = database.write.ledgerQueries
+                val reads = database.read.ledgerQueries
+                val [renamed, coin] =
+                    listOf("NEW", "BNB").map { symbol ->
+                        entities.insertEntity("ASSET", symbol)
+                        reads
+                            .lastId()
+                            .awaitAsOne()
+                            .also { database.write.assetsQueries.insertAsset(it, symbol) }
+                    }
+                ledger.insertSource("2026-12-01T00:00:00Z")
+                val source = reads.lastId().awaitAsOne()
+                ledger.insertRecord(source, "2026-12-01", "")
+                val record = reads.lastId().awaitAsOne()
+                ledger.insertTransaction("2026-12-01", 0, 1, "")
+                val transaction = reads.lastId().awaitAsOne()
+                ledger.matchRecord(record, transaction)
+                // The record gives the old name, and the leg the one the asset has now.
+                listOf(Triple("OLD", "NEW", renamed) to "-2", Triple("BNB", "BNB", coin) to "1").forEachIndexed {
+                    position,
+                    [names, amount],
+                    ->
+                    val [said, shown, asset] = names
+                    ledger.insertLine(record, source, position.toLong(), "OWN", "Exchange", said, amount)
+                    val line = reads.lastId().awaitAsOne()
+                    ledger.markLineExchanged(line)
+                    database.write.assetsQueries.saveLineAsset(line, asset)
+                    ledger.insertLeg(transaction, "Exchange", shown, amount, "2026-12-01", 0, 1)
+                    database.write.assetsQueries.saveLegAsset(reads.lastId().awaitAsOne(), asset)
+                }
+                val problems = database.integrityProblems()
+                assertTrue(problems.none { "does not balance" in it || "it says it exchanged" in it }, problems.toString())
+            }
+        }
+
+    @Test
     fun `a fee account set or taken away without its history is a problem`() =
         runTest {
             withInMemoryLedger { database ->

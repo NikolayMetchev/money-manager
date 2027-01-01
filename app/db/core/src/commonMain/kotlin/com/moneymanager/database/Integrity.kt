@@ -84,7 +84,8 @@ suspend fun LedgerDatabase.integrityFindings(): List<IntegrityProblem> =
                 add(IntegrityProblem("A transaction has fewer than two distinct account and asset pairs", ProblemAbout.TRANSACTION, id))
             }
             // Half of an exchange whose other half is in no file yet is no exchange: its asset adds up, against Unidentified.
-            val declared = exchanges[id].orEmpty().map { it.asset }.toSet()
+            // A source can call an asset what it was called then, so one that is known is the same by what it is, not its text.
+            val declared = exchanges[id].orEmpty().distinctBy { it.asset_id ?: it.asset }
             val exchanged = declared.takeIf { it.size > 1 }.orEmpty()
             val exchangedTotals = mutableListOf<BigDecimal>()
             for ([asset, amounts] in movements.groupBy { it.asset_id to it.asset }) {
@@ -93,7 +94,7 @@ suspend fun LedgerDatabase.integrityFindings(): List<IntegrityProblem> =
                     add(IntegrityProblem("A transaction has an invalid amount", ProblemAbout.TRANSACTION, id))
                 } else {
                     val total = numbers.fold(BigDecimal.ZERO, BigDecimal::plus)
-                    if (asset.second in exchanged) {
+                    if (exchanged.any { if (it.asset_id != null) it.asset_id == asset.first else it.asset == asset.second }) {
                         exchangedTotals += total
                     } else if (total.compareTo(BigDecimal.ZERO) != 0) {
                         add(IntegrityProblem("A transaction does not balance", ProblemAbout.TRANSACTION, id))
