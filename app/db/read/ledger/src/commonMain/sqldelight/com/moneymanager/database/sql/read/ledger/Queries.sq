@@ -1,6 +1,6 @@
 -- Position (date, time, id) is exclusive. An asset key is 'i' and the asset's id, or 'n' and its text; '' is every asset.
 pageOlder:
-SELECT t.id FROM ledger_transaction AS t
+SELECT t.id, t.event_date, t.timestamp FROM ledger_transaction AS t
 WHERE t.event_date >= :fromDate AND t.event_date <= :date
 AND (t.event_date < :date OR t.timestamp < :time OR (t.timestamp = :time AND t.id < :id))
 AND (:asset = '' OR EXISTS (
@@ -10,7 +10,7 @@ AND (:asset = '' OR EXISTS (
 ORDER BY t.event_date DESC, t.timestamp DESC, t.id DESC LIMIT :size;
 
 pageNewer:
-SELECT t.id FROM ledger_transaction AS t
+SELECT t.id, t.event_date, t.timestamp FROM ledger_transaction AS t
 WHERE t.event_date <= :toDate AND t.event_date >= :date
 AND (t.event_date > :date OR t.timestamp > :time OR (t.timestamp = :time AND t.id > :id))
 AND (:asset = '' OR EXISTS (

@@ -169,7 +169,7 @@ class QuerySpeedTest {
                 val ledger = fill(database)
                 driver.statements.clear()
                 pages(database, ledger, driver)
-                everything(database)
+                everything(database, driver)
                 supportingReads(database, ledger)
             }
         }
@@ -284,7 +284,10 @@ class QuerySpeedTest {
         assertEquals(emptyList(), scans)
     }
 
-    private suspend fun everything(database: LedgerDatabase) {
+    private suspend fun everything(
+        database: LedgerDatabase,
+        driver: Recording,
+    ) {
         timed("what is covered", Limits.EVERYTHING) { SourceQueries(database).coverage() }
         val accounts = timed("accounts", Limits.EVERYTHING) { database.repositories.accounts.snapshot() }
         assertEquals(PAYEES + 1, accounts.accounts.count { it.comparison == null })
@@ -297,9 +300,15 @@ class QuerySpeedTest {
         timed("who was paid without a category", Limits.EVERYTHING) { spending.paid(CategoryFilter.None, march) }
         timed("without a category, all time", Limits.EVERYTHING) { spending.uncategorised(null) }
         timed("what may be missing", Limits.EVERYTHING) { spending.gaps(march) }
-        timed("totals of everything", Limits.EVERYTHING) { TransactionQueries(database).totals() }
-        timed("totals of what was paid to one", Limits.EVERYTHING) {
-            TransactionQueries(database).totals(TransactionFilter(text = "Payee 7"))
+        for (filter in listOf(TransactionFilter(), TransactionFilter(text = "Payee 7"))) {
+            driver.statements.clear()
+            val totals =
+                timed("transaction totals for '${filter.text}'", Limits.EVERYTHING) {
+                    TransactionQueries(database).totals(filter)
+                }
+            assertTrue(totals.count > IN_LIMIT)
+            assertEquals(1, driver.countQueries("SELECT refund_id FROM resolved_refund"))
+            assertEquals(0, driver.countQueries("SELECT refund_id FROM resolved_refund WHERE"))
         }
         val pay = PayQueries(database)
         val today = LocalDate(2028, 1, 1)

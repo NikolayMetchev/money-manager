@@ -3,6 +3,7 @@ package com.moneymanager.query
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.repository.repositories
+import com.moneymanager.database.writer.write
 import com.moneymanager.domain.model.ImportRecord
 import com.moneymanager.domain.model.LineAccount
 import com.moneymanager.domain.model.TransactionIdentifier
@@ -12,6 +13,7 @@ import com.moneymanager.importer.MergeOutcome
 import com.moneymanager.importer.categorise
 import com.moneymanager.importer.createCategory
 import com.moneymanager.importer.createEntity
+import com.moneymanager.importer.decideRefund
 import com.moneymanager.importer.mergeEntity
 import com.moneymanager.test.database.onTestDevice
 import kotlinx.datetime.LocalDate
@@ -89,6 +91,37 @@ class SpendingQueriesTest {
         spending(purchase(), refund("2026-03-09", "15")) { database ->
             database.categoriseAsFood()
             assertEquals(listOf("Food GBP in 0 out 25"), database.spending(MARCH))
+        }
+
+    @Test
+    fun `transaction totals follow refund decisions even when purchases are filtered out`(): Unit =
+        spending(purchase(), payment("2026-03-03", "Shop", "40"), refund("2026-03-09", "15")) { database ->
+            val transactions = TransactionQueries(database)
+            val filter = TransactionFilter(text = "Refund")
+            val refundTransaction = transactions.ids(filter).single()
+            val returned = database.recordIn(refundTransaction)
+            val [other, original] = (transactions.ids() - refundTransaction).map { database.recordIn(it) }
+
+            suspend fun assertTotals(
+                cameIn: String,
+                wentOut: String,
+            ) {
+                val totals = transactions.totals(filter)
+                assertEquals(1, totals.count)
+                val total = totals.totals.single()
+                assertEquals(cameIn, total.cameIn.toString())
+                assertEquals(wentOut, total.wentOut.toString())
+            }
+
+            assertTotals("0", "-15")
+            database.write.matchingEvidenceQueries.saveIdentifier(other, receipt.value, receipt.type)
+            assertTotals("15", "0")
+            database.decideRefund(returned, other, false, NOW.onTestDevice())
+            assertTotals("0", "-15")
+            database.decideRefund(returned, original, false, NOW.onTestDevice())
+            assertTotals("15", "0")
+            database.decideRefund(returned, other, true, NOW.onTestDevice())
+            assertTotals("0", "-15")
         }
 
     @Test
