@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.parts.Preview
 import com.moneymanager.presenter.parts.SaveOutcome
@@ -111,11 +112,20 @@ private fun CoroutineScope.start(work: suspend () -> String) {
     launch { val _ = work() }
 }
 
-/** The [Asking] of the page about [thing], with its dialogs. What it works out stops when the page is left. */
+/** Runs a piece of what a page asked for as a task, which goes on when the page is left. Null where there are no tasks. */
+val LocalAskingTasks = staticCompositionLocalOf<AskingStart?> { null }
+
+typealias AskingStart = (title: String, doing: String, work: suspend () -> String) -> Unit
+
+/**
+ * The [Asking] of the page about [thing], with its dialogs. Its work is a task where there are tasks, and otherwise stops
+ * when the page is left.
+ */
 @Composable
 fun rememberAsking(thing: Any?): Asking {
     val scope = rememberCoroutineScope()
-    return rememberAsking(thing) { _, _, work -> scope.start(work) }
+    val tasks = LocalAskingTasks.current
+    return rememberAsking(thing) { title, doing, work -> tasks?.invoke(title, doing, work) ?: scope.start(work) }
 }
 
 /** An [Asking] whose work [start] runs, with its dialogs. */

@@ -16,6 +16,7 @@ import com.moneymanager.presenter.transactions.TransactionPages
 import com.moneymanager.query.DetailQueries
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
+import com.moneymanager.tasks.TaskManager
 import com.moneymanager.test.database.onTestDevice
 import com.moneymanager.test.database.withTestLedger
 import kotlinx.coroutines.CoroutineScope
@@ -390,7 +391,7 @@ class AccountsPagesTest {
                     TransactionPages(
                         ledger,
                         { Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice() },
-                        SaveQueues(saving),
+                        SaveQueues(saving, TaskManager(saving)),
                         TimeZone.UTC,
                     )
 
@@ -449,7 +450,7 @@ class AccountsPagesTest {
         sample { ledger, pages ->
             val id = pages.id("Marcus")
             val saving = CoroutineScope(currentCoroutineContext() + Job())
-            val transactions = TransactionPages(ledger, { NOW.onTestDevice() }, SaveQueues(saving), TimeZone.UTC)
+            val transactions = TransactionPages(ledger, { NOW.onTestDevice() }, SaveQueues(saving, TaskManager(saving)), TimeZone.UTC)
             val gbp =
                 transactions
                     .choices()

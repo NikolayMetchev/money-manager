@@ -6,6 +6,7 @@ import com.moneymanager.importengineapi.CategoryChoice
 import com.moneymanager.presenter.parts.SaveQueues
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
+import com.moneymanager.tasks.TaskManager
 import com.moneymanager.test.database.onTestDevice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +35,7 @@ class SpendingPagesTest {
                 val pages =
                     SpendingPages(database, { TODAY }, {
                         Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice()
-                    }, SaveQueues(saving), Dispatchers.Unconfined)
+                    }, SaveQueues(saving, TaskManager(saving)), Dispatchers.Unconfined)
                 try {
                     test(database, pages)
                 } finally {

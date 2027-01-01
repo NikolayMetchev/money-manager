@@ -61,6 +61,7 @@ kmp_test(
         "//utils/bigdecimal",
         "//app/importengineapi",
         "//app/model/accounts",
+        "//app/tasks",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
     plugins = ["serialization"],

@@ -1,5 +1,6 @@
 package com.moneymanager.presenter.parts
 
+import com.moneymanager.tasks.TaskManager
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -12,7 +13,7 @@ import kotlin.test.assertTrue
 private val SAVED: SaveOutcome<String> = SaveOutcome.Saved()
 
 class SaveQueueTest {
-    private fun TestScope.queue() = SaveQueue<String, String>(backgroundScope)
+    private fun TestScope.queue() = SaveQueues(backgroundScope, TaskManager(backgroundScope)).queue<String, String>()
 
     @Test
     fun saves_are_done_one_after_another() =

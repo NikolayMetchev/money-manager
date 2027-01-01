@@ -238,7 +238,8 @@ internal fun SaidUnder(
 ) {
     open.corrections.filter { it.at == at && it.offeredOn(form) }.forEach { correction ->
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Words(correction.says, style = Theme.type.small, color = Theme.colours.quiet)
+            // The words take what the button leaves: a long name mustn't squeeze it.
+            Words(correction.says, Modifier.weight(1f, fill = false), style = Theme.type.small, color = Theme.colours.quiet)
             TextAction(PageAction("Put back") { onChange(correction.putBack(form)) })
         }
     }

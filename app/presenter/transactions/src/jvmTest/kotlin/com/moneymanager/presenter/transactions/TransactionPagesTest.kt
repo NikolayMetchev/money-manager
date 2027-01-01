@@ -18,6 +18,7 @@ import com.moneymanager.query.TransactionTotals
 import com.moneymanager.query.WhyQueries
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
+import com.moneymanager.tasks.TaskManager
 import com.moneymanager.test.database.onTestDevice
 import com.moneymanager.test.database.withTestLedger
 import kotlinx.coroutines.CoroutineScope
@@ -42,7 +43,13 @@ class TransactionPagesTest {
     ) {
         val database = ledger.database
         private var later = NOW.toEpochMilliseconds()
-        val pages = TransactionPages(ledger, { Instant.fromEpochMilliseconds(++later).onTestDevice() }, SaveQueues(scope), TimeZone.UTC)
+        val pages =
+            TransactionPages(
+                ledger,
+                { Instant.fromEpochMilliseconds(++later).onTestDevice() },
+                SaveQueues(scope, TaskManager(scope)),
+                TimeZone.UTC,
+            )
         val details = DetailQueries(database)
 
         /** Waits for every save, answers yes to a question and says why one was refused. */

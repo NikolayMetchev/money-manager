@@ -11,6 +11,7 @@ import com.moneymanager.importer.saveImportStrategy
 import com.moneymanager.presenter.parts.SaveQueues
 import com.moneymanager.presenter.transactions.OpenForm
 import com.moneymanager.presenter.transactions.TransactionPages
+import com.moneymanager.tasks.TaskManager
 import com.moneymanager.test.database.TEST_DEVICE
 import com.moneymanager.test.database.withTestLedger
 import kotlinx.coroutines.CoroutineScope
@@ -107,7 +108,7 @@ class ToDoRestTest : ToDoWorld() {
                 val page = pages.only()
                 val offered = assertNotNull(page.form)
                 val saving = CoroutineScope(currentCoroutineContext() + Job())
-                val transactions = TransactionPages(ledger, { time() }, SaveQueues(saving), TimeZone.UTC)
+                val transactions = TransactionPages(ledger, { time() }, SaveQueues(saving, TaskManager(saving)), TimeZone.UTC)
                 val typed =
                     offered.form.copy(
                         gave =

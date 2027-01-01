@@ -1,5 +1,6 @@
 package com.moneymanager.presenter.parts
 
+import com.moneymanager.tasks.TaskManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -60,6 +61,9 @@ data class Saves<K, P>(
  */
 class SaveQueue<K : Any, P> internal constructor(
     scope: CoroutineScope,
+    private val tasks: TaskManager,
+    /** Tells the tasks of this queue from those of another. */
+    private val name: String,
 ) {
     private class Job<K, P>(
         val key: K,
@@ -69,6 +73,7 @@ class SaveQueue<K : Any, P> internal constructor(
     private val jobs = Channel<Job<K, P>>(Channel.UNLIMITED)
     private val saves = MutableStateFlow(Saves<K, P>())
     private var answer: CompletableDeferred<Boolean>? = null
+    private var taken = 0
 
     val state: StateFlow<Saves<K, P>> = saves.asStateFlow()
 
@@ -108,7 +113,7 @@ class SaveQueue<K : Any, P> internal constructor(
         var going = true
         while (going) {
             going = false
-            when (val outcome = attempt(work)) {
+            when (val outcome = asTask(work)) {
                 is SaveOutcome.Saved -> {
                     saves.update { it.copy(saved = Saves.Done(job.key, outcome.undo)) }
                 }
@@ -130,6 +135,21 @@ class SaveQueue<K : Any, P> internal constructor(
         }
         saves.update { it.copy(saving = it.saving - job.key) }
     }
+
+    /** Each save shows as a background task, with what it is doing while it runs. */
+    private suspend fun asTask(work: suspend () -> SaveOutcome<P>): SaveOutcome<P> =
+        tasks.run(
+            key = "$name-${taken++}",
+            title = "Saving a change",
+            initialDetail = "Saving",
+            finalDetail = { outcome: SaveOutcome<P> ->
+                when (outcome) {
+                    is SaveOutcome.Saved -> "Saved."
+                    is SaveOutcome.Asks -> "Waiting for your answer."
+                    is SaveOutcome.Refused -> "Not saved: ${outcome.reason}"
+                }
+            },
+        ) { attempt(work) }
 
     // A save that throws mustn't end the queue: the ones after it would say "Saving" for ever.
     @Suppress("TooGenericExceptionCaught")

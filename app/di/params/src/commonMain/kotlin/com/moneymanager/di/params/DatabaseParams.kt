@@ -18,7 +18,7 @@ class DatabaseParams(
     /** Where pages read, which a test keeps to the thread that asks. */
     val dispatcher: CoroutineDispatcher = ioDispatcher,
     /** Every save that nobody waits for, which closing waits for. */
-    val saves: SaveQueues = SaveQueues(scope),
+    val saves: SaveQueues = SaveQueues(scope, tasks),
     /** Why the database can't be left now, or null when it can. */
     val leaveProblem: suspend () -> String? = { null },
     /** Asked before the database is replaced under what is being saved. False leaves it as it is. */

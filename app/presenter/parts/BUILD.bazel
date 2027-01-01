@@ -22,6 +22,7 @@ kmp_library(
         "//app/csvimporter",
         "//app/importdirectory",
         "//app/importengineapi",
+        "//app/tasks",
         "//utils/archive",
         "//utils/bigdecimal",
         "//utils/credentialvault",
@@ -48,6 +49,7 @@ kmp_test(
     ],
     deps = [
         "//app/importengineapi",
+        "//app/tasks",
         "//bazel/kmp/deps:kotlin_test",
         "//utils/bigdecimal",
         "//utils/credentialvault",
