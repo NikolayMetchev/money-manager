@@ -111,7 +111,9 @@ private suspend fun LedgerDatabase.conclude(
         worked.conclusions.filter { conclusion ->
             conclusion.setAside == SIDES_DISAGREE && conclusion.records.any { it.id in about }
         }
-    if (disagreeing.isNotEmpty()) throw DoesNotAddUp(disagreeing.flatMap { it.unbalanced })
+    val differences = disagreeing.flatMap { it.unbalanced }
+    require(disagreeing.isEmpty() || differences.isNotEmpty()) { "It would move money from an account to itself" }
+    if (disagreeing.isNotEmpty()) throw DoesNotAddUp(differences)
     require(worked.conclusions.none { it.setAside == ITEMISES_NOTHING && it.records.any { record -> record.id in about } }) {
         "What it says the parts of isn't there. Say which payment it is"
     }

@@ -229,6 +229,7 @@ class LegsTest {
 
         assertEquals(SIDES_DISAGREE, conclusion.setAside)
         assertEquals(emptyList(), conclusion.legs)
+        assertEquals(emptyList(), conclusion.unbalanced)
     }
 
     private fun download(

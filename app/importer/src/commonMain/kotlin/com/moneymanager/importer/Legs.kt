@@ -531,13 +531,10 @@ private fun balance(
     }
     // What a person joined can leave an exchange that receives nothing, or gives nothing, once an asset of it adds up.
     differences += oneSided(exchanged, legs)
-    // Two rows of one account that cancel out, joined by what a person said, move nothing anywhere.
-    val movesNothing = result.isNotEmpty() && result.all { it.own } && result.map { it.movement.legKey() }.distinct().size == 1
-    if (movesNothing) {
-        val moved = result.map { it.movement.amount }.filter { it > BigDecimal.ZERO }.total()
-        differences += Unbalanced(result.first().movement.asset, moved)
-    }
     if (differences.isNotEmpty()) return Conclusion(ordered, emptyList(), SIDES_DISAGREE, differences)
+    // Rows of one account that cancel out, joined by what a person said, move nothing anywhere. Nothing is out by any amount.
+    val movesNothing = result.isNotEmpty() && result.all { it.own } && result.map { it.movement.legKey() }.distinct().size == 1
+    if (movesNothing) return Conclusion(ordered, emptyList(), SIDES_DISAGREE)
     return Conclusion(ordered, result)
 }
 
