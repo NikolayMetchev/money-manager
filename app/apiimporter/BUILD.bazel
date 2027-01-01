@@ -43,6 +43,7 @@ kmp_library(
         "//app/model/core",
         "//app/strategies",
         "//app/tasks",
+        "//utils/coroutines",
         "//utils/credentialvault",
         "//utils/httpclient",
         "//utils/rest",

@@ -1,6 +1,7 @@
 package com.moneymanager.apiimporter
 
 import co.touchlab.kermit.Logger
+import com.moneymanager.coroutines.ioDispatcher
 import com.moneymanager.csvimporter.Compiled
 import com.moneymanager.csvimporter.Evaluation
 import com.moneymanager.csvimporter.Item
@@ -17,11 +18,21 @@ import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.domain.model.rules.Value
 import com.moneymanager.domain.model.rules.Window
 import com.moneymanager.tasks.saying
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
@@ -57,7 +68,8 @@ class Download(
 private val downloadLogger = Logger.withTag("Downloader")
 
 /**
- * Downloads what [strategy]'s requests ask for, signed with [secrets]. A request whose [Request.window] or time-ordered
+ * Downloads what [strategy]'s requests ask for, signed with [secrets]. The requests are asked all at once, each waiting only
+ * for those whose items it needs, and for the pacing they share. What is returned is in the strategy's order. A request whose [Request.window] or time-ordered
  * paging was fully fetched before starts a week before that `coverage` (unless `full`); `earlier` is what earlier
  * downloads' requests returned, for the requests that read all of one (`{@deposits[*].coin}`).
  */
@@ -78,31 +90,48 @@ class Downloader(
     private val compiled = Compiled()
     private var lastSent: Instant? = null
     private val lastSentTo = mutableMapOf<String, Instant>()
+
+    /** Taken in turn to send, so that any two requests are [com.moneymanager.domain.model.rules.Pace.every] apart. */
+    private val next = Mutex()
+    private val paths = mutableMapOf<String, Mutex>()
+
+    /** Nothing is sent before this, after a refusal for asking too often. */
+    private var heldUntil: Instant? = null
+
+    // A server refuses a nonce lower than one it has had, so requests carrying one mustn't overtake each other.
+    private val oneAtATime =
+        if ("@nonce" in
+            api.auth.sign
+                ?.toString()
+                .orEmpty()
+        ) {
+            Mutex()
+        } else {
+            null
+        }
     private var asked = 0
 
     suspend fun download(
         coverage: Map<String, Instant> = emptyMap(),
         earlier: Map<String, List<JsonElement>> = emptyMap(),
         full: Boolean = false,
-    ): Download {
-        val now = clock()
-        val walk = Walk(now, if (full) emptyMap() else coverage, earlier)
-        for (request in strategy.requests) {
-            val parents =
-                request.forEach?.let { name -> walk.items[name].orEmpty().map { [item, scopes] -> scopes + (name to item.element) } }
-                    ?: listOf(emptyMap())
-            val wanted =
-                parents.asSequence().filter { scopes ->
-                    val row = walk.row(Item(JsonNull), scopes)
-                    request.conditions.all { Evaluation(row, emptyMap(), compiled).holds(it) }
-                }
-            for (scopes in if (trial == null) wanted else wanted.take(1)) {
-                if (walk.heldOff) break
-                trial?.request = request.name
-                walk.request(request, scopes)
-            }
+    ): Download =
+        withContext(oneThread()) {
+            val walk = Walk(clock(), if (full) emptyMap() else coverage, earlier)
+            walk.all()
+            walk.download()
         }
-        return Download(walk.exchanges, walk.covered, walk.errors, walk.failedRequests)
+
+    // One thread at a time, so what the requests share needs no locks while they wait for the server side by side. It is
+    // the caller's dispatcher where that can be limited, and so its clock too.
+    private suspend fun oneThread(): CoroutineDispatcher {
+        val callers = currentCoroutineContext()[ContinuationInterceptor] as? CoroutineDispatcher
+        return try {
+            callers?.limitedParallelism(1)
+        } catch (e: UnsupportedOperationException) {
+            downloadLogger.d(e) { "The caller's dispatcher can't be limited to one thread" }
+            null
+        } ?: ioDispatcher.limitedParallelism(1)
     }
 
     private inner class Walk(
@@ -110,16 +139,57 @@ class Downloader(
         val coverage: Map<String, Instant>,
         val earlier: Map<String, List<JsonElement>>,
     ) {
-        val exchanges = mutableListOf<Exchange>()
-        val failedRequests = mutableListOf<Exchange>()
-        val covered = mutableMapOf<String, Instant>()
-        val errors = mutableListOf<String>()
-
         /** Set when the server asks to be left alone for longer than a request waits: nothing more is sent. */
         var heldOff = false
 
         /** Each request's items so far, with the scopes they were asked in. */
         val items = mutableMapOf<String, MutableList<Pair<Item, Map<String, JsonElement>>>>()
+
+        private val fetched = strategy.requests.map { Fetched(it) }
+
+        /** Asks every request, each as soon as those that it needs the items of are done. A try asks one after another. */
+        suspend fun all() =
+            coroutineScope {
+                val jobs = mutableMapOf<String, Job>()
+                fetched.forEach { each ->
+                    val request = each.request
+                    val written = Json.encodeToString(Request.serializer(), request.copy(rules = emptyList()))
+                    val needed = jobs.filterKeys { name -> name == request.forEach || "@$name[" in written }.values.toList()
+                    val job =
+                        launch {
+                            needed.joinAll()
+                            each(each)
+                        }
+                    jobs[request.name] = job
+                    if (trial != null) job.join()
+                }
+            }
+
+        /** Asks one request, of each item that it is for, one after another. */
+        private suspend fun each(fetched: Fetched) {
+            val request = fetched.request
+            val parents =
+                request.forEach?.let { name -> items[name].orEmpty().map { [item, scopes] -> scopes + (name to item.element) } }
+                    ?: listOf(emptyMap())
+            val wanted =
+                parents.asSequence().filter { scopes ->
+                    val row = row(Item(JsonNull), scopes)
+                    request.conditions.all { Evaluation(row, emptyMap(), compiled).holds(it) }
+                }
+            for (scopes in if (trial == null) wanted else wanted.take(1)) {
+                if (heldOff) break
+                trial?.request = request.name
+                request(fetched, scopes)
+            }
+        }
+
+        fun download() =
+            Download(
+                fetched.flatMap { it.exchanges },
+                buildMap { fetched.forEach { putAll(it.covered) } },
+                fetched.flatMap { it.errors },
+                fetched.flatMap { it.failedRequests },
+            )
 
         fun row(
             item: Item,
@@ -132,10 +202,11 @@ class Downloader(
             return ItemRow(item, scopes = scopes.mapValues { Item(it.value) }, lists = lists)
         }
 
-        suspend fun request(
-            request: Request,
+        private suspend fun request(
+            fetched: Fetched,
             scopes: Map<String, JsonElement>,
         ) {
+            val request = fetched.request
             val row = row(Item(JsonNull), scopes)
             val evaluation = Evaluation(row, emptyMap(), compiled)
             val path = evaluation.text(Value.Text(request.path))?.value ?: request.path
@@ -145,8 +216,8 @@ class Downloader(
             val since = coverage[key]
             val window = request.window
             if (window == null) {
-                val pages = Pages(request, path, query, form, scopes, timeFloor = since?.let { it - OVERLAP })
-                if (pages.walk(null) == WindowEnd.DONE && request.paging?.formats?.isNotEmpty() == true) covered[key] = now
+                val pages = Pages(fetched, path, query, form, scopes, timeFloor = since?.let { it - OVERLAP })
+                if (pages.walk(null) == WindowEnd.DONE && request.paging?.formats?.isNotEmpty() == true) fetched.covered[key] = now
                 return
             }
             var reached: Instant? = null
@@ -157,21 +228,22 @@ class Downloader(
                         window.from to windowText(each.from, window.format),
                         window.to?.let { it to windowText(each.to, window.format) },
                     )
-                val result = Pages(request, path, query + bounds, form, scopes, timeFloor = null).walk(window)
+                val result = Pages(fetched, path, query + bounds, form, scopes, timeFloor = null).walk(window)
                 if (result == WindowEnd.FAILED) break
                 reached = each.to
             }
-            reached?.let { covered[key] = it }
+            reached?.let { fetched.covered[key] = it }
         }
 
         private inner class Pages(
-            val request: Request,
+            val fetched: Fetched,
             val path: String,
             val query: List<Pair<String, String>>,
             val form: List<Pair<String, String>>,
             val scopes: Map<String, JsonElement>,
             val timeFloor: Instant?,
         ) {
+            private val request = fetched.request
             private var previous: String? = null
             private var oldest: Instant? = null
             private var offset = if (request.paging?.pages == true) 1L else 0L
@@ -183,19 +255,19 @@ class Downloader(
                 repeat(MAX_PAGES) {
                     // What a page asks for replaces where the request starts: `fromId=0`, then after the last one.
                     val first = query.filter { [name, _] -> asked.none { it.first == name } }
-                    val sent = send(request, path, first + size + asked, form) ?: return WindowEnd.FAILED
+                    val sent = send(fetched, path, first + size + asked, form) ?: return WindowEnd.FAILED
                     val json = runCatching { Json.parseToJsonElement(sent.reply.body) }.getOrNull()
                     val whole = row(Item(json ?: JsonNull), scopes)
                     if (json == null || sent.reply.status !in OK || !request.ok.all { condition -> holds(whole, condition) }) {
                         return refused(sent, json, whole, window)
                     }
                     val found = itemsOf(json, request.items, null)
-                    exchanges += sent.exchange(scopes)
+                    fetched.exchanges += sent.exchange(scopes)
                     items.getOrPut(request.name) { mutableListOf() } += found.map { item -> item to scopes }
                     if (trial != null) return WindowEnd.DONE
                     asked = paging?.let { p -> next(p, whole, found) } ?: return WindowEnd.DONE
                 }
-                errors += "${request.name}: more than $MAX_PAGES pages"
+                fetched.errors += "${request.name}: more than $MAX_PAGES pages"
                 return WindowEnd.FAILED
             }
 
@@ -211,11 +283,11 @@ class Downloader(
                 whole: ItemRow,
                 window: Window?,
             ): WindowEnd {
-                failedRequests += sent.failedExchange()
+                fetched.failedRequests += sent.failedExchange()
                 trial?.failed?.put(request.name, request.ok.filterNot { condition -> holds(whole, condition) })
                 val skip = window?.skip.orEmpty()
                 if (json != null && skip.isNotEmpty() && skip.all { condition -> holds(whole, condition) }) return WindowEnd.SKIPPED
-                errors +=
+                fetched.errors +=
                     if (sent.reply.status in REDIRECTS) {
                         val elsewhere =
                             sent.reply.headers["location"]
@@ -318,12 +390,13 @@ class Downloader(
 
         /** Sends one request, waiting as the server asks: its status and body, or null if it couldn't be sent. */
         @Suppress("TooGenericExceptionCaught") // Whatever the connection throws fails this request, not the whole download.
-        suspend fun send(
-            request: Request,
+        private suspend fun send(
+            fetched: Fetched,
             path: String,
             query: List<Pair<String, String>>,
             form: List<Pair<String, String>>,
         ): Sent? {
+            val request = fetched.request
             val absolute = path.startsWith("http")
             val server =
                 if (absolute) {
@@ -350,21 +423,26 @@ class Downloader(
             var backoff = maxOf(1L, api.pace.wait).seconds
             repeat(api.pace.tries) { attempt ->
                 pace(request)
+                if (heldOff) return null
                 val requestedAt = clock()
                 var sentRequest = false
+
+                suspend fun exchange(): HttpReply {
+                    val call = signer.sign(unsigned)
+                    sentRequest = true
+                    // No path or query: they may hold account numbers, a signature or a key.
+                    saying("Asking for ${request.name}, request ${++asked}")
+                    downloadLogger.i { "${request.name}: ${unsigned.method}" }
+                    val first = http.send(call)
+                    return signer.answer(unsigned, call, first)?.let { http.send(it) } ?: first
+                }
                 val reply =
                     try {
-                        val call = signer.sign(unsigned)
-                        sentRequest = true
-                        // No path or query: they may hold account numbers, a signature or a key.
-                        saying("Asking for ${request.name}, request ${++asked}")
-                        downloadLogger.i { "${request.name}: ${unsigned.method}" }
-                        val first = http.send(call)
-                        signer.answer(unsigned, call, first)?.let { http.send(it) } ?: first
+                        oneAtATime?.withLock { exchange() } ?: exchange()
                     } catch (e: Exception) {
                         if (endsDownload(e)) throw e
-                        if (sentRequest) failedRequests += failedExchange(request, unsigned, requestedAt)
-                        errors += "${request.name}: ${e.message}"
+                        if (sentRequest) fetched.failedRequests += failedExchange(request, unsigned, requestedAt)
+                        fetched.errors += "${request.name}: ${e.message}"
                         return null
                     }
                 if (reply.status in api.pace.tooMany && attempt < api.pace.tries - 1 && remaining.isPositive()) {
@@ -372,15 +450,17 @@ class Downloader(
                     val retryAfter = maxOf(0L, header).seconds
                     if (retryAfter > remaining) {
                         heldOff = true
-                        errors +=
+                        fetched.errors +=
                             "${request.name}: the server asked to wait $retryAfter, so nothing more was asked. " +
                             "Download again after that."
                     } else {
                         val wait = maxOf(retryAfter, minOf(backoff, remaining))
-                        failedRequests += failedExchange(request, unsigned, requestedAt)
+                        fetched.failedRequests += failedExchange(request, unsigned, requestedAt)
                         saying("Rate limited on ${request.name}, retrying in $wait")
                         downloadLogger.i { "${request.name}: ${reply.status}, retrying in $wait" }
-                        sleep(wait.inWholeMilliseconds)
+                        // Everything holds off: a server may count all that one address asks together.
+                        val until = clock() + wait
+                        heldUntil = heldUntil?.let { maxOf(it, until) } ?: until
                         remaining -= wait
                         backoff *= 2
                         return@repeat
@@ -398,20 +478,54 @@ class Downloader(
         // What no other request would survive either, or must be asked of a person.
         private fun endsDownload(e: Exception) = e is MissingSecretException || e is ServerNotAllowedException || e is CancellationException
 
+        /** Waits until [request] may be sent. One that waits for its path holds up no other path. */
         private suspend fun pace(request: Request) {
-            fun left(
-                every: Long,
-                last: Instant?,
-            ) = if (every > 0 && last != null) every - (clock() - last).inWholeMilliseconds else 0L
+            if (request.every > 0) {
+                paths.getOrPut(request.path) { Mutex() }.withLock {
+                    wait(request, request.every, lastSentTo[request.path])
+                    turn(request)
+                }
+            } else {
+                turn(request)
+            }
+        }
 
-            val wait = maxOf(left(api.pace.every, lastSent), left(request.every, lastSentTo[request.path]))
+        private suspend fun turn(request: Request) =
+            next.withLock {
+                do {
+                    val held = heldUntil
+                    wait(request, api.pace.every, lastSent, held)
+                    // Waited out, unless another refusal has moved it on since.
+                    if (heldUntil == held) heldUntil = null
+                } while (heldUntil != null)
+                val sent = clock()
+                lastSent = sent
+                lastSentTo[request.path] = sent
+            }
+
+        private suspend fun wait(
+            request: Request,
+            every: Long,
+            last: Instant?,
+            until: Instant? = null,
+        ) {
+            val now = clock()
+            val apart = if (every > 0 && last != null) every - (now - last).inWholeMilliseconds else 0L
+            val wait = maxOf(apart, until?.let { (it - now).inWholeMilliseconds } ?: 0L)
             // The general interval's short gaps come before nearly every request, and would double the log.
             if (wait >= LOGGED_WAIT_MILLIS) downloadLogger.i { "${request.name}: sleeping ${wait.milliseconds} before asking" }
             if (wait > 0) sleep(wait)
-            val sent = clock()
-            lastSent = sent
-            lastSentTo[request.path] = sent
         }
+    }
+
+    /** What one request of the strategy brought. */
+    private class Fetched(
+        val request: Request,
+    ) {
+        val exchanges = mutableListOf<Exchange>()
+        val failedRequests = mutableListOf<Exchange>()
+        val errors = mutableListOf<String>()
+        val covered = mutableMapOf<String, Instant>()
     }
 
     private inner class Sent(
