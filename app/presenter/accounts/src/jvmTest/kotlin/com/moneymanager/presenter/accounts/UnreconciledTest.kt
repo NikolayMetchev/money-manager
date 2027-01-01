@@ -58,12 +58,12 @@ private fun paid(
     line("Shop", (BigDecimal.ZERO - BigDecimal(amount)).toString(), currency),
 ).let { date to it }
 
+/** What a statement says [account] holds at the end of January. */
 private fun says(
-    date: String,
     account: String,
     held: String,
     currency: String = "GBP",
-) = date to listOf(line(account, held, currency, Standing.Stated(StatedFigure.Balance())))
+) = "2026-01-31" to listOf(line(account, held, currency, Standing.Stated(StatedFigure.Balance())))
 
 private fun file(vararg records: Pair<String, List<ImportLine>>): FileBatch {
     val rowed =
@@ -75,7 +75,7 @@ private fun file(vararg records: Pair<String, List<ImportLine>>): FileBatch {
                 lines = lines.map { it.copy(rows = setOf(row), places = listOf(Place.Cell(0, row.row, 0))) },
             )
         }
-    val batch = ImportBatch(SourceKey("bank"), null, NOW, Reading("bank"), records = rowed)
+    val batch = ImportBatch(SourceKey("bank"), producedAt = NOW, reading = Reading("bank"), records = rowed)
     return FileBatch("bank.csv", rowed.indices.associate { SourceRow(0, it + 1) to listOf("bank") }, batch, "bank".encodeToByteArray())
 }
 
@@ -89,11 +89,11 @@ class UnreconciledTest {
                         paid("2026-01-01", "Both", "10"),
                         paid("2026-01-02", "Both", "-10"),
                         paid("2026-01-03", "Both", "10", "EUR"),
-                        says("2026-01-31", "Both", "5"),
-                        says("2026-01-31", "Both", "4", "EUR"),
+                        says("Both", "5"),
+                        says("Both", "4", "EUR"),
                         paid("2026-01-01", "One", "10"),
-                        says("2026-01-31", "One", "4"),
-                        says("2026-01-31", "Bare", "7"),
+                        says("One", "4"),
+                        says("Bare", "7"),
                     )
                 ledger.database.applyRequest(ImportRequest(listOf(records), NOW.onTestDevice())).requireSaved()
                 val pages = AccountsPages(ledger, { LocalDate(2026, 12, 20) }) { NOW.onTestDevice() }
