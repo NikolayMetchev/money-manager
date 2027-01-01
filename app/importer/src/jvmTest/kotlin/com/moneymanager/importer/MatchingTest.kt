@@ -112,6 +112,32 @@ class MatchingTest {
                         ),
             )
         assertEquals(1, match(listOf(source, api)).size)
+        // The statement says what arrived. The newer download worked it out from figures that were each rounded.
+        val older = source.copy(producedAt = time)
+        val newer = api.copy(producedAt = time + 1.seconds)
+        val conclusion = conclude(match(listOf(older, newer)).single())
+        assertEquals(null, conclusion.setAside)
+        assertEquals(
+            "0.00012345",
+            conclusion.movements
+                .single { it.account == "Exchange" && it.asset == "BTC" }
+                .amount
+                .toString(),
+        )
+        // A statement that drops a zero from its end looks less precise than the figure worked out, and still counts.
+        val short =
+            older
+                .copy(
+                    lines = older.lines.take(2) + older.lines.last().copy(movement = Movement("Exchange", "BTC", BigDecimal("0.0001235"))),
+                )
+        assertEquals(
+            "0.0001235",
+            conclude(match(listOf(short, newer)).single())
+                .movements
+                .single { it.account == "Exchange" && it.asset == "BTC" }
+                .amount
+                .toString(),
+        )
         val another =
             api.copy(
                 lines =

@@ -563,10 +563,23 @@ private fun tradesAgree(
         first.lines.any { it.feeOf?.let(first.lines::getOrNull) === aIn } ||
             second.lines.any { it.feeOf?.let(second.lines::getOrNull) === bIn }
     if (!feeOnCredit) return false
-    val decimals = maxOf(received.amount.decimals(), other.amount.decimals())
-    // The credit and its fee can each be rounded at the displayed precision before the amounts are added.
-    val rounding = BigDecimal((aOut.size * 3).toString()).movePointLeft(decimals)
-    return (received.amount - other.amount).abs() <= rounding
+    return sweepCreditsRoundedAlike(received.amount, other.amount, aOut.size)
+}
+
+/** How many units of the last digit the figures for one coin of a sweep can be apart. */
+private const val SWEEP_ROUNDINGS = 3
+
+/**
+ * Whether two figures for what a sweep of [debits] coins received differ by no more than rounding: the credit and its fee
+ * can each be rounded at the displayed precision, for each coin, before the amounts are added.
+ */
+fun sweepCreditsRoundedAlike(
+    first: BigDecimal,
+    second: BigDecimal,
+    debits: Int,
+): Boolean {
+    val decimals = maxOf(first.decimals(), second.decimals())
+    return (first - second).abs() <= BigDecimal((debits * SWEEP_ROUNDINGS).toString()).movePointLeft(decimals)
 }
 
 /** A second source can retain only part of a sweep, including the fee on the credit for that portion. */
