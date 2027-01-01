@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -149,7 +150,12 @@ class AccountsScreensTest {
             press(hasText("Merge"))
             press(hasText("Marcus") and hasSetTextAction().not())
             waitForText("These two become one account")
+            val merge = hasText("Merge") and hasClickAction()
+            val buttons = onAllNodes(merge).fetchSemanticsNodes().size
             press(hasText("Merge"))
+            waitForText("Apply it in To do")
+            // The page it was opened from keeps its own Merge; the one that was pressed is gone.
+            onAllNodes(merge).assertCountEquals(buttons - 1)
             onNodeWithText("To do").performClick()
             waitForText("Review changes")
             press(hasText("Review changes"))
