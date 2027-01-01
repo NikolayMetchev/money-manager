@@ -405,6 +405,8 @@ class Downloader(
             ) = if (every > 0 && last != null) every - (clock() - last).inWholeMilliseconds else 0L
 
             val wait = maxOf(left(api.pace.every, lastSent), left(request.every, lastSentTo[request.path]))
+            // The general interval's short gaps come before nearly every request, and would double the log.
+            if (wait >= LOGGED_WAIT_MILLIS) downloadLogger.i { "${request.name}: sleeping ${wait.milliseconds} before asking" }
             if (wait > 0) sleep(wait)
             val sent = clock()
             lastSent = sent
@@ -486,6 +488,7 @@ private val ENCODED = Regex("%[0-9A-Fa-f]{2}")
 private val OK = 200..299
 private val REDIRECTS = 300..399
 private const val MAX_PAGES = 10_000
+private const val LOGGED_WAIT_MILLIS = 500L
 private const val ERROR_LENGTH = 200
 private const val HEX = 16
 private const val HEX_END = 3
