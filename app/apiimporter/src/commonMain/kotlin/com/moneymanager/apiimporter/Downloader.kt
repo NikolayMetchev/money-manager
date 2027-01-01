@@ -69,9 +69,11 @@ private val downloadLogger = Logger.withTag("Downloader")
 
 /**
  * Downloads what [strategy]'s requests ask for, signed with [secrets]. The requests are asked all at once, each waiting only
- * for those whose items it needs, and for the pacing they share. What is returned is in the strategy's order. A request whose [Request.window] or time-ordered
- * paging was fully fetched before starts a week before that `coverage` (unless `full`); `earlier` is what earlier
- * downloads' requests returned, for the requests that read all of one (`{@deposits[*].coin}`).
+ * for those whose items it needs, and for the pacing they share. What is returned is in the strategy's order.
+ *
+ * A request whose [Request.window] or time-ordered paging was fully fetched before starts a week before that `coverage`
+ * (unless `full`); `earlier` is what earlier downloads' requests returned, for the requests that read all of one
+ * (`{@deposits[*].coin}`).
  */
 class Downloader(
     private val strategy: Strategy,
@@ -99,16 +101,12 @@ class Downloader(
     private var heldUntil: Instant? = null
 
     // A server refuses a nonce lower than one it has had, so requests carrying one mustn't overtake each other.
-    private val oneAtATime =
-        if ("@nonce" in
+    private val usesNonce =
+        "@nonce" in
             api.auth.sign
                 ?.toString()
                 .orEmpty()
-        ) {
-            Mutex()
-        } else {
-            null
-        }
+    private val oneAtATime = if (usesNonce) Mutex() else null
     private var asked = 0
 
     suspend fun download(
