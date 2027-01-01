@@ -1,6 +1,7 @@
 package com.moneymanager.presenter.accounts.di
 
 import com.moneymanager.database.Ledger
+import com.moneymanager.di.params.AppParams
 import com.moneymanager.di.scope.DatabaseScope
 import com.moneymanager.domain.model.ChangeStamp
 import com.moneymanager.presenter.accounts.AccountsPages
@@ -17,8 +18,9 @@ object AccountsModule {
     @Provides
     @SingleIn(DatabaseScope::class)
     fun accountsPages(
+        app: AppParams,
         ledger: Ledger,
         today: () -> LocalDate,
         stamp: () -> ChangeStamp,
-    ): AccountsPages = AccountsPages(ledger, today, stamp)
+    ): AccountsPages = AccountsPages(ledger, today, stamp, app.zone)
 }

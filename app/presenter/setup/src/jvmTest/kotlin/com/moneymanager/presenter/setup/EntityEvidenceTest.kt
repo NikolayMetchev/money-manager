@@ -153,7 +153,7 @@ class EntityEvidenceTest {
     @Test
     fun `a name that a source gives opens at the place where it says it`() =
         evidence {
-            val accounts = AccountsPages(ledger, { LocalDate(2026, 12, 20) }) { NOW.onTestDevice() }
+            val accounts = AccountsPages(ledger, { LocalDate(2026, 12, 20) }, { NOW.onTestDevice() })
             var placed = 0
             for (account in database.read.entitiesQueries
                 .entitiesOfKind("ACCOUNT")

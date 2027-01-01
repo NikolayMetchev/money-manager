@@ -28,6 +28,7 @@ import com.moneymanager.presenter.accounts.PaymentWindow
 import com.moneymanager.presenter.accounts.Remedy
 import com.moneymanager.presenter.accounts.Said
 import com.moneymanager.presenter.accounts.removeTyped
+import com.moneymanager.presenter.accounts.reviewOpening
 import com.moneymanager.presenter.core.AccountQuestionsRef
 import com.moneymanager.presenter.core.BalanceCheckRef
 import com.moneymanager.presenter.core.Place
@@ -36,7 +37,6 @@ import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.parts.VerdictLine
 import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.presenter.parts.typedDate
-import com.moneymanager.presenter.transactions.AddPaymentRef
 import com.moneymanager.ui.components.Answer
 import com.moneymanager.ui.components.Asking
 import com.moneymanager.ui.components.Choices
@@ -93,7 +93,11 @@ internal fun PaneScope.AccountPane(
         if (page == null) {
             DetailPage("This account is gone", back = back, history = with(evidence) { historyOf(ref.account) })
         } else {
-            AccountDetail(pages, evidence, ref, page, asking, more, { moving = it }) { dialog = it }
+            val addOpening: PaneScope.(Long?) -> Unit = { asset ->
+                val title = "Add what ${page.title} held before the first file"
+                open(runs.review(title) { pages.reviewOpening(page.account, asset) })
+            }
+            AccountDetail(pages, evidence, ref, page, asking, more, addOpening, { moving = it }) { dialog = it }
             moving?.let { line -> MoveDialog(pages, page, line, asking) { moving = null } }
             dialog?.let { AccountDialog(pages, page, it, asking, runs) { dialog = null } }
         }
@@ -108,6 +112,7 @@ private fun PaneScope.AccountDetail(
     page: AccountPage,
     asking: Asking,
     more: List<PageAction>,
+    addOpening: PaneScope.(Long?) -> Unit,
     moving: (AboutLine) -> Unit,
     show: (Dialog) -> Unit,
 ) {
@@ -159,7 +164,7 @@ private fun PaneScope.AccountDetail(
                 } else {
                     { Answer(page.balances) }
                 },
-            verdict = page.verdict.map { verdictLine(pages, page, it, asking, show) },
+            verdict = page.verdict.map { verdictLine(pages, page, it, asking, addOpening, show) },
             // What changed goes with what is said about it: under a long list of payments it would never be reached.
             history = if (tab == Tab.ABOUT) with(evidence) { historyOf(page.account) } else null,
             state = scrolling,
@@ -233,6 +238,7 @@ private fun PaneScope.verdictLine(
     page: AccountPage,
     said: Said,
     asking: Asking,
+    addOpening: PaneScope.(Long?) -> Unit,
     show: (Dialog) -> Unit,
 ): VerdictLine =
     VerdictLine(
@@ -260,7 +266,7 @@ private fun PaneScope.verdictLine(
                     }
 
                     is Remedy.AddOpening -> {
-                        PageAction("Add it", writes = true) { open(AddPaymentRef(remedy.form)) }
+                        PageAction("Add it", writes = true) { addOpening(remedy.form.asset) }
                     }
 
                     is Remedy.RemoveOpening -> {

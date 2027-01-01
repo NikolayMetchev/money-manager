@@ -23,7 +23,6 @@ kmp_library(
         "//app/presenter/core",
         "//app/presenter/imports",
         "//app/presenter/parts",
-        "//app/presenter/transactions",
         "//app/query",
         "//app/ui/components",
         "//app/ui/foundation",
