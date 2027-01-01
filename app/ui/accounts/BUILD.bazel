@@ -59,6 +59,11 @@ kmp_test(
         "//test/app/di",
         "//app/ui/imports/importDirectory",
         "//app/ui/todo",
+        "//app/db/core",
+        "//app/importer",
+        "//app/presenter/transactions",
+        "//test/app/db",
+        "@maven_kmp//:kotlinx_datetime",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",
