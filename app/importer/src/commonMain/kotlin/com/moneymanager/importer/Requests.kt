@@ -134,6 +134,15 @@ private suspend fun LedgerDatabase.run(
     identities: Identities,
     status: RequestStatus,
 ): ImportReport {
+    this.logAboutTo(request)
+    return this.applyChange(request, identities, status).also(::logOutcome)
+}
+
+private suspend fun LedgerDatabase.applyChange(
+    request: ImportRequest,
+    identities: Identities,
+    status: RequestStatus,
+): ImportReport {
     val matching = this.canChangeMatches(request)
     val basis = step("Noting how things are now") { this.reportBasis(request, matching) }
     requestChange()?.narrow = request.bringsNoSource

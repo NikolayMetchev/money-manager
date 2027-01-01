@@ -5,6 +5,7 @@ import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.parts.SaveQueues
 import com.moneymanager.presenter.transactions.TransactionPages
 import com.moneymanager.query.TransactionFilter
+import com.moneymanager.tasks.TaskManager
 import com.moneymanager.test.database.TEST_DEVICE
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -154,7 +155,7 @@ class TransactionsSavingTest {
                 coroutineScope {
                     val saving = Job()
                     val stamp = { ChangeStamp(Clock.System.now(), TEST_DEVICE) }
-                    TransactionPages(other, stamp, SaveQueues(this + saving)).didNotHappen(id, "Cancelled")
+                    TransactionPages(other, stamp, SaveQueues(this + saving, TaskManager(this + saving))).didNotHappen(id, "Cancelled")
                     saved("it not to have happened") { actions(id).voided }
                     saving.cancel()
                 }

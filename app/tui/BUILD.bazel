@@ -106,6 +106,7 @@ kmp_test(
         "//app/query",
         "//app/remotestorage/sync",
         "//app/sampledata",
+        "//app/tasks",
         "//bazel/kmp/deps:kotlin_test",
         "//test/app/db",
         "//test/app/di",

@@ -240,8 +240,12 @@ class SetupScreensTest {
 
     /** Opens a part that is at the foot of a page, which the little window of a test may not have composed. */
     private fun ComposeUiTest.openPart(name: String) {
+        // The list of tasks scrolls too once something was saved, so the page is not always the last that does.
         waitUntil(timeoutMillis = 30_000) {
-            runCatching { onAllNodes(hasScrollAction()).onLast().performScrollToNode(hasText(name)) }.isSuccess
+            val scrolling = onAllNodes(hasScrollAction())
+            (0 until scrolling.fetchSemanticsNodes().size).any {
+                runCatching { scrolling[it].performScrollToNode(hasText(name)) }.isSuccess
+            }
         }
         onAllNodes(hasText(name) and hasClickAction()).onLast().performSemanticsAction(SemanticsActions.OnClick)
     }

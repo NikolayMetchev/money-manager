@@ -65,7 +65,12 @@ internal fun TaskStrip(
                 val children = tasks.filter { it.parentId == task.id }
                 if (task.isRunning) {
                     val elapsed = remember(task.id, seconds) { formatElapsedTime(task.elapsed()) }
-                    RunningTask(task, children, elapsed, onStop = if (interactive) ({ manager.cancel(task.id) }) else null)
+                    RunningTask(
+                        task,
+                        children,
+                        elapsed,
+                        onStop = if (interactive && task.stoppable) ({ manager.cancel(task.id) }) else null,
+                    )
                 } else {
                     val dismiss = if (interactive) PageAction("Dismiss") { dismissed = dismissed + task.id } else null
                     FinishedTask(task, if (interactive) leadsTo(task.id) else null, dismiss)

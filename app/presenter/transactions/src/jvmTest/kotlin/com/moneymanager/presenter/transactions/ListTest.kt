@@ -17,6 +17,7 @@ import com.moneymanager.query.TransactionFilter
 import com.moneymanager.query.TransactionQueries
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
+import com.moneymanager.tasks.TaskManager
 import com.moneymanager.test.database.PAID_TIME
 import com.moneymanager.test.database.PaidFile
 import com.moneymanager.test.database.onTestDevice
@@ -40,7 +41,13 @@ class ListTest {
     ) {
         val database = ledger.database
         private var later = PAID_TIME.time.toEpochMilliseconds()
-        val pages = TransactionPages(ledger, { Instant.fromEpochMilliseconds(++later).onTestDevice() }, SaveQueues(scope), TimeZone.UTC)
+        val pages =
+            TransactionPages(
+                ledger,
+                { Instant.fromEpochMilliseconds(++later).onTestDevice() },
+                SaveQueues(scope, TaskManager(scope)),
+                TimeZone.UTC,
+            )
 
         suspend fun import(vararg files: PaidFile) = apply(ImportRequest(files.map { it.batch() }, PAID_TIME))
 

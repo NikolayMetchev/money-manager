@@ -65,7 +65,7 @@ internal class Session(
     fun work(context: CoroutineContext = scope.coroutineContext): CoroutineScope = CoroutineScope(context + pageWork)
 
     /** Every save that nobody waits for, which closing waits for. */
-    val saves = SaveQueues(scope)
+    val saves = SaveQueues(scope, tasks)
 
     /** The app's own check, which runs when a database is opened, and again when asked. */
     var ownCheckFound by mutableStateOf<Int?>(null)

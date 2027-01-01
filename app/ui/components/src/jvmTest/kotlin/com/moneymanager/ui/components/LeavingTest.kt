@@ -10,6 +10,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.parts.SaveQueue
 import com.moneymanager.presenter.parts.SaveQueues
+import com.moneymanager.tasks.TaskManager
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -54,7 +55,7 @@ class LeavingTest {
 
     private fun scene(test: Scene.() -> Unit) {
         val scope = CoroutineScope(Dispatchers.Default)
-        val queues = SaveQueues(scope)
+        val queues = SaveQueues(scope, TaskManager(scope))
         val leaving = Leaving().apply { this.queues = queues }
         val queue = queues.queue<String, String>()
         runComposeUiTest {

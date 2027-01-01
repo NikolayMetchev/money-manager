@@ -83,6 +83,7 @@ kmp_test(
         "@maven_kmp//:kotlinx_coroutines_core",
         "@maven_kmp//:org_jetbrains_skiko_skiko",
         "//test/app/ui",
+        "//app/tasks",
     ],
     jvm_flags = [
         "-Djava.awt.headless=true",

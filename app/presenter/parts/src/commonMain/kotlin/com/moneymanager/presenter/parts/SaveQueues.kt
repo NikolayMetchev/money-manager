@@ -1,5 +1,6 @@
 package com.moneymanager.presenter.parts
 
+import com.moneymanager.tasks.TaskManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,11 +32,12 @@ data class Pending(
  */
 class SaveQueues(
     private val scope: CoroutineScope,
+    private val tasks: TaskManager,
 ) {
     private val queues = MutableStateFlow(emptyList<SaveQueue<*, *>>())
 
     fun <K : Any, P> queue(): SaveQueue<K, P> {
-        val queue = SaveQueue<K, P>(scope)
+        val queue = SaveQueue<K, P>(scope, tasks, "save-${queues.value.size}")
         queues.update { it + queue }
         return queue
     }

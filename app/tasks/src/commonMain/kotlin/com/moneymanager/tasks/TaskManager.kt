@@ -40,6 +40,8 @@ data class TaskState(
     val elapsedAtCompletion: Duration? = null,
     /** Non-fatal problems the task recorded (a file that failed in a bulk run), kept after it finishes. */
     val issues: List<String> = emptyList(),
+    /** False for a task that runs in its caller's own coroutine, which nothing here can cancel. */
+    val stoppable: Boolean = true,
 ) {
     val isRunning: Boolean get() = status == TaskStatus.RUNNING
 
@@ -124,6 +126,19 @@ class TaskManager(
         block: suspend TaskScope.() -> String,
     ): Long? = launchTask(scope, parentId = null, key, title, initialDetail, block, onCancelled)
 
+    /**
+     * Runs [block] as a top-level task in the caller's own coroutine and returns its result, for work that somebody else
+     * puts in order. [finalDetail] says what the finished task shows. A failure marks the task failed and is rethrown.
+     */
+    suspend fun <T> run(
+        key: String,
+        title: String,
+        initialDetail: String,
+        finalDetail: (T) -> String?,
+        block: suspend TaskScope.() -> T,
+    ): T =
+        execute(checkNotNull(register(key, title, initialDetail, parentId = null, dedupe = false, stoppable = false)), block, finalDetail)
+
     /** Cancels task [id] and its children. */
     fun cancel(id: Long) {
         jobs.value[id]?.cancel()
@@ -191,6 +206,7 @@ class TaskManager(
         initialDetail: String,
         parentId: Long?,
         dedupe: Boolean,
+        stoppable: Boolean = true,
     ): TaskState? {
         val task =
             TaskState(
@@ -201,6 +217,7 @@ class TaskManager(
                 status = TaskStatus.RUNNING,
                 progress = Progress(initialDetail),
                 startedAt = timeSource.markNow(),
+                stoppable = stoppable,
             )
         var added = false
         mutableTasks.update { current ->

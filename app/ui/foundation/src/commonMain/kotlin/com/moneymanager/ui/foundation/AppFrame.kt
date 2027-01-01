@@ -45,6 +45,7 @@ import com.moneymanager.presenter.core.SearchRef
 import com.moneymanager.presenter.core.filteredPeople
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.tasks.TaskManager
+import com.moneymanager.ui.components.LocalAskingTasks
 import com.moneymanager.ui.components.MoneyTheme
 import com.moneymanager.ui.components.PageColumn
 import com.moneymanager.ui.components.PageHeading
@@ -219,8 +220,10 @@ fun AppFrame(
         }
         // What is dropped is shown beside the list of the place where one is, and going back returns there.
         val dropped = if (required == null) drops { ref -> moveTo(navigation.open(navigation.current.opened(0, ref))) } else Modifier
-        val asking = tasks?.takeIf { required == null }?.let { rememberBackgroundAsking(it, queueEdit) }
-        CompositionLocalProvider(LocalBackgroundAsking provides asking) {
+        val offered = tasks?.takeIf { required == null }
+        val asking = offered?.let { rememberBackgroundAsking(it, queueEdit) }
+        val pageTasks = offered?.let { rememberPageTasks(it) }
+        CompositionLocalProvider(LocalBackgroundAsking provides asking, LocalAskingTasks provides pageTasks) {
             Surface(
                 Modifier
                     .fillMaxSize()

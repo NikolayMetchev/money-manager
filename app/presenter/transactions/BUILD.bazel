@@ -65,6 +65,7 @@ kmp_test(
         "//app/model/accounts",
         "//app/db/repository",
         "//test/app/db/read",
+        "//app/tasks",
     ],
     jvm_srcs = glob(["src/jvmTest/kotlin/**/*.kt"]),
 )

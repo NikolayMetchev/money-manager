@@ -13,6 +13,7 @@ import com.moneymanager.presenter.parts.SaveQueues
 import com.moneymanager.presenter.parts.Saves
 import com.moneymanager.query.DetailQueries
 import com.moneymanager.query.TransactionDetail
+import com.moneymanager.tasks.TaskManager
 import com.moneymanager.test.database.PAID_TIME
 import com.moneymanager.test.database.PaidFile
 import com.moneymanager.test.database.onTestDevice
@@ -38,7 +39,7 @@ private class FormWorld(
     val database = ledger.database
     private var later = Instant.parse("2026-12-20T00:00:00Z").toEpochMilliseconds()
     private val stamp = { Instant.fromEpochMilliseconds(++later).onTestDevice() }
-    val pages = TransactionPages(ledger, stamp, SaveQueues(scope), TimeZone.UTC)
+    val pages = TransactionPages(ledger, stamp, SaveQueues(scope, TaskManager(scope)), TimeZone.UTC)
     val details = DetailQueries(database)
     var refusals = emptyMap<Long, String>()
 
