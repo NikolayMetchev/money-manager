@@ -532,6 +532,9 @@ private fun balance(
     // What a person joined can leave an exchange that receives nothing, or gives nothing, once an asset of it adds up.
     differences += oneSided(exchanged, legs)
     if (differences.isNotEmpty()) return Conclusion(ordered, emptyList(), SIDES_DISAGREE, differences)
+    // Rows of one account that cancel out, joined by what a person said, move nothing anywhere. Nothing is out by any amount.
+    val movesNothing = result.isNotEmpty() && result.all { it.own } && result.map { it.movement.legKey() }.distinct().size == 1
+    if (movesNothing) return Conclusion(ordered, emptyList(), SIDES_DISAGREE)
     return Conclusion(ordered, result)
 }
 

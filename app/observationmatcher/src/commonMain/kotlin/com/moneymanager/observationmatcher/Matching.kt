@@ -436,8 +436,12 @@ private fun withLaterSteps(
             .mapValues { it.value.single() }
     val unmatched = existing.filter { it.size == 1 }.flatten() + repeatable.keys
     val whole = { record: Record -> repeatable[record] ?: listOf(record) }
+    // A repeated record stands for all its copies: none of them may be of a file, or a strategy, that lists the sum itself.
+    val mayAddUp = { part: Record, target: Record ->
+        whole(part).all { a -> whole(target).all { b -> a.source != b.source && !oneStrategy(a, b) } }
+    }
     val later =
-        laterSteps(everything, unmatched, checkCancellation, onPhase) { first, second ->
+        laterSteps(everything, unmatched, checkCancellation, onPhase, mayAddUp) { first, second ->
             refusedBetween(whole(first), whole(second))
         }
     onPhase("Assembling match results")

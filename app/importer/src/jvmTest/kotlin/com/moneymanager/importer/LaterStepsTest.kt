@@ -114,6 +114,21 @@ class LaterStepsTest {
     }
 
     @Test
+    fun `a record two sources list does not add up to another record of one of them`() {
+        fun move(
+            source: String,
+            id: Long,
+            amount: String,
+        ) = record(source, id, own = "Spot" to "-$amount", claim = "Earn" to amount, asset = "BTC", strategy = source)
+        val both = move("export", 1, "0.0005")
+        val listed = listOf(move("export", 2, "0.00025"), move("export", 3, "0.00025"))
+        val downloaded = listOf(move("api", 4, "0.00025"), move("api", 5, "0.00025"))
+        val groups = ids(match(listOf(both) + listed + downloaded))
+        assertEquals(3, groups.size)
+        assertTrue(setOf(1L) in groups)
+    }
+
+    @Test
     fun `amount and time alone join when only one account fits`() {
         val bank = record("bank", 1, own = "Current" to "-1000", claim = "Jo Bloggs" to "1000")
         val savings = record("savings", 2, own = "Savings" to "1000", claim = UNIDENTIFIED to "-1000")
