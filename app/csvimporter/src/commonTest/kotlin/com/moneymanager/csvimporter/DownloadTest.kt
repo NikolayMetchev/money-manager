@@ -2,7 +2,10 @@ package com.moneymanager.csvimporter
 
 import com.moneymanager.apiimporter.HttpReply
 import com.moneymanager.apiimporter.coverageKey
+import com.moneymanager.tasks.Progress
+import com.moneymanager.tasks.Steps
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -487,6 +490,27 @@ class DownloadTest {
             assertEquals(emptyList(), download.errors)
             assertEquals(listOf("first", "second", "first"), timed.sent.map { it.first })
             assertTrue(timed.sent.drop(1).all { it.second >= 3000L }, "${timed.sent}")
+        }
+
+    @Test
+    fun `progress counts the endpoints as each one finishes`() =
+        runTest {
+            val strategy =
+                apiStrategy(
+                    """[
+                        { "name": "first", "path": "/first", "items": "items", "rules": $FETCH_ONLY },
+                        { "name": "second", "path": "/second", "every": 1000, "items": "items", "rules": $FETCH_ONLY }
+                    ]""",
+                )
+            val shown = mutableListOf<Progress>()
+
+            withContext(Steps { shown += it }) {
+                TimedDownloader(this@runTest, strategy, FakeServer { _, _ -> ok(items()) }, now).downloader.download()
+            }
+
+            assertEquals(listOf(0, 1, 2), shown.map { it.processed }.distinct())
+            assertTrue(shown.all { it.total == 2 })
+            assertEquals("0 of 2 endpoints still downloading, 2 requests sent", shown.last().detail)
         }
 
     @Test

@@ -17,6 +17,7 @@ import com.moneymanager.domain.model.rules.Request
 import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.domain.model.rules.Value
 import com.moneymanager.domain.model.rules.Window
+import com.moneymanager.tasks.Progress
 import com.moneymanager.tasks.saying
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
@@ -108,6 +109,14 @@ class Downloader(
                 .orEmpty()
     private val oneAtATime = if (usesNonce) Mutex() else null
     private var asked = 0
+    private var finished = 0
+
+    // Each request of the strategy is an endpoint to whoever watches.
+    private suspend fun showProgress(doing: String? = null) {
+        val total = strategy.requests.size
+        val left = "${total - finished} of $total endpoints still downloading, $asked requests sent"
+        saying(Progress.counted(listOfNotNull(doing, left).joinToString(" · "), finished, total))
+    }
 
     suspend fun download(
         coverage: Map<String, Instant> = emptyMap(),
@@ -148,6 +157,7 @@ class Downloader(
         /** Asks every request, each as soon as those that it needs the items of are done. A try asks one after another. */
         suspend fun all() =
             coroutineScope {
+                showProgress()
                 val jobs = mutableMapOf<String, Job>()
                 fetched.forEach { each ->
                     val request = each.request
@@ -157,6 +167,8 @@ class Downloader(
                         launch {
                             needed.joinAll()
                             each(each)
+                            finished++
+                            showProgress()
                         }
                     jobs[request.name] = job
                     if (trial != null) job.join()
@@ -429,7 +441,8 @@ class Downloader(
                     val call = signer.sign(unsigned)
                     sentRequest = true
                     // No path or query: they may hold account numbers, a signature or a key.
-                    saying("Asking for ${request.name}, request ${++asked}")
+                    asked++
+                    showProgress()
                     downloadLogger.i { "${request.name}: ${unsigned.method}" }
                     val first = http.send(call)
                     return signer.answer(unsigned, call, first)?.let { http.send(it) } ?: first
@@ -454,7 +467,7 @@ class Downloader(
                     } else {
                         val wait = maxOf(retryAfter, minOf(backoff, remaining))
                         fetched.failedRequests += failedExchange(request, unsigned, requestedAt)
-                        saying("Rate limited on ${request.name}, retrying in $wait")
+                        showProgress("Rate limited on ${request.name}, retrying in $wait")
                         downloadLogger.i { "${request.name}: ${reply.status}, retrying in $wait" }
                         // Everything holds off: a server may count all that one address asks together.
                         val until = clock() + wait

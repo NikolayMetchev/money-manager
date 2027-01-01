@@ -27,6 +27,11 @@ class Steps(
         show(Progress(what))
     }
 
+    internal fun at(progress: Progress) {
+        counting = null
+        show(progress)
+    }
+
     /** Shown and logged only now and then, as a loop may pass here thousands of times a second. */
     internal fun counted(
         what: String,
@@ -78,6 +83,11 @@ suspend fun <T> step(
 /** Shows [what] is being done, for a caller that logs it itself. */
 suspend fun saying(what: String) {
     currentCoroutineContext().saying(what)
+}
+
+/** Shows how far something has got, for a caller that counts it itself. */
+suspend fun saying(progress: Progress) {
+    currentCoroutineContext()[Steps]?.at(progress)
 }
 
 /** Reports progress from synchronous work running with this coroutine context. */

@@ -61,8 +61,8 @@ class TaskStripTest {
             setContent { MoneyTheme { TaskStrip(manager) } }
 
             waitUntilExactlyOneExists(hasText("1 of 2 done", substring = true))
-            onNodeWithText("Folder One").assertIsDisplayed()
-            onNodeWithText("Folder Two").assertDoesNotExist()
+            onNodeWithText("Folder One: Listing files").assertIsDisplayed()
+            onNodeWithText("Folder Two", substring = true).assertDoesNotExist()
             release.complete(Unit)
             scope.cancel()
         }

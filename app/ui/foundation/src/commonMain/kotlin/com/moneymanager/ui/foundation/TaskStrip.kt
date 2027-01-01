@@ -88,14 +88,25 @@ private fun RunningTask(
 ) {
     Loading(
         what = "${task.title}: ${task.progress.detail}",
-        done = task.progress.fraction,
+        done = fraction(task, children),
         stop = onStop?.let { PageAction("Stop", run = it) },
     )
     val done = if (children.isEmpty()) "" else "  ·  ${children.count { !it.isRunning }} of ${children.size} done"
     Words("Elapsed $elapsed$done", style = Theme.type.small, color = Theme.colours.quiet)
     children.filter { it.isRunning }.forEach {
-        Loading(Modifier.padding(start = 16.dp), what = it.title, done = it.progress.fraction)
+        Loading(Modifier.padding(start = 16.dp), what = "${it.title}: ${it.progress.detail}", done = it.progress.fraction)
     }
+}
+
+/** A task that counts its parts also moves as the part that is running does. */
+private fun fraction(
+    task: TaskState,
+    children: List<TaskState>,
+): Float? {
+    val done = task.progress.processed ?: return task.progress.fraction
+    val total = task.progress.total?.takeIf { it > 0 } ?: return task.progress.fraction
+    val part = children.lastOrNull { it.isRunning }?.progress?.fraction ?: 0f
+    return ((done + part) / total).coerceIn(0f, 1f)
 }
 
 @Composable
