@@ -66,9 +66,10 @@ Two more conditions apply:
 - **Records of one strategy.** A strategy reads an event the same way in every file it reads. Two of its records are the same
   event in step 2 only on the same day and with the same other side: when two card statements that overlap each list a £2.35
   purchase, on the 6th and the 8th, or one at Tesco and one at Pret, they are two purchases. They never add up to each other
-  in step 5 either: a purchase it wrote whole in one file it wrote whole in the other. A strategy whose dates do move says so
-  by [setting a window](#settings): Crypto.com's card lists a purchase at the time it was made, and in a later file at the time
-  the shop charged it. Its records can then be one event on different days, if each file covers the other's.
+  in step 5 either: a purchase it wrote whole in one file it wrote whole in the other. Neither does a record that another source
+  lists as well: the pair stands for both records, so it adds up to nothing that either of their sources or strategies lists.
+  A strategy whose dates do move says so by [setting a window](#settings): Crypto.com's card lists a purchase at the time it
+  was made, and in a later file at the time the shop charged it. Its records can then be one event on different days, if each file covers the other's.
 - **Steps 4 and 6, naming somebody else.** If Savings says the money came from another bank, whose statement we also have,
   then it did not come from this one.
 - **Step 6, both naming somebody.** One of the two has to say nothing about where its money went, or name the other. If Card

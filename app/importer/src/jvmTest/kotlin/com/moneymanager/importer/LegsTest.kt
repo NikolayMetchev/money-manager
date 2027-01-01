@@ -218,6 +218,19 @@ class LegsTest {
             }
         }
 
+    @Test
+    fun `two rows of one account that cancel out are no transaction`() {
+        fun row(
+            id: Long,
+            amount: String,
+        ) = record("savings", id, own = "Savings" to amount, claim = UNIDENTIFIED to "0").let { it.copy(lines = it.lines.take(1)) }
+
+        val conclusion = conclude(listOf(row(1, "-50"), row(2, "50")))
+
+        assertEquals(SIDES_DISAGREE, conclusion.setAside)
+        assertEquals(emptyList(), conclusion.legs)
+    }
+
     private fun download(
         source: String,
         amount: String,

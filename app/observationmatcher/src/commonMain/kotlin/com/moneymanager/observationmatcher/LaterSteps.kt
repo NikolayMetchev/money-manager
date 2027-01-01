@@ -57,11 +57,12 @@ internal fun laterSteps(
     unmatched: List<Record>,
     checkCancellation: () -> Unit,
     onPhase: (String) -> Unit,
+    mayAddUp: (part: Record, target: Record) -> Boolean,
     refused: Refused,
 ): LaterSteps {
     val suggestions = mutableListOf<Suggestion>()
     onPhase("Matching amounts that add up")
-    val [summed, afterSums] = sums(unmatched, suggestions, refused, checkCancellation)
+    val [summed, afterSums] = sums(unmatched, suggestions, mayAddUp, refused, checkCancellation)
     onPhase("Matching by amount and time")
     val [alone, afterAlone] = amountAndTimeAlone(all, afterSums, suggestions, refused, checkCancellation)
     onPhase("Matching exchange halves")
@@ -138,6 +139,7 @@ private fun <T> subsetsWithin(
 private fun sums(
     records: List<Record>,
     suggestions: MutableList<Suggestion>,
+    mayAddUp: (part: Record, target: Record) -> Boolean,
     refused: Refused,
     checkCancellation: () -> Unit,
 ): Pair<List<List<Record>>, List<Record>> {
@@ -166,8 +168,8 @@ private fun sums(
                         .flatMap { ownKeys(own, it) + claimedKeys(own, it) },
                 ).map(records::get)
                 .filter {
-                    it.source != target.source && recordsFitWindow(it, target) && it !in used &&
-                        !refused.between(it, target) && (it.strategy == null || it.strategy != target.strategy)
+                    mayAddUp(it, target) && recordsFitWindow(it, target) && it !in used &&
+                        !refused.between(it, target)
                 }
         for ([_, fromSource] in others.groupBy { it.source }) found += setsAddingUpTo(target, fromSource)
         // Two of the parts that are not one event can't be in one.
