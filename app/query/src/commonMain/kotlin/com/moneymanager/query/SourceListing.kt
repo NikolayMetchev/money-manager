@@ -52,6 +52,8 @@ data class SourceItem(
     val accounts: Set<Long> = emptySet(),
     /** The comparison that it is a file of, if it is one. */
     val comparison: String? = null,
+    /** When a download was started. Null for what wasn't downloaded. */
+    val startedAt: Instant? = null,
 ) {
     val displayName: String get() = places.displayName(name)
 }
@@ -174,6 +176,7 @@ private fun SourceListing.item(
         device.ifEmpty { null },
         places,
         emptySet(),
+        startedAt = if (is_download) started_at.takeIf { it > 0 }?.let(Instant::fromEpochMilliseconds) ?: Instant.parse(added_at) else null,
     )
 
 internal suspend fun LedgerDatabase.sourceOverview(id: Long): SourceOverview? {

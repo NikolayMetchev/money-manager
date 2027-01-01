@@ -13,15 +13,13 @@ import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.domain.model.rules.Strategy
 import com.moneymanager.presenter.parts.Preview
 import com.moneymanager.presenter.parts.SaveOutcome
-import com.moneymanager.presenter.parts.dateText
+import com.moneymanager.presenter.parts.momentText
 import com.moneymanager.query.SetupQueries
 import com.moneymanager.query.SourceQueries
 import com.moneymanager.strategycatalog.StoredStrategy
 import com.moneymanager.strategycatalog.StrategyFiles
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.LocalDate
-import kotlin.time.Instant
 
 data class ConnectionRow(
     val id: Long,
@@ -81,7 +79,7 @@ class ConnectionPages(
                     entry.id,
                     entry.name,
                     entry.strategy,
-                    entry.lastDownload?.let { "Downloaded ${day(it)}" } ?: "Not downloaded yet",
+                    last?.says ?: "Not downloaded yet",
                     last?.problem,
                 )
             }
@@ -200,11 +198,11 @@ class ConnectionPages(
         val reader = SourceQueries(database)
         return sources
             .mapNotNull { source -> reader.overview(source)?.source }
-            .sortedByDescending { it.addedAt }
+            .sortedByDescending { it.startedAt }
             .map { item ->
                 DownloadLine(
                     item.id,
-                    "Downloaded ${day(item.addedAt)}",
+                    "Downloaded ${momentText(checkNotNull(item.startedAt))}",
                     reader.downloadErrors(item.id).firstOrNull(),
                 )
             }
@@ -224,8 +222,6 @@ class ConnectionPages(
             signs = key != null,
         )
     }
-
-    private fun day(moment: String): String = dateText(LocalDate.parse(Instant.parse(moment).toString().substringBefore('T')))
 
     private suspend fun attempt(work: suspend () -> Unit): SaveOutcome<Preview> =
         withContext(ioDispatcher) {

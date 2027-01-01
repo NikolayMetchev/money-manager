@@ -19,6 +19,8 @@ data class LegLine(
     val balanceAfter: BigDecimal? = null,
     /** What the amount was made of. It never counts by itself. */
     val parts: List<Part> = emptyList(),
+    /** For a fee, the amount that it was charged on, where its source says which. */
+    val chargedOn: Long? = null,
 )
 
 internal fun instantOf(

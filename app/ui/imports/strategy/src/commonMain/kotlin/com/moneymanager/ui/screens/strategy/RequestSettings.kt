@@ -77,6 +77,11 @@ internal fun RequestSettings(
                 Heading("Ask if")
                 ConditionsEditor(request.conditions) { change(request.copy(conditions = it)) }
             }
+            if (request.forEach != null || request.closed.isNotEmpty()) {
+                Heading("Closed if, and then asked only once more")
+                ConditionsEditor(request.closed) { change(request.copy(closed = it)) }
+                problems.at("$where.closed")?.let { Quiet(it) }
+            }
             TextInput(
                 request.items.orEmpty(),
                 { change(request.copy(items = it.ifBlank { null })) },
@@ -158,6 +163,7 @@ private fun PagingForm(
 
             PagingKind.LAST -> {
                 NumberInput(paging.add.takeIf { it != 0L }, "Add to a numeric id", { onChange(paging.copy(add = it ?: 0)) })
+                TickBox("A later download goes on from the last item", paging.resume, { onChange(paging.copy(resume = it)) })
             }
 
             PagingKind.OLDEST -> {

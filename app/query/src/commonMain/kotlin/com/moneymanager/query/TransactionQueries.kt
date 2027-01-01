@@ -399,7 +399,15 @@ class TransactionQueries(
                 .transactionsByIds(ids)
                 .awaitAsList()
                 .associateBy { it.id }
-        val legs = legLines(database, ids)
+        val charges =
+            chargedOn(
+                database.read.ledgerQueries
+                    .chargingLineItems(ids)
+                    .awaitAsList()
+                    .map { LineItem(it.id, it.record_id, it.leg_id, it.is_fee, it.item) },
+            )
+        val legs =
+            legLines(database, ids).mapValues { [_, lines] -> lines.map { it.copy(chargedOn = charges[it.id]) } }
         val labels = RowLabels.of(database, ids, legs, filter.people)
         // Rows that are left out would be missing from a running balance, so a narrowed list has none.
         val account = filter.account.takeUnless { filter.narrows }
