@@ -14,11 +14,13 @@ import com.moneymanager.csvimporter.WINDOW_FORMAT_NAMES
 import com.moneymanager.domain.model.rules.Paging
 import com.moneymanager.domain.model.rules.PagingKind
 import com.moneymanager.domain.model.rules.Request
+import com.moneymanager.domain.model.rules.Value
 import com.moneymanager.domain.model.rules.Window
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.strategy.EditorSession
 import com.moneymanager.presenter.strategy.EditorState
 import com.moneymanager.presenter.strategy.RuleList
+import com.moneymanager.presenter.strategy.ValueKind
 import com.moneymanager.presenter.strategy.canMoveRequest
 import com.moneymanager.presenter.strategy.names
 import com.moneymanager.presenter.strategy.removeRequest
@@ -195,6 +197,17 @@ private fun WindowForm(
         NumberInput(window.days?.toLong(), "Most days at once", { onChange(window.copy(days = it?.toInt())) }, "No limit")
         NumberInput(window.goBack.toLong(), "How many days back it goes", { onChange(window.copy(goBack = (it ?: 0).toInt())) })
         OneOf("Dates are written as", WINDOW_FORMAT_NAMES, window.format, { it }) { onChange(window.copy(format = it)) }
+        NumberInput(
+            window.overlap.toLong(),
+            "How many days of the last download it asks again",
+            { onChange(window.copy(overlap = (it ?: 0).toInt())) },
+        )
+        TickBox("Starts after the newest item's time", window.reached != null, { ticked ->
+            onChange(window.copy(reached = Value.Time(Value.Text(""), listOf("milliseconds")).takeIf { ticked }))
+        })
+        window.reached?.let { time ->
+            ValueEditor("The item's time", time, { onChange(window.copy(reached = it)) }, kind = ValueKind.TIME)
+        }
         Heading("Pass a window over if")
         ConditionsEditor(window.skip) { onChange(window.copy(skip = it)) }
     }

@@ -100,6 +100,7 @@ internal class ApiChecker(
         earlier: Set<String>,
     ) {
         if (request.name.isBlank()) fail("$where.name", "a request has a name")
+        if (request.name == "up") fail("$where.name", "{@up.…} reads what is around an item")
         if (!request.path.startsWith("/") && !request.path.startsWith("https://")) fail("$where.path", "starts with /")
         if (request.method.uppercase() !in METHODS) fail("$where.method", "one of ${METHODS.joinToString()}")
         if (request.every < 0) fail("$where.every", "a time can't be below zero")
@@ -144,6 +145,8 @@ internal class ApiChecker(
         if (window.days?.let { it < 1 } == true) fail("$where.days", "at least one")
         if (window.goBack < 1) fail("$where.goBack", "at least one day")
         if (window.format !in WINDOW_FORMAT_NAMES) fail("$where.format", "one of ${WINDOW_FORMAT_NAMES.joinToString()}")
+        if (window.overlap < 0) fail("$where.overlap", "a time can't be below zero")
+        window.reached?.let { checkTime("$where.reached", it) }
         window.skip.forEachIndexed { index, condition -> checkCondition("$where.skip[$index]", condition) }
     }
 

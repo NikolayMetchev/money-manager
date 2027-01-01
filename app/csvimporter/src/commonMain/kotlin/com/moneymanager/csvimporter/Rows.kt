@@ -56,18 +56,22 @@ class MadeRow(
         listOfNotNull((context.values[name] ?: values[name])?.takeIf { it.value.isNotBlank() })
 }
 
-/** A value within a response, where it is, and its key in an object read with `[*]`. Without a [response] it has no place. */
+/**
+ * A value within a response, where it is, and its key in an object read with `[*]`. Without a [response] it has no place.
+ * [enclosing] are the objects it was found inside, the nearest first.
+ */
 class Item(
     val element: JsonElement,
     val path: String = "$",
     val response: Int? = null,
     val key: String? = null,
+    val enclosing: List<Item> = emptyList(),
 )
 
 /**
  * An item of an API's response. A column is a path: `{merchant.name}`, `{owners[0].name}`, and `{labels[*]}` for all of a
  * list. `{@accounts.id}` reads the item of `accounts` it was asked about, `{@deposits[*].coin}` every item `deposits` returned,
- * and `{@key}` the item's key.
+ * `{@key}` the item's key, and `{@up.updateTime}` the field of the nearest object around the item that has it.
  */
 class ItemRow(
     private val item: Item,
@@ -79,7 +83,7 @@ class ItemRow(
     override fun read(name: String): List<Fact<String>> {
         context.values[name]?.let { return listOfNotNull(it.takeIf { fact -> fact.value.isNotBlank() }) }
         if (!name.startsWith("@")) return facts(item, steps(name))
-        if (name == "@key") return listOfNotNull(item.key?.takeIf { it.isNotBlank() }?.let { Fact(it) })
+        ofItem(name)?.let { return it }
         matchedList(name)?.let { return it }
         listName(name)?.let { list ->
             val rest = steps(name.substringAfter("[*]").removePrefix("."))
@@ -88,6 +92,23 @@ class ItemRow(
         val scope = name.substring(1).substringBefore('.').substringBefore('[')
         return scopes[scope]?.let { facts(it, steps(name.substring(1 + scope.length).removePrefix("."))) }.orEmpty()
     }
+
+    /** What is known of the item itself rather than written in it: its key, and what is around it. */
+    private fun ofItem(name: String): List<Fact<String>>? =
+        when {
+            name == "@key" -> {
+                listOfNotNull(item.key?.takeIf { it.isNotBlank() }?.let { Fact(it) })
+            }
+
+            name.startsWith(ENCLOSING) -> {
+                val wanted = steps(name.removePrefix(ENCLOSING))
+                item.enclosing.firstNotNullOfOrNull { around -> facts(around, wanted).takeIf { it.isNotEmpty() } }.orEmpty()
+            }
+
+            else -> {
+                null
+            }
+        }
 
     /** Read a field of earlier items that satisfy every key comparison with this item. */
     private fun matchedList(name: String): List<Fact<String>>? {
@@ -141,22 +162,24 @@ fun walkJson(
     at: String,
     steps: List<Step>,
     key: String? = null,
+    enclosing: List<Item> = emptyList(),
 ): List<Item> {
-    val step = steps.firstOrNull() ?: return listOf(Item(element, at, key = key))
+    val step = steps.firstOrNull() ?: return listOf(Item(element, at, key = key, enclosing = enclosing))
     val rest = steps.drop(1)
+    val around = if (element is JsonObject) listOf(Item(element, at)) + enclosing else enclosing
     return when (step) {
         is Step.Field -> {
-            (element as? JsonObject)?.get(step.name)?.let { walkJson(it, "$at.${step.name}", rest, key) }.orEmpty()
+            (element as? JsonObject)?.get(step.name)?.let { walkJson(it, "$at.${step.name}", rest, key, around) }.orEmpty()
         }
 
         is Step.Index -> {
-            (element as? JsonArray)?.getOrNull(step.index)?.let { walkJson(it, "$at[${step.index}]", rest, key) }.orEmpty()
+            (element as? JsonArray)?.getOrNull(step.index)?.let { walkJson(it, "$at[${step.index}]", rest, key, around) }.orEmpty()
         }
 
         Step.All -> {
             when (element) {
-                is JsonArray -> element.flatMapIndexed { index, child -> walkJson(child, "$at[$index]", rest, key) }
-                is JsonObject -> element.entries.flatMap { [name, child] -> walkJson(child, "$at.$name", rest, name) }
+                is JsonArray -> element.flatMapIndexed { index, child -> walkJson(child, "$at[$index]", rest, key, around) }
+                is JsonObject -> element.entries.flatMap { [name, child] -> walkJson(child, "$at.$name", rest, name, around) }
                 else -> emptyList()
             }
         }
@@ -172,10 +195,11 @@ fun itemsOf(
     if (path.isNullOrBlank()) return listOf(Item(response, response = index))
     return walkJson(response, "$", steps(path)).flatMap { found ->
         val element = found.element
+        val enclosing = found.enclosing.map { Item(it.element, it.path, index) }
         if (element is JsonArray && !path.endsWith("[*]")) {
-            element.mapIndexed { i, child -> Item(child, "${found.path}[$i]", index, found.key) }
+            element.mapIndexed { i, child -> Item(child, "${found.path}[$i]", index, found.key, enclosing) }
         } else {
-            listOf(Item(element, found.path, index, found.key))
+            listOf(Item(element, found.path, index, found.key, enclosing))
         }
     }
 }
@@ -203,6 +227,9 @@ fun steps(path: String): List<Step> =
             }
         listOfNotNull(name.takeIf { it.isNotEmpty() }?.let { Step.Field(it) }) + indexes
     }
+
+/** What starts a name that reads a field of an object around the item. */
+const val ENCLOSING = "@up."
 
 private const val LIST_COMPARISON = """[^=,~\]]+(?:~\d+(?:\.\d+)?)?=[^=,\]]+"""
 internal val MATCHED_LIST = Regex("""@([^\[]+)\[($LIST_COMPARISON(?:,$LIST_COMPARISON)*)\]\.(.+)""")

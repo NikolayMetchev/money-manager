@@ -310,7 +310,9 @@ enum class PagingKind {
 /**
  * The two dates a request takes. [days] is the most it allows at once, [goBack] how far back it goes. [format] is `iso`,
  * `seconds`, `milliseconds` or `date`. A window whose response meets [skip] is one the server won't answer, and is
- * passed over.
+ * passed over. The next download starts [overlap] days before where this one got to. That is the end of the dates asked,
+ * unless [reached] reads an item's time: then it is just after the newest item, for a server that publishes an item later
+ * than the time it gives it.
  */
 @Serializable
 data class Window(
@@ -320,7 +322,12 @@ data class Window(
     val format: String = "iso",
     val goBack: Int,
     val skip: List<Condition> = emptyList(),
+    val overlap: Int = DEFAULT_OVERLAP_DAYS,
+    val reached: Value? = null,
 )
+
+/** How far before where the last download got to the next one starts, for what the server added or changed late. */
+const val DEFAULT_OVERLAP_DAYS = 7
 
 /** A sign part is text, or an object with `sha256`. */
 internal object SignPartSerializer : KSerializer<SignPart> {

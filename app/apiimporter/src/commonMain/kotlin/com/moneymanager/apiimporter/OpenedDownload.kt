@@ -1,5 +1,6 @@
 package com.moneymanager.apiimporter
 
+import com.moneymanager.csvimporter.ENCLOSING
 import com.moneymanager.csvimporter.Item
 import com.moneymanager.csvimporter.ItemRow
 import com.moneymanager.csvimporter.Row
@@ -90,12 +91,25 @@ class OpenedDownload(
                 .flatMap { exchange ->
                     exchange.scopes.entries.flatMap { [name, scope] -> fields(scope, "").map { field -> "@$name.$field" } }
                 }.distinct()
+        val around =
+            items
+                .flatMap { it.enclosing }
+                .flatMap { enclosing -> values(enclosing.element).map { field -> "$ENCLOSING$field" } }
+                .distinct()
         return listOfNotNull(
             "@key".takeIf { items.any { item -> item.key != null } },
             "@responded".takeIf { rows.isNotEmpty() },
-        ) + scopes
+        ) + around + scopes
     }
 }
+
+/** The fields of [element] that are one value, which is what is read from around an item. */
+private fun values(element: JsonElement): List<String> =
+    (element as? JsonObject)
+        ?.entries
+        ?.filter { it.value is JsonPrimitive }
+        ?.map { it.key }
+        .orEmpty()
 
 private fun fields(
     element: JsonElement,

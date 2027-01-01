@@ -30,10 +30,10 @@ import com.moneymanager.domain.model.rules.sum
 import com.moneymanager.domain.model.rules.text
 
 /** An asset an item names in [field]. */
-private fun binanceAsset(field: String): AssetPart = AssetPart(ids = mapOf("Binance asset code" to text("{$field}")))
+internal fun binanceAsset(field: String): AssetPart = AssetPart(ids = mapOf("Binance asset code" to text("{$field}")))
 
 /** A time Binance gives in milliseconds. */
-private fun binanceTime(field: String): Value = Value.Time(read = text("{$field}"), formats = listOf("milliseconds"))
+internal fun binanceTime(field: String): Value = Value.Time(read = text("{$field}"), formats = listOf("milliseconds"))
 
 private const val BINANCE_REQUEST_INTERVAL_MILLIS = 350L
 
@@ -326,7 +326,7 @@ private fun binanceWalletTransfer(
  * small balances into BNB are trades. Binance has no list of every trade: `myTrades` asks about one pair at a time, so the
  * pairs asked about are those of `exchangeInfo` whose base the person has had (in any other list) and whose quote is one of
  * the quotes people trade against, walked by trade id. `getUserAsset` is what the spot wallet holds, all of it, when it
- * answered.
+ * answered, and `accountSnapshot` what it held at the end of earlier days.
  */
 internal val BINANCE_API: Strategy
     get() =
@@ -686,41 +686,8 @@ internal val BINANCE_API: Strategy
                     ),
                     binanceWalletTransfer("MAIN_FUNDING", "-"),
                     binanceWalletTransfer("FUNDING_MAIN", ""),
-                    Request(
-                        name = "holdings",
-                        path = "/sapi/v3/asset/getUserAsset",
-                        method = "POST",
-                        items = "[*]",
-                        rules =
-                            listOf(
-                                Rule(
-                                    then =
-                                        Then(
-                                            time = Value.Time(read = text("{@responded}"), formats = listOf("iso")),
-                                            description = text("What the spot wallet holds"),
-                                            record = RecordKey(text("balances")),
-                                            allBalances = true,
-                                            lines =
-                                                mapOf(
-                                                    "balance" to
-                                                        LinePart(
-                                                            standing = LineIs.BALANCE,
-                                                            account = named("Binance"),
-                                                            asset = binanceAsset("asset"),
-                                                            amount =
-                                                                sum(
-                                                                    text("{free}"),
-                                                                    text("{locked}"),
-                                                                    text("{freeze}"),
-                                                                    text("{withdrawing}"),
-                                                                    text("{ipoable}"),
-                                                                ),
-                                                        ),
-                                                ),
-                                        ),
-                                ),
-                            ),
-                    ),
+                    BINANCE_HOLDINGS,
+                    BINANCE_SNAPSHOTS,
                     Request(
                         name = "pairs",
                         path = "/api/v3/exchangeInfo",

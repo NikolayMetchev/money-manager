@@ -59,12 +59,14 @@ internal fun Strategy.itemRows(
         }
     return requests.map { request ->
         // An item that two windows or pages both return, under the same parents, is one item with two rows. Two alike in
-        // one response are two.
+        // one response are two. Where the request reads what is around an item, that is part of what the item is.
+        val around = enclosingRead(request)
         val found =
             exchanges.indices.filter { exchanges[it].request == request.name }.flatMap { index ->
-                val seen = mutableMapOf<Pair<JsonElement, String?>, Int>()
+                val seen = mutableMapOf<Triple<JsonElement, String?, List<List<String>>>, Int>()
                 items[index].mapIndexed { at, item ->
-                    val itemKey = item.element to item.key
+                    val read = ItemRow(item)
+                    val itemKey = Triple(item.element, item.key, around.map { name -> read.read(name).map { it.value } })
                     val occurrence = (seen[itemKey] ?: 0) + 1
                     seen[itemKey] = occurrence
                     Found(index, item, SourceRow(index, at), Triple(itemKey, exchanges[index].scopes, occurrence))
@@ -123,8 +125,18 @@ private class Found(
     val index: Int,
     val item: Item,
     val row: SourceRow,
-    val key: Triple<Pair<JsonElement, String?>, Map<String, JsonElement>, Int>,
+    val key: Triple<Triple<JsonElement, String?, List<List<String>>>, Map<String, JsonElement>, Int>,
 )
+
+/** The names [request] reads from the objects around its items. */
+private fun enclosingRead(request: Request): List<String> =
+    ENCLOSING_NAME
+        .findAll(Json.encodeToString(Request.serializer(), request))
+        .map { it.groupValues[1] }
+        .distinct()
+        .toList()
+
+private val ENCLOSING_NAME = Regex("""\{(@up\.[^{}]+)\}""")
 
 /** When the server answered the request an item came in. */
 const val RESPONDED = "@responded"
