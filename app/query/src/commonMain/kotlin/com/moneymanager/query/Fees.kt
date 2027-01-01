@@ -22,6 +22,41 @@ fun TransactionDetail.feeLegs(): Map<Long, Long> {
         }.toMap()
 }
 
+/** One thing that a line of a record came from: a row of a file, or a place in an answer. */
+internal data class LineItem(
+    val line: Long,
+    val record: Long,
+    val leg: Long,
+    val isFee: Boolean,
+    val item: String,
+)
+
+/**
+ * By the amount that is a fee, the amount that it was charged on: the one other amount of its record that came from just
+ * what the fee came from, as when a source lists many conversions with a fee each. A fee that more than one amount, or
+ * none, could be the charge of isn't paired.
+ */
+internal fun chargedOn(items: List<LineItem>): Map<Long, Long> =
+    items
+        .groupBy { it.record }
+        .values
+        .flatMap { record ->
+            val lines = record.groupBy { it.line }.values.map { of -> of.first() to of.map { it.item }.outermost() }
+            val [fees, others] = lines.partition { [line, _] -> line.isFee }
+            fees.mapNotNull { [fee, from] ->
+                others
+                    .filter { [other, its] -> its == from && other.leg != fee.leg }
+                    .map { it.first.leg }
+                    .distinct()
+                    .singleOrNull()
+                    ?.let { fee.leg to it }
+            }
+        }.toMap()
+
+/** Without the places that are inside another: a field says no more about what a line came from than its item. */
+private fun List<String>.outermost(): Set<String> =
+    filterTo(mutableSetOf()) { inner -> none { inner.startsWith("$it.") || inner.startsWith("$it[") } }
+
 /** One amount of what was given or received, without the fees that were paid out of it, and without a sign. */
 data class Exchanged(
     val leg: LegDetail,
