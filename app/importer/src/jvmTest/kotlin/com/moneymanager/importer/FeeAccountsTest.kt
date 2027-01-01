@@ -284,6 +284,21 @@ class FeeAccountsTest {
             assertTrue(database.feeAccountsInForce().isEmpty())
         }
 
+    @Test
+    fun `a transaction with a fee that two sources state is explained`() =
+        fees { database ->
+            database.import(statement("One", purchase("Exchange")))
+            database.import(statement("Two", purchase("Exchange"), readBy = "One"))
+            val transaction =
+                database.read.ledgerQueries
+                    .matchedRecords()
+                    .awaitAsList()
+                    .map { it.transaction_id }
+                    .distinct()
+                    .single()
+            assertEquals(1, database.explainTransaction(transaction)!!.joins.size)
+        }
+
     private fun fees(test: suspend (LedgerDatabase) -> Unit) =
         runTest {
             withInMemoryLedger { database ->

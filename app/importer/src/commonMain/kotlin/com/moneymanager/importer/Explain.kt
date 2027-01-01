@@ -5,17 +5,12 @@ import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.awaitAsOneOrNull
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
-import com.moneymanager.domain.model.SourceKey
 import com.moneymanager.domain.model.Standing
-import com.moneymanager.domain.model.TransactionIdentifier
 import com.moneymanager.observationmatcher.ChosenFact
 import com.moneymanager.observationmatcher.Coverage
 import com.moneymanager.observationmatcher.CoverageKey
 import com.moneymanager.observationmatcher.Line
-import com.moneymanager.observationmatcher.Movement
 import com.moneymanager.observationmatcher.Record
-import com.moneymanager.observationmatcher.RecordDecisions
-import com.moneymanager.observationmatcher.SATURDAY_SUNDAY
 import com.moneymanager.observationmatcher.UNIDENTIFIED
 import com.moneymanager.observationmatcher.Word
 import com.moneymanager.observationmatcher.businessDaysApart
@@ -24,8 +19,6 @@ import com.moneymanager.observationmatcher.matchStep
 import com.moneymanager.observationmatcher.plain
 import com.moneymanager.observationmatcher.rests
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Instant
 
 /** What a fact of a transaction rests on (ui/evidence.md, "Every fact says what it rests on"). */
 enum class Rests {
@@ -126,53 +119,23 @@ suspend fun LedgerDatabase.explainTransaction(transaction: Long): Explanation? =
         )
     }
 
+/**
+ * The records of [transaction] as matching sees them, so that what is said about how they joined rests on the same rules: which
+ * lines are fees or an exchange is part of that.
+ */
 private suspend fun LedgerDatabase.explainedRecords(transaction: Long): List<Explained> {
-    val queries = read.queriesQueries
-    val decisions = decisionsInForce()
-    val lines = queries.explainLines(transaction).awaitAsList().groupBy { it.record_id }
-    val identifiers = queries.explainIdentifiers(transaction).awaitAsList().groupBy { it.record_id }
-    val calendars = matchingCalendars()
-    return queries.explainRecords(transaction).awaitAsList().map { row ->
-        val recordLines = lines[row.id].orEmpty()
-        val chosen =
-            recordLines
-                .flatMap { decisions.chosen[it.id].orEmpty().entries }
-                .groupBy({ it.key }, { it.value })
-                .mapValues { [_, ids] -> ids.max() }
-        val built =
-            recordLines.map { line ->
-                line.leg_id to
-                    Line(
-                        if (line.standing == "OWN") Standing.Own else Standing.Claimed,
-                        Movement(line.account, line.asset, BigDecimal(line.amount), line.account_id, line.asset_id),
-                        id = line.id,
-                        correction = decisions.amounts[line.id],
-                        chosen = chosen,
-                    )
-            }
-        val own = recordLines.firstOrNull { it.standing == "OWN" }
-        val calendar = calendars.of(own?.let { decisions.accounts[it.id]?.value ?: it.account_id })
-        val instant = row.instant.ifEmpty { null }?.let(Instant::parse)
+    val rows = read.queriesQueries.explainRecords(transaction).awaitAsList()
+    val records = recordsForMatching(rows.map { it.id }).associateBy { it.id }
+    val legs =
+        read.queriesQueries
+            .explainLines(transaction)
+            .awaitAsList()
+            .associate { it.id to it.leg_id }
+    return rows.map { row ->
+        val record = records.getValue(row.id)
         Explained(
-            Record(
-                SourceKey(row.checksum),
-                if (instant != null && calendar != null) instant.toLocalDateTime(calendar.zone).date.toString() else row.event_date,
-                row.description,
-                built.map { it.second },
-                id = row.id,
-                // By hand until a Mappie release has Mr-Mappie/mappie#470: its mapper would not link on Wasm.
-                identifiers =
-                    identifiers[row.id].orEmpty().map { TransactionIdentifier(it.name, it.identifier_value) }.toSet(),
-                window = row.business_days.takeIf { it >= 0 }?.toInt(),
-                instant = instant,
-                holidays = calendar?.holidays.orEmpty(),
-                weekend = calendar?.weekend ?: SATURDAY_SUNDAY,
-                producedAt = Instant.parse(row.produced_at),
-                strategy = row.strategy.ifEmpty { null },
-                decided = decisions.records[row.id] ?: RecordDecisions(),
-                voidReason = row.void_reason.ifEmpty { null },
-            ),
-            built.filter { it.first != 0L }.groupBy({ it.first }, { it.second }),
+            record,
+            record.lines.filter { (legs[it.id] ?: 0L) != 0L }.groupBy { legs.getValue(it.id) },
             row.source_id,
         )
     }

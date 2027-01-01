@@ -48,7 +48,7 @@ class MergedOwnerTest {
 
                 val claim =
                     database.read.ledgerQueries
-                        .recordsForMatching(WORKED_OUT_SET_ASIDE, emptyList())
+                        .recordsForMatching(WORKED_OUT_SET_ASIDE, emptyList(), 0, emptyList())
                         .awaitAsList()
                         .single { it.standing == "CLAIMED" && it.account == "Holder" }
                 val current = AnswerAccount.Known(database.entity("ACCOUNT", "current"))
