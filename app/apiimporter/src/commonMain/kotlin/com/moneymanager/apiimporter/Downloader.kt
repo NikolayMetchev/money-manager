@@ -77,6 +77,7 @@ class Downloader(
     internal val signer = Signer(api.auth, secrets, http, api.url.trimEnd('/'), clock, servers)
     private val compiled = Compiled()
     private var lastSent: Instant? = null
+    private val lastSentTo = mutableMapOf<String, Instant>()
     private var asked = 0
 
     suspend fun download(
@@ -96,6 +97,7 @@ class Downloader(
                     request.conditions.all { Evaluation(row, emptyMap(), compiled).holds(it) }
                 }
             for (scopes in if (trial == null) wanted else wanted.take(1)) {
+                if (walk.heldOff) break
                 trial?.request = request.name
                 walk.request(request, scopes)
             }
@@ -112,6 +114,9 @@ class Downloader(
         val failedRequests = mutableListOf<Exchange>()
         val covered = mutableMapOf<String, Instant>()
         val errors = mutableListOf<String>()
+
+        /** Set when the server asks to be left alone for longer than a request waits: nothing more is sent. */
+        var heldOff = false
 
         /** Each request's items so far, with the scopes they were asked in. */
         val items = mutableMapOf<String, MutableList<Pair<Item, Map<String, JsonElement>>>>()
@@ -344,7 +349,7 @@ class Downloader(
             var remaining = 1.minutes
             var backoff = maxOf(1L, api.pace.wait).seconds
             repeat(api.pace.tries) { attempt ->
-                pace()
+                pace(request)
                 val requestedAt = clock()
                 var sentRequest = false
                 val reply =
@@ -365,7 +370,12 @@ class Downloader(
                 if (reply.status in api.pace.tooMany && attempt < api.pace.tries - 1 && remaining.isPositive()) {
                     val header = reply.headers["retry-after"]?.trim()?.toLongOrNull() ?: 0L
                     val retryAfter = maxOf(0L, header).seconds
-                    if (retryAfter <= remaining) {
+                    if (retryAfter > remaining) {
+                        heldOff = true
+                        errors +=
+                            "${request.name}: the server asked to wait $retryAfter, so nothing more was asked. " +
+                            "Download again after that."
+                    } else {
                         val wait = maxOf(retryAfter, minOf(backoff, remaining))
                         failedRequests += failedExchange(request, unsigned, requestedAt)
                         saying("Rate limited on ${request.name}, retrying in $wait")
@@ -388,14 +398,17 @@ class Downloader(
         // What no other request would survive either, or must be asked of a person.
         private fun endsDownload(e: Exception) = e is MissingSecretException || e is ServerNotAllowedException || e is CancellationException
 
-        private suspend fun pace() {
-            val every = api.pace.every
-            val last = lastSent
-            if (every > 0 && last != null) {
-                val wait = every - (clock() - last).inWholeMilliseconds
-                if (wait > 0) sleep(wait)
-            }
-            lastSent = clock()
+        private suspend fun pace(request: Request) {
+            fun left(
+                every: Long,
+                last: Instant?,
+            ) = if (every > 0 && last != null) every - (clock() - last).inWholeMilliseconds else 0L
+
+            val wait = maxOf(left(api.pace.every, lastSent), left(request.every, lastSentTo[request.path]))
+            if (wait > 0) sleep(wait)
+            val sent = clock()
+            lastSent = sent
+            lastSentTo[request.path] = sent
         }
     }
 

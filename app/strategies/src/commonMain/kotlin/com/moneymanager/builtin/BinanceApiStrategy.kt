@@ -37,6 +37,25 @@ private fun binanceTime(field: String): Value = Value.Time(read = text("{$field}
 
 private const val BINANCE_REQUEST_INTERVAL_MILLIS = 350L
 
+// Some paths cost more of Binance's allowance of weight a minute than that interval leaves room for. Each /sapi path has
+// its own: 180,000 for the account or 12,000 for the address, as https://developers.binance.com/en/docs/catalog says of
+// it. Each interval is a little over the least that stays within it.
+
+/** Fiat orders weigh 45,000 of the account's allowance: four a minute. */
+private const val BINANCE_FIAT_ORDER_INTERVAL_MILLIS = 16_000L
+
+/** The withdrawal history weighs 18,000 of the account's allowance: ten a minute. */
+private const val BINANCE_WITHDRAWAL_INTERVAL_MILLIS = 6_500L
+
+/** Convert's history weighs 3,000 of the account's allowance: sixty a minute. */
+private const val BINANCE_CONVERT_INTERVAL_MILLIS = 1_100L
+
+/** A Simple Earn history weighs 150 of the address's allowance: eighty a minute. */
+private const val BINANCE_EARN_INTERVAL_MILLIS = 800L
+
+/** Binance answers 418 to an address that went on asking after a 429, and bans it for a while. */
+private val BINANCE_TOO_MANY = listOf(429, 418)
+
 /** What every Binance request whose items are history asks for: the window, page size and offset. */
 private const val BINANCE_CRYPTO_ITEMS = "[*]"
 private val BINANCE_CRYPTO_WINDOW =
@@ -88,6 +107,7 @@ private fun binanceFiatOrder(
     Request(
         name = if (type == 0) "fiatDeposits" else "fiatWithdrawals",
         path = "/sapi/v1/fiat/orders",
+        every = BINANCE_FIAT_ORDER_INTERVAL_MILLIS,
         query = mapOf("transactionType" to text("$type")),
         items = "data",
         ok = BINANCE_FIAT_OK,
@@ -210,6 +230,7 @@ private fun binanceEarnReward(type: String): Request =
     Request(
         name = "earnRewards$type",
         path = "/sapi/v1/simple-earn/flexible/history/rewardsRecord",
+        every = BINANCE_EARN_INTERVAL_MILLIS,
         query = mapOf("type" to text(type)),
         items = "rows",
         window = BINANCE_EARN_WINDOW,
@@ -315,7 +336,7 @@ internal val BINANCE_API: Strategy
             api =
                 Api(
                     url = "https://api.binance.com",
-                    pace = Pace(every = BINANCE_REQUEST_INTERVAL_MILLIS),
+                    pace = Pace(every = BINANCE_REQUEST_INTERVAL_MILLIS, tooMany = BINANCE_TOO_MANY),
                     connect =
                         Connect(
                             page = "https://www.binance.com/en/my/settings/api-management",
@@ -394,6 +415,7 @@ internal val BINANCE_API: Strategy
                     Request(
                         name = "withdrawals",
                         path = "/sapi/v1/capital/withdraw/history",
+                        every = BINANCE_WITHDRAWAL_INTERVAL_MILLIS,
                         items = BINANCE_CRYPTO_ITEMS,
                         window = BINANCE_CRYPTO_WINDOW,
                         paging = BINANCE_CRYPTO_PAGING,
@@ -462,6 +484,7 @@ internal val BINANCE_API: Strategy
                     Request(
                         name = "conversions",
                         path = "/sapi/v1/convert/tradeFlow",
+                        every = BINANCE_CONVERT_INTERVAL_MILLIS,
                         items = "list",
                         window = Window(from = "startTime", to = "endTime", days = 30, goBack = 2190, format = "milliseconds"),
                         rules =
@@ -505,6 +528,7 @@ internal val BINANCE_API: Strategy
                     Request(
                         name = "earnSubscriptions",
                         path = "/sapi/v1/simple-earn/flexible/history/subscriptionRecord",
+                        every = BINANCE_EARN_INTERVAL_MILLIS,
                         items = "rows",
                         window = BINANCE_EARN_WINDOW,
                         paging = BINANCE_EARN_PAGING,
@@ -538,6 +562,7 @@ internal val BINANCE_API: Strategy
                     Request(
                         name = "earnRedemptions",
                         path = "/sapi/v1/simple-earn/flexible/history/redemptionRecord",
+                        every = BINANCE_EARN_INTERVAL_MILLIS,
                         items = "rows",
                         window = BINANCE_EARN_WINDOW,
                         paging = BINANCE_EARN_PAGING,

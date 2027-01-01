@@ -102,6 +102,7 @@ internal class ApiChecker(
         if (request.name.isBlank()) fail("$where.name", "a request has a name")
         if (!request.path.startsWith("/") && !request.path.startsWith("https://")) fail("$where.path", "starts with /")
         if (request.method.uppercase() !in METHODS) fail("$where.method", "one of ${METHODS.joinToString()}")
+        if (request.every < 0) fail("$where.every", "a time can't be below zero")
         request.forEach?.let { if (it !in earlier) fail("$where.for", "no earlier request is called \"$it\"") }
         request.query.forEach { [name, value] -> checkValue("$where.query.$name", value) }
         request.form.forEach { [name, value] -> checkValue("$where.form.$name", value) }

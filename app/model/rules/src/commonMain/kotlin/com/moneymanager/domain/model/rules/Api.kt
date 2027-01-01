@@ -256,6 +256,11 @@ data class Request(
     val keep: Boolean = true,
     /** Whether it is signed: not for a list the server gives everybody, which refuses what it doesn't expect. */
     val signed: Boolean = true,
+    /**
+     * The least time between requests to its path, in milliseconds, for a server that limits some paths more than
+     * [Pace.every] allows for. Requests with one path share it.
+     */
+    val every: Long = 0,
 )
 
 /** How to ask for the next page. Without it, one response is everything. */
