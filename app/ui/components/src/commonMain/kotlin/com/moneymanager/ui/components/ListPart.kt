@@ -38,6 +38,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -224,7 +225,9 @@ internal fun NameAndAmounts(
  *
  * @param about what tells it from others, under the name. With a [standing] that needs attention it has its sign.
  * @param date said before the name, in a column of its own.
- * @param note said under the amounts, such as a fee or "Saving".
+ * @param note said under the amounts, such as "Saving".
+ * @param amountFees what was charged on each of [amounts], in their order: each is said under its amount.
+ * @param fees what else was charged, under the amounts: one is said on its line, and more are listed together.
  * @param after what an account held after it, in a column of its own.
  * @param ticked a box before it, ticked or not, where many can be chosen at once; null draws none.
  * @param struck for what didn't happen.
@@ -238,6 +241,8 @@ fun ListRow(
     date: String = "",
     amounts: List<Figure> = emptyList(),
     note: String = "",
+    amountFees: List<List<Figure>> = emptyList(),
+    fees: List<Figure> = emptyList(),
     after: String = "",
     chosen: Boolean = false,
     ticked: Boolean? = null,
@@ -277,7 +282,13 @@ fun ListRow(
         NameAndAmounts(
             Modifier.weight(1f),
             amounts = {
-                amounts.forEach { AmountText(it, struck = struck) }
+                amounts.forEachIndexed { index, amount ->
+                    AmountText(amount, struck = struck)
+                    amountFees.getOrNull(index)?.forEach {
+                        Words("Fee $it", Modifier.padding(bottom = 3.dp), Theme.type.small, Theme.colours.quiet)
+                    }
+                }
+                if (fees.isNotEmpty()) Fees(fees)
                 if (note.isNotEmpty()) Words(note, style = Theme.type.small, color = Theme.colours.quiet)
             },
         ) {
@@ -291,6 +302,17 @@ fun ListRow(
             Words(after, Modifier.widthIn(min = 72.sp.asDp()), Theme.type.amount.copy(textAlign = TextAlign.End), Theme.colours.quiet)
         }
     }
+}
+
+/** Each fee is its own text: one text of them all is as wide as the row, and leaves the name no room. */
+@Composable
+private fun Fees(fees: List<Figure>) {
+    fees.singleOrNull()?.let {
+        Words("Fee $it", style = Theme.type.small, color = Theme.colours.quiet)
+        return
+    }
+    Words("Fees", Modifier.padding(top = 4.dp), Theme.type.small.copy(fontWeight = FontWeight.SemiBold), Theme.colours.quiet)
+    fees.forEach { Words(it.toString(), style = Theme.type.small, color = Theme.colours.quiet) }
 }
 
 /** A line of words that leads somewhere, such as "3 of ours that are empty and unused". */

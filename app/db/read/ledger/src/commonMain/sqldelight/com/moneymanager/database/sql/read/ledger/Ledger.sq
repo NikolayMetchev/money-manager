@@ -137,6 +137,28 @@ SELECT record_line_fee.record_line_id, record_line_fee.charged_line_id FROM reco
 JOIN record_line ON record_line.id = record_line_fee.record_line_id
 WHERE NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = record_line.source_id);
 
+-- What each line of a record with a fee came from: its rows of a file and its places in an answer.
+chargingLineItems:
+WITH charging AS (
+    SELECT record_line.record_id FROM transaction_record_match
+    JOIN record_line ON record_line.record_id = transaction_record_match.record_id
+    JOIN record_line_fee ON record_line_fee.record_line_id = record_line.id
+    WHERE transaction_record_match.transaction_id IN :transactions
+        AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = record_line.source_id)
+), of_record AS (
+    SELECT record_line.id, record_line.record_id, record_line_match.leg_id,
+        EXISTS (SELECT 1 FROM record_line_fee WHERE record_line_fee.record_line_id = record_line.id) AS is_fee
+    FROM record_line JOIN record_line_match ON record_line_match.line_id = record_line.id
+    WHERE record_line.record_id IN (SELECT record_id FROM charging)
+)
+SELECT of_record.id, of_record.record_id, of_record.leg_id, of_record.is_fee,
+    CAST(record_line_row.sheet || ':' || record_line_row.row_number AS TEXT) AS item
+FROM of_record JOIN record_line_row ON record_line_row.line_id = of_record.id
+UNION ALL
+SELECT of_record.id, of_record.record_id, of_record.leg_id, of_record.is_fee,
+    CAST(record_line_json_path.request_id || ' ' || record_line_json_path.path AS TEXT) AS item
+FROM of_record JOIN record_line_json_path ON record_line_json_path.line_id = of_record.id;
+
 exchangedLines:
 SELECT exchanged_line.record_line_id FROM exchanged_line
 JOIN record_line ON record_line.id = exchanged_line.record_line_id

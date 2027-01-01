@@ -13,6 +13,7 @@ import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.presenter.parts.dayText
 import com.moneymanager.presenter.parts.monthText
 import com.moneymanager.presenter.parts.shortDay
+import com.moneymanager.query.LegLine
 import com.moneymanager.query.PageAnchor
 import com.moneymanager.query.TransactionFilter
 import com.moneymanager.query.TransactionQueries
@@ -39,8 +40,10 @@ data class Payment(
     val amounts: List<Figure>,
     /** What it held after it. */
     val after: String,
-    /** A fee. */
-    val note: String,
+    /** What was charged on each of [amounts], in their order, where it is known. */
+    val amountFees: List<List<Figure>>,
+    /** What else it was charged. */
+    val fees: List<Figure>,
     /** It didn't happen: it is shown and never counted. */
     val struck: Boolean,
 ) : PaymentLine {
@@ -189,6 +192,8 @@ private fun payment(
         totals[leg.asset.key] = leg.asset to ((totals[leg.asset.key]?.second ?: BigDecimal.ZERO) + leg.amount)
         leg.balanceAfter?.let { after[leg.asset.key] = it }
     }
+    val assetOf = mine.associate { it.id to it.asset.key }
+    val chargedAsset = fee.mapNotNull { charge -> assetOf[charge.chargedOn]?.let { charge.id to it } }.toMap()
     val name =
         when {
             names.size > 1 -> "${names.size} accounts"
@@ -207,7 +212,10 @@ private fun payment(
             .singleOrNull()
             ?.let { [key, held] -> after[key]?.let { written(it, held.first).number } }
             .orEmpty(),
-        fee.joinToString { "Fee ${written(it.amount.abs(), it.asset, Signs.NONE)}" },
+        totals.keys.map { key -> fee.filter { chargedAsset[it.id] == key }.map { it.charge() } },
+        fee.filter { it.id !in chargedAsset }.map { it.charge() },
         row.voidReason != null,
     )
 }
+
+private fun LegLine.charge(): Figure = written(amount.abs(), asset, Signs.NONE)

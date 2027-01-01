@@ -8,6 +8,7 @@ import com.moneymanager.presenter.parts.Preview
 import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.parts.SaveQueues
 import com.moneymanager.presenter.transactions.FormAccount
+import com.moneymanager.presenter.transactions.FormFee
 import com.moneymanager.presenter.transactions.OpenForm
 import com.moneymanager.presenter.transactions.PaymentForm
 import com.moneymanager.presenter.transactions.TransactionPages
@@ -428,6 +429,37 @@ class AccountsPagesTest {
                 confirm(pages.removeTyped(remove.source))
                 assertTrue(remedies().none { it is Remedy.AddOpening || it is Remedy.RemoveOpening })
             }
+            saving.cancel()
+        }
+
+    @Test
+    fun `each fee of a payment is listed`() =
+        sample { ledger, pages ->
+            val id = pages.id("Marcus")
+            val saving = CoroutineScope(currentCoroutineContext() + Job())
+            val transactions = TransactionPages(ledger, { NOW.onTestDevice() }, SaveQueues(saving), TimeZone.UTC)
+            val gbp =
+                transactions
+                    .choices()
+                    .assets
+                    .first { it.symbol == "GBP" }
+                    .id
+            val fee = FormFee(FormAccount.Known(id, "Marcus"), "0.25", gbp)
+            val form =
+                PaymentForm(date = "2026-12-19", fees = listOf(fee, fee.copy(amount = "0.5")))
+                    .from(FormAccount.Known(id, "Marcus"))
+                    .to(FormAccount.Typed("Somebody"))
+                    .amount("10")
+                    .asset(gbp)
+            transactions.save(OpenForm(null, form), form, LocalDate(2026, 12, 20))
+            var state = transactions.saves.state.first { !it.busy || it.asking != null }
+            while (state.asking != null) {
+                transactions.saves.answer(true)
+                state = transactions.saves.state.first { !it.busy }
+            }
+            assertEquals(emptyMap(), state.refused)
+            val paid = pages.allPayments(id).single { it.name == "Somebody" }
+            assertEquals(listOf("0.25", "0.5"), paid.fees.map { it.number.trimStart('£') }.sorted(), paid.fees.toString())
             saving.cancel()
         }
 

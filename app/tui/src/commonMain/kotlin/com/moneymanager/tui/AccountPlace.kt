@@ -72,7 +72,10 @@ internal fun AccountPlace(
                                 month = line.month
                                 add(heading(month))
                             }
-                            val about = listOf(line.name, line.about, line.note).filter(String::isNotEmpty).joinToString(" · ")
+                            val about =
+                                (listOf(line.name, line.about) + (line.amountFees.flatten() + line.fees).map { "Fee $it" })
+                                    .filter(String::isNotEmpty)
+                                    .joinToString(" · ")
                             val amounts = line.amounts.joinToString("  ") + "  " + line.after.padStart(AFTER_WIDTH)
                             add(
                                 Line(

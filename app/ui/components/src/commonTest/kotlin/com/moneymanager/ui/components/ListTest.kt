@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import com.moneymanager.presenter.parts.Figure
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -83,5 +84,27 @@ class ListTest {
             onNodeWithText("Try again").performClick()
 
             assertEquals(1, tried)
+        }
+
+    @Test
+    fun a_fee_is_said_under_its_amount_and_the_others_together() =
+        runComposeUiTest {
+            setContent {
+                MoneyTheme {
+                    ListRow(
+                        "Conversion",
+                        amounts = listOf(Figure("-3", "NEXO"), Figure("+1", "BNB")),
+                        amountFees = listOf(listOf(Figure("0.01", "BNB"))),
+                        fees = listOf(Figure("0.02", "BNB"), Figure("0.03", "BNB")),
+                    )
+                    ListRow("Transfer", fees = listOf(Figure("0.25", "GBP")))
+                }
+            }
+
+            onNodeWithText("Fee 0.01 BNB", useUnmergedTree = true).assertIsDisplayed()
+            onNodeWithText("Fees", useUnmergedTree = true).assertIsDisplayed()
+            onNodeWithText("0.02 BNB", useUnmergedTree = true).assertIsDisplayed()
+            onNodeWithText("0.03 BNB", useUnmergedTree = true).assertIsDisplayed()
+            onNodeWithText("Fee 0.25 GBP", useUnmergedTree = true).assertIsDisplayed()
         }
 }
