@@ -288,10 +288,7 @@ private suspend fun LedgerDatabase.saveRecognisedEntity(
             .distinct()
             .sorted()
             .firstOrNull { it !in assigned && it in existing }
-    val chosen =
-        previous?.let { preferredNames[it] }?.let { preferred ->
-            group.reports.flatMap { it.names }.firstOrNull { nameKey(it) == preferred }
-        }
+    val chosen = previous?.let { preferredNames[it] }?.let(group::chosenName)
     val name =
         chosen ?: if (group.forced != null && group.reports.none { it.own || it.typed }) {
             existing[group.forced] ?: group.displayName()

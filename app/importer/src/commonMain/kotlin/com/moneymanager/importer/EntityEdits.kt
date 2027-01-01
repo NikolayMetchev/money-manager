@@ -187,11 +187,22 @@ suspend fun LedgerDatabase.renameEntity(
     }
     entityEdit(at) { change ->
         val kind = kindOf(entity)
+        val key = nameKey(trimmed)
         withdrawRefusal(entity, kind, TypedFact.Name(trimmed), change)
-        typeFacts(entity, kind, confirmed(entity) + TypedFact.Name(trimmed), change, at)
-        entityDecision(change) { this.write.decisionsQueries.chooseEntityName(it, entity, nameKey(trimmed)) }
+        // A new spelling of a name takes the place of what was typed before, which would count as typed already.
+        forgetTypedName(entity, key)
+        val kept = confirmed(entity).filterNot { it is TypedFact.Name && nameKey(it.name) == key }
+        typeFacts(entity, kind, kept + TypedFact.Name(trimmed), change, at)
+        entityDecision(change) { this.write.decisionsQueries.chooseEntityName(it, entity, key) }
     }
     return true
+}
+
+private suspend fun LedgerDatabase.forgetTypedName(
+    entity: Long,
+    key: String,
+) {
+    for (fact in read.entitiesQueries.typedNameFacts(entity, key).awaitAsList()) write.entitiesQueries.deleteEntityFact(fact)
 }
 
 /**
@@ -343,13 +354,18 @@ internal suspend fun LedgerDatabase.kindOf(entity: Long): EntityKind =
             .awaitAsOne(),
     )
 
-/** The names and identifiers that the entity has now, which an edit saves as typed. Of a fee account, the name the app gave it. */
+/**
+ * The names and identifiers that the entity has now, which an edit saves as typed. Of a fee account, the name the app gave it.
+ * A name spelt several ways is saved as it is shown, so that confirming it doesn't rename the entity.
+ */
 private suspend fun LedgerDatabase.confirmed(entity: Long): List<TypedFact> {
     val queries = read.entitiesQueries
+    val shown = queries.entityName(entity).awaitAsOne()
     val names =
         queries
             .namesOf(entity)
             .awaitAsList()
+            .sortedByDescending { it.name == shown }
             .distinctBy { it.name_key }
             .map { TypedFact.Name(it.name) }
             .ifEmpty { queries.givenFeeAccountName(entity).awaitAsList().map { TypedFact.Name(it) } }

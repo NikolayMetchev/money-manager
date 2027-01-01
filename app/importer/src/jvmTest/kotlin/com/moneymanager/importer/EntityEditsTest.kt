@@ -39,6 +39,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 class EntityEditsTest {
     @Test
@@ -61,6 +63,31 @@ class EntityEditsTest {
                 listOf("ADDED Holiday fund", "REMOVED Holiday fund", "ADDED Holidays"),
                 database.shownNames(account),
             )
+        }
+
+    @Test
+    fun `adding an owner keeps the spelling of the shown name`() =
+        edits { database ->
+            database.import(statement("Old", payment("COINBASE", "Shop", "-10")))
+            database.import(statement("New", payment("Coinbase", "Cafe", "-5"), producedAt = TIME.time + 1.minutes))
+            val account = database.accountNamed("coinbase")
+            assertEquals("Coinbase", database.entityDetails(account).name)
+            val person = database.createEntity(EntityKind.PERSON, "Jo", TIME)
+            database.addEntityFacts(account, listOf(TypedFact.Owner(person)), TIME)
+            assertEquals("Coinbase", database.entityDetails(account).name)
+            assertEquals(listOf("ADDED COINBASE", "REMOVED COINBASE", "ADDED Coinbase"), database.shownNames(account))
+        }
+
+    @Test
+    fun `a rename that only changes capitals takes effect both ways`() =
+        edits { database ->
+            database.import(statement("Bank", payment("COINBASE", "Shop", "-10")))
+            val account = database.accountNamed("coinbase")
+            listOf("Coinbase", "COINBASE", "Coinbase").forEachIndexed { index, name ->
+                val at = TIME.copy(time = TIME.time + (index + 1).minutes)
+                assertTrue(database.renameEntity(account, name, at))
+                assertEquals(name, database.entityDetails(account).name)
+            }
         }
 
     @Test
@@ -405,12 +432,13 @@ class EntityEditsTest {
     private fun statement(
         source: String,
         vararg records: ImportRecord,
+        producedAt: Instant = TIME.time,
     ): FileBatch {
         val rows = records.flatMap { it.lines.flatMap { line -> line.rows } }.distinct().associateWith { listOf("row") }
         return FileBatch(
             "$source.csv",
             rows,
-            ImportBatch(SourceKey(source), producedAt = TIME.time, reading = Reading(source), records = records.toList()),
+            ImportBatch(SourceKey(source), producedAt = producedAt, reading = Reading(source), records = records.toList()),
             source.encodeToByteArray(),
         )
     }
