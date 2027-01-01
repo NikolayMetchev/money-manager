@@ -16,7 +16,7 @@ import com.moneymanager.tasks.step
  * other questions about them, so that a database is worked out again, once, by the first version that has it (history.md,
  * "When the app improves").
  */
-const val MATCHING_RULES: Int = 7
+const val MATCHING_RULES: Int = 8
 
 /** What opening a database for writing finds. */
 sealed interface RulesOpening {

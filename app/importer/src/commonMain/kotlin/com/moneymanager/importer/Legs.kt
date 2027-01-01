@@ -16,6 +16,8 @@ import com.moneymanager.observationmatcher.decimals
 import com.moneymanager.observationmatcher.partialSweepOf
 import com.moneymanager.observationmatcher.plain
 import com.moneymanager.observationmatcher.sameAmountAs
+import com.moneymanager.observationmatcher.sweepCreditsRoundedAlike
+import com.moneymanager.observationmatcher.tradeDebits
 import kotlin.time.Instant
 
 /** A leg worked out from a group of records, and the lines that support it. */
@@ -369,8 +371,9 @@ private fun Record.claimed(): Map<String, BigDecimal> =
 
 /**
  * The legs of one account and asset. One source's lines are each a leg. Sources whose totals agree, at the decimals both
- * give, are one movement: the line the others add up to, or their sum if it was rounded. Otherwise the newest source
- * wins, and null means sources produced at the same moment disagree.
+ * give, are one movement: the line the others add up to, or their sum if it was rounded. Otherwise a sweep's credit stated
+ * outright beats one worked out with a fee that differs only by rounding, and else the newest source wins. Null means
+ * sources produced at the same moment disagree.
  */
 private fun legsFor(
     entries: List<Entry>,
@@ -390,6 +393,9 @@ private fun legsFor(
     val totals = bySource.mapValues { [_, values] -> values.map { it.movement.amount }.total() }
     val agree = totals.values.all { first -> totals.values.all { agreeAtCommonDecimals(first, it) } }
     val newestFirst = bySource.values.sortedWith(compareBy(age) { it.last().record }).reversed()
+    // Before agreement: a stated figure that ends in a zero it doesn't write looks less precise than one worked out.
+    val stated = statedSweepCredit(newestFirst)
+    if (stated != null) return assign(stated, entries)
     if (agree) {
         val chosen = newestFirst.minBy { it.size }
         if (chosen.size == 1) {
@@ -412,6 +418,23 @@ private fun legsFor(
     if (rivals > 1 && setAsideOnTie) return null
     return assign(newest, entries)
 }
+
+/**
+ * What a sweep received, as the newest source that states it outright says, when every other source either says the same or
+ * charges a fee to it and differs only by rounding, and at least one does. Such a source worked its figure out from amounts that were each rounded
+ * by themselves, so it can be a last digit or two away from what arrived.
+ */
+private fun statedSweepCredit(newestFirst: List<List<Entry>>): List<Entry>? {
+    val [workedOut, stated] = newestFirst.map { it.singleOrNull() ?: return null }.partition { it.chargedAFee() }
+    val chosen = stated.firstOrNull()?.takeIf { workedOut.isNotEmpty() } ?: return null
+    val amount = chosen.movement.amount
+    val explained =
+        stated.all { it.movement.amount.compareTo(amount) == 0 } &&
+            workedOut.all { sweepCreditsRoundedAlike(amount, it.movement.amount, it.record.tradeDebits().size) }
+    return if (explained) listOf(chosen) else null
+}
+
+private fun Entry.chargedAFee(): Boolean = line != null && record.lines.any { fee -> fee.feeOf?.let(record.lines::getOrNull) === line }
 
 /** The chosen source's entries become the legs, and every other entry is kept on the leg nearest its amount. */
 private fun assign(
