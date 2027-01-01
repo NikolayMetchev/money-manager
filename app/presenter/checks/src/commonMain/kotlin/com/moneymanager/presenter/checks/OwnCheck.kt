@@ -11,6 +11,8 @@ import com.moneymanager.presenter.why.SourcePlaceRef
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** One problem as the page lists it: what kind it is, the row it is about, and what shows that row if anything does. */
 data class OwnProblem(
@@ -31,20 +33,35 @@ data class OwnFindings(
 
 /**
  * The app's check of itself. It only reads and mends nothing, and it is only seen when it finds something.
- * [check] is `Ledger.ownCheck`.
+ * [check] runs the full audit. [startupCheck] may use a cheaper check when opening a database.
  */
 class OwnCheck(
     /** Hears how many it found, each time that it ran. */
     private val ran: (found: Int) -> Unit = {},
+    private val startupCheck: (suspend () -> List<IntegrityProblem>)? = null,
     private val check: suspend () -> List<IntegrityProblem>,
 ) {
     private val state = MutableStateFlow<OwnFindings?>(null)
+    private val mutex = Mutex()
+    private var ranFullCheck = false
 
     /** Null while it hasn't been run, or found nothing. */
     val found: StateFlow<OwnFindings?> = state.asStateFlow()
 
     suspend fun run() {
-        val problems = check()
+        mutex.withLock {
+            publish(check())
+            ranFullCheck = true
+        }
+    }
+
+    suspend fun runAtStartup() {
+        mutex.withLock {
+            if (!ranFullCheck) publish((startupCheck ?: check)())
+        }
+    }
+
+    private fun publish(problems: List<IntegrityProblem>) {
         state.value = if (problems.isEmpty()) null else findingsOf(problems)
         ran(problems.size)
     }

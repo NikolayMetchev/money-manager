@@ -1,5 +1,11 @@
 -- These invariants involve more than one row. Foreign keys and column CHECKs cover the remaining local rules.
 logicalIssues:
+-- The figure tables are sparse. Read their keys once instead of probing all three tables for every line.
+WITH figures(record_line_id) AS (
+    SELECT record_line_id FROM stated_balance
+    UNION ALL SELECT record_line_id FROM stated_worth
+    UNION ALL SELECT record_line_id FROM stated_total
+)
 SELECT 'File has no preserved content' AS problem, 'SOURCE' AS about, source_file.source_id AS object_id
 FROM source_file WHERE NOT EXISTS (SELECT 1 FROM file_blob WHERE file_blob.source_id = source_file.source_id)
 UNION ALL
@@ -98,10 +104,15 @@ SELECT 'Import folder relative path contains backslashes', 'OTHER', import_folde
 FROM import_folder_file WHERE instr(path, char(92)) > 0
 UNION ALL
 SELECT 'Stated-line standing and figure type disagree', 'LINE', record_line.id FROM record_line
-WHERE (CASE WHEN EXISTS (SELECT 1 FROM stated_balance WHERE stated_balance.record_line_id = record_line.id) THEN 1 ELSE 0 END
-    + CASE WHEN EXISTS (SELECT 1 FROM stated_worth WHERE stated_worth.record_line_id = record_line.id) THEN 1 ELSE 0 END
-    + CASE WHEN EXISTS (SELECT 1 FROM stated_total WHERE stated_total.record_line_id = record_line.id) THEN 1 ELSE 0 END)
-    <> CASE WHEN record_line.standing = 'STATED' THEN 1 ELSE 0 END
+WHERE record_line.standing = 'STATED'
+AND NOT EXISTS (SELECT 1 FROM stated_balance WHERE stated_balance.record_line_id = record_line.id)
+AND NOT EXISTS (SELECT 1 FROM stated_worth WHERE stated_worth.record_line_id = record_line.id)
+AND NOT EXISTS (SELECT 1 FROM stated_total WHERE stated_total.record_line_id = record_line.id)
+UNION ALL
+SELECT 'Stated-line standing and figure type disagree', 'LINE', record_line.id
+FROM figures CROSS JOIN record_line ON record_line.id = figures.record_line_id
+GROUP BY record_line.id, record_line.standing
+HAVING record_line.standing <> 'STATED' OR COUNT(*) > 1
 UNION ALL
 SELECT 'A stated line supports a leg', 'LINE', record_line.id
 FROM record_line JOIN record_line_match ON record_line_match.line_id = record_line.id WHERE record_line.standing = 'STATED'

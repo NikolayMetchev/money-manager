@@ -7,9 +7,47 @@ import com.moneymanager.database.writer.write
 import com.moneymanager.test.database.insertTestChange
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class IntegrityTest {
+    @Test
+    fun `each line with the wrong number of stated figures is reported once`() =
+        runTest {
+            JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).use { driver ->
+                MoneyManagerDatabase.Schema.create(driver).await()
+                // Simulate damage to data that would be rejected during an ordinary import.
+                driver.execute(null, "DROP TRIGGER stated_balance_standing", 0)
+                driver.execute(null, "DROP TRIGGER stated_worth_standing", 0)
+                driver.execute(null, "DROP TRIGGER stated_total_standing", 0)
+                val database = LedgerDatabase(driver)
+                val ledger = database.write.ledgerQueries
+                val figures = database.write.reconciliationQueries
+                val reads = database.read.ledgerQueries
+                ledger.insertSource("2026-12-01T00:00:00Z")
+                val source = reads.lastId().awaitAsOne()
+                ledger.insertRecord(source, "2026-12-01", "")
+                val record = reads.lastId().awaitAsOne()
+                val expected = mutableListOf<Long>()
+                for (standing in listOf("OWN", "STATED")) {
+                    for (count in 0..3) {
+                        val position = count.toLong() + if (standing == "OWN") 0L else 4L
+                        ledger.insertLine(record, source, position, standing, "Bank", "GBP", "1")
+                        val line = reads.lastId().awaitAsOne()
+                        if (count >= 1) figures.saveStatedBalance(line, 0)
+                        if (count >= 2) figures.saveStatedWorth(line, 0)
+                        if (count >= 3) figures.saveStatedTotal(line, "Bank", "Gross", 0, 0)
+                        if (count != if (standing == "STATED") 1 else 0) expected.add(line)
+                    }
+                }
+                val found = database.integrityFindings().filter { it.kind == "Stated-line standing and figure type disagree" }
+                assertEquals(
+                    expected.map { IntegrityProblem("Stated-line standing and figure type disagree", ProblemAbout.LINE, it) },
+                    found,
+                )
+            }
+        }
+
     @Test
     fun `the assembled schema has no invalid foreign keys or logical violations when empty`() =
         runTest {
