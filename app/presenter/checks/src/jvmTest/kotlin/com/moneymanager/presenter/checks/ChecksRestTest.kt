@@ -39,6 +39,26 @@ private val OTHER =
     )
 
 class ChecksRestTest {
+    @Test
+    fun `startup findings give way to the full check`() =
+        runTest {
+            val logical = IntegrityProblem("Logical problem", ProblemAbout.LINE, 1)
+            val foreignKey = IntegrityProblem("Foreign key problem", ProblemAbout.OTHER)
+            val counts = mutableListOf<Int>()
+            val check =
+                OwnCheck(
+                    ran = { counts.add(it) },
+                    startupCheck = { listOf(logical) },
+                ) { listOf(logical, foreignKey) }
+
+            check.runAtStartup()
+            assertEquals(listOf(logical.kind), assertNotNull(check.found.value).problems.map { it.kind })
+            check.run()
+            check.runAtStartup()
+            assertEquals(listOf(logical.kind, foreignKey.kind), assertNotNull(check.found.value).problems.map { it.kind })
+            assertEquals(listOf(1, 2), counts)
+        }
+
     private suspend fun ChecksPages.balancePage(): BalancePage {
         val line =
             balances(emptySet())

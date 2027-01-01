@@ -127,7 +127,7 @@ class Session internal constructor(
     internal val people = pages.people::people
 
     init {
-        app.scope.launch(ioDispatcher) { pages.ownCheck.run() }
+        app.scope.launch(ioDispatcher) { pages.ownCheck.runAtStartup() }
     }
 
     /** Sees whether the wizard has to come first, which is not where the copy in the cloud is ahead of this one. */

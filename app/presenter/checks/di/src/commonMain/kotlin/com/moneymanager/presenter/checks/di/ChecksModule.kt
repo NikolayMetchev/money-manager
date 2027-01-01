@@ -1,6 +1,7 @@
 package com.moneymanager.presenter.checks.di
 
 import com.moneymanager.database.Ledger
+import com.moneymanager.database.integrityFindings
 import com.moneymanager.database.ownCheck
 import com.moneymanager.di.params.DatabaseParams
 import com.moneymanager.di.scope.DatabaseScope
@@ -33,8 +34,12 @@ object ChecksModule {
         memory: Memory,
         today: () -> LocalDate,
     ): OwnCheck =
-        OwnCheck(ran = { found ->
-            memory.rememberCheck(today(), found)
-            params.onOwnCheck(found)
-        }) { params.ledger.ownCheck() }
+        OwnCheck(
+            ran = { found ->
+                memory.rememberCheck(today(), found)
+                params.onOwnCheck(found)
+            },
+            // The SQLite foreign-key scan traverses the whole ledger and competes with opening reads.
+            startupCheck = { params.ledger.database.integrityFindings() },
+        ) { params.ledger.ownCheck() }
 }
