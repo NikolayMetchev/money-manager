@@ -186,10 +186,22 @@ fun Window.sentence(plan: RequestPlan): String {
 fun Paging.sentence(): String {
     val many = size?.let { ", $it at a time" }.orEmpty()
     return when (kind) {
-        PagingKind.OFFSET -> "Asks for the next page with $send, counted in ${if (pages) "pages" else "items"}$many."
-        PagingKind.TOKEN -> "Asks for the next page with $send, taken from ${read ?: "the answer"}$many, while the answer gives one."
-        PagingKind.LAST -> "Asks for the items after the last with $send, taken from its ${read ?: "id"}$many."
-        PagingKind.OLDEST -> "Asks for older items with $send, the oldest ${read ?: "time"} so far$many, until a page is empty."
+        PagingKind.OFFSET -> {
+            "Asks for the next page with $send, counted in ${if (pages) "pages" else "items"}$many."
+        }
+
+        PagingKind.TOKEN -> {
+            "Asks for the next page with $send, taken from ${read ?: "the answer"}$many, while the answer gives one."
+        }
+
+        PagingKind.LAST -> {
+            val later = if (resume) " A later download goes on from there." else ""
+            "Asks for the items after the last with $send, taken from its ${read ?: "id"}$many.$later"
+        }
+
+        PagingKind.OLDEST -> {
+            "Asks for older items with $send, the oldest ${read ?: "time"} so far$many, until a page is empty."
+        }
     }
 }
 

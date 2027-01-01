@@ -252,6 +252,11 @@ data class Request(
     val window: Window? = null,
     /** Each holds if the request worked, for servers that report an error in a normal response. */
     val ok: List<Condition> = emptyList(),
+    /**
+     * Each holds if what is asked about will get nothing new, such as a pair no longer traded. It is asked once while so,
+     * which brings what was added before, and then not again.
+     */
+    val closed: List<Condition> = emptyList(),
     /** Whether to store its responses. Not for long lists that are the same for everybody. */
     val keep: Boolean = true,
     /** Whether it is signed: not for a list the server gives everybody, which refuses what it doesn't expect. */
@@ -286,6 +291,11 @@ data class Paging(
     val add: Long = 0,
     /** For the oldest item: [read] is its time, in one of these formats. */
     val formats: List<String> = emptyList(),
+    /**
+     * For the last item: a later download starts after the last item of the answers already added, not from the start. Only
+     * for a list that gains items at its end alone and never changes the ones it has.
+     */
+    val resume: Boolean = false,
 )
 
 @Serializable

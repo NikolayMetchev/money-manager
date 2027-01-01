@@ -134,6 +134,73 @@ class DownloadTest {
         }
 
     @Test
+    fun `a later download goes on after the last id of each question`() =
+        runTest {
+            val strategy =
+                apiStrategy(
+                    """[
+                      { "name": "pairs", "path": "/pairs", "items": "items", "rules": $FETCH_ONLY },
+                      { "name": "trades", "for": "pairs", "path": "/trades", "query": { "symbol": "{@pairs.symbol}", "fromId": "0" },
+                        "items": "items", "rules": $FETCH_ONLY,
+                        "paging": { "kind": "last", "send": "fromId", "read": "id", "add": 1, "size": 2,
+                                    "sizeParameter": "limit", "resume": true } }
+                    ]""",
+                )
+
+            fun server(trades: (String?) -> String) =
+                FakeServer { call, _ ->
+                    if (call.url.endsWith("/pairs")) {
+                        ok(items("""{ "symbol": "A" }""", """{ "symbol": "B" }"""))
+                    } else {
+                        ok(trades(call.parameter("symbol").takeIf { call.parameter("fromId") == "0" }))
+                    }
+                }
+            val first = server { symbol -> if (symbol == "A") items("""{ "id": 7 }""") else items() }
+            val added = downloader(strategy, first, now).download().exchanges
+            val later = server { items() }
+            val full = server { items() }
+
+            downloader(strategy, later, now).download(added = added)
+            downloader(strategy, full, now).download(added = added, full = true)
+
+            assertEquals(listOf("8", "0"), later.calls.drop(1).map { it.parameter("fromId") })
+            assertEquals(listOf("0", "0"), full.calls.drop(1).map { it.parameter("fromId") })
+        }
+
+    @Test
+    fun `what is closed is asked once more and then not again`() =
+        runTest {
+            val strategy =
+                apiStrategy(
+                    """[
+                      { "name": "pairs", "path": "/pairs", "items": "items", "rules": $FETCH_ONLY },
+                      { "name": "trades", "for": "pairs", "path": "/trades", "query": { "symbol": "{@pairs.symbol}" },
+                        "closed": [{ "value": "{@pairs.status}", "is": "BREAK" }], "items": "items", "rules": $FETCH_ONLY }
+                    ]""",
+                )
+            var coverage = emptyMap<String, Instant>()
+
+            suspend fun asked(
+                status: String,
+                at: Instant,
+            ): Int {
+                val server =
+                    FakeServer { call, _ ->
+                        if (call.url.endsWith("/pairs")) ok(items("""{ "symbol": "A", "status": "$status" }""")) else ok(items())
+                    }
+                coverage = coverage + downloader(strategy, server, at).download(coverage = coverage).coverage
+                return server.calls.size - 1
+            }
+
+            assertEquals(1, asked("TRADING", now))
+            assertEquals(1, asked("BREAK", now + 1.days))
+            assertEquals(0, asked("BREAK", now + 2.days))
+            assertEquals(1, asked("TRADING", now + 3.days))
+            assertEquals(1, asked("BREAK", now + 4.days))
+            assertEquals(0, asked("BREAK", now + 5.days))
+        }
+
+    @Test
     fun `a window the server won't answer is passed over and a failed one stops the walk`() =
         runTest {
             val strategy =
