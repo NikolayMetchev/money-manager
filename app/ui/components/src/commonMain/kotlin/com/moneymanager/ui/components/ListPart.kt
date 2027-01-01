@@ -306,7 +306,7 @@ fun ListRow(
 
 /** Each fee is its own text: one text of them all is as wide as the row, and leaves the name no room. */
 @Composable
-private fun ColumnScope.Fees(fees: List<Figure>) {
+private fun Fees(fees: List<Figure>) {
     fees.singleOrNull()?.let {
         Words("Fee $it", style = Theme.type.small, color = Theme.colours.quiet)
         return
