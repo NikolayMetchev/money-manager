@@ -38,10 +38,11 @@ private val BINANCE_FEE =
  *
  * `Operation` says who the other side is. Earn, staking, the vault, Launchpool, Launchpad, distributions, commission,
  * liquidity farming and dual savings are each an account of Binance's; a deposit or a withdrawal never says from or to
- * whom, so it is left for a record that does. A trade is a row for each coin of each fill and for its fee, all in the
- * same second: one record, whose lines of one coin add up. A sweep of small balances into BNB debits each coin and credits
- * BNB, a second or so apart, and is one trade with a line for each coin. A withdrawal whose fee is included says what
- * left, but not what the fee was.
+ * whom, so it is left for a record that does. Dual Savings can pay back another coin than was put in, and its
+ * settlement row says only what it paid, so that row is half of an exchange that a person completes. A trade is a row
+ * for each coin of each fill and for its fee, all in the same second: one record, whose lines of one coin add up. A
+ * sweep of small balances into BNB debits each coin and credits BNB, a second or so apart, and is one trade with a line
+ * for each coin. A withdrawal whose fee is included says what left, but not what the fee was.
  */
 internal val BINANCE_CSV: Strategy
     get() =
@@ -127,6 +128,15 @@ internal val BINANCE_CSV: Strategy
                         then = Then(gaps = listOf(GapPart(name = "Withdrawal fee", kind = GapKindPart.PART))),
                     ),
                     Rule(
+                        name = "What Dual Savings paid, which never says for how much of which coin",
+                        conditions = listOf(Condition(value = text("{Operation}"), matches = "^Dual Savings Settlement$")),
+                        then =
+                            Then(
+                                lines = mapOf("own" to LinePart(exchanged = true)),
+                                gaps = listOf(GapPart(name = "What went into Dual Savings for it", kind = GapKindPart.PART)),
+                            ),
+                    ),
+                    Rule(
                         name = "Binance's own products",
                         conditions =
                             listOf(
@@ -134,7 +144,8 @@ internal val BINANCE_CSV: Strategy
                                     value = text("{Operation}"),
                                     matches =
                                         "^(?:Buy|Sell|Transaction .+|Binance Convert|Small Assets " +
-                                            "Exchange BNB.*|Fee|Deposit|Withdraw|Fiat Deposit|Fiat Withdrawal)$",
+                                            "Exchange BNB.*|Fee|Deposit|Withdraw|Fiat Deposit|Fiat Withdrawal|" +
+                                            "Dual Savings Settlement)$",
                                     not = true,
                                 ),
                             ),
@@ -202,7 +213,7 @@ internal val BINANCE_CSV: Strategy
                                                                                 gives = text("Binance Liquid Swap"),
                                                                             ),
                                                                             Case(
-                                                                                matches = "^Dual Savings (?:Purchase|Settlement)$",
+                                                                                matches = "^Dual Savings Purchase$",
                                                                                 gives = text("Binance Dual Savings"),
                                                                             ),
                                                                         ),
