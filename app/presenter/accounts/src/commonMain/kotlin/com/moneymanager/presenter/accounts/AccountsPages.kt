@@ -22,6 +22,7 @@ import com.moneymanager.importer.suggestions
 import com.moneymanager.presenter.parts.Preview
 import com.moneymanager.presenter.parts.SaveOutcome
 import com.moneymanager.presenter.todo.ToDoPages
+import com.moneymanager.presenter.transactions.newPayment
 import com.moneymanager.query.AccountsQueries
 import com.moneymanager.query.CheckQueries
 import com.moneymanager.query.DetailQueries
@@ -31,6 +32,7 @@ import com.moneymanager.query.TransactionQueries
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.atStartOfDayIn
 
 /** One account to choose, as it is named. */
@@ -59,8 +61,9 @@ data class Merging(
 /** The pages of Accounts. They read through `app/query`, and hand the engine one request for each action. */
 class AccountsPages(
     ledger: Ledger,
-    private val today: () -> LocalDate,
+    internal val today: () -> LocalDate,
     internal val stamp: () -> ChangeStamp,
+    internal val zone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ) {
     val database = ledger.database
     internal val accounts = database.repositories.accounts
@@ -328,3 +331,22 @@ suspend fun AccountsPages.reviewOwner(
     account: Long,
     fact: TypedFact,
 ): Change = saving.review(ImportRequest(time = stamp(), edits = listOf(Edit.AddFacts(account, listOf(fact)))))
+
+/**
+ * Prepares the payment that [account] is offered for what it held of [asset] before its first file, for the report. What
+ * is offered is read again each time, so a report that went stale never adds it twice.
+ */
+suspend fun AccountsPages.reviewOpening(
+    account: Long,
+    asset: Long?,
+): Change {
+    val offered =
+        account(account)
+            ?.verdict
+            .orEmpty()
+            .flatMap { it.remedies }
+            .filterIsInstance<Remedy.AddOpening>()
+            .firstOrNull { it.form.asset == asset }
+    val request = offered?.let { newPayment(it.form, today(), zone, stamp()) } ?: ImportRequest(time = stamp())
+    return saving.review(request)
+}

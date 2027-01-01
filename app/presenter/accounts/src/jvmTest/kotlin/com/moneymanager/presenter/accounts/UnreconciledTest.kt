@@ -96,7 +96,7 @@ class UnreconciledTest {
                         says("Bare", "7"),
                     )
                 ledger.database.applyRequest(ImportRequest(listOf(records), NOW.onTestDevice())).requireSaved()
-                val pages = AccountsPages(ledger, { LocalDate(2026, 12, 20) }) { NOW.onTestDevice() }
+                val pages = AccountsPages(ledger, { LocalDate(2026, 12, 20) }, { NOW.onTestDevice() })
                 val list = pages.list(emptySet())
                 val items = (list.groups.flatMap { it.accounts } + list.empty + list.unused + list.others).associateBy { it.name }
 

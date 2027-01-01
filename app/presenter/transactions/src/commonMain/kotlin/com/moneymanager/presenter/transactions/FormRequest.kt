@@ -138,7 +138,8 @@ private fun PaymentForm.corrections(joins: Joins): RequestDecision? {
     return if (amounts.isEmpty()) null else RequestDecision.CorrectAmounts(amounts)
 }
 
-internal fun newPayment(
+/** The request that adds the payment [form] says. */
+fun newPayment(
     form: PaymentForm,
     today: LocalDate,
     zone: TimeZone,

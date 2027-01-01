@@ -6,6 +6,7 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 # gazelle:kmp_export //app/importer
 # gazelle:kmp_export //app/query
 # gazelle:kmp_export //app/presenter/why
+# gazelle:kmp_export //app/presenter/transactions
 
 kmp_library(
     name = "accounts",
@@ -25,6 +26,7 @@ kmp_library(
     exports = [
         "//app/db/core",
         "//app/importer",
+        "//app/presenter/transactions",
         "//app/presenter/why",
         "//app/query",
     ],
@@ -38,7 +40,6 @@ kmp_library(
         "//app/presenter/core",
         "//app/presenter/parts",
         "//app/presenter/todo",
-        "//app/presenter/transactions",
         "//utils/bigdecimal",
         "//utils/coroutines",
         "//utils/dates",

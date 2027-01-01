@@ -2,6 +2,7 @@ package com.moneymanager.presenter.accounts
 
 import com.moneymanager.database.Ledger
 import com.moneymanager.domain.model.AccountIdentifier
+import com.moneymanager.importengineapi.RequestStatus
 import com.moneymanager.importengineapi.Setting
 import com.moneymanager.importengineapi.TypedFact
 import com.moneymanager.presenter.parts.Preview
@@ -47,9 +48,9 @@ class AccountsPagesTest {
             generateSampleData(database, SampleSize(size), seed = 1, now = NOW)
             var later = 0L
             val pages =
-                AccountsPages(ledger, { LocalDate(2026, 12, 20) }) {
+                AccountsPages(ledger, { LocalDate(2026, 12, 20) }, {
                     Instant.fromEpochMilliseconds(NOW.toEpochMilliseconds() + ++later).onTestDevice()
-                }
+                })
             test(ledger, pages)
         }
     }
@@ -83,7 +84,7 @@ class AccountsPagesTest {
     fun `a database with no accounts lists none`() =
         runTest {
             withTestLedger { ledger ->
-                val pages = AccountsPages(ledger, { LocalDate(2026, 12, 20) }) { NOW.onTestDevice() }
+                val pages = AccountsPages(ledger, { LocalDate(2026, 12, 20) }, { NOW.onTestDevice() })
                 assertTrue(pages.list(emptySet()).isEmpty)
             }
         }
@@ -419,7 +420,18 @@ class AccountsPagesTest {
                 type(stray)
                 val add = remedies().filterIsInstance<Remedy.AddOpening>().single()
                 assertEquals("10", add.form.amount)
-                type(add.form)
+                // Asked for twice, it is added once: the second report finds that nothing is offered any more.
+                val first = pages.reviewOpening(id, add.form.asset)
+                val second = pages.reviewOpening(id, add.form.asset)
+                assertEquals(1, first.report.transactionsMade.size)
+                assertEquals(RequestStatus.SAVED, first.confirm().status)
+                assertEquals(RequestStatus.STALE, second.confirm().status)
+                assertTrue(
+                    pages
+                        .reviewOpening(id, add.form.asset)
+                        .report.transactionsMade
+                        .isEmpty(),
+                )
                 assertTrue(remedies().none { it is Remedy.AddOpening || it is Remedy.RemoveOpening })
                 val typed =
                     pages.allPayments(id).single { it.name == "Somebody" }.transaction

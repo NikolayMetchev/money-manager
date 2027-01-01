@@ -22,6 +22,8 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
+import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.importer.applyRequest
 import com.moneymanager.presenter.accounts.AccountRef
 import com.moneymanager.presenter.accounts.AccountsPages
 import com.moneymanager.presenter.accounts.Payment
@@ -30,8 +32,12 @@ import com.moneymanager.presenter.accounts.PaymentWindow
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.parts.PageAction
+import com.moneymanager.presenter.transactions.FormAccount
+import com.moneymanager.presenter.transactions.PaymentForm
+import com.moneymanager.presenter.transactions.newPayment
 import com.moneymanager.sampledata.SampleSize
 import com.moneymanager.sampledata.generateSampleData
+import com.moneymanager.test.database.onTestDevice
 import com.moneymanager.test.di.withTestGraph
 import com.moneymanager.ui.components.LocalWriteLock
 import com.moneymanager.ui.components.PageColumn
@@ -44,6 +50,8 @@ import com.moneymanager.ui.screens.todo.ToDoScreens
 import com.moneymanager.ui.screens.why.EntityEvidence
 import com.moneymanager.ui.screens.why.WhyScreens
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -63,6 +71,8 @@ private class LeadsTo(
 }
 
 class AccountsScreensTest {
+    private lateinit var opened: LedgerDatabase
+
     private fun app(
         lock: String? = null,
         test: ComposeUiTest.(AccountsPages) -> Unit,
@@ -70,6 +80,7 @@ class AccountsScreensTest {
         runBlocking {
             withTestGraph(NOW) { database ->
                 generateSampleData(database, SampleSize(0), seed = 1, now = NOW)
+                opened = database
                 val pages = accounts
                 val evidence = EntityEvidence(why)
                 runComposeUiTest {
@@ -143,6 +154,34 @@ class AccountsScreensTest {
             waitForText("Review changes")
             press(hasText("Review changes"))
             waitForText("1 payment will change")
+            onNodeWithText("Apply").performClick()
+            waitForText("Changes applied")
+        }
+
+    @Test
+    fun `what was held before the first file is added from its report`() =
+        app { pages ->
+            val marcus = assertNotNull(runBlocking { pages.named("Marcus") })
+            runBlocking {
+                val gbp =
+                    pages
+                        .choices()
+                        .assets
+                        .first { it.name == "GBP" }
+                        .id
+                val stray =
+                    PaymentForm(date = "2026-08-01", description = "Stray")
+                        .from(FormAccount.Typed("Somebody"))
+                        .to(FormAccount.Known(marcus, "Marcus"))
+                        .amount("10")
+                        .asset(gbp)
+                opened.applyRequest(newPayment(stray, LocalDate(2026, 12, 20), TimeZone.UTC, NOW.onTestDevice()))
+            }
+            find("Marcus")
+            press(hasText("Marcus") and hasSetTextAction().not())
+            scrollTo("Add it")
+            press(hasText("Add it"))
+            waitForText("1 payment is added")
             onNodeWithText("Apply").performClick()
             waitForText("Changes applied")
         }
