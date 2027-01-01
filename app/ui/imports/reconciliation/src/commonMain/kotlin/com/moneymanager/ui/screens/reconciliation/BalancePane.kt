@@ -26,6 +26,7 @@ import com.moneymanager.presenter.core.Place
 import com.moneymanager.presenter.core.TransactionRef
 import com.moneymanager.presenter.parts.PageAction
 import com.moneymanager.presenter.parts.VerdictLine
+import com.moneymanager.presenter.parts.counted
 import com.moneymanager.presenter.transactions.AddPaymentRef
 import com.moneymanager.presenter.why.SourcePlaceRef
 import com.moneymanager.ui.components.Asking
@@ -91,7 +92,11 @@ private fun PaneScope.Balance(
             }
         }
         val words =
-            if (page.agreeingCount == 1) "1 statement balance agrees" else "${page.agreeingCount} statement balances agree"
+            when {
+                page.unreconciled -> counted(page.agreeingCount, "unreconciled statement balance")
+                page.agreeingCount == 1 -> "1 statement balance agrees"
+                else -> "${page.agreeingCount} statement balances agree"
+            }
         item("agreeing") {
             Folded(words, agreeingOpen, { agreeingOpen = it }, Modifier.padding(top = 14.dp), named = true) {}
         }

@@ -21,6 +21,7 @@ private val AGREEING =
     file(
         "bank",
         listOf(
+            record("2025-12-31", "Gift", line(CURRENT, "100", LineStanding.Own), line("Gift", "-100")),
             balance("2026-01-01", "100"),
             payment("2026-02-01", "Shop", "10"),
             balance("2026-03-01", "90"),
@@ -61,7 +62,7 @@ class BalancePagesTest {
             assertTrue(line.agrees)
             assertEquals("Agrees until 1 March 2026", line.about)
             val page = pages.only()
-            assertEquals(listOf(Standing.AGREES, Standing.UNEXPLAINED), page.verdict.map { it.standing })
+            assertEquals(listOf(Standing.AGREES), page.verdict.map { it.standing })
             assertEquals(2, page.agreeing.size)
             assertTrue(page.breaks.isEmpty())
         }
@@ -97,13 +98,12 @@ class BalancePagesTest {
                     .part.lines
                     .single()
             assertEquals("24 off", line.says)
-            assertEquals("Agrees until 31 January 2026", line.about)
+            assertEquals("Changes after 31 January 2026", line.about)
             val page = pages.only()
             assertEquals(
                 listOf(
-                    "It agrees with its statements until 31 January 2026.",
-                    "Since 28 February 2026 we have 24 GBP less than they say.",
-                    "It held 100 GBP before 1 January 2026, the first day that we know of.",
+                    "100 GBP is unreconciled, unless it held that before 1 January 2026, the first day that we know of.",
+                    "Since 28 February 2026 we have 24 GBP less than they say besides.",
                 ),
                 page.verdict.map { it.says },
             )
@@ -178,7 +178,17 @@ class BalancePagesTest {
         pages(file("bank", listOf(payment("2026-01-10", "Shop", "10"), balance("2026-02-01", "110")))) { pages, _ ->
             val page = pages.only()
             assertTrue(page.breaks.isEmpty())
-            assertEquals("It held 120 GBP before 10 January 2026, the first day that we know of.", page.verdict.last().says)
+            assertEquals(
+                "120 GBP is unreconciled, unless it held that before 10 January 2026, the first day that we know of.",
+                page.verdict.single().says,
+            )
+            assertTrue(page.unreconciled)
+            val line =
+                pages
+                    .balances(emptySet())
+                    .part.lines
+                    .single()
+            assertEquals("120 unreconciled", line.says)
         }
 
     @Test
@@ -196,6 +206,31 @@ class BalancePagesTest {
         ) { pages, _ ->
             val broken = pages.only().breaks.single()
             assertEquals("Paid Cafe, 4 GBP, is there twice", broken.findings.single().says)
+        }
+
+    @Test
+    fun `breaks that cancel are counted and said to agree again`() =
+        pages(
+            file(
+                "bank",
+                listOf(
+                    balance("2026-01-01", "0"),
+                    balance("2026-01-31", "-5"),
+                    balance("2026-02-28", "0"),
+                ),
+            ),
+        ) { pages, _ ->
+            val line =
+                pages
+                    .balances(emptySet())
+                    .part.lines
+                    .single()
+            assertEquals("2 breaks that cancel", line.says)
+            assertEquals("Agrees until 1 January 2026", line.about)
+            assertEquals(
+                listOf("It agrees with its statements until 1 January 2026.", "It agrees again since 28 February 2026."),
+                pages.only().verdict.map { it.says },
+            )
         }
 
     @Test

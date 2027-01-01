@@ -163,10 +163,18 @@ class SourcePages(
         val checks = CheckQueries(database).statementBalances().filter { it.account in accounts }
         val balances =
             checks.map { check ->
-                if (check.breaks.isEmpty()) {
-                    VerdictLine(Standing.AGREES, "The balances of ${check.account} agree")
-                } else {
-                    VerdictLine(Standing.DIFFERS, "A balance of ${check.account} doesn't agree")
+                when {
+                    check.breaks.isNotEmpty() -> {
+                        VerdictLine(Standing.DIFFERS, "A balance of ${check.account} doesn't agree")
+                    }
+
+                    check.unreconciled != null -> {
+                        VerdictLine(Standing.UNEXPLAINED, "A balance of ${check.account} is unreconciled")
+                    }
+
+                    else -> {
+                        VerdictLine(Standing.AGREES, "The balances of ${check.account} agree")
+                    }
                 }
             }
         return errors + rows + balances

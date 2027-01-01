@@ -61,7 +61,7 @@ and our balance after each. The cause is nearly always among them, or is what is
 | Our balance is higher | "We have 40.00 more than they say" |
 | It is lower | "We have 40.00 less than they say" |
 | The difference changed again later | A second break, with its own amount. One mistake is never counted twice |
-| There was already a difference at the first balance | "It held 120.00 before 3 January, the first day that we know of". That isn't a break. The way to be rid of it is an older statement |
+| There was already a difference at the first balance | "120.00 is unreconciled, unless it held that before 3 January, the first day that we know of". That isn't a break, but it isn't agreement either. It goes with an older file, or by adding what was held |
 | We have transactions after the last balance | "12 payments since then can't be checked yet" |
 
 #### From a difference to its cause

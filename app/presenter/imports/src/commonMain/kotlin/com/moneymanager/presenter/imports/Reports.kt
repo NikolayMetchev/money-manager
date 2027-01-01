@@ -81,6 +81,8 @@ enum class ReportKind(
 
 private const val MONTH_DAYS = 10
 
+private const val UNRECONCILED = "Unreconciled"
+
 /**
  * The words of a report. [report] is null when nothing would be saved. [notes] is what was left out or held back, by what
  * it is about. [saved] turns it into what was done.
@@ -134,7 +136,7 @@ fun reportView(
                     .ifEmpty { if (saved) "The changes were applied." else "Ready to apply." }
             }
 
-            0 if balances.any { it.says.isNotEmpty() } -> {
+            0 if balances.any { it.says.isNotEmpty() } && balances.none { it.says.startsWith(UNRECONCILED) } -> {
                 "All is well. Every row was read, nothing disappears, and every balance agrees."
             }
 
@@ -366,6 +368,7 @@ private class Words(
                         check == null || until == null -> ""
                         newBreak -> "Doesn't agree with the statement, $until"
                         check.breaks.isNotEmpty() -> "Still doesn't agree, as before"
+                        check.unreconciled != null -> "$UNRECONCILED with the statement, $until"
                         else -> "Agrees with the statement, $until"
                     }
                 BalanceLine(account.name, money(balance.after, code, Signs.BALANCE), says, differs = newBreak)

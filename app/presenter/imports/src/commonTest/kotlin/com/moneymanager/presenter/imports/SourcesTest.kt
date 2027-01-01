@@ -134,6 +134,33 @@ class SourcesTest {
         }
 
     @Test
+    fun `a file that does not account for what it says was held is unreconciled`() =
+        sources {
+            val file = statement("later.csv", "20261001,Interest,3.00,1003.00,Saver,10000001")
+            val view = report { runs.addFiles(listOf(file)) }
+            assertTrue(
+                view.balances
+                    .single()
+                    .says
+                    .startsWith("Unreconciled with the statement"),
+                view.toString(),
+            )
+            report { view.confirm.press() }
+
+            val page =
+                assertNotNull(
+                    pages.source(
+                        pages
+                            .list()
+                            .sources
+                            .single()
+                            .id,
+                    ),
+                )
+            assertTrue(page.verdict.any { it.says.endsWith("is unreconciled") }, page.verdict.toString())
+        }
+
+    @Test
     fun `not now leaves the database as it was and keeps what arrived`() =
         sources {
             val view = report { runs.addFiles(listOf(SAVINGS)) }

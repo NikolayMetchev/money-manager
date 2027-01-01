@@ -57,6 +57,7 @@ internal fun holdings(
             when {
                 of.isEmpty() -> null
                 of.any { it.breaks.isNotEmpty() } -> Standing.DIFFERS
+                of.any { it.unreconciled != null } -> Standing.UNEXPLAINED
                 else -> Standing.AGREES
             }
         return Holding(amount.asset, amount.written(), standing)

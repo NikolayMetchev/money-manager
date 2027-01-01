@@ -179,6 +179,7 @@ private fun verdict(read: AccountRead): List<Said> {
                 listOf(Remedy.SeeToDo),
             )
     }
+    var opening = emptyList<Said>()
     if (entry.own) {
         for (check in checks) {
             val last = check.breaks.lastOrNull()
@@ -194,7 +195,8 @@ private fun verdict(read: AccountRead): List<Said> {
                     )
             }
         }
-        lines += openingLines(entry, checks, read.before, read.added)
+        opening = openingLines(entry, checks, read.before, read.added)
+        lines += opening
     }
     if (entry.own && entry.owners.isEmpty()) {
         lines +=
@@ -220,14 +222,26 @@ private fun verdict(read: AccountRead): List<Said> {
             )
     }
     if (entry.onlyUncounted) lines += Said(Standing.NOT_CHECKED, "Nothing counts yet: its payments didn't happen")
-    if (entry.own) lines += agreement(checks)
+    // With one asset, what is unreconciled is all there is to say, and the line about before the first payment says it.
+    val saidAlready = opening.isNotEmpty() && checks.singleOrNull()?.let { it.breaks.isEmpty() && it.unreconciled != null } == true
+    if (entry.own && !saidAlready) lines += agreement(checks, ::amount)
     return lines
 }
 
-private fun agreement(checks: List<BalanceCheck>): Said {
+private fun agreement(
+    checks: List<BalanceCheck>,
+    amount: (BigDecimal, String) -> String,
+): Said {
     if (checks.isEmpty()) return Said(Standing.NOT_CHECKED, "No statement says what it holds")
-    val good = checks.filter { it.breaks.isEmpty() }
+    val good = checks.filter { it.agrees }
+    val only = checks.singleOrNull()
+    val open = only?.takeIf { it.breaks.isEmpty() }?.unreconciled
     return when {
+        open != null -> {
+            val date = dateText(dayOf(only.points.last().time))
+            Said(Standing.UNEXPLAINED, "${amount(open.abs(), only.asset)} unreconciled with the statement of $date")
+        }
+
         checks.size > 1 -> {
             val standing = if (good.size == checks.size) Standing.AGREES else Standing.NOT_CHECKED
             Said(standing, "${good.size} of ${checks.size} assets agree with the statements")

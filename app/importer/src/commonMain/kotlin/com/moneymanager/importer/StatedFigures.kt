@@ -83,7 +83,8 @@ private suspend fun LedgerDatabase.checkAccount(
             .groupBy { it.first.recordId }
             .flatMap { [_, lines] ->
                 val time = lines.minOf { it.second }
-                (assets - lines.map { it.first.asset }.toSet()).map { StatedPoint(it, time, null, BigDecimal.ZERO) }
+                val listedBy = lines.minOf { it.first.id }
+                (assets - lines.map { it.first.asset }.toSet()).map { StatedPoint(it, time, null, BigDecimal.ZERO, listedBy) }
             }
     return assets.sorted().mapNotNull { asset ->
         val assetPoints = (points + zeros).filter { it.asset == asset }
@@ -177,6 +178,7 @@ private data class StatedPoint(
     val time: Instant,
     val line: Long?,
     val amount: BigDecimal,
+    val listedBy: Long? = null,
 )
 
 /** A stated line, with the amount a person corrected it to. */
@@ -233,7 +235,8 @@ private fun checkAsset(
         val previous = points.lastOrNull()
         val keeps = previous?.let { before -> balances.lastOrNull { (it.amount - running).compareTo(before.difference) == 0 } }
         val chosen = keeps ?: balances.minBy { (it.amount - running).abs() }
-        val point = BalancePoint(time, balances.mapNotNull { it.line }, chosen.amount, running)
+        val point =
+            BalancePoint(time, balances.mapNotNull { it.line }, chosen.amount, running, balances.firstNotNullOfOrNull { it.listedBy })
         if (previous != null) {
             val change = point.difference - previous.difference
             if (change.compareTo(BigDecimal.ZERO) !=

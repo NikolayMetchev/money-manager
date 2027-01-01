@@ -35,14 +35,37 @@ internal fun balanceLines(
                 val off = check.off
                 val says =
                     when {
-                        last == null -> ""
-                        off.sameAs(BigDecimal.ZERO) -> "${counted(check.breaks.size, "break")} that cancel"
-                        else -> "${figure(off.abs(), check.asset, decimals[check.asset] ?: 0, Signs.NONE).number} off"
+                        last == null -> {
+                            check.unreconciled
+                                ?.let { "${figure(it.abs(), check.asset, decimals[check.asset] ?: 0, Signs.NONE).number} unreconciled" }
+                                .orEmpty()
+                        }
+
+                        off.sameAs(BigDecimal.ZERO) -> {
+                            "${counted(check.breaks.size, "break")} that cancel"
+                        }
+
+                        else -> {
+                            "${figure(off.abs(), check.asset, decimals[check.asset] ?: 0, Signs.NONE).number} off"
+                        }
                     }
                 val about =
                     when (val first = check.breaks.firstOrNull()) {
-                        null -> "Agrees until ${dayText(check.points.last().time)}"
-                        else -> "Agrees until ${dayText(first.after.time)}"
+                        null -> {
+                            if (check.agrees) {
+                                "Agrees until ${dayText(check.points.last().time)}"
+                            } else {
+                                "Statement of ${dayText(check.points.last().time)}"
+                            }
+                        }
+
+                        else -> {
+                            if (check.unreconciled == null) {
+                                "Agrees until ${dayText(first.after.time)}"
+                            } else {
+                                "Changes after ${dayText(first.after.time)}"
+                            }
+                        }
                     }
                 CheckLine(check.ref, check.title, about, says)
             }.sortedWith(compareBy({ it.agrees }, { it.title.lowercase() })),
@@ -60,31 +83,35 @@ private fun verdicts(
     firstDate: String?,
     amount: (BigDecimal) -> String,
 ): List<Verdicts> {
-    val first = check.points.first()
     val last = check.points.last()
     val lines = mutableListOf<Verdicts>()
     val firstBreak = check.breaks.firstOrNull()
+    val open = check.unreconciled
+    if (open != null) {
+        val before = firstDate?.let { " before ${dayText(it)}, the first day that we know of" }.orEmpty()
+        val held = if (open < BigDecimal.ZERO) "owed" else "held"
+        lines += Verdicts(Standing.UNEXPLAINED, "${amount(open.abs())} is unreconciled, unless it $held that$before.")
+    }
     if (firstBreak == null) {
-        lines += Verdicts(Standing.AGREES, "It agrees with its statements until ${dayText(last.time)}.")
+        if (open == null) lines += Verdicts(Standing.AGREES, "It agrees with its statements until ${dayText(last.time)}.")
     } else {
-        lines += Verdicts(Standing.AGREES, "It agrees with its statements until ${dayText(firstBreak.after.time)}.")
+        if (open == null) {
+            lines += Verdicts(Standing.AGREES, "It agrees with its statements until ${dayText(firstBreak.after.time)}.")
+        }
         val off = check.off
         val since =
             if (off.sameAs(BigDecimal.ZERO)) {
-                "It agrees again since ${dayText(
+                val again = if (open == null) "It agrees again" else "The difference is back to that"
+                "$again since ${dayText(
                     check.breaks
                         .last()
                         .at.time,
                 )}."
             } else {
-                "Since ${dayText(firstBreak.at.time)} ${ours(off, amount)}."
+                val besides = if (open == null) "" else " besides"
+                "Since ${dayText(firstBreak.at.time)} ${ours(off, amount)}$besides."
             }
         lines += Verdicts(if (off.sameAs(BigDecimal.ZERO)) Standing.UNEXPLAINED else Standing.DIFFERS, since)
-    }
-    val opening = first.difference
-    if (!opening.sameAs(BigDecimal.ZERO)) {
-        val before = firstDate?.let { " before ${dayText(it)}, the first day that we know of" }.orEmpty()
-        lines += Verdicts(Standing.UNEXPLAINED, "It held ${amount(opening)}$before.")
     }
     if (unchecked > 0) {
         lines += Verdicts(Standing.NOT_CHECKED, "${counted(unchecked, "payment")} since then can't be checked yet.")
@@ -118,7 +145,7 @@ internal fun balancePage(
         StatedBalance(
             "Statement of ${dayText(point.time)}",
             written(point.stated, Signs.BALANCE),
-            point.lines.firstOrNull(),
+            point.lines.firstOrNull() ?: point.listedBy,
             point.stated.toString().takeIf { point.lines.size == 1 },
         )
 
@@ -166,6 +193,7 @@ internal fun balancePage(
             }.asReversed(),
         agreeing.take(read.shown.agreeing).map(::stated),
         agreeing.size,
+        check.unreconciled != null,
     )
 }
 

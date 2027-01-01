@@ -42,7 +42,7 @@ fun headline(parts: List<CheckPart>): String {
 data class StatedBalance(
     val title: String,
     val balance: Figure,
-    /** The line that states it, to open it at its row. Null if a list states it by leaving it out. */
+    /** The line that states it, to open it at its row: if a list states it by leaving it out, a line of that list. */
     val line: Long?,
     /** Its figure as it would be typed, if one line states it, so that a misread one can be corrected. */
     val typed: String? = null,
@@ -93,6 +93,8 @@ data class BalancePage(
     val agreeing: List<StatedBalance>,
     /** How many agree in all: a file can state a balance in every row. */
     val agreeingCount: Int,
+    /** The [agreeing] ones only keep a first difference that nothing accounts for. */
+    val unreconciled: Boolean = false,
 )
 
 /** How much of a long page of balances has been asked for. */

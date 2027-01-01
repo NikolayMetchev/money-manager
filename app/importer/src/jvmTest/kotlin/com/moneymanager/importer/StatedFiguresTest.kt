@@ -112,6 +112,8 @@ class StatedFiguresTest {
             val bitcoin = database.checkBalances("Exchange").single { it.asset == "BTC" }
             assertEquals(listOf("0", "0", "0.5"), bitcoin.points.map { it.stated.plain() })
             assertEquals(listOf("0.5"), bitcoin.breaks.map { it.change.plain() })
+            // A zero that no row states still leads to the list that leaves it out.
+            assertTrue(bitcoin.points.take(2).all { it.lines.isEmpty() && it.listedBy != null })
         }
 
     @Test

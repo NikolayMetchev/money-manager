@@ -81,7 +81,9 @@ On a phone, one comes after the other:
   prices](../database/assets.md#what-something-is-worth).
 - **The [default currency](setup.md) comes first, then other currencies, then the rest by name.** Without prices, nothing says
   which matters most. A row shows three assets, and counts the others.
-- **Under the name is its verdict:** `✓` and the date until when it agrees, `!` and what is wrong, or that no statement says.
+- **Under the name is its verdict:** `✓` and the date until when it agrees, `!` and what is wrong, "250.00 GBP unreconciled"
+  if a [first difference](../database/reconciliation.md#checking-balances) has nothing to account for it, or that no statement
+  says.
 - **An account that holds nothing and had no payment for a year** is folded at the end of its group: "4 that are empty".
 - **Shops and friends aren't in the list.** "Find an account" finds them too, by any name or number they have. They are shown
   under "Others", with what was paid there.
@@ -110,7 +112,7 @@ The drawing above has its parts:
 |---|---|---|
 | Payments that [aren't counted yet](transactions.md) | "2 payments aren't counted yet, together −97.30 GBP" | The [question](todo.md) |
 | A break in the [statement balances](../database/reconciliation.md#checking-balances) | "It agreed until 3 January. By 31 January, 50.00 GBP more has gone out than the payments here say" | "The 4 payments between", and its page in [Checks](checks.md) |
-| It [held something before](#what-it-held-before) the first payment | "It held 1,000.00 GBP before 3 January 2024, the first payment here" | "Add it" |
+| It [held something before](#what-it-held-before) the first payment | "1,000.00 GBP is unreconciled, unless it held that before 3 January 2024, the first payment here" | "Add it" |
 | Nobody is said to own it | "Whose is it? It is left out when you filter by person" | Choosing a person |
 | Another account [could be the same](../import-engine/accounts.md#order) | "Savers could be this account too: their payments keep matching" | "Merge", "They are two" |
 | All is well | "Agrees with the statement of 31 January" | That statement |
