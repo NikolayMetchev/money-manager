@@ -4,6 +4,10 @@ import com.moneymanager.dates.monthName
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.Month
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 private val MONTHS = Month.entries.map(::monthName)
 
@@ -74,6 +78,12 @@ private fun dateOf(
 
 /** A time to the minute, such as `09:14`. */
 fun timeText(time: LocalTime): String = "${time.hour.toString().padStart(2, '0')}:${time.minute.toString().padStart(2, '0')}"
+
+/** A moment where this device is, such as `2 July 2026, 19:40`. */
+fun momentText(
+    at: Instant,
+    zone: TimeZone = TimeZoneContext.System.currentTimeZone(),
+): String = at.toLocalDateTime(zone).let { "${dateText(it.date)}, ${timeText(it.time)}" }
 
 /** Reads a typed time, such as `9:14`. Null when it isn't one. */
 fun typedTime(text: String): LocalTime? {

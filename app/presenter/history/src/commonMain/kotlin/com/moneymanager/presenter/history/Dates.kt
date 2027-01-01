@@ -1,7 +1,7 @@
 package com.moneymanager.presenter.history
 
 import com.moneymanager.presenter.parts.dateText
-import com.moneymanager.presenter.parts.timeText
+import com.moneymanager.presenter.parts.momentText
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -16,7 +16,7 @@ internal fun localTime(
 ): LocalDateTime = Instant.parse(happenedAt).toLocalDateTime(zone)
 
 /** "2 July 2026, 19:40". */
-internal fun momentText(happenedAt: String): String = localTime(happenedAt).let { "${dateText(it.date)}, ${timeText(it.time)}" }
+internal fun momentText(happenedAt: String): String = momentText(Instant.parse(happenedAt))
 
 /** "2 July", with the year where it isn't that of the month above it, which it always is. */
 internal fun shortDay(date: LocalDate): String = dateText(date, withYear = false)

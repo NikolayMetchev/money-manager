@@ -507,6 +507,8 @@ SELECT source.id,
     coalesce((SELECT max(event_date) FROM transaction_record WHERE transaction_record.source_id = source.id), '') AS last_date,
     coalesce((SELECT change.happened_at FROM change_source JOIN change ON change.id = change_source.change_id
               WHERE change_source.source_id = source.id ORDER BY change.id LIMIT 1), source.produced_at) AS added_at,
+    -- When a download sent its first request. 0 for what sent none.
+    coalesce((SELECT min(requested_at) FROM api_request WHERE api_request.source_id = source.id), 0) AS started_at,
     coalesce((SELECT device.name FROM change_source JOIN change ON change.id = change_source.change_id
               JOIN device ON device.id = change.device_id
               WHERE change_source.source_id = source.id ORDER BY change.id LIMIT 1), '') AS device,

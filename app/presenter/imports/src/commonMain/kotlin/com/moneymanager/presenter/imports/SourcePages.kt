@@ -9,6 +9,7 @@ import com.moneymanager.presenter.core.ComparedEventRef
 import com.moneymanager.presenter.parts.Standing
 import com.moneymanager.presenter.parts.VerdictLine
 import com.moneymanager.presenter.parts.dateText
+import com.moneymanager.presenter.parts.momentText
 import com.moneymanager.query.ANY_SHEET
 import com.moneymanager.query.CheckQueries
 import com.moneymanager.query.PdfPlace
@@ -108,6 +109,7 @@ class SourcePages(
         val facts =
             listOfNotNull(
                 source.strategy?.let { "Read with $it" },
+                source.startedAt?.let { "Downloaded ${momentText(it)}" },
                 coveredDays(source.firstDate, source.lastDate),
                 "Added ${date(source.addedAt)}${source.device?.let { ", on $it" }.orEmpty()}"
                     .takeIf { source.state != SourceState.NOT_ADDED },
