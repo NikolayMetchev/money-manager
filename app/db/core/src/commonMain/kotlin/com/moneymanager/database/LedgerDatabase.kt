@@ -34,5 +34,11 @@ class LedgerDatabase internal constructor(
     suspend fun <T : Any> cachedRead(
         key: LedgerReadKey<T>,
         load: suspend () -> T,
+    ): T = readCache.get(key) { load() }
+
+    /** Lets a loader reuse parts of the previous committed result when the ledger mark changes. */
+    suspend fun <T : Any> cachedReadWithPrevious(
+        key: LedgerReadKey<T>,
+        load: suspend (T?) -> T,
     ): T = readCache.get(key, load)
 }

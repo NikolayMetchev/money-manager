@@ -68,7 +68,8 @@ class LedgerReadCacheTest {
                     assertEquals(oldMark, before.await())
                     assertEquals(oldMark, concurrent.await())
                     val after =
-                        database.cachedRead(readKey) {
+                        database.cachedReadWithPrevious(readKey) { previous ->
+                            assertEquals(oldMark, previous)
                             database.read.ledgerQueries
                                 .mark()
                                 .awaitAsOne()

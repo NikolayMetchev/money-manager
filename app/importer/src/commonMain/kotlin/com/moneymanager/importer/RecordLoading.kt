@@ -4,6 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.database.LedgerDatabase
+import com.moneymanager.database.LedgerReadKey
 import com.moneymanager.database.sql.read.ledger.RecordsForMatching
 import com.moneymanager.domain.model.OrderNumber
 import com.moneymanager.domain.model.SourceKey
@@ -68,7 +69,10 @@ internal class Evidence(
     val feeAccounts: Map<Long, FeeAccount>,
 )
 
-internal suspend fun LedgerDatabase.recordsForMatching(): List<Record> = loadRecords().records
+private val matchingReadKey = LedgerReadKey<LoadedRecords>()
+
+internal suspend fun LedgerDatabase.recordsForMatching(): List<Record> =
+    cachedReadWithPrevious(matchingReadKey) { before -> loadRecords(before) }.records
 
 /**
  * The records as they are now. With what was read [before], if nothing that sources said has been written since, only what

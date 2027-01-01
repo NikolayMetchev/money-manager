@@ -20,12 +20,12 @@ internal class LedgerReadCache(
 
     suspend fun <T : Any> get(
         key: LedgerReadKey<T>,
-        load: suspend () -> T,
+        load: suspend (T?) -> T,
     ): T =
         database.transactionWithResult {
             // An outer write may still change rows under the same mark or roll back.
             if (gate.hasUncommittedWrites()) {
-                load()
+                load(null)
             } else {
                 // Desktop, Android and Native SQL calls complete on the transaction thread. The browser
                 // serializes transactions in its driver, including while its worker is answering a query.
@@ -41,7 +41,7 @@ internal class LedgerReadCache(
                     if (entry?.mark == mark) {
                         entry.value
                     } else {
-                        load().also { entries[key] = Entry(mark, it) }
+                        load(entry?.value).also { entries[key] = Entry(mark, it) }
                     }
                 } finally {
                     lock.unlock()

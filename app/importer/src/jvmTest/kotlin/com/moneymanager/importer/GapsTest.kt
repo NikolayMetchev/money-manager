@@ -35,6 +35,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 
 class GapsTest {
     @Test
@@ -131,8 +132,12 @@ class GapsTest {
         ledger { database ->
             database.applyRequest(ImportRequest(listOf(interestFee()), TIME)).requireSaved()
             assertEquals(1, database.openGaps().size)
+            val first = database.recordsForMatching()
+            assertEquals(1, database.openGaps().size)
+            assertSame(first, database.recordsForMatching())
             database.applyRequest(ImportRequest(listOf(savingsStatement()), TIME)).requireSaved()
             assertEquals(emptyList(), database.openGaps())
+            assertEquals(database.loadRecords().records, database.recordsForMatching())
         }
 
     @Test
