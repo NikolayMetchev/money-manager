@@ -75,6 +75,16 @@ internal suspend fun LedgerDatabase.recordsForMatching(): List<Record> =
     cachedReadWithPrevious(matchingReadKey) { before -> loadRecords(before) }.records
 
 /**
+ * The records among [ids] that matching works on, made as matching makes them, without reading the lines and file rows of all
+ * the others.
+ */
+internal suspend fun LedgerDatabase.recordsForMatching(ids: Collection<Long>): List<Record> {
+    val evidence = evidence()
+    val source = sourceRows(mark = "", evidence.adoptions.records, only = ids)
+    return source.lines.map { [id, lines] -> record(id, lines, source, evidence) }
+}
+
+/**
  * The records as they are now. With what was read [before], if nothing that sources said has been written since, only what
  * has changed is read and made again, and a record that is as it was is the very same one.
  */
@@ -106,11 +116,14 @@ internal suspend fun LedgerDatabase.loadRecords(before: LoadedRecords? = null): 
 private suspend fun LedgerDatabase.sourceRows(
     mark: String,
     adopted: Set<Long>,
-): SourceRows =
-    SourceRows(
+    only: Collection<Long>? = null,
+): SourceRows {
+    val first = if (only == null) 0L else Long.MAX_VALUE
+    val records = only.orEmpty()
+    return SourceRows(
         mark,
         read.ledgerQueries
-            .recordsForMatching(WORKED_OUT_SET_ASIDE, adopted)
+            .recordsForMatching(WORKED_OUT_SET_ASIDE, adopted, first, records)
             .awaitAsList()
             .groupBy { it.id },
         read.matchingEvidenceQueries
@@ -125,12 +138,13 @@ private suspend fun LedgerDatabase.sourceRows(
             .awaitAsList()
             .associate { it.record_id to OrderNumber(it.name, it.number) },
         read.ledgerQueries
-            .matchingLineRows()
+            .matchingLineRows(first, records)
             .awaitAsList()
             .groupBy { it.line_id }
             // By hand until a Mappie release has Mr-Mappie/mappie#470 and #472: its mapper would not work on Wasm.
             .mapValues { [_, places] -> places.map { SourceRow(it.sheet.toInt(), it.row_number.toInt()) }.toSet() },
     )
+}
 
 private suspend fun LedgerDatabase.evidence(): Evidence {
     val calendars = matchingCalendars()

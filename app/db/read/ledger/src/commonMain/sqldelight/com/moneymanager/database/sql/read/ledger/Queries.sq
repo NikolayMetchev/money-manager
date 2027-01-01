@@ -415,39 +415,17 @@ ORDER BY import_folder_account.folder_id, import_folder_account.path;
 
 -- Why one transaction is as it is: its records as matching reads them.
 explainRecords:
-SELECT transaction_record.id, transaction_record.source_id,
-    coalesce(source_file.checksum, api_download_identity.download_key, 'typed:' || source.id) AS checksum,
-    transaction_record.event_date, transaction_record.description, source.produced_at,
-    coalesce(record_matching_window.business_days, -1) AS business_days, coalesce(record_instant.instant, '') AS instant,
-    coalesce(source_strategy.strategy, '') AS strategy, coalesce(void_record.reason, '') AS void_reason
+SELECT transaction_record.id, transaction_record.source_id
 FROM transaction_record_match
 JOIN transaction_record ON transaction_record.id = transaction_record_match.record_id
-JOIN source ON source.id = transaction_record.source_id
-LEFT JOIN source_file ON source_file.source_id = source.id
-LEFT JOIN api_download_identity ON api_download_identity.source_id = source.id
-LEFT JOIN source_strategy ON source_strategy.source_id = source.id
-LEFT JOIN record_matching_window ON record_matching_window.record_id = transaction_record.id
-LEFT JOIN record_instant ON record_instant.record_id = transaction_record.id
-LEFT JOIN void_record ON void_record.record_id = transaction_record.id
 WHERE transaction_record_match.transaction_id = ? ORDER BY transaction_record.id;
 
+-- The leg that each line of a transaction supports.
 explainLines:
-SELECT record_line.id, record_line.record_id, record_line.standing, record_line.account, record_line_account.account_id,
-    record_line.asset, record_line_asset.asset_id, record_line.amount,
-    coalesce(record_line_match.leg_id, 0) AS leg_id
+SELECT record_line_match.line_id AS id, record_line_match.leg_id
 FROM transaction_record_match
 JOIN record_line ON record_line.record_id = transaction_record_match.record_id
-LEFT JOIN record_line_account ON record_line_account.record_line_id = record_line.id
-LEFT JOIN record_line_asset ON record_line_asset.record_line_id = record_line.id
-LEFT JOIN record_line_match ON record_line_match.line_id = record_line.id
-WHERE transaction_record_match.transaction_id = ? AND record_line.standing <> 'STATED'
-ORDER BY record_line.record_id, record_line.position;
-
-explainIdentifiers:
-SELECT transaction_record_identifier.record_id, transaction_identifier_type.name, transaction_record_identifier.value AS identifier_value
-FROM transaction_record_match
-JOIN transaction_record_identifier ON transaction_record_identifier.record_id = transaction_record_match.record_id
-JOIN transaction_identifier_type ON transaction_identifier_type.id = transaction_record_identifier.type_id
+JOIN record_line_match ON record_line_match.line_id = record_line.id
 WHERE transaction_record_match.transaction_id = ?;
 
 -- The days that a source covers for an account.

@@ -49,7 +49,7 @@ class ReconciliationTest {
                 val leg = ledgerReads.lastId().awaitAsOne()
                 assertFails { ledgerWrites.matchLine(balance, leg) }
                 ledgerWrites.deleteTransaction(transaction)
-                assertTrue(ledgerReads.recordsForMatching(emptyList(), emptyList()).awaitAsList().isEmpty())
+                assertTrue(ledgerReads.recordsForMatching(emptyList(), emptyList(), 0, emptyList()).awaitAsList().isEmpty())
 
                 reconciliationWrites.insertComparison("Koinly")
                 val comparison = reconciliationReads.comparisonId("Koinly").awaitAsOne()
