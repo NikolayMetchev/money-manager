@@ -10,6 +10,7 @@ import com.moneymanager.domain.model.accounts.Identifier
 import com.moneymanager.importengineapi.BalanceCheck
 import com.moneymanager.presenter.core.PageRef
 import com.moneymanager.presenter.parts.Figure
+import com.moneymanager.presenter.parts.Signs
 import com.moneymanager.presenter.parts.Standing
 import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.presenter.parts.matchesQuery
@@ -104,7 +105,7 @@ internal fun accountList(
         val id = (entry.account.key as? AccountKey.Linked)?.id
         val every = entry.balances.ordered(defaultCurrency)
         val balances = every.filter { it.value.compareTo(BigDecimal.ZERO) != 0 }.ifEmpty { every.take(1) }
-        val verdict = id?.let { standingOf(byAccount[it].orEmpty()) }
+        val verdict = id?.let { standingOf(byAccount[it].orEmpty(), entry.balances) }
         return AccountItem(
             id?.let(::AccountRef) ?: UnidentifiedRef(entry.account.name),
             entry.account.name,
@@ -191,13 +192,36 @@ internal fun accountList(
     )
 }
 
+/** How far the first statement of [check] is from the payments, with its currency. Null if the account lists no such asset. */
+private fun amountAway(
+    check: BalanceCheck,
+    balances: List<Amount>,
+): String? {
+    val away = check.unreconciled ?: return null
+    val asset = balances.firstOrNull { it.asset.symbol == check.asset }?.asset ?: return null
+    return written(away.abs(), asset, Signs.NONE).toString()
+}
+
 /** What a row says of the statements of an account: what is wrong, else up to when they agree. Null without any. */
-private fun standingOf(checks: List<BalanceCheck>): Pair<Standing, String>? {
+private fun standingOf(
+    checks: List<BalanceCheck>,
+    balances: List<Amount>,
+): Pair<Standing, String>? {
     if (checks.isEmpty()) return null
     val broken = checks.filter { it.breaks.isNotEmpty() }
     if (broken.isNotEmpty()) {
         val says = if (checks.size == 1) "Doesn't agree with the statements" else "${broken.size} of ${checks.size} don't agree"
         return Standing.DIFFERS to says
+    }
+    val open = checks.filter { it.unreconciled != null }
+    if (open.isNotEmpty()) {
+        val says =
+            open
+                .singleOrNull()
+                ?.let { only -> amountAway(only, balances) }
+                ?.let { "$it unreconciled" }
+                ?: "${open.size} of ${checks.size} unreconciled"
+        return Standing.UNEXPLAINED to says
     }
     val newest = checks.maxOf { it.points.last().time }
     return Standing.AGREES to "Agrees to ${dateText(dayOf(newest))}"

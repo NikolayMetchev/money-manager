@@ -137,13 +137,18 @@ internal suspend fun payments(
                 val points = (check.breaks.map { it.at } + check.points.takeLast(1)).distinct()
                 points.mapNotNull { point ->
                     if (asset == null || (filter.asset != null && asset.key != filter.asset)) return@mapNotNull null
-                    val agrees = check.breaks.isEmpty()
+                    val standing =
+                        when {
+                            check.breaks.isNotEmpty() -> Standing.DIFFERS
+                            check.unreconciled != null -> Standing.UNEXPLAINED
+                            else -> Standing.AGREES
+                        }
                     val date = dayOf(point.time)
                     StatementSays(
                         date.toString(),
                         check.asset,
                         "A statement of ${dateText(date)} says it held ${written(point.stated, asset, Signs.BALANCE)}",
-                        if (agrees) Standing.AGREES else Standing.DIFFERS,
+                        standing,
                     )
                 }
             }.distinctBy { it.key }

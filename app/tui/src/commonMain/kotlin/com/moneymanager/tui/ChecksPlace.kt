@@ -234,7 +234,11 @@ internal fun BalancePlace(
                     add(Line("See the account", key = "account", open = { scope.session.open(AccountRef(account)) }))
                 }
                 page.breaks.forEach { broken -> breakLines(scope, broken, shown, ::show) }
-                if (page.agreeingCount > 0) add(heading("Agreeing statements (${page.agreeingCount})"))
+                if (page.agreeingCount >
+                    0
+                ) {
+                    add(heading("${if (page.unreconciled) "Unreconciled" else "Agreeing"} statements (${page.agreeingCount})"))
+                }
                 page.agreeing.forEach { statedLine(scope, "agreeing", it) }
                 val left = page.agreeingCount - page.agreeing.size
                 if (left > 0) {

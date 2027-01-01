@@ -48,7 +48,7 @@ internal fun openingLines(
                 listOf(Remedy.RemoveOpening(typed.source)),
             )
         }
-        val held = if (opening < BigDecimal.ZERO) "It owed $amount" else "It held $amount"
+        val held = if (opening < BigDecimal.ZERO) "it owed that" else "it held that"
         val other = before?.let { FormAccount.Known(it, BEFORE_FIRST_FILE) } ?: FormAccount.Typed(BEFORE_FIRST_FILE)
         val own = FormAccount.Known(account, entry.account.name)
         val into = opening > BigDecimal.ZERO
@@ -60,7 +60,7 @@ internal fun openingLines(
                 .asset((asset.key as? AssetKey.Linked)?.id)
         Said(
             Standing.UNEXPLAINED,
-            "$held before ${dayText(first.toString())}, the first payment here",
+            "$amount is unreconciled, unless $held before ${dayText(first.toString())}, the first payment here",
             listOf(Remedy.AddOpening(form)),
         )
     }

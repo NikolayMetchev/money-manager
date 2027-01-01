@@ -254,7 +254,10 @@ April.
 Our balance at each stated time is the sum of the account's legs until then. If a record has both a movement and a balance,
 its leg is counted at the balance's time, as some banks date a payment when it was made and count it when it settled.
 
-- **The first difference is the opening balance:** what the account held before our first record. It isn't an error.
+- **The first difference is the opening balance:** what the account held before our first record. It isn't a break.
+- **An opening balance is unreconciled until a payment accounts for it.** It could as well be money counted twice, and an
+  account with one statement has nothing else to compare. So it never shows as agreeing. A person accounts for it by adding
+  what was held before the first file.
 - **A later change in the difference is a break.** Something between the two balances is missing, extra or wrong. One
   mistake gives one break, not one for every balance after it.
 - **What a complete list leaves out is zero.** Some exchanges don't list a coin that was sold. The strategy can't say so about
