@@ -14,6 +14,7 @@ import com.moneymanager.importengineapi.TypedRecord
 import com.moneymanager.importer.applyRequest
 import com.moneymanager.importer.requireSaved
 import com.moneymanager.importer.saveImportStrategy
+import com.moneymanager.presenter.parts.momentText
 import com.moneymanager.query.CoveredAccount
 import com.moneymanager.query.CoveringSource
 import com.moneymanager.query.SourceCoverage
@@ -506,6 +507,11 @@ class CoverageOfDatabaseTest {
             assertEquals(date("2026-05-02"), row.stretches.single().from)
             assertEquals(download.reaches, row.stretches.single().to)
             assertEquals("Bank", row.download)
+
+            val listed = pages.list()
+            val started = assertNotNull(listed.sources.single().startedAt)
+            val line = sourceGroups(listed).single().lines.single()
+            assertTrue(line.about.startsWith("Downloaded ${momentText(started)}  ·  "), line.about)
         }
 
     @Test

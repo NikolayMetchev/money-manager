@@ -2,9 +2,13 @@ package com.moneymanager.presenter.parts
 
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.UtcOffset
+import kotlinx.datetime.asTimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Instant
 
 private val TODAY = LocalDate(2026, 5, 20)
 
@@ -21,6 +25,13 @@ class DatesTest {
         assertEquals("14 March 2026", dayText("2026-03-14T23:59:00Z"))
         assertEquals("14 Mar 2026", shortDay("2026-03-14T23:59:00Z"))
         assertEquals("March 2026", monthText("2026-03-14"))
+    }
+
+    @Test
+    fun a_moment_is_written_with_its_time_where_the_device_is() {
+        val moment = Instant.parse("2026-03-14T23:05:59Z")
+        assertEquals("14 March 2026, 23:05", momentText(moment, TimeZone.UTC))
+        assertEquals("15 March 2026, 01:05", momentText(moment, UtcOffset(hours = 2).asTimeZone()))
     }
 
     @Test

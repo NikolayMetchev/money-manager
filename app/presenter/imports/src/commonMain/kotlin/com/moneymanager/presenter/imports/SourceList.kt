@@ -3,6 +3,7 @@ package com.moneymanager.presenter.imports
 import com.moneymanager.database.sourcePath
 import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.presenter.parts.matchesQuery
+import com.moneymanager.presenter.parts.momentText
 import com.moneymanager.query.SourceItem
 import com.moneymanager.query.SourceKind
 import com.moneymanager.query.SourceList
@@ -117,6 +118,7 @@ fun waitingCount(list: SourceList): Int = list.waiting.size + list.sources.count
 private fun line(source: SourceItem): SourceLine {
     val says =
         listOfNotNull(
+            source.startedAt?.let { "Downloaded ${momentText(it)}" },
             coveredDays(source.firstDate, source.lastDate),
             "Not added yet".takeIf { source.state == SourceState.NOT_ADDED },
             "${count(source.unread, "row")} unread".takeIf { source.unread > 0 },
