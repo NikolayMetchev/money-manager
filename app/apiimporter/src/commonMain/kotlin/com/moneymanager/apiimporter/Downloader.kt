@@ -30,6 +30,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -72,7 +73,7 @@ private val downloadLogger = Logger.withTag("Downloader")
  * Downloads what [strategy]'s requests ask for, signed with [secrets]. The requests are asked all at once, each waiting only
  * for those whose items it needs, and for the pacing they share. What is returned is in the strategy's order.
  *
- * A request whose [Request.window] or time-ordered paging was fully fetched before starts a week before that `coverage`
+ * A request whose [Request.window] or time-ordered paging was fully fetched before starts a week, or [Window.overlap], before that `coverage`
  * (unless `full`); `earlier` is what earlier downloads' requests returned, for the requests that read all of one
  * (`{@deposits[*].coin}`).
  */
@@ -231,6 +232,7 @@ class Downloader(
                 return
             }
             var reached: Instant? = null
+            var newest: Instant? = null
             val all = windows(window, now, since)
             for (each in if (trial == null) all else all.takeLast(1)) {
                 val bounds =
@@ -238,11 +240,14 @@ class Downloader(
                         window.from to windowText(each.from, window.format),
                         window.to?.let { it to windowText(each.to, window.format) },
                     )
-                val result = Pages(fetched, path, query + bounds, form, scopes, timeFloor = null).walk(window)
-                if (result == WindowEnd.FAILED) break
+                val pages = Pages(fetched, path, query + bounds, form, scopes, timeFloor = null)
+                if (pages.walk(window) == WindowEnd.FAILED) break
                 reached = each.to
+                newest = listOfNotNull(newest, pages.newest).maxOrNull()
             }
-            reached?.let { fetched.covered[key] = it }
+            // Just after the newest item, so that it isn't asked for again. Without one, nothing was reached.
+            val covered = if (window.reached == null) reached else newest?.let { it + 1.milliseconds }
+            covered?.let { fetched.covered[key] = it }
         }
 
         private inner class Pages(
@@ -254,6 +259,11 @@ class Downloader(
             val timeFloor: Instant?,
         ) {
             private val request = fetched.request
+
+            /** The newest time [Window.reached] reads in these pages' items. */
+            var newest: Instant? = null
+                private set
+
             private var previous: String? = null
             private var oldest: Instant? = null
             private var offset = if (request.paging?.pages == true) 1L else 0L
@@ -274,12 +284,26 @@ class Downloader(
                     val found = itemsOf(json, request.items, null)
                     fetched.exchanges += sent.exchange(scopes)
                     items.getOrPut(request.name) { mutableListOf() } += found.map { item -> item to scopes }
+                    window?.reached?.let { time -> newest = listOfNotNull(newest, newestOf(time, found)).maxOrNull() }
                     if (trial != null) return WindowEnd.DONE
                     asked = paging?.let { p -> next(p, whole, found) } ?: return WindowEnd.DONE
                 }
                 fetched.errors += "${request.name}: more than $MAX_PAGES pages"
                 return WindowEnd.FAILED
             }
+
+            private fun newestOf(
+                time: Value,
+                found: List<Item>,
+            ): Instant? =
+                found
+                    .mapNotNull { item ->
+                        when (val read = Evaluation(row(item, scopes), emptyMap(), compiled).time(time)?.value) {
+                            is EventTime.Exact -> read.instant
+                            is EventTime.DateOnly -> read.date.atStartOfDayIn(TimeZone.UTC)
+                            null -> null
+                        }
+                    }.maxOrNull()
 
             private fun holds(
                 row: ItemRow,

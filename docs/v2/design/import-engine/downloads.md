@@ -81,7 +81,7 @@ already has. No part of the strategy has to join the two.
 | `items` | Where the items are in a response. `"result.trades[*]"` also reads an object's values, whose keys are then `{@key}` |
 | `rules` | What an item says. A request that only supplies items to others needs none |
 | `paging` | How to get the next page, below |
-| `window` | The names and format of the two dates it takes, the most days it allows at once, and how far back it goes |
+| `window` | The names and format of the two dates it takes, the most days it allows at once, how far back it goes, and [where the next download starts](#only-what-is-new) |
 | `ok` | A condition that holds if the request worked, for servers that report errors inside a normal response |
 | `keep: false` | Don't store the response. For long lists that are the same for everybody, such as an exchange's pairs |
 | `every` | The least time in milliseconds between requests to its path, where the provider limits it more than [`pace`](#talking-to-the-server) allows for |
@@ -166,6 +166,8 @@ page, or at one that reaches no further back.
 ## Only what is new
 
 The next download starts where the last one ended, with a week's overlap, because payments can change after they first appear.
+A window can set another `overlap`, and can say with `reached` that the newest item's time, not the last date asked, is where
+it got to.
 How far each request got is [stored](../database/content.md#api-downloads) only once all its pages have arrived. A person can
 ask for everything again.
 
@@ -179,10 +181,15 @@ to one path, one for deposits and one for withdrawals, each start from where the
 | `format` | How a moment is written: `iso`, `seconds`, `milliseconds` or `date` |
 | `goBack` | How many days back the first download goes |
 | `skip` | A condition on a refusal that means the server has nothing that far back, so the window is passed over |
+| `overlap` | How many days before where it got to the next download starts. A week unless it says otherwise |
+| `reached` | An item's time. The next download then starts just after the newest item, for a server that publishes an item later than the time it gives it, and moves nowhere when it returns none. Binance's daily account snapshots use it with no overlap |
 
 **Windows start at multiples of `days` since 1970.** So the windows a later download asks about are the same as the ones an
 earlier one did, and their responses can be compared. Each spans a millisecond less than `days`, as servers count the limit
 inclusively. A window that fails stops the request: how far it got is where the next download starts.
+
+A field of an object around an item is `{@up.field}`, from the nearest one that has it. Where `items` is
+`snapshotVos[*].data.balances`, an item is one balance, and `{@up.updateTime}` is its snapshot's time.
 
 A rule can read the actual bounds as `{@windowFrom}` and `{@windowTo}` in the request's format. If the response lacks an
 event timestamp, a rule can supply the request's start as its provisional date and the attributes `Event time range start`

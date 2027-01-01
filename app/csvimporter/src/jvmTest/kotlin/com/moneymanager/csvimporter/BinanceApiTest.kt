@@ -25,6 +25,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
 /**
@@ -248,6 +249,67 @@ class BinanceApiTest {
             }
         }
 
+    @Test
+    fun `the first download of daily snapshots asks for a month and a later one only for newer days`() =
+        runTest {
+            val server = SnapshotServer()
+            server.days = listOf(DAY_ONE to HELD, DAY_TWO to HELD)
+            val first = downloader(strategy, server.server, NOW, SECRETS).download()
+            assertTrue(first.errors.isEmpty(), "${first.errors}")
+            val asked = server.asked.single()
+            assertEquals(listOf(NOW - 29.days, NOW), window(asked))
+            assertEquals("SPOT", asked.parameter("type"))
+            assertEquals("30", asked.parameter("limit"))
+
+            server.days = emptyList()
+            val second = downloader(strategy, server.server, NOW + 1.days, SECRETS).download(first.coverage)
+            assertEquals(listOf(DAY_TWO + 1.milliseconds, NOW + 1.days), window(server.asked.last()))
+            assertTrue(second.coverage.keys.none { "accountSnapshot" in it }, "nothing new moves nothing on")
+        }
+
+    @Test
+    fun `a download made before there were snapshots still fetches the month of them`() =
+        runTest {
+            val server = SnapshotServer()
+            val before = downloader(strategy, server.server, NOW, SECRETS).download()
+            val without = before.coverage.filterKeys { "accountSnapshot" !in it }
+            downloader(strategy, server.server, NOW + 1.days, SECRETS).download(without)
+            assertEquals(listOf(NOW - 28.days, NOW + 1.days), window(server.asked.last()))
+        }
+
+    @Test
+    fun `each day's snapshot states all the spot wallet held at its end`() =
+        runTest {
+            val server = SnapshotServer()
+            // The same balances on two days are two statements.
+            server.days = listOf(DAY_ONE to HELD, DAY_TWO to HELD)
+            val download = downloader(strategy, server.server, NOW, SECRETS).download()
+            withInMemoryLedger { database ->
+                database.import(download).requireSaved()
+                val checks = database.checkBalances(BINANCE).associateBy { it.asset }
+                val btc = checks.getValue("BTC").points
+                assertEquals(listOf(DAY_ONE, DAY_TWO, NOW), btc.map { it.time })
+                assertEquals(0, btc.first().stated.compareTo(BigDecimal("0.5")), "free and locked")
+                val gbp = checks.getValue("GBP").points.first()
+                assertEquals(DAY_ONE, gbp.time)
+                assertEquals(0, gbp.stated.compareTo(BigDecimal.ZERO), "GBP isn't listed, so there was none")
+            }
+        }
+
+    private inner class SnapshotServer {
+        var days = emptyList<Pair<Instant, String>>()
+        val asked = mutableListOf<HttpCall>()
+        val server =
+            FakeServer { call, _ ->
+                if ("accountSnapshot" in call.url) {
+                    asked += call
+                    ok(snapshots(*days.toTypedArray()))
+                } else {
+                    answer(call)
+                }
+            }
+    }
+
     @Suppress("CyclomaticComplexMethod") // One fixture for each endpoint of the exchange.
     private fun answer(
         call: HttpCall,
@@ -319,6 +381,10 @@ class BinanceApiTest {
                     holdings
                 }
 
+                "/sapi/v1/accountSnapshot" -> {
+                    snapshots()
+                }
+
                 "/api/v3/exchangeInfo" -> {
                     PAIRS
                 }
@@ -344,6 +410,11 @@ class BinanceApiTest {
         val to = checkNotNull(call.parameter("endTime"))
         return listOf(Instant.fromEpochMilliseconds(from.toLong()), Instant.fromEpochMilliseconds(to.toLong()))
     }
+
+    private fun snapshots(vararg days: Pair<Instant, String>) =
+        days.joinToString(",", """{"code":200,"msg":"","snapshotVos":[""", "]}") { [end, balances] ->
+            """{"type":"spot","updateTime":${end.toEpochMilliseconds()},"data":{"totalAssetOfBtc":"0","balances":[$balances]}}"""
+        }
 
     private fun fiat(items: String) = """{"code":"000000","message":"success","data":[$items],"total":1,"success":true}"""
 
@@ -413,6 +484,9 @@ class BinanceApiTest {
         val NOW = Instant.parse("2023-11-20T00:00:00Z")
         val DATA_TIME = Instant.fromEpochMilliseconds(1_700_000_000_000L)
         val SECRETS = mapOf("api key" to "key-1", "api secret" to "secret-1")
+        val DAY_ONE = Instant.parse("2023-11-17T23:59:59Z")
+        val DAY_TWO = Instant.parse("2023-11-18T23:59:59Z")
+        const val HELD = """{"asset":"BTC","free":"0.3","locked":"0.2"}"""
         const val BINANCE = "Binance"
         const val FEES = "Binance Fees"
         const val UNIDENTIFIED = "Unidentified"
