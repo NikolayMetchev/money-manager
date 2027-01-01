@@ -83,11 +83,11 @@ internal class TimedDownloader(
             { call ->
                 sent += call.url.substringAfter(".example/") to scope.testScheduler.currentTime
                 most = maxOf(most, ++now)
-                delay(latency)
+                delay(latency.milliseconds)
                 now--
                 server.send(call)
             },
             clock = { start + scope.testScheduler.currentTime.milliseconds },
-            sleep = { delay(it) },
+            sleep = { delay(it.milliseconds) },
         )
 }
