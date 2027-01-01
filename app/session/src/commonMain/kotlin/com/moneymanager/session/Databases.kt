@@ -15,6 +15,7 @@ import com.moneymanager.tasks.Progress
 import com.moneymanager.tasks.Steps
 import com.moneymanager.tasks.step
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -131,7 +132,8 @@ class Databases(
             try {
                 change()
             } finally {
-                publish(openHooked(old.location))
+                // The app must not be left with no database because the change was stopped.
+                withContext(NonCancellable) { publish(openHooked(old.location)) }
             }
             checkNotNull(opened.value)
         }

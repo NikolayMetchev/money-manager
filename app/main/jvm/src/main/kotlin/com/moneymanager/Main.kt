@@ -50,6 +50,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -159,9 +160,12 @@ private suspend fun run(
         endProcessIfStuck()
     } finally {
         // The save queues wait for more for as long as they are let, which would keep the app running without a window.
-        scope.coroutineContext.job.children
-            .toList()
-            .forEach { it.cancelAndJoin() }
+        // All are told to stop before any is waited for, so that a slow one doesn't let the others carry on.
+        val running =
+            scope.coroutineContext.job.children
+                .toList()
+        running.forEach { it.cancel() }
+        running.joinAll()
         app.databases.close()
     }
 }
