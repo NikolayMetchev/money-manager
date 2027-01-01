@@ -123,9 +123,11 @@ class Downloader(
         coverage: Map<String, Instant> = emptyMap(),
         earlier: Map<String, List<JsonElement>> = emptyMap(),
         full: Boolean = false,
+        /** The answers already added, which [Paging.resume] goes on from. */
+        added: List<Exchange> = emptyList(),
     ): Download =
         withContext(oneThread()) {
-            val walk = Walk(clock(), if (full) emptyMap() else coverage, earlier)
+            val walk = Walk(clock(), if (full) emptyMap() else coverage, earlier, if (full) emptyList() else added)
             walk.all()
             walk.download()
         }
@@ -146,6 +148,7 @@ class Downloader(
         val now: Instant,
         val coverage: Map<String, Instant>,
         val earlier: Map<String, List<JsonElement>>,
+        added: List<Exchange>,
     ) {
         /** Set when the server asks to be left alone for longer than a request waits: nothing more is sent. */
         var heldOff = false
@@ -154,6 +157,8 @@ class Downloader(
         val items = mutableMapOf<String, MutableList<Pair<Item, Map<String, JsonElement>>>>()
 
         private val fetched = strategy.requests.map { Fetched(it) }
+
+        private val added = added.groupBy { it.request }
 
         /** Asks every request, each as soon as those that it needs the items of are done. A try asks one after another. */
         suspend fun all() =
@@ -224,15 +229,42 @@ class Downloader(
             val query = request.query.mapNotNull { [name, value] -> evaluation.text(value)?.let { name to it.value } }
             val form = request.form.mapNotNull { [name, value] -> evaluation.text(value)?.let { name to it.value } }
             val key = coverageKey(request.method, path, query)
+            val closed = request.closed.isNotEmpty() && request.closed.all { evaluation.holds(it) }
+            if (closed && askedWhileClosed(key)) return
+            val done = ask(fetched, scopes, key, path, query, form)
+            // Kept apart, so that one that opens and closes again is asked once more.
+            if (done && request.closed.isNotEmpty() && trial == null) {
+                fetched.covered[if (closed) closedKey(key) else openKey(key)] = now
+            }
+        }
+
+        private fun askedWhileClosed(key: String): Boolean {
+            val closed = coverage[closedKey(key)] ?: return false
+            val open = coverage[openKey(key)] ?: return true
+            return closed > open
+        }
+
+        /** Whether all of it was answered. */
+        private suspend fun ask(
+            fetched: Fetched,
+            scopes: Map<String, JsonElement>,
+            key: String,
+            path: String,
+            query: List<Pair<String, String>>,
+            form: List<Pair<String, String>>,
+        ): Boolean {
+            val request = fetched.request
             val since = coverage[key]
             val window = request.window
             if (window == null) {
                 val pages = Pages(fetched, path, query, form, scopes, timeFloor = since?.let { it - OVERLAP })
-                if (pages.walk(null) == WindowEnd.DONE && request.paging?.formats?.isNotEmpty() == true) fetched.covered[key] = now
-                return
+                val done = pages.walk(null, resumeAfter(request, path, query, scopes)) == WindowEnd.DONE
+                if (done && request.paging?.formats?.isNotEmpty() == true) fetched.covered[key] = now
+                return done
             }
             var reached: Instant? = null
             var newest: Instant? = null
+            var done = true
             val all = windows(window, now, since)
             for (each in if (trial == null) all else all.takeLast(1)) {
                 val bounds =
@@ -241,13 +273,62 @@ class Downloader(
                         window.to?.let { it to windowText(each.to, window.format) },
                     )
                 val pages = Pages(fetched, path, query + bounds, form, scopes, timeFloor = null)
-                if (pages.walk(window) == WindowEnd.FAILED) break
+                if (pages.walk(window) == WindowEnd.FAILED) {
+                    done = false
+                    break
+                }
                 reached = each.to
                 newest = listOfNotNull(newest, pages.newest).maxOrNull()
             }
             // Just after the newest item, so that it isn't asked for again. Without one, nothing was reached.
             val covered = if (window.reached == null) reached else newest?.let { it + 1.milliseconds }
             covered?.let { fetched.covered[key] = it }
+            return done
+        }
+
+        /**
+         * The id or time that an added answer to this same question got furthest to: the largest if they are numbers, else
+         * the last.
+         */
+        private fun resumeAfter(
+            request: Request,
+            path: String,
+            query: List<Pair<String, String>>,
+            scopes: Map<String, JsonElement>,
+        ): String? {
+            val paging = request.paging?.takeIf { it.kind == PagingKind.LAST && it.resume } ?: return null
+            val paged = setOfNotNull(paging.send, paging.sizeParameter)
+            val asked = query.filter { it.first !in paged }.toMap()
+            val address = address(path)
+            val values =
+                added[request.name]
+                    .orEmpty()
+                    .filter {
+                        it.url.substringBefore('?') == address && requestedQuery(it.url).filterKeys { name -> name !in paged } == asked
+                    }.mapNotNull { exchange ->
+                        val last = itemsOf(Json.parseToJsonElement(exchange.body), request.items, null).lastOrNull()
+                        last?.let { lastValue(paging, it, scopes) }
+                    }
+            return values.filter { it.toLongOrNull() != null }.maxByOrNull { it.toLong() } ?: values.lastOrNull()
+        }
+
+        private fun lastValue(
+            paging: Paging,
+            item: Item,
+            scopes: Map<String, JsonElement>,
+        ): String? =
+            paging.read
+                ?.let { read -> Evaluation(row(item, scopes), emptyMap(), compiled).text(Value.Text("{$read}"))?.value }
+                ?.takeIf { it.isNotBlank() }
+
+        private fun address(path: String): String = if (path.startsWith("http")) path else api.url.trimEnd('/') + path
+
+        private fun afterValue(
+            paging: Paging,
+            value: String,
+        ): List<Pair<String, String>> {
+            val sent = value.toLongOrNull()?.takeIf { paging.add != 0L }?.let { number -> (number + paging.add).toString() } ?: value
+            return listOf(paging.send to sent)
         }
 
         private inner class Pages(
@@ -268,10 +349,17 @@ class Downloader(
             private var oldest: Instant? = null
             private var offset = if (request.paging?.pages == true) 1L else 0L
 
-            suspend fun walk(window: Window?): WindowEnd {
+            suspend fun walk(
+                window: Window?,
+                after: String? = null,
+            ): WindowEnd {
                 val paging = request.paging
                 val size = paging?.sizeParameter?.let { name -> listOf(name to paging.size.toString()) }.orEmpty()
                 var asked = paging?.takeIf { p -> p.kind == PagingKind.OFFSET }?.let { p -> listOf(p.send to offset.toString()) }.orEmpty()
+                if (paging != null && after != null) {
+                    previous = after
+                    asked = afterValue(paging, after)
+                }
                 repeat(MAX_PAGES) {
                     // What a page asks for replaces where the request starts: `fromId=0`, then after the last one.
                     val first = query.filter { [name, _] -> asked.none { it.first == name } }
@@ -384,14 +472,10 @@ class Downloader(
                 found: List<Item>,
             ): List<Pair<String, String>>? {
                 val last = found.lastOrNull()?.takeUnless { _ -> paging.size?.let { size -> found.size < size } == true }
-                val value =
-                    last?.let { item ->
-                        paging.read?.let { read -> Evaluation(row(item, scopes), emptyMap(), compiled).text(Value.Text("{$read}"))?.value }
-                    }
-                if (value.isNullOrBlank() || value == previous) return null
+                val value = last?.let { lastValue(paging, it, scopes) }
+                if (value == null || value == previous) return null
                 previous = value
-                val sent = value.toLongOrNull()?.takeIf { paging.add != 0L }?.let { number -> (number + paging.add).toString() } ?: value
-                return listOf(paging.send to sent)
+                return afterValue(paging, value)
             }
 
             /**
@@ -584,6 +668,10 @@ class Downloader(
 
     private enum class WindowEnd { DONE, SKIPPED, FAILED }
 }
+
+private fun closedKey(key: String): String = "$key closed"
+
+private fun openKey(key: String): String = "$key open"
 
 /**
  * What a request asks, without its dates and pages: the coverage it moves. Two requests to one path with different

@@ -325,7 +325,8 @@ private fun binanceWalletTransfer(
  * orders from or to a bank Binance never names. Buying a coin with a card, converting one coin to another and sweeping
  * small balances into BNB are trades. Binance has no list of every trade: `myTrades` asks about one pair at a time, so the
  * pairs asked about are those of `exchangeInfo` whose base the person has had (in any other list) and whose quote is one of
- * the quotes people trade against, walked by trade id. `getUserAsset` is what the spot wallet holds, all of it, when it
+ * the quotes people trade against, walked by trade id from where the last download got to; a pair trading has stopped on is
+ * asked once more, then no more. `getUserAsset` is what the spot wallet holds, all of it, when it
  * answered, and `accountSnapshot` what it held at the end of earlier days.
  */
 internal val BINANCE_API: Strategy
@@ -735,7 +736,11 @@ internal val BINANCE_API: Strategy
                                 add = 1L,
                                 size = 1000,
                                 sizeParameter = "limit",
+                                // Trade ids only grow, and a trade is never changed.
+                                resume = true,
                             ),
+                        // A pair that trading has stopped on gets no more trades.
+                        closed = listOf(Condition(value = text("{@pairs.status}"), isAny = listOf(text("BREAK")))),
                         rules =
                             listOf(
                                 Rule(

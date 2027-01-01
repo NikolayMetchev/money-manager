@@ -282,17 +282,24 @@ class Connections(
         http: HttpTransport = PlatformTransport(),
         full: Boolean = false,
     ): PreparedDownload {
-        val previous =
+        val kept =
             database.read.strategiesQueries
                 .downloadsForConnection(connection.id)
                 .awaitAsList()
-                .flatMap { database.keptResponses(it) }
-        val earlier = connection.strategy.itemsByRequest(previous)
+                .map { it to database.keptResponses(it) }
+        // Only what was added counts, or the next download would skip what wasn't.
+        val added =
+            kept.filter { [source, _] ->
+                database.read.downloadsQueries
+                    .downloadReading(source)
+                    .awaitAsOneOrNull() != null
+            }
+        val earlier = connection.strategy.itemsByRequest(kept.flatMap { it.second })
         val coverage =
             database.read.downloadsQueries.coverageForConnection(connection.id).awaitAsList().associate { row ->
                 row.endpoint_key to Instant.fromEpochMilliseconds(checkNotNull(row.covers_until))
             }
-        val downloaded = downloader(connection, http).download(coverage, earlier, full)
+        val downloaded = downloader(connection, http).download(coverage, earlier, full, added.flatMap { it.second })
         return PreparedDownload(connection.read(downloaded, clock(), earlier), downloaded.errors)
     }
 }

@@ -78,6 +78,7 @@ already has. No part of the strategy has to join the two.
 | `path`, `query`, `method` | What to ask. `GET` unless it says otherwise |
 | `for` | [Once for each item](#one-request-for-each-item) of another request |
 | `if` | Which of those to ask for |
+| `closed` | [Which of those will get nothing new](#only-what-is-new), so that they are asked once more and then no more |
 | `items` | Where the items are in a response. `"result.trades[*]"` also reads an object's values, whose keys are then `{@key}` |
 | `rules` | What an item says. A request that only supplies items to others needs none |
 | `paging` | How to get the next page, below |
@@ -157,6 +158,7 @@ Without `paging`, one response is everything.
 | `pages` | An offset counts pages, from one, rather than items |
 | `size`, `sizeParameter` | How many items a page holds, and the parameter that asks for that many. A shorter page is the last, except with `oldest` |
 | `add` | What is added to the last item's id: 1 asks for the items after it |
+| `resume` | With `last`, [a later download goes on](#only-what-is-new) from the last item |
 | `formats` | With `oldest`, the items' times are read in these, and the pages stop once they reach what the last download had |
 
 A page ends the walk when it is short, when its token is blank or the one just sent, or when its last item is the one before.
@@ -170,6 +172,14 @@ A window can set another `overlap`, and can say with `reached` that the newest i
 it got to.
 How far each request got is [stored](../database/content.md#api-downloads) only once all its pages have arrived. A person can
 ask for everything again.
+
+**A list paged by the last item can go on where it ended.** With `resume`, a download starts after the largest id (or, if
+ids aren't numbers, the last one) in the answers to the same question that were added. It suits a list that only gains
+items at its end and never changes one, such as trades. A request that returns nothing new is still made: only asking tells.
+
+**What is closed is asked once more.** Where `closed` holds for an item, such as a pair no longer traded, its request is
+made once, which brings what was added before it closed, and then not again. If it stops holding, it is asked as before,
+and is asked once more when it closes again.
 
 **How far a request got is kept for what it asks:** its method, path and query, without its dates and pages. So two requests
 to one path, one for deposits and one for withdrawals, each start from where they ended.

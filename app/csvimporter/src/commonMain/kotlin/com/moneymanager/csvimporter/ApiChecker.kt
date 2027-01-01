@@ -109,6 +109,8 @@ internal class ApiChecker(
         request.form.forEach { [name, value] -> checkValue("$where.form.$name", value) }
         request.conditions.forEachIndexed { index, condition -> checkCondition("$where.if[$index]", condition) }
         request.ok.forEachIndexed { index, condition -> checkCondition("$where.ok[$index]", condition) }
+        request.closed.forEachIndexed { index, condition -> checkCondition("$where.closed[$index]", condition) }
+        if (request.closed.isNotEmpty() && request.forEach == null) fail("$where.closed", "only what is asked for each item closes")
         val lists = listsRead(request, includeRules = false)
         lists.filter { it !in earlier && it != request.name }.forEach { fail(where, "no request is called \"$it\"") }
         request.paging?.let { checkPaging("$where.paging", it) }
@@ -131,6 +133,7 @@ internal class ApiChecker(
         if (paging.link && paging.kind != PagingKind.TOKEN) fail("$where.link", "only a token is a link")
         if (paging.pages && paging.kind != PagingKind.OFFSET) fail("$where.pages", "only an offset counts pages")
         if (paging.kind != PagingKind.LAST && paging.add != 0L) fail("$where.add", "only the last item's id is added to")
+        if (paging.kind != PagingKind.LAST && paging.resume) fail("$where.resume", "only after the last item does a later download go on")
         if (paging.kind != PagingKind.OLDEST && paging.formats.isNotEmpty()) fail("$where.formats", "only the oldest item's time is read")
         if (paging.kind == PagingKind.OLDEST && paging.formats.isEmpty()) fail("$where.formats", "how the time is written")
         paging.formats.forEach { format ->
@@ -156,7 +159,7 @@ internal class ApiChecker(
         includeRules: Boolean = true,
     ): List<String> {
         val rules = request.rules.takeIf { includeRules }.orEmpty()
-        return (request.conditions + request.ok + rules.flatMap { it.conditions }).flatMap { listsRead(it) } +
+        return (request.conditions + request.closed + request.ok + rules.flatMap { it.conditions }).flatMap { listsRead(it) } +
             (request.query.values + rules.flatMap { it.then.identifiers.values }).flatMap { listsRead(it) }
     }
 
