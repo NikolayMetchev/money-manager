@@ -201,9 +201,17 @@ internal fun groupIdentities(
 private fun IdentityReport.isCatalogueCurrency(): Boolean =
     assetKind == AssetKind.CURRENCY.name && identifiers.any { it.type == "Currency code" }
 
+private val IdentityGroup.byAuthority: List<IdentityReport>
+    get() =
+        reports
+            .sortedWith(compareByDescending<IdentityReport> { it.typed }.thenByDescending { it.own }.thenByDescending { it.producedAt })
+
+/** The name a person chose, if it still has it, spelt as the report with the most say spells it. */
+internal fun IdentityGroup.chosenName(key: String): String? =
+    byAuthority.firstNotNullOfOrNull { report -> report.names.firstOrNull { nameKey(it) == key } }
+
 fun IdentityGroup.displayName(): String =
-    reports
-        .sortedWith(compareByDescending<IdentityReport> { it.typed }.thenByDescending { it.own }.thenByDescending { it.producedAt })
+    byAuthority
         .firstNotNullOfOrNull { it.names.firstOrNull() }
         ?: identifiers.firstOrNull { it.isPublicCode() || it.providerCode }?.value
         ?: identifiers.firstOrNull { !it.shareable }?.value

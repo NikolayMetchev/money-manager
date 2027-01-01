@@ -155,6 +155,8 @@ The [history](#history) says when each of them happened.
   still has it, else what its own statement calls it, else what others call it, else one that the app made up. Of several, the
   one from the newest source.
 - **Renaming keeps the old names,** so the next file that uses one still finds it.
+- **Capitals and spacing don't make another name.** A new spelling takes the place of the one typed before, and editing
+  anything else about an entity saves its name as it is shown.
 - **Two entities can have one name.** Two people called Jo Bloggs each have an account. Where both are listed, the app adds
   something that tells them apart, such as the end of the account number.
 - **A pattern is for names that keep changing,** such as `AMZN MKTP` followed by a code. If two patterns fit one name and mean
