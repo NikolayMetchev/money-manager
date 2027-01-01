@@ -83,6 +83,12 @@ internal fun RequestSettings(
             )
             PagingForm(request.paging, problems.at("$where.paging")) { change(request.copy(paging = it)) }
             WindowForm(request, problems.at("$where.window")) { change(request.copy(window = it)) }
+            NumberInput(
+                request.every.takeIf { it != 0L },
+                "Milliseconds at least between requests to this path",
+                { change(request.copy(every = it ?: 0)) },
+            )
+            problems.at("$where.every")?.let { Quiet(it) }
             val plan = strategy.plan(request, Clock.System.now())
             request.window?.let { Quiet(it.sentence(plan)) }
             request.paging?.let { Quiet(it.sentence()) }

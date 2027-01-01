@@ -84,6 +84,7 @@ already has. No part of the strategy has to join the two.
 | `window` | The names and format of the two dates it takes, the most days it allows at once, and how far back it goes |
 | `ok` | A condition that holds if the request worked, for servers that report errors inside a normal response |
 | `keep: false` | Don't store the response. For long lists that are the same for everybody, such as an exchange's pairs |
+| `every` | The least time in milliseconds between requests to its path, where the provider limits it more than [`pace`](#talking-to-the-server) allows for |
 | `earlierPaths` | Paths the provider once answered it at, so that responses kept from before it moved are still its own: Starling's feed was `…/transactions-between` before it was paged |
 
 ### One request for each item
@@ -259,7 +260,11 @@ compares numbers exactly, while `time~7200000=divTime` accepts a difference of u
 When a server rate-limits a request, the downloader starts at `pace.wait` seconds and doubles the delay after each refusal.
 Each request has at most one minute of total backoff time and `pace.tries` attempts. The downloader honors longer
 `Retry-After` values within that budget. If the server asks for more time than remains, the downloader records the error
-and continues with the other requests.
+and sends nothing more: a server such as Binance bans an address that goes on asking. What was already fetched is kept.
+
+Backing off is for what couldn't be foreseen. A strategy should stay within the provider's documented limits: `pace.every`
+is the least time between any two requests, and a request's own `every` the least between requests to its path, for a path
+that is limited more than the rest. Requests with one path, such as Binance's fiat deposits and withdrawals, share it.
 
 **Secrets are never in a strategy,** or in the database. They are in the password-protected credentials file. `auth` says only
 which ones are needed, so that the app can ask for them.

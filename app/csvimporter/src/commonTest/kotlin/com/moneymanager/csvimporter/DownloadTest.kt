@@ -414,4 +414,46 @@ class DownloadTest {
             assertEquals(14, server.calls.size)
             assertEquals(2, download.errors.size)
         }
+
+    @Test
+    fun `requests to one path keep that paths own interval and others keep only the general one`() =
+        runTest {
+            val strategy =
+                apiStrategy(
+                    """[
+                        { "name": "first", "path": "/slow", "every": 5000, "query": { "type": "1" }, "items": "items",
+                          "rules": $FETCH_ONLY },
+                        { "name": "second", "path": "/slow", "every": 5000, "query": { "type": "2" }, "items": "items",
+                          "rules": $FETCH_ONLY },
+                        { "name": "other", "path": "/other", "items": "items", "rules": $FETCH_ONLY }
+                    ]""",
+                    """{ "url": "https://api.example", "pace": { "every": 100 } }""",
+                )
+            val waits = mutableListOf<Long>()
+
+            downloader(strategy, FakeServer { _, _ -> ok(items()) }, now, waits = waits).download()
+
+            assertEquals(listOf(5000L, 100L), waits)
+        }
+
+    @Test
+    fun `nothing more is asked once the server asks to wait longer than a request waits`() =
+        runTest {
+            val strategy =
+                apiStrategy(
+                    """[
+                        { "name": "first", "path": "/first", "items": "items", "rules": $FETCH_ONLY },
+                        { "name": "second", "path": "/second", "items": "items", "rules": $FETCH_ONLY }
+                    ]""",
+                )
+            val server = FakeServer { _, _ -> HttpReply(418, "{}", mapOf("retry-after" to "120")) }
+            val waits = mutableListOf<Long>()
+            val banned = strategy.copy(api = strategy.api?.let { it.copy(pace = it.pace.copy(tooMany = listOf(429, 418))) })
+
+            val download = downloader(banned, server, now, waits = waits).download()
+
+            assertEquals(1, server.calls.size)
+            assertEquals(emptyList(), waits)
+            assertEquals(2, download.errors.size)
+        }
 }
