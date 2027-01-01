@@ -1,6 +1,6 @@
 package com.moneymanager.presenter.history
 
-import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.daysUntil
 
 /** Downloads that brought nothing fold across days, up to this many. */
@@ -10,7 +10,7 @@ private const val QUIET_DAYS = 31
 internal data class Worded(
     val line: HistoryLine,
     val wording: Wording,
-    val date: LocalDate,
+    val at: LocalDateTime,
     val device: String,
     val undone: Boolean,
 )
@@ -50,7 +50,7 @@ private fun together(
 ): Boolean {
     if (first.wording.alike == null || kind(first) != kind(next)) return false
     val quiet = previous.wording.nothingNew && next.wording.nothingNew
-    return next.date == first.date || (quiet && next.date.daysUntil(first.date) <= QUIET_DAYS)
+    return next.at.date == first.at.date || (quiet && next.at.date.daysUntil(first.at.date) <= QUIET_DAYS)
 }
 
 /** What must be the same for two lines to be one. Null for one that stands alone. */
@@ -68,11 +68,6 @@ private fun foldTitle(run: List<Worded>): String {
 
 private fun foldAbout(run: List<Worded>): String {
     val first = run.first()
-    val day =
-        if (run.last().date == first.date) {
-            shortDay(first.date)
-        } else {
-            "${shortDay(run.last().date)} to ${shortDay(first.date)}"
-        }
-    return listOfNotNull("Nothing new".takeIf { run.all { line -> line.wording.nothingNew } }, day, first.device).joinToString(" · ")
+    val nothing = "Nothing new".takeIf { run.all { line -> line.wording.nothingNew } }
+    return listOfNotNull(nothing, spanText(run.last().at, first.at), first.device).joinToString(" · ")
 }

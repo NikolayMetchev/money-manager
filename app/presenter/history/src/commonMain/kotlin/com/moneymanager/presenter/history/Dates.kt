@@ -2,7 +2,7 @@ package com.moneymanager.presenter.history
 
 import com.moneymanager.presenter.parts.dateText
 import com.moneymanager.presenter.parts.momentText
-import kotlinx.datetime.LocalDate
+import com.moneymanager.presenter.parts.timeText
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
@@ -18,5 +18,19 @@ internal fun localTime(
 /** "2 July 2026, 19:40". */
 internal fun momentText(happenedAt: String): String = momentText(Instant.parse(happenedAt))
 
-/** "2 July", with the year where it isn't that of the month above it, which it always is. */
-internal fun shortDay(date: LocalDate): String = dateText(date, withYear = false)
+/** "2 July 2026, 19:40". */
+internal fun momentText(at: LocalDateTime): String = "${dateText(at.date)}, ${timeText(at.time)}"
+
+/** From [from] to [to], naming the day once where both are on it. */
+internal fun spanText(
+    from: LocalDateTime,
+    to: LocalDateTime,
+): String {
+    val start = momentText(from)
+    val end = momentText(to)
+    return when {
+        start == end -> start
+        from.date == to.date -> "$start to ${timeText(to.time)}"
+        else -> "$start to $end"
+    }
+}
