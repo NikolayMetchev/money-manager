@@ -2,6 +2,7 @@ package com.moneymanager.tasks
 
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
@@ -64,11 +65,15 @@ private val stepLogger = Logger.withTag("Step")
 private val SHOW_EVERY = 100.milliseconds
 private val LOG_EVERY = 5.seconds
 
-/** Says that [what] is being done, and logs how long it took. */
+/**
+ * Says that [what] is being done, and logs how long it took. A cancelled run stops here: database reads don't look for
+ * cancellation, so without this it would go on to the next long step.
+ */
 suspend fun <T> step(
     what: String,
     block: suspend () -> T,
 ): T {
+    currentCoroutineContext().ensureActive()
     stepLogger.i { "$what…" }
     currentCoroutineContext()[Steps]?.started(what)
     val start = TimeSource.Monotonic.markNow()
@@ -95,13 +100,15 @@ fun CoroutineContext.saying(what: String) {
     this[Steps]?.started(what)
 }
 
-/** Says that item [index] (from 0) of [total] of [what] is being worked on. */
+/** Says that item [index] (from 0) of [total] of [what] is being worked on, unless the run is cancelled. */
 suspend fun stepOf(
     what: String,
     index: Int,
     total: Int,
 ) {
-    currentCoroutineContext()[Steps]?.counted(what, index, total)
+    val context = currentCoroutineContext()
+    context.ensureActive()
+    context[Steps]?.counted(what, index, total)
 }
 
 /** [block] as one part of [what]: the steps inside it are shown after it, so that neither hides the other. */
