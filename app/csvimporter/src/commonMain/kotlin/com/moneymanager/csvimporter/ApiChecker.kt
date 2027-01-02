@@ -132,7 +132,9 @@ internal class ApiChecker(
         if (paging.sizeParameter != null && paging.size == null) fail("$where.sizeParameter", "needs a size")
         if (paging.link && paging.kind != PagingKind.TOKEN) fail("$where.link", "only a token is a link")
         if (paging.pages && paging.kind != PagingKind.OFFSET) fail("$where.pages", "only an offset counts pages")
-        if (paging.kind != PagingKind.LAST && paging.add != 0L) fail("$where.add", "only the last item's id is added to")
+        if (paging.kind !in listOf(PagingKind.LAST, PagingKind.OLDEST) && paging.add != 0L) {
+            fail("$where.add", "only the last item's id or the oldest item's time is added to")
+        }
         if (paging.kind != PagingKind.LAST && paging.resume) fail("$where.resume", "only after the last item does a later download go on")
         if (paging.kind != PagingKind.OLDEST && paging.formats.isNotEmpty()) fail("$where.formats", "only the oldest item's time is read")
         if (paging.kind == PagingKind.OLDEST && paging.formats.isEmpty()) fail("$where.formats", "how the time is written")

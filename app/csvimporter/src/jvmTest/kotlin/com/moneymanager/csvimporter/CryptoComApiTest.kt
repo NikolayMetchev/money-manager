@@ -7,6 +7,7 @@ import com.moneymanager.apiimporter.Download
 import com.moneymanager.apiimporter.HttpCall
 import com.moneymanager.apiimporter.HttpReply
 import com.moneymanager.apiimporter.read
+import com.moneymanager.bigdecimal.BigDecimal
 import com.moneymanager.builtin.builtInStrategies
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.withInMemoryLedger
@@ -50,13 +51,23 @@ class CryptoComApiTest {
                 assertEquals("key-1", body.apiKey)
                 assertEquals(body.id, body.nonce)
                 assertTrue(Regex("^[0-9a-f]{64}$").matches(body.sig), body.sig)
+                methods += body.method
+                if (body.method == "private/user-balance") {
+                    assertEquals(emptyMap(), body.params)
+                    continue
+                }
                 val [from, to] = body.window()
                 val most = if ("trades" in body.method || "order" in body.method) 7.days else 90.days
                 assertTrue(to - from <= most, "${body.method} asks for at most $most: $from to $to")
-                methods += body.method
             }
             assertEquals(
-                setOf("private/get-trades", "private/get-order-history", "private/get-deposit-history", "private/get-withdrawal-history"),
+                setOf(
+                    "private/get-trades",
+                    "private/get-order-history",
+                    "private/get-deposit-history",
+                    "private/get-withdrawal-history",
+                    "private/user-balance",
+                ),
                 methods,
             )
             assertTrue(download.exchanges.none { SECRETS.getValue("api key") in it.url || "sig" in it.url })
@@ -152,7 +163,9 @@ class CryptoComApiTest {
             withInMemoryLedger { database ->
                 val report = database.import(download)
                 report.requireSaved()
-                assertEquals(1, report.sources.single().unreadRows)
+                // The oldest trade ends the first page and is asked for again with the second: one trade, a row in each answer.
+                assertEquals(2, report.sources.single().unreadRows)
+                assertEquals(1, database.exchanges())
                 assertEquals("0.525570123456789012", database.balances()["$FEES USD"])
             }
         }
@@ -208,6 +221,92 @@ class CryptoComApiTest {
             }
         }
 
+    @Test
+    fun `the fee of a withdrawal comes off on top of what arrives`() =
+        runTest {
+            val sent =
+                """{"code":0,"result":{"withdrawal_list":[
+                  {"id":"w2","amount":4.5,"fee":0.008,"currency":"SOL","create_time":1700000001000,"status":"5",
+                   "address":"solwallet","network_id":"SOL","txid":"sol-1"}
+                ]}}"""
+            val server = FakeServer { call, _ -> answer(call, deposits = EMPTY_DEPOSITS, withdrawals = sent) }
+            val download = downloader(strategy, server, NOW, SECRETS).download()
+            withInMemoryLedger { database ->
+                database.import(download).requireSaved()
+                assertEquals(
+                    mapOf("$EXCHANGE SOL" to "-4.508", "$FEES SOL" to "0.008", "SOL:solwallet SOL" to "4.5"),
+                    database.balances().filterKeys { it.endsWith(" SOL") },
+                )
+            }
+        }
+
+    @Test
+    fun `more deposits than a page holds are all fetched once each even at one millisecond`() =
+        runTest {
+            val start = DATA_TIME.toEpochMilliseconds()
+            // The 200th and the 201st newest arrive together, where the first page ends.
+            val times = List(250) { index -> start + if (index == 49) 50 else index }
+            val server =
+                FakeServer { call, _ ->
+                    val body = Json.decodeFromString<Body>(checkNotNull(call.body))
+                    if ("deposit" !in body.method) return@FakeServer answer(call)
+                    val [from, to] = body.window()
+                    val size = body.params.getValue("page_size").toInt()
+                    val page =
+                        times
+                            .withIndex()
+                            .filter { Instant.fromEpochMilliseconds(it.value) in from..<to }
+                            .sortedByDescending { it.value }
+                            .take(size)
+                    ok(
+                        page.joinToString(",", """{"code":0,"result":{"deposit_list":[""", "]}}") {
+                            """{"id":"d${it.index}","amount":"1","currency":"CRO","create_time":${it.value},"address":"INTERNAL_DEPOSIT"}"""
+                        },
+                    )
+                }
+            val download = downloader(strategy, server, NOW, SECRETS).download()
+            assertTrue(download.errors.isEmpty(), "${download.errors}")
+            withInMemoryLedger { database ->
+                database.import(download).requireSaved()
+                assertEquals("250", database.balances()["$EXCHANGE CRO"])
+            }
+        }
+
+    @Test
+    fun `dates too old for the exchange are passed over and newer trades are fetched`() =
+        runTest {
+            val server =
+                FakeServer { call, _ ->
+                    val body = Json.decodeFromString<Body>(checkNotNull(call.body))
+                    if (body.method == "private/get-trades" && body.window().first() < NOW - 180.days) {
+                        HttpReply(400, """{"code":40005,"message":"Invalid date"}""")
+                    } else {
+                        answer(call)
+                    }
+                }
+            val download = downloader(strategy, server, NOW, SECRETS).download()
+            assertTrue(download.errors.isEmpty(), "${download.errors}")
+            withInMemoryLedger { database ->
+                database.import(download).requireSaved()
+                assertEquals("0.399", database.balances()["$EXCHANGE BTC"])
+            }
+        }
+
+    @Test
+    fun `what the exchange holds is checked against the balances and a coin it leaves out is none`() =
+        runTest {
+            val download = downloader(strategy, FakeServer { call, _ -> answer(call) }, NOW, SECRETS).download()
+            withInMemoryLedger { database ->
+                database.import(download).requireSaved()
+                val checks = database.checkBalances(EXCHANGE).associateBy { it.asset }
+                val btc = checks.getValue("BTC").points.single()
+                assertEquals(0, btc.stated.compareTo(BigDecimal("0.4")), "BTC")
+                assertEquals(NOW, btc.time, "as the server answered")
+                val cro = checks.getValue("CRO").points.single()
+                assertEquals(0, cro.stated.compareTo(BigDecimal.ZERO), "CRO isn't listed, so there is none")
+            }
+        }
+
     private fun answer(
         call: HttpCall,
         trades: String = TRADES,
@@ -216,6 +315,7 @@ class CryptoComApiTest {
         withdrawals: String = EMPTY_WITHDRAWALS,
     ): HttpReply {
         val body = Json.decodeFromString<Body>(checkNotNull(call.body))
+        if (body.method == "private/user-balance") return ok(HOLDINGS)
         val [from, to] = body.window()
         if (DATA_TIME !in from..<to) {
             return ok(
@@ -322,6 +422,11 @@ class CryptoComApiTest {
         const val EMPTY = """{"code":0,"result":{"data":[]}}"""
         const val EMPTY_DEPOSITS = """{"code":0,"result":{"deposit_list":[]}}"""
         const val EMPTY_WITHDRAWALS = """{"code":0,"result":{"withdrawal_list":[]}}"""
+
+        const val HOLDINGS =
+            """{"code":0,"result":{"data":[{"instrument_name":"USD","total_cash_balance":"1","position_balances":[
+              {"instrument_name":"BTC","quantity":"0.4","reserved_qty":"0.1","market_value":"16000"}
+            ]}]}}"""
 
         const val TRADES =
             """{"code":0,"result":{"data":[

@@ -166,8 +166,12 @@ The models on `main` are 4,417 lines of Kotlin, and the built-in strategies 9,03
   `Crypto.com` account, and a conversion between coins, or a sweep of small balances, went through `Crypto.com Conversions`.
   A card payment through Curve (`CRV*`) was a chain through Curve's pass-through account. The exchange's orders were updated
   in place with a revision, and an amount with more than 18 decimals failed the import.
-- **v2:** five strategies: `Crypto.com Card CSV`, `Crypto.com Card Excel`, `Crypto.com Cash CSV` (the fiat and the newer cash
-  exports), `Crypto.com Crypto CSV` and `Crypto.com Exchange`. A purchase or sale with cash is the cash account's own line
+- **v2:** eight strategies: `Crypto.com Card CSV`, `Crypto.com Card Excel`, `Crypto.com Cash CSV` (the fiat and the newer cash
+  exports), `Crypto.com Crypto CSV`, `Crypto.com Exchange` for the exchange's API, and, which `main` didn't have, one for each
+  export of the exchange: `Crypto.com Exchange Trade History CSV`, `Crypto.com Exchange Order History CSV` and
+  `Crypto.com Exchange Transactions CSV`. The exports give a trade and an order the same id as the API, so what several of
+  them say is one trade. Staked coins are in an account `Crypto.com Exchange Staking`, and its rewards come from
+  `Crypto.com Exchange Staking Rewards`. The trade history rounds a fee to eight decimals. A purchase or sale with cash is the cash account's own line
   and a claim on `Crypto.com`, and the crypto export's record of it shares the identifier `Crypto.com conversion`, so the
   two exports are one event. A conversion between coins is one trade, and a sweep of small balances one trade with a line
   for each coin. Money that names nobody waits on Unidentified. A `CRV*` name is passed on whole, and Curve's or PayPal's
@@ -177,7 +181,9 @@ The models on `main` are 4,417 lines of Kotlin, and the built-in strategies 9,03
   newest says, and [an amount with more than 18 decimals](../../design/database/assets.md#amounts) leaves only its own item
   unread. A deposit from the app, or a withdrawal to it, is with
   `Crypto.com`, by what the exchange calls it, not by amount and time as `main` did; one from a blockchain address is from
-  that address, so it never meets the app's record of a transfer to the exchange, which `main` matched.
+  that address, so it never meets the app's record of a transfer to the exchange, which `main` matched. A withdrawal's
+  fee comes off on top of its amount. Trades and orders are asked for as far back as deposits, page
+  by page, and what the exchange holds of each coin now is asked for to check the balances.
 - **Why the real balances differ:** the workbook and the CSVs overlap, and `main` booked a top-up the workbook gives, whose
   card acceptor is only a country, against an account named for the country beside the cash export's record of the same top-up,
   and kept many of the workbook's payments beside the CSV's, so the card held more than it did. It booked a payment in another

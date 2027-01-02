@@ -98,6 +98,20 @@ class DownloadTest {
         }
 
     @Test
+    fun `paging by the oldest time can ask again for the items at that very time`() =
+        runTest {
+            val strategy =
+                request("""{ "kind": "oldest", "send": "before", "read": "at", "formats": ["milliseconds"], "add": 1 }""")
+            val pages = listOf(items("""{ "at": 2000 }""", """{ "at": 1000 }"""), items("""{ "at": 1000 }"""))
+            val server = FakeServer { _, before -> ok(pages[before]) }
+
+            val download = downloader(strategy, server, now).download()
+
+            assertEquals(emptyList(), download.errors)
+            assertEquals(listOf(null, "1001"), server.calls.map { it.parameter("before") })
+        }
+
+    @Test
     fun `paging by the oldest time ends at a page whose items say no time`() =
         runTest {
             val strategy = request("""{ "kind": "oldest", "send": "before", "read": "created", "formats": ["iso"] }""")

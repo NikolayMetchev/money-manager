@@ -172,6 +172,7 @@ private fun PagingForm(
                     { typed -> onChange(paging.copy(formats = typed.split(",").map { it.trim() }.filter { it.isNotEmpty() })) },
                     "Formats of its time",
                 )
+                NumberInput(paging.add.takeIf { it != 0L }, "Add to a numeric time", { onChange(paging.copy(add = it ?: 0)) })
             }
         }
     }
