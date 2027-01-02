@@ -98,16 +98,36 @@ internal fun ReportLegs.shown(): ShownAmount {
     return ShownAmount(account, asset, BigDecimal(amount), event_date, time)
 }
 
+internal const val TYPED_SOURCE_NAME = "Typed by you"
+
+/** What a line and a record say, by which one that was changed is told. */
+internal fun lineFingerprint(
+    standing: String,
+    account: String,
+    asset: String,
+    amount: String,
+) = "$standing $account $asset $amount"
+
+internal fun recordFingerprint(
+    date: String,
+    instant: String,
+    description: String,
+    lines: List<String>?,
+) = "$date|$instant|$description|${lines.orEmpty().joinToString(";")}"
+
 /** The sources that count, each with what its records say. */
 internal suspend fun LedgerDatabase.sourceStates(withTyped: Boolean): Map<SourceKey, SourceState> {
     val queries = read.reportQueries
     val lines =
-        queries.reportRecordLines().awaitAsList().groupBy({ it.record_id }, { "${it.standing} ${it.account} ${it.asset} ${it.amount}" })
+        queries
+            .reportRecordLines()
+            .awaitAsList()
+            .groupBy({ it.record_id }, { lineFingerprint(it.standing, it.account, it.asset, it.amount) })
     val records = queries.reportRecords().awaitAsList().groupBy { it.source_id }
 
     fun fingerprints(source: Long) =
         records[source].orEmpty().associate { record ->
-            record.id to "${record.event_date}|${record.instant}|${record.description}|${lines[record.id].orEmpty().joinToString(";")}"
+            record.id to recordFingerprint(record.event_date, record.instant, record.description, lines[record.id])
         }
     val read =
         queries.reportSources().awaitAsList().associate { source ->
@@ -117,7 +137,7 @@ internal suspend fun LedgerDatabase.sourceStates(withTyped: Boolean): Map<Source
     val typed =
         if (withTyped) {
             queries.reportTypedSources().awaitAsList().associate { source ->
-                SourceKey("typed:$source") to SourceState(source, "Typed by you", fingerprints(source), 0)
+                SourceKey("typed:$source") to SourceState(source, TYPED_SOURCE_NAME, fingerprints(source), 0)
             }
         } else {
             emptyMap()
@@ -170,13 +190,10 @@ internal suspend fun LedgerDatabase.snapshot(
 }
 
 internal suspend fun LedgerDatabase.comparedRecords(): Set<Long> =
-    read.reconciliationQueries
-        .allComparisons()
-        .awaitAsList()
-        .flatMap { comparison ->
-            // A record a newer copy carries still counts, through the copy.
-            comparisonState(comparison.id).let { state -> state.visible.flatMap { state.lineage(it.id) } }
-        }.toSet()
+    comparisonStates().flatMapTo(mutableSetOf()) { state ->
+        // A record a newer copy carries still counts, through the copy.
+        state.visible.flatMap { state.lineage(it.id) }
+    }
 
 private fun List<BalanceCheck>.byAccount(): Map<Long, List<BalanceCheck>> =
     mapNotNull { check -> check.accountId?.let { it to check } }.groupBy({ it.first }, { it.second })
@@ -256,6 +273,11 @@ internal suspend fun LedgerDatabase.report(
     val removed = (before.transactions.keys - after.transactions.keys).sorted()
     val waiting = after.waiting
     val was = before.waiting
+    // Sets, as thousands may be waiting and each is looked for among them all.
+    val wasSetAside = was.setAside.toSet()
+    val wasSuggested = was.matchSuggestions.toSet()
+    val wasSuggestedAccounts = was.accountSuggestions.toSet()
+    val wasForReview = was.decisionsForReview.toSet()
     return ImportReport(
         status = status,
         sources = sources,
@@ -264,16 +286,16 @@ internal suspend fun LedgerDatabase.report(
         transactionsRemoved = removed,
         differences = differences(made + altered + removed, involved, before, after),
         paymentsInSeveral = paymentsInSeveral(made, named.toSet(), after),
-        setAside = waiting.setAside - was.setAside.toSet(),
-        matchSuggestions = waiting.matchSuggestions - was.matchSuggestions.toSet(),
-        accountSuggestions = waiting.accountSuggestions - was.accountSuggestions.toSet(),
-        decisionsForReview = waiting.decisionsForReview - was.decisionsForReview.toSet(),
+        setAside = waiting.setAside - wasSetAside,
+        matchSuggestions = waiting.matchSuggestions - wasSuggested,
+        accountSuggestions = waiting.accountSuggestions - wasSuggestedAccounts,
+        decisionsForReview = waiting.decisionsForReview - wasForReview,
         waiting =
             Waiting(
-                waiting.setAside.filter { it in was.setAside },
-                waiting.matchSuggestions.filter { it in was.matchSuggestions },
-                waiting.accountSuggestions.filter { it in was.accountSuggestions },
-                waiting.decisionsForReview.filter { it in was.decisionsForReview },
+                waiting.setAside.filter { it in wasSetAside },
+                waiting.matchSuggestions.filter { it in wasSuggested },
+                waiting.accountSuggestions.filter { it in wasSuggestedAccounts },
+                waiting.decisionsForReview.filter { it in wasForReview },
             ),
         statementAccounts = statementAccounts(involved, before, after),
         newAccounts = newAccounts(before, after),

@@ -23,6 +23,8 @@ internal class MatchingCalendars(
     private val locations: Map<Long, Long>,
     private val merges: Map<Long, Long>,
     private val default: Long?,
+    /** What was read before: a calendar that is still the same is that very one, so records share its holidays. */
+    private val before: Map<Long, MatchingCalendar>,
 ) {
     private val calendars = mutableMapOf<Long, MatchingCalendar>()
 
@@ -38,24 +40,27 @@ internal class MatchingCalendars(
     private suspend fun at(calendar: Long): MatchingCalendar =
         calendars.getOrPut(calendar) {
             val settings = database.read.settingsQueries
-            MatchingCalendar(
-                TimeZoneContext.System.get(settings.calendarById(calendar).awaitAsOne().time_zone),
-                settings
-                    .calendarHolidays(calendar)
-                    .awaitAsList()
-                    .map(LocalDate::parse)
-                    .toSet(),
-                weekendOf(settings.calendarWeekend(calendar).awaitAsList().map { it.toInt() }),
-            )
+            val read =
+                MatchingCalendar(
+                    TimeZoneContext.System.get(settings.calendarById(calendar).awaitAsOne().time_zone),
+                    settings
+                        .calendarHolidays(calendar)
+                        .awaitAsList()
+                        .map(LocalDate::parse)
+                        .toSet(),
+                    weekendOf(settings.calendarWeekend(calendar).awaitAsList().map { it.toInt() }),
+                )
+            before[calendar]?.takeIf { it == read } ?: read
         }
 }
 
-internal suspend fun LedgerDatabase.matchingCalendars(): MatchingCalendars =
+internal suspend fun LedgerDatabase.matchingCalendars(before: Map<Long, MatchingCalendar> = emptyMap()): MatchingCalendars =
     MatchingCalendars(
         this,
         accountLocationsInForce(),
         activeMerges(),
         read.settingsQueries.defaultLocation().awaitAsOneOrNull(),
+        before,
     )
 
 /** Everything that says where accounts are and which days are closed there. */

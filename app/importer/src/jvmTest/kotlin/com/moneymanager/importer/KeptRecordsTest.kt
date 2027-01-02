@@ -99,6 +99,17 @@ class KeptRecordsTest {
         }
 
     @Test
+    fun `after a write of what sources said a record that is as it was is still the very same one`() =
+        onSample { database ->
+            val before = database.baseline()!!.loaded!!
+            database.saved(database.typed(at(1)))
+            val after = database.loadRecords(before, onlyChanged = false).records
+            assertEquals(before.records.size + 1, after.size)
+            val old = before.records.associateBy { it.id }
+            for (record in after.filter { it.id in old }) assertSame(old.getValue(record.id), record)
+        }
+
+    @Test
     fun `a preview on a copy of the database starts from what was kept and can be saved`() =
         onSample { database ->
             val first = database.listedEntities(EntityKind.ACCOUNT).first().first

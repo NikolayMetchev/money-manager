@@ -160,8 +160,7 @@ suspend fun LedgerDatabase.typeWorth(
         write.reconciliationQueries.saveStatedWorth(line, worthAt.epochSeconds)
         write.assetsQueries.saveLineAssetRecord(line, typedRecord(source, asset, EntityKind.ASSET))
         write.entitiesQueries.saveLineAccountRecord(line, typedRecord(source, account, EntityKind.ACCOUNT))
-        refreshAccountRecognition(change)
-        refreshAssetRecognition(change)
+        refreshRecognition(change)
         record
     }
 }

@@ -74,13 +74,39 @@ internal fun timeOf(
     date: String,
 ): Instant = instant?.let(Instant::parse) ?: LocalDate.parse(date).atStartOfDayIn(TimeZone.UTC)
 
-internal suspend fun LedgerDatabase.comparisonState(comparison: Long): ComparisonState {
-    val identifiers =
+internal suspend fun LedgerDatabase.comparisonState(comparison: Long): ComparisonState = comparisonState(comparison, comparisonShared())
+
+/** The state of every comparison. */
+internal suspend fun LedgerDatabase.comparisonStates(): List<ComparisonState> {
+    val comparisons = read.reconciliationQueries.allComparisons().awaitAsList()
+    if (comparisons.isEmpty()) return emptyList()
+    val shared = comparisonShared()
+    return comparisons.map { comparisonState(it.id, shared) }
+}
+
+/** What the state of every comparison asks of all records, whichever it is, so it is read once for all of them. */
+private class ComparisonShared(
+    val identifiers: Map<Long, List<TransactionIdentifier>>,
+    val adoptions: Map<Long, List<Long>>,
+)
+
+private suspend fun LedgerDatabase.comparisonShared() =
+    ComparisonShared(
         read.matchingEvidenceQueries
             .allIdentifiers()
             .awaitAsList()
             // By hand until a Mappie release has Mr-Mappie/mappie#470: its mapper would not link on Wasm.
-            .groupBy({ it.record_id }, { TransactionIdentifier(it.name, it.identifier_value) })
+            .groupBy({ it.record_id }, { TransactionIdentifier(it.name, it.identifier_value) }),
+        read.reconciliationQueries
+            .adoptions()
+            .awaitAsList()
+            .groupBy({ it.record_id }, { it.decision_id }),
+    )
+
+private suspend fun LedgerDatabase.comparisonState(
+    comparison: Long,
+    shared: ComparisonShared,
+): ComparisonState {
     val rows = read.reconciliationQueries.comparisonLines(comparison).awaitAsList()
     val records =
         rows.groupBy { it.record_id }.map { [id, lines] ->
@@ -90,7 +116,7 @@ internal suspend fun LedgerDatabase.comparisonState(comparison: Long): Compariso
                 first.source_id,
                 Instant.parse(first.produced_at),
                 timeOf(first.instant, first.event_date),
-                identifiers[id].orEmpty().toSet(),
+                shared.identifiers[id].orEmpty().toSet(),
                 lines.map {
                     ComparisonLine(
                         it.id,
@@ -106,11 +132,6 @@ internal suspend fun LedgerDatabase.comparisonState(comparison: Long): Compariso
         }
     val [visible, carried] = newestWins(records)
     val links = this.comparisonLinks(comparison)
-    val adoptions =
-        read.reconciliationQueries
-            .adoptions()
-            .awaitAsList()
-            .groupBy({ it.record_id }, { it.decision_id })
     return ComparisonState(
         comparison,
         records,
@@ -121,7 +142,7 @@ internal suspend fun LedgerDatabase.comparisonState(comparison: Long): Compariso
         links.names,
         links.decisions,
         links.rejections,
-        adoptions,
+        shared.adoptions,
     )
 }
 

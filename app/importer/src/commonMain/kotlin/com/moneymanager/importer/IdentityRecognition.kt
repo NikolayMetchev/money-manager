@@ -11,9 +11,21 @@ import com.moneymanager.regex.compileRegex
 import com.moneymanager.regex.firstMatch
 import kotlin.time.Instant
 
-internal suspend fun LedgerDatabase.refreshAccountRecognition(change: Long) {
-    materialiseCatalogueRecords("ACCOUNT")
-    materialiseCatalogueRecords("PERSON")
+/** Says again which account, person and asset each record is about. */
+internal suspend fun LedgerDatabase.refreshRecognition(
+    change: Long,
+    catalogues: ReadCatalogues = ReadCatalogues(),
+) {
+    refreshAccountRecognition(change, catalogues)
+    refreshAssetRecognition(change, catalogues)
+}
+
+internal suspend fun LedgerDatabase.refreshAccountRecognition(
+    change: Long,
+    catalogues: ReadCatalogues = ReadCatalogues(),
+) {
+    materialiseCatalogueRecords("ACCOUNT", catalogues)
+    materialiseCatalogueRecords("PERSON", catalogues)
     val people = resolveEntityKind("PERSON", change)
     val accounts = resolveEntityKind("ACCOUNT", change, people.entities)
     if (read.entitiesQueries
@@ -259,8 +271,8 @@ private suspend fun LedgerDatabase.resolveEntityKind(
         assigned.add(entity)
         for (report in group.reports) {
             mapped[report.id] = entity
-            writes.putRecordEntity(report.id, entity)
             if (report.previous != entity) {
+                writes.putRecordEntity(report.id, entity)
                 report.previous?.let { this.recordAssetHistory(report, it, "REMOVED", change) }
                 this.recordAssetHistory(report, entity, "ADDED", change)
             }
@@ -392,8 +404,11 @@ private suspend fun LedgerDatabase.updateAssetSymbol(
     }
 }
 
-internal suspend fun LedgerDatabase.refreshAssetRecognition(change: Long) {
-    materialiseCatalogueRecords("ASSET")
+private suspend fun LedgerDatabase.refreshAssetRecognition(
+    change: Long,
+    catalogues: ReadCatalogues,
+) {
+    materialiseCatalogueRecords("ASSET", catalogues)
     val resolved = this.resolveEntityKind("ASSET", change)
     val merges =
         read.entitiesQueries

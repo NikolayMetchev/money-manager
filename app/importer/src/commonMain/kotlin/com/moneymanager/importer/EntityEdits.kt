@@ -307,8 +307,7 @@ internal suspend fun <T> LedgerDatabase.entityEdit(
     this.transactionWithResult {
         val change = this@entityEdit.newChange(at)
         val result = write(change)
-        refreshAccountRecognition(change)
-        refreshAssetRecognition(change)
+        refreshRecognition(change)
         settle(change)
         result
     }

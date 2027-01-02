@@ -40,9 +40,10 @@ SELECT record_line.id, record_line.record_id, record_line.source_id, record_line
        record_line_comparison_account.comparison_account_id, comparison_account.name AS comparison_account_name,
        record_line_asset.asset_id, record_line.amount, transaction_record.event_date, record_instant.instant, source.produced_at,
        CASE WHEN EXISTS (SELECT 1 FROM exchanged_line WHERE exchanged_line.record_line_id = record_line.id) THEN 1 ELSE 0 END AS exchanged
-FROM record_line
-JOIN source_comparison ON source_comparison.source_id = record_line.source_id
-JOIN transaction_record ON transaction_record.id = record_line.record_id
+-- CROSS JOIN keeps this order: from the comparison's sources, not through every line there is in the order asked for.
+FROM source_comparison
+CROSS JOIN transaction_record ON transaction_record.source_id = source_comparison.source_id
+CROSS JOIN record_line ON record_line.record_id = transaction_record.id
 JOIN source ON source.id = record_line.source_id
 LEFT JOIN record_line_comparison_account ON record_line_comparison_account.record_line_id = record_line.id
 LEFT JOIN comparison_account ON comparison_account.id = record_line_comparison_account.comparison_account_id

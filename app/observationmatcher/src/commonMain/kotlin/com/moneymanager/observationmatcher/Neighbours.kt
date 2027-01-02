@@ -77,7 +77,7 @@ class Bounds private constructor(
 ) {
     constructor(records: List<Record>) : this(
         records.maxOfOrNull { it.window ?: DEFAULT_WINDOW } ?: DEFAULT_WINDOW,
-        records.flatMapTo(mutableSetOf()) { record -> record.holidays.map { it.toEpochDays() } },
+        holidaySets(records).flatMapTo(mutableSetOf()) { holidays -> holidays.map { it.toEpochDays() } },
         records.fold(0) { bits, record -> bits or record.weekend },
     )
 
@@ -111,6 +111,21 @@ class Bounds private constructor(
     }
 
     private fun closedOn(day: Long): Boolean = day in closed || rests(day, weekends)
+}
+
+/**
+ * Each holiday set that [records] hold, once: a place has hundreds of holidays, and the records of one place share its set.
+ * Told apart by instance, as hashing a set reads all of it.
+ */
+private fun holidaySets(records: List<Record>): List<Set<LocalDate>> {
+    val sets = mutableListOf<Set<LocalDate>>()
+    var last: Set<LocalDate>? = null
+    for (record in records) {
+        val holidays = record.holidays
+        if (holidays !== last && sets.none { it === holidays }) sets.add(holidays)
+        last = holidays
+    }
+    return sets
 }
 
 private fun Record.epochDays(): List<Long> =

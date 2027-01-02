@@ -129,8 +129,7 @@ suspend fun LedgerDatabase.answerGap(
     val kind = this.openGapKind(record, gap)
     return decide(at, listOf(record)) { change ->
         val answer = this.typedAnswer(record, gap, lines, change, at)
-        this.refreshAccountRecognition(change)
-        this.refreshAssetRecognition(change)
+        this.refreshRecognition(change)
         if (kind == GapKind.PART) {
             newDecision(change, record).also { this.write.decisionsQueries.decideSameEvent(it, answer, 1L) }
         }

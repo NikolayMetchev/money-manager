@@ -1,7 +1,6 @@
 package com.moneymanager.importer
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
-import app.cash.sqldelight.async.coroutines.awaitAsOne
 import com.moneymanager.database.LedgerDatabase
 import com.moneymanager.database.writer.write
 import com.moneymanager.domain.model.AccountIdentifier
@@ -9,7 +8,6 @@ import com.moneymanager.domain.model.AccountRecord
 import com.moneymanager.domain.model.AssetIdentifier
 import com.moneymanager.domain.model.AssetKind
 import com.moneymanager.domain.model.AssetRecord
-import com.moneymanager.domain.model.EntityCatalogue
 import com.moneymanager.domain.model.EntityRecord
 import com.moneymanager.domain.model.Fact
 import com.moneymanager.domain.model.PersonIdentifier
@@ -19,7 +17,10 @@ import com.moneymanager.domain.model.catalogueJson
 import com.moneymanager.observationmatcher.nameKey
 
 /** Keep whole catalogues and materialise currencies for setup and other entries as sources mention them. */
-internal suspend fun LedgerDatabase.materialiseCatalogueRecords(kind: String) {
+internal suspend fun LedgerDatabase.materialiseCatalogueRecords(
+    kind: String,
+    catalogues: ReadCatalogues,
+) {
     val documents = read.cataloguesQueries.activeCatalogueDocuments().awaitAsList()
     if (documents.isEmpty()) return
     val queries = read.entitiesQueries
@@ -46,13 +47,7 @@ internal suspend fun LedgerDatabase.materialiseCatalogueRecords(kind: String) {
     val exact = identifiers.map { it.identifier_type to it.identifier_value }.toSet()
     for (document in documents) {
         val source = document.source_id
-        val catalogue =
-            catalogueJson.decodeFromString<EntityCatalogue>(
-                read.filesQueries
-                    .originalFile(source)
-                    .awaitAsOne()
-                    .decodeToString(),
-            )
+        val catalogue = catalogues.of(this, source)
         val existing =
             read.cataloguesQueries
                 .catalogueEntries(source)
