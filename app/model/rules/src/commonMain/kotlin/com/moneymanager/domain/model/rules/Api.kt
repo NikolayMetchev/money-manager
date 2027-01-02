@@ -287,7 +287,10 @@ data class Paging(
     /** How many items a page has, and the query parameter that says so. */
     val size: Int? = null,
     val sizeParameter: String? = null,
-    /** For the last item: what to add to a numeric id, so the page starts after it. */
+    /**
+     * For the last item: what to add to a numeric id, so the page starts after it. For the oldest item: what to add to a
+     * numeric time, so that others at that very time aren't missed by a server that leaves out the end it is given.
+     */
     val add: Long = 0,
     /** For the oldest item: [read] is its time, in one of these formats. */
     val formats: List<String> = emptyList(),

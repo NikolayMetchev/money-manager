@@ -94,6 +94,35 @@ class ToDoPagesTest : ToDoWorld() {
         }
 
     @Test
+    fun `payments of one day that read the same are questions of their own`() =
+        ledger { database, pages ->
+            // The last two are alike in their amounts too.
+            for ([index, sent] in listOf("50", "60", "60").withIndex()) {
+                val received = "${sent}1"
+                database.import(
+                    statement("Card", listOf(own("Card", "-$sent") + claimed("Hotel", sent)), reference = "R$index", source = "c$index"),
+                    statement(
+                        "Hotel",
+                        listOf(own("Hotel", received) + claimed("Card", "-$received")),
+                        reference = "R$index",
+                        source = "h$index",
+                    ),
+                )
+            }
+            val lines = pages.lines()
+            assertEquals(3, lines.map { it.ref }.distinct().size, "$lines")
+            val events =
+                database.read.queriesQueries
+                    .setAsideList(Long.MAX_VALUE)
+                    .awaitAsList()
+                    .map { it.event_record_id }
+                    .distinct()
+            assertEquals(lines.map { it.ref }.toSet(), events.map { pages.aboutEvent(it) }.toSet())
+            val said = lines.map { line -> assertNotNull(pages.question(line.ref.question)).said.map { it.opens } }
+            assertEquals(3, said.distinct().size, "each opens its own")
+        }
+
+    @Test
     fun `sources that disagree are shown and one of them is believed`() =
         ledger { database, pages ->
             database.import(

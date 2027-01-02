@@ -154,7 +154,8 @@ class OrderQueries(
                                 it.against_asset,
                                 it.measured_in,
                                 it.quantity,
-                                it.price_limit,
+                                // A source that leaves the limit out says nothing against the one another source gives.
+                                states.firstNotNullOfOrNull { state -> state.price_limit },
                             )
                         },
                     ),

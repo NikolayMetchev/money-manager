@@ -193,7 +193,15 @@ LEFT JOIN asset AS wanted ON wanted.id = wanted_link.entity_id
 LEFT JOIN entity_record_entity AS against_link ON against_link.entity_record_id = current_order_record.against_asset_record_id
 LEFT JOIN asset AS against ON against.id = against_link.entity_id
 LEFT JOIN order_record_quantity ON order_record_quantity.order_record_id = current_order_record.id
-LEFT JOIN order_record_limit ON order_record_limit.order_record_id = current_order_record.id
+LEFT JOIN order_record_limit ON order_record_limit.order_record_id = (
+    -- A source that leaves the limit out says nothing against the one another source gives.
+    SELECT stated.id FROM order_record AS stated
+    JOIN order_record_limit AS stated_limit ON stated_limit.order_record_id = stated.id
+    JOIN source ON source.id = stated.source_id
+    WHERE stated.order_id = current_order_record.order_id
+        AND NOT EXISTS (SELECT 1 FROM source_removed WHERE source_removed.source_id = stated.source_id)
+    ORDER BY source.produced_at DESC, stated.id DESC LIMIT 1
+)
 WHERE account_link.entity_id IN ?
 ORDER BY current_order_record.placed_at DESC, exchange_order.id DESC;
 

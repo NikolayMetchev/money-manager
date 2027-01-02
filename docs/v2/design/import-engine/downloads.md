@@ -157,7 +157,7 @@ Without `paging`, one response is everything.
 | `decode` | The token arrives percent-encoded, and is decoded so that it goes back as the server wrote it |
 | `pages` | An offset counts pages, from one, rather than items |
 | `size`, `sizeParameter` | How many items a page holds, and the parameter that asks for that many. A shorter page is the last, except with `oldest` |
-| `add` | What is added to the last item's id: 1 asks for the items after it |
+| `add` | What is added to the last item's id: 1 asks for the items after it. With `oldest`, what is added to a numeric time: 1 asks again for the items at that very time, for a server that leaves out the end it is given |
 | `resume` | With `last`, [a later download goes on](#only-what-is-new) from the last item |
 | `formats` | With `oldest`, the items' times are read in these, and the pages stop once they reach what the last download had |
 

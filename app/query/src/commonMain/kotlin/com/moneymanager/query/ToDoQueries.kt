@@ -383,7 +383,10 @@ class ToDoQueries(
         // One that waits for its asset is asked about by the code, which may hold other events too.
         val asset = database.transactionWithResult { assetQuestions() }.firstOrNull { draft -> draft.records.any { it in event } }
         if (asset != null) return ref(asset.subject, emptyList())
-        return ref(QuestionSubject.SetAside(""), records(event))
+        val drafts = database.transactionWithResult { setAsideQuestions() }
+        val asked = drafts.indexOfFirst { draft -> draft.records.any { it in event } }
+        if (asked < 0) return ref(QuestionSubject.SetAside(""), records(event))
+        return refs(drafts, records(drafts.flatMap { it.records }.distinct()).associateBy { it.id })[asked]
     }
 
     /** What the records of a question say, the oldest first. */
@@ -430,9 +433,10 @@ class ToDoQueries(
         putOff: Map<QuestionRef, LocalDate>,
     ): List<Question> {
         val records = records(drafts.flatMap { it.records }.distinct()).associateBy { it.id }
-        return drafts.map { draft ->
+        val refs = refs(drafts, records)
+        return drafts.mapIndexed { index, draft ->
             val about = draft.records.mapNotNull(records::get)
-            val ref = draft.ref ?: ref(draft.subject, about)
+            val ref = refs[index]
             val accounts =
                 when (val subject = draft.subject) {
                     is QuestionSubject.SameAccount -> setOf(subject.suggestion.first, subject.suggestion.second)
@@ -463,6 +467,38 @@ class ToDoQueries(
             Question(ref, draft.subject, draft.records, date, accounts, putOff[ref])
         }
     }
+
+    /**
+     * The name of each, which no other has. Questions that read the same, such as two trades of one day, are told apart by
+     * their amounts, and those that are alike in that too are numbered.
+     */
+    private fun refs(
+        drafts: List<Draft>,
+        records: Map<Long, QuestionRecord>,
+    ): List<QuestionRef> {
+        val said = drafts.map { draft -> draft.ref ?: ref(draft.subject, draft.records.mapNotNull(records::get)) }
+        val shared = said.repeated()
+        val exact =
+            drafts.zip(said) { draft, ref ->
+                if (ref !in shared) return@zip ref
+                val amounts =
+                    draft.records
+                        .mapNotNull(records::get)
+                        .flatMap { it.lines }
+                        .map { "${it.written} ${it.amount}" }
+                ref.copy(subject = (listOf(ref.subject) + amounts.sorted()).joinToString("\n"))
+            }
+        val alike = exact.repeated()
+        val seen = mutableMapOf<QuestionRef, Int>()
+        return exact.map { ref ->
+            if (ref !in alike) return@map ref
+            val number = (seen[ref] ?: 0) + 1
+            seen[ref] = number
+            ref.copy(subject = "${ref.subject}\n$number")
+        }
+    }
+
+    private fun List<QuestionRef>.repeated(): Set<QuestionRef> = groupingBy { it }.eachCount().filterValues { it > 1 }.keys
 
     /** A name for the question that stays when a source is read again: no ids in it. */
     private fun ref(

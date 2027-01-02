@@ -490,7 +490,7 @@ class Downloader(
                 if (oldest?.let { time >= it } == true) return null
                 oldest = time
                 if (timeFloor?.let { time < it } == true) return null
-                return listOf(paging.send to value)
+                return afterValue(paging, value)
             }
 
             /** [item]'s time and how the server wrote it. */

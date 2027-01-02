@@ -33,7 +33,8 @@ Schema definitions are in [base/Ledger.sq](../../../../app/db/schema/base/src/co
   only its trades mention exists too, with no record of its own.
 - **An order's number is not an [identifier](records.md#identifiers) of a trade.** If it were, three trades that fill one
   order would be taken for one event.
-- **The newest record says what it is like now,** as [for a transaction](records.md#when-records-disagree).
+- **The newest record says what it is like now,** as [for a transaction](records.md#when-records-disagree). The limit is that
+  of the newest record which gives one: an export that leaves it out says nothing against it.
 - **What it was before is in its older records.** "Open" on 3 May and "Filled" on 5 May are two downloads, both kept, each
   leading to its place in the response. That is its history, so it needs no versions.
 - **How much was filled, and at what price on average, is worked out** from its trades. If the exchange states it, that is an
