@@ -28,6 +28,10 @@ def _argfile_impl(ctx):
         lines += ["--config", ctx.file.config.short_path, "--build-upon-default-config"]
         if ctx.attr.compile_target:
             jars = ctx.attr.compile_target[JavaInfo].transitive_compile_time_jars.to_list()
+            if ctx.attr.associate:
+                # ABI jars leave out internal declarations, which a test sees in the module it tests: it gets that one's full jar.
+                full = {output.compile_jar: output.class_jar for output in ctx.attr.associate[JavaInfo].java_outputs}
+                jars = depset([full.get(jar, jar) for jar in jars]).to_list()
             separator = ";" if ctx.target_platform_has_constraint(ctx.attr._windows[platform_common.ConstraintValueInfo]) else ":"
             # Detekt alpha.7 embeds Kotlin 2.4, which accepts JVM targets up to 26.
             lines += ["--analysis-mode=full", "--jvm-target", "26", "--classpath", separator.join([jar.short_path for jar in jars]), "--", "-Xmulti-platform"]
@@ -40,6 +44,7 @@ def _argfile_impl(ctx):
 _argfile = rule(
     implementation = _argfile_impl,
     attrs = {
+        "associate": attr.label(providers = [JavaInfo]),
         "compile_target": attr.label(providers = [JavaInfo]),
         "_windows": attr.label(default = "@platforms//os:windows"),
         "config": attr.label(allow_single_file = True),
@@ -48,8 +53,8 @@ _argfile = rule(
     },
 )
 
-def _lint_test(name, tool, srcs, main_class, runtime_dep, config = None, data = [], only = [], compile_target = None):
-    _argfile(name = name + "_args", srcs = srcs, tool = tool, config = config, compile_target = compile_target, testonly = True, target_compatible_with = only)
+def _lint_test(name, tool, srcs, main_class, runtime_dep, config = None, data = [], only = [], compile_target = None, associate = None):
+    _argfile(name = name + "_args", srcs = srcs, tool = tool, config = config, compile_target = compile_target, associate = associate, testonly = True, target_compatible_with = only)
     java_test(
         name = name,
         size = "medium" if compile_target else "small",
@@ -61,7 +66,7 @@ def _lint_test(name, tool, srcs, main_class, runtime_dep, config = None, data = 
         target_compatible_with = only,
     )
 
-def kmp_lint(name, srcs, only = [], jvm_srcs = [], jvm_target = None):
+def kmp_lint(name, srcs, only = [], jvm_srcs = [], jvm_target = None, associate = None):
     """`:<name>_ktlint` and `:<name>_detekt` over srcs, the module's hand-written `.kt` files.
 
     Args:
@@ -70,6 +75,7 @@ def kmp_lint(name, srcs, only = [], jvm_srcs = [], jvm_target = None):
         only: `target_compatible_with` of both tests (a module no JVM builds is its platform's alone).
         jvm_srcs: sources compiled for the JVM.
         jvm_target: the Kotlin JVM library that supplies the analysis classpath.
+        associate: the Kotlin JVM library whose internal declarations jvm_srcs see (a test's module).
     """
     if not srcs:
         return
@@ -104,4 +110,5 @@ def kmp_lint(name, srcs, only = [], jvm_srcs = [], jvm_target = None):
         config = _DETEKT_CONFIG,
         only = JVM_ONLY + select({full_config: [], "//conditions:default": ["@platforms//:incompatible"]}),
         compile_target = jvm_target,
+        associate = associate,
     )
