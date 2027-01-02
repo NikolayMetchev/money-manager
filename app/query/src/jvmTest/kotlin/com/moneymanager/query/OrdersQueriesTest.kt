@@ -88,4 +88,24 @@ class OrdersQueriesTest {
             assertEquals(2, detail.trades.size)
             assertEquals(listOf("filled.csv", "open.csv"), detail.states.map { it.sourceName })
         }
+
+    @Test
+    fun `a newer record without a limit leaves the one another source gave`() =
+        engineLedger { database ->
+            database.import(statement("api", emptyList(), orders = listOf(order(OrderState.OPEN, "3"))))
+            val export = order(OrderState.CANCELLED, "3").copy(limit = null)
+            database.import(statement("export", emptyList(), producedAt = NOW + 1.days, orders = listOf(export)))
+            val account =
+                database.repositories.accounts
+                    .snapshot()
+                    .accounts
+                    .single()
+                    .account.key
+            val queries = OrderQueries(database)
+            val shown = queries.orders((account as AccountKey.Linked).id).single()
+            assertEquals("CANCELLED" to "2000", shown.terms?.state to shown.terms?.limitPrice.toString())
+            val detail = assertNotNull(queries.order(shown.id))
+            assertEquals(shown.terms, detail.order.terms)
+            assertEquals(listOf(null, "2000"), detail.states.map { it.terms.limitPrice?.toString() }, "each source says only its own")
+        }
 }

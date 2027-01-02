@@ -230,6 +230,10 @@ received. A statement writes that amount down. A download may give the amount be
 itself, so that what is left can be a last digit or two out. Where another record states the credit with no fee of its
 own, and the two differ by no more than that rounding, the stated one is the leg's, whichever is newer.
 
+**A rounded fee is no disagreement.** Two sources can say the same of a trade before its fee, and one of them round the fee. What
+is left then differs in its last digits. The leg is what the most precise fee leaves, whichever source is newer.
+If one names no fee at all, and was produced at the same moment, the one that names it counts.
+
 **Newest means produced last, not added last.** Someone who finds an old statement and adds it today must not undo what newer
 ones say. A source's `produced_at` is the first of these that it has:
 

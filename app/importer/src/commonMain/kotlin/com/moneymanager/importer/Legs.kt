@@ -374,7 +374,8 @@ private fun Record.claimed(): Map<String, BigDecimal> =
 
 /**
  * The legs of one account and asset. One source's lines are each a leg. Sources whose totals agree, at the decimals both
- * give, are one movement: the line the others add up to, or their sum if it was rounded. Otherwise a sweep's credit stated
+ * give, are one movement: the line the others add up to, or their sum if it was rounded. So are those that differ only in how
+ * their fee was rounded. Otherwise a sweep's credit stated
  * outright beats one worked out with a fee that differs only by rounding, and else the newest source wins. Null means
  * sources produced at the same moment disagree.
  */
@@ -393,18 +394,18 @@ private fun legsFor(
                     ?.let { it to entry.record.source }
             }.maxByOrNull { it.first }
     if (chosen != null) return assign(bySource.getValue(chosen.second), entries)
-    val totals = bySource.mapValues { [_, values] -> values.map { it.movement.amount }.total() }
+    val totals = bySource.mapValues { it.value.sum() }
     val agree = totals.values.all { first -> totals.values.all { agreeAtCommonDecimals(first, it) } }
     val newestFirst = bySource.values.sortedWith(compareBy(age) { it.last().record }).reversed()
     // Before agreement: a stated figure that ends in a zero it doesn't write looks less precise than one worked out.
     val stated = statedSweepCredit(newestFirst)
     if (stated != null) return assign(stated, entries)
-    if (agree) {
+    val precise = if (agree) totals.values.maxBy { it.decimals() } else preciseAfterFees(bySource.values)
+    if (precise != null) {
         val chosen = newestFirst.minBy { it.size }
         if (chosen.size == 1) {
-            val precise = totals.values.maxBy { it.decimals() }
             val movement = chosen.single().movement
-            val amount = if (precise.decimals() > movement.amount.decimals()) precise else movement.amount
+            val amount = if (!agree || precise.decimals() > movement.amount.decimals()) precise else movement.amount
             return listOf(leg(Entry(chosen.single().record, movement.copy(amount = amount), chosen.single().line), entries))
         }
         return assign(chosen, entries)
@@ -418,7 +419,11 @@ private fun legsFor(
     if (complete != null) return assign(complete, entries)
     val newest = newestFirst.first()
     val rivals = newestFirst.count { it.last().record.producedAt == newest.last().record.producedAt }
-    if (rivals > 1 && setAsideOnTie) return null
+    if (rivals > 1 && setAsideOnTie) {
+        // One that names no fee doesn't contradict one whose fee is all that is between them.
+        val explained = preciseAfterFees(bySource.values, silentIsZero = true) ?: return null
+        return assign(newestFirst.first { it.sum().compareTo(explained) == 0 }, entries)
+    }
     return assign(newest, entries)
 }
 
@@ -438,6 +443,43 @@ private fun statedSweepCredit(newestFirst: List<List<Entry>>): List<Entry>? {
 }
 
 private fun Entry.chargedAFee(): Boolean = line != null && record.lines.any { fee -> fee.feeOf?.let(record.lines::getOrNull) === line }
+
+/**
+ * The total of the source whose fee is the most precise, when all say the same before their fees and the fees differ only by
+ * rounding. Each total has the decimals of what was traded, so a rounded fee doesn't show in how many it has. With
+ * [silentIsZero] a source may name no fee, as an export does that rounds a tiny one to nothing.
+ */
+private fun preciseAfterFees(
+    sources: Collection<List<Entry>>,
+    silentIsZero: Boolean = false,
+): BigDecimal? {
+    val fees = sources.map { it.feeTaken() }
+    if (fees.all { it == null } || (!silentIsZero && null in fees)) return null
+    val totals = sources.zip(fees) { entries, fee -> entries.sum() to (fee ?: BigDecimal.ZERO) }
+    val [total, fee] = totals.maxBy { [_, fee] -> fee.decimals() }
+    val agree =
+        totals.all { [other, taken] ->
+            (other + taken).compareTo(total + fee) == 0 && (taken.compareTo(BigDecimal.ZERO) == 0 || agreeAtCommonDecimals(taken, fee))
+        }
+    return total.takeIf { agree }
+}
+
+private fun List<Entry>.sum(): BigDecimal = map { it.movement.amount }.total()
+
+/** What the records of these entries say was charged to their account in their asset, or null if they name no fee. */
+private fun List<Entry>.feeTaken(): BigDecimal? {
+    val account = first().movement.legKey()
+    return map { it.record }
+        .distinct()
+        .flatMap { record ->
+            record.lines.filter { fee ->
+                val charged = fee.feeOf?.let(record.lines::getOrNull)?.movement
+                charged != null && charged.accountKey() to fee.movement.assetKey() == account
+            }
+        }.takeIf { it.isNotEmpty() }
+        ?.map { it.movement.amount }
+        ?.total()
+}
 
 /** The chosen source's entries become the legs, and every other entry is kept on the leg nearest its amount. */
 private fun assign(

@@ -46,6 +46,34 @@ class LegsTest {
     }
 
     @Test
+    fun `sources that differ only in how they round a fee agree on what is left of the trade`() {
+        // 0.0007123 was received before the fee.
+        val rounded = charged("rounded", 1, "0.00071057", "0.00000173")
+        val exact = charged("exact", 2, "0.00071057266075", "0.00000172733925")
+        for (input in listOf(listOf(rounded, exact), listOf(exact, rounded))) {
+            val conclusion = conclude(input)
+            assertNull(conclusion.setAside)
+            assertEquals(
+                setOf("Exchange" to "0.00071057266075", "Exchange Fees" to "0.00000172733925", "Exchange" to "-1000"),
+                amounts(conclusion),
+            )
+        }
+        val whole = charged("silent", 5, "0.0007123", "0")
+        val silent = whole.copy(lines = whole.lines.filter { it.feeOf == null })
+        for (input in listOf(listOf(silent, exact), listOf(exact, silent), listOf(silent, rounded, exact))) {
+            assertEquals(
+                setOf("Exchange" to "0.00071057266075", "Exchange Fees" to "0.00000172733925", "Exchange" to "-1000"),
+                amounts(conclude(input)),
+                "the stated fee is all that is between them",
+            )
+        }
+        val finer = charged("finer", 3, "0.000710561111", "0.00000173")
+        assertEquals(RECORDS_DISAGREE, conclude(listOf(finer, exact)).setAside, "not the same before the fee")
+        val dearer = charged("dearer", 4, "0.00071047", "0.00000183")
+        assertEquals(RECORDS_DISAGREE, conclude(listOf(dearer, exact)).setAside, "another fee")
+    }
+
+    @Test
     fun `two own statements that disagree are set aside whatever their age`() {
         val card = record("card", 1, "Card" to "640.00", "Bank" to "-640.00", produced = "2026-05-01T00:00:00Z")
         val bank = record("bank", 2, "Bank" to "-650.00", "Card" to "650.00", produced = "2026-05-09T00:00:00Z")
@@ -259,6 +287,26 @@ class LegsTest {
     /** Both records recognised Binance as the same account. */
     private fun Record.withBinanceKnown(): Record =
         copy(lines = lines.map { if (it.movement.account == "Binance") it.copy(movement = it.movement.copy(accountId = 7)) else it })
+
+    /** A sale whose fee was taken from what it gave. */
+    private fun charged(
+        source: String,
+        id: Long,
+        left: String,
+        fee: String,
+    ): Record {
+        val whole = record(source, id, "Exchange" to left, "Exchange Fees" to fee, asset = "BTC")
+        return whole.copy(
+            lines =
+                whole.lines.map { line ->
+                    if (line.standing == Standing.Own) {
+                        line.copy(exchanged = true)
+                    } else {
+                        line.copy(feeOf = 0)
+                    }
+                } + Line(Standing.Own, Movement("Exchange", "CRO", BigDecimal("-1000")), id = id * 10 + 2, exchanged = true),
+        )
+    }
 
     private fun record(
         source: String,
