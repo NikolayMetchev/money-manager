@@ -145,7 +145,7 @@ private suspend fun LedgerDatabase.applyChange(
 ): ImportReport {
     val matching = this.canChangeMatches(request)
     val basis = step("Noting how things are now") { this.reportBasis(request, matching) }
-    requestChange()?.narrow = request.bringsNoSource
+    requestChange()?.narrow = request.bringsNoImport
     requestChange()?.rewritten = basis.rewritten
     if (matching) requestChange()?.baseline = step("Reading what is already matched") { this.baseline() }
     var saved = emptyList<SavedTyped>()
@@ -174,6 +174,9 @@ private suspend fun LedgerDatabase.applyChange(
         val [removals, edits] = request.edits.partition { it is Edit.RemoveCategory }
         for (edit in edits) this.edit(edit, request.time)
         saved = request.typed.map { this.saveTypedRecord(it, request.time) }
+        if (request.bringsNoImport && request.decisions.isEmpty() && request.edits.isEmpty()) {
+            requestChange()?.typedRecords = saved.mapTo(mutableSetOf()) { it.record }
+        }
         // What the sources brought may have changed which events of a comparison count.
         requestChange()?.forgetComparisons()
         for (decision in decided) this.decide(decision.about(saved), request.time)
@@ -184,7 +187,8 @@ private suspend fun LedgerDatabase.applyChange(
     }
     // What only shows differently is not worth reading the whole ledger for.
     if (!matching) return ImportReport(status, changed = this.mark() != basis.mark)
-    return step("Writing the report") { basis.report(this, status, request) }.copy(typedSources = saved.map { it.key })
+    return step("Writing the report") { basis.report(this, status, request, saved.map { it.key }) }
+        .copy(typedSources = saved.map { it.key })
 }
 
 private suspend fun LedgerDatabase.canChangeMatches(request: ImportRequest): Boolean =

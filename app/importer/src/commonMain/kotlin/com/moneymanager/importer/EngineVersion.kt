@@ -131,8 +131,7 @@ private suspend fun LedgerDatabase.workOutAgain(
     val change = insertChange(at)
     // The rules say which account a line is about too, and matching reads what they said.
     step("Recognising accounts and assets") {
-        refreshAccountRecognition(change)
-        refreshAssetRecognition(change)
+        refreshRecognition(change)
     }
     val worked = concludeAll()
     write.decisionsQueries.saveChangeRules(change, rules.toLong())

@@ -45,11 +45,7 @@ suspend fun LedgerDatabase.suggestedAnswers(): List<GapSuggestion> {
             .mapNotNull { it.singleOrNull()?.record_id }
             .mapNotNull(records::get)
             .filter { it.speaks && !it.trade }
-    val comparisons =
-        read.reconciliationQueries
-            .allComparisons()
-            .awaitAsList()
-            .map { comparisonState(it.id) }
+    val comparisons = comparisonStates()
     return open.flatMap { gap ->
         val record = records[gap.record]?.takeIf { it.speaks } ?: return@flatMap emptyList()
         val sent = record.own.movement

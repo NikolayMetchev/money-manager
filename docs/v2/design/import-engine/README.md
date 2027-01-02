@@ -196,12 +196,16 @@ on imports, and compare. Whatever a step comes to ask about two records has to b
 Everything is matched if more than half of the records are reached, after a location changed, and when a new version of
 the engine [works everything out again](../database/history.md#when-the-app-improves).
 
-A change that brings no source, only what a person says, does no more than it must for the rest either:
+A change that brings no file or download, only what a person says or types, does no more than it must for the rest either:
 
 - The records are read once before the change. After it only those are made again that it says something else about.
+  A typed record is something a source said. After a request that only types, the typed records are read again and the
+  others kept; after one that also edits or decides, they are all read again, and those that are as they were are the
+  very same ones.
 - A transaction whose records are all the same, and that no merge could change, stays as it is without being worked out.
 - The [report](../ui/sources.md) compares only the transactions that were written, and adds up what an account holds
-  only where one of them moved it.
+  only where one of them moved it. Of what was typed, it reads the records and transactions of that alone. A request
+  that both types and decides is compared whole.
 
 These are optimisations too: tests make a long series of changes both ways and compare.
 

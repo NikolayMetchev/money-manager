@@ -87,8 +87,7 @@ suspend fun LedgerDatabase.changeFileSource(
                 }
             }
         }
-        this@changeFileSource.refreshAccountRecognition(change)
-        this@changeFileSource.refreshAssetRecognition(change)
+        this@changeFileSource.refreshRecognition(change)
         this@changeFileSource.settle(change)
         if (action == SourceChange.ERASE) {
             // Its transactions are rebuilt without it before it goes.

@@ -37,8 +37,7 @@ suspend fun LedgerDatabase.decideAgain(
         } else {
             entityDecisionHistory(copy, change, "ADDED")
             if (records.isEmpty()) {
-                refreshAccountRecognition(change)
-                refreshAssetRecognition(change)
+                refreshRecognition(change)
             }
             settle(change, records)
         }

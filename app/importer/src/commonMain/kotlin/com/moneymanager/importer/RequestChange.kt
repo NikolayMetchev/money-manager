@@ -21,8 +21,11 @@ internal class RequestChange : AbstractCoroutineContextElement(Key) {
     /** How the records were matched when they were last worked out, so that only what changed since is matched again. */
     var baseline: Baseline? = null
 
-    /** The request brings no source, so only what its edits and decisions reach is read and written again. */
+    /** The request brings no file or download, so only what it reaches is worked out and written again. */
     var narrow = false
+
+    /** The records that are all the request wrote of what sources said, if it only types. */
+    var typedRecords = emptySet<Long>()
 
     /** What a narrow request rewrites, for its report. */
     var rewritten: RewrittenTransactions? = null
@@ -105,7 +108,7 @@ private suspend fun LedgerDatabase.conclude(
     about: Set<Long>,
 ) {
     val request = requestChange()
-    val worked = this.concludeAll(request?.baseline, request?.narrow == true)
+    val worked = this.concludeAll(request?.baseline, request?.narrow == true, request?.typedRecords.orEmpty())
     request?.baseline = baselineOf(worked.records, worked.matched, worked.loaded)
     val disagreeing =
         worked.conclusions.filter { conclusion ->

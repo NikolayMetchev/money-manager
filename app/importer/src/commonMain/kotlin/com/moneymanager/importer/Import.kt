@@ -78,9 +78,10 @@ internal suspend fun LedgerDatabase.applyImport(
 internal suspend fun LedgerDatabase.concludeAll(
     baseline: Baseline? = null,
     narrow: Boolean = false,
+    written: Set<Long> = emptySet(),
 ): WorkedOut {
     write.ledgerQueries.clearWorkedOutSetAside(WORKED_OUT_SET_ASIDE)
-    val worked = step("Working out transactions") { workOut(baseline, narrow) }
+    val worked = step("Working out transactions") { workOut(baseline, narrow, written) }
     for (conclusion in worked.conclusions) {
         conclusion.setAside?.let { reason ->
             val event = conclusion.records.minOf { it.id }
@@ -112,8 +113,9 @@ internal class WorkedOut(
 internal suspend fun LedgerDatabase.workOut(
     baseline: Baseline? = null,
     narrow: Boolean = false,
+    written: Set<Long> = emptySet(),
 ): WorkedOut {
-    val loaded = step("Reading the records") { loadRecords(baseline?.loaded?.takeIf { narrow }) }
+    val loaded = step("Reading the records") { loadRecords(baseline?.loaded, onlyChanged = narrow, written = written) }
     val records = loaded.records
     val context = currentCoroutineContext()
     val matching = "Matching ${records.size} records"
@@ -293,12 +295,10 @@ private suspend fun LedgerDatabase.write(
     write.ordersQueries.removeEmptyOrders()
 
     step("Recognising accounts and assets") {
-        this.refreshAccountRecognition(change)
-        this.refreshAssetRecognition(change)
+        this.refreshRecognition(change)
         if (oldEntities.isNotEmpty()) {
             for (entity in oldEntities) write.entitiesQueries.removeEntityRecord(entity)
-            this.refreshAccountRecognition(change)
-            this.refreshAssetRecognition(change)
+            this.refreshRecognition(change)
         }
     }
     for ([source, record] in readingAccounts) {

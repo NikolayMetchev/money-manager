@@ -15,9 +15,9 @@ import com.moneymanager.importengineapi.ShownTransaction
 import com.moneymanager.importengineapi.Waiting
 import com.moneymanager.observationmatcher.plain
 
-// The report of a change that brings no source. Only the transactions that it rewrites can be different, so only those are
-// read, before they are written and after, and what an account holds is read only where one of them moved it. It says what
-// comparing the whole ledger would.
+// The report of a change that brings no file or download: edits, decisions, or what a person typed. Only the transactions
+// that it rewrites and those of what was typed can be different, so only those are read, before they are written and after,
+// and what an account holds is read only where one of them moved it. It says what comparing the whole ledger would.
 
 /** The transactions that a request rewrites, as each was before. */
 internal class RewrittenTransactions {
@@ -64,15 +64,56 @@ internal suspend fun LedgerDatabase.storedTransaction(transaction: Long): Stored
     return StoredTransaction(ShownTransaction(stored.event_date, stored.description, stored.voided, legs.map { it.shown() }), legs)
 }
 
-/** Only edits and decisions, so only what they reach is read again, worked out and reported. */
-internal val ImportRequest.bringsNoSource: Boolean
-    get() = files.isEmpty() && downloads.isEmpty() && sourceChanges.isEmpty() && folderLinks.isEmpty() && typed.isEmpty()
+/** No file or download comes or goes, so only what the request reaches is worked out again. */
+internal val ImportRequest.bringsNoImport: Boolean
+    get() = files.isEmpty() && downloads.isEmpty() && sourceChanges.isEmpty() && folderLinks.isEmpty()
+
+/**
+ * Only what the request reaches is reported. A decision can type a record of its own, which with a typed record beside it
+ * the report would have to count, so those two together are compared whole.
+ */
+private val ImportRequest.reportsNarrowly: Boolean
+    get() = bringsNoImport && (typed.isEmpty() || decisions.isEmpty())
+
+/** The typed sources that a request concerns, and which of them make each of their transactions. */
+internal class TypedSources(
+    val states: Map<SourceKey, SourceState>,
+    val transactions: Map<Long, List<Long>>,
+)
+
+private suspend fun LedgerDatabase.typedSources(keys: Collection<SourceKey>): TypedSources {
+    val states = mutableMapOf<SourceKey, SourceState>()
+    val transactions = mutableMapOf<Long, MutableList<Long>>()
+    for (key in keys) {
+        val source = read.sourceLifecycleQueries.typedSource(key.value).awaitAsOneOrNull()
+        val records = source?.let { typedFingerprints(it) }.orEmpty()
+        if (source == null || records.isEmpty()) continue
+        states[key] = SourceState(source, TYPED_SOURCE_NAME, records, 0)
+        for (transaction in read.reportQueries.reportSourceTransactions(source).awaitAsList()) {
+            transactions.getOrPut(transaction) { mutableListOf() }.add(source)
+        }
+    }
+    return TypedSources(states, transactions)
+}
+
+private suspend fun LedgerDatabase.typedFingerprints(source: Long): Map<Long, String> {
+    val lines =
+        read.reportQueries
+            .reportSourceRecordLines(source)
+            .awaitAsList()
+            .groupBy({ it.record_id }, { lineFingerprint(it.standing, it.account, it.asset, it.amount) })
+    return read.reportQueries
+        .reportSourceRecords(source)
+        .awaitAsList()
+        .associate { it.id to recordFingerprint(it.event_date, it.instant, it.description, lines[it.id]) }
+}
 
 /** What is read before a request, from which its report is then made. */
 internal class ReportBasis(
     val mark: String,
     private val whole: Snapshot?,
     private val around: Surroundings?,
+    private val typed: TypedSources?,
 ) {
     /** Filled as the transactions are written, if only they are reported. */
     val rewritten: RewrittenTransactions? = around?.let { RewrittenTransactions() }
@@ -81,10 +122,11 @@ internal class ReportBasis(
         database: LedgerDatabase,
         status: RequestStatus,
         request: ImportRequest,
+        saved: List<SourceKey>,
     ): ImportReport {
         val compared = whole?.let { database.report(status, it, database.wholeSnapshot(request), request) }
         if (around == null || rewritten == null) return checkNotNull(compared)
-        val narrowed = database.narrowReport(status, around, rewritten, request)
+        val narrowed = database.narrowReport(status, around, checkNotNull(typed), rewritten, request, saved)
         compared?.let { requireSame(narrowed, it) }
         return narrowed
     }
@@ -95,10 +137,11 @@ internal suspend fun LedgerDatabase.reportBasis(
     request: ImportRequest,
     matching: Boolean,
 ): ReportBasis {
-    val narrow = request.bringsNoSource
+    val narrow = request.reportsNarrowly
     val whole = if (matching && (!narrow || NarrowWork.comparedWithWhole)) wholeSnapshot(request) else null
     val around = if (matching && narrow) surroundings() else null
-    return ReportBasis(whole?.mark ?: around?.mark ?: mark(), whole, around)
+    val typed = around?.let { typedSources(request.typed.mapNotNull { record -> record.key }) }
+    return ReportBasis(whole?.mark ?: around?.mark ?: mark(), whole, around, typed)
 }
 
 /** Balances are only checked for the accounts of sources, and a request of edits alone has none. */
@@ -133,25 +176,46 @@ internal suspend fun LedgerDatabase.surroundings(): Surroundings {
 internal suspend fun LedgerDatabase.narrowReport(
     status: RequestStatus,
     before: Surroundings,
+    typedBefore: TypedSources,
     rewritten: RewrittenTransactions,
     request: ImportRequest,
+    saved: List<SourceKey>,
 ): ImportReport {
     val after = surroundings()
+    val typedAfter = typedSources(saved)
     val now = rewritten.ids.mapNotNull { id -> storedTransaction(id)?.let { id to it } }.toMap()
     val was = rewritten.ids.mapNotNull { id -> rewritten.before(id)?.let { id to it } }.toMap()
     val balances = movedBalances(was.values, now.values)
+    // Those of what was typed that weren't rewritten are the same before and after, and are counted among its payments.
+    val asTheyWere =
+        (typedBefore.transactions.keys + typedAfter.transactions.keys - rewritten.ids)
+            .mapNotNull { id -> storedTransaction(id)?.let { id to it } }
+            .toMap()
     val newAccounts = after.accounts.keys - before.accounts.keys
-    // No source comes or goes, so they are the same before and after, and only asked for by what names one.
+    // No file or download comes or goes, so they are the same before and after, and only asked for by what names one.
+    val withTyped = request.typed.isNotEmpty()
     val sources =
         when {
-            (before.compared - after.compared).isNotEmpty() -> sourceStates(withTyped = false)
-            newAccounts.isNotEmpty() -> sourceStates(withTyped = false).mapValues { it.value.withoutRecords() }
+            (before.compared - after.compared).isNotEmpty() -> sourceStates(withTyped)
+            newAccounts.isNotEmpty() -> sourceStates(withTyped).mapValues { it.value.withoutRecords() }
             else -> emptyMap()
         }
+    val added = typedAfter.states.keys - typedBefore.states.keys
+    val named = newAccountPayments(newAccounts)
     return report(
         status,
-        before.snapshot(sources, was, balances.before, Payments(emptyMap(), emptyMap(), emptyList())),
-        after.snapshot(sources, now, balances.after, newAccountPayments(newAccounts)),
+        before.snapshot(
+            sources - added + typedBefore.states,
+            was + asTheyWere,
+            balances.before,
+            Payments(emptyMap(), typedBefore.transactions, emptyList()),
+        ),
+        after.snapshot(
+            sources + typedAfter.states,
+            now + asTheyWere,
+            balances.after,
+            Payments(named.accountsIn, typedAfter.transactions, named.accounts),
+        ),
         request,
     )
 }

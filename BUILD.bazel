@@ -295,6 +295,7 @@ kmp_modules(
         "//app/db/writer:writer_module",
         "//utils/dates:dates_module",
         "//app/main/jvm:test_module",
+        "//app/observationmatcher:test_module",
     ],
     visibility = ["//visibility:public"],
 )

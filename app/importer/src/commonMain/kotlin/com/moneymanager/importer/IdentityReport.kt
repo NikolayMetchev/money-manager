@@ -25,11 +25,15 @@ data class IdentityReport(
     /** Whether the source says how others write that money goes through it, as PayPal's does. */
     val passesOn: Boolean = false,
 ) {
-    val keys get() = names.map(::nameKey).toSet()
-    val unique get() = identifiers.filterNot { it.shareable }
+    // Grouping asks for these again and again, and sorting asks at every comparison, so each is made once.
+    val keys by lazy { names.map(::nameKey).toSet() }
+    val unique by lazy { identifiers.filterNot { it.shareable } }
 
     /** A bank account also says its account number, which a statement that has no bank code writes alone. */
-    val shared get() = identifiers.filter { it.shareable } + identifiers.mapNotNull { it.accountNumber() }
+    val shared by lazy { identifiers.filter { it.shareable } + identifiers.mapNotNull { it.accountNumber() } }
+
+    val nameOrder by lazy { keys.sorted().joinToString() }
+    val uniqueOrder by lazy { unique.sortedWith(compareBy(ReportedIdentifier::type, ReportedIdentifier::value)).joinToString() }
 }
 
 class IdentityGroup(
@@ -185,8 +189,8 @@ internal fun groupIdentities(
                 .thenByDescending { it.identifiers.any(ReportedIdentifier::isPublicCode) }
                 .thenByDescending { it.unique.isNotEmpty() }
                 .thenByDescending { it.own }
-                .thenBy { it.keys.sorted().joinToString() }
-                .thenBy { it.unique.sortedWith(compareBy(ReportedIdentifier::type, ReportedIdentifier::value)).joinToString() }
+                .thenBy { it.nameOrder }
+                .thenBy { it.uniqueOrder }
                 .thenByDescending { it.producedAt },
         )
     val unresolved = mutableListOf<IdentityReport>()

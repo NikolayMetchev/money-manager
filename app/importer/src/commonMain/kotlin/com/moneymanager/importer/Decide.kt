@@ -182,8 +182,7 @@ suspend fun LedgerDatabase.withdrawDecision(
         entityDecisionHistory(decision, change, "REMOVED")
         // Only what a person decided about accounts, people and assets can change who is who.
         if (records.isEmpty()) {
-            refreshAccountRecognition(change)
-            refreshAssetRecognition(change)
+            refreshRecognition(change)
         }
         settle(change)
     }

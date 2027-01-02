@@ -44,6 +44,8 @@ internal class SourceRows(
     val identifiers: Map<Long, Set<TransactionIdentifier>>,
     val orders: Map<Long, OrderNumber>,
     val rows: Map<Long, Set<SourceRow>>,
+    /** The records that matching leaves out, as something other than working them out set them aside. */
+    val leftOut: Set<Long> = emptySet(),
 )
 
 /** What edits and decisions can change about records, besides the account and asset each line is read as. */
@@ -85,26 +87,50 @@ internal suspend fun LedgerDatabase.recordsForMatching(ids: Collection<Long>): L
 }
 
 /**
- * The records as they are now. With what was read [before], if nothing that sources said has been written since, only what
- * has changed is read and made again, and a record that is as it was is the very same one.
+ * The records as they are now, and a record that is as it was [before] is the very same one. If [onlyChanged] and nothing
+ * that sources said has been written since, only what has changed is read and made again; otherwise all of it is. Where all
+ * that was written since is the records [written], as when one is typed, those are read and the others are kept.
  */
-internal suspend fun LedgerDatabase.loadRecords(before: LoadedRecords? = null): LoadedRecords {
-    val evidence = evidence()
+internal suspend fun LedgerDatabase.loadRecords(
+    before: LoadedRecords? = null,
+    onlyChanged: Boolean = true,
+    written: Set<Long> = emptySet(),
+): LoadedRecords {
+    val evidence = evidence(before?.evidence)
     val mark = read.sourceMarkQueries.sourceMark().awaitAsOne()
-    val kept = before?.takeIf { it.source.mark == mark && it.evidence.adoptions.records == evidence.adoptions.records }
+    val leftOut =
+        read.ledgerQueries
+            .setAsideRecords()
+            .awaitAsList()
+            .filter { it.reason !in WORKED_OUT_SET_ASIDE }
+            .mapTo(mutableSetOf()) { it.record_id }
+    val kept =
+        before?.takeIf {
+            onlyChanged && it.evidence.adoptions.records == evidence.adoptions.records &&
+                (it.source.mark == mark || (written.isNotEmpty() && it.source.leftOut - written == leftOut - written))
+        }
     if (kept == null) {
-        val source = sourceRows(mark, evidence.adoptions.records)
-        return LoadedRecords(source.lines.map { [id, lines] -> record(id, lines, source, evidence) }, source, evidence)
+        val source = sourceRows(mark, evidence.adoptions.records, leftOut = leftOut)
+        val old = before?.records.orEmpty().associateBy { it.id }
+        val records = source.lines.map { [id, lines] -> record(id, lines, source, evidence).keeping(old[id]) }
+        return LoadedRecords(records, source, evidence)
     }
-    val lines = recognisedLines(kept.source.lines, evidence)
+    val said =
+        if (written.isEmpty()) {
+            kept.source
+        } else {
+            kept.source
+                .readingAgain(written, sourceRows(mark, evidence.adoptions.records, written, leftOut))
+        }
+    val lines = recognisedLines(said.lines, evidence)
     val dirty = evidence.changedSince(kept.evidence)
     val old = kept.records.associateBy { it.id }
-    val source = SourceRows(mark, lines, kept.source.identifiers, kept.source.orders, kept.source.rows)
+    val source = SourceRows(mark, lines, said.identifiers, said.orders, said.rows, leftOut)
     val records =
         lines.map { [id, read] ->
-            val previous = old.getValue(id)
+            val previous = old[id]
             val same = dirty != null && read === kept.source.lines[id] && id !in dirty.records && read.none { it.line_id in dirty.lines }
-            if (same) previous else record(id, read, source, evidence).takeIf { it != previous } ?: previous
+            if (same && previous != null) previous else record(id, read, source, evidence).keeping(previous)
         }
     if (NarrowWork.comparedWithWhole) {
         val whole = loadRecords().records
@@ -113,10 +139,14 @@ internal suspend fun LedgerDatabase.loadRecords(before: LoadedRecords? = null): 
     return LoadedRecords(records, source, evidence)
 }
 
+/** [previous] where it is equal to this one, so that what was looked up of it still holds. */
+private fun Record.keeping(previous: Record?): Record = if (previous == this) previous else this
+
 private suspend fun LedgerDatabase.sourceRows(
     mark: String,
     adopted: Set<Long>,
     only: Collection<Long>? = null,
+    leftOut: Set<Long> = emptySet(),
 ): SourceRows {
     val first = if (only == null) 0L else Long.MAX_VALUE
     val records = only.orEmpty()
@@ -143,11 +173,28 @@ private suspend fun LedgerDatabase.sourceRows(
             .groupBy { it.line_id }
             // By hand until a Mappie release has Mr-Mappie/mappie#470 and #472: its mapper would not work on Wasm.
             .mapValues { [_, places] -> places.map { SourceRow(it.sheet.toInt(), it.row_number.toInt()) }.toSet() },
+        leftOut,
     )
 }
 
-private suspend fun LedgerDatabase.evidence(): Evidence {
-    val calendars = matchingCalendars()
+/**
+ * These rows with those of [records] as [now] has them, in the order that reading all of them gives. [now] has only the lines
+ * and file rows of [records], and all the identifiers and orders.
+ */
+private fun SourceRows.readingAgain(
+    records: Set<Long>,
+    now: SourceRows,
+): SourceRows {
+    val replaced = records.flatMapTo(mutableSetOf()) { id -> lines[id].orEmpty().map { it.line_id } }
+    val merged =
+        (lines.entries.filter { it.key !in records } + now.lines.entries)
+            .sortedWith(compareBy({ it.value.first().checksum }, { it.key }))
+            .associate { it.key to it.value }
+    return SourceRows(now.mark, merged, now.identifiers, now.orders, rows - replaced + now.rows, now.leftOut)
+}
+
+private suspend fun LedgerDatabase.evidence(before: Evidence? = null): Evidence {
+    val calendars = matchingCalendars(before?.places?.calendars.orEmpty())
     return Evidence(
         decisionsInForce(),
         read.ledgerQueries

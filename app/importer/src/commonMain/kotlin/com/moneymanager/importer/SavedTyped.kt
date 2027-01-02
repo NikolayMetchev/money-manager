@@ -317,12 +317,11 @@ private suspend fun LedgerDatabase.writeTypedRecord(
     for ([position, line] in typed.lines.withIndex()) {
         line.feeOf?.let { ledgerWrites.saveLineFee(lineIds[position], lineIds[it]) }
     }
-    refreshAccountRecognition(change)
-    refreshAssetRecognition(change)
+    val catalogues = ReadCatalogues()
+    refreshRecognition(change, catalogues)
     if (previous != null && oldEntities.isNotEmpty()) {
         for (entity in oldEntities) entitiesWrites.removeEntityRecord(entity)
-        refreshAccountRecognition(change)
-        refreshAssetRecognition(change)
+        refreshRecognition(change, catalogues)
     }
     write.sourceLifecycleQueries.saveTypedContent(source, change, contentJson.encodeToString(typed.copy(key = null)))
 }
