@@ -9,6 +9,8 @@ load("//bazel/kmp:defs.bzl", "kmp_library", "kmp_test")
 # gazelle:kmp_export //app/reconciliation
 # gazelle:kmp_keep_dep @maven_kmp//:sqldelight_sqlite_driver jvmTest
 # gazelle:kmp_android_host_tests false
+# Its JVM tests take over a minute and a half in one process.
+# gazelle:kmp_test_shard_count 4
 
 kmp_library(
     name = "importer",
@@ -83,6 +85,7 @@ kmp_test(
         "mingwX64",
     ],
     plugins = ["serialization"],
+    shard_count = 4,
     web_targets = [
         "wasmJs",
         "js",

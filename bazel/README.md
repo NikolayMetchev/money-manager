@@ -60,7 +60,8 @@ PR, and `renovate-pins.yml` runs the script on it. 3 is by hand.
 - **The compile is rules_kotlin's `kt_jvm_library`, patched**: rules_kotlin has no fragment flags, so
   `third_party/rules_kotlin/fragments.patch` (via `archive_override`) adds `fragment_srcs` / `fragment_refines`
   and an `x_expect_actual_classes` option. It is Starlark only. The toolchain is `//bazel/kmp:kotlin_toolchain`
-  (`-Werror`, JVM 27, indy lambdas). Downstream compiles see ABI jars, which keep what Compose needs.
+  (`-Werror`, JVM 27, indy lambdas). Downstream compiles see ABI jars, which keep what Compose needs
+  and leave out private and internal declarations.
   `.bazelrc` sets rules_kotlin's strict associates: a test's friend is only its module's jar (otherwise K2
   smart-casts the exports').
 - **Module names**: every JVM and Android compile is named as KGP names it (`app.main.jvm_jvm`), because Compose's

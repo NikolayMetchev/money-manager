@@ -642,6 +642,7 @@ def kmp_test(
         JVM_ONLY if jvm_android_srcs or jvm_srcs else [],
         jvm_srcs = common_srcs + jvm_android_srcs + jvm_srcs,
         jvm_target = ":" + name + "_jvm_lib",
+        associate = platform_label(associate, "jvm"),
     )
     module_info(name, name, {
         "deps": deps,
